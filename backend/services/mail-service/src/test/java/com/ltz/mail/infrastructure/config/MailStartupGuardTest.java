@@ -55,42 +55,42 @@ class MailStartupGuardTest {
                 profile("dev"))).doesNotThrowAnyException();
     }
 
+    /** Prod profilinde açılışın verilen mesajla durduğunu doğrular; nesneler lambda dışında kurulur. */
+    private static void prodRejects(SmtpProperties smtp, LinkProperties links, PlatformProperties callers,
+                                    AuthClientProperties authClient, String message) {
+        MockEnvironment prod = profile("prod");
+        assertThatThrownBy(() -> new MailStartupGuard(smtp, links, callers, authClient, prod))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining(message);
+    }
+
     @Test
     void prodProfilindeSmtpSunucusuYoksaAcilisDurur() {
-        assertThatThrownBy(() -> new MailStartupGuard(smtp(null, SmtpSecurity.STARTTLS, "no-reply@ltz.example"),
-                links("ltz.example"), noCallers(), authClient(null), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("MAIL_SMTP_HOST");
+        prodRejects(smtp(null, SmtpSecurity.STARTTLS, "no-reply@ltz.example"), links("ltz.example"), noCallers(),
+                authClient(null), "MAIL_SMTP_HOST");
     }
 
     @Test
     void prodProfilindeGonderenAdresiYoksaAcilisDurur() {
-        assertThatThrownBy(() -> new MailStartupGuard(smtp("smtp.example", SmtpSecurity.STARTTLS, " "),
-                links("ltz.example"), noCallers(), authClient(null), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("MAIL_FROM_ADDRESS");
+        prodRejects(smtp("smtp.example", SmtpSecurity.STARTTLS, " "), links("ltz.example"), noCallers(),
+                authClient(null), "MAIL_FROM_ADDRESS");
     }
 
     @Test
     void prodProfilindeTlsKapaliysaAcilisDurur() {
-        assertThatThrownBy(() -> new MailStartupGuard(
-                smtp("smtp.example", SmtpSecurity.NONE, "no-reply@ltz.example"), links("ltz.example"), noCallers(),
-                authClient(null), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("TLS");
+        prodRejects(smtp("smtp.example", SmtpSecurity.NONE, "no-reply@ltz.example"), links("ltz.example"),
+                noCallers(), authClient(null), "TLS");
     }
 
     @Test
     void prodProfilindeIzinliBaglantiHostuYoksaAcilisDurur() {
-        assertThatThrownBy(() -> new MailStartupGuard(
-                smtp("smtp.example", SmtpSecurity.SSL, "no-reply@ltz.example"), links(), noCallers(), authClient(null),
-                profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("MAIL_ALLOWED_LINK_HOSTS");
+        prodRejects(smtp("smtp.example", SmtpSecurity.SSL, "no-reply@ltz.example"), links(), noCallers(),
+                authClient(null), "MAIL_ALLOWED_LINK_HOSTS");
     }
 
     @Test
     void platformCagiranlariVarkenAuthIstemciAnahtariZorunludur() {
-        assertThatThrownBy(() -> new MailStartupGuard(
-                smtp("smtp.example", SmtpSecurity.STARTTLS, "no-reply@ltz.example"), links("ltz.example"), oneCaller(),
-                authClient(" "), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("AUTH_MAIL_SERVICE_CLIENT_SECRET");
+        prodRejects(smtp("smtp.example", SmtpSecurity.STARTTLS, "no-reply@ltz.example"), links("ltz.example"),
+                oneCaller(), authClient(" "), "AUTH_MAIL_SERVICE_CLIENT_SECRET");
         assertThatCode(() -> new MailStartupGuard(
                 smtp("smtp.example", SmtpSecurity.STARTTLS, "no-reply@ltz.example"), links("ltz.example"), oneCaller(),
                 authClient("secret-value"), profile("prod"))).doesNotThrowAnyException();
