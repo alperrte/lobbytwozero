@@ -103,7 +103,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         UUID visible = eligible("rpg", "pc");
         block(viewer, blockedByViewer);
         block(blocker, viewer);
-        // Pasif (kalkmış) engel adayı gizlemez.
+        // Kaldırılmış, yani pasif durumdaki engel adayı gizlemez
         jdbc.update("update social_blocks set active = false where blocker_id = ?", blocker);
 
         candidates(viewer, "").andExpect(jsonPath("$.candidates.length()").value(2))
