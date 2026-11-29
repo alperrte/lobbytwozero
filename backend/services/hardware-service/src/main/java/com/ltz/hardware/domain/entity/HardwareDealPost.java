@@ -42,6 +42,7 @@ public class HardwareDealPost {
     @Column(nullable = false, length = 16) private DealContentStatus status;
     /** Counters change only through atomic bulk updates, so an author edit never overwrites them. */
     @Column(name = "upvote_count", insertable = false, updatable = false) private int upvoteCount;
+    @Column(name = "downvote_count", insertable = false, updatable = false) private int downvoteCount;
     @Column(name = "comment_count", insertable = false, updatable = false) private int commentCount;
     @Column(name = "popularity_score", insertable = false, updatable = false) private Integer popularityScore;
     @Version private Long version;

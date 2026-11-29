@@ -1,7 +1,9 @@
 "use client";
 
-import { cloneElement, useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
+import { cloneElement, Suspense, useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Link } from "@/shared/lib/i18n/navigation";
 import { Icon } from "@/shared/components/ui/icons";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
@@ -17,12 +19,13 @@ const ovalControl = "inline-flex min-h-11 items-center justify-center gap-2 roun
 export const ovalButton = `${ovalControl} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
 export const ovalPrimaryButton = `${ovalControl} border-primary bg-primary text-primary-foreground hover:bg-secondary`;
 
-export function HardwareHeading({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+/** `wide`: açıklama metni satır genişliği sınırı olmadan sağa kadar uzanır. */
+export function HardwareHeading({ title, description, wide, children }: { title: string; description?: string; wide?: boolean; children?: ReactNode }) {
   return <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-    <div className="max-w-2xl">
+    <div className={wide ? "min-w-0 flex-1" : "max-w-2xl"}>
       <div className="mb-3 h-1 w-10 bg-primary" />
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
+      {description ? <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p> : null}
     </div>
     {children}
   </header>;
@@ -43,6 +46,14 @@ export function HardwareLoading() {
     <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">{[1, 2, 3].map((key) => <div key={key} className="h-8 rounded-control bg-surface-elevated" />)}</div>
   </div>;
 }
+
+function HardwareLoginLink({ label }: { label: string }) {
+  const pathname = usePathname();
+  const query = useSearchParams()?.toString();
+  const href = pathname ? { pathname: "/login" as const, query: { next: query ? `${pathname}?${query}` : pathname } } : "/login";
+  return <Link href={href} className={primaryButton}>{label}</Link>;
+}
+
 /** `messages`: belirli durum kodları için varsayılan metni geçersiz kılar (ör. yinelenen değerlendirme için 409). */
 export function HardwareError({ error, retry, messages }: { error: unknown; retry?: () => void; messages?: Partial<Record<number, { title: string; description: string }>> }) {
   const t = useTranslations("Hardware");
@@ -53,7 +64,8 @@ export function HardwareError({ error, retry, messages }: { error: unknown; retr
   return <div role="alert" className={`${panel} border-s-warning border-s-2 p-5`}>
     <p className="font-display font-semibold">{custom ? custom.title : t(`errors.${key}.title`)}</p>
     <p className="mt-1 text-sm leading-6 text-text-secondary">{custom ? custom.description : t(`errors.${key}.description`)}</p>
-    {retry ? <button type="button" className={`${subtleButton} mt-4`} onClick={retry}>{t("common.reload")}</button> : null}
+    {status === 401 ? <div className="mt-4"><Suspense fallback={<Link href="/login" className={primaryButton}>{t("common.signIn")}</Link>}><HardwareLoginLink label={t("common.signIn")} /></Suspense></div>
+      : retry ? <button type="button" className={`${subtleButton} mt-4`} onClick={retry}>{t("common.reload")}</button> : null}
   </div>;
 }
 export function HardwareSuccess({ children }: { children: ReactNode }) {

@@ -3,18 +3,24 @@ package com.ltz.hardware.api.controller;
 import com.ltz.hardware.api.dto.request.CreateDealCommentRequest;
 import com.ltz.hardware.api.dto.request.CreateDealPostRequest;
 import com.ltz.hardware.api.dto.request.CreateDealReportRequest;
+import com.ltz.hardware.api.dto.request.DealLinkPreviewRequest;
 import com.ltz.hardware.api.dto.request.UpdateDealPostRequest;
 import com.ltz.hardware.api.dto.response.DealCommentPageResponse;
 import com.ltz.hardware.api.dto.response.DealCommentResponse;
+import com.ltz.hardware.api.dto.response.DealImageInfo;
+import com.ltz.hardware.api.dto.response.DealLinkPreviewResponse;
 import com.ltz.hardware.api.dto.response.DealPostPageResponse;
 import com.ltz.hardware.api.dto.response.DealPostResponse;
 import com.ltz.hardware.api.dto.response.DealReportResponse;
 import com.ltz.hardware.api.dto.response.DealVoteResponse;
 import com.ltz.hardware.application.service.HardwareDealCommentService;
+import com.ltz.hardware.application.service.HardwareDealImageService;
+import com.ltz.hardware.application.service.HardwareDealLinkPreviewService;
 import com.ltz.hardware.application.service.HardwareDealPostService;
 import com.ltz.hardware.application.service.HardwareDealReportService;
 import com.ltz.hardware.domain.enums.DealCategory;
 import com.ltz.hardware.domain.enums.DealSort;
+import com.ltz.hardware.domain.enums.DealVoteDirection;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,9 +28,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +43,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/hardware/deal-posts")
@@ -42,10 +53,15 @@ public class HardwareDealPostController {
     private final HardwareDealPostService posts;
     private final HardwareDealCommentService comments;
     private final HardwareDealReportService reports;
+    private final HardwareDealImageService images;
+    private final HardwareDealLinkPreviewService previews;
 
     public HardwareDealPostController(HardwareDealPostService posts, HardwareDealCommentService comments,
-            HardwareDealReportService reports) {
+            HardwareDealReportService reports, HardwareDealImageService images,
+            HardwareDealLinkPreviewService previews) {
         this.posts = posts;
+        this.images = images;
+        this.previews = previews;
         this.comments = comments;
         this.reports = reports;
     }
@@ -61,6 +77,13 @@ public class HardwareDealPostController {
         var result = posts.create(request, servlet.getRemoteAddr());
         return ResponseEntity.created(URI.create("/api/v1/hardware/deal-posts/" + result.id()))
                 .cacheControl(CacheControl.noStore().cachePrivate()).body(result);
+    }
+
+    @PostMapping("/link-preview")
+    @Operation(summary = "Kampanya forumu: izinli mağaza bağlantısından başlık/açıklama/görsel önerisi (kaydetmez)")
+    public ResponseEntity<DealLinkPreviewResponse> linkPreview(@Valid @RequestBody DealLinkPreviewRequest request,
+            HttpServletRequest servlet) {
+        return ok().body(previews.preview(request.url(), servlet.getRemoteAddr()));
     }
 
     @GetMapping
@@ -94,14 +117,41 @@ public class HardwareDealPostController {
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore().cachePrivate()).build();
     }
 
+    @PutMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Kampanya forumu: owner gönderisine görsel ekler/değiştirir (JPEG/PNG, en çok 2 MiB)")
+    public ResponseEntity<DealImageInfo> putImage(@PathVariable UUID id, @RequestPart("file") MultipartFile file,
+            HttpServletRequest servlet) throws IOException {
+        return ok().body(images.put(id, file.getBytes(), servlet.getRemoteAddr()));
+    }
+
+    @GetMapping("/{id}/image")
+    @Operation(summary = "Kampanya forumu: gönderi görselinin baytları")
+    public ResponseEntity<byte[]> image(@PathVariable UUID id) {
+        var image = images.content(id);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.mimeType()))
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .body(image.content());
+    }
+
+    @DeleteMapping("/{id}/image")
+    @Operation(summary = "Kampanya forumu: owner gönderisinin görselini siler (idempotent)")
+    public ResponseEntity<Void> deleteImage(@PathVariable UUID id, HttpServletRequest servlet) {
+        images.delete(id, servlet.getRemoteAddr());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore().cachePrivate()).build();
+    }
+
     @PutMapping("/{id}/vote")
-    @Operation(summary = "Kampanya forumu: gönderiye upvote verir (idempotent)")
-    public ResponseEntity<DealVoteResponse> vote(@PathVariable UUID id, HttpServletRequest servlet) {
-        return ok().body(posts.vote(id, servlet.getRemoteAddr()));
+    @Operation(summary = "Kampanya forumu: gönderiye upvote/downvote verir; yön değişimi dahil idempotent")
+    public ResponseEntity<DealVoteResponse> vote(@PathVariable UUID id,
+            @RequestParam(defaultValue = "UP") DealVoteDirection direction, HttpServletRequest servlet) {
+        return ok().body(posts.vote(id, direction, servlet.getRemoteAddr()));
     }
 
     @DeleteMapping("/{id}/vote")
-    @Operation(summary = "Kampanya forumu: upvote'u geri alır (idempotent)")
+    @Operation(summary = "Kampanya forumu: oyu geri alır (idempotent)")
     public ResponseEntity<DealVoteResponse> unvote(@PathVariable UUID id, HttpServletRequest servlet) {
         return ok().body(posts.unvote(id, servlet.getRemoteAddr()));
     }

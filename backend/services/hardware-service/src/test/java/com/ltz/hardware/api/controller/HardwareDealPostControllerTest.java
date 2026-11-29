@@ -166,6 +166,49 @@ class HardwareDealPostControllerTest extends PostgresIntegrationSupport {
     }
 
     @Test
+    void linkPreviewRequiresSessionCsrfAndSupportedHttpsLink() throws Exception {
+        var unsupported = write(Map.of("url", "https://shop.example.com/a"));
+        mvc.perform(post(BASE + "/link-preview").with(csrf()).contentType("application/json").content(unsupported))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(BASE + "/link-preview").with(actor(author)).contentType("application/json").content(unsupported))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(BASE + "/link-preview").with(actor(author)).with(csrf()).contentType("application/json")
+                .content(unsupported)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UNSUPPORTED_HOST"))
+                .andExpect(jsonPath("$.title").isEmpty()).andExpect(header().string("Cache-Control", "no-store, private"));
+        for (var url : new String[] {"", "http://itopya.com/a", "https://169.254.169.254/latest", "https://localhost/a"}) {
+            mvc.perform(post(BASE + "/link-preview").with(actor(author)).with(csrf()).contentType("application/json")
+                    .content(write(Map.of("url", url)))).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void downvoteIsCountedSeparatelyAndDirectionSwitchMovesTheSameVote() throws Exception {
+        var id = create(author, "Yönlü oy alacak");
+        mvc.perform(put(BASE + "/" + id + "/vote").param("direction", "DOWN").with(actor(author)).with(csrf()))
+                .andExpect(status().isBadRequest());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(BASE + "/" + id + "/vote").param("direction", "DOWN").with(actor(other)).with(csrf()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.voted").value(false))
+                    .andExpect(jsonPath("$.viewerVote").value("DOWN"))
+                    .andExpect(jsonPath("$.upvoteCount").value(0)).andExpect(jsonPath("$.downvoteCount").value(1));
+        }
+        mvc.perform(get(BASE + "/" + id).with(actor(other))).andExpect(jsonPath("$.viewerVote").value("DOWN"))
+                .andExpect(jsonPath("$.viewerVoted").value(false)).andExpect(jsonPath("$.downvoteCount").value(1));
+        assertThat(jdbc.queryForObject("SELECT popularity_score FROM hardware_deal_posts WHERE id = ?", Integer.class, id))
+                .isEqualTo(-2);
+        mvc.perform(put(BASE + "/" + id + "/vote").param("direction", "UP").with(actor(other)).with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.viewerVote").value("UP"))
+                .andExpect(jsonPath("$.upvoteCount").value(1)).andExpect(jsonPath("$.downvoteCount").value(0));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_deal_votes WHERE post_id = ?", Integer.class, id))
+                .isEqualTo(1);
+        mvc.perform(delete(BASE + "/" + id + "/vote").with(actor(other)).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerVote").isEmpty())
+                .andExpect(jsonPath("$.upvoteCount").value(0)).andExpect(jsonPath("$.downvoteCount").value(0));
+        mvc.perform(put(BASE + "/" + id + "/vote").param("direction", "SIDEWAYS").with(actor(other)).with(csrf()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void sortsPopularAndCommentedWithStableTieBreakAndFiltersByCategoryAndQuery() throws Exception {
         var quiet = create(author, "Sessiz kampanya");
         var loved = create(author, "Sevilen kampanya");

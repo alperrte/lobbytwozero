@@ -1,0 +1,71 @@
+package com.ltz.hardware.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ltz.hardware.domain.exception.HardwareInvalidImageException;
+import com.ltz.hardware.domain.exception.HardwareInvalidImageException.Reason;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+
+public class DealImageSanitizerTest {
+    private final DealImageSanitizer sanitizer = new DealImageSanitizer();
+
+    public static byte[] image(String format, int width, int height) throws IOException {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), format, out);
+        return out.toByteArray();
+    }
+
+    @Test
+    void reencodesPngAndJpegKeepingDimensions() throws IOException {
+        var png = sanitizer.sanitize(image("png", 40, 20));
+        assertThat(png.mimeType()).isEqualTo("image/png");
+        assertThat(png.width()).isEqualTo(40);
+        assertThat(png.height()).isEqualTo(20);
+        var jpeg = sanitizer.sanitize(image("jpeg", 30, 30));
+        assertThat(jpeg.mimeType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void discardsTrailingPayloadAfterTheImage() throws IOException {
+        var original = image("png", 10, 10);
+        var payload = "<script/>".getBytes(StandardCharsets.UTF_8);
+        var polyglot = new byte[original.length + payload.length];
+        System.arraycopy(original, 0, polyglot, 0, original.length);
+        System.arraycopy(payload, 0, polyglot, original.length, payload.length);
+        var clean = sanitizer.sanitize(polyglot);
+        assertThat(new String(clean.content(), StandardCharsets.ISO_8859_1)).doesNotContain("<script/>");
+    }
+
+    @Test
+    void rejectsEmptySvgGifCorruptOversizeAndHugeDimensions() throws IOException {
+        assertReason(new byte[0], Reason.EMPTY);
+        assertReason(null, Reason.EMPTY);
+        assertReason("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8), Reason.UNSUPPORTED_TYPE);
+        assertReason(image("gif", 5, 5), Reason.UNSUPPORTED_TYPE);
+        assertReason(new byte[] {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3}, Reason.UNSUPPORTED_TYPE);
+        assertReason(new byte[DealImageSanitizer.MAX_SIZE_BYTES + 1], Reason.TOO_LARGE);
+        assertReason(image("png", DealImageSanitizer.MAX_SIDE_PIXELS + 1, 1), Reason.DIMENSIONS_EXCEEDED);
+    }
+
+    @Test
+    void preservesDecoderFailureForTruncatedPng() throws IOException {
+        var truncated = Arrays.copyOf(image("png", 10, 10), 16);
+        assertThatThrownBy(() -> sanitizer.sanitize(truncated))
+                .isInstanceOfSatisfying(HardwareInvalidImageException.class, exception -> {
+                    assertThat(exception.getReason()).isEqualTo(Reason.CORRUPT);
+                    assertThat(exception.getCause()).isInstanceOf(IOException.class);
+                });
+    }
+
+    private void assertReason(byte[] upload, Reason reason) {
+        assertThatThrownBy(() -> sanitizer.sanitize(upload)).isInstanceOfSatisfying(HardwareInvalidImageException.class,
+                e -> assertThat(e.getReason()).isEqualTo(reason));
+    }
+}

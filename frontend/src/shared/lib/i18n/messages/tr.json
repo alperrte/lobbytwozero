@@ -1775,6 +1775,7 @@
     "common": {
       "loading": "Donanım bilgileri yükleniyor…",
       "reload": "Yeniden yükle",
+      "signIn": "Giriş yap",
       "unknown": "Bilinmiyor",
       "noImage": "Görsel mevcut değil",
       "clear": "Temizle",
@@ -2155,7 +2156,7 @@
       },
       "401": {
         "title": "Oturum gerekli",
-        "description": "Bu donanım alanı doğrulanmış oturum gerektirir. Giriş akışı bu arayüze henüz bağlanmadı. Mevcut oturumun varsa yeniden yükleyebilirsin."
+        "description": "Donanım alanına erişmek için giriş yap."
       },
       "403": {
         "title": "İşleme izin verilmedi",
@@ -2220,6 +2221,9 @@
       "more": "Diğer",
       "results": "Ürün sonuçları",
       "productsFound": "ürün bulundu",
+      "noReviews": "Henüz değerlendirme yok",
+      "reviewCount": "{count, number} değerlendirme",
+      "reviewSummary": "{rating, number} / 5 · {count, number} değerlendirme",
       "comparisonList": "Karşılaştırma listesi",
       "removeProduct": "{model} ürününü karşılaştırmadan çıkar",
       "openComparison": "Karşılaştırmayı aç",
@@ -2275,9 +2279,6 @@
       }
     },
     "deals": {
-      "description": "Topluluğun paylaştığı kampanya ve indirimler. Fiyat ve bağlantılar kullanıcı beyanıdır; satın almadan önce kaynağı kontrol et.",
-      "notice": "Gönderilerdeki fiyatlar ve bağlantılar kullanıcılar tarafından bildirilir ve doğrulanmamıştır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et.",
-      "unverified": "kullanıcı beyanı, doğrulanmamış",
       "detail": "Kampanya gönderisi",
       "search": "Kampanya ara",
       "categoryFilter": "Kategori",
@@ -2304,7 +2305,6 @@
       "emptyTitle": "Henüz gönderi yok",
       "emptyDescription": "Bu filtreyle eşleşen kampanya paylaşımı bulunmuyor. İlk paylaşımı sen yapabilirsin.",
       "mine": "Senin gönderin",
-      "upvote": "{count, number} oy",
       "voteOwn": "Kendi gönderine oy veremezsin.",
       "commentCount": "{count, number} yorum",
       "expired": "Süresi doldu",
@@ -2318,17 +2318,43 @@
         "title": "Başlık",
         "body": "Açıklama",
         "bodyHint": "Düz metin; < ve > karakterleri kullanılamaz.",
-        "sourceName": "Mağaza / kaynak (isteğe bağlı)",
         "sourceUrl": "Bağlantı (isteğe bağlı)",
-        "sourceUrlHint": "Yalnızca https bağlantıları kabul edilir.",
+        "sourceUrlHint": "Ürün bağlantısını yapıştır; mağaza destekliyorsa başlık, açıklama ve görsel otomatik gelir. Yalnız https.",
         "oldPrice": "Eski fiyat",
         "newPrice": "Yeni fiyat",
         "currency": "Para birimi",
         "endsAt": "Bitiş zamanı (isteğe bağlı)",
-        "priceHint": "Fiyat girersen para birimi de geçerli olur. Fiyatlar kullanıcı beyanıdır.",
         "publish": "Paylaş",
         "priceInvalid": "Fiyat geçerli bir sayı olmalı.",
-        "urlInvalid": "Bağlantı güvenli bir https adresi olmalı."
+        "urlInvalid": "Bağlantı güvenli bir https adresi olmalı.",
+        "basicSection": "Temel bilgiler",
+        "infoSection": "Kampanya bilgileri",
+        "imageSection": "Kampanya görseli",
+        "confirmTitle": "Kampanyayı paylaşmak istiyor musun?",
+        "confirmDescription": "Kampanya toplulukta yayımlanır. Fiyatı ve bağlantıyı son kez kontrol et.",
+        "confirmPublish": "Evet, paylaş",
+        "datePicker": {
+          "placeholder": "gg.aa.yyyy",
+          "open": "Takvimi aç",
+          "dialog": "Bitiş tarihi seç",
+          "today": "Bugün",
+          "clear": "Temizle",
+          "prevMonth": "Önceki ay",
+          "nextMonth": "Sonraki ay",
+          "month": "Ay",
+          "year": "Yıl",
+          "invalid": "Geçerli bir tarih girin (örn. {example}).",
+          "hour": "Saat",
+          "minute": "Dakika"
+        },
+        "link": {
+          "loading": "Bağlantıdaki ürün bilgileri getiriliyor…",
+          "filled": "Boş alanlar bağlantıdan dolduruldu. Paylaşmadan önce düzenleyebilirsin.",
+          "nothing": "Bağlantıda dolduracak yeni bir bilgi yok.",
+          "unsupported": "Bu siteden bilgi alınamıyor. Alanları elle doldurabilirsin.",
+          "unavailable": "Bu bağlantıdan bilgi alınamadı. Alanları elle doldurabilirsin.",
+          "limit": "Kısa sürede çok fazla deneme yaptın. Biraz sonra tekrar dene ya da alanları elle doldur."
+        }
       },
       "errors": {
         "conflictTitle": "İşlem tamamlanamadı",
@@ -2345,13 +2371,15 @@
         "emptyDescription": "İlk yorumu sen yaz.",
         "deleted": "Bu yorum silindi.",
         "reply": "Yanıtla",
-        "replying": "Bir yoruma yanıt yazıyorsun.",
         "write": "Yorum yaz",
         "send": "Gönder",
         "deleteTitle": "Yorum silinsin mi?",
         "deleteDescription": "Bu işlem geri alınamaz.",
         "limitTitle": "Yanıt sınırı doldu",
-        "limitDescription": "Bu yoruma daha fazla yanıt eklenemez."
+        "limitDescription": "Bu yoruma daha fazla yanıt eklenemez.",
+        "mine": "Senin yorumun",
+        "writeReply": "Yanıt yaz",
+        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?"
       },
       "report": {
         "action": "Bildir",
@@ -2372,7 +2400,68 @@
           "INAPPROPRIATE": "Uygunsuz içerik",
           "OTHER": "Diğer"
         }
-      }
+      },
+      "createDescription": "Bulduğun kampanyayı toplulukla paylaş. Yazdıkların taslak olarak bu tarayıcıda 24 saat saklanır.",
+      "draft": {
+        "hint": "Taslak otomatik kaydedilir (bu tarayıcıda, 24 saat).",
+        "saved": "Taslak kaydedildi · {time}",
+        "restored": "Yarım kalan taslağın geri yüklendi (son kayıt: {time}).",
+        "discard": "Taslağı sil"
+      },
+      "headerDescription": "Oyuncuların paylaştığı fırsatları ve indirimleri keşfet.",
+      "discount": "%{percent} indirim",
+      "opensNewTab": "yeni sekmede açılır",
+      "clearFilters": "Filtreleri temizle",
+      "viewLabel": "Görünüm",
+      "viewGrid": "Kart görünümü",
+      "viewList": "Liste görünümü",
+      "filteredEmptyTitle": "Eşleşen kampanya yok",
+      "filteredEmptyDescription": "Arama veya filtreleri değiştirmeyi ya da temizlemeyi dene.",
+      "toast": {
+        "deleted": "Kampanya silindi."
+      },
+      "preview": {
+        "title": "Önizleme",
+        "titlePlaceholder": "Kampanya başlığı",
+        "bodyPlaceholder": "Açıklaman burada görünecek."
+      },
+      "image": {
+        "none": "Görsel yok",
+        "failed": "Görsel yüklenemedi",
+        "previewAlt": "Seçilen kampanya görseli önizlemesi",
+        "current": "Mevcut görsel",
+        "drop": "Görseli buraya sürükle ya da dosya seç",
+        "select": "Görsel seç",
+        "replace": "Görseli değiştir",
+        "remove": "Görseli kaldır",
+        "help": "İsteğe bağlı. JPEG veya PNG, en çok {size} MB. Görsel sunucuda yeniden işlenir, konum gibi üst veriler silinir.",
+        "uploading": "Görsel yükleniyor…",
+        "removing": "Görsel kaldırılıyor…",
+        "savedWithoutImage": "Kampanya kaydedildi ancak görsel işlenemedi. Görseli yeniden deneyebilir ya da görselsiz devam edebilirsin.",
+        "savedImageIssue": "Kampanya kaydedildi. Görsel işlemini yeniden deneyebilir ya da kampanyaya dönebilirsin.",
+        "retry": "Görseli yeniden dene",
+        "continueWithout": "Görselsiz devam et",
+        "returnToPost": "Kampanyaya dön",
+        "enlarge": "Görseli büyüt",
+        "errors": {
+          "empty": "Seçilen dosya boş.",
+          "type": "Yalnız JPEG ve PNG görseller kabul edilir.",
+          "size": "Görsel çok büyük. En çok 2 MB olabilir.",
+          "limit": "Bugünlük görsel yükleme sınırına ulaştın. Daha sonra tekrar dene.",
+          "gone": "Kampanya bulunamadı ya da bu kampanyayı değiştirme yetkin yok.",
+          "corrupt": "Görsel okunamadı. Dosya bozuk olabilir.",
+          "dimensions": "Görsel boyutları çok büyük. Daha küçük bir görsel seç.",
+          "generic": "Görsel yüklenemedi. Lütfen tekrar dene."
+        }
+      },
+      "vote": {
+        "label": "Kampanyayı oyla",
+        "up": "Yukarı oy, {count, number}",
+        "down": "Aşağı oy, {count, number}"
+      },
+      "sharedAt": "{date} tarihinde paylaşıldı",
+      "endedAt": "{date} tarihinde sona erdi",
+      "bodyTitle": "Kampanya detayı"
     }
   },
   "Profile": {

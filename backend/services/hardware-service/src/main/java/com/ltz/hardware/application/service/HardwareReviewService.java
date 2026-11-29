@@ -3,6 +3,7 @@ package com.ltz.hardware.application.service;
 import com.ltz.hardware.api.dto.request.CreateHardwareReviewRequest;
 import com.ltz.hardware.api.dto.request.UpdateHardwareReviewRequest;
 import com.ltz.hardware.api.dto.response.HardwareOwnReviewPageResponse;
+import com.ltz.hardware.api.dto.response.HardwareProductResponse.CatalogReviewSummary;
 import com.ltz.hardware.api.dto.response.HardwareReviewPageResponse;
 import com.ltz.hardware.api.dto.response.HardwareReviewResponse;
 import com.ltz.hardware.application.mapper.HardwareReviewMapper;
@@ -17,6 +18,7 @@ import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewRepo
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewSearch;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewWriteRepository;
 import java.util.UUID;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -103,6 +105,13 @@ public class HardwareReviewService {
         var result = reviews.findAll(search.visible(productId, viewer, access), pageable(page, size));
         return new HardwareReviewPageResponse(result.stream().map(r -> mapper.toResponse(r, viewer)).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages(), search.summary(productId, viewer, access));
+    }
+
+    /** Katalog keşif sayfasının aynı REPEATABLE_READ snapshot'ında çalışır. */
+    Map<UUID, CatalogReviewSummary> catalogSummaries(UUID viewer, Set<UUID> activeProductIds) {
+        var authors = search.authors(activeProductIds);
+        return authors.isEmpty() ? Map.of()
+                : search.catalogSummaries(activeProductIds, viewer, decision(viewer, authors));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

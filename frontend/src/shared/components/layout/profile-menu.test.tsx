@@ -95,7 +95,10 @@ describe("ProfileMenu oturum katmanı", () => {
 
     const item = screen.getByRole("menuitem", { name: /Çıkış yap/ });
     expect(item).not.toHaveAttribute("aria-disabled", "true");
-    expect(screen.getAllByText("Yakında").length).toBeGreaterThan(0); // profil/hesap satırları hâlâ "Yakında"
+    expect(screen.queryByRole("menuitem", { name: /Profil bilgisi/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Profilim" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Hesap ayarları" })).toBeInTheDocument();
     fireEvent.click(item);
 
     expect(screen.getByText("Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?")).toBeInTheDocument();
