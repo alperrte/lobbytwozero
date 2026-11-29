@@ -1383,6 +1383,42 @@ erDiagram
     varchar provider
     varchar external_id
   }
+  hardware_deal_posts ||--o{ hardware_deal_comments : has
+  hardware_deal_posts ||--o{ hardware_deal_votes : receives
+  hardware_deal_posts ||--o{ hardware_deal_reports : reported
+  hardware_deal_comments ||--o{ hardware_deal_comments : replies
+  hardware_deal_posts {
+    uuid id PK
+    uuid author_id "REF"
+    varchar category
+    varchar status
+    int upvote_count
+    int comment_count
+    bigint version
+  }
+  hardware_deal_comments {
+    uuid id PK
+    uuid post_id FK
+    uuid parent_id FK
+    uuid author_id "REF"
+  }
+  hardware_deal_votes {
+    uuid id PK
+    uuid post_id FK
+    uuid user_id "REF"
+  }
+  hardware_deal_reports {
+    uuid id PK
+    uuid post_id FK
+    uuid comment_id FK
+    uuid reporter_id "REF"
+  }
+  hardware_deal_audit {
+    uuid id PK
+    uuid actor_id "REF"
+    varchar action
+    uuid target_id
+  }
 ```
 
 ## 15. recommendation_db

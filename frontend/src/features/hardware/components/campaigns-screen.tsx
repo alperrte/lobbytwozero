@@ -1,106 +1,89 @@
 "use client";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Link, useRouter } from "@/shared/lib/i18n/navigation";
+import { useRouter } from "@/shared/lib/i18n/navigation";
 import { Icon } from "@/shared/components/ui/icons";
+import { SearchField } from "@/shared/components/ui/search-field";
+import { Select } from "@/shared/components/ui/select";
 import { hardwareApi } from "../services/hardware-api";
-import { safeExternalUrl, isUuid } from "../schemas/hardware";
 import { useHardwareQuery } from "../hooks/use-hardware-query";
-import type { Campaign } from "../types/hardware";
-import { button, panel, HardwareDialog, HardwareEmpty, HardwareError, HardwareHeading, HardwareLoading, HardwarePagination } from "./hardware-ui";
+import { dealCategories, dealSorts, type DealCategory, type DealSort } from "../types/hardware";
+import { DealDetail, DealFacts } from "./deal-detail";
+import { DealPostForm } from "./deal-form";
+import { ovalPrimaryButton, panel, HardwareEmpty, HardwareError, HardwareHeading, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
-function CampaignFacts({ campaign }: { campaign: Campaign }) {
-  const t = useTranslations("Hardware");
-  const format = useFormatter();
-  const url = safeExternalUrl(campaign.sourceUrl);
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <strong className="font-display text-2xl">{format.number(campaign.salePrice, { style: "currency", currency: campaign.currency })}</strong>
-      <del className="text-sm text-text-secondary">{format.number(campaign.originalPrice, { style: "currency", currency: campaign.currency })}</del>
-      <span className="text-sm font-semibold text-success">{t("campaigns.discount", { value: format.number(campaign.discountPercent, { maximumFractionDigits: 2 }) })}</span>
-    </div>
-    <dl className="space-y-2 text-xs leading-5 text-text-secondary">
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.source")}: </dt>
-        <dd className="inline break-words">{campaign.sourceName}</dd>
-      </div>
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.observed")}: </dt>
-        <dd className="inline">{format.dateTime(new Date(campaign.observedAt), { dateStyle: "medium", timeStyle: "short" })}</dd>
-      </div>
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.validity")}: </dt>
-        <dd className="inline">
-          {format.dateTime(new Date(campaign.startsAt), { dateStyle: "medium", timeStyle: "short" })} — {format.dateTime(new Date(campaign.endsAt), { dateStyle: "medium", timeStyle: "short" })}
-        </dd>
-      </div>
-    </dl>
-    <div className="flex flex-wrap gap-2">
-      <Link className={button} href={{ pathname: "/hardware/[productId]", params: { productId: campaign.productId } }}>{t("campaigns.product")}</Link>
-      {url ? <a className={button} href={url} rel="noopener noreferrer" target="_blank">{t("campaigns.visitSource")}</a> : <span className="text-sm text-warning">{t("campaigns.unsafeUrl")}</span>}
-    </div>
-  </div>;
-}
-function CampaignDetail({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
-  const t = useTranslations("Hardware");
-  const result = useHardwareQuery(`campaign:${campaignId}`, (signal) => hardwareApi.campaign(campaignId, signal));
-  return <HardwareDialog title={result.data?.title ?? t("campaigns.detail")} onClose={onClose}>
-    {result.loading ? <HardwareLoading /> : null}
-    <HardwareError error={result.error} retry={result.reload} />
-    {result.data ? <CampaignFacts campaign={result.data} /> : null}
-    <p className="text-sm leading-6 text-text-secondary">{t("campaigns.priceNotice")}</p>
-  </HardwareDialog>;
-}
+/** Kampanyalar: kullanıcı gönderili forum. Fiyat/bağlantı kullanıcı beyanıdır; liste ve detay oturum gerektirir. */
 export function CampaignsScreen() {
   const t = useTranslations("Hardware");
+  const format = useFormatter();
   const search = useSearchParams();
   const router = useRouter();
   const number = Number(search.get("page"));
   const page = Number.isInteger(number) && number >= 0 && number <= 10000 ? number : 0;
-  const filter = search.get("productId");
-  const productId = filter && isUuid(filter) ? filter : undefined;
-  const result = useHardwareQuery(`campaigns:${page}:${productId ?? ""}`, (signal) => hardwareApi.campaigns(page, productId, signal));
+  const sortParam = search.get("sort");
+  const sort: DealSort = dealSorts.find((value) => value === sortParam) ?? "NEW";
+  const categoryParam = search.get("category");
+  const category: DealCategory | undefined = dealCategories.find((value) => value === categoryParam);
+  const q = (search.get("q") ?? "").slice(0, 80);
+  const result = useHardwareQuery(`deals:${sort}:${category ?? ""}:${q}:${page}`, (signal) => hardwareApi.dealPosts({ sort, category, q: q || undefined, page }, signal), true, "deals");
   const [selected, setSelected] = useState<string>();
+  const [creating, setCreating] = useState(false);
+
+  function go(next: { sort?: DealSort; category?: DealCategory | ""; q?: string; page?: number }) {
+    const merged = { sort, category: category ?? "", q, page, ...next };
+    const query: Record<string, string> = {};
+    if (merged.sort !== "NEW") query.sort = merged.sort;
+    if (merged.category) query.category = merged.category;
+    if (merged.q) query.q = merged.q;
+    if (merged.page) query.page = String(merged.page);
+    router.push({ pathname: "/hardware/campaigns", query }, { scroll: false });
+  }
+  function onSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    go({ q: String(new FormData(event.currentTarget).get("q") ?? "").trim(), page: 0 });
+  }
+
   return <>
-    <HardwareHeading title={t("campaigns.title")} description={t("campaigns.description")} />
+    <HardwareHeading title={t("campaigns.title")} description={t("deals.description")} />
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
       <section className="min-w-0 space-y-4">
-        {productId ? <button className={button} onClick={() => router.push("/hardware/campaigns")}>{t("campaigns.clearProduct")}</button> : null}
-        {result.data ? <p className="text-sm text-text-secondary">{t("campaigns.results", { count: result.data.totalElements })}</p> : null}
-        {result.loading ? <HardwareLoading /> : null}
+        <div className="flex flex-wrap items-end gap-3">
+          <form className="min-w-0 flex-1 basis-56" onSubmit={onSearch} role="search">
+            <SearchField key={q} label={t("deals.search")} name="q" placeholder={t("deals.search")} defaultValue={q} maxLength={80} />
+          </form>
+          <Select aria-label={t("deals.categoryFilter")} className="w-full sm:w-56" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
+            options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
+          <button type="button" className={ovalPrimaryButton} onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{t("deals.create")}</button>
+        </div>
+        <div role="group" aria-label={t("deals.sortLabel")} className="flex flex-wrap gap-2">
+          {dealSorts.map((value) => <button key={value} type="button" aria-pressed={sort === value}
+            className={`min-h-11 rounded-control border px-4 text-sm font-semibold ${sort === value ? "border-primary bg-surface-elevated text-text-primary" : "border-border text-text-secondary hover:text-text-primary"}`}
+            onClick={() => go({ sort: value, page: 0 })}>{t(`deals.sorts.${value}`)}</button>)}
+        </div>
+        {result.data ? <p className="text-sm text-text-secondary">{t("deals.results", { count: result.data.totalElements })}</p> : null}
+        {result.loading && !result.data ? <HardwareLoading /> : null}
         <HardwareError error={result.error} retry={result.reload} />
-        {result.data?.items.length === 0 ? <HardwareEmpty title={t("campaigns.emptyTitle")} description={t("campaigns.emptyDescription")} /> : null}
-        {result.data?.items.map((campaign) => <article className={`${panel} p-5 sm:p-6`} key={campaign.id}>
-          <div className="mb-4 flex items-start gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface-elevated">
-              <Icon name="tag" className="size-5 text-brand-text" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs text-text-secondary">{t("campaigns.editorRecord")}</p>
-              <h2 className="mt-1 break-words font-display text-xl font-semibold">
-                <button type="button" className="min-h-11 text-start hover:underline" onClick={() => setSelected(campaign.id)}>{campaign.title}</button>
-              </h2>
-            </div>
-          </div>
-          <CampaignFacts campaign={campaign} />
+        {result.data?.items.length === 0 ? <HardwareEmpty title={t("deals.emptyTitle")} description={t("deals.emptyDescription")} /> : null}
+        {result.data?.items.map((post) => <article className={`${panel} p-5 sm:p-6`} key={post.id}>
+          <p className="text-xs text-text-secondary">{t(`deals.categories.${post.category}`)} · <time dateTime={post.createdAt}>{format.dateTime(new Date(post.createdAt), { dateStyle: "medium" })}</time>{post.mine ? ` · ${t("deals.mine")}` : ""}</p>
+          <h2 className="mt-1 break-words font-display text-xl font-semibold">
+            <button type="button" className="min-h-11 text-start hover:underline" onClick={() => setSelected(post.id)}>{post.title}</button>
+          </h2>
+          <p className="mt-2 line-clamp-3 break-words text-sm leading-6 text-text-secondary">{post.body}</p>
+          <div className="mt-3"><DealFacts post={post} /></div>
+          <p className="mt-3 text-xs text-text-secondary">{t("deals.upvote", { count: post.upvoteCount })} · {t("deals.commentCount", { count: post.commentCount })}</p>
         </article>)}
-        {result.data ? <HardwarePagination page={page} totalPages={result.data.totalPages} onPage={(next) => router.push({ pathname: "/hardware/campaigns", query: { page: String(next), ...(productId ? { productId } : {}) } }, { scroll: false })} /> : null}
+        {result.data ? <HardwarePagination page={page} totalPages={result.data.totalPages} onPage={(next) => go({ page: next })} /> : null}
       </section>
       <aside className="space-y-5">
         <section className={`${panel} p-5`}>
           <h2 className="font-display text-lg font-semibold">{t("campaigns.aboutTitle")}</h2>
-          <p className="mt-3 text-sm leading-6 text-text-secondary">{t("campaigns.priceNotice")}</p>
-        </section>
-        <section className={`${panel} p-5`}>
-          <h2 className="font-display text-lg font-semibold">{t("campaigns.communityTitle")}</h2>
-          <p className="mt-3 text-sm leading-6 text-text-secondary">{t("campaigns.communityUnavailable")}</p>
+          <p className="mt-3 text-sm leading-6 text-text-secondary">{t("deals.notice")}</p>
         </section>
       </aside>
     </div>
-    {selected ? <CampaignDetail campaignId={selected} onClose={() => setSelected(undefined)} /> : null}
+    {selected ? <DealDetail postId={selected} onClose={() => setSelected(undefined)} onChanged={result.reload} /> : null}
+    {creating ? <DealPostForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); result.reload(); }} /> : null}
   </>;
 }

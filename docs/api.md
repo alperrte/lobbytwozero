@@ -12242,6 +12242,254 @@ başka hesabın ölçümsüz oturumu ve silme sonrası güncellik doğrulandı. 
 gerçek Game/ortak DEV/TLS/tarayıcı kabulü iddia edilmez.
 [Kanıt](../docs-hardware/integration/performance-profile-summary.md).
 
+### HARDWARE — Kampanya forumu: gönderi oluştur, listele, detay
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Kullanıcı gönderisi tabanlı kampanya/indirim forumu (yeni bounded context). Eski `/api/v1/hardware/campaigns`
+(admin kataloğu) uçları değişmedi. Fiyat ve bağlantılar **kullanıcı beyanıdır, doğrulanmamıştır**; sunucu
+bağlantıyı hiçbir zaman çağırmaz (SSRF yok). `authorId` gövdeden alınmaz, doğrulanmış principal'dan gelir ve
+yanıtta açılmaz (yalnız `mine`).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts
+GET /api/v1/hardware/deal-posts
+GET /api/v1/hardware/deal-posts/{id}
+
+#### Yetkilendirme
+Authenticated (owner token; okumalar da oturum gerektirir).
+
+#### Path Parameters
+- id: UUID, zorunlu (detay)
+
+#### Query Parameters (liste)
+- sort: `NEW` | `POPULAR` | `COMMENTED`, opsiyonel, varsayılan `NEW`. `POPULAR` son 7 günü sıralar
+  (`upvote*2 + yorum`); tüm sıralamalar `createdAt DESC, id DESC` ile kararlıdır.
+- category: `HARDWARE|SOFTWARE|GAMES|PHONES_TABLETS|CLOTHING|GROCERY|HOME|SERVICES|OTHER`, opsiyonel
+- q: string, opsiyonel, en çok 80 karakter (başlık/metinde büyük-küçük harf duyarsız arama)
+- page: int, opsiyonel, 0–10000, varsayılan 0
+- size: int, opsiyonel, 1–50, varsayılan 20
+
+#### Request Body (oluşturma)
+```json
+{
+  "category": "enum, zorunlu",
+  "title": "string 3–160, tek satır, düz metin",
+  "body": "string 10–5000, düz metin (< > yasak)",
+  "sourceName": "string ≤80, opsiyonel",
+  "sourceUrl": "https URL ≤2048, opsiyonel (http, userinfo, IP, localhost, .local/.internal/.lan reddedilir)",
+  "oldPrice": "decimal ≥0, ≤2 basamak, opsiyonel",
+  "newPrice": "decimal ≥0, ≤2 basamak, opsiyonel",
+  "currency": "TRY|USD|EUR|GBP — fiyat varsa zorunlu",
+  "endsAt": "ISO-8601, opsiyonel (şimdi−60sn … +366 gün)"
+}
+```
+
+#### Response — 201 / 200
+```json
+{
+  "id": "uuid", "category": "OTHER", "title": "string", "body": "string",
+  "sourceName": "string|null", "sourceUrl": "string|null",
+  "oldPrice": "decimal|null", "newPrice": "decimal|null", "currency": "string|null", "endsAt": "instant|null",
+  "expired": false, "status": "VISIBLE", "upvoteCount": 0, "commentCount": 0,
+  "viewerVoted": false, "mine": true, "version": 0, "createdAt": "instant", "updatedAt": "instant"
+}
+```
+Liste yanıtı: `{ "items": [<yukarıdaki>], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0 }`.
+`Cache-Control: no-store, private`; oluşturmada `Location`.
+
+#### Hata Durumları
+- 400: doğrulama (kategori yok, başlık/metin sınırı, `<`/`>`, güvensiz bağlantı, para birimsiz fiyat, size>50)
+- 401: oturum yok
+- 404: olmayan/silinmiş gönderi
+- 409: aynı kullanıcının aktif gönderisiyle aynı başlık
+- 429: dakikalık yazma limiti veya 24 saatte 10 gönderi sınırı
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts`.
+Diğer mikroservisler: -. Outbox yok. Audit tablosu `hardware_deal_audit` (append-only). Migration V194.
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` (Testcontainers PostgreSQL) PASS; `DealUrlTest` PASS.
+Gerçek Gateway/tarayıcı kabulü henüz yapılmadı.
+
+### HARDWARE — Kampanya forumu: gönderi güncelle ve sil
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}
+DELETE /api/v1/hardware/deal-posts/{id}?postVersion={n}
+
+#### Yetkilendirme
+Owner (yalnız gönderi sahibi; başkasının gönderisi 404 döner, varlık sızdırılmaz).
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Query Parameters
+- postVersion: long ≥0, DELETE için zorunlu
+
+#### Request Body (PUT)
+Oluşturma gövdesi + `"postVersion": "long ≥0, zorunlu"`.
+
+#### Response — 200 / 204
+PUT: gönderi nesnesi (`version` artar). DELETE: gövde yok; içerik temizlenir, gönderi soft-delete olur.
+
+#### Hata Durumları
+- 400: doğrulama
+- 401: oturum yok
+- 404: sahibi değil veya silinmiş
+- 409: sürüm eski
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (owner/IDOR, sürüm çakışması, silinmiş gönderi 404).
+
+### HARDWARE — Kampanya forumu: upvote
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Yalnız upvote; kullanıcı başına gönderi başına bir oy, geri alınabilir, idempotent. Kendi gönderine oy verilemez.
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}/vote
+DELETE /api/v1/hardware/deal-posts/{id}/vote
+
+#### Yetkilendirme
+Authenticated
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Response — 200
+```json
+{ "voted": true, "upvoteCount": 1 }
+```
+
+#### Hata Durumları
+- 400: kendi gönderisine oy
+- 401: oturum yok
+- 404: olmayan/silinmiş/görünmez gönderi
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/vote`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (idempotent oy, geri alma, self-vote 400).
+
+### HARDWARE — Kampanya forumu: yorumlar ve yanıtlar
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Yanıtlar yalnız bir seviyedir (yanıta yanıt yok); kök yorum başına en çok 100 yanıt.
+Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null` yer tutucu olarak döner.
+
+#### Endpoint
+GET /api/v1/hardware/deal-posts/{id}/comments
+POST /api/v1/hardware/deal-posts/{id}/comments
+DELETE /api/v1/hardware/deal-posts/{id}/comments/{commentId}?commentVersion={n}
+
+#### Yetkilendirme
+Authenticated; DELETE yalnız yorum sahibi (Owner).
+
+#### Path Parameters
+- id: UUID, zorunlu
+- commentId: UUID, DELETE için zorunlu
+
+#### Query Parameters
+- page: int 0–10000, varsayılan 0; size: int 1–50, varsayılan 20 (GET)
+- commentVersion: long ≥0, DELETE için zorunlu
+
+#### Request Body (POST)
+```json
+{ "body": "string 1–2000, düz metin", "parentId": "uuid, opsiyonel (kök yorum)" }
+```
+
+#### Response — 200 / 201 / 204
+```json
+{
+  "items": [
+    { "id": "uuid", "parentId": null, "body": "string|null", "deleted": false, "mine": false,
+      "version": 0, "createdAt": "instant", "replies": [ { "id": "uuid", "parentId": "uuid", "body": "string" } ] }
+  ],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1
+}
+```
+POST 201 tek yorum nesnesi döner. `commentCount` gönderide atomik güncellenir.
+
+#### Hata Durumları
+- 400: doğrulama, yanıta yanıt
+- 401: oturum yok
+- 404: olmayan gönderi/üst yorum, sahibi olmayan silme
+- 409: sürüm eski, yanıt sınırı (100)
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/comments`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (kök/yanıt, derinlik 400, sayaçlar, owner silme).
+
+### HARDWARE — Kampanya forumu: raporlama
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Raporlar kaydedilir (`PENDING`); moderasyon uçları bu görevde yoktur (ayrı/admin görevi).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts/{id}/reports
+POST /api/v1/hardware/deal-posts/{id}/comments/{commentId}/reports
+
+#### Yetkilendirme
+Authenticated
+
+#### Request Body
+```json
+{ "reason": "EXPIRED|WRONG_INFO|SPAM|SUSPICIOUS_LINK|INAPPROPRIATE|OTHER", "details": "string ≤500, opsiyonel" }
+```
+
+#### Response — 201
+```json
+{ "id": "uuid", "reason": "SPAM", "status": "PENDING", "createdAt": "instant" }
+```
+
+#### Hata Durumları
+- 400: doğrulama, kendi içeriğini raporlama
+- 401: oturum yok
+- 404: olmayan/görünmez gönderi veya yorum
+- 409: aynı içerik zaten raporlanmış
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/reports`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (self-report 400, tekrar 409).
+
 ## RECOMMENDATION
 
 Sorumlu: Alper · Gateway: `/api/v1/recommendation/**` · Görevler: REC-

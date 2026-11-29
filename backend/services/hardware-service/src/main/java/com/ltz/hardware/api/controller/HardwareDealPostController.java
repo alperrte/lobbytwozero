@@ -1,0 +1,149 @@
+package com.ltz.hardware.api.controller;
+
+import com.ltz.hardware.api.dto.request.CreateDealCommentRequest;
+import com.ltz.hardware.api.dto.request.CreateDealPostRequest;
+import com.ltz.hardware.api.dto.request.CreateDealReportRequest;
+import com.ltz.hardware.api.dto.request.UpdateDealPostRequest;
+import com.ltz.hardware.api.dto.response.DealCommentPageResponse;
+import com.ltz.hardware.api.dto.response.DealCommentResponse;
+import com.ltz.hardware.api.dto.response.DealPostPageResponse;
+import com.ltz.hardware.api.dto.response.DealPostResponse;
+import com.ltz.hardware.api.dto.response.DealReportResponse;
+import com.ltz.hardware.api.dto.response.DealVoteResponse;
+import com.ltz.hardware.application.service.HardwareDealCommentService;
+import com.ltz.hardware.application.service.HardwareDealPostService;
+import com.ltz.hardware.application.service.HardwareDealReportService;
+import com.ltz.hardware.domain.enums.DealCategory;
+import com.ltz.hardware.domain.enums.DealSort;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/hardware/deal-posts")
+public class HardwareDealPostController {
+    private final HardwareDealPostService posts;
+    private final HardwareDealCommentService comments;
+    private final HardwareDealReportService reports;
+
+    public HardwareDealPostController(HardwareDealPostService posts, HardwareDealCommentService comments,
+            HardwareDealReportService reports) {
+        this.posts = posts;
+        this.comments = comments;
+        this.reports = reports;
+    }
+
+    private static ResponseEntity.BodyBuilder ok() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate());
+    }
+
+    @PostMapping
+    @Operation(summary = "Kampanya forumu: kullanıcı gönderisi oluşturur")
+    public ResponseEntity<DealPostResponse> create(@Valid @RequestBody CreateDealPostRequest request,
+            HttpServletRequest servlet) {
+        var result = posts.create(request, servlet.getRemoteAddr());
+        return ResponseEntity.created(URI.create("/api/v1/hardware/deal-posts/" + result.id()))
+                .cacheControl(CacheControl.noStore().cachePrivate()).body(result);
+    }
+
+    @GetMapping
+    @Operation(summary = "Kampanya forumu: gönderileri yeni/popüler/yorumlanan sıralamasıyla sayfalar")
+    public ResponseEntity<DealPostPageResponse> list(@RequestParam(defaultValue = "NEW") DealSort sort,
+            @RequestParam(required = false) DealCategory category,
+            @RequestParam(required = false) @Size(max = 80) String q,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return ok().body(posts.list(sort, category, q, page, size));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Kampanya forumu: gönderi detayı")
+    public ResponseEntity<DealPostResponse> detail(@PathVariable UUID id) {
+        return ok().body(posts.detail(id));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Kampanya forumu: owner gönderisini sürümle günceller")
+    public ResponseEntity<DealPostResponse> update(@PathVariable UUID id,
+            @Valid @RequestBody UpdateDealPostRequest request, HttpServletRequest servlet) {
+        return ok().body(posts.update(id, request, servlet.getRemoteAddr()));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Kampanya forumu: owner gönderisini soft-delete eder")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @RequestParam @PositiveOrZero long postVersion,
+            HttpServletRequest servlet) {
+        posts.delete(id, postVersion, servlet.getRemoteAddr());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore().cachePrivate()).build();
+    }
+
+    @PutMapping("/{id}/vote")
+    @Operation(summary = "Kampanya forumu: gönderiye upvote verir (idempotent)")
+    public ResponseEntity<DealVoteResponse> vote(@PathVariable UUID id, HttpServletRequest servlet) {
+        return ok().body(posts.vote(id, servlet.getRemoteAddr()));
+    }
+
+    @DeleteMapping("/{id}/vote")
+    @Operation(summary = "Kampanya forumu: upvote'u geri alır (idempotent)")
+    public ResponseEntity<DealVoteResponse> unvote(@PathVariable UUID id, HttpServletRequest servlet) {
+        return ok().body(posts.unvote(id, servlet.getRemoteAddr()));
+    }
+
+    @GetMapping("/{id}/comments")
+    @Operation(summary = "Kampanya forumu: kök yorumları yanıtlarıyla sayfalar")
+    public ResponseEntity<DealCommentPageResponse> comments(@PathVariable UUID id,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return ok().body(comments.list(id, page, size));
+    }
+
+    @PostMapping("/{id}/comments")
+    @Operation(summary = "Kampanya forumu: yorum veya tek seviye yanıt ekler")
+    public ResponseEntity<DealCommentResponse> addComment(@PathVariable UUID id,
+            @Valid @RequestBody CreateDealCommentRequest request, HttpServletRequest servlet) {
+        var result = comments.create(id, request, servlet.getRemoteAddr());
+        return ResponseEntity.created(URI.create("/api/v1/hardware/deal-posts/" + id + "/comments/" + result.id()))
+                .cacheControl(CacheControl.noStore().cachePrivate()).body(result);
+    }
+
+    @DeleteMapping("/{id}/comments/{commentId}")
+    @Operation(summary = "Kampanya forumu: owner yorumunu soft-delete eder")
+    public ResponseEntity<Void> deleteComment(@PathVariable UUID id, @PathVariable UUID commentId,
+            @RequestParam @PositiveOrZero long commentVersion, HttpServletRequest servlet) {
+        comments.delete(id, commentId, commentVersion, servlet.getRemoteAddr());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore().cachePrivate()).build();
+    }
+
+    @PostMapping("/{id}/reports")
+    @Operation(summary = "Kampanya forumu: gönderiyi raporlar")
+    public ResponseEntity<DealReportResponse> reportPost(@PathVariable UUID id,
+            @Valid @RequestBody CreateDealReportRequest request, HttpServletRequest servlet) {
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore().cachePrivate())
+                .body(reports.reportPost(id, request, servlet.getRemoteAddr()));
+    }
+
+    @PostMapping("/{id}/comments/{commentId}/reports")
+    @Operation(summary = "Kampanya forumu: yorumu raporlar")
+    public ResponseEntity<DealReportResponse> reportComment(@PathVariable UUID id, @PathVariable UUID commentId,
+            @Valid @RequestBody CreateDealReportRequest request, HttpServletRequest servlet) {
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore().cachePrivate())
+                .body(reports.reportComment(id, commentId, request, servlet.getRemoteAddr()));
+    }
+}

@@ -33,7 +33,16 @@ describe("Hardware HTTP sözleşmeleri", () => {
     ["compareComponents", () => hardwareApi.compareComponents("pc", "a", "b"), "/comparisons/components", "POST", { left: { profileId: "pc", componentId: "a" }, right: { profileId: "pc", componentId: "b" } }],
     ["createReview", () => hardwareApi.saveReview("p", { body: "Experience", rating: null }), "/catalog/products/p/reviews", "POST", { body: "Experience", rating: null }],
     ["updateReview", () => hardwareApi.saveReview("p", { body: "Updated", rating: 4, reviewVersion: 3 }, "r"), "/reviews/r", "PUT", { body: "Updated", rating: 4, reviewVersion: 3 }],
-    ["reportReview", () => hardwareApi.reportReview("r", { reason: "SPAM" }), "/reviews/r/reports", "POST", { reason: "SPAM" }]
+    ["reportReview", () => hardwareApi.reportReview("r", { reason: "SPAM" }), "/reviews/r/reports", "POST", { reason: "SPAM" }],
+    ["createDealPost", () => hardwareApi.createDealPost({ category: "GAMES", title: "Deal", body: "Body text 10" }), "/deal-posts", "POST", { category: "GAMES", title: "Deal", body: "Body text 10" }],
+    ["updateDealPost", () => hardwareApi.updateDealPost("d", { category: "GAMES", title: "Deal", body: "Body text 10", postVersion: 2 }), "/deal-posts/d", "PUT", { category: "GAMES", title: "Deal", body: "Body text 10", postVersion: 2 }],
+    ["deleteDealPost", () => hardwareApi.deleteDealPost({ id: "d", version: 4 } as Parameters<typeof hardwareApi.deleteDealPost>[0]), "/deal-posts/d?postVersion=4", "DELETE", undefined],
+    ["voteDealPost", () => hardwareApi.voteDealPost("d"), "/deal-posts/d/vote", "PUT", undefined],
+    ["unvoteDealPost", () => hardwareApi.unvoteDealPost("d"), "/deal-posts/d/vote", "DELETE", undefined],
+    ["createDealComment", () => hardwareApi.createDealComment("d", { body: "Hi", parentId: "c" }), "/deal-posts/d/comments", "POST", { body: "Hi", parentId: "c" }],
+    ["deleteDealComment", () => hardwareApi.deleteDealComment("d", { id: "c", version: 1 } as Parameters<typeof hardwareApi.deleteDealComment>[1]), "/deal-posts/d/comments/c?commentVersion=1", "DELETE", undefined],
+    ["reportDealPost", () => hardwareApi.reportDealPost("d", { reason: "EXPIRED" }), "/deal-posts/d/reports", "POST", { reason: "EXPIRED" }],
+    ["reportDealComment", () => hardwareApi.reportDealComment("d", "c", { reason: "SPAM" }), "/deal-posts/d/comments/c/reports", "POST", { reason: "SPAM" }]
   ] as const)("%s doğru method/body/version/CSRF kullanır", async (_name, action, path, method, body) => {
     document.cookie = "XSRF-TOKEN=test-csrf; path=/";
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));

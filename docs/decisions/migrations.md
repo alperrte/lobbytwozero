@@ -6,6 +6,7 @@
 - V191        → HARDWARE-SERVICE (2026-11-07 açık kullanıcı onayı; GPU kaynak kategorisi için kullanıldı)
 - V192        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; yarım yıldız değerlendirme puanı için kullanıldı)
 - V193        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; bilgisayar profili kasa rengi için kullanıldı)
+- V194        → HARDWARE-SERVICE (2026-11-29 açık kullanıcı onayı; Kampanya forumu tabloları için kullanıldı)
 - V11–V20      → RECOMMENDATION-SERVICE
 - V21–V30      → PERFORMANCE-SERVICE
 
@@ -100,6 +101,15 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   kullanıcı onayıyla 2026-11-08'de DEV'e uygulandı (önce yedek alındı, eski imajın V175'li şemayla uyumu izole PostgreSQL'de doğrulandı).
 - Her iki migration yeni bir şema yükseltmesidir; "başlangıç zincirinde ALTER yok" kuralı V31–V40 ve V171–V173 için aynen sürer
   (`MigrationArchitectureTest` yalnız V174'ü ALTER için muaf tutar). Uygulanmış migration dosyaları değiştirilmedi.
+
+### Hardware Service V194 — Kampanya forumu (kullanıcı gönderileri), 2026-11-29
+
+- Kampanyalar sayfası kullanıcı gönderili forum olarak çalışacağından kullanıcı açıkça V194'ün alınmasını onayladı
+  ("izin veriyorum sendeyiz"). Yalnız V194 Hardware Service'e tahsis edildi; V195 ve sonrası için tahsis verilmedi.
+- `V194__create_hardware_deal_forum.sql`: `hardware_deal_posts`, `hardware_deal_comments`, `hardware_deal_votes`,
+  `hardware_deal_reports` ve append-only `hardware_deal_audit` tablolarını ekler. Mevcut tablolar ve V1–V10, V191–V193
+  değiştirilmez. Eski `hardware_campaigns` (admin kataloğu) olduğu gibi kalır.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
 
 ### Hardware Service V193 — Bilgisayar profili kasa rengi, 2026-11-08
 

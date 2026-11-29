@@ -2146,9 +2146,7 @@
       "emptyDescription": "Offers within their validity window appear here. Reload to check for new records.",
       "editorRecord": "Editorial offer",
       "aboutTitle": "Check the source",
-      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing.",
-      "communityTitle": "Community offers",
-      "communityUnavailable": "User offer sharing and discussions are not available yet. Only authorized editorial records appear here."
+      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing."
     },
     "errors": {
       "400": {
@@ -2274,6 +2272,106 @@
         "formFactor": "Form factor",
         "cacheMb": "Cache",
         "rotationRpm": "Rotation speed"
+      }
+    },
+    "deals": {
+      "description": "Offers and deals shared by the community. Prices and links are user-reported; check the source before buying.",
+      "notice": "Prices and links in posts are reported by users and are unverified. Check the store's price and terms before purchasing.",
+      "unverified": "user-reported, unverified",
+      "detail": "Deal post",
+      "search": "Search deals",
+      "categoryFilter": "Category",
+      "allCategories": "All categories",
+      "sortLabel": "Sort",
+      "sorts": {
+        "NEW": "New",
+        "POPULAR": "Popular",
+        "COMMENTED": "Most commented"
+      },
+      "categories": {
+        "HARDWARE": "Hardware",
+        "SOFTWARE": "Software",
+        "GAMES": "Games",
+        "PHONES_TABLETS": "Phones and tablets",
+        "CLOTHING": "Clothing",
+        "GROCERY": "Grocery",
+        "HOME": "Home",
+        "SERVICES": "Services",
+        "OTHER": "Other"
+      },
+      "create": "Share a deal",
+      "results": "{count, number} posts",
+      "emptyTitle": "No posts yet",
+      "emptyDescription": "No deal matches this filter. You can share the first one.",
+      "mine": "Your post",
+      "upvote": "{count, number} upvotes",
+      "voteOwn": "You cannot upvote your own post.",
+      "commentCount": "{count, number} comments",
+      "expired": "Expired",
+      "endsAt": "Ends: {date}",
+      "deleteTitle": "Delete this post?",
+      "deleteDescription": "The post and its comments will no longer be visible. This cannot be undone.",
+      "form": {
+        "createTitle": "Share a deal",
+        "editTitle": "Edit post",
+        "category": "Category",
+        "title": "Title",
+        "body": "Description",
+        "bodyHint": "Plain text; the < and > characters are not allowed.",
+        "sourceName": "Store / source (optional)",
+        "sourceUrl": "Link (optional)",
+        "sourceUrlHint": "Only https links are accepted.",
+        "oldPrice": "Old price",
+        "newPrice": "New price",
+        "currency": "Currency",
+        "endsAt": "End time (optional)",
+        "priceHint": "If you enter a price, the currency applies too. Prices are user-reported.",
+        "publish": "Share",
+        "priceInvalid": "Price must be a valid number.",
+        "urlInvalid": "The link must be a safe https address."
+      },
+      "errors": {
+        "conflictTitle": "Action could not be completed",
+        "conflictDescription": "You already have an active post with this title, or the post changed elsewhere. Reload and try again.",
+        "staleDescription": "The post changed elsewhere. Reload and try again.",
+        "limitTitle": "Posting limit reached",
+        "limitDescription": "You did too many actions in a short time or hit the 24-hour post limit. Wait a moment and try again.",
+        "goneTitle": "Post not found",
+        "goneDescription": "The post was deleted or is no longer visible."
+      },
+      "comments": {
+        "title": "Comments",
+        "emptyTitle": "No comments yet",
+        "emptyDescription": "Be the first to comment.",
+        "deleted": "This comment was deleted.",
+        "reply": "Reply",
+        "replying": "You are replying to a comment.",
+        "write": "Write a comment",
+        "send": "Send",
+        "deleteTitle": "Delete this comment?",
+        "deleteDescription": "This cannot be undone.",
+        "limitTitle": "Reply limit reached",
+        "limitDescription": "No more replies can be added to this comment."
+      },
+      "report": {
+        "action": "Report",
+        "title": "Report content",
+        "reason": "Reason",
+        "details": "Details (optional)",
+        "send": "Report",
+        "done": "Your report was received. Thank you.",
+        "ownTitle": "Could not report",
+        "ownDescription": "You cannot report your own content.",
+        "duplicateTitle": "Already reported",
+        "duplicateDescription": "You have already reported this content.",
+        "reasons": {
+          "EXPIRED": "Offer has ended",
+          "WRONG_INFO": "Wrong information",
+          "SPAM": "Spam",
+          "SUSPICIOUS_LINK": "Suspicious link",
+          "INAPPROPRIATE": "Inappropriate content",
+          "OTHER": "Other"
+        }
       }
     }
   },

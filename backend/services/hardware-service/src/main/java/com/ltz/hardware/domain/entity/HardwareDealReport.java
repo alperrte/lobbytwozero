@@ -1,0 +1,45 @@
+package com.ltz.hardware.domain.entity;
+
+import com.ltz.hardware.domain.enums.DealReportReason;
+import com.ltz.hardware.domain.enums.DealReportStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.Getter;
+
+@Entity
+@Table(name = "hardware_deal_reports")
+@Getter
+public class HardwareDealReport {
+    @Id private UUID id;
+    @Column(name = "post_id", nullable = false, updatable = false) private UUID postId;
+    @Column(name = "comment_id", updatable = false) private UUID commentId;
+    @Column(name = "reporter_id", nullable = false, updatable = false) private UUID reporterId;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 24) private DealReportReason reason;
+    @Column(updatable = false, length = 500) private String details;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16) private DealReportStatus status;
+    @Version private Long version;
+    @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+
+    protected HardwareDealReport() { }
+
+    public HardwareDealReport(UUID postId, UUID commentId, UUID reporterId, DealReportReason reason, String details) {
+        id = UUID.randomUUID();
+        this.postId = Objects.requireNonNull(postId);
+        this.commentId = commentId;
+        this.reporterId = Objects.requireNonNull(reporterId);
+        this.reason = Objects.requireNonNull(reason);
+        this.details = details == null || details.isBlank() ? null : HardwareReviewText.clean(details, 500);
+        status = DealReportStatus.PENDING;
+        createdAt = Instant.now();
+    }
+}
