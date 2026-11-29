@@ -1,6 +1,6 @@
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { CSRF_PATH } from "@/shared/lib/session/csrf";
-import type { Brand, Campaign, CaseColor, CatalogFacets, FilterOptions, Comparison, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
+import type { Brand, Campaign, DealComment, DealPost, DealPostInput, DealSort, DealVote, CaseColor, CatalogFacets, FilterOptions, Comparison, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
 
 const base = "/api/v1/hardware";
 const id = encodeURIComponent;
@@ -93,5 +93,17 @@ export const hardwareApi = {
   deleteReview: (review: Review) => write<void>(`/reviews/${id(review.id)}?reviewVersion=${review.version}`, "DELETE"),
   reportReview: (reviewId: string, body: { reason: string; details?: string }) => write<{ id: string; deliveryStatus: string }>(`/reviews/${id(reviewId)}/reports`, "POST", body),
   campaigns: (page: number, productId?: string, signal?: AbortSignal) => read<Page<Campaign>>(`/campaigns${queryString({ page, size: 12, productId })}`, signal),
-  campaign: (campaignId: string, signal?: AbortSignal) => read<Campaign>(`/campaigns/${id(campaignId)}`, signal)
+  campaign: (campaignId: string, signal?: AbortSignal) => read<Campaign>(`/campaigns/${id(campaignId)}`, signal),
+  dealPosts: (params: { sort: DealSort; category?: string; q?: string; page: number }, signal?: AbortSignal) => read<Page<DealPost>>(`/deal-posts${queryString({ ...params, size: 12 })}`, signal),
+  dealPost: (postId: string, signal?: AbortSignal) => read<DealPost>(`/deal-posts/${id(postId)}`, signal),
+  createDealPost: (body: DealPostInput) => write<DealPost>("/deal-posts", "POST", body),
+  updateDealPost: (postId: string, body: DealPostInput & { postVersion: number }) => write<DealPost>(`/deal-posts/${id(postId)}`, "PUT", body),
+  deleteDealPost: (post: DealPost) => write<void>(`/deal-posts/${id(post.id)}?postVersion=${post.version}`, "DELETE"),
+  voteDealPost: (postId: string) => write<DealVote>(`/deal-posts/${id(postId)}/vote`, "PUT"),
+  unvoteDealPost: (postId: string) => write<DealVote>(`/deal-posts/${id(postId)}/vote`, "DELETE"),
+  dealComments: (postId: string, page: number, signal?: AbortSignal) => read<Page<DealComment>>(`/deal-posts/${id(postId)}/comments${queryString({ page, size: 20 })}`, signal),
+  createDealComment: (postId: string, body: { body: string; parentId?: string }) => write<DealComment>(`/deal-posts/${id(postId)}/comments`, "POST", body),
+  deleteDealComment: (postId: string, comment: DealComment) => write<void>(`/deal-posts/${id(postId)}/comments/${id(comment.id)}?commentVersion=${comment.version}`, "DELETE"),
+  reportDealPost: (postId: string, body: { reason: string; details?: string }) => write<{ id: string }>(`/deal-posts/${id(postId)}/reports`, "POST", body),
+  reportDealComment: (postId: string, commentId: string, body: { reason: string; details?: string }) => write<{ id: string }>(`/deal-posts/${id(postId)}/comments/${id(commentId)}/reports`, "POST", body)
 };

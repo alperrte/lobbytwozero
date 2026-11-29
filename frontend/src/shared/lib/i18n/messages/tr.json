@@ -2146,9 +2146,7 @@
       "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin.",
       "editorRecord": "Editör kampanyası",
       "aboutTitle": "Kaynağı kontrol et",
-      "priceNotice": "Fiyatlar belirtilen kaynağın gözlem anındaki kayıtlarıdır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et.",
-      "communityTitle": "Topluluk paylaşımları",
-      "communityUnavailable": "Kullanıcıların kampanya paylaşması ve yorumlaşması henüz kullanıma açık değil. Burada yalnızca yetkili editörlerin kayıtları yer alır."
+      "priceNotice": "Fiyatlar belirtilen kaynağın gözlem anındaki kayıtlarıdır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et."
     },
     "errors": {
       "400": {
@@ -2274,6 +2272,106 @@
         "formFactor": "Form faktörü",
         "cacheMb": "Önbellek",
         "rotationRpm": "Dönüş hızı"
+      }
+    },
+    "deals": {
+      "description": "Topluluğun paylaştığı kampanya ve indirimler. Fiyat ve bağlantılar kullanıcı beyanıdır; satın almadan önce kaynağı kontrol et.",
+      "notice": "Gönderilerdeki fiyatlar ve bağlantılar kullanıcılar tarafından bildirilir ve doğrulanmamıştır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et.",
+      "unverified": "kullanıcı beyanı, doğrulanmamış",
+      "detail": "Kampanya gönderisi",
+      "search": "Kampanya ara",
+      "categoryFilter": "Kategori",
+      "allCategories": "Tüm kategoriler",
+      "sortLabel": "Sıralama",
+      "sorts": {
+        "NEW": "Yeni",
+        "POPULAR": "Popüler",
+        "COMMENTED": "En çok yorumlanan"
+      },
+      "categories": {
+        "HARDWARE": "Donanım",
+        "SOFTWARE": "Yazılım",
+        "GAMES": "Oyunlar",
+        "PHONES_TABLETS": "Telefon ve tablet",
+        "CLOTHING": "Giyim",
+        "GROCERY": "Market",
+        "HOME": "Ev",
+        "SERVICES": "Hizmetler",
+        "OTHER": "Diğer"
+      },
+      "create": "Kampanya paylaş",
+      "results": "{count, number} gönderi",
+      "emptyTitle": "Henüz gönderi yok",
+      "emptyDescription": "Bu filtreyle eşleşen kampanya paylaşımı bulunmuyor. İlk paylaşımı sen yapabilirsin.",
+      "mine": "Senin gönderin",
+      "upvote": "{count, number} oy",
+      "voteOwn": "Kendi gönderine oy veremezsin.",
+      "commentCount": "{count, number} yorum",
+      "expired": "Süresi doldu",
+      "endsAt": "Bitiş: {date}",
+      "deleteTitle": "Gönderi silinsin mi?",
+      "deleteDescription": "Gönderi ve yorumları artık görünmez. Bu işlem geri alınamaz.",
+      "form": {
+        "createTitle": "Kampanya paylaş",
+        "editTitle": "Gönderiyi düzenle",
+        "category": "Kategori",
+        "title": "Başlık",
+        "body": "Açıklama",
+        "bodyHint": "Düz metin; < ve > karakterleri kullanılamaz.",
+        "sourceName": "Mağaza / kaynak (isteğe bağlı)",
+        "sourceUrl": "Bağlantı (isteğe bağlı)",
+        "sourceUrlHint": "Yalnızca https bağlantıları kabul edilir.",
+        "oldPrice": "Eski fiyat",
+        "newPrice": "Yeni fiyat",
+        "currency": "Para birimi",
+        "endsAt": "Bitiş zamanı (isteğe bağlı)",
+        "priceHint": "Fiyat girersen para birimi de geçerli olur. Fiyatlar kullanıcı beyanıdır.",
+        "publish": "Paylaş",
+        "priceInvalid": "Fiyat geçerli bir sayı olmalı.",
+        "urlInvalid": "Bağlantı güvenli bir https adresi olmalı."
+      },
+      "errors": {
+        "conflictTitle": "İşlem tamamlanamadı",
+        "conflictDescription": "Aynı başlıkla aktif bir gönderin zaten var ya da gönderi başka bir yerde değişti. Yeniden yükleyip tekrar dene.",
+        "staleDescription": "Gönderi başka bir yerde değişti. Yeniden yükleyip tekrar dene.",
+        "limitTitle": "Paylaşım sınırına ulaşıldı",
+        "limitDescription": "Kısa sürede çok fazla işlem yaptın ya da 24 saatlik gönderi sınırı doldu. Biraz bekleyip tekrar dene.",
+        "goneTitle": "Gönderi bulunamadı",
+        "goneDescription": "Gönderi silinmiş veya artık görünmüyor."
+      },
+      "comments": {
+        "title": "Yorumlar",
+        "emptyTitle": "Henüz yorum yok",
+        "emptyDescription": "İlk yorumu sen yaz.",
+        "deleted": "Bu yorum silindi.",
+        "reply": "Yanıtla",
+        "replying": "Bir yoruma yanıt yazıyorsun.",
+        "write": "Yorum yaz",
+        "send": "Gönder",
+        "deleteTitle": "Yorum silinsin mi?",
+        "deleteDescription": "Bu işlem geri alınamaz.",
+        "limitTitle": "Yanıt sınırı doldu",
+        "limitDescription": "Bu yoruma daha fazla yanıt eklenemez."
+      },
+      "report": {
+        "action": "Bildir",
+        "title": "İçeriği bildir",
+        "reason": "Sebep",
+        "details": "Ayrıntı (isteğe bağlı)",
+        "send": "Bildir",
+        "done": "Bildirimin alındı. Teşekkürler.",
+        "ownTitle": "Bildirilemedi",
+        "ownDescription": "Kendi içeriğini bildiremezsin.",
+        "duplicateTitle": "Zaten bildirdin",
+        "duplicateDescription": "Bu içeriği daha önce bildirdin.",
+        "reasons": {
+          "EXPIRED": "Kampanya sona ermiş",
+          "WRONG_INFO": "Yanlış bilgi",
+          "SPAM": "Spam",
+          "SUSPICIOUS_LINK": "Şüpheli bağlantı",
+          "INAPPROPRIATE": "Uygunsuz içerik",
+          "OTHER": "Diğer"
+        }
       }
     }
   },

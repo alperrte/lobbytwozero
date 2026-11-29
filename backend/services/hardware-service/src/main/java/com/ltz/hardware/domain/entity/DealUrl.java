@@ -1,0 +1,41 @@
+package com.ltz.hardware.domain.entity;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** User supplied links are stored and rendered only; the backend never fetches them. */
+public final class DealUrl {
+    private static final int MAX_LENGTH = 2048;
+    private static final Pattern IPV4 = Pattern.compile("^[0-9.]+$");
+
+    private DealUrl() { }
+
+    public static String clean(String value) {
+        if (value == null || value.isBlank()) return null;
+        var text = value.strip();
+        if (text.length() > MAX_LENGTH
+                || text.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) {
+            throw new IllegalArgumentException("Geçersiz bağlantı");
+        }
+        URI uri;
+        try {
+            uri = new URI(text);
+        } catch (URISyntaxException exception) {
+            throw new IllegalArgumentException("Geçersiz bağlantı", exception);
+        }
+        var host = uri.getHost();
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null
+                || uri.getFragment() != null || (uri.getPort() != -1 && uri.getPort() != 443)) {
+            throw new IllegalArgumentException("Yalnız https bağlantıları kabul edilir");
+        }
+        var lower = host.toLowerCase(Locale.ROOT);
+        if (!lower.contains(".") || lower.startsWith("[") || IPV4.matcher(lower).matches()
+                || "localhost".equals(lower) || lower.endsWith(".localhost") || lower.endsWith(".local")
+                || lower.endsWith(".internal") || lower.endsWith(".lan")) {
+            throw new IllegalArgumentException("Bağlantı ana makinesi kabul edilmiyor");
+        }
+        return text;
+    }
+}

@@ -16,7 +16,7 @@ const workshopParts = [
   part(4, "STORAGE", "990 Pro 2 TB"), part(5, "GPU", "GeForce RTX 4070 Super"), part(6, "GPU", "Radeon RX 7800 XT")
 ];
 const seededComponents = () => workshopParts.slice(0, 5).map((item, index) => ({ id: `00000000-0000-0000-0000-0000000001${index}0`, category: item.category, productId: item.id, modelName: item.model, brandName: null, brandId: null, quantity: 1, source: "MANUAL", version: 0, specifications: specs }));
-const campaign = { id: secondId, productId: firstId, title: "Fixture campaign", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", originalPrice: 200, salePrice: 150, currency: "TRY", discountPercent: 25, startsAt: "2026-01-01T00:00:00Z", endsAt: "2027-01-01T00:00:00Z", observedAt: now, status: "ACTIVE", version: 0 };
+const deal = { id: secondId, category: "HARDWARE", title: "Fixture deal", body: "Fixture deal description", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: null, expired: false, status: "VISIBLE", upvoteCount: 2, commentCount: 0, viewerVoted: false, mine: false, version: 0, createdAt: now, updatedAt: now };
 const review = { id: secondId, productId: firstId, body: "Fixture experience", rating: 4, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
 const paged = (items: unknown[], page = 0) => ({ items, page, size: 12, totalElements: items.length, totalPages: items.length ? 1 : 0 });
 
@@ -82,8 +82,10 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
       if (method === "PUT") { const existing = reviews.find((item) => path.endsWith(item.id))!; expect(body.reviewVersion).toBe(existing.version); Object.assign(existing, { body: body.body, rating: body.rating, version: existing.version + 1 }); return respond(route, existing); }
       if (method === "DELETE") { const existing = reviews.find((item) => path.endsWith(item.id))!; expect(Number(url.searchParams.get("reviewVersion"))).toBe(existing.version); reviews = reviews.filter((item) => !path.endsWith(item.id)); return respond(route, null, 204); }
     }
-    if (path === "/campaigns") return respond(route, paged(options.empty ? [] : [campaign]));
-    if (path === `/campaigns/${secondId}`) return respond(route, campaign);
+    if (path === "/deal-posts") return respond(route, paged(options.empty ? [] : [deal]));
+    if (path === `/deal-posts/${secondId}`) return respond(route, deal);
+    if (path === `/deal-posts/${secondId}/comments`) return respond(route, paged([]));
+    if (path === `/deal-posts/${secondId}/vote`) return respond(route, { voted: method === "PUT", upvoteCount: method === "PUT" ? 3 : 2 });
     return respond(route, { code: "UNEXPECTED_TEST_REQUEST" }, 404);
   });
   return calls;
@@ -411,7 +413,7 @@ for (const [width, theme, locale] of [[375, "light", "en"], [768, "dark", "tr"],
 
 test("boş katalog, bilgisayar ve kampanya kayıtları örnek veriye dönüşmez", async ({ page }) => {
   await installHardware(page, { empty: true });
-  for (const [path, heading] of [["/tr/donanimlar", "Bu seçimde donanım bulunamadı"], ["/tr/profil/bilgisayarlarim", "İlk bilgisayarını kur"], ["/tr/donanimlar/kampanyalar", "Şu an geçerli kampanya yok"]]) {
+  for (const [path, heading] of [["/tr/donanimlar", "Bu seçimde donanım bulunamadı"], ["/tr/profil/bilgisayarlarim", "İlk bilgisayarını kur"], ["/tr/donanimlar/kampanyalar", "Henüz gönderi yok"]]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main")).not.toContainText("Fixture");
@@ -470,13 +472,17 @@ for (const status of [401, 403, 404, 429, 500, 503]) {
   });
 }
 
-test("kampanya detayı gerçek detail isteğini kullanır; forum eylemi uydurulmaz", async ({ page }) => {
+test("kampanya forumu gerçek deal-posts isteklerini kullanır; fiyat doğrulanmamış etiketlidir", async ({ page }) => {
   const calls = await installHardware(page);
   await page.goto("/tr/donanimlar/kampanyalar");
-  await page.getByRole("button", { name: "Fixture campaign" }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("href", campaign.sourceUrl);
-  expect(calls.some((call) => call.path === `/campaigns/${secondId}`)).toBe(true);
-  await expect(page.getByRole("button", { name: /paylaş|oy ver/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Fixture deal" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("href", deal.sourceUrl);
+  await expect(dialog.getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("rel", /nofollow ugc noopener noreferrer/);
+  await expect(dialog.getByText("kullanıcı beyanı, doğrulanmamış")).toBeVisible();
+  await dialog.getByRole("button", { name: /oy/ }).click();
+  await expect.poll(() => calls.some((call) => call.path === `/deal-posts/${secondId}/vote`)).toBe(true);
+  expect(calls.some((call) => call.path === `/deal-posts/${secondId}`)).toBe(true);
 });
 
 for (const width of [375, 768, 1440]) for (const theme of ["dark", "light"]) for (const locale of ["tr", "en"]) {
