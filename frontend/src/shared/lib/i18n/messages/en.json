@@ -491,7 +491,7 @@
       "guestState": "Not signed in",
       "signIn": "Sign in",
       "signedIn": "Your account",
-      "guestNote": "Account features are not ready yet; sign-in and profile pages will be added in later steps.",
+      "guestNote": "Sign in to see your profile and account settings.",
       "soon": "Soon",
       "items": {
         "info": "Profile info",
@@ -2617,6 +2617,24 @@
     }
   },
   "AccountSettings": {
+    "summary": {
+      "pending": "…",
+      "visitors": "Visitors",
+      "guest": {
+        "BASIC": "Basic profile",
+        "DETAILED": "Detailed profile"
+      },
+      "appearance": "Language and theme",
+      "locale": {
+        "tr": "Türkçe",
+        "en": "English"
+      },
+      "recommendations": "Personal recommendations",
+      "on": "On",
+      "off": "Off",
+      "steamLinked": "Linked",
+      "steamNotLinked": "Not linked"
+    },
     "title": "Account settings",
     "description": "Manage who can see your profile, your account preferences and how your data is used.",
     "back": "← Back to my profile",
@@ -2718,6 +2736,11 @@
       }
     },
     "age": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year",
+      "adultHint": "Based on this date you are over 18.",
+      "minorHint": "Based on this date you are under 18; verification is not possible.",
       "title": "Age verification",
       "loading": "Loading age status…",
       "loadFailed": "Could not load age status.",

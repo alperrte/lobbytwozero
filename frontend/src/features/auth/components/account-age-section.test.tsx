@@ -46,6 +46,17 @@ function renderSection(me: Partial<AuthMe> = {}) {
   );
 }
 
+/** Site seçicisiyle (Gün/Ay/Yıl `Select`) tarih seçer; ay adı Türkçe yazılır. */
+async function pickDate(day: string, month: string, year: string) {
+  const choose = async (field: string, option: string) => {
+    fireEvent.click(await screen.findByRole("combobox", { name: field }));
+    fireEvent.click(await screen.findByRole("option", { name: option }));
+  };
+  await choose("Yıl", year);
+  await choose("Ay", month);
+  await choose("Gün", day);
+}
+
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset();
   reload.mockReset();
@@ -54,18 +65,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AccountAgeSection", () => {
-  it("doğrulanmamışken etiketli, bday otomatik tamamlamalı tarih alanı gösterir", async () => {
+  it("doğrulanmamışken gün/ay/yıl seçicili etiketli tarih grubu gösterir", async () => {
     renderSection();
-    const input = await screen.findByLabelText("Doğum tarihin");
-    expect(input).toHaveAttribute("type", "date");
-    expect(input).toHaveAttribute("autocomplete", "bday");
+    expect(await screen.findByRole("group", { name: "Doğum tarihin" })).toBeInTheDocument();
+    for (const name of ["Gün", "Ay", "Yıl"]) expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yaşımı doğrula" })).toBeDisabled();
+  });
+
+  it("tarih tamamlanınca yerel yaş ipucu gösterir ve gönderimi açar", async () => {
+    renderSection();
+    await pickDate("17", "Mayıs", "1990");
+    expect(screen.getByText("Bu tarihe göre 18 yaşından büyüksün.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yaşımı doğrula" })).toBeEnabled();
   });
 
   it("beyanı gönderir, tarihi temizler, tokenı yeniler ve oturumu yeniden yükler", async () => {
     api.verifyAge.mockResolvedValue(undefined);
     renderSection();
-    fireEvent.change(await screen.findByLabelText("Doğum tarihin"), { target: { value: "1990-05-17" } });
+    await pickDate("17", "Mayıs", "1990");
     api.getMe.mockResolvedValue({ ...base, adultVerified: true });
     fireEvent.click(screen.getByRole("button", { name: "Yaşımı doğrula" }));
 
@@ -88,18 +105,18 @@ describe("AccountAgeSection", () => {
   it("18 yaş altı beyanında hata gösterir ve formu korur", async () => {
     api.verifyAge.mockRejectedValue(new ApiHttpError(403, { code: "AGE_NOT_ELIGIBLE" }));
     renderSection();
-    fireEvent.change(await screen.findByLabelText("Doğum tarihin"), { target: { value: "2015-01-01" } });
+    await pickDate("1", "Ocak", "2015");
     fireEvent.click(screen.getByRole("button", { name: "Yaşımı doğrula" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Yaş doğrulaması tamamlanamadı.");
     expect(api.refreshSession).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Doğum tarihin")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Doğum tarihin" })).toBeInTheDocument();
   });
 
   it("güvence yetersizse (STEP_UP_REQUIRED) yönlendirici mesaj gösterir", async () => {
     api.verifyAge.mockRejectedValue(new ApiHttpError(403, { code: "STEP_UP_REQUIRED" }));
     renderSection();
-    fireEvent.change(await screen.findByLabelText("Doğum tarihin"), { target: { value: "1990-05-17" } });
+    await pickDate("17", "Mayıs", "1990");
     fireEvent.click(screen.getByRole("button", { name: "Yaşımı doğrula" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("iki aşamalı doğrulamayı aç");
@@ -108,7 +125,7 @@ describe("AccountAgeSection", () => {
   it("çok fazla denemede uyarır", async () => {
     api.verifyAge.mockRejectedValue(new ApiHttpError(429, { code: "TOO_MANY_ATTEMPTS", retryAfterSeconds: 7200 }));
     renderSection();
-    fireEvent.change(await screen.findByLabelText("Doğum tarihin"), { target: { value: "2015-01-01" } });
+    await pickDate("1", "Ocak", "2015");
     fireEvent.click(screen.getByRole("button", { name: "Yaşımı doğrula" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Çok fazla deneme");
@@ -123,7 +140,7 @@ describe("AccountAgeSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Evet, geri al" }));
 
     await waitFor(() => expect(api.revokeAge).toHaveBeenCalledTimes(1));
-    expect(await screen.findByLabelText("Doğum tarihin")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Doğum tarihin" })).toBeInTheDocument();
     expect(reload).toHaveBeenCalled();
   });
 
@@ -131,7 +148,7 @@ describe("AccountAgeSection", () => {
     api.verifyAge.mockResolvedValue(undefined);
     api.refreshSession.mockRejectedValue(new ApiHttpError(401, { code: "SESSION_INVALID" }));
     renderSection();
-    fireEvent.change(await screen.findByLabelText("Doğum tarihin"), { target: { value: "1990-05-17" } });
+    await pickDate("17", "Mayıs", "1990");
     api.getMe.mockResolvedValue({ ...base, adultVerified: true });
     fireEvent.click(screen.getByRole("button", { name: "Yaşımı doğrula" }));
 

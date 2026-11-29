@@ -105,6 +105,23 @@ class GatewaySecurityFiltersTest {
     }
 
     @Test
+    void ayniHosttakiBaskaUygulamaninOneksizCereziHostCereziniEzmez() throws ServletException, java.io.IOException {
+        // Çerezler porta göre ayrılmaz: localhost'taki başka bir uygulamanın XSRF-TOKEN/ltz_access çerezi önce gelse de
+        // __Host- önekli LTZ çerezi kullanılır (frontend de başlığa bunu yazar).
+        CookieBearerFilter filter = new CookieBearerFilter(properties("", 120));
+        MockHttpServletRequest request = request("POST", "/api/v1/user/me/onboarding/complete");
+        request.setCookies(new Cookie("ltz_access", "yabanci"), new Cookie("XSRF-TOKEN", "yabanci"),
+                new Cookie("__Host-ltz_access", TOKEN), new Cookie("__Host-XSRF-TOKEN", "abc"));
+        request.addHeader("X-XSRF-TOKEN", "abc");
+        request.addHeader("Origin", ORIGIN);
+        Capture chain = new Capture();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertThat(chain.reached.get().getHeader("Authorization")).isEqualTo("Bearer " + TOKEN);
+    }
+
+    @Test
     void izinsizOriginliCerezliPostEslesenCsrfeRagmenReddedilir() throws ServletException, java.io.IOException {
         CookieBearerFilter filter = new CookieBearerFilter(properties("", 120));
         MockHttpServletRequest request = request("DELETE", "/api/v1/library/items/1");

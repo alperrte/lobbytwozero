@@ -6,6 +6,7 @@ import { useRequireSession } from "@/features/auth";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
+import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { MAX_FAVORITES } from "../catalog/games";
@@ -21,6 +22,10 @@ import { PlayerTypePicker } from "./player-type-picker";
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileHeader } from "./profile-header";
 import { ProfileStateNotice } from "./profile-state-notice";
+import { SettingsCard, SettingsHeader, SettingsNav, useActiveSection, type SettingsNavGroup } from "./settings-layout";
+
+/** Düzenleme bölümlerinin menü ve kart simgeleri. */
+const SECTION_ICONS: Record<EditSection, IconName> = { images: "image", info: "user", prefs: "gamepad" };
 
 const MAX_BYTES: Record<ImageKind, number> = { avatar: 2 * 1024 * 1024, cover: 4 * 1024 * 1024 };
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif"];
@@ -124,6 +129,7 @@ function EditFields({ initial }: { initial: MyProfile }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const active = useActiveSection(EDIT_SECTIONS);
 
   const changed = changedFields(draftOf(profile), { displayName, bio, country, types, genres, platforms });
   const dirty = changed.length > 0;
@@ -197,50 +203,52 @@ function EditFields({ initial }: { initial: MyProfile }) {
   }
 
   const previewName = displayName.trim() === "" ? null : displayName.trim();
+  const navGroups: SettingsNavGroup[] = [
+    {
+      id: "edit",
+      items: EDIT_SECTIONS.map((section) => ({
+        id: section,
+        label: t(`sections.${section satisfies EditSection}`),
+        icon: SECTION_ICONS[section]
+      }))
+    }
+  ];
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-      <div>
-        <button type="button" onClick={leave} className="text-sm text-brand-text hover:underline">
-          {t("back")}
-        </button>
-        <h1 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">{t("editTitle")}</h1>
-        <p className="mt-1 max-w-2xl text-text-secondary">{t("editDescription")}</p>
-      </div>
+      <SettingsHeader
+        back={
+          <button type="button" onClick={leave} className="text-sm text-brand-text hover:underline">
+            {t("back")}
+          </button>
+        }
+        icon="pencil"
+        title={t("editTitle")}
+        description={t("editDescription")}
+      >
+        <section aria-label={t("preview")} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-sm font-semibold">
+              <Icon name="eye" className="size-4 text-brand-text" />
+              {t("preview")}
+            </h2>
+            <p className="text-xs text-text-secondary">{t("previewHint")}</p>
+          </div>
+          {/* Önizleme yalnız görseldir: başlığı ve bağlantıları yardımcı teknolojiye ikinci kez okutulmaz. */}
+          <div aria-hidden="true" inert>
+            <ProfileHeader compact profile={{ ...profile, displayName: previewName, memberSince: profile.memberSince }} />
+          </div>
+        </section>
+      </SettingsHeader>
 
-      <section aria-label={t("preview")} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-base font-semibold">{t("preview")}</h2>
-          <p className="text-xs text-text-secondary">{t("previewHint")}</p>
-        </div>
-        {/* Önizleme yalnız görseldir: başlığı ve bağlantıları yardımcı teknolojiye ikinci kez okutulmaz. */}
-        <div aria-hidden="true" inert>
-          <ProfileHeader compact profile={{ ...profile, displayName: previewName, memberSince: profile.memberSince }} />
-        </div>
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
-        <nav aria-label={t("sectionsNav")} className="lg:sticky lg:top-24 lg:self-start">
-          <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1">
-            {EDIT_SECTIONS.map((section) => (
-              <li key={section} className="shrink-0">
-                <a
-                  href={`#${section}`}
-                  className="inline-flex min-h-10 w-full items-center rounded-control border-l-2 border-transparent px-3 text-sm text-text-secondary transition-colors hover:border-primary hover:bg-surface-elevated hover:text-text-primary"
-                >
-                  {t(`sections.${section satisfies EditSection}`)}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <SettingsNav label={t("sectionsNav")} groups={navGroups} active={active} />
 
         <div className="flex min-w-0 flex-col gap-6">
           <ImagesCard profile={profile} onChange={setProfile} />
 
-          <section id="info" className="flex scroll-mt-24 flex-col gap-5 rounded-panel border border-border bg-surface p-5 sm:p-6">
-            <h2 className="font-display text-base font-semibold">{t("info")}</h2>
-
+          <SettingsCard id="info" icon={SECTION_ICONS.info} title={t("info")}>
+            <div className="flex flex-col gap-5">
             <Field label={t("displayName")} htmlFor={ids.name} hint={t("displayNameHint")}>
               <input
                 id={ids.name}
@@ -267,10 +275,11 @@ function EditFields({ initial }: { initial: MyProfile }) {
                 <CountrySelect id={ids.country} value={country} onChange={setCountry} />
               </div>
             </Field>
-          </section>
+            </div>
+          </SettingsCard>
 
-          <section id="prefs" className="flex scroll-mt-24 flex-col gap-5 rounded-panel border border-border bg-surface p-5 sm:p-6">
-            <h2 className="font-display text-base font-semibold">{t("sections.prefs")}</h2>
+          <SettingsCard id="prefs" icon={SECTION_ICONS.prefs} title={t("sections.prefs")}>
+            <div className="flex flex-col gap-5">
             <PlayerTypePicker value={types} onChange={setTypes} />
             <OptionPicker
               label={t("genres")}
@@ -289,7 +298,8 @@ function EditFields({ initial }: { initial: MyProfile }) {
               onChange={setPlatforms}
               max={MAX_FAVORITES}
             />
-          </section>
+            </div>
+          </SettingsCard>
         </div>
       </div>
 
@@ -424,34 +434,53 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
   }
 
   return (
-    <section id="images" className="scroll-mt-24 rounded-panel border border-border bg-surface p-5 sm:p-6">
-      <h2 className="mb-4 font-display text-base font-semibold">{t("images")}</h2>
-      <div className="h-32 overflow-hidden rounded-control bg-surface-elevated sm:h-44">
-        {profile.cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.cover.small} alt="" className="size-full object-cover" referrerPolicy="no-referrer" />
-        ) : null}
-      </div>
-      <ImageButtons
-        kind="cover"
-        hasImage={profile.cover !== null}
-        busy={busyKind === "cover"}
-        disabled={busyKind !== null}
-        onPick={(file) => void upload("cover", file)}
-        onRemove={() => setConfirmKind("cover")}
-      />
-      <div className="mt-5 flex items-center gap-4">
-        <ProfileAvatar name={name} src={profile.avatar?.small ?? null} className="size-20 shrink-0" />
-        <ImageButtons
-          kind="avatar"
-          hasImage={profile.avatar !== null}
-          busy={busyKind === "avatar"}
-          disabled={busyKind !== null}
-          onPick={(file) => void upload("avatar", file)}
-          onRemove={() => setConfirmKind("avatar")}
+    <SettingsCard id="images" icon={SECTION_ICONS.images} title={t("images")}>
+      {/* Kapak ve fotoğraf profildeki gibi üst üste gösterilir: kullanıcı sonucu yüklerken görür. */}
+      <div className="relative">
+        <div className="h-32 overflow-hidden rounded-panel border border-border bg-surface-elevated sm:h-44">
+          {profile.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={profile.cover.small} alt="" className="size-full object-cover" referrerPolicy="no-referrer" />
+          ) : (
+            <div aria-hidden="true" className="grid size-full place-items-center text-text-secondary">
+              <Icon name="image" className="size-8 opacity-60" />
+            </div>
+          )}
+        </div>
+        <ProfileAvatar
+          name={name}
+          src={profile.avatar?.small ?? null}
+          className="absolute -bottom-8 left-4 size-20 shrink-0 ring-4 ring-surface sm:left-6"
         />
       </div>
-      <p className="mt-3 text-xs text-text-secondary">{t("imageHint")}</p>
+      <div className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-panel border border-border bg-surface-elevated/40 p-4">
+          <p className="text-sm font-medium">{t("changeCover")}</p>
+          <ImageButtons
+            kind="cover"
+            hasImage={profile.cover !== null}
+            busy={busyKind === "cover"}
+            disabled={busyKind !== null}
+            onPick={(file) => void upload("cover", file)}
+            onRemove={() => setConfirmKind("cover")}
+          />
+        </div>
+        <div className="rounded-panel border border-border bg-surface-elevated/40 p-4">
+          <p className="text-sm font-medium">{t("changeAvatar")}</p>
+          <ImageButtons
+            kind="avatar"
+            hasImage={profile.avatar !== null}
+            busy={busyKind === "avatar"}
+            disabled={busyKind !== null}
+            onPick={(file) => void upload("avatar", file)}
+            onRemove={() => setConfirmKind("avatar")}
+          />
+        </div>
+      </div>
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-text-secondary">
+        <Icon name="info" className="size-3.5 shrink-0" />
+        {t("imageHint")}
+      </p>
       <div aria-live="polite">
         {error ? (
           <p role="alert" className="mt-2 text-sm text-brand-text">
@@ -472,7 +501,7 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
           onCancel={() => setConfirmKind(null)}
         />
       ) : null}
-    </section>
+    </SettingsCard>
   );
 }
 
