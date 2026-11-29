@@ -56,7 +56,7 @@ class VerificationCodeDispatcherTest {
 
         org.mockito.ArgumentCaptor<VerificationCodeMail> sent = org.mockito.ArgumentCaptor
                 .forClass(VerificationCodeMail.class);
-        org.mockito.Mockito.verify(mailPort).sendVerificationCode(sent.capture());
+        verify(mailPort).sendVerificationCode(sent.capture());
         org.assertj.core.api.Assertions.assertThat(sent.getValue().requestLocale()).isEqualTo("en");
     }
 
