@@ -42,22 +42,22 @@ class OAuthConfigTest {
         assertThatCode(() -> new OAuthConfig(all, profile("prod"))).doesNotThrowAnyException();
     }
 
+    private static void rejects(OAuthProperties properties, MockEnvironment environment, String message) {
+        assertThatThrownBy(() -> new OAuthConfig(properties, environment))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining(message);
+    }
+
     @Test
     void prodProfilindeHttpAdresleriAcilisiDurdurur() {
         String https = "https://steamcommunity.com";
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTP, HTTPS, https, "https://google.example", "id", "secret"), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("public-base-url");
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTPS, HTTP, https, "https://google.example", "id", "secret"), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("frontend-redirect-url");
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTPS, HTTPS, "http://steamcommunity.com", "https://google.example", "id", "secret"),
-                profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("steam.open-id-endpoint");
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTPS, HTTPS, https, "http://google.example", "id", "secret"), profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("google.");
+        rejects(properties(HTTP, HTTPS, https, "https://google.example", "id", "secret"), profile("prod"),
+                "public-base-url");
+        rejects(properties(HTTPS, HTTP, https, "https://google.example", "id", "secret"), profile("prod"),
+                "frontend-redirect-url");
+        rejects(properties(HTTPS, HTTPS, "http://steamcommunity.com", "https://google.example", "id", "secret"),
+                profile("prod"), "steam.open-id-endpoint");
+        rejects(properties(HTTPS, HTTPS, https, "http://google.example", "id", "secret"), profile("prod"),
+                "google.");
     }
 
     @Test
@@ -69,14 +69,10 @@ class OAuthConfigTest {
 
     @Test
     void yarimGoogleKimlikBilgisiHerProfildeAcilisiDurdurur() {
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "id", ""),
-                profile("dev")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("set together");
-        assertThatThrownBy(() -> new OAuthConfig(
-                properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "", "secret"),
-                profile("prod")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("set together");
+        rejects(properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "id", ""),
+                profile("dev"), "set together");
+        rejects(properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "", "secret"),
+                profile("prod"), "set together");
     }
 
     @Test

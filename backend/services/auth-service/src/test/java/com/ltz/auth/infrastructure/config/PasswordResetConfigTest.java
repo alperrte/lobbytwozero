@@ -30,7 +30,9 @@ class PasswordResetConfigTest {
 
     @Test
     void prodProfilindeHttpBaglantiAcilisiDurdurur() {
-        assertThatThrownBy(() -> new PasswordResetConfig(properties("http://ltz.example/sifre-sifirla"), profile("prod")))
+        var httpLink = properties("http://ltz.example/sifre-sifirla");
+        var environment = profile("prod");
+        assertThatThrownBy(() -> new PasswordResetConfig(httpLink, environment))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("link-base-url");
     }
 

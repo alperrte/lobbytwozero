@@ -1,6 +1,7 @@
 package com.ltz.auth.domain.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 
@@ -70,11 +71,9 @@ class AccountStatusChangedAtTest {
     void gecersizGecisDegisimAniniOynatmaz() {
         Account account = pending();
 
-        try {
-            account.changeStatus(AccountStatus.PENDING_VERIFICATION, T1);
-        } catch (IllegalStateException expected) {
-            // izin verilmeyen geçiş
-        }
+        // izin verilmeyen geçiş
+        assertThatThrownBy(() -> account.changeStatus(AccountStatus.PENDING_VERIFICATION, T1))
+                .isInstanceOf(IllegalStateException.class);
 
         assertThat(account.getStatusChangedAt()).isEqualTo(T0);
     }
