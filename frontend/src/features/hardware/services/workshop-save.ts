@@ -8,13 +8,14 @@ export type WorkshopSaveInput = {
   saved: Partial<Record<WorkshopSlot, Component>>;
   /** Profil oluşturulur/güncellenir oluşturulmaz çağrılır; sonraki bileşen kaydı başarısız olsa da ekran doğru profili açar. */
   onProfile?: (profile: Profile) => void;
+  onComponentSaved?: (profileVersion: number) => void;
 };
 
 /**
  * Atölye kaydı sıralıdır: önce profil (ad ve kasa rengi), sonra değişen her parça. Her yazma isteği bir önceki yanıtın
  * `profileVersion` değeriyle gider (iyimser kilit); çakışmada (409) zincir durur ve hata çağırana iletilir.
  */
-export async function saveWorkshop({ profile, draft, saved, onProfile }: WorkshopSaveInput): Promise<{ profile: Profile; version: number; changedComponents: number }> {
+export async function saveWorkshop({ profile, draft, saved, onProfile, onComponentSaved }: WorkshopSaveInput): Promise<{ profile: Profile; version: number; changedComponents: number }> {
   const name = draft.name.trim();
   let current: Profile;
   if (!profile) current = await hardwareApi.createProfile({ name, deviceType: "DESKTOP", caseColor: draft.caseColor });
@@ -26,6 +27,7 @@ export async function saveWorkshop({ profile, draft, saved, onProfile }: Worksho
   for (const change of changes) {
     const response = await hardwareApi.saveComponent(current.id, { profileVersion: version, category: change.slot, quantity: change.quantity, productId: change.productId }, change.componentId);
     version = response.profileVersion;
+    onComponentSaved?.(version);
   }
   return { profile: current, version, changedComponents: changes.length };
 }

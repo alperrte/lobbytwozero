@@ -15,6 +15,8 @@ export function ProfileWorkspace({ profileId, onChanged, onDeleted }: { profileI
   const t = useTranslations("Hardware");
   const [page, setPage] = useState(0);
   const detail = useHardwareQuery(`profile:${profileId}:${page}`, (signal) => hardwareApi.profile(profileId, page, signal));
+  const lastPage = Math.max(0, (detail.data?.totalPages ?? 1) - 1);
+  if (detail.data && page > lastPage) setPage(lastPage);
   const [editing, setEditing] = useState<Profile>();
   const [component, setComponent] = useState<{ value?: Component; profileVersion: number }>();
   const [privacy, setPrivacy] = useState(false);
