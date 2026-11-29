@@ -508,6 +508,21 @@ test("kampanya forumu gerçek deal-posts isteklerini kullanır; fiyat doğrulanm
   expect(calls.some((call) => call.path === `/deal-posts/${secondId}`)).toBe(true);
 });
 
+test("kampanya paylaş popup değil tam sayfadır; taslak yenilemede geri gelir, breadcrumb listeye döner", async ({ page }) => {
+  await installHardware(page);
+  await page.goto("/tr/donanimlar/kampanyalar");
+  await page.getByRole("link", { name: "Kampanya paylaş" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar\/yeni$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator('input[name="title"]').fill("Yarım kalan kampanya");
+  await expect(page.getByText(/Taslak kaydedildi/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('input[name="title"]')).toHaveValue("Yarım kalan kampanya");
+  await expect(page.getByText(/taslağın geri yüklendi/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Sayfa yolu" }).getByRole("link", { name: "Kampanyalar" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar$/);
+});
+
 test("misafir kampanya formunu açamaz ve giriş bağlantısı filtreli sayfaya döner", async ({ page }) => {
   await installHardware(page, { status: 401 });
   await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");

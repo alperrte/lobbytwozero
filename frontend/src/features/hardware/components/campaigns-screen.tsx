@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useRouter } from "@/shared/lib/i18n/navigation";
+import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
@@ -10,7 +10,6 @@ import { hardwareApi } from "../services/hardware-api";
 import { useHardwareQuery } from "../hooks/use-hardware-query";
 import { dealCategories, dealSorts, type DealCategory, type DealSort } from "../types/hardware";
 import { DealDetail, DealFacts } from "./deal-detail";
-import { DealPostForm } from "./deal-form";
 import { ovalPrimaryButton, panel, HardwareEmpty, HardwareError, HardwareHeading, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
 /** Kampanyalar: kullanıcı gönderili forum. Fiyat/bağlantı kullanıcı beyanıdır; liste ve detay oturum gerektirir. */
@@ -28,7 +27,6 @@ export function CampaignsScreen() {
   const q = (search.get("q") ?? "").slice(0, 80);
   const result = useHardwareQuery(`deals:${sort}:${category ?? ""}:${q}:${page}`, (signal) => hardwareApi.dealPosts({ sort, category, q: q || undefined, page }, signal), true, "deals");
   const [selected, setSelected] = useState<string>();
-  const [creating, setCreating] = useState(false);
 
   function go(next: { sort?: DealSort; category?: DealCategory | ""; q?: string; page?: number }) {
     const merged = { sort, category: category ?? "", q, page, ...next };
@@ -54,7 +52,7 @@ export function CampaignsScreen() {
           </form>
           <Select aria-label={t("deals.categoryFilter")} className="w-full sm:w-56" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
             options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
-          {result.data ? <button type="button" className={ovalPrimaryButton} onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{t("deals.create")}</button> : null}
+          {result.data ? <Link href="/hardware/campaigns/new" className={ovalPrimaryButton}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
         </div>
         <div role="group" aria-label={t("deals.sortLabel")} className="flex flex-wrap gap-2">
           {dealSorts.map((value) => <button key={value} type="button" aria-pressed={sort === value}
@@ -84,6 +82,5 @@ export function CampaignsScreen() {
       </aside>
     </div>
     {selected ? <DealDetail postId={selected} onClose={() => setSelected(undefined)} onChanged={result.reload} /> : null}
-    {creating ? <DealPostForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); result.reload(); }} /> : null}
   </>;
 }

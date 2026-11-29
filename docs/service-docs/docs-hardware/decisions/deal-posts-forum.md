@@ -14,6 +14,12 @@ Kampanyalar sayfası yalnız admin kataloğunu (`hardware_campaigns`) gösteriyo
 - Sayaçlar atomik SQL ile güncellenir; yazar düzenlemesi oy/yorum yüzünden 409 almaz.
 - Ayrı `hardware_deal_audit` tablosu (append-only); outbox yok.
 
+## Paylaşım sayfası ve taslak
+
+- Kampanya paylaşma popup değil tam sayfadır: `/hardware/campaigns/new` (TR: `/donanimlar/kampanyalar/yeni`). Breadcrumb: Donanımlar / Kampanyalar / Kampanya paylaş; Kampanyalar bağlantısı listeye döner. Düzenleme popup olarak kalır.
+- Yarım kalan form tarayıcıda `localStorage` anahtarı `ltz.hardware.deal-draft.v1` altında 24 saat saklanır (500 ms debounce). Sunucuya gitmez, gizli veri içermez; yayınlama, "Taslağı sil" veya süre dolması silmeye yol açar. Bozuk/süresi dolmuş kayıt okunurken temizlenir.
+- Taslak yalnız o tarayıcıda geçerlidir; cihazlar arası senkron yoktur (bilinçli, backend değişikliği gerektirmez).
+
 ## Ekip dışı/yorum gerektiren seçimler (Alper onayına sunuldu)
 - Okuma da oturum ister. Kendi gönderine oy ve kendi içeriğini raporlama 400.
 - 24 saatte 10 gönderi sınırı (429); aynı başlık aktif gönderi tekrarı 409; kök yorum başına 100 yanıt.

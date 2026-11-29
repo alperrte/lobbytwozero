@@ -68,6 +68,7 @@ export const pathnames = {
   "/performance": { tr: "/performans", en: "/performance" },
   "/hardware": { tr: "/donanimlar", en: "/hardware" },
   "/hardware/campaigns": { tr: "/donanimlar/kampanyalar", en: "/hardware/campaigns" },
+  "/hardware/campaigns/new": { tr: "/donanimlar/kampanyalar/yeni", en: "/hardware/campaigns/new" },
   "/hardware/compare": { tr: "/donanimlar/karsilastir", en: "/hardware/compare" },
   "/hardware/[productId]": { tr: "/donanimlar/[productId]", en: "/hardware/[productId]" },
   "/profile/computers": { tr: "/profil/bilgisayarlarim", en: "/profile/computers" },

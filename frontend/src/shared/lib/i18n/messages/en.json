@@ -2376,6 +2376,13 @@
           "INAPPROPRIATE": "Inappropriate content",
           "OTHER": "Other"
         }
+      },
+      "createDescription": "Share a deal you found with the community. What you write is kept as a draft in this browser for 24 hours.",
+      "draft": {
+        "hint": "Draft saves automatically (in this browser, for 24 hours).",
+        "saved": "Draft saved · {time}",
+        "restored": "Your unfinished draft was restored (last saved: {time}).",
+        "discard": "Discard draft"
       }
     }
   },

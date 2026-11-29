@@ -2376,6 +2376,13 @@
           "INAPPROPRIATE": "Uygunsuz içerik",
           "OTHER": "Diğer"
         }
+      },
+      "createDescription": "Bulduğun kampanyayı toplulukla paylaş. Yazdıkların taslak olarak bu tarayıcıda 24 saat saklanır.",
+      "draft": {
+        "hint": "Taslak otomatik kaydedilir (bu tarayıcıda, 24 saat).",
+        "saved": "Taslak kaydedildi · {time}",
+        "restored": "Yarım kalan taslağın geri yüklendi (son kayıt: {time}).",
+        "discard": "Taslağı sil"
       }
     }
   },
