@@ -1775,6 +1775,7 @@
     "common": {
       "loading": "Donanım bilgileri yükleniyor…",
       "reload": "Yeniden yükle",
+      "signIn": "Giriş yap",
       "unknown": "Bilinmiyor",
       "noImage": "Görsel mevcut değil",
       "clear": "Temizle",
@@ -2155,7 +2156,7 @@
       },
       "401": {
         "title": "Oturum gerekli",
-        "description": "Bu donanım alanı doğrulanmış oturum gerektirir. Giriş akışı bu arayüze henüz bağlanmadı. Mevcut oturumun varsa yeniden yükleyebilirsin."
+        "description": "Donanım alanına erişmek için giriş yap."
       },
       "403": {
         "title": "İşleme izin verilmedi",
@@ -2220,6 +2221,9 @@
       "more": "Diğer",
       "results": "Ürün sonuçları",
       "productsFound": "ürün bulundu",
+      "noReviews": "Henüz değerlendirme yok",
+      "reviewCount": "{count, number} değerlendirme",
+      "reviewSummary": "{rating, number} / 5 · {count, number} değerlendirme",
       "comparisonList": "Karşılaştırma listesi",
       "removeProduct": "{model} ürününü karşılaştırmadan çıkar",
       "openComparison": "Karşılaştırmayı aç",

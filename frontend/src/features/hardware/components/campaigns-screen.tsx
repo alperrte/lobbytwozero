@@ -54,7 +54,7 @@ export function CampaignsScreen() {
           </form>
           <Select aria-label={t("deals.categoryFilter")} className="w-full sm:w-56" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
             options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
-          <button type="button" className={ovalPrimaryButton} onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{t("deals.create")}</button>
+          {result.data ? <button type="button" className={ovalPrimaryButton} onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />{t("deals.create")}</button> : null}
         </div>
         <div role="group" aria-label={t("deals.sortLabel")} className="flex flex-wrap gap-2">
           {dealSorts.map((value) => <button key={value} type="button" aria-pressed={sort === value}

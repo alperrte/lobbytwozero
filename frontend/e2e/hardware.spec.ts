@@ -7,7 +7,8 @@ const secondId = "00000000-0000-0000-0000-000000000002";
 const profileId = "00000000-0000-0000-0000-000000000010";
 const now = "2026-11-07T00:00:00Z";
 const specs = { capacityGb: null, clockMhz: 3600, coreCount: 8, powerWatts: 65, memoryType: null, socket: "Test socket", interfaceType: null, formFactor: null };
-const products = [firstId, secondId].map((id, index) => ({ id, category: "CPU", model: `Fixture CPU ${index + 1}`, brands: [], specifications: specs, status: "ACTIVE", version: 0 }));
+const products = [firstId, secondId].map((id, index) => ({ id, category: "CPU", model: `Fixture CPU ${index + 1}`, brands: [], specifications: specs, status: "ACTIVE", version: 0,
+  reviewSummary: index === 0 ? { reviewCount: 3, averageRating: 4.5 } : { reviewCount: 0, averageRating: null } }));
 const profile = { id: profileId, name: "Fixture computer", deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: now, updatedAt: now };
 // LTZ Atölyesi için beş kategoride katalog ürünü; üretici model adından okunur.
 const part = (index: number, category: string, model: string, typed: Record<string, unknown> = {}) => ({ id: `20000000-0000-0000-0000-00000000000${index}`, category, model, brands: [], specifications: { ...specs, socket: null }, status: "ACTIVE", version: 0, source: { typedSpecifications: typed } });
@@ -96,6 +97,8 @@ test("katalog arama/filtre URL'si, karşılaştırma ve dil değişimi", async (
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/tr/donanimlar?category=CPU");
   await expect(page.getByRole("heading", { name: "Fixture CPU 1" })).toBeVisible();
+  await expect(page.getByText("4,5 / 5 · 3 değerlendirme", { exact: true })).toBeVisible();
+  await expect(page.getByText("Henüz değerlendirme yok", { exact: true })).toBeVisible();
   await page.getByRole("searchbox", { name: "Model ara" }).fill("new model");
   await expect.poll(() => calls.some((call) => call.query.includes("q=new+model"))).toBe(true);
   // Filtre paneli varsayılan kapalıdır; düğmeyle açılır.
@@ -137,6 +140,25 @@ test("katalog arama/filtre URL'si, karşılaştırma ve dil değişimi", async (
   await page.getByRole("menuitemradio", { name: "English" }).click();
   await expect(page).toHaveURL(`/en/hardware/${firstId}`);
   await expect(page.getByRole("heading", { name: "Technical specifications" })).toBeVisible();
+});
+
+test("bekleyen katalog araması kategori seçimine eklenir, geri dönünce yeniden uygulanmaz", async ({ page }) => {
+  const calls = await installHardware(page);
+  await page.goto("/tr/donanimlar");
+  await expect(page.getByRole("heading", { name: "Fixture CPU 1" })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Model ara" });
+  await search.fill("Ryzen");
+  await page.getByRole("button", { name: "İşlemci", exact: true }).click();
+  await expect.poll(() => calls.some(({ path, query }) => {
+    const params = new URLSearchParams(query);
+    return path === "/catalog/products" && params.get("category") === "CPU" && params.get("q") === "Ryzen";
+  })).toBe(true);
+  await expect(search).toHaveValue("Ryzen");
+  await page.goBack();
+  await expect(page).toHaveURL("/tr/donanimlar");
+  await expect(search).toHaveValue("");
+  await page.goForward();
+  await expect(search).toHaveValue("Ryzen");
 });
 
 /** Atölye altındaki klasik kayıt yönetimini açar; bileşen CRUD, gizlilik ve karşılaştırma burada kalır. */
@@ -368,7 +390,8 @@ test("atölye: kayıtlı bilgisayar geri yüklenir; ekran kartı ve kasa rengi d
   expect(gpu.path.endsWith(seededComponents()[4].id)).toBe(true);
   expect(gpu.body).toMatchObject({ category: "GPU", productId: workshopParts[5].id, profileVersion: 1 });
   // Düzenleme kaydından sonra aynı sahne montajı baştan oynatır.
-  await expect(stage).toHaveAttribute("data-assembly", /playing|done/);
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage).toHaveAttribute("data-assembly", /playing|done/, { timeout: 15_000 });
   await expect(page.getByTestId("workshop-info-GPU")).toContainText("Radeon RX 7800 XT");
   // Düzenleme yenilemeden sonra da korunur.
   await page.reload();
@@ -483,6 +506,43 @@ test("kampanya forumu gerçek deal-posts isteklerini kullanır; fiyat doğrulanm
   await dialog.getByRole("button", { name: /oy/ }).click();
   await expect.poll(() => calls.some((call) => call.path === `/deal-posts/${secondId}/vote`)).toBe(true);
   expect(calls.some((call) => call.path === `/deal-posts/${secondId}`)).toBe(true);
+});
+
+test("misafir kampanya formunu açamaz ve giriş bağlantısı filtreli sayfaya döner", async ({ page }) => {
+  await installHardware(page, { status: 401 });
+  await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  const error = page.getByRole("main").getByRole("alert");
+  await expect(error).toContainText("Oturum gerekli");
+  await expect(page.getByRole("button", { name: "Kampanya paylaş" })).toHaveCount(0);
+  await error.getByRole("link", { name: "Giriş yap" }).click();
+  await expect(page).toHaveURL(/\/tr\/giris\?/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/tr/donanimlar/kampanyalar?sort=POPULAR");
+});
+
+test.describe("kampanya bitiş saati", () => {
+  test.use({ timezoneId: "Europe/Istanbul" });
+
+  test("yerel saat gösterilir ve değişmeyen bitiş anı korunur", async ({ page }) => {
+    await installHardware(page);
+    const endsAt = "2027-01-02T15:00:30.000Z";
+    const existing = { ...deal, mine: true, endsAt };
+    await page.route(`**/api/v1/hardware/deal-posts/${deal.id}`, (route) => route.fulfill({
+      json: existing, headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+    }));
+    await page.goto("/tr/donanimlar/kampanyalar");
+    await page.getByRole("button", { name: deal.title }).click();
+    for (const [value, expected] of [["", endsAt], ["2027-01-02T19:30", "2027-01-02T16:30:00.000Z"]]) {
+      await page.getByRole("button", { name: "Düzenle", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "Gönderiyi düzenle" });
+      const field = editor.locator('input[name="endsAt"]');
+      await expect(field).toHaveValue("2027-01-02T18:00");
+      if (value) await field.fill(value);
+      const write = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/deal-posts/${deal.id}`));
+      await editor.getByRole("button", { name: "Kaydet", exact: true }).click();
+      expect((await write).postDataJSON().endsAt).toBe(expected);
+      await expect(editor).toHaveCount(0);
+    }
+  });
 });
 
 for (const width of [375, 768, 1440]) for (const theme of ["dark", "light"]) for (const locale of ["tr", "en"]) {

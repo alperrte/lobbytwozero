@@ -10845,6 +10845,7 @@ Public iş endpoint'i yok. Tüm yanıtlar private/no-store.
 #### Query Parameters
 - page: 0..10000, varsayılan 0.
 - size: 1..100, varsayılan 20.
+- discovery: opsiyonel boolean (varsayılan false). true, keşif kategorileri ve ürün başına değerlendirme özeti döndürür.
 - q: opsiyonel 0..160; NFKC/Locale.ROOT normalizasyonundan sonra boşluklarla jetonlara bölünür (en çok 8) ve her jeton
 model adında ya da ürünün aktif üretici adında bulunmalıdır (AND). 3 karakterden kısa jeton yalnız kelime başında eşleşir
 (`r` → Ryzen, `ryzen 98` → Ryzen 7 9800X3D; kelime başı boşluk ya da `-` sonrasıdır); 3+ karakterli jeton kelime içinde de eşleşir
@@ -10887,6 +10888,12 @@ ile ayrılır; tekillik V9'dan beri category/normalized_model/catalog_variant't�
 Aşağıdaki V2 tekillik açıklaması önceki sözleşmenin tarihçesidir.
 `discovery=true` artık beş kategoriyi (GPU dahil) kapsar. GPU `category`, marka,
 kapasite ve frekans filtreleri mevcut sözleşmeyle çalışır.
+Keşif yanıtındaki her ürünün `reviewSummary` alanı `{reviewCount, averageRating}` içerir.
+`reviewCount` puansız olanlar da dahil izleyicinin görebildiği VISIBLE değerlendirmeleri sayar.
+`averageRating` görünür puanların 0,5–5 aralığındaki ortalamasıdır, puan yoksa null döner.
+Aday yazarlar sayfa için birleştirilir. REVIEW_AUTHOR kararı geçersiz veya aday sayısı 1000'i aşarsa
+yalnız izleyicinin kendi VISIBLE değerlendirmeleri sayılır. Özette yazar veya yorum gövdesi dönmez.
+Keşif dışı yanıtlarda `reviewSummary` alanı bulunmaz.
 Sayfa ve toplam sayaç aynı filtre/REPEATABLE_READ snapshot'ını kullanır.
 HW-11 filtreleri HardwareCatalogSearchTest içindeki 27 yeni senaryoda PASS;
 modül 117 PASS, exit 0, 2026-10-21 01:47:00 +03:00, PostgreSQL 17/Flyway V1–V4/JPA validate.
@@ -10897,12 +10904,14 @@ modül 117 PASS, exit 0, 2026-10-21 01:47:00 +03:00, PostgreSQL 17/Flyway V1–V
 500 INTERNAL_ERROR. İç hata/SQL veya audit içeriği dönmez.
 
 #### Bağlantı
-Frontend: API Gateway üzerinden tam path. Diğer mikroservisler: çağrı yok.
+Frontend: API Gateway üzerinden tam path. Keşif özeti Auth `privacy:read` servis kimliğiyle
+User REVIEW_AUTHOR kararını mevcut HW-12 adaptörü üzerinden toplu alır.
 Flyway V2__create_hardware_catalog.sql.
 İsim tekilliği NFKC, boşluk normalizasyonu ve Locale.ROOT küçük harfle korunur;
 model tekilliği category/normalized_model olup marka bağımsızdır.
 
 #### Test Durumu
+HW-12 keşif özeti, gizli/engelli ve puansız değerlendirmeler ile keşif dışı sözleşme için HardwareReviewControllerTest kapsamındadır.
 INTEGRATION — HardwareCatalogControllerTest: 32 yeni senaryo PASS; modül 90 PASS, exit 0, 2026-10-21 01:44:06 +03:00. PostgreSQL 17/Flyway V1–V3/JPA validate; gerçek Auth DEFERRED_AUTH.
 2026-11-08: PcPartImportIntegrationTest beş kategori (GPU dahil), discovery, kapasite filtresi,
 source.typedSpecifications ve anonim 401 senaryoları PASS. Import için yeni HTTP

@@ -1775,6 +1775,7 @@
     "common": {
       "loading": "Loading hardware…",
       "reload": "Reload",
+      "signIn": "Sign in",
       "unknown": "Unknown",
       "noImage": "Image unavailable",
       "clear": "Clear",
@@ -2155,7 +2156,7 @@
       },
       "401": {
         "title": "Sign-in required",
-        "description": "This hardware area requires a verified session. Sign-in is not connected to this interface yet. If you already have a session, try reloading."
+        "description": "Sign in to access the hardware area."
       },
       "403": {
         "title": "Action not permitted",
@@ -2220,6 +2221,9 @@
       "more": "More",
       "results": "Product results",
       "productsFound": "products found",
+      "noReviews": "No reviews yet",
+      "reviewCount": "{count, plural, one {# review} other {# reviews}}",
+      "reviewSummary": "{rating, number} / 5 · {count, plural, one {# review} other {# reviews}}",
       "comparisonList": "Comparison list",
       "removeProduct": "Remove {model} from comparison",
       "openComparison": "Open comparison",

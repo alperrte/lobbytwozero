@@ -9,7 +9,12 @@ import { dealCategories, dealCurrencies, dealReportReasons, type DealCategory, t
 import { input, ovalButton, ovalPrimaryButton, Field, HardwareDialog, HardwareError } from "./hardware-ui";
 
 const ovalInput = `${input} rounded-xl px-4 py-3`;
-const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
+function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 const optional = (value: FormDataEntryValue | null) => {
   const text = String(value ?? "").trim();
   return text === "" ? undefined : text;
@@ -28,6 +33,7 @@ export function DealPostForm({ post, onClose, onSaved }: { post?: DealPost; onCl
   const [category, setCategory] = useState<DealCategory>(post?.category ?? "OTHER");
   const [currency, setCurrency] = useState<DealCurrency>(post?.currency ?? "TRY");
   const [formError, setFormError] = useState<string>();
+  const initialEndsAt = toLocalInput(post?.endsAt);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +55,8 @@ export function DealPostForm({ post, onClose, onSaved }: { post?: DealPost; onCl
       oldPrice,
       newPrice,
       currency: hasPrice ? currency : undefined,
-      endsAt: endsAtText ? new Date(endsAtText).toISOString() : undefined
+      endsAt: endsAtText === initialEndsAt && post?.endsAt ? post.endsAt
+        : endsAtText ? new Date(endsAtText).toISOString() : undefined
     };
     const response = await mutation.run(() => post ? hardwareApi.updateDealPost(post.id, { ...body, postVersion: post.version }) : hardwareApi.createDealPost(body));
     if (response) onClose();
@@ -86,7 +93,7 @@ export function DealPostForm({ post, onClose, onSaved }: { post?: DealPost; onCl
         </Field>
       </div>
       <Field label={t("deals.form.endsAt")} hint={t("deals.form.priceHint")}>
-        <input name="endsAt" type="datetime-local" defaultValue={toLocalInput(post?.endsAt ?? null)} className={ovalInput} disabled={mutation.pending} />
+        <input name="endsAt" type="datetime-local" defaultValue={initialEndsAt} className={ovalInput} disabled={mutation.pending} />
       </Field>
       {formError ? <p role="alert" className="text-sm text-warning">{formError}</p> : null}
       <HardwareError error={mutation.error} messages={{

@@ -6,6 +6,7 @@ import com.ltz.hardware.api.dto.request.HardwareCatalogFilter;
 import com.ltz.hardware.api.dto.request.UpdateHardwareProductRequest;
 import com.ltz.hardware.api.dto.response.HardwareCatalogPageResponse;
 import com.ltz.hardware.api.dto.response.HardwareProductResponse;
+import com.ltz.hardware.api.dto.response.HardwareProductResponse.CatalogReviewSummary;
 import com.ltz.hardware.application.mapper.HardwareCatalogMapper;
 import com.ltz.hardware.application.mapper.HardwareComponentMapper;
 import com.ltz.hardware.application.port.CatalogWriteAccess;
@@ -20,6 +21,7 @@ import com.ltz.hardware.infrastructure.persistence.repository.HardwareCatalogSea
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareCatalogSourceRepository;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareProductRepository;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -40,10 +42,12 @@ public class HardwareCatalogService {
     private final HardwareCatalogMapper mapper;
     private final HardwareComponentMapper componentMapper;
     private final HardwareCatalogSourceRepository sources;
+    private final HardwareReviewService reviews;
 
     public HardwareCatalogService(HardwareProductRepository products, HardwareBrandRepository brands,
             HardwareCatalogAuditRepository audit, CatalogWriteAccess access, CurrentActor actor,
-            HardwareCatalogMapper mapper, HardwareComponentMapper componentMapper, HardwareCatalogSourceRepository sources) {
+            HardwareCatalogMapper mapper, HardwareComponentMapper componentMapper, HardwareCatalogSourceRepository sources,
+            HardwareReviewService reviews) {
         this.products = products;
         this.brands = brands;
         this.audit = audit;
@@ -52,6 +56,7 @@ public class HardwareCatalogService {
         this.mapper = mapper;
         this.componentMapper = componentMapper;
         this.sources = sources;
+        this.reviews = reviews;
     }
 
     @Transactional
@@ -104,7 +109,7 @@ public class HardwareCatalogService {
     }
 
     private HardwareCatalogPageResponse<HardwareProductResponse> listPage(HardwareCatalogFilter filter, int page, int size, boolean discovery) {
-        actor.requireUserId();
+        var viewer = actor.requireUserId();
         if (!filter.isRangesValid()) throw new IllegalArgumentException("Geçersiz teknik aralık");
         var criteria = HardwareCatalogSearch.matching(new HardwareCatalogSearch.Selection(filter.q(), CatalogStatus.ACTIVE, filter.category(),
                 filter.brandId(), filter.brand()), new HardwareCatalogSearch.Constraints(java.util.List.of(
@@ -142,7 +147,12 @@ public class HardwareCatalogService {
         var hydrated = products.findWithBrands(result.stream().map(HardwareProduct::getId).toList()).stream()
                 .collect(Collectors.toMap(HardwareProduct::getId, Function.identity()));
         var content = sources.load(hydrated.keySet());
-        var items = result.stream().map(p -> mapper.product(hydrated.get(p.getId())).withSource(content.get(p.getId()))).toList();
+        Map<UUID, CatalogReviewSummary> summaries = discovery ? reviews.catalogSummaries(viewer, hydrated.keySet()) : Map.of();
+        var items = result.stream().map(p -> {
+            var id = p.getId();
+            var summary = discovery ? summaries.getOrDefault(id, CatalogReviewSummary.EMPTY) : null;
+            return mapper.product(hydrated.get(id)).withCatalogDetails(content.get(id), summary);
+        }).toList();
         return new HardwareCatalogPageResponse<>(items, page, size, result.getTotalElements(), result.getTotalPages());
     }
 
