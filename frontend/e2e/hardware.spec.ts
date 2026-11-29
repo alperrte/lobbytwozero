@@ -17,9 +17,22 @@ const workshopParts = [
   part(4, "STORAGE", "990 Pro 2 TB"), part(5, "GPU", "GeForce RTX 4070 Super"), part(6, "GPU", "Radeon RX 7800 XT")
 ];
 const seededComponents = () => workshopParts.slice(0, 5).map((item, index) => ({ id: `00000000-0000-0000-0000-0000000001${index}0`, category: item.category, productId: item.id, modelName: item.model, brandName: null, brandId: null, quantity: 1, source: "MANUAL", version: 0, specifications: specs }));
-const deal = { id: secondId, category: "HARDWARE", title: "Fixture deal", body: "Fixture deal description", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: null, expired: false, status: "VISIBLE", upvoteCount: 2, commentCount: 0, viewerVoted: false, mine: false, version: 0, createdAt: now, updatedAt: now };
+const deal = { id: secondId, category: "HARDWARE", title: "Fixture deal", body: "Fixture deal description", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: null, expired: false, status: "VISIBLE", upvoteCount: 2, downvoteCount: 1, commentCount: 0, viewerVoted: false, viewerVote: null, image: null, mine: false, version: 0, createdAt: now, updatedAt: now };
 const review = { id: secondId, productId: firstId, body: "Fixture experience", rating: 4, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
 const paged = (items: unknown[], page = 0) => ({ items, page, size: 12, totalElements: items.length, totalPages: items.length ? 1 : 0 });
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHDsAAAAASUVORK5CYII=", "base64");
+
+function cors(page: Page) {
+  return { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" };
+}
+
+async function signInFixture(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: cors(page),
+  }));
+}
 
 async function installHardware(page: Page, options: { empty?: boolean; status?: number; conflict?: boolean; workshop?: boolean; seeded?: boolean; rejectCategory?: string } = {}) {
   // Existing gateway double-submit contract: keep fixture mutations away from the live Auth service.
@@ -86,7 +99,11 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
     if (path === "/deal-posts") return respond(route, paged(options.empty ? [] : [deal]));
     if (path === `/deal-posts/${secondId}`) return respond(route, deal);
     if (path === `/deal-posts/${secondId}/comments`) return respond(route, paged([]));
-    if (path === `/deal-posts/${secondId}/vote`) return respond(route, { voted: method === "PUT", upvoteCount: method === "PUT" ? 3 : 2 });
+    if (path === `/deal-posts/${secondId}/vote`) {
+      const direction = method === "PUT" ? url.searchParams.get("direction") : null;
+      return respond(route, { voted: direction !== null, upvoteCount: direction === "UP" ? 3 : 2, downvoteCount: direction === "DOWN" ? 2 : 1, viewerVote: direction });
+    }
+    if (path === "/deal-posts/link-preview") return respond(route, { status: "OK", title: "Bağlantı başlığı", description: "Bağlantıdan gelen açıklama", image: null });
     return respond(route, { code: "UNEXPECTED_TEST_REQUEST" }, 404);
   });
   return calls;
@@ -495,21 +512,54 @@ for (const status of [401, 403, 404, 429, 500, 503]) {
   });
 }
 
-test("kampanya forumu gerçek deal-posts isteklerini kullanır; fiyat doğrulanmamış etiketlidir", async ({ page }) => {
+test("kampanya kartı tam sayfa detaya açılır; kapakta yeşil/kırmızı oy verilir, altta yorum kutusu vardır", async ({ page }) => {
   const calls = await installHardware(page);
   await page.goto("/tr/donanimlar/kampanyalar");
-  await page.getByRole("button", { name: "Fixture deal" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("href", deal.sourceUrl);
-  await expect(dialog.getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("rel", /nofollow ugc noopener noreferrer/);
-  await expect(dialog.getByText("kullanıcı beyanı, doğrulanmamış")).toBeVisible();
-  await dialog.getByRole("button", { name: /oy/ }).click();
-  await expect.poll(() => calls.some((call) => call.path === `/deal-posts/${secondId}/vote`)).toBe(true);
+  await page.getByRole("link", { name: "Fixture deal" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tr/donanimlar/kampanyalar/${secondId}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const source = page.getByRole("link", { name: /Kaynağa git/ });
+  await expect(source).toHaveAttribute("href", deal.sourceUrl);
+  await expect(source).toHaveAttribute("rel", /nofollow ugc noopener noreferrer/);
+  await expect(page.getByText(/kullanıcı beyanı/)).toHaveCount(0);
+  const up = page.getByRole("button", { name: /^Yukarı oy/ });
+  const down = page.getByRole("button", { name: /^Aşağı oy/ });
+  await up.click();
+  await expect(up).toHaveAttribute("aria-pressed", "true");
+  await down.click();
+  await expect(down).toHaveAttribute("aria-pressed", "true");
+  await expect(up).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("region", { name: /Yorumlar/ }).getByRole("textbox")).toBeVisible();
+  expect(calls.filter((call) => call.path === `/deal-posts/${secondId}/vote` && call.method === "PUT").map((call) => call.query)).toEqual(["?direction=UP", "?direction=DOWN"]);
   expect(calls.some((call) => call.path === `/deal-posts/${secondId}`)).toBe(true);
+});
+
+test("kampanya sayfalaması sıralamayı ve URL'yi korur", async ({ page }) => {
+  const secondPage = { ...deal, id: firstId, title: "Second page deal" };
+  await page.route("**/api/v1/hardware/deal-posts?*", (route) => {
+    const url = new URL(route.request().url());
+    const index = Number(url.searchParams.get("page"));
+    return route.fulfill({
+      json: { items: [index ? secondPage : deal], page: index, size: 12, totalElements: 13, totalPages: 2 },
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+    });
+  });
+  await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  await expect(page.getByRole("link", { name: deal.title })).toBeVisible();
+  await page.getByRole("button", { name: "Sonraki", exact: true }).click();
+  await expect(page).toHaveURL(/sort=POPULAR&page=1/);
+  await expect(page.getByRole("link", { name: secondPage.title })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("link", { name: deal.title })).toBeVisible();
 });
 
 test("kampanya paylaş popup değil tam sayfadır; taslak yenilemede geri gelir, breadcrumb listeye döner", async ({ page }) => {
   await installHardware(page);
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(test.info().project.use.baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+  }));
   await page.goto("/tr/donanimlar/kampanyalar");
   await page.getByRole("link", { name: "Kampanya paylaş" }).click();
   await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar\/yeni$/);
@@ -519,8 +569,102 @@ test("kampanya paylaş popup değil tam sayfadır; taslak yenilemede geri gelir,
   await page.reload();
   await expect(page.locator('input[name="title"]')).toHaveValue("Yarım kalan kampanya");
   await expect(page.getByText(/taslağın geri yüklendi/)).toBeVisible();
-  await page.getByRole("navigation", { name: "Sayfa yolu" }).getByRole("link", { name: "Kampanyalar" }).click();
+  await page.getByRole("button", { name: "Taslağı sil" }).click();
+  await expect(page.locator('input[name="title"]')).toHaveValue("");
+  await expect(page.getByText(/taslağın geri yüklendi/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('input[name="title"]')).toHaveValue("");
+  await page.getByRole("navigation", { name: "İçerik yolu" }).getByRole("link", { name: "Kampanyalar" }).click();
   await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar$/);
+});
+
+test("bağlantı girilince boş alanlar dolar, yazılmış alan ezilmez", async ({ page }) => {
+  const calls = await installHardware(page);
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(test.info().project.use.baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+  }));
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  await page.locator('input[name="title"]').fill("Kendi başlığım");
+  await page.locator('input[name="sourceUrl"]').fill("https://www.amazon.com.tr/urun");
+  await page.locator('input[name="sourceUrl"]').blur();
+  await expect(page.getByText(/bağlantıdan dolduruldu/)).toBeVisible();
+  await expect(page.locator('textarea[name="body"]')).toHaveValue("Bağlantıdan gelen açıklama");
+  await expect(page.locator('input[name="title"]')).toHaveValue("Kendi başlığım");
+  expect(calls.filter((call) => call.path === "/deal-posts/link-preview" && call.method === "POST")).toHaveLength(1);
+});
+
+test("kampanya görseli aksarsa dosya değiştirilebilir ve paylaşım ikinci kez oluşturulmaz", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  let posts = 0;
+  let uploads = 0;
+  await page.route("**/api/v1/hardware/deal-posts", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts++;
+    return route.fulfill({ status: 201, headers: cors(page), json: { ...deal, ...route.request().postDataJSON(), mine: true } });
+  });
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}/image`, (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    uploads++;
+    return route.fulfill(uploads === 1
+      ? { status: 503, headers: cors(page), json: { code: "UNAVAILABLE" } }
+      : { headers: cors(page), json: { width: 1, height: 1, mimeType: "image/png", version: 0 } });
+  });
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  const title = page.locator('input[name="title"]');
+  const body = page.locator('textarea[name="body"]');
+  const image = page.locator('input[type="file"]');
+  await title.fill("Kampanya başlığı");
+  await body.fill("Bu içerik kaydedildi ve görsel bekleniyor.");
+  await image.setInputFiles({ name: "ilk.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Paylaş", exact: true }).click();
+  await page.getByRole("button", { name: "Evet, paylaş" }).click();
+  await expect(page.getByText(/Kampanya kaydedildi ancak görsel işlenemedi/)).toBeVisible();
+  await image.setInputFiles({ name: "yedek.png", mimeType: "image/png", buffer: png });
+  await expect(title).toBeDisabled();
+  await expect(body).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Görselsiz devam et" })).toBeEnabled();
+  await page.getByRole("button", { name: "Görseli yeniden dene" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar$/);
+  expect([posts, uploads]).toEqual([1, 2]);
+});
+
+test("kampanya görseli oturum yenilemesinden sonra sayfayı yenilemeden açılır", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  let refreshed = false;
+  const image = { width: 1, height: 1, mimeType: "image/png", version: 1 };
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}`, (route) => route.fulfill({ headers: cors(page), json: { ...deal, image } }));
+  await page.route("**/api/v1/auth/session/refresh", (route) => {
+    refreshed = true;
+    return route.fulfill({ status: 204, headers: cors(page) });
+  });
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}/image?*`, (route) => route.fulfill(refreshed
+    ? { contentType: "image/png", headers: cors(page), body: png }
+    : { status: 401, headers: cors(page) }));
+  await page.goto(`/tr/donanimlar/kampanyalar/${secondId}`);
+  const picture = page.getByRole("img", { name: deal.title });
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  expect(refreshed).toBe(true);
+});
+
+test("kampanya düzenlemede görsel kaldırılamazsa mevcut görselle detaya dönülür", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  const existing = { ...deal, mine: true, image: { width: 1, height: 1, mimeType: "image/png", version: 1 } };
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}`, (route) => route.fulfill({ headers: cors(page), json: existing }));
+  await page.route(new RegExp(`/deal-posts/${secondId}/image(?:\\?.*)?$`), (route) => route.fulfill(route.request().method() === "DELETE"
+    ? { status: 503, headers: cors(page), json: { code: "UNAVAILABLE" } }
+    : { contentType: "image/png", headers: cors(page), body: png }));
+  await page.goto(`/tr/donanimlar/kampanyalar/${secondId}/duzenle`);
+  await page.getByRole("button", { name: "Görseli kaldır" }).click();
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.getByText(/Görsel işlemini yeniden deneyebilir/)).toBeVisible();
+  await page.getByRole("button", { name: "Kampanyaya dön" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tr/donanimlar/kampanyalar/${secondId}$`));
+  await expect(page.getByRole("img", { name: deal.title })).toBeVisible();
 });
 
 test("misafir kampanya formunu açamaz ve giriş bağlantısı filtreli sayfaya döner", async ({ page }) => {
@@ -528,10 +672,14 @@ test("misafir kampanya formunu açamaz ve giriş bağlantısı filtreli sayfaya 
   await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");
   const error = page.getByRole("main").getByRole("alert");
   await expect(error).toContainText("Oturum gerekli");
-  await expect(page.getByRole("button", { name: "Kampanya paylaş" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Kampanya paylaş" })).toHaveCount(0);
   await error.getByRole("link", { name: "Giriş yap" }).click();
   await expect(page).toHaveURL(/\/tr\/giris\?/);
   expect(new URL(page.url()).searchParams.get("next")).toBe("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  await expect(page).toHaveURL(/\/tr\/giris\?/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/tr/donanimlar/kampanyalar/yeni");
+  await expect(page.locator('input[name="title"]')).toHaveCount(0);
 });
 
 test.describe("kampanya bitiş saati", () => {
@@ -544,18 +692,16 @@ test.describe("kampanya bitiş saati", () => {
     await page.route(`**/api/v1/hardware/deal-posts/${deal.id}`, (route) => route.fulfill({
       json: existing, headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
     }));
-    await page.goto("/tr/donanimlar/kampanyalar");
-    await page.getByRole("button", { name: deal.title }).click();
-    for (const [value, expected] of [["", endsAt], ["2027-01-02T19:30", "2027-01-02T16:30:00.000Z"]]) {
-      await page.getByRole("button", { name: "Düzenle", exact: true }).click();
-      const editor = page.getByRole("dialog", { name: "Gönderiyi düzenle" });
-      const field = editor.locator('input[name="endsAt"]');
-      await expect(field).toHaveValue("2027-01-02T18:00");
-      if (value) await field.fill(value);
+    for (const [hour, expected] of [["", endsAt], ["19", "2027-01-02T16:00:00.000Z"]]) {
+      await page.goto(`/tr/donanimlar/kampanyalar/${deal.id}/duzenle`);
+      await expect(page.locator('input[name="endsAt"]')).toHaveValue("2027-01-02T18:00");
+      if (hour) {
+        await page.getByRole("combobox", { name: "Saat", exact: true }).click();
+        await page.getByRole("option", { name: hour, exact: true }).click();
+      }
       const write = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/deal-posts/${deal.id}`));
-      await editor.getByRole("button", { name: "Kaydet", exact: true }).click();
+      await page.getByRole("button", { name: "Kaydet", exact: true }).click();
       expect((await write).postDataJSON().endsAt).toBe(expected);
-      await expect(editor).toHaveCount(0);
     }
   });
 });

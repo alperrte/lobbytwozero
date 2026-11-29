@@ -26,7 +26,6 @@ type ProfileMenuProps = {
 };
 
 const items: ReadonlyArray<{ id: string; icon: IconName }> = [
-  { id: "info", icon: "info" },
   { id: "profile", icon: "user" },
   { id: "account", icon: "settings" }
 ];
@@ -188,7 +187,7 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
           </Link>
 
           {items.map(({ id, icon }) =>
-            user && (id === "profile" || id === "account") ? (
+            user ? (
               <Link
                 key={id}
                 href={id === "profile" ? "/profile" : "/profile/settings"}

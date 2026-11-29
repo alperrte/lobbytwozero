@@ -1386,6 +1386,7 @@ erDiagram
   hardware_deal_posts ||--o{ hardware_deal_comments : has
   hardware_deal_posts ||--o{ hardware_deal_votes : receives
   hardware_deal_posts ||--o{ hardware_deal_reports : reported
+  hardware_deal_posts ||--o| hardware_deal_post_images : has_image
   hardware_deal_comments ||--o{ hardware_deal_comments : replies
   hardware_deal_posts {
     uuid id PK
@@ -1393,6 +1394,7 @@ erDiagram
     varchar category
     varchar status
     int upvote_count
+    int downvote_count
     int comment_count
     bigint version
   }
@@ -1406,6 +1408,7 @@ erDiagram
     uuid id PK
     uuid post_id FK
     uuid user_id "REF"
+    varchar direction
   }
   hardware_deal_reports {
     uuid id PK
@@ -1418,6 +1421,15 @@ erDiagram
     uuid actor_id "REF"
     varchar action
     uuid target_id
+  }
+  hardware_deal_post_images {
+    uuid post_id PK
+    varchar mime_type
+    int width
+    int height
+    int size_bytes
+    bytea content
+    bigint version
   }
 ```
 

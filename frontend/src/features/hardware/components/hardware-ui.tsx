@@ -19,12 +19,13 @@ const ovalControl = "inline-flex min-h-11 items-center justify-center gap-2 roun
 export const ovalButton = `${ovalControl} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
 export const ovalPrimaryButton = `${ovalControl} border-primary bg-primary text-primary-foreground hover:bg-secondary`;
 
-export function HardwareHeading({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+/** `wide`: açıklama metni satır genişliği sınırı olmadan sağa kadar uzanır. */
+export function HardwareHeading({ title, description, wide, children }: { title: string; description?: string; wide?: boolean; children?: ReactNode }) {
   return <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-    <div className="max-w-2xl">
+    <div className={wide ? "min-w-0 flex-1" : "max-w-2xl"}>
       <div className="mb-3 h-1 w-10 bg-primary" />
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
+      {description ? <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p> : null}
     </div>
     {children}
   </header>;

@@ -9,7 +9,6 @@ export type DealDraft = {
   currency: DealCurrency;
   title: string;
   body: string;
-  sourceName: string;
   sourceUrl: string;
   oldPrice: string;
   newPrice: string;
@@ -17,7 +16,7 @@ export type DealDraft = {
   savedAt: number;
 };
 
-const textFields = ["title", "body", "sourceName", "sourceUrl", "oldPrice", "newPrice", "endsAt"] as const;
+const textFields = ["title", "body", "sourceUrl", "oldPrice", "newPrice", "endsAt"] as const;
 
 function storage(): Storage | undefined {
   try {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { csrfHeader, hardwareApi, queryString } from "./hardware-api";
+import { csrfHeader, dealImageUrl, hardwareApi, queryString } from "./hardware-api";
 
 afterEach(() => { vi.unstubAllGlobals(); document.cookie = "XSRF-TOKEN=; max-age=0; path=/"; });
 describe("Hardware HTTP sözleşmeleri", () => {
@@ -37,7 +37,8 @@ describe("Hardware HTTP sözleşmeleri", () => {
     ["createDealPost", () => hardwareApi.createDealPost({ category: "GAMES", title: "Deal", body: "Body text 10" }), "/deal-posts", "POST", { category: "GAMES", title: "Deal", body: "Body text 10" }],
     ["updateDealPost", () => hardwareApi.updateDealPost("d", { category: "GAMES", title: "Deal", body: "Body text 10", postVersion: 2 }), "/deal-posts/d", "PUT", { category: "GAMES", title: "Deal", body: "Body text 10", postVersion: 2 }],
     ["deleteDealPost", () => hardwareApi.deleteDealPost({ id: "d", version: 4 } as Parameters<typeof hardwareApi.deleteDealPost>[0]), "/deal-posts/d?postVersion=4", "DELETE", undefined],
-    ["voteDealPost", () => hardwareApi.voteDealPost("d"), "/deal-posts/d/vote", "PUT", undefined],
+    ["voteDealPost", () => hardwareApi.voteDealPost("d", "DOWN"), "/deal-posts/d/vote?direction=DOWN", "PUT", undefined],
+    ["dealLinkPreview", () => hardwareApi.dealLinkPreview("https://shop.example/x"), "/deal-posts/link-preview", "POST", { url: "https://shop.example/x" }],
     ["unvoteDealPost", () => hardwareApi.unvoteDealPost("d"), "/deal-posts/d/vote", "DELETE", undefined],
     ["createDealComment", () => hardwareApi.createDealComment("d", { body: "Hi", parentId: "c" }), "/deal-posts/d/comments", "POST", { body: "Hi", parentId: "c" }],
     ["deleteDealComment", () => hardwareApi.deleteDealComment("d", { id: "c", version: 1 } as Parameters<typeof hardwareApi.deleteDealComment>[1]), "/deal-posts/d/comments/c?commentVersion=1", "DELETE", undefined],
@@ -50,6 +51,29 @@ describe("Hardware HTTP sözleşmeleri", () => {
     expect(fetch.mock.calls[0][0]).toContain(`/api/v1/hardware${path}`);
     expect(fetch.mock.calls[0][1]).toMatchObject({ method, headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": "test-csrf" } });
     expect(fetch.mock.calls[0][1].body).toBe(body === undefined ? undefined : JSON.stringify(body));
+  });
+  it("görsel yükleme çok parçalı gövde gönderir, Content-Type'ı tarayıcıya bırakır ve CSRF ekler", async () => {
+    document.cookie = "XSRF-TOKEN=test-csrf; path=/";
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ width: 10, height: 8, mimeType: "image/png", version: 1 })));
+    vi.stubGlobal("fetch", fetch);
+    const file = new File([new Uint8Array([1, 2, 3])], "a.png", { type: "image/png" });
+    await hardwareApi.putDealImage("d", file);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toContain("/api/v1/hardware/deal-posts/d/image");
+    expect(options).toMatchObject({ method: "PUT", headers: { "X-XSRF-TOKEN": "test-csrf" } });
+    expect(options.headers).not.toHaveProperty("Content-Type");
+    expect(options.body).toBeInstanceOf(FormData);
+    expect((options.body as FormData).get("file")).toBeInstanceOf(File);
+  });
+  it("görsel silme DELETE ile gider; adres sürüm parametresini önbellek anahtarı yapar", async () => {
+    document.cookie = "XSRF-TOKEN=test-csrf; path=/";
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    await hardwareApi.deleteDealImage("d");
+    expect(fetch.mock.calls[0][0]).toContain("/api/v1/hardware/deal-posts/d/image");
+    expect(fetch.mock.calls[0][1]).toMatchObject({ method: "DELETE" });
+    expect(dealImageUrl({ id: "d", image: { width: 1, height: 1, mimeType: "image/png", version: 3 } })).toContain("/deal-posts/d/image?v=3");
+    expect(dealImageUrl({ id: "d", image: null })).toBeUndefined();
   });
   it("CSRF çerezi yoksa yazmadan önce /auth/csrf çağrılır ve yazma isteği belirteçle gider", async () => {
     const fetch = vi.fn().mockImplementation(async (url: string) => {

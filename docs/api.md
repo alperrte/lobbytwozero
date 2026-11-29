@@ -12258,8 +12258,8 @@ Sorumlu: Alper
 Tüketici servisler: Frontend (Kampanyalar sayfası)
 
 Kullanıcı gönderisi tabanlı kampanya/indirim forumu (yeni bounded context). Eski `/api/v1/hardware/campaigns`
-(admin kataloğu) uçları değişmedi. Fiyat ve bağlantılar **kullanıcı beyanıdır, doğrulanmamıştır**; sunucu
-bağlantıyı hiçbir zaman çağırmaz (SSRF yok). `authorId` gövdeden alınmaz, doğrulanmış principal'dan gelir ve
+(admin kataloğu) uçları değişmedi. Bu uçlar `sourceUrl` adresini çağırmaz; dış çağrıyı yalnız aşağıdaki
+`link-preview` ucu, izin listesindeki mağazalara yapar. `authorId` gövdeden alınmaz, doğrulanmış principal'dan gelir ve
 yanıtta açılmaz (yalnız `mine`).
 
 #### Endpoint
@@ -12275,7 +12275,7 @@ Authenticated (owner token; okumalar da oturum gerektirir).
 
 #### Query Parameters (liste)
 - sort: `NEW` | `POPULAR` | `COMMENTED`, opsiyonel, varsayılan `NEW`. `POPULAR` son 7 günü sıralar
-  (`upvote*2 + yorum`); tüm sıralamalar `createdAt DESC, id DESC` ile kararlıdır.
+  (`(upvote − downvote)*2 + yorum`); tüm sıralamalar `createdAt DESC, id DESC` ile kararlıdır.
 - category: `HARDWARE|SOFTWARE|GAMES|PHONES_TABLETS|CLOTHING|GROCERY|HOME|SERVICES|OTHER`, opsiyonel
 - q: string, opsiyonel, en çok 80 karakter (başlık/metinde büyük-küçük harf duyarsız arama)
 - page: int, opsiyonel, 0–10000, varsayılan 0
@@ -12302,10 +12302,13 @@ Authenticated (owner token; okumalar da oturum gerektirir).
   "id": "uuid", "category": "OTHER", "title": "string", "body": "string",
   "sourceName": "string|null", "sourceUrl": "string|null",
   "oldPrice": "decimal|null", "newPrice": "decimal|null", "currency": "string|null", "endsAt": "instant|null",
-  "expired": false, "status": "VISIBLE", "upvoteCount": 0, "commentCount": 0,
-  "viewerVoted": false, "mine": true, "version": 0, "createdAt": "instant", "updatedAt": "instant"
+  "expired": false, "status": "VISIBLE", "upvoteCount": 0, "downvoteCount": 0, "commentCount": 0,
+  "viewerVoted": false, "viewerVote": "UP|DOWN|null", "mine": true, "version": 0, "createdAt": "instant", "updatedAt": "instant",
+  "image": { "width": 1200, "height": 800, "mimeType": "image/jpeg", "version": 0 }
 }
 ```
+`viewerVoted` yalnız `viewerVote=UP` iken `true`dur (geriye uyum).
+`image` görsel yoksa `null`dır (V195 öncesi gönderiler görselsizdir). Görsel baytları `GET .../{id}/image` ile alınır; `image.version` önbellek anahtarıdır.
 Liste yanıtı: `{ "items": [<yukarıdaki>], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0 }`.
 `Cache-Control: no-store, private`; oluşturmada `Location`.
 
@@ -12319,11 +12322,13 @@ Liste yanıtı: `{ "items": [<yukarıdaki>], "page": 0, "size": 20, "totalElemen
 
 #### Bağlantı
 Frontend: API Gateway → `/api/v1/hardware/deal-posts`.
-Diğer mikroservisler: -. Outbox yok. Audit tablosu `hardware_deal_audit` (append-only). Migration V194.
+Diğer mikroservisler: -. Outbox yok. Audit tablosu `hardware_deal_audit` (append-only). Migration V194, V196.
 
 #### Test Durumu
 INTEGRATION — `HardwareDealPostControllerTest` (Testcontainers PostgreSQL) PASS; `DealUrlTest` PASS.
-Gerçek Gateway/tarayıcı kabulü henüz yapılmadı.
+2026-11-29 yerel Gateway + Playwright kabulü PASS. İki doğrulanmış oyuncu hesabıyla fiyatlı ve
+fiyatsız gönderi oluşturma, detay, kategori, arama ve sıralama doğrulandı. Sayfalama gerçek Gateway
+yanıtıyla ve arayüzde tarayıcı senaryosuyla doğrulandı.
 
 ### HARDWARE — Kampanya forumu: gönderi güncelle ve sil
 
@@ -12365,16 +12370,16 @@ Diğer mikroservisler: -
 #### Test Durumu
 INTEGRATION — `HardwareDealPostControllerTest` PASS (owner/IDOR, sürüm çakışması, silinmiş gönderi 404).
 
-### HARDWARE — Kampanya forumu: upvote
+### HARDWARE — Kampanya forumu: oy (upvote/downvote)
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
 Tüketici servisler: Frontend (Kampanyalar sayfası)
 
-Yalnız upvote; kullanıcı başına gönderi başına bir oy, geri alınabilir, idempotent. Kendi gönderine oy verilemez.
+Kullanıcı başına gönderi başına bir oy; yön değiştirmek aynı oyu taşır. Geri alınabilir, idempotent. Kendi gönderine oy verilemez.
 
 #### Endpoint
-PUT /api/v1/hardware/deal-posts/{id}/vote
+PUT /api/v1/hardware/deal-posts/{id}/vote?direction=UP|DOWN
 DELETE /api/v1/hardware/deal-posts/{id}/vote
 
 #### Yetkilendirme
@@ -12383,13 +12388,16 @@ Authenticated
 #### Path Parameters
 - id: UUID, zorunlu
 
+#### Query Parameters (PUT)
+- direction: `UP` | `DOWN`, opsiyonel, varsayılan `UP`
+
 #### Response — 200
 ```json
-{ "voted": true, "upvoteCount": 1 }
+{ "voted": true, "upvoteCount": 1, "downvoteCount": 0, "viewerVote": "UP|DOWN|null" }
 ```
 
 #### Hata Durumları
-- 400: kendi gönderisine oy
+- 400: kendi gönderisine oy veya geçersiz `direction`
 - 401: oturum yok
 - 404: olmayan/silinmiş/görünmez gönderi
 - 429: yazma limiti
@@ -12397,10 +12405,11 @@ Authenticated
 
 #### Bağlantı
 Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/vote`.
-Diğer mikroservisler: -
+Diğer mikroservisler: -. Audit: `VOTE_POST` (`USER_DEAL_VOTE_UP|DOWN`). Migration V196.
 
 #### Test Durumu
-INTEGRATION — `HardwareDealPostControllerTest` PASS (idempotent oy, geri alma, self-vote 400).
+INTEGRATION — `HardwareDealPostControllerTest` PASS (idempotent oy, yön değiştirme, geri alma, self-vote 400, geçersiz yön 400).
+Gerçek Gateway + Playwright (2026-11-30) ile ikinci hesap üzerinden iki oy yönü, yön değiştirme ve oyu geri alma doğrulandı.
 
 ### HARDWARE — Kampanya forumu: yorumlar ve yanıtlar
 
@@ -12498,6 +12507,105 @@ Diğer mikroservisler: -
 
 #### Test Durumu
 INTEGRATION — `HardwareDealPostControllerTest` PASS (self-report 400, tekrar 409).
+
+### HARDWARE — Kampanya forumu: gönderi görseli
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Gönderi başına en fazla bir isteğe bağlı görsel. Baytlar `hardware_db` içinde tutulur; sunucu görseli yeniden kodlar
+(EXIF/gömülü veri atılır). Yalnız JPEG/PNG kabul edilir (WebP ve SVG desteklenmez), en çok 2 MiB, kenar ≤ 6000 px, toplam ≤ 12 MP.
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}/image
+GET /api/v1/hardware/deal-posts/{id}/image
+DELETE /api/v1/hardware/deal-posts/{id}/image
+
+#### Yetkilendirme
+PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Authenticated; görünür gönderi herkese, gizli gönderi yalnız sahibine açıktır.
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Request Body (PUT)
+`multipart/form-data`, tek parça `file` (JPEG/PNG). Değiştirme aynı uçtur; `version` artar.
+
+#### Response — 200 / 204
+- PUT 200: `{ "width": 1200, "height": 800, "mimeType": "image/jpeg", "version": 0 }`
+- GET 200: görsel baytları; `Cache-Control: no-store, private`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`
+- DELETE 204: idempotent (görsel yoksa da 204). Gönderi silinince görsel de silinir (CASCADE + servis).
+
+#### Hata Durumları
+- 400 `IMAGE_EMPTY`: boş dosya
+- 401: oturum yok
+- 403: CSRF
+- 404: sahibi değil, gönderi yok/silinmiş/gizli veya görsel yok
+- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü; istek gövdesi 2560 KiB'ı aşarsa istek filtresi de 413 döner
+- 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
+- 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
+- 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/image`.
+Diğer mikroservisler: -. Audit: `PUT_POST_IMAGE`, `DELETE_POST_IMAGE`. Migration V195.
+
+#### Test Durumu
+INTEGRATION — `HardwareDealImageControllerTest` (ekle/değiştir/oku/sil, IDOR, misafir, geçersiz tür, boyut, gizli gönderi, gönderi silinince bayt temizliği) ve
+`DealImageSanitizerTest` ve `HardwareRequestBodyLimitFilterTest` PASS (2026-11-30). Gerçek Gateway + Playwright ile PNG yükleme, JPEG ile değiştirme, büyütme, kaldırma ve tekrar yükleme doğrulandı. Tarayıcıda örnek 503 yanıtıyla görsel işlemini tekrar deneme ve örnek 401 yanıtıyla oturumu yenileme de sınandı.
+
+### HARDWARE — Kampanya forumu: bağlantı önizlemesi
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanya paylaş/düzenle formu)
+
+Kullanıcının girdiği mağaza bağlantısından OpenGraph başlığı, açıklaması ve görselini okur; form yalnız boş alanları doldurur.
+Hiçbir şey saklanmaz. Yalnız izinli mağaza alan adları çağrılır (SECURITY.md §7 izin listesi; `DealLinkAddressPolicy`).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts/link-preview
+
+#### Yetkilendirme
+Authenticated (CSRF zorunlu).
+
+#### Request Body
+```json
+{ "url": "https URL ≤2048, zorunlu" }
+```
+
+#### Response — 200
+```json
+{
+  "status": "OK | UNSUPPORTED_HOST | UNAVAILABLE",
+  "title": "string ≤160 | null",
+  "description": "string ≤1000 | null",
+  "image": { "mimeType": "image/jpeg | image/png", "base64": "string" }
+}
+```
+- `UNSUPPORTED_HOST`: mağaza izin listesinde değil; dışarı çağrı yapılmaz. `UNAVAILABLE`: mağaza yanıt vermedi, yönlendirdi veya etiket yok.
+- `image` görsel yoksa, görsel sunucusu izinli değilse veya biçim JPEG/PNG değilse `null`dır. Görsel, yükleme ile aynı temizleyiciden geçer (≤ 2 MiB).
+- `Cache-Control: no-store, private`.
+
+#### Güvenlik sınırları
+Mağaza ve görsel sunucusu için ayrı izin listesi (tam eşleşme veya alt alan adı); yalnız https/443; çözümlenen IP'nin genel adres olması;
+yönlendirme takip edilmez; 3 sn bağlantı, 5 sn toplam süre; sayfa 1 MiB, görsel 2 MiB ile sınırlı.
+
+#### Hata Durumları
+- 400: boş veya geçersiz URL
+- 401: oturum yok
+- 403: CSRF
+- 429: dakikalık yazma limiti (20/dk, diğer kampanya yazmalarıyla ortak)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/link-preview`.
+Diğer mikroservisler: -. Dış çağrı: izin listesindeki mağaza ve görsel sunucuları.
+
+#### Test Durumu
+UNIT + INTEGRATION — `DealLinkAddressPolicyTest`, `DealLinkHttpClientTest`, `DealLinkMetaParserTest`, `HardwareDealLinkPreviewServiceTest`,
+`HardwareDealPostControllerTest` PASS (2026-11-30). Gerçek Gateway + Playwright ile Steam bağlantısı `OK`, desteklenmeyen bağlantı `UNSUPPORTED_HOST` döndürdü. Sabit önizleme verisiyle boş alanların doldurulması ve elle girilen başlığın korunması doğrulandı.
 
 ## RECOMMENDATION
 

@@ -5,7 +5,7 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** User supplied links are stored and rendered only; the backend never fetches them. */
+/** User supplied links are stored and rendered; only the allowlisted link preview ever requests one. */
 public final class DealUrl {
     private static final int MAX_LENGTH = 2048;
     private static final Pattern IPV4 = Pattern.compile("^[0-9.]+$");

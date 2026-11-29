@@ -464,11 +464,12 @@ JPA validate ve open-in-view=false korunur.
 | `hardware_reviews` | id, product_id FK, user_id REF, rating, body, status (VISIBLE, HIDDEN, DELETED), created_at | Partial UQ (product_id, user_id) WHERE status<>'DELETED' |
 | `hardware_review_reports` | id, review_id FK, reporter_id REF, reason, status | HW-13; UQ (review_id, reporter_id) |
 | `hardware_campaigns` | id, product_id FK, title, url, discount_percent, starts_at, ends_at, source | HW-14 |
-| `hardware_deal_posts` | id, author_id REF, category, title, body, source_name, source_url, old_price, new_price, currency, ends_at, status (VISIBLE, HIDDEN, DELETED), upvote_count, comment_count, popularity_score (üretilmiş), version, deleted_at | V194 kampanya forumu; kullanıcı beyanı, https-only URL CHECK; silinince içerik NULL |
+| `hardware_deal_posts` | id, author_id REF, category, title, body, source_name, source_url, old_price, new_price, currency, ends_at, status (VISIBLE, HIDDEN, DELETED), upvote_count, downvote_count, comment_count, popularity_score (üretilmiş: (upvote − downvote)×2 + yorum), version, deleted_at | V194 kampanya forumu; https-only URL CHECK; silinince içerik NULL. `downvote_count` ve net oylu puan V196 |
 | `hardware_deal_comments` | id, post_id FK, parent_id FK (tek seviye), author_id REF, body, status, version | V194; kök yorum başına yanıt sınırı uygulama katmanında |
-| `hardware_deal_votes` | id, post_id FK, user_id REF | V194; UQ (post_id, user_id) upvote, geri alınabilir |
+| `hardware_deal_votes` | id, post_id FK, user_id REF, direction (UP, DOWN) | V194; UQ (post_id, user_id) tek oy, geri alınabilir; `direction` V196 |
 | `hardware_deal_reports` | id, post_id FK, comment_id FK nullable, reporter_id REF, reason, details, status (PENDING, REVIEWED, DISMISSED) | V194; kısmi UQ ile içerik başına tek rapor |
 | `hardware_deal_audit` | id, actor_id REF, action, target_id, reason, created_at | V194; append-only (trigger UPDATE/DELETE reddeder) |
+| `hardware_deal_post_images` | post_id PK/FK (CASCADE), mime_type (image/jpeg, image/png), width, height, size_bytes, content bytea, version, created_at, updated_at | V195; gönderi başına tek görsel, sunucuda yeniden kodlanmış (EXIF/gömülü veri yok), ≤ 2 MiB / ≤ 6000 px / ≤ 12 MP; audit eylemleri PUT_POST_IMAGE, DELETE_POST_IMAGE |
 | `hardware_provider_refs` | id, product_id FK, provider, external_id, last_synced_at | HW-17; UQ (provider, external_id) |
 | `outbox_events`, `inbox_events`, `idempotency_records` | §2.4 | |
 

@@ -41,13 +41,17 @@ export const dealReportReasons = ["EXPIRED", "WRONG_INFO", "SPAM", "SUSPICIOUS_L
 export type DealCategory = (typeof dealCategories)[number];
 export type DealCurrency = (typeof dealCurrencies)[number];
 export type DealSort = (typeof dealSorts)[number];
+export type DealImage = { width: number; height: number; mimeType: string; version: number };
 export type DealPost = {
   id: string; category: DealCategory; title: string; body: string; sourceName: string | null; sourceUrl: string | null;
   oldPrice: number | null; newPrice: number | null; currency: DealCurrency | null; endsAt: string | null; expired: boolean;
-  status: string; upvoteCount: number; commentCount: number; viewerVoted: boolean; mine: boolean; version: number; createdAt: string; updatedAt: string;
+  status: string; upvoteCount: number; downvoteCount: number; commentCount: number; viewerVoted: boolean; viewerVote: DealVoteDirection | null; mine: boolean; version: number; createdAt: string; updatedAt: string;
+  image: DealImage | null;
 };
 export type DealComment = { id: string; parentId: string | null; body: string | null; deleted: boolean; mine: boolean; version: number; createdAt: string; replies: DealComment[] };
-export type DealVote = { voted: boolean; upvoteCount: number };
+export type DealVoteDirection = "UP" | "DOWN";
+export type DealVote = { voted: boolean; upvoteCount: number; downvoteCount: number; viewerVote: DealVoteDirection | null };
+export type DealLinkPreview = { status: "OK" | "UNSUPPORTED_HOST" | "UNAVAILABLE"; title: string | null; description: string | null; image: { mimeType: string; base64: string } | null };
 export type DealPostInput = {
   category: DealCategory; title: string; body: string; sourceName?: string; sourceUrl?: string;
   oldPrice?: number; newPrice?: number; currency?: DealCurrency; endsAt?: string;

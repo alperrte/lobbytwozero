@@ -7,6 +7,8 @@
 - V192        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; yarım yıldız değerlendirme puanı için kullanıldı)
 - V193        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; bilgisayar profili kasa rengi için kullanıldı)
 - V194        → HARDWARE-SERVICE (2026-11-29 açık kullanıcı onayı; Kampanya forumu tabloları için kullanıldı)
+- V195        → HARDWARE-SERVICE (2026-11-29 açık kullanıcı onayı; Kampanya gönderi görselleri için kullanıldı)
+- V196        → HARDWARE-SERVICE (2026-11-30 açık kullanıcı onayı; Kampanya oy yönü için kullanıldı)
 - V11–V20      → RECOMMENDATION-SERVICE
 - V21–V30      → PERFORMANCE-SERVICE
 
@@ -101,6 +103,29 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   kullanıcı onayıyla 2026-11-08'de DEV'e uygulandı (önce yedek alındı, eski imajın V175'li şemayla uyumu izole PostgreSQL'de doğrulandı).
 - Her iki migration yeni bir şema yükseltmesidir; "başlangıç zincirinde ALTER yok" kuralı V31–V40 ve V171–V173 için aynen sürer
   (`MigrationArchitectureTest` yalnız V174'ü ALTER için muaf tutar). Uygulanmış migration dosyaları değiştirilmedi.
+
+### Hardware Service V196 — Kampanya oy yönü (upvote/downvote), 2026-11-30
+
+- Kampanya kartı ve detayında yeşil upvote / kırmızı downvote için kullanıcı V196'nın Hardware Service'e alınmasını açıkça
+  onayladı ("1. yi yapmanı onaylıyorum"). Yalnız V196 tahsis edildi; V197 ve sonrası için tahsis verilmedi.
+- `V196__add_hardware_deal_vote_direction.sql`: `hardware_deal_votes.direction` (`varchar(4) NOT NULL DEFAULT 'UP'`,
+  CHECK `UP|DOWN`) ve `hardware_deal_posts.downvote_count` (`integer NOT NULL DEFAULT 0`, CHECK ≥ 0) kolonlarını ekler.
+- Üretilmiş `popularity_score` ifadesi `(upvote_count - downvote_count) * 2 + comment_count` olur.
+- Mevcut oylar `UP` kalır ve mevcut gönderilerin puanı değişmez. Kullanıcı başına gönderide tek oy kuralı aynıdır.
+- V1–V10 ve V191–V195 dosyaları değiştirilmedi.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
+
+### Hardware Service V195 — Kampanya gönderi görselleri, 2026-11-29
+
+- Kampanyalar sayfası görsel yükleme entegrasyonu için kullanıcı V195'in Hardware Service'e alınmasını açıkça onayladı
+  (bayt içeriği `hardware_db` içinde `bytea`). Yalnız V195 tahsis edildi; V196 ve sonrası için tahsis verilmedi.
+- `V195__create_hardware_deal_post_images.sql`: gönderi başına tek isteğe bağlı görsel tutan `hardware_deal_post_images`
+  tablosunu ekler (PK = FK `post_id`, `ON DELETE CASCADE`; mime yalnız `image/jpeg|image/png`; boyut ≤ 2 MiB,
+  kenar ≤ 6000 px, toplam ≤ 12 MP; `size_bytes = octet_length(content)`; `version` önbellek anahtarıdır).
+- Aynı dosya `hardware_deal_audit.ck_hardware_deal_audit_action` CHECK'ini `PUT_POST_IMAGE` ve `DELETE_POST_IMAGE`
+  ile genişletir (V194 dosyası değiştirilmedi; kısıt yeni migration ile yeniden tanımlandı).
+- Mevcut gönderiler görselsiz kalır; geriye dönük uyumludur. V1–V10, V191–V194 değiştirilmez.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
 
 ### Hardware Service V194 — Kampanya forumu (kullanıcı gönderileri), 2026-11-29
 

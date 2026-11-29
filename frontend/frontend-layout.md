@@ -171,6 +171,16 @@ APG "select-only combobox" kalıbıdır. Tetikleyici `role="combobox"` bir `<but
 - Durum `data-snake-state="running" | "idle"` ile okunur. Test kimliği `testId` prop'uyla verilir; kontrollerde `control-snake`.
 - Ebeveyn `relative` ve kontrolle aynı radius'ta olmalıdır.
 
+### 3.5.1 `DatePicker` ve `DateTimePicker` — `@/shared/components/ui/date-picker`, `.../date-time-picker`
+
+Yerel `input[type=date]` ve `input[type=datetime-local]` yasaktır; tarih için `DatePicker`, tarih + saat için `DateTimePicker` kullanılır.
+
+- Metinler `labels` ile verilir (çevirinin sahibi çağıran özelliktir). Oyun özelliği `GameDatePicker` ile, Hardware `deals.form.datePicker.*` ile besler.
+- `DatePicker` değeri ISO `yyyy-mm-dd`, `DateTimePicker` yerel `yyyy-mm-ddTHH:mm` (boş = seçilmedi). `name` verilirse gizli alan olarak forma gider.
+- Elle yazma, ay/yıl seçimi, klavye gezintisi (oklar, Home/End, PageUp/PageDown, Esc), `min`/`max`, "Bugün" ve "Temizle" vardır. Saat/dakika `Select` ile seçilir; tarih yokken saat kapalıdır.
+- "Bugün" kullanıcının yerel günüdür (UTC değil). Altta yer yoksa takvim yukarı açılır. Geçmiş gün istenmiyorsa çağıran `min` verir.
+- `className` yalnız alanın köşe ve zemin sınıflarıdır (varsayılan `rounded-control bg-surface`); `DateTimePicker` ovaldir (`rounded-xl`).
+
 ### 3.6 Test kalıbı (Vitest + Testing Library)
 
 ```tsx

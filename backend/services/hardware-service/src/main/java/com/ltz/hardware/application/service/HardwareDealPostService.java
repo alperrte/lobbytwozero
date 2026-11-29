@@ -11,6 +11,7 @@ import com.ltz.hardware.domain.entity.HardwareDealPost;
 import com.ltz.hardware.domain.enums.DealCategory;
 import com.ltz.hardware.domain.enums.DealContentStatus;
 import com.ltz.hardware.domain.enums.DealSort;
+import com.ltz.hardware.domain.enums.DealVoteDirection;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
 import com.ltz.hardware.domain.exception.HardwareRateLimitException;
@@ -60,7 +61,7 @@ public class HardwareDealPostService {
                 request.sourceName(), request.sourceUrl(), request.oldPrice(), request.newPrice(),
                 request.currency(), request.endsAt()));
         jdbc.audit(viewer, "CREATE_POST", post.getId(), "USER_DEAL_POST_CREATED");
-        return mapper.toResponse(post, viewer, false);
+        return mapper.toResponse(post, viewer, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -68,8 +69,10 @@ public class HardwareDealPostService {
         var viewer = actor.requireUserId();
         var result = posts.findAll(search.feed(category, query, sort, Instant.now()),
                 PageRequest.of(page, size, search.order(sort)));
-        Set<UUID> voted = jdbc.votedAmong(viewer, result.map(HardwareDealPost::getId).getContent());
-        var items = result.map(p -> mapper.toResponse(p, viewer, voted.contains(p.getId()))).getContent();
+        var ids = result.map(HardwareDealPost::getId).getContent();
+        var votes = jdbc.votesAmong(viewer, ids);
+        var images = jdbc.imagesAmong(ids);
+        var items = result.map(p -> mapper.toResponse(p, viewer, votes.get(p.getId()), images.get(p.getId()))).getContent();
         return new DealPostPageResponse(items, result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages());
     }
@@ -81,7 +84,7 @@ public class HardwareDealPostService {
         if (post.getStatus() != DealContentStatus.VISIBLE && !viewer.equals(post.getAuthorId())) {
             throw new HardwareNotFoundException();
         }
-        return mapper.toResponse(post, viewer, jdbc.votedAmong(viewer, Set.of(id)).contains(id));
+        return withViewerState(post, viewer);
     }
 
     @Transactional
@@ -94,7 +97,7 @@ public class HardwareDealPostService {
                 request.oldPrice(), request.newPrice(), request.currency(), request.endsAt());
         posts.flush();
         jdbc.audit(viewer, "UPDATE_POST", id, "USER_DEAL_POST_UPDATED");
-        return mapper.toResponse(post, viewer, jdbc.votedAmong(viewer, Set.of(id)).contains(id));
+        return withViewerState(post, viewer);
     }
 
     @Transactional
@@ -105,20 +108,24 @@ public class HardwareDealPostService {
         post.requireVersion(version);
         post.delete();
         posts.flush();
+        jdbc.deleteImage(id);
         jdbc.audit(viewer, "DELETE_POST", id, "USER_DEAL_POST_DELETED");
     }
 
     @Transactional
-    public DealVoteResponse vote(UUID id, String peer) {
+    public DealVoteResponse vote(UUID id, DealVoteDirection direction, String peer) {
         var viewer = actor.requireUserId();
         writes.limit(viewer, peer, false);
         var post = visiblePost(id);
         if (viewer.equals(post.getAuthorId())) throw new IllegalArgumentException("Kendi gönderine oy verilemez");
-        if (jdbc.addVote(id, viewer)) {
-            jdbc.adjustVotes(id, 1);
-            jdbc.audit(viewer, "VOTE_POST", id, "USER_DEAL_VOTE_ADDED");
+        jdbc.lockPost(id);
+        var previous = jdbc.votesAmong(viewer, Set.of(id)).get(id);
+        if (previous != direction) {
+            jdbc.saveVote(id, viewer, direction);
+            jdbc.adjustVotes(id, delta(previous, direction, DealVoteDirection.UP), delta(previous, direction, DealVoteDirection.DOWN));
+            jdbc.audit(viewer, "VOTE_POST", id, "USER_DEAL_VOTE_" + direction);
         }
-        return new DealVoteResponse(true, jdbc.upvoteCount(id));
+        return voteResponse(id, direction);
     }
 
     @Transactional
@@ -126,11 +133,28 @@ public class HardwareDealPostService {
         var viewer = actor.requireUserId();
         writes.limit(viewer, peer, false);
         visiblePost(id);
-        if (jdbc.removeVote(id, viewer)) {
-            jdbc.adjustVotes(id, -1);
+        jdbc.lockPost(id);
+        var previous = jdbc.votesAmong(viewer, Set.of(id)).get(id);
+        if (previous != null) {
+            jdbc.removeVote(id, viewer);
+            jdbc.adjustVotes(id, delta(previous, null, DealVoteDirection.UP), delta(previous, null, DealVoteDirection.DOWN));
             jdbc.audit(viewer, "UNVOTE_POST", id, "USER_DEAL_VOTE_REMOVED");
         }
-        return new DealVoteResponse(false, jdbc.upvoteCount(id));
+        return voteResponse(id, null);
+    }
+
+    private static int delta(DealVoteDirection previous, DealVoteDirection next, DealVoteDirection counted) {
+        return (next == counted ? 1 : 0) - (previous == counted ? 1 : 0);
+    }
+
+    private DealVoteResponse voteResponse(UUID id, DealVoteDirection vote) {
+        var counts = jdbc.voteCounts(id);
+        return new DealVoteResponse(vote == DealVoteDirection.UP, counts.up(), counts.down(), vote);
+    }
+
+    private DealPostResponse withViewerState(HardwareDealPost post, UUID viewer) {
+        var id = post.getId();
+        return mapper.toResponse(post, viewer, jdbc.votesAmong(viewer, Set.of(id)).get(id), jdbc.imagesAmong(Set.of(id)).get(id));
     }
 
     HardwareDealPost visiblePost(UUID id) {

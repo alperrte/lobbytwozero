@@ -1,6 +1,7 @@
 package com.ltz.hardware.api.exception;
 
 import com.ltz.hardware.domain.exception.HardwareConflictException;
+import com.ltz.hardware.domain.exception.HardwareInvalidImageException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
 import com.ltz.hardware.domain.exception.HardwareRateLimitException;
 import com.ltz.hardware.domain.exception.HardwareDeliveryUnavailableException;
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -25,6 +27,10 @@ public class HardwareExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception instanceof MaxUploadSizeExceededException) {
+            var reason = HardwareInvalidImageException.Reason.TOO_LARGE;
+            return problem(reason.status(), reason.code(), new HardwareInvalidImageException(reason).getMessage());
+        }
         return problem(status.value(), "INVALID_REQUEST", "İstek doğrulanamadı.");
     }
 
@@ -42,6 +48,12 @@ public class HardwareExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(HardwareNotFoundException.class)
     ResponseEntity<Object> notFound(HardwareNotFoundException exception) {
         return problem(404, "HARDWARE_NOT_FOUND", "İstenen kaynak bulunamadı.");
+    }
+
+    @ExceptionHandler(HardwareInvalidImageException.class)
+    ResponseEntity<Object> invalidImage(HardwareInvalidImageException exception) {
+        var reason = exception.getReason();
+        return problem(reason.status(), reason.code(), exception.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

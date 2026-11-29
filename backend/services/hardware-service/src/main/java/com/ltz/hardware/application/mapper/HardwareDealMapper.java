@@ -1,12 +1,14 @@
 package com.ltz.hardware.application.mapper;
 
 import com.ltz.hardware.api.dto.response.DealCommentResponse;
+import com.ltz.hardware.api.dto.response.DealImageInfo;
 import com.ltz.hardware.api.dto.response.DealPostResponse;
 import com.ltz.hardware.api.dto.response.DealReportResponse;
 import com.ltz.hardware.domain.entity.HardwareDealComment;
 import com.ltz.hardware.domain.entity.HardwareDealPost;
 import com.ltz.hardware.domain.entity.HardwareDealReport;
 import com.ltz.hardware.domain.enums.DealContentStatus;
+import com.ltz.hardware.domain.enums.DealVoteDirection;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -14,12 +16,13 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class HardwareDealMapper {
-    public DealPostResponse toResponse(HardwareDealPost post, UUID viewer, boolean voted) {
+    public DealPostResponse toResponse(HardwareDealPost post, UUID viewer, DealVoteDirection vote, DealImageInfo image) {
         return new DealPostResponse(post.getId(), post.getCategory(), post.getTitle(), post.getBody(),
                 post.getSourceName(), post.getSourceUrl(), post.getOldPrice(), post.getNewPrice(), post.getCurrency(),
                 post.getEndsAt(), post.expired(Instant.now()), post.getStatus(), post.getUpvoteCount(),
-                post.getCommentCount(), voted, viewer.equals(post.getAuthorId()), post.getVersion(),
-                post.getCreatedAt(), post.getUpdatedAt());
+                post.getDownvoteCount(), post.getCommentCount(), vote == DealVoteDirection.UP, vote,
+                viewer.equals(post.getAuthorId()), post.getVersion(),
+                post.getCreatedAt(), post.getUpdatedAt(), image);
     }
 
     public DealCommentResponse toResponse(HardwareDealComment comment, UUID viewer, List<DealCommentResponse> replies) {

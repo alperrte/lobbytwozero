@@ -2279,9 +2279,6 @@
       }
     },
     "deals": {
-      "description": "Offers and deals shared by the community. Prices and links are user-reported; check the source before buying.",
-      "notice": "Prices and links in posts are reported by users and are unverified. Check the store's price and terms before purchasing.",
-      "unverified": "user-reported, unverified",
       "detail": "Deal post",
       "search": "Search deals",
       "categoryFilter": "Category",
@@ -2308,7 +2305,6 @@
       "emptyTitle": "No posts yet",
       "emptyDescription": "No deal matches this filter. You can share the first one.",
       "mine": "Your post",
-      "upvote": "{count, number} upvotes",
       "voteOwn": "You cannot upvote your own post.",
       "commentCount": "{count, number} comments",
       "expired": "Expired",
@@ -2322,17 +2318,43 @@
         "title": "Title",
         "body": "Description",
         "bodyHint": "Plain text; the < and > characters are not allowed.",
-        "sourceName": "Store / source (optional)",
         "sourceUrl": "Link (optional)",
-        "sourceUrlHint": "Only https links are accepted.",
+        "sourceUrlHint": "Paste the product link; if the store supports it, the title, description and image come in automatically. https only.",
         "oldPrice": "Old price",
         "newPrice": "New price",
         "currency": "Currency",
         "endsAt": "End time (optional)",
-        "priceHint": "If you enter a price, the currency applies too. Prices are user-reported.",
         "publish": "Share",
         "priceInvalid": "Price must be a valid number.",
-        "urlInvalid": "The link must be a safe https address."
+        "urlInvalid": "The link must be a safe https address.",
+        "basicSection": "Basic information",
+        "infoSection": "Deal details",
+        "imageSection": "Deal image",
+        "confirmTitle": "Share this deal?",
+        "confirmDescription": "The deal will be published to the community. Check the price and link one last time.",
+        "confirmPublish": "Yes, share",
+        "datePicker": {
+          "placeholder": "mm/dd/yyyy",
+          "open": "Open calendar",
+          "dialog": "Choose end date",
+          "today": "Today",
+          "clear": "Clear",
+          "prevMonth": "Previous month",
+          "nextMonth": "Next month",
+          "month": "Month",
+          "year": "Year",
+          "invalid": "Enter a valid date (e.g. {example}).",
+          "hour": "Hour",
+          "minute": "Minute"
+        },
+        "link": {
+          "loading": "Getting product details from the link…",
+          "filled": "Empty fields were filled from the link. You can edit them before sharing.",
+          "nothing": "The link has no new details to fill in.",
+          "unsupported": "Details can't be read from this site. Fill in the fields yourself.",
+          "unavailable": "Details couldn't be read from this link. Fill in the fields yourself.",
+          "limit": "Too many attempts in a short time. Try again soon or fill in the fields yourself."
+        }
       },
       "errors": {
         "conflictTitle": "Action could not be completed",
@@ -2349,13 +2371,15 @@
         "emptyDescription": "Be the first to comment.",
         "deleted": "This comment was deleted.",
         "reply": "Reply",
-        "replying": "You are replying to a comment.",
         "write": "Write a comment",
         "send": "Send",
         "deleteTitle": "Delete this comment?",
         "deleteDescription": "This cannot be undone.",
         "limitTitle": "Reply limit reached",
-        "limitDescription": "No more replies can be added to this comment."
+        "limitDescription": "No more replies can be added to this comment.",
+        "mine": "Your comment",
+        "writeReply": "Write a reply",
+        "placeholder": "What do you think about this deal?"
       },
       "report": {
         "action": "Report",
@@ -2383,7 +2407,61 @@
         "saved": "Draft saved · {time}",
         "restored": "Your unfinished draft was restored (last saved: {time}).",
         "discard": "Discard draft"
-      }
+      },
+      "headerDescription": "Discover deals and discounts shared by players.",
+      "discount": "{percent}% off",
+      "opensNewTab": "opens in a new tab",
+      "clearFilters": "Clear filters",
+      "viewLabel": "View",
+      "viewGrid": "Grid view",
+      "viewList": "List view",
+      "filteredEmptyTitle": "No matching deals",
+      "filteredEmptyDescription": "Try changing or clearing the search and filters.",
+      "toast": {
+        "deleted": "Deal deleted."
+      },
+      "preview": {
+        "title": "Preview",
+        "titlePlaceholder": "Deal title",
+        "bodyPlaceholder": "Your description will appear here."
+      },
+      "image": {
+        "none": "No image",
+        "failed": "Image could not be loaded",
+        "previewAlt": "Preview of the selected deal image",
+        "current": "Current image",
+        "drop": "Drag an image here or choose a file",
+        "select": "Choose image",
+        "replace": "Replace image",
+        "remove": "Remove image",
+        "help": "Optional. JPEG or PNG, up to {size} MB. The image is re-processed on the server and metadata such as location is removed.",
+        "uploading": "Uploading image…",
+        "removing": "Removing image…",
+        "savedWithoutImage": "The deal was saved but the image could not be processed. You can retry the image or continue without it.",
+        "savedImageIssue": "The deal was saved. You can retry the image operation or return to the deal.",
+        "retry": "Retry image",
+        "continueWithout": "Continue without image",
+        "returnToPost": "Return to deal",
+        "enlarge": "Enlarge image",
+        "errors": {
+          "empty": "The selected file is empty.",
+          "type": "Only JPEG and PNG images are accepted.",
+          "size": "The image is too large. The limit is 2 MB.",
+          "limit": "You have reached today's image upload limit. Try again later.",
+          "gone": "The deal was not found or you are not allowed to change it.",
+          "corrupt": "The image could not be read. The file may be corrupted.",
+          "dimensions": "The image dimensions are too large. Choose a smaller image.",
+          "generic": "The image could not be uploaded. Please try again."
+        }
+      },
+      "vote": {
+        "label": "Vote on this deal",
+        "up": "Upvote, {count, number}",
+        "down": "Downvote, {count, number}"
+      },
+      "sharedAt": "Shared on {date}",
+      "endedAt": "Ended on {date}",
+      "bodyTitle": "Deal details"
     }
   },
   "Profile": {

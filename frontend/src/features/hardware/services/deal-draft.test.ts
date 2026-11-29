@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearDealDraft, DEAL_DRAFT_KEY, DEAL_DRAFT_TTL_MS, isEmptyDraft, loadDealDraft, saveDealDraft } from "./deal-draft";
 
-const base = { category: "HARDWARE", currency: "TRY", title: "RTX indirimi", body: "", sourceName: "", sourceUrl: "", oldPrice: "", newPrice: "", endsAt: "" } as const;
+const base = { category: "HARDWARE", currency: "TRY", title: "RTX indirimi", body: "", sourceUrl: "", oldPrice: "", newPrice: "", endsAt: "" } as const;
 
 afterEach(() => {
   window.localStorage.clear();
