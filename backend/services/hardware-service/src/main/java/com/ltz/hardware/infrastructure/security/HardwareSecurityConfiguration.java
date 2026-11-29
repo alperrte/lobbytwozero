@@ -58,8 +58,9 @@ public class HardwareSecurityConfiguration {
                         .access((authentication, context) -> moderationAccess(authentication.get()))
                         .requestMatchers("/api/v1/hardware/profiles", "/api/v1/hardware/profiles/**",
                                 "/api/v1/hardware/comparisons/**", "/api/v1/hardware/reviews/**",
-                                "/api/v1/hardware/catalog/products/*/reviews", "/api/v1/hardware/review-reports/**",
-                                "/api/v1/hardware/deal-posts", "/api/v1/hardware/deal-posts/**")
+                                "/api/v1/hardware/catalog/products/*/reviews", "/api/v1/hardware/review-reports/**")
+                        .access((authentication, context) -> ownerAccess(authentication.get()))
+                        .requestMatchers("/api/v1/hardware/deal-posts", "/api/v1/hardware/deal-posts/**")
                         .access((authentication, context) -> ownerAccess(authentication.get()))
                         .requestMatchers("/api/v1/hardware/catalog/**", "/api/v1/hardware/campaigns",
                                 "/api/v1/hardware/campaigns/**")
