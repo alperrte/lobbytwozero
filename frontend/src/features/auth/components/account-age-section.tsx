@@ -8,23 +8,14 @@ import { SessionContext } from "../hooks/use-session";
 import { authApi } from "../services/auth-api";
 import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode } from "../types/auth.types";
+import { BirthDateField } from "./birth-date-field";
 import { ProblemNotice } from "./problem-notice";
 
 type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; verified: boolean };
 
-const inputClass =
-  "min-h-11 w-full max-w-xs rounded-control border border-control-border bg-surface px-3 text-text-primary";
 const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-secondary disabled:opacity-60";
 const ghostClass = "text-sm text-brand-text hover:underline";
-
-/** Bugünün tarihi (yerel) `YYYY-MM-DD`; tarih alanının üst sınırı. */
-function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 /**
  * Yaş doğrulaması (18+): kullanıcı doğum tarihini beyan eder, sunucu yalnız "18 yaşından büyük" sonucunu saklar.
@@ -40,6 +31,8 @@ export function AccountAgeSection() {
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [birthDate, setBirthDate] = useState("");
+  /** Gönderimden sonra seçici sıfırlansın diye artırılır (tarih bileşende kalmaz). */
+  const [fieldKey, setFieldKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<"done" | "revoked" | null>(null);
@@ -89,6 +82,7 @@ export function AccountAgeSection() {
     if (birthDate === "") return;
     const value = birthDate;
     setBirthDate("");
+    setFieldKey((value) => value + 1);
     void run(() => authApi.verifyAge(value), "done");
   }
 
@@ -149,17 +143,7 @@ export function AccountAgeSection() {
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
           <p className="text-sm text-text-secondary">{t("unverifiedStatus")}</p>
-          <label htmlFor={fieldId} className="text-sm font-medium text-text-primary">{t("birthDate")}</label>
-          <input
-            id={fieldId}
-            type="date"
-            value={birthDate}
-            max={todayIso()}
-            onChange={(event) => setBirthDate(event.target.value)}
-            autoComplete="bday"
-            aria-describedby={hintId}
-            className={inputClass}
-          />
+          <BirthDateField key={fieldKey} id={fieldId} onChange={setBirthDate} describedBy={hintId} disabled={busy} />
           <p id={hintId} className="text-sm text-text-secondary">{t("hint")}</p>
           <Link href="/legal/kvkk" className={`${ghostClass} self-start`}>{t("kvkkLink")}</Link>
           <button type="submit" disabled={busy || birthDate === ""} className={`${buttonClass} self-start`}>

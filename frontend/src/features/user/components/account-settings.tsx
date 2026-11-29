@@ -3,25 +3,30 @@
 import { useTranslations } from "next-intl";
 import { AccountAgeSection, AccountDeletionSection, AccountSecuritySection, useRequireSession } from "@/features/auth";
 import { Link } from "@/shared/lib/i18n/navigation";
-import { useRemote } from "../hooks/use-remote";
+import { useRemote, type Remote } from "../hooks/use-remote";
 import { getConsents, getLinkedSteam, getPreferences, getPrivacy } from "../services/settings-api";
+import type { Consents, LinkedSteam, Preferences, PrivacySettings } from "../types/settings.types";
 import { ConsentsSection } from "./consents-section";
 import { PreferencesSection } from "./preferences-section";
 import { PrivacySection } from "./privacy-section";
-import { ProfileSection, RemoteBody } from "./remote-section";
+import { RemoteBody } from "./remote-section";
+import {
+  SettingsCard,
+  SettingsHeader,
+  SettingsNav,
+  StatusChip,
+  useActiveSection,
+  type SettingsNavGroup
+} from "./settings-layout";
 import { SteamSection } from "./steam-section";
 
-/** Sol menüdeki gruplar ve bölümleri; sıra sayfadaki bölüm sırasıyla aynıdır. Bölüm kimlikleri sayfadaki `id`lerdir. */
-const SETTINGS_GROUPS = [
-  { id: "profile", sections: ["privacy", "consents"] },
-  { id: "account", sections: ["preferences", "steam"] },
-  { id: "protection", sections: ["security", "age"] },
-  { id: "danger", sections: ["deletion"] }
-] as const;
+/** Bölüm kimlikleri sayfadaki `id`lerdir (bağlantılar `#<id>` ile açar); menü sırası sayfa sırasıyla aynıdır. */
+const SECTION_IDS = ["privacy", "consents", "preferences", "steam", "security", "age", "deletion"] as const;
 
 /**
- * Hesap ayarları: gizlilik, hesap tercihleri, bağlı hesap (Steam) izni ve rızalar. Her bölüm kendi ucundan bağımsız okunur; birinin hatası diğerlerini
- * bozmaz. Oturum doğrulanmadan hiçbir istek atılmaz (misafir girişe yönlendirilir).
+ * Hesap ayarları: gizlilik, rızalar, hesap tercihleri, Steam görünürlüğü, güvenlik, yaş doğrulaması ve hesap silme. Üstte
+ * hesabın özeti (tıklanınca ilgili bölüme gider), solda simgeli bölüm menüsü vardır. Her bölüm kendi ucundan bağımsız okunur;
+ * birinin hatası diğerlerini bozmaz. Oturum doğrulanmadan hiçbir istek atılmaz (misafir girişe yönlendirilir).
  */
 export function AccountSettings() {
   const session = useRequireSession();
@@ -31,6 +36,7 @@ export function AccountSettings() {
   const preferences = useRemote(enabled ? "preferences" : null, getPreferences);
   const consents = useRemote(enabled ? "consents" : null, getConsents);
   const steam = useRemote(enabled ? "steam" : null, getLinkedSteam);
+  const active = useActiveSection(SECTION_IDS);
 
   if (!enabled) {
     return (
@@ -40,81 +46,146 @@ export function AccountSettings() {
     );
   }
 
+  const groups: SettingsNavGroup[] = [
+    {
+      id: "profile",
+      label: t("groups.profile"),
+      items: [
+        { id: "privacy", label: t("privacy.title"), icon: "eye" },
+        { id: "consents", label: t("consents.title"), icon: "sparkles" }
+      ]
+    },
+    {
+      id: "account",
+      label: t("groups.account"),
+      items: [
+        { id: "preferences", label: t("preferences.title"), icon: "settings" },
+        { id: "steam", label: t("steam.title"), icon: "gamepad" }
+      ]
+    },
+    {
+      id: "protection",
+      label: t("groups.protection"),
+      items: [
+        { id: "security", label: t("security.title"), icon: "shield" },
+        { id: "age", label: t("age.title"), icon: "calendar" }
+      ]
+    },
+    {
+      id: "danger",
+      label: t("groups.danger"),
+      items: [{ id: "deletion", label: t("deletion.title"), icon: "trash", tone: "danger" }]
+    }
+  ];
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link href="/profile" className="text-sm text-brand-text hover:underline">
-          {t("back")}
-        </Link>
-        <h1 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">{t("title")}</h1>
-        <p className="mt-1 max-w-2xl text-text-secondary">{t("description")}</p>
-      </div>
+      <SettingsHeader
+        back={
+          <Link href="/profile" className="text-sm text-brand-text hover:underline">
+            {t("back")}
+          </Link>
+        }
+        icon="settings"
+        title={t("title")}
+        description={t("description")}
+      >
+        <SettingsSummary privacy={privacy} preferences={preferences} consents={consents} steam={steam} />
+      </SettingsHeader>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label={t("navLabel")} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-          <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-0">
-            {SETTINGS_GROUPS.map((group) => (
-              <li key={group.id} className="shrink-0 lg:shrink">
-                <p className="hidden px-3 pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-text-secondary lg:block">
-                  {t(`groups.${group.id}`)}
-                </p>
-                <ul className="flex gap-1 lg:flex-col">
-                  {group.sections.map((section) => (
-                    <li key={section} className="shrink-0">
-                      <a
-                        href={`#${section}`}
-                        className={`inline-flex min-h-10 w-full items-center whitespace-nowrap rounded-control border-l-2 px-3 text-sm transition-colors hover:bg-surface-elevated hover:text-text-primary ${
-                          group.id === "danger" ? "border-primary/50 text-brand-text" : "border-transparent text-text-secondary hover:border-primary"
-                        }`}
-                      >
-                        {t(`${section}.title`)}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <SettingsNav label={t("navLabel")} groups={groups} active={active} />
 
         <div className="flex min-w-0 flex-col gap-6">
-          <ProfileSection id="privacy" title={t("privacy.title")}>
+          <SettingsCard id="privacy" icon="eye" title={t("privacy.title")}>
             <RemoteBody remote={privacy}>
               {(data) => <PrivacySection initial={data} onRefresh={privacy.retry} />}
             </RemoteBody>
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="consents" title={t("consents.title")}>
+          <SettingsCard id="consents" icon="sparkles" title={t("consents.title")}>
             <RemoteBody remote={consents}>
               {(data) => <ConsentsSection initial={data} onRefresh={consents.retry} />}
             </RemoteBody>
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="preferences" title={t("preferences.title")}>
+          <SettingsCard id="preferences" icon="settings" title={t("preferences.title")}>
             <RemoteBody remote={preferences}>
               {(data) => <PreferencesSection initial={data} onRefresh={preferences.retry} />}
             </RemoteBody>
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="steam" title={t("steam.title")}>
+          <SettingsCard id="steam" icon="gamepad" title={t("steam.title")}>
             <RemoteBody remote={steam}>
               {(data) => <SteamSection initial={data} onRefresh={steam.retry} />}
             </RemoteBody>
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="security" title={t("security.title")}>
+          <SettingsCard id="security" icon="shield" title={t("security.title")}>
             <AccountSecuritySection />
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="age" title={t("age.title")}>
+          <SettingsCard id="age" icon="calendar" title={t("age.title")}>
             <AccountAgeSection />
-          </ProfileSection>
+          </SettingsCard>
 
-          <ProfileSection id="deletion" tone="danger" title={t("deletion.title")}>
+          <SettingsCard id="deletion" icon="trash" tone="danger" title={t("deletion.title")}>
             <AccountDeletionSection />
-          </ProfileSection>
+          </SettingsCard>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Başlıktaki hesap özeti: dört ayarın güncel durumu. Veri henüz yoksa "…" gösterilir; hata özeti bozmaz. */
+function SettingsSummary({
+  privacy,
+  preferences,
+  consents,
+  steam
+}: {
+  privacy: Remote<PrivacySettings>;
+  preferences: Remote<Preferences>;
+  consents: Remote<Consents>;
+  steam: Remote<LinkedSteam>;
+}) {
+  const t = useTranslations("AccountSettings");
+  const pending = t("summary.pending");
+  const ready = <T,>(remote: Remote<T>): T | null => (remote.state.status === "ready" ? remote.state.data : null);
+  const p = ready(privacy);
+  const pref = ready(preferences);
+  const c = ready(consents);
+  const s = ready(steam);
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <StatusChip
+        href="#privacy"
+        icon="eye"
+        label={t("summary.visitors")}
+        value={p ? t(`summary.guest.${p.guestProfileAccess}`) : pending}
+      />
+      <StatusChip
+        href="#preferences"
+        icon={pref?.theme === "LIGHT" ? "sun" : "moon"}
+        label={t("summary.appearance")}
+        value={pref ? `${t(`summary.locale.${pref.locale}`)} · ${t(`preferences.theme.options.${pref.theme}`)}` : pending}
+      />
+      <StatusChip
+        href="#consents"
+        icon="sparkles"
+        label={t("summary.recommendations")}
+        value={c ? (c.recommendation ? t("summary.on") : t("summary.off")) : pending}
+        tone={c?.recommendation ? "good" : "neutral"}
+      />
+      <StatusChip
+        href="#steam"
+        icon="gamepad"
+        label={t("steam.title")}
+        value={s ? (s.linked ? t("summary.steamLinked") : t("summary.steamNotLinked")) : pending}
+        tone={s?.linked ? "good" : "neutral"}
+      />
     </div>
   );
 }

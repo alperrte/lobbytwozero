@@ -491,7 +491,7 @@
       "guestState": "Giriş yapılmadı",
       "signIn": "Giriş yap",
       "signedIn": "Hesabın",
-      "guestNote": "Hesap özellikleri henüz hazır değil; giriş ve profil sayfaları sonraki adımlarda eklenecek.",
+      "guestNote": "Profilini ve hesap ayarlarını görmek için giriş yap.",
       "soon": "Yakında",
       "items": {
         "info": "Profil bilgisi",
@@ -2804,6 +2804,24 @@
     }
   },
   "AccountSettings": {
+    "summary": {
+      "pending": "…",
+      "visitors": "Ziyaretçiler",
+      "guest": {
+        "BASIC": "Temel profil",
+        "DETAILED": "Ayrıntılı profil"
+      },
+      "appearance": "Dil ve tema",
+      "locale": {
+        "tr": "Türkçe",
+        "en": "English"
+      },
+      "recommendations": "Kişisel öneriler",
+      "on": "Açık",
+      "off": "Kapalı",
+      "steamLinked": "Bağlı",
+      "steamNotLinked": "Bağlı değil"
+    },
     "title": "Hesap ayarları",
     "description": "Profilinin kimlere görüneceğini, hesap tercihlerini ve verilerinin nasıl kullanılacağını buradan yönetirsin.",
     "back": "← Profilime dön",
@@ -2905,6 +2923,11 @@
       }
     },
     "age": {
+      "day": "Gün",
+      "month": "Ay",
+      "year": "Yıl",
+      "adultHint": "Bu tarihe göre 18 yaşından büyüksün.",
+      "minorHint": "Bu tarihe göre 18 yaşından küçüksün; doğrulama yapılamaz.",
       "title": "Yaş doğrulaması",
       "loading": "Yaş bilgisi yükleniyor…",
       "loadFailed": "Yaş bilgisi alınamadı.",

@@ -3,6 +3,7 @@ package com.ltz.gateway.security;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.core.annotation.Order;
@@ -27,8 +28,12 @@ import jakarta.servlet.http.HttpServletResponse;
 @Order(40)
 public class CookieBearerFilter extends OncePerRequestFilter {
 
-    static final Set<String> ACCESS_COOKIES = Set.of("__Host-ltz_access", "ltz_access");
-    static final Set<String> CSRF_COOKIES = Set.of("__Host-XSRF-TOKEN", "XSRF-TOKEN");
+    /**
+     * Ad sırası önceliktir: {@code __Host-} önekli çerez varsa o kullanılır. Böylece aynı localhost'taki başka bir uygulamanın
+     * öneksiz çerezi (çerezler porta göre ayrılmaz) LTZ'nin çerezini ezemez. Frontend {@code shared/lib/session/csrf.ts} ile aynı sıra.
+     */
+    static final List<String> ACCESS_COOKIES = List.of("__Host-ltz_access", "ltz_access");
+    static final List<String> CSRF_COOKIES = List.of("__Host-XSRF-TOKEN", "XSRF-TOKEN");
     static final String CSRF_HEADER = "X-XSRF-TOKEN";
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
@@ -81,14 +86,17 @@ public class CookieBearerFilter extends OncePerRequestFilter {
                 fromHeader.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String cookie(HttpServletRequest request, Set<String> names) {
+    /** Adları öncelik sırasıyla dener; istekteki çerez sırası belirleyici değildir. */
+    private static String cookie(HttpServletRequest request, List<String> names) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return null;
         }
-        for (Cookie cookie : cookies) {
-            if (names.contains(cookie.getName())) {
-                return cookie.getValue();
+        for (String name : names) {
+            for (Cookie cookie : cookies) {
+                if (name.equals(cookie.getName())) {
+                    return cookie.getValue();
+                }
             }
         }
         return null;
