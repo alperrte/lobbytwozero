@@ -1966,7 +1966,7 @@
       "syncDescription": "Otomatik donanım taraması masaüstü istemcisi yayımlandığında sunulacak. Şimdilik bileşenlerini manuel yönetebilirsin."
     },
     "workshop": {
-      "concept": "LTZ Atölyesi'nde bilgisayarını parça parça kur. İşlemci, anakart, bellek, ekran kartı ve SSD'yi katalogdan seçersin; sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı atölye tamamlar. Kaydettiğin kurulum sayfayı her açtığında burada olur.",
+      "concept": "LTZ Atölyesi'nde bilgisayarını parça parça kur. İşlemci, anakart, bellek, ekran kartı ve depolama aygıtını katalogdan seçersin. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı atölye tamamlar. Kaydettiğin kurulum sayfayı her açtığında burada olur.",
       "firstRunAction": "Kuruluma başla",
       "switcher": "Bilgisayarlarım",
       "newComputer": "Yeni bilgisayar",
@@ -2008,7 +2008,7 @@
         "motherboard": "Anakart",
         "cpu": "İşlemci",
         "ram": "Bellek",
-        "ssd": "SSD",
+        "ssd": "Depolama",
         "gpu": "Ekran kartı",
         "aio": "Sıvı soğutma",
         "fans": "Fanlar",
@@ -2029,7 +2029,7 @@
       },
       "missing": {
         "title": "Montaja başlamak için parçalarını seç",
-        "description": "Atölye; işlemci, anakart, bellek, ekran kartı ve SSD seçildiğinde montajı başlatır. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı sistem tamamlar.",
+        "description": "Atölye, işlemci, anakart, bellek, ekran kartı ve depolama aygıtı seçildiğinde montajı başlatır. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı sistem tamamlar.",
         "pick": "Eksik parçayı seç"
       },
       "picker": {

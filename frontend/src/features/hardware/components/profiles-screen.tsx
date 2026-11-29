@@ -2,10 +2,11 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
+import { ApiHttpError } from "@/shared/lib/api/client";
 import { hardwareApi } from "../services/hardware-api";
 import { saveWorkshop } from "../services/workshop-save";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
-import { buildFromDraft, draftFromProfile, isCompleteBuild, missingSlots, slotComponents, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
+import { buildFromDraft, draftFromProfile, isCompleteBuild, missingSlots, slotComponents, workshopSlots, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
 import type { Product, Profile, ProfileDetail } from "../types/hardware";
 import { ProfileWorkspace } from "./profile-workspace";
 import { ProfileComparison } from "./profile-comparison";
@@ -18,6 +19,17 @@ import { panel, primaryButton, HardwareError, HardwareHeading, HardwareLoading, 
 const NEW = "new";
 type Snapshot = { id: string; detail: ProfileDetail; products?: Record<string, Product | undefined> };
 const emptyDraft: WorkshopDraft = { name: "", caseColor: "BLACK", slots: {} };
+
+async function readWorkshopProfile(profileId: string, signal: AbortSignal): Promise<ProfileDetail> {
+  const first = await hardwareApi.profile(profileId, 0, signal);
+  const components = [...first.components];
+  for (let page = 1; page < first.totalPages && Object.keys(slotComponents(components)).length < workshopSlots.length; page++) {
+    const next = await hardwareApi.profile(profileId, page, signal);
+    if (next.profile.version !== first.profile.version) throw new ApiHttpError(409);
+    components.push(...next.components);
+  }
+  return { ...first, components };
+}
 
 /** Bilgisayarlarım: LTZ Atölyesi (3D montaj sahnesi, kurulum formu, Bilgisayar Bilgilerim) ve Gelişmiş yönetim. */
 export function ProfilesScreen() {
@@ -42,7 +54,7 @@ export function ProfilesScreen() {
   const activeId = profiles.error ? undefined : active ?? (profileList ? items[0]?.id ?? NEW : undefined);
   const profileId = activeId && activeId !== NEW ? activeId : undefined;
 
-  const detail = useHardwareQuery(`workshop:${profileId}`, (signal) => hardwareApi.profile(profileId!, 0, signal), Boolean(profileId));
+  const detail = useHardwareQuery(`workshop:${profileId}`, (signal) => readWorkshopProfile(profileId!, signal), Boolean(profileId));
   const productIds = [...new Set(Object.values(slotComponents(detail.data?.components ?? [])).flatMap((component) => component.productId ? [component.productId] : []))].sort();
   const products = useHardwareQuery(`workshop-products:${productIds.join(",")}`, async (signal) => {
     const loaded = await Promise.all(productIds.map((id) => hardwareApi.product(id, signal).catch(() => undefined)));
@@ -62,9 +74,12 @@ export function ProfilesScreen() {
   const initial = profile ? draftFromProfile(profile, components, view?.products ?? {}) : emptyDraft;
   // Sunucudaki hâl değişince (yeni sürüm) yerel taslak bırakılır; kayıt bitene kadar taslak korunur.
   const sourceKey = `${activeId}:${profile?.version ?? 0}`;
-  // Yarım kalan ilk kayıtta seçilen parçalar, yeni profil sunucudan okununca taslak olarak geri konur.
-  const [carry, setCarry] = useState<{ id: string; draft: WorkshopDraft }>();
-  if (carry && profile?.id === carry.id) { setCarry(undefined); setEdit({ key: sourceKey, draft: carry.draft }); }
+  // Kısmi kayıtta taslağı sunucudan en az son yazılan sürüm okunana kadar koru.
+  const [carry, setCarry] = useState<{ id: string; version: number; draft: WorkshopDraft }>();
+  if (carry && profile?.id === carry.id && profile.version >= carry.version) {
+    setCarry(undefined);
+    setEdit({ key: sourceKey, draft: carry.draft });
+  }
   const draft = edit?.key === sourceKey ? edit.draft : initial;
   const build = buildFromDraft(draft);
   const missing = missingSlots(draft);
@@ -95,14 +110,23 @@ export function ProfilesScreen() {
     setLastProfiles((list) => list && !list.items.some((item) => item.id === created.id) && list.items.length < list.size
       ? { ...list, items: [...list.items, created], totalElements: list.totalElements + 1, totalPages: Math.max(1, list.totalPages) } : list);
     setActive(created.id);
-    setCarry(unsaved ? { id: created.id, draft: unsaved } : undefined);
+    setCarry(unsaved ? { id: created.id, version: created.version, draft: unsaved } : undefined);
   }
   async function save() {
     // Yeni profil, bütün parçalar yazıldıktan sonra açılır (yarım kurulum gösterilmez); parça kaydı başarısız olsa da
     // oluşturulan profile geçilir ki aynı bilgisayar ikinci kez oluşturulmasın.
     let created: Profile | undefined;
-    const result = await mutation.run(() => saveWorkshop({ profile, draft, saved: slotComponents(components), onProfile: (next) => { if (!profile) created = next; } }));
+    let writtenVersion = profile?.version ?? 0;
+    const result = await mutation.run(() => saveWorkshop({
+      profile, draft, saved: slotComponents(components),
+      onProfile: (next) => { if (!profile) created = next; writtenVersion = next.version; },
+      onComponentSaved: (version) => { writtenVersion = version; },
+    }));
     if (created) adopt(created, result ? undefined : draft);
+    if (!result && profile && writtenVersion > profile.version) {
+      setCarry({ id: profile.id, version: writtenVersion, draft });
+      refresh();
+    }
     if (!result) return;
     setSavedKey(result.profile.id);
     // Yeni bilgisayarda sahne yeni profil için kurulur ve kendiliğinden oynatır; düzenlemede aynı sahne baştan oynatır.
@@ -147,7 +171,8 @@ export function ProfilesScreen() {
         <WorkshopStage build={build} replayToken={replay} profileKey={activeId} missing={missing} onPickParts={() => { if (missing[0]) setPicking(missing[0]); else focusBuilder(); }} />
         <div ref={builderRef} className="scroll-mt-header-offset lg:sticky lg:top-header-offset">
           <WorkshopBuilder mode={profile ? "edit" : "create"} draft={draft} initial={initial} onChange={setDraft} onPick={setPicking} onSave={() => void save()}
-            onReset={() => setEdit(undefined)} pending={mutation.pending} error={mutation.error} saved={Boolean(savedKey) && savedKey === profile?.id} nameRef={nameRef} />
+            onReset={() => setEdit(undefined)} pending={mutation.pending || (carry !== undefined && carry.id === profileId)}
+            error={mutation.error} saved={Boolean(savedKey) && savedKey === profile?.id} nameRef={nameRef} />
         </div>
       </div> : null}
 

@@ -181,7 +181,7 @@ test("bekleyen katalog araması kategori seçimine eklenir, geri dönünce yenid
 /** Atölye altındaki klasik kayıt yönetimini açar; bileşen CRUD, gizlilik ve karşılaştırma burada kalır. */
 async function openAdvanced(page: Page) {
   const advanced = page.getByTestId("workshop-advanced");
-  await advanced.locator("summary").click();
+  await advanced.locator(":scope > summary").click();
   await expect(advanced).toHaveAttribute("open", "");
   return advanced;
 }
@@ -230,6 +230,44 @@ test("409 bileşen çakışmasında form ve girilen model korunur", async ({ pag
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Kayıt değişti");
   await expect(page.getByLabel("Model adı", { exact: true })).toHaveValue("Unsaved model");
   await expect(page.getByRole("button", { name: "Kaydet", exact: true })).toBeDisabled();
+});
+
+test("bilgisayarımda sonraki sayfadaki parça Atölyede görünür ve silinince kalan bileşenlere dönülür", async ({ page }) => {
+  await installHardware(page);
+  const savedComponents = Array.from({ length: 21 }, (_, index) => ({
+    ...seededComponents()[0],
+    id: `00000000-0000-0000-0000-${String(100 + index).padStart(12, "0")}`,
+    productId: null,
+    category: index === 20 ? "GPU" : "CPU",
+    modelName: index === 20 ? "Test ekran kartı" : `Test işlemci ${index + 1}`,
+  }));
+  let version = 0;
+  const lastComponent = savedComponents[20];
+  await page.route(`**/api/v1/hardware/profiles/${profileId}?*`, async (route) => {
+    const pageNumber = Number(new URL(route.request().url()).searchParams.get("page"));
+    await route.fulfill({ headers: cors(page), json: {
+      profile: { ...profile, version }, components: savedComponents.slice(pageNumber * 20, (pageNumber + 1) * 20),
+      page: pageNumber, size: 20, totalComponents: savedComponents.length, totalPages: Math.ceil(savedComponents.length / 20),
+    } });
+  });
+  await page.route(`**/api/v1/hardware/profiles/${profileId}/components/${lastComponent.id}?*`, async (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    savedComponents.pop();
+    version++;
+    await route.fulfill({ status: 204, headers: cors(page) });
+  });
+  await page.goto("/tr/profil/bilgisayarlarim");
+  await expect(page.getByTestId("workshop-info-GPU")).toContainText(lastComponent.modelName);
+  const advanced = await openAdvanced(page);
+  const workspace = advanced.getByRole("region", { name: "Seçili bilgisayar" });
+  await workspace.getByRole("button", { name: "Sonraki", exact: true }).click();
+  const last = workspace.getByRole("article").filter({ has: page.getByRole("heading", { name: lastComponent.modelName, exact: true }) });
+  await expect(last).toBeVisible();
+  await last.getByRole("button", { name: "Sil", exact: true }).click();
+  await page.getByRole("button", { name: "Silmeyi onayla" }).click();
+  await expect(workspace.getByRole("heading", { name: "Test işlemci 1", exact: true })).toBeVisible();
+  await expect(last).toHaveCount(0);
+  await expect(page.getByTestId("workshop-info-GPU")).not.toContainText(lastComponent.modelName);
 });
 
 test("katalogdan bileşen seçimi üreticiyi zorunlu tutmaz ve teknik karşılaştırma çalışır", async ({ page }) => {
@@ -283,6 +321,7 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   await page.goto("/tr/profil/bilgisayarlarim");
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-assembly", "incomplete");
+  await expect(page.getByRole("list", { name: "Montaj sırası" })).toContainText("Depolama");
   await expect(page.getByTestId("workshop-missing")).toContainText("Montaja başlamak için parçalarını seç");
   await expect(page.getByTestId("workshop-status")).toHaveText("Montaj için 5 parça eksik.");
   await expect(page.getByRole("button", { name: "Montajı başlat" })).toBeDisabled();
@@ -375,6 +414,28 @@ test("atölye: parça kaydı reddedilirse başarı yazmaz; oluşan profil listed
   await page.reload();
   await expect(page.getByRole("button", { name: "Yarım kasa", pressed: true })).toBeVisible();
   await expect(page.getByTestId("workshop-missing")).toBeVisible();
+});
+
+test("atölye: mevcut bilgisayarda kısmi kayıt sonrası kalan parça tekrar kaydedilebilir", async ({ page }) => {
+  const calls = await installHardware(page, { workshop: true });
+  let failed = false;
+  await page.route(`**/api/v1/hardware/profiles/${profileId}/components`, (route) => {
+    if (route.request().method() !== "POST" || failed) return route.fallback();
+    failed = true;
+    return route.fulfill({ status: 422, headers: cors(page), json: { code: "VALIDATION_FAILED" } });
+  });
+  await page.goto("/tr/profil/bilgisayarlarim");
+  const builder = page.getByTestId("workshop-builder");
+  await builder.getByLabel("Bilgisayar adı", { exact: true }).fill("Güncellenen bilgisayar");
+  await pickPart(page, "Depolama seç", "990 Pro 2 TB");
+  const save = builder.getByRole("button", { name: "Değişiklikleri kaydet", exact: true });
+  await save.click();
+  await expect(builder.getByRole("alert")).toBeVisible();
+  await expect(builder.getByTestId("workshop-slot-STORAGE")).toContainText("990 Pro 2 TB");
+  await save.click();
+  await expect(page.getByTestId("workshop-info-STORAGE")).toContainText("990 Pro 2 TB");
+  expect(calls.filter((call) => call.method === "PUT" && call.path === `/profiles/${profileId}`)).toHaveLength(1);
+  expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/components"))?.body).toMatchObject({ profileVersion: 1 });
 });
 
 test("atölye: kayıtlı bilgisayar geri yüklenir; ekran kartı ve kasa rengi düzenlenir, parça kaldırılır", async ({ page }) => {

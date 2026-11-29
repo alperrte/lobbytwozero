@@ -1966,7 +1966,7 @@
       "syncDescription": "Automatic hardware scanning will be available after the desktop client is released. For now, manage your components manually."
     },
     "workshop": {
-      "concept": "Build your computer part by part in the LTZ Workshop. You pick the CPU, motherboard, memory, graphics card and SSD from the catalog; the workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
+      "concept": "Build your computer part by part in the LTZ Workshop. Pick the CPU, motherboard, memory, graphics card and storage drive from the catalog. The workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
       "firstRunAction": "Start building",
       "switcher": "My computers",
       "newComputer": "New computer",
@@ -2008,7 +2008,7 @@
         "motherboard": "Motherboard",
         "cpu": "CPU",
         "ram": "Memory",
-        "ssd": "SSD",
+        "ssd": "Storage",
         "gpu": "Graphics card",
         "aio": "Liquid cooling",
         "fans": "Fans",
@@ -2029,7 +2029,7 @@
       },
       "missing": {
         "title": "Pick your parts to start the assembly",
-        "description": "The workshop starts the assembly once a CPU, motherboard, memory, graphics card and SSD are selected. Liquid cooling, fans, RGB, the power supply and cabling are added for you.",
+        "description": "The workshop starts the assembly once a CPU, motherboard, memory, graphics card and storage drive are selected. Liquid cooling, fans, RGB, the power supply and cabling are added for you.",
         "pick": "Pick the missing part"
       },
       "picker": {
