@@ -7,7 +7,10 @@ const startedAt = "2026-11-01T10:00:00Z";
 const endedAt = "2026-11-01T11:00:00Z";
 
 async function installFixture(page: Page, options: { guest?: boolean; empty?: boolean; historyStatus?: number; seriesStatus?: number; deleteStatus?: number } = {}) {
-  if (!options.guest) await page.context().addCookies([{ name: "ltz_session", value: "1", url: "http://localhost:5101" }, { name: "XSRF-TOKEN", value: "test-csrf", url: "http://localhost:5101" }]);
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error("Performance fixtures require a Playwright baseURL");
+  const origin = new URL(baseURL).origin;
+  if (!options.guest) await page.context().addCookies([{ name: "ltz_session", value: "1", url: origin }, { name: "XSRF-TOKEN", value: "test-csrf", url: origin }]);
   const requests: string[] = [];
   let deleted = false;
   let granted = false;
@@ -15,7 +18,7 @@ async function installFixture(page: Page, options: { guest?: boolean; empty?: bo
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
-    const headers = { "access-control-allow-origin": "http://localhost:5101", "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, PUT, DELETE, OPTIONS", "access-control-allow-headers": "content-type, accept, x-xsrf-token", "cache-control": "private, no-store" };
+    const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, PUT, DELETE, OPTIONS", "access-control-allow-headers": "content-type, accept, x-xsrf-token", "cache-control": "private, no-store" };
     const reply = (json: unknown, status = 200) => route.fulfill({ json, status, headers });
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     requests.push(path + url.search);

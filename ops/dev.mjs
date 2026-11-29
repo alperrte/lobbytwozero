@@ -1369,7 +1369,8 @@ const performanceE2e = (() => {
         USER_SERVICE_URL: unavailable.origin, PERFORMANCE_SERVICE_URL: perf, AUTH_HARDWARE_SERVICE_CLIENT_SECRET: clientSecret });
       await launch('api-gateway', gatewayPort, { AUTH_SERVICE_URL: auth, PERFORMANCE_SERVICE_URL: perf,
         HARDWARE_SERVICE_URL: hardware, CORS_ALLOWED_ORIGINS: gateway });
-      check(await sql(performanceDb, 'SELECT count(*) FROM flyway_schema_history WHERE success') === '3', 'Performance Flyway V21-V23 and JPA validation');
+      check(await sql(performanceDb, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success") === '21,22,23,24',
+        'Performance Flyway V21-V24 and JPA validation');
       const mailOrigin = `http://127.0.0.1:${mail.ports[8025]}`;
       const message = (email, pattern) => until(async () => {
         const result = await (await fetch(mailOrigin + '/api/v1/search?query=' + encodeURIComponent('to:' + email))).json();
