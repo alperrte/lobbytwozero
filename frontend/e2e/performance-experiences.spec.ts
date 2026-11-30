@@ -60,9 +60,7 @@ async function install(context: BrowserContext, page: Page, who: Who, backend: B
     })));
     if (path === "/api/v1/performance/experiences" && request.method() === "GET") {
       backend.sharedUrls.push(path + url.search);
-      const similarOnly = url.searchParams.get("similarOnly") === "true";
-      const items = backend.store.filter((item) => item.published && item.owner !== who).map((item) => card(item, false))
-        .filter((item) => !similarOnly || item.matchReasons.length > 0);
+      const items = backend.store.filter((item) => item.published && item.owner !== who).map((item) => card(item, false));
       return reply({ items, page: 0, size: 10, hasNext: false, totalElements: items.length });
     }
     if (path === "/api/v1/performance/experiences" && request.method() === "POST") {
@@ -162,14 +160,12 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   expect(html).not.toContain(accounts.one.profileId);
   expect(html).not.toContain("Fixture computer");
 
-  // Similar-only filter keeps the similar report, and a game filter is sent as gameId.
-  await discovery.getByRole("checkbox", { name: "Yalnız benzer sistemler" }).check();
-  await expect(cards).toHaveCount(1);
-  expect(backend.sharedUrls.some((entry) => entry.includes("similarOnly=true"))).toBe(true);
+  await expect(discovery.getByRole("checkbox", { name: "Yalnız benzer sistemler" })).toHaveCount(0);
   await discovery.getByRole("searchbox").fill("Fixture");
   await discovery.getByRole("button", { name: "Fixture Game", exact: true }).click();
   await expect(cards).toHaveCount(1);
   expect(backend.sharedUrls.some((entry) => entry.includes(`gameId=${gameId}`))).toBe(true);
+  expect(backend.sharedUrls.some((entry) => entry.includes("similarOnly="))).toBe(false);
 
   // Account 1 unpublishes; account 2 no longer sees it after reloading.
   await mine.getByRole("button", { name: "Yayından kaldır" }).click();
@@ -213,6 +209,8 @@ test("mobile: share form and discovery fit without horizontal scroll", async ({ 
   const backend = createBackend();
   await install(context, page, "one", backend);
   await page.goto("/tr/performans/panel");
+  await expect(page.getByRole("combobox", { name: "Bilgisayarım" })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await fillShareForm(page, "one");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/playwright/performance-experiences-375.png", fullPage: true });

@@ -10,12 +10,12 @@ import { Select } from "@/shared/components/ui/select";
 import { hardwareApi } from "../services/hardware-api";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import { dealCategories, dealSorts, type DealCategory, type DealPost, type DealSort } from "../types/hardware";
+import { ViewToggle } from "@/shared/components/ui/view-toggle";
 import { DealCard, DealCardSkeleton, type DealView } from "./deal-card";
 import { DealReportForm } from "./deal-form";
 import { DealToast } from "./deal-toast";
 import { ovalButton, ovalPrimaryButton, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
 
-const viewButton = (active: boolean) => `inline-flex size-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-focus ${active ? "bg-primary text-primary-foreground" : "bg-surface text-text-secondary hover:bg-surface-elevated"}`;
 
 /** Kampanyalar: kullanıcı gönderili forum; liste ve detay oturum gerektirir. */
 export function CampaignsScreen() {
@@ -74,14 +74,7 @@ export function CampaignsScreen() {
       <div className="ms-auto flex items-center gap-3">
         {result.data ? <p className="text-sm text-text-secondary" role="status">{t("deals.results", { count: result.data.totalElements })}</p> : null}
         {filtered ? <button type="button" className={ovalButton} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
-        <div role="group" aria-label={t("deals.viewLabel")} className="inline-flex overflow-hidden rounded-control border border-control-border">
-          <button type="button" className={viewButton(view === "grid")} aria-pressed={view === "grid"} aria-label={t("deals.viewGrid")} onClick={() => setView("grid")}>
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>
-          </button>
-          <button type="button" className={viewButton(view === "list")} aria-pressed={view === "list"} aria-label={t("deals.viewList")} onClick={() => setView("list")}>
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-        </div>
+        <ViewToggle value={view} onChange={setView} groupLabel={t("deals.viewLabel")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} />
       </div>
     </div>
 
