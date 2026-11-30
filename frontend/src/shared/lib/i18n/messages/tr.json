@@ -1973,9 +1973,9 @@
       "caseColor": "Kasa rengi",
       "vendor": "{category}: {vendor}",
       "stepsTitle": "Montaj sırası",
-      "advanced": {
-        "title": "Gelişmiş yönetim",
-        "description": "Cihaz türü, gizlilik, tüm bileşen kayıtları, karşılaştırma ve istatistikler."
+      "visibility": {
+        "title": "Görünürlük",
+        "description": "Bilgisayarını kimlerin görebileceğini seç. Yalnız ben seçilirse bilgisayarın gizli kalır."
       },
       "stage": {
         "title": "Montaj sahnesi",
@@ -2066,9 +2066,7 @@
         "removeLabel": "{category} kaldır",
         "removeTitle": "Parçayı kaldır",
         "removeDescription": "{model} bu bilgisayardan kaldırılacak.",
-        "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var; Gelişmiş yönetim bölümünden görebilirsin.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var; Gelişmiş yönetim bölümünden görebilirsin.}}",
-        "autoTitle": "Atölyenin tamamladıkları",
-        "autoNote": "Bu parçalar montaj sahnesinde görsel olarak eklenir; profiline bileşen olarak kaydedilmez."
+        "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.}}"
       },
       "auto": {
         "aio": "360 mm sıvı soğutma",

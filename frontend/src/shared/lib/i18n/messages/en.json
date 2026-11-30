@@ -1973,9 +1973,9 @@
       "caseColor": "Case color",
       "vendor": "{category}: {vendor}",
       "stepsTitle": "Assembly order",
-      "advanced": {
-        "title": "Advanced management",
-        "description": "Device type, privacy, every component entry, comparison and statistics."
+      "visibility": {
+        "title": "Visibility",
+        "description": "Choose who can see your computer. Pick Only me to keep it hidden."
       },
       "stage": {
         "title": "Assembly stage",
@@ -2066,9 +2066,7 @@
         "removeLabel": "Remove {category}",
         "removeTitle": "Remove part",
         "removeDescription": "{model} will be removed from this computer.",
-        "extra": "{count, plural, one {This computer has # more entry that the workshop does not show; see Advanced management.} other {This computer has # more entries that the workshop does not show; see Advanced management.}}",
-        "autoTitle": "Added by the workshop",
-        "autoNote": "These parts are added visually on the assembly stage; they are not saved to your profile as components."
+        "extra": "{count, plural, one {This computer has # more entry that the workshop does not show.} other {This computer has # more entries that the workshop does not show.}}"
       },
       "auto": {
         "aio": "360 mm liquid cooling",

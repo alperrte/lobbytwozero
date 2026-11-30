@@ -27,8 +27,6 @@ export type WorkshopSummaryProps = {
   onDeleted: () => void;
 };
 
-const autoParts = ["aio", "fans", "rgb", "psu", "cables"] as const;
-
 /** "Bilgisayar Bilgilerim": kayıtlı parçalar, kategori bilgisi ve parça başına değiştir/kaldır eylemleri. */
 export function WorkshopSummary({ profile, components, saved, totalComponents, complete, onPick, onEdit, onReplay, onChanged, onDeleted }: WorkshopSummaryProps) {
   const t = useTranslations("Hardware");
@@ -91,12 +89,6 @@ export function WorkshopSummary({ profile, components, saved, totalComponents, c
     </ul>
     {extra > 0 ? <p className="mt-3 text-xs text-text-secondary">{t("workshop.summary.extra", { count: extra })}</p> : null}
     <HardwareError error={mutation.error} />
-
-    <div className="mt-6 border-t border-border pt-5">
-      <h3 className="font-display font-semibold">{t("workshop.summary.autoTitle")}</h3>
-      <p className="mt-1 text-sm leading-6 text-text-secondary">{t("workshop.summary.autoNote")}</p>
-      <ul className="mt-3 flex flex-wrap gap-2">{autoParts.map((key) => <li key={key} className="rounded-control border border-border bg-surface-elevated px-2.5 py-1 text-xs">{t(`workshop.auto.${key}`)}</li>)}</ul>
-    </div>
 
     {removing ? <ConfirmDialog tone="danger" title={t("workshop.summary.removeTitle")} description={t("workshop.summary.removeDescription", { model: removing.modelName })}
       confirmLabel={t("workshop.summary.remove")} cancelLabel={t("common.cancel")} busy={mutation.pending} onCancel={() => setRemoving(undefined)}

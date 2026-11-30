@@ -8,8 +8,7 @@ import { saveWorkshop } from "../services/workshop-save";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import { buildFromDraft, draftFromProfile, isCompleteBuild, missingSlots, slotComponents, workshopSlots, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
 import type { Product, Profile, ProfileDetail } from "../types/hardware";
-import { ProfileWorkspace } from "./profile-workspace";
-import { ProfileComparison } from "./profile-comparison";
+import { ProfileVisibility } from "./profile-visibility";
 import { WorkshopBuilder } from "./workshop-builder";
 import { WorkshopPartPicker } from "./workshop-part-picker";
 import { WorkshopStage } from "./workshop-stage";
@@ -31,12 +30,11 @@ async function readWorkshopProfile(profileId: string, signal: AbortSignal): Prom
   return { ...first, components };
 }
 
-/** Bilgisayarlarım: LTZ Atölyesi (3D montaj sahnesi, kurulum formu, Bilgisayar Bilgilerim) ve Gelişmiş yönetim. */
+/** Bilgisayarlarım: LTZ Atölyesi (3D montaj sahnesi, kurulum formu, Bilgisayar Bilgilerim). */
 export function ProfilesScreen() {
   const t = useTranslations("Hardware");
   const [page, setPage] = useState(0);
   const [active, setActive] = useState<string>();
-  const [compared, setCompared] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<{ key: string; draft: WorkshopDraft }>();
   const [picking, setPicking] = useState<WorkshopSlot>();
   const [replay, setReplay] = useState(0);
@@ -45,8 +43,7 @@ export function ProfilesScreen() {
   const builderRef = useRef<HTMLDivElement>(null);
 
   const profiles = useHardwareQuery(`profiles:${page}`, (signal) => hardwareApi.profiles(page, signal));
-  const statistics = useHardwareQuery("statistics", (signal) => hardwareApi.statistics(signal));
-  // Son yüklenen liste: kayıt sonrası yeniden yüklemede Gelişmiş yönetim ve açık diyaloglar kapanmaz.
+  // Son yüklenen liste: kayıt sonrası yeniden yüklemede açık diyaloglar kapanmaz.
   const [lastProfiles, setLastProfiles] = useState(profiles.data);
   if (profiles.data && profiles.data !== lastProfiles) setLastProfiles(profiles.data);
   const profileList = profiles.data ?? (profiles.error || lastProfiles?.page !== page ? undefined : lastProfiles);
@@ -85,10 +82,10 @@ export function ProfilesScreen() {
   const missing = missingSlots(draft);
   const ready = activeId === NEW || Boolean(view);
 
-  const mutation = useHardwareMutation(() => { profiles.reload(); statistics.reload(); detail.reload(); });
+  const mutation = useHardwareMutation(() => { profiles.reload(); detail.reload(); });
 
   function setDraft(next: WorkshopDraft) { setEdit({ key: sourceKey, draft: next }); setSavedKey(undefined); }
-  function refresh(next?: Profile) { profiles.reload(); statistics.reload(); detail.reload(); setCompared([]); if (next) setActive(next.id); }
+  function refresh(next?: Profile) { profiles.reload(); detail.reload(); if (next) setActive(next.id); }
   /** Silinen bilgisayar, liste yeniden yüklenirken bir an bile seçili kalmaz. */
   function removed(id: string) {
     if (lastProfiles) setLastProfiles({ ...lastProfiles, items: lastProfiles.items.filter((item) => item.id !== id) });
@@ -106,7 +103,7 @@ export function ProfilesScreen() {
    * kaybolmaz, yeniden denemede yalnız kaydedilemeyenler gider. Başarı mesajı yalnız tam kayıtta gösterilir.
    */
   function adopt(created: Profile, unsaved?: WorkshopDraft) {
-    profiles.reload(); statistics.reload();
+    profiles.reload();
     setLastProfiles((list) => list && !list.items.some((item) => item.id === created.id) && list.items.length < list.size
       ? { ...list, items: [...list.items, created], totalElements: list.totalElements + 1, totalPages: Math.max(1, list.totalPages) } : list);
     setActive(created.id);
@@ -134,10 +131,10 @@ export function ProfilesScreen() {
   }
 
   return <>
-    <HardwareHeading title={t("profiles.title")} description={t("workshop.concept")} />
+    <HardwareHeading title={t("profiles.title")} description={t("workshop.concept")} wide />
 
     {profiles.loading && !profileList ? <HardwareLoading /> : null}
-    <HardwareError error={profiles.error} retry={() => { profiles.reload(); statistics.reload(); }} />
+    <HardwareError error={profiles.error} retry={() => { profiles.reload(); }} />
 
     {activeId ? <div className="space-y-6">
       {items.length > 0 ? <nav aria-label={t("workshop.switcher")} className="flex flex-wrap items-center gap-2">
@@ -180,46 +177,7 @@ export function ProfilesScreen() {
         complete={isCompleteBuild(buildFromDraft(initial))} onPick={setPicking} onEdit={focusBuilder} onReplay={() => setReplay((value) => value + 1)}
         onChanged={() => refresh()} onDeleted={() => removed(profile.id)} /> : null}
 
-      {items.length > 0 ? <details className={`${panel} group p-5`} data-testid="workshop-advanced">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-display font-semibold">
-          <span>{t("workshop.advanced.title")}<span className="mt-0.5 block text-sm font-normal text-text-secondary">{t("workshop.advanced.description")}</span></span>
-          <Icon name="chevron" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_15rem]">
-          <div className="min-w-0 space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">{items.map((item) => <article key={item.id} className={`rounded-panel border p-4 ${activeId === item.id ? "border-primary" : "border-border"}`}>
-              <p className="text-xs text-text-secondary">{t(`devices.${item.deviceType}`)}</p>
-              <p className="mt-1 break-words font-display text-lg font-semibold">{item.name}</p>
-              <label className="mt-3 flex min-h-11 items-center gap-2 text-xs text-text-secondary">
-                <input type="checkbox" checked={compared.some((entry) => entry.id === item.id)} disabled={compared.length === 2 && !compared.some((entry) => entry.id === item.id)} onChange={(event) => setCompared(event.target.checked ? [...compared, item] : compared.filter((entry) => entry.id !== item.id))} />
-                {t("comparison.add")}
-              </label>
-            </article>)}</div>
-            {compared.length ? <ProfileComparison profiles={compared} clear={() => setCompared([])} /> : null}
-            {profileId ? <ProfileWorkspace key={profileId} profileId={profileId} onChanged={refresh} onDeleted={() => removed(profileId)} /> : null}
-          </div>
-          <section className="rounded-panel border border-border p-5">
-            <h2 className="font-display text-lg font-semibold">{t("stats.title")}</h2>
-            {statistics.loading ? <p role="status" className="mt-3 text-sm text-text-secondary">{t("common.loading")}</p> : null}
-            <HardwareError error={statistics.error} retry={statistics.reload} />
-            {statistics.data ? <dl className="mt-4 divide-y divide-border">
-              {[["profiles", statistics.data.totalProfiles], ["entries", statistics.data.totalComponentEntries], ["units", statistics.data.totalComponentUnits]].map(([key, value]) => <div key={key} className="flex items-center justify-between gap-2 py-3">
-                <dt className="text-sm text-text-secondary">{t(`stats.${key}`)}</dt>
-                <dd className="font-display text-xl font-semibold">{value}</dd>
-              </div>)}
-              {["ram", "storage"].map((key) => <div key={key} className="py-3">
-                <dt className="text-sm text-text-secondary">{t(`stats.${key}`)}</dt>
-                <dd className="mt-1 font-display text-xl font-semibold">{t("stats.capacity", { value: key === "ram" ? statistics.data!.recordedRamCapacityGb : statistics.data!.recordedStorageCapacityGb })}</dd>
-                <dd className="mt-1 text-xs text-text-secondary">{t("stats.unknownUnits", { count: key === "ram" ? statistics.data!.ramUnitsWithoutCapacity : statistics.data!.storageUnitsWithoutCapacity })}</dd>
-              </div>)}
-            </dl> : null}
-            <div className="mt-4 border-t border-border pt-4">
-              <h3 className="font-display text-sm font-semibold">{t("profiles.syncTitle")}</h3>
-              <p className="mt-1 text-xs leading-5 text-text-secondary">{t("profiles.syncDescription")}</p>
-            </div>
-          </section>
-        </div>
-      </details> : null}
+      {profileId && view ? <ProfileVisibility key={profileId} profileId={profileId} onSaved={() => refresh()} /> : null}
     </div> : null}
 
     {picking ? <WorkshopPartPicker slot={picking} selectedId={draft.slots[picking]?.productId} onClose={() => setPicking(undefined)}
