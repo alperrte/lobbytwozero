@@ -1,25 +1,38 @@
 package com.ltz.content.application.mapper;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import com.ltz.content.api.dto.response.CampaignResponse;
 import com.ltz.content.api.dto.response.CategoryResponse;
 import com.ltz.content.api.dto.response.ContentCardResponse;
 import com.ltz.content.api.dto.response.ContentImageResponse;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.api.dto.response.ContentSourceResponse;
+import com.ltz.content.api.dto.response.ManagedContentCardResponse;
 import com.ltz.content.application.port.ContentFeedPort.Card;
+import com.ltz.content.application.port.ContentFeedPort.Cover;
+import com.ltz.content.application.port.ContentFeedPort.ManagedCard;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentCategory;
 import com.ltz.content.domain.entity.ContentImage;
 import com.ltz.content.domain.entity.ContentSource;
 import com.ltz.content.domain.entity.ContentTranslation;
+import com.ltz.content.domain.enums.CampaignStatus;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageMeta;
 
 @Component
 public class ContentMapper {
+
+	private final Clock clock;
+
+	public ContentMapper(Clock clock) {
+		this.clock = clock;
+	}
 
 	public ContentResponse toResponse(Content content, ContentTranslation translation, List<ContentImageMeta> images,
 			List<String> categories, List<ContentSource> sources, List<String> availableLocales) {
@@ -43,10 +56,13 @@ public class ContentMapper {
 				content.getPublishedAt(),
 				availableLocales,
 				content.getRemovedAt(),
-				content.getRemovedReason());
+				content.getRemovedReason(),
+				content.getEventId(),
+				campaign(content.getCampaignStartsAt(), content.getCampaignEndsAt(), Instant.now(clock)));
 	}
 
-	public ContentCardResponse toCard(Card card, List<String> categories, UUID coverImageId) {
+	/** {@code now}, akış filtresiyle aynı andır: kampanya durumu filtreyle çelişmez. {@code cover} yoksa null'dır. */
+	public ContentCardResponse toCard(Card card, List<String> categories, Cover cover, Instant now) {
 		return new ContentCardResponse(
 				card.id(),
 				card.authorId(),
@@ -56,9 +72,37 @@ public class ContentMapper {
 				card.summary(),
 				card.gameId(),
 				categories,
-				coverImageId == null ? null : imageUrl(card.id(), coverImageId),
+				cover == null ? null : imageUrl(card.id(), cover.imageId()),
 				card.featured(),
-				card.publishedAt());
+				card.publishedAt(),
+				card.eventId(),
+				campaign(card.campaignStartsAt(), card.campaignEndsAt(), now),
+				altText(cover, card.locale()));
+	}
+
+	public ManagedContentCardResponse toManagedCard(ManagedCard managed, List<String> categories, Cover cover,
+			Instant now) {
+		Card card = managed.card();
+		return new ManagedContentCardResponse(card.id(), card.authorId(), card.type(), managed.status(), card.locale(),
+				card.title(), card.summary(), card.gameId(), card.eventId(),
+				campaign(card.campaignStartsAt(), card.campaignEndsAt(), now), categories,
+				cover == null ? null : imageUrl(card.id(), cover.imageId()), altText(cover, card.locale()), card.featured(),
+				managed.createdAt(), managed.updatedAt(), card.publishedAt(), managed.removedAt(), managed.removalReason());
+	}
+
+	private static CampaignResponse campaign(Instant startsAt, Instant endsAt, Instant now) {
+		return endsAt == null ? null : new CampaignResponse(startsAt, endsAt, CampaignStatus.of(startsAt, endsAt, now));
+	}
+
+	/** Gösterilen dildeki alternatif metin; o dilde yoksa diğer dildeki, ikisi de yoksa null. */
+	private static String altText(Cover cover, String locale) {
+		if (cover == null) {
+			return null;
+		}
+		boolean english = "en".equals(locale);
+		String preferred = english ? cover.altEn() : cover.altTr();
+		String fallback = english ? cover.altTr() : cover.altEn();
+		return preferred != null ? preferred : fallback;
 	}
 
 	public CategoryResponse toResponse(ContentCategory category) {
@@ -75,7 +119,9 @@ public class ContentMapper {
 				image.getHeight(),
 				image.getSortOrder(),
 				imageUrl(image.getContentId(), image.getId()),
-				image.getCreatedAt());
+				image.getCreatedAt(),
+				image.getAltTr(),
+				image.getAltEn());
 	}
 
 	private ContentImageResponse toResponse(ContentImageMeta image) {
@@ -88,7 +134,9 @@ public class ContentMapper {
 				image.getHeight(),
 				image.getSortOrder(),
 				imageUrl(image.getContentId(), image.getId()),
-				image.getCreatedAt());
+				image.getCreatedAt(),
+				image.getAltTr(),
+				image.getAltEn());
 	}
 
 	/** Görsel baytlarının adresi (gateway biçimi); yayımlanmış içeriğin görseli herkese açıktır. */

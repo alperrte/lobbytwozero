@@ -17,6 +17,7 @@ import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.entity.ContentTranslationId;
+import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.enums.ContentStatus;
 import com.ltz.content.domain.enums.ContentType;
 import com.ltz.content.domain.exception.ContentNotEditableException;
@@ -68,13 +69,15 @@ public class ContentService {
 	private final ContentAccess contentAccess;
 	private final ContentViewAssembler viewAssembler;
 	private final ContentFingerprint fingerprint;
+	private final ContentAuditRecorder audit;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
 
 	public ContentService(ContentRepository contentRepository, ContentTranslationRepository translationRepository,
 			ContentImageRepository imageRepository, ContentCategoryAssignmentRepository assignmentRepository,
 			ContentSourceRepository sourceRepository, ContentAccess contentAccess, ContentViewAssembler viewAssembler,
-			ContentFingerprint fingerprint, CurrentUserPort currentUser, Clock clock) {
+			ContentFingerprint fingerprint, ContentAuditRecorder audit, CurrentUserPort currentUser, Clock clock) {
+		this.audit = audit;
 		this.contentRepository = contentRepository;
 		this.translationRepository = translationRepository;
 		this.imageRepository = imageRepository;
@@ -93,6 +96,8 @@ public class ContentService {
 		if (request.type() == ContentType.ANNOUNCEMENT && !currentUser.hasAdminRole()) {
 			throw new OfficialAnnouncementForbiddenException();
 		}
+		// Aynı yazarın eşzamanlı istekleri sıraya girer: kota sayımı ile kayıt arasına başka istek giremez.
+		contentRepository.lockAuthorForCreation(authorId);
 		Instant now = Instant.now(clock);
 		requireWithinQuotas(authorId, now);
 
@@ -107,14 +112,15 @@ public class ContentService {
 
 		Content content = saveUnique(Content.draft(authorId, request.type(), locale, hash, now));
 		translationRepository.save(ContentTranslation.of(content.getId(), locale, title, summary, body));
+		audit.recordIfAudited(content, ContentAuditAction.CREATE);
 		return viewAssembler.assemble(content, locale);
 	}
 
 	/** Sahibi taslağını ya da yayımlanmış içeriğini düzenler (ilk dildeki metin); yayımlanmışsa yayın kuralları yeniden denetlenir. */
 	@Transactional
 	public ContentResponse updateContent(UUID contentId, UpdateContentRequest request) {
-		Content content = contentAccess.loadOwned(contentId, currentUser.requireUserId());
-		ContentAccess.requireOfficialRights(content, currentUser.hasAdminRole());
+		Content content = contentAccess.loadManageable(contentId, currentUser.requireUserId());
+		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
 		if (!content.isEditableByOwner()) {
 			throw new ContentNotEditableException();
 		}
@@ -127,6 +133,7 @@ public class ContentService {
 				requirePublishable(content.getDefaultLocale(), next);
 			}
 			applyChange(content, translation, next);
+			audit.recordIfAudited(content, ContentAuditAction.UPDATE);
 		}
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
@@ -139,11 +146,13 @@ public class ContentService {
 	 */
 	@Transactional
 	public void deleteContent(UUID contentId) {
-		Content content = contentAccess.loadOwnedForUpdate(contentId, currentUser.requireUserId());
+		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
+		// Sahibin kendi kampanya haberini silmesi serbesttir; yalnız resmî duyuru yönetici rolü ister.
 		ContentAccess.requireOfficialRights(content, currentUser.hasAdminRole());
 		if (!content.isDeletableByOwner()) {
 			throw new ContentNotEditableException();
 		}
+		audit.recordIfAudited(content, ContentAuditAction.DELETE);
 		content.markDeleted(Instant.now(clock));
 		contentRepository.save(content);
 		imageRepository.deleteByContentId(contentId);
@@ -154,7 +163,7 @@ public class ContentService {
 
 	/**
 	 * İçerik detayı (herkese açık): yayımlanmış içeriği misafir dahil herkes görür; taslağı ve diğer durumları yalnız sahibi
-	 * görür (başkası için 404). {@code locale} istenen dildir; çeviri yoksa içeriğin ilk dili sunulur.
+	 * (resmî duyuruda ayrıca her yönetici) görür, başkası için 404. {@code locale} istenen dildir; çeviri yoksa içeriğin ilk dili sunulur.
 	 */
 	@Transactional(readOnly = true)
 	public ContentResponse getContent(UUID contentId, String locale) {

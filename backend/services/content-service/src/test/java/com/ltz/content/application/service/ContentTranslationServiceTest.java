@@ -57,9 +57,9 @@ class ContentTranslationServiceTest {
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ContentViewAssembler assembler = new ContentViewAssembler(translationRepository,
 			mock(ContentImageRepository.class), mock(ContentCategoryAssignmentRepository.class),
-			mock(ContentSourceRepository.class), new ContentMapper());
+			mock(ContentSourceRepository.class), new ContentMapper(Clock.systemUTC()));
 	private final ContentTranslationService service = new ContentTranslationService(contentRepository,
-			translationRepository, new ContentAccess(contentRepository), assembler, currentUser,
+			translationRepository, new ContentAccess(contentRepository, currentUser), assembler, mock(ContentAuditRecorder.class), currentUser,
 			Clock.fixed(NOW, ZoneOffset.UTC));
 
 	private final List<ContentTranslation> stored = new ArrayList<>();

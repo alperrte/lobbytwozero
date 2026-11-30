@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ltz.content.infrastructure.persistence.JdbcContentAuditLog;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.request.ContentFeedRequest;
 import com.ltz.content.api.dto.request.CreateContentRequest;
@@ -64,7 +65,7 @@ import jakarta.persistence.EntityManager;
 @Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
 		ContentMetadataService.class, ContentTranslationService.class, ContentModerationService.class, InboundEventService.class,
 		InboxEventStore.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class, ContentMapper.class,
-		ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class,
+		ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentModerationIntegrationTest.JdbcClientConfig.class })
 class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 
@@ -142,7 +143,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	private int feedSize() {
 		entityManager.flush();
 		entityManager.clear();
-		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null)).items().size();
+		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null)).items().size();
 	}
 
 	private static InboundEventRequest decision(UUID eventId, UUID contentId, String action, String role, String reason) {
@@ -168,7 +169,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	@Test
 	void aModeratorDecisionTakesNewsOffTheFeedDetailAndImageUrlAtOnce() throws IOException {
 		UUID id = published(ContentType.NEWS, "Kaldırılacak haber");
-		UUID imageId = imageService.addImage(id, TestImages.png(10, 10)).id();
+		UUID imageId = imageService.addImage(id, TestImages.png(10, 10), null, null).id();
 		assertThat(feedSize()).isEqualTo(1);
 		asGuest();
 		assertThat(imageService.getImage(id, imageId).content()).isNotEmpty();
@@ -204,7 +205,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 
 		assertThatThrownBy(() -> contentService.updateContent(id, update)).isInstanceOf(ContentNotEditableException.class);
 		assertThatThrownBy(() -> contentService.deleteContent(id)).isInstanceOf(ContentNotEditableException.class);
-		assertThatThrownBy(() -> imageService.addImage(id, image)).isInstanceOf(ContentNotEditableException.class);
+		assertThatThrownBy(() -> imageService.addImage(id, image, null, null)).isInstanceOf(ContentNotEditableException.class);
 		assertThatThrownBy(() -> publishingService.publish(id)).isInstanceOf(ContentNotEditableException.class);
 	}
 

@@ -20,5 +20,9 @@ public interface ContentImageMeta {
 
 	int getSortOrder();
 
+	String getAltTr();
+
+	String getAltEn();
+
 	Instant getCreatedAt();
 }

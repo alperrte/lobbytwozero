@@ -21,7 +21,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * Değişmez moderasyon kaydı (CONT-10): hangi içerik, hangi karar, kim (moderatör kimliği), ne zaman, hangi yoldan ve hangi
- * gerekçeyle. Kayıtlar eklenir, hiçbir zaman güncellenmez ya da silinmez (içerik kalıcı silinirse cascade ile gider).
+ * gerekçeyle. Kayıtlar eklenir, güncellenmez ya da silinmez. Tek istisna hesap silmedir: silinen hesabın içeriğine ait
+ * kayıt cascade ile gider; silinen hesap karar vericiyse yalnız {@code actorId} anonimleştirilir.
  */
 @Entity
 @Table(name = "content_moderation_actions")

@@ -83,6 +83,17 @@ public class Content {
 	@Column(name = "removed_reason", length = 500)
 	private String removedReason;
 
+	/** Bağlı etkinlik (REF event-service, isteğe bağlı); yalnız resmî duyuruda, event-service doğrulamasından sonra. */
+	@Column(name = "event_id")
+	private UUID eventId;
+
+	/** Kampanya geçerliliği (FR-CONT-02): bitiş doluysa içerik kampanya içeriğidir; başlangıç isteğe bağlıdır. */
+	@Column(name = "campaign_starts_at")
+	private Instant campaignStartsAt;
+
+	@Column(name = "campaign_ends_at")
+	private Instant campaignEndsAt;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -225,6 +236,49 @@ public class Content {
 		return true;
 	}
 
+	public boolean linkEvent(UUID newEventId, Instant now) {
+		if (newEventId.equals(eventId)) {
+			return false;
+		}
+		this.eventId = newEventId;
+		this.updatedAt = now;
+		return true;
+	}
+
+	public boolean unlinkEvent(Instant now) {
+		if (eventId == null) {
+			return false;
+		}
+		this.eventId = null;
+		this.updatedAt = now;
+		return true;
+	}
+
+	public boolean isCampaign() {
+		return campaignEndsAt != null;
+	}
+
+	/** Kampanya geçerliliğini yazar; zaman kuralları servis katmanında denetlenir. Değişiklik olduysa true döner. */
+	public boolean scheduleCampaign(Instant startsAt, Instant endsAt, Instant now) {
+		if (endsAt.equals(campaignEndsAt) && java.util.Objects.equals(startsAt, campaignStartsAt)) {
+			return false;
+		}
+		this.campaignStartsAt = startsAt;
+		this.campaignEndsAt = endsAt;
+		this.updatedAt = now;
+		return true;
+	}
+
+	public boolean clearCampaign(Instant now) {
+		if (!isCampaign()) {
+			return false;
+		}
+		this.campaignStartsAt = null;
+		this.campaignEndsAt = null;
+		this.updatedAt = now;
+		return true;
+	}
+
 	/**
 	 * Silme işareti: satır fiziksel silinmez (docs/database.md §2.3), ancak hiçbir okuma yolunda görünmez; saatlik oluşturma
 	 * kotası bu satırları saymaya devam eder. Silinen metin saklanmaz (saklama süresi 0 gün): çevirileri ve görselleri servis
@@ -235,6 +289,10 @@ public class Content {
 		this.deletedAt = now;
 		this.updatedAt = now;
 		this.contentHash = ERASED_HASH;
+		// Kategori bağlantıları da silindiği için kampanya bilgisi kalmaz; etkinlik bağı da düşer.
+		this.eventId = null;
+		this.campaignStartsAt = null;
+		this.campaignEndsAt = null;
 		this.featured = false;
 		this.featuredAt = null;
 		this.featuredBy = null;

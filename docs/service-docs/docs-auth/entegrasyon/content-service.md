@@ -1,27 +1,32 @@
 # CONTENT-SERVICE — AUTH ENTEGRASYONU
 
-**Sahip:** Nisa · **Kod durumu:** İskelet (yalnız `ContentServiceApplication`) · **Güncelleme:** 2026-10-29
+**Sahip:** Nisa · **Kod durumu:** Auth entegrasyonu uygulandı (hesap silme ucu çalışma kopyasında) · **Güncelleme:** 2026-11-29
 
 ## ÖZET
 
-Henüz kod yok. Auth'tan gereken: kullanıcı token'ı, roller ve hesap silme. Asıl açık, kimin yayın yapabileceği kararı.
+JWT doğrulaması, roller ve hesap silme ucu content-service'te uygulandı ve gerçek Auth ile yalıtılmış ortamda denendi. Auth sahibinden bir teyit ve ortak dev doğrulaması bekleniyor; iki servis çifti ortak servis aşamasına ertelendi.
 
-## AUTH'TAN HAZIR OLANLAR
+## AUTH'TAN KULLANILANLAR
 
-- Kullanıcı JWT ve roller: `README.md` bölüm 1. `pom.xml`'de `oauth2-resource-server` bağımlılığı var, bağlanmamış
-- Silme ucu sözleşmesi: `README.md` bölüm 2. Content silme hedeflerinde (içerik ve dosya deposu temizliği senin tarafında)
+- Kullanıcı JWT'si ve `roles` claim'i (JWKS ile bu serviste doğrulanır)
+- Servis token'ı doğrulaması: `/internal/events` (`events:ingest`) ve `/internal/v1/accounts/{accountId}` (`account:erase`)
 
-## SENİN YAPACAKLARIN
+## YAPILACAKLAR LİSTESİNİN DURUMU
 
-- [ ] **Rol kararı:** CONT-04 (resmi duyuru, yetkili yöneticiler), CONT-05/09 (kayıtlı kullanıcı haber yayımlayabilir), CONT-17 (İçerik Üreticisi). Auth rolleri `PLAYER`, `CONTENT_CREATOR`, `GAME_DEVELOPER`, `MODERATOR`, `ADMIN`. Önerim: resmi duyuru `ADMIN` (veya `ADMIN` ve `MODERATOR`), kayıtlı kullanıcı yayını `PLAYER` ve üstü, `CONTENT_CREATOR` ek görünürlük. Kararı yaz, Auth'ta bir şey değişmez
-- [ ] JWT doğrulayıcı (JWKS) ve `ROLE_` eşlemesi
-- [ ] `DELETE /internal/v1/accounts/{accountId}`. Yazılmadıkça Content görevi `PENDING`
-- [ ] Content → notification veya admin çağrısı yapacaksan kendi klasörüne `talep-NN` yaz: hangi hedef, hangi olay, neden. Şu an bu çiftler tanımlı değil
+- [x] **Rol kararı:** resmî duyuru yalnız `ADMIN`; kayıtlı kullanıcı kendi haberini yayımlar; `CONTENT_CREATOR` yalnız yüksek kota (CONT-17). Auth'ta değişiklik gerekmedi
+- [x] JWT doğrulayıcı (JWKS) ve `ROLE_` eşlemesi
+- [x] `DELETE /internal/v1/accounts/{accountId}` (`docs/api.md` → CONTENT). Dağıtılmış dev ortamında Auth sahibiyle doğrulama bekliyor
+- [x] Admin ve Notification çiftleri için talepler yazıldı (aşağıda)
+- [ ] Saklama istisnası teyidi ve ortak dev silme doğrulaması: [talep req-03](../../docs-content/auth-service/talep/req-03.md)
 
 ## AUTH'TA BEKLEYEN
 
-- Content için servis istemcisi ve `events:ingest` çiftleri: tanımsız (ihtiyaç yazılınca eklenir)
+- Şimdi: [talep req-03](../../docs-content/auth-service/talep/req-03.md) (teyit, doğrulama, `AUTH_EVENT_TARGETS` teyidi)
+- Aşağıdaki iki çift **ortak servis aşamasında yapılacak:**
+- `admin-service → content-service` `events:ingest`: [talep req-01](../../docs-content/auth-service/talep/req-01.md)
+- `content-service → notification-service` `events:ingest`: [talep req-02](../../docs-content/auth-service/talep/req-02.md) (Notification sözleşmesi kabul edilince)
+- Auth'taki mevcut `content-service` istemcisi yalnız `game-service` `game-identity:decision:read` içindir (GAME-26 taslağı); content-service bunu kullanmaz
 
 ## İLGİLİ BELGELER
 
-`docs-auth/verilen-cevaplar/content-service/`
+`docs/service-docs/docs-auth/verilen-cevaplar/content-service/`, `docs/service-docs/docs-content/LTZ-NIS-CONT-19-Entegrasyon-Raporu.md`

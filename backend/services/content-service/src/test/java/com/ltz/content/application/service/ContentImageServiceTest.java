@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import org.springframework.transaction.support.TransactionOperations;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.response.ContentImageContent;
 import com.ltz.content.api.dto.response.ContentImageResponse;
@@ -50,8 +51,9 @@ class ContentImageServiceTest {
 	private final ContentRepository contentRepository = mock(ContentRepository.class);
 	private final ContentImageRepository imageRepository = mock(ContentImageRepository.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
-	private final ContentImageService service = new ContentImageService(imageRepository, new ContentAccess(contentRepository),
-			new ImageSanitizer(), new ContentMapper(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+	private final ContentImageService service = new ContentImageService(imageRepository, new ContentAccess(contentRepository, currentUser),
+			new ImageSanitizer(), new ContentMapper(Clock.systemUTC()), mock(ContentAuditRecorder.class),
+			TransactionOperations.withoutTransaction(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@BeforeEach
 	void stubStorage() {
@@ -86,7 +88,7 @@ class ContentImageServiceTest {
 		content(USER, ContentStatus.DRAFT);
 		when(imageRepository.findSortOrdersByContentId(CONTENT_ID)).thenReturn(List.of(0, 2));
 
-		ContentImageResponse response = service.addImage(CONTENT_ID, TestImages.png(40, 20));
+		ContentImageResponse response = service.addImage(CONTENT_ID, TestImages.png(40, 20), null, null);
 
 		ArgumentCaptor<ContentImage> saved = ArgumentCaptor.forClass(ContentImage.class);
 		verify(imageRepository).save(saved.capture());
@@ -103,7 +105,7 @@ class ContentImageServiceTest {
 		when(imageRepository.findSortOrdersByContentId(CONTENT_ID)).thenReturn(List.of(0, 1, 2, 3, 4, 5));
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload))
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload, null, null))
 				.isInstanceOf(ContentImageLimitExceededException.class);
 		verify(imageRepository, never()).save(any());
 	}
@@ -114,10 +116,10 @@ class ContentImageServiceTest {
 		when(imageRepository.findSortOrdersByContentId(CONTENT_ID)).thenReturn(List.of());
 
 		byte[] svg = TestImages.svgWithScript();
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, svg)).isInstanceOf(InvalidImageException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, svg, null, null)).isInstanceOf(InvalidImageException.class);
 		byte[] html = TestImages.html();
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, html)).isInstanceOf(InvalidImageException.class);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, new byte[0])).isInstanceOf(InvalidImageException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, html, null, null)).isInstanceOf(InvalidImageException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, new byte[0], null, null)).isInstanceOf(InvalidImageException.class);
 		verify(imageRepository, never()).save(any());
 	}
 
@@ -126,7 +128,7 @@ class ContentImageServiceTest {
 		content(OTHER, ContentStatus.DRAFT);
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload)).isInstanceOf(ContentNotFoundException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload, null, null)).isInstanceOf(ContentNotFoundException.class);
 		verify(imageRepository, never()).save(any());
 	}
 
@@ -135,7 +137,7 @@ class ContentImageServiceTest {
 		content(OTHER, ContentStatus.PUBLISHED);
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload)).isInstanceOf(ContentAccessDeniedException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload, null, null)).isInstanceOf(ContentAccessDeniedException.class);
 	}
 
 	@Test
@@ -143,7 +145,7 @@ class ContentImageServiceTest {
 		content(USER, ContentStatus.REMOVED);
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload)).isInstanceOf(ContentNotEditableException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload, null, null)).isInstanceOf(ContentNotEditableException.class);
 		verify(imageRepository, never()).save(any());
 	}
 
@@ -152,7 +154,7 @@ class ContentImageServiceTest {
 		when(contentRepository.findActiveByIdForUpdate(CONTENT_ID)).thenReturn(Optional.empty());
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload)).isInstanceOf(ContentNotFoundException.class);
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, upload, null, null)).isInstanceOf(ContentNotFoundException.class);
 	}
 
 	// ------------------------------------------------------------------ okuma
@@ -238,7 +240,7 @@ class ContentImageServiceTest {
 		when(imageRepository.findSortOrdersByContentId(CONTENT_ID)).thenReturn(List.of());
 		byte[] upload = TestImages.png(10, 10);
 
-		assertThat(service.addImage(CONTENT_ID, upload).sortOrder()).isZero();
+		assertThat(service.addImage(CONTENT_ID, upload, null, null).sortOrder()).isZero();
 
 		ContentImage image = storedImage();
 		service.deleteImage(CONTENT_ID, IMAGE_ID);

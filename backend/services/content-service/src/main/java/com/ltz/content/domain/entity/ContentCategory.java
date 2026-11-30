@@ -21,6 +21,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ContentCategory {
 
+	/** Yalnız kampanya ucuyla atanan kategori (FR-CONT-02, V108). */
+	public static final String CAMPAIGN_CODE = "CAMPAIGN";
+
 	@Id
 	private UUID id;
 

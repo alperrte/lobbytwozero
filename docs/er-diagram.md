@@ -952,7 +952,7 @@ erDiagram
 
   content_categories {
     uuid id PK
-    varchar code UK "sabit liste, 14 kayıt (V103)"
+    varchar code UK "sabit liste, 15 kayıt (V103, V108 CAMPAIGN)"
     varchar kind "PLATFORM|TOPIC"
     varchar name_tr
     varchar name_en
@@ -968,7 +968,10 @@ erDiagram
     varchar type "NEWS|ANNOUNCEMENT|USER_CONTENT"
     uuid game_id "REF game-service (V104)"
     timestamptz published_at "V104"
-    varchar slug UK "sonraki faz"
+    varchar slug UK "uygulanmadı"
+    uuid event_id "REF event-service, yalnız ANNOUNCEMENT (V108)"
+    timestamptz campaign_starts_at "V108, isteğe bağlı"
+    timestamptz campaign_ends_at "V108, doluysa kampanya"
     varchar status "DRAFT|PUBLISHED|REMOVED|ARCHIVED"
     varchar default_locale "tr|en (V101)"
     varchar content_hash "mükerrer içerik, kısmi UQ (V101)"
@@ -993,6 +996,8 @@ erDiagram
     bytea content "V102, storage_key yok"
     varchar mime_type "image/jpeg|image/png"
     int sort_order "0-5"
+    varchar alt_tr "V108, nullable"
+    varchar alt_en "V108, nullable"
   }
   content_sources {
     uuid id PK
@@ -1012,6 +1017,16 @@ erDiagram
     varchar reason
     uuid report_id "REF"
     uuid event_id
+    timestamptz created_at
+  }
+  audit_logs {
+    uuid id PK "V109, append-only"
+    uuid actor_id "REF, ADMIN; hesap silmede nil"
+    varchar actor_role "ADMIN"
+    varchar action
+    varchar target_type "CONTENT"
+    uuid target_id "FK yok"
+    jsonb metadata
     timestamptz created_at
   }
   inbox_events {

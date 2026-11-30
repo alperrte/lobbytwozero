@@ -13,6 +13,7 @@ import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.entity.ContentTranslationId;
+import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.ContentTranslationNotFoundException;
 import com.ltz.content.domain.exception.InvalidContentRequestException;
@@ -32,12 +33,14 @@ public class ContentTranslationService {
 	private final ContentTranslationRepository translationRepository;
 	private final ContentAccess contentAccess;
 	private final ContentViewAssembler viewAssembler;
+	private final ContentAuditRecorder audit;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
 
 	public ContentTranslationService(ContentRepository contentRepository,
 			ContentTranslationRepository translationRepository, ContentAccess contentAccess,
-			ContentViewAssembler viewAssembler, CurrentUserPort currentUser, Clock clock) {
+			ContentViewAssembler viewAssembler, ContentAuditRecorder audit, CurrentUserPort currentUser, Clock clock) {
+		this.audit = audit;
 		this.contentRepository = contentRepository;
 		this.translationRepository = translationRepository;
 		this.contentAccess = contentAccess;
@@ -71,6 +74,7 @@ public class ContentTranslationService {
 		translation.rewrite(title, summary, body);
 		translationRepository.save(translation);
 		touch(content);
+		audit.recordIfAudited(content, ContentAuditAction.TRANSLATION_PUT);
 		return viewAssembler.assemble(content, locale);
 	}
 
@@ -87,6 +91,7 @@ public class ContentTranslationService {
 		translationRepository.deleteById(id);
 		translationRepository.flush();
 		touch(content);
+		audit.recordIfAudited(content, ContentAuditAction.TRANSLATION_DELETE);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
@@ -94,8 +99,8 @@ public class ContentTranslationService {
 		if (!ContentService.SUPPORTED_LOCALES.contains(locale)) {
 			throw new InvalidContentRequestException("The locale must be one of: tr, en.");
 		}
-		Content content = contentAccess.loadOwnedForUpdate(contentId, currentUser.requireUserId());
-		ContentAccess.requireOfficialRights(content, currentUser.hasAdminRole());
+		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
+		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
 		if (!content.isEditableByOwner()) {
 			throw new ContentNotEditableException();
 		}
