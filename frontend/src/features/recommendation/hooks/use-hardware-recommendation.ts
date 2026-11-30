@@ -21,7 +21,7 @@ export type CompatibleQuery = { profileId: string; platform: RequirementPlatform
 
 /**
  * Donanıma uygun oyunlar generation kotasındandır: filtre her değiştiğinde değil, kullanıcı "Önerileri getir" dediğinde
- * çağrılır (`query === null` iken istek yok). Aynı filtre 2 dk önbellekten okunur.
+ * çağrılır (`query === null` iken istek yok). Ekran aynı filtreyle tekrar gönderimde `reload` ile önbelleği atlar.
  */
 export function useHardwareCompatible(query: CompatibleQuery | null) {
   const key = query ? `hardware:compatible:${query.profileId}:${query.platform}:${query.genre ?? ""}:${query.size}` : null;

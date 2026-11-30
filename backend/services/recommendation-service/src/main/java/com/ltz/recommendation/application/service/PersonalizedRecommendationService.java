@@ -52,10 +52,11 @@ public class PersonalizedRecommendationService {
         requireConsent(actor);
         var excluded = history.notInterested(actor.accountId());
         var matches = source.candidates(actor, filters).stream().filter(match -> !excluded.contains(match.gameId())).toList();
+        boolean personal = matches.stream().anyMatch(match -> !match.matchedGenres().isEmpty());
         // REC-03: kişisel puanlar yalnız aday varsa okunur; Review/Game hatası isteği 503 ile durdurur (puansız sıralama sessizce üretilmez).
-        Map<String, Integer> genreRatings = matches.isEmpty() ? Map.of() : ratings.genreAffinity(actor);
+        Map<String, Integer> genreRatings = personal ? ratings.genreAffinity(actor) : Map.of();
         // REC-02/05: favori/tamamlanan tür payları da yalnız aday varsa okunur; Library/Game hatası 503 ile durdurur.
-        LibraryTasteSource.Affinity taste = matches.isEmpty() ? LibraryTasteSource.Affinity.NONE : tastes.affinity(actor);
+        LibraryTasteSource.Affinity taste = personal ? tastes.affinity(actor) : LibraryTasteSource.Affinity.NONE;
         Map<UUID, PersonalizationSource.Match> byId = matches.stream()
                 .collect(Collectors.toMap(PersonalizationSource.Match::gameId, Function.identity()));
         try {
@@ -83,6 +84,7 @@ public class PersonalizedRecommendationService {
     /** REC-02/05: favori ve tamamlanan oyunların tür payları da aynı şekilde eşleşen türler üzerinden ortalanır. */
     static Candidate candidate(PersonalizationSource.Match match, Map<String, Integer> genreRatings,
             LibraryTasteSource.Affinity taste) {
+        if (match.matchedGenres().isEmpty()) return new Candidate(match.gameId(), Map.of(Signal.CATALOG_POSITION, match.affinity()));
         Map<Signal, Integer> signals = new EnumMap<>(Signal.class);
         signals.put(Signal.GENRE_AFFINITY, match.affinity());
         putPositive(signals, Signal.RATING_AFFINITY, mean(match, genreRatings));

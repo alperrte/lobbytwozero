@@ -32,7 +32,7 @@ export function GameRecommendationCard({ view, genreLabel, footer }: { view: Rec
       {!available ? <p className="text-sm text-text-secondary">{t("unavailable")}</p> : null}
       {matched.length
         ? <p className="text-sm leading-6 text-text-secondary"><span className="font-semibold text-text-primary">{t("why")}</span>{" "}{t("reason", { genres: matched.join(", ") })}</p>
-        : <p className="text-sm leading-6 text-text-secondary">{t("reasonGeneric")}</p>}
+        : <p className="text-sm leading-6 text-text-secondary">{t(item.reasonCode === "CATALOG_DISCOVERY" ? "reasonCatalog" : "reasonGeneric")}</p>}
       {genres.length ? <p className="text-xs text-text-secondary">{t("alsoGenres", { genres: genres.join(", ") })}</p> : null}
       {footer ? <div className="mt-auto pt-1">{footer}</div> : null}
     </div>

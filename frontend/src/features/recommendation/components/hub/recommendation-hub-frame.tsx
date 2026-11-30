@@ -12,13 +12,12 @@ import { cn } from "@/shared/utils/cn";
 import { LtzGuideDrawer } from "../assistant/ltz-guide-drawer";
 import { ConsentGate } from "./consent-gate";
 
-export const hubSections = ["overview", "games", "hardware", "friends", "players", "events", "history"] as const;
+export const hubSections = ["overview", "games", "friends", "players", "events", "history"] as const;
 export type HubSection = (typeof hubSections)[number];
 
 const sectionMeta: Record<HubSection, { href: AppPathname; icon: IconName }> = {
   overview: { href: "/for-you", icon: "sparkles" },
   games: { href: "/for-you/games", icon: "gamepad" },
-  hardware: { href: "/for-you/hardware", icon: "cpu" },
   friends: { href: "/for-you/friends", icon: "userPlus" },
   players: { href: "/for-you/players", icon: "users" },
   events: { href: "/for-you/events", icon: "calendar" },

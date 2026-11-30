@@ -8,11 +8,12 @@ import java.util.UUID;
 public record RecommendationRunResponse(UUID runId, String algorithmVersion, Instant createdAt, String status,
         String genre, String platform, List<Item> items, List<String> limitations) {
     public static RecommendationRunResponse from(Run run) {
+        boolean catalog = !run.items().isEmpty() && run.items().getFirst().matchedGenres().isEmpty();
         return new RecommendationRunResponse(run.runId(), run.algorithmVersion(), run.createdAt(),
                 run.items().isEmpty() ? "EMPTY" : "PARTIAL", run.filters().genre(), run.filters().platform(),
                 run.items().stream().map(item -> new Item(item.itemId(), item.gameId(), item.score(), item.rank(),
-                        "GENRE_RATING_AFFINITY", item.score(), item.matchedGenres())).toList(),
-                List.of("BOUNDED_DISCOVERY_50_PER_GENRE"));
+                        catalog ? "CATALOG_DISCOVERY" : "GENRE_RATING_AFFINITY", item.score(), item.matchedGenres())).toList(),
+                List.of(catalog ? "BOUNDED_CATALOG_DISCOVERY_50" : "BOUNDED_DISCOVERY_50_PER_GENRE"));
     }
 
     public record Item(UUID itemId, UUID gameId, int score, int rank, String reasonCode,

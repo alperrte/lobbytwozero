@@ -1411,7 +1411,7 @@ erDiagram
     uuid game_id "REF Game"
     int score
     int rank
-    string matched_genres "varchar64 array"
+    string matched_genres "varchar64 array, 0..10; katalog önerisinde boş"
     bigint version
   }
   recommendation_feedback {

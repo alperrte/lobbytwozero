@@ -3871,6 +3871,7 @@
       "generateTitle": "Yeni öneri oluştur",
       "generateDescription": "İstersen tür ve platform seç. Liste, puanladığın oyunların türlerine göre sıralanır.",
       "generate": "Öneri oluştur",
+      "missingFavoriteGenres": "Henüz favori oyun türü seçmedin. Öneriler katalogdan gelir. Profiline favori tür ekleyerek önerilerini kişiselleştirebilirsin.",
       "generateNote": "Her oluşturma geçmişine kaydedilir. Dakikada en fazla 10 öneri isteği yapılabilir.",
       "freshTitle": "Yeni önerilerin",
       "latestTitle": "Son önerilerin",
@@ -3888,6 +3889,7 @@
       "why": "Neden?",
       "reason": "Yüksek puan verdiğin türlerle eşleşiyor: {genres}.",
       "reasonGeneric": "Puanladığın oyunların genel tür eğilimine göre sıralandı.",
+      "reasonCatalog": "Katalogdaki popülerlik sırasına göre seçildi.",
       "alsoGenres": "Türler: {genres}",
       "unavailable": "Bu oyun artık katalogda değil.",
       "unknownTitle": "Bilinmeyen oyun",
@@ -4066,6 +4068,7 @@
       "title": "Bu sonucun sınırları",
       "UNKNOWN": "Bu sonuç ek sınırlamalar içeriyor.",
       "BOUNDED_DISCOVERY_50_PER_GENRE": "Her türde en fazla 50 aday oyun değerlendirildi.",
+      "BOUNDED_CATALOG_DISCOVERY_50": "Katalogdan en fazla 50 aday oyun değerlendirildi.",
       "CANDIDATE_SCAN_TRUNCATED": "Aday taraması sınırlandı; tüm oyuncular değerlendirilmemiş olabilir.",
       "EVENT_SCAN_TRUNCATED": "Etkinlik taraması sınırlandı; tüm etkinlikler değerlendirilmemiş olabilir.",
       "VIEWER_PREFERENCES_MISSING": "Profilinde oyun tercihleri yok. Tür ve platform tercihlerini ekleyince öneriler iyileşir.",
@@ -4243,7 +4246,7 @@
       "linux": "Linux"
     },
     "shortcut": {
-      "description": "Kayıtlı bilgisayarını oyunların minimum gereksinimleriyle karşılaştırabilir, kişisel oyun önerileri oluşturabilirsin. Sonuçlar beyan edilen donanım bilgilerine dayanır; FPS garantisi değildir.",
+      "description": "Sana Özel bölümünde kişisel oyun önerileri oluşturabilirsin.",
       "hardware": "Donanımına uygun oyunlar",
       "games": "Sana özel oyunlar"
     }
