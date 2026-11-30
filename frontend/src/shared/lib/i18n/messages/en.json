@@ -1043,7 +1043,7 @@
       "ACHIEVEMENTS": "Achievements",
       "GUIDES": "Guides",
       "EASTER_EGGS": "Easter eggs",
-      "EXPERIENCES": "Player experiences"
+      "EXPERIENCES": "Performance experiences"
     },
     "errors": {
       "400": "This request is invalid. Check your search or selection.",
@@ -3800,6 +3800,11 @@
       "declared": "Player-declared",
       "hardwareFrozen": "Hardware is shown as it was when the report was shared.",
       "mine": "Your report",
+      "gameTitle": "Performance experiences for this game",
+      "gameHint": "Settings and average FPS players shared for this game. Values are player declarations.",
+      "gameEmpty": "No performance experience has been shared for this game yet. You can add the first one from the performance dashboard.",
+      "gameSignIn": "Sign in to see performance experiences:",
+      "gameSignInLink": "Sign in.",
       "discoveryTitle": "Experiences from similar systems",
       "discoveryDescription": "Pick a game to see experiences other players shared. Choose your own computer to bring similar systems first. Values are declared by players and are not a performance guarantee.",
       "game": "Game",

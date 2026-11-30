@@ -1043,7 +1043,7 @@
       "ACHIEVEMENTS": "Başarımlar",
       "GUIDES": "Rehberler",
       "EASTER_EGGS": "Easter egg’ler",
-      "EXPERIENCES": "Oyuncu deneyimleri"
+      "EXPERIENCES": "Performans deneyimleri"
     },
     "errors": {
       "400": "İstek geçerli değil. Aramanı veya seçimini kontrol et.",
@@ -3800,6 +3800,11 @@
       "declared": "Oyuncu beyanı",
       "hardwareFrozen": "Donanım bilgisi paylaşım anındaki hâliyle gösterilir.",
       "mine": "Senin paylaşımın",
+      "gameTitle": "Bu oyunun performans deneyimleri",
+      "gameHint": "Oyuncuların bu oyun için paylaştığı ayarlar ve ortalama FPS değerleri. Değerler oyuncu beyanıdır.",
+      "gameEmpty": "Bu oyun için henüz performans deneyimi paylaşılmamış. İlk paylaşımı performans panelinden sen yapabilirsin.",
+      "gameSignIn": "Performans deneyimlerini görmek için",
+      "gameSignInLink": "giriş yap.",
       "discoveryTitle": "Benzer sistemlerden deneyimler",
       "discoveryDescription": "Bir oyun seç ve o oyunu oynayan oyuncuların paylaştığı deneyimlere bak. Kendi bilgisayarını seçersen benzer sistemler öne çıkar. Değerler oyuncu beyanıdır, performans garantisi değildir.",
       "game": "Oyun",

@@ -14488,7 +14488,7 @@ tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 mod�
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler, Paylaşımlarım)
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler; Profil > Performans: Paylaşımlarım; Oyun sayfası > Oyuncu deneyimleri: `gameId` filtreli keşif)
 
 Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
 otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
@@ -14567,6 +14567,7 @@ Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ha
 
 #### Bağlantı
 Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
+Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları; uç oturum istediği için misafire giriş bağlantısı gösterilir)
 API Gateway üzerinden /api/v1/performance/experiences/**
 
 Diğer mikroservisler:
