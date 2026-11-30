@@ -62,6 +62,7 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
     public Optional<HardwareSnapshot> ownedSnapshot(String authorization, UUID profileId) {
         String cpuName = null;
         String gpuName = null;
+        String gpuBrand = null;
         UUID cpuId = null;
         UUID gpuId = null;
         long ramGb = 0;
@@ -77,7 +78,8 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
                     cpuName = model;
                     cpuId = readUuid(component.path("productId"));
                 } else if ("GPU".equals(category) && gpuName == null && model != null) {
-                    gpuName = model;
+                    gpuName = trimToNull(component.path("modelName").asString(""));
+                    gpuBrand = trimToNull(component.path("brandName").asString(""));
                     gpuId = readUuid(component.path("productId"));
                 } else if ("RAM".equals(category)) {
                     ramGb += ramOf(component);
@@ -85,8 +87,29 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
             }
             if (!profile.path("page").path("hasNext").asBoolean(false)) break;
         }
+        gpuName = gpuDisplayName(authorization, gpuId, gpuName, gpuBrand);
         Integer ram = ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
         return Optional.of(new HardwareSnapshot(cpuId, cpuName, gpuId, gpuName, ram));
+    }
+
+    /**
+     * Katalogda GPU modeli çoğunlukla üretici parça kodudur (ör. VCG507012TFXPB1); okunur ad ürünün "chipset"
+     * alanındadır (GeForce RTX 5070). Okunabilirse "Marka Chipset" kullanılır, katalog okunamazsa marka + model'e düşülür.
+     */
+    private String gpuDisplayName(String authorization, UUID gpuId, String model, String brand) {
+        String chipset = gpuId == null ? null : catalogChipset(authorization, gpuId);
+        return displayName(brand == null ? "" : brand, chipset != null ? chipset : model == null ? "" : model);
+    }
+
+    private String catalogChipset(String authorization, UUID productId) {
+        try {
+            var reply = client.get(properties.hardwareCatalogProductUri(productId), authorization);
+            if (reply.status() != 200) return null;
+            var text = mapper.readTree(reply.body()).path("source").path("typedSpecifications").path("chipset").path("text");
+            return text.isString() ? trimToNull(text.asString()) : null;
+        } catch (RestClientException | JacksonException | IllegalArgumentException | java.io.UncheckedIOException _) {
+            return null;
+        }
     }
 
     private static long ramOf(JsonNode component) {

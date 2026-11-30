@@ -34,4 +34,8 @@ public record PerformanceClientProperties(URI gameServiceUrl, URI hardwareServic
     public URI gamesBatchUri() { return gameServiceUrl.resolve("/api/v1/game/games/batch"); }
 
     public URI hardwareProfilesBatchUri() { return hardwareServiceUrl.resolve("/api/v1/hardware/profiles/batch"); }
+
+    public URI hardwareCatalogProductUri(java.util.UUID productId) {
+        return hardwareServiceUrl.resolve("/api/v1/hardware/catalog/products/" + productId);
+    }
 }
