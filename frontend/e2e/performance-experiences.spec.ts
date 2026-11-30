@@ -1,0 +1,179 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { chooseOption } from "./fixtures/select";
+
+// Browser contract fixtures with ONE in-memory fake backend shared by two separate browser contexts (two accounts).
+// This proves the UI flow and the request contract; it does not prove live backend authorization or similarity ranking.
+const gameId = "0198a3c2-cccc-7d44-9a55-3f1c2b4d5e66";
+const accounts = {
+  one: { accountId: "0198a3c2-1111-7d44-9a55-3f1c2b4d5e66", profileId: "0198a3c2-a111-7d44-9a55-3f1c2b4d5e66", token: "csrf-one" },
+  two: { accountId: "0198a3c2-2222-7d44-9a55-3f1c2b4d5e66", profileId: "0198a3c2-a222-7d44-9a55-3f1c2b4d5e66", token: "csrf-two" }
+} as const;
+type Who = keyof typeof accounts;
+const hardware = { cpuName: "Ryzen 5 7600", gpuName: "GeForce RTX 4060", ramGb: 32 };
+
+type Stored = { id: string; owner: Who; requestId: string; values: { resolution: string; graphicsPreset: string; avgFps: number; note?: string }; published: boolean; version: number };
+
+function createBackend() {
+  const store: Stored[] = [];
+  const publishBodies: Array<Record<string, unknown>> = [];
+  const sharedUrls: string[] = [];
+  return { store, publishBodies, sharedUrls };
+}
+type Backend = ReturnType<typeof createBackend>;
+
+async function install(context: BrowserContext, page: Page, who: Who, backend: Backend, options: { failFirstPublish?: boolean } = {}) {
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error("Fixtures require a Playwright baseURL");
+  const origin = new URL(baseURL).origin;
+  const me = accounts[who];
+  await context.addCookies([{ name: "ltz_session", value: "1", url: origin }, { name: "XSRF-TOKEN", value: me.token, url: origin }]);
+  let failed = false;
+  await page.route("http://localhost:5080/api/v1/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-allow-headers": "content-type, accept, x-xsrf-token", "cache-control": "private, no-store" };
+    const reply = (json: unknown, status = 200) => route.fulfill({ json, status, headers });
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const card = (item: Stored, asMine: boolean) => ({
+      id: item.id, gameId, gameTitle: "Fixture Game", hardware, resolution: item.values.resolution, graphicsPreset: item.values.graphicsPreset,
+      avgFps: item.values.avgFps, note: item.values.note ?? null, publishedAt: "2026-11-02T10:00:00Z",
+      matchReasons: asMine || url.searchParams.get("hardwareProfileId") !== me.profileId ? [] : ["SAME_GPU"], mine: asMine
+    });
+    if (path === "/api/v1/auth/me") return reply({ accountId: me.accountId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" });
+    if (path === "/api/v1/user/me") return reply({ userId: me.accountId, displayName: `Player ${who}`, username: who, avatarUrl: null });
+    if (path === "/api/v1/performance/devices") return reply([]);
+    if (path === "/api/v1/performance/sync-consent") return reply({ granted: false, grantedAt: null, revokedAt: null });
+    if (path === "/api/v1/performance/sessions") return reply({ items: [], page: 0, size: 20, hasNext: false, totalElements: 0 });
+    if (path === "/api/v1/hardware/profiles") return reply({ items: [{ id: me.profileId, name: "Fixture computer", deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z" }], page: 0, size: 12, totalElements: 1, totalPages: 1 });
+    if (path === "/api/v1/game/games/search") return reply({ items: [{ game: { gameId, title: "Fixture Game" } }] });
+    if (path === "/api/v1/performance/experiences/preview") return reply({ hardware, publishable: true });
+    if (path === "/api/v1/performance/experiences/mine") return reply(backend.store.filter((item) => item.owner === who).map((item) => ({
+      ...card(item, true), hardwareProfileId: me.profileId, status: item.published ? "PUBLISHED" : "UNPUBLISHED", consentedAt: "2026-11-02T10:00:00Z",
+      createdAt: "2026-11-02T10:00:00Z", updatedAt: "2026-11-02T10:00:00Z", version: item.version
+    })));
+    if (path === "/api/v1/performance/experiences" && request.method() === "GET") {
+      backend.sharedUrls.push(path + url.search);
+      const items = backend.store.filter((item) => item.published && item.owner !== who).map((item) => card(item, false));
+      return reply({ items, page: 0, size: 10, hasNext: false, totalElements: items.length });
+    }
+    if (path === "/api/v1/performance/experiences" && request.method() === "POST") {
+      expect(request.headers()["x-xsrf-token"]).toBe(me.token);
+      const body = request.postDataJSON() as Record<string, unknown>;
+      backend.publishBodies.push(body);
+      if (options.failFirstPublish && !failed) { failed = true; return reply({ code: "DEPENDENCY_UNAVAILABLE" }, 503); }
+      const existing = backend.store.find((item) => item.requestId === body.clientRequestId);
+      if (existing) return reply(card(existing, true), 200);
+      const created: Stored = { id: crypto.randomUUID(), owner: who, requestId: String(body.clientRequestId), values: { resolution: String(body.resolution), graphicsPreset: String(body.graphicsPreset), avgFps: Number(body.avgFps), ...(body.note ? { note: String(body.note) } : {}) }, published: true, version: 0 };
+      backend.store.push(created);
+      return reply(card(created, true), 201);
+    }
+    const unpublish = path.match(/^\/api\/v1\/performance\/experiences\/([^/]+)\/unpublish$/);
+    if (unpublish && request.method() === "POST") {
+      expect(request.headers()["x-xsrf-token"]).toBe(me.token);
+      const found = backend.store.find((item) => item.id === unpublish[1] && item.owner === who);
+      if (!found) return reply({ code: "NOT_FOUND" }, 404);
+      found.published = false; found.version += 1;
+      return reply(card(found, true));
+    }
+    return reply({}, 404);
+  });
+}
+
+async function fillShareForm(page: Page, who: Who) {
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Deneyim paylaş", exact: true }).click();
+  const form = main.locator("form");
+  await form.getByRole("searchbox").fill("Fixture");
+  await form.getByRole("button", { name: "Fixture Game", exact: true }).click();
+  await expect(form.getByTestId("selected-game")).toHaveText("Fixture Game");
+  await chooseOption(form.locator("#share-computer"), accounts[who].profileId);
+  await expect(form.getByText("GeForce RTX 4060")).toBeVisible();
+  await form.getByLabel("Çözünürlük").fill("1920x1080");
+  await chooseOption(form.locator("#share-preset"), "HIGH");
+  await form.getByLabel("Ortalama FPS").fill("87,5");
+  await form.getByLabel("Kısa not (isteğe bağlı)").fill("Akıcı çalıştı");
+  return form;
+}
+
+test("two accounts: one publishes, the other finds a similar-system report, unpublish removes it", async ({ browser }) => {
+  const backend = createBackend();
+  const contextOne = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const contextTwo = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const pageOne = await contextOne.newPage();
+  const pageTwo = await contextTwo.newPage();
+  await install(contextOne, pageOne, "one", backend);
+  await install(contextTwo, pageTwo, "two", backend);
+
+  // Account 1 publishes: explicit consent is required.
+  await pageOne.goto("/tr/performans/panel");
+  const form = await fillShareForm(pageOne, "one");
+  const publish = form.getByRole("button", { name: "Yayımla", exact: true });
+  await expect(publish).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await publish.click();
+  await expect(pageOne.getByRole("status").filter({ hasText: "Deneyimin yayımlandı." })).toBeVisible();
+  expect(backend.publishBodies).toHaveLength(1);
+  expect(backend.publishBodies[0]).toMatchObject({ gameId, hardwareProfileId: accounts.one.profileId, resolution: "1920x1080", graphicsPreset: "HIGH", avgFps: 87.5, note: "Akıcı çalıştı", consent: true });
+  const mine = pageOne.getByRole("region", { name: "Paylaşımlarım" });
+  await expect(mine.getByTestId("my-experience")).toContainText("Yayında");
+
+  // Account 2 picks the same game and its own computer and sees the similar-system card.
+  await pageTwo.goto("/tr/performans/panel");
+  const discovery = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
+  await expect(discovery.getByText("Deneyimleri görmek için bir oyun seç.")).toBeVisible();
+  await discovery.getByRole("searchbox").fill("Fixture");
+  await discovery.getByRole("button", { name: "Fixture Game", exact: true }).click();
+  await chooseOption(discovery.locator("#discover-computer"), accounts.two.profileId);
+  const cards = discovery.getByTestId("experience-card");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Aynı ekran kartı");
+  await expect(cards.first()).toContainText("87.5 FPS");
+  await expect(cards.first()).toContainText("1920x1080");
+  await expect(cards.first()).toContainText("Oyuncu beyanı");
+  await expect(cards.first()).toContainText("Akıcı çalıştı");
+  expect(backend.sharedUrls.some((entry) => entry.includes(`hardwareProfileId=${accounts.two.profileId}`))).toBe(true);
+  const html = await cards.first().innerHTML();
+  expect(html).not.toContain(accounts.one.accountId);
+  expect(html).not.toContain(accounts.one.profileId);
+  expect(html).not.toContain("Fixture computer");
+
+  // Account 1 unpublishes; account 2 no longer sees it after refreshing the list.
+  await mine.getByRole("button", { name: "Yayından kaldır" }).click();
+  await expect(mine.getByTestId("my-experience")).toContainText("Yayında değil");
+  await pageTwo.reload();
+  const again = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
+  await again.getByRole("searchbox").fill("Fixture");
+  await again.getByRole("button", { name: "Fixture Game", exact: true }).click();
+  await expect(again.getByText("Fixture Game için henüz yayımlanmış deneyim yok.")).toBeVisible();
+  await expect(again.getByTestId("experience-card")).toHaveCount(0);
+
+  await contextOne.close();
+  await contextTwo.close();
+});
+
+test("a failed publish can be retried with the same request id so no duplicate is created", async ({ page, context }) => {
+  const backend = createBackend();
+  await install(context, page, "one", backend, { failFirstPublish: true });
+  await page.goto("/tr/performans/panel");
+  const form = await fillShareForm(page, "one");
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Yayımla", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText("Bağımlı servis");
+  expect(backend.store).toHaveLength(0);
+  await form.getByRole("button", { name: "Yayımla", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Deneyimin yayımlandı." })).toBeVisible();
+  expect(backend.publishBodies).toHaveLength(2);
+  expect(backend.publishBodies[1].clientRequestId).toBe(backend.publishBodies[0].clientRequestId);
+  expect(backend.store).toHaveLength(1);
+});
+
+test("mobile: share form and discovery fit without horizontal scroll", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const backend = createBackend();
+  await install(context, page, "one", backend);
+  await page.goto("/tr/performans/panel");
+  await fillShareForm(page, "one");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/playwright/performance-experiences-375.png", fullPage: true });
+});

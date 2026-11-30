@@ -1,5 +1,6 @@
 package com.ltz.performance.application.port;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.OptionalLong;
 
@@ -12,4 +13,7 @@ public interface HardwareProfileDirectory {
     boolean isOwnedProfile(String authorization, UUID profileId);
 
     OptionalLong ownedProfileVersion(String authorization, UUID profileId);
+
+    /** Çağıranın kendi profilinin donanım özeti; profil çağıranın değilse boş döner. */
+    Optional<HardwareSnapshot> ownedSnapshot(String authorization, UUID profileId);
 }

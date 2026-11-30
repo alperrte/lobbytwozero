@@ -1,9 +1,11 @@
 package com.ltz.performance.infrastructure.client;
 
 import com.ltz.performance.application.port.HardwareProfileDirectory;
+import com.ltz.performance.application.port.HardwareSnapshot;
 import com.ltz.performance.domain.exception.ServiceDependencyUnavailableException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.OptionalLong;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,8 @@ import tools.jackson.databind.ObjectMapper;
 public class HardwareServiceProfileDirectory implements HardwareProfileDirectory {
     private static final String UNAVAILABLE = ServiceDependencyUnavailableException.HARDWARE_SERVICE_UNAVAILABLE;
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final int SNAPSHOT_PAGE_SIZE = 100;
+    private static final int SNAPSHOT_MAX_PAGES = 5;
 
     private final BoundedJsonClient client;
     private final PerformanceClientProperties properties;
@@ -50,12 +54,73 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
         return OptionalLong.of(version.asLong());
     }
 
+    /**
+     * Donanım özeti: ilk CPU ve ilk GPU (productId + modelName) ile toplam RAM (capacityGb x quantity).
+     * Yalnız bu alanlar çıkarılır; profil adı, seri no ve diğer bileşenler taşınmaz. Sayfalar sınırlıdır.
+     */
+    @Override
+    public Optional<HardwareSnapshot> ownedSnapshot(String authorization, UUID profileId) {
+        String cpuName = null;
+        String gpuName = null;
+        UUID cpuId = null;
+        UUID gpuId = null;
+        long ramGb = 0;
+        for (int page = 0; page < SNAPSHOT_MAX_PAGES; page++) {
+            var profile = findProfile(authorization, profileId, page, SNAPSHOT_PAGE_SIZE);
+            if (profile == null) return Optional.empty();
+            var components = profile.path("components");
+            if (!components.isArray()) throw new ServiceDependencyUnavailableException(UNAVAILABLE);
+            for (JsonNode component : components) {
+                String category = component.path("category").asString("");
+                String model = trimToNull(component.path("modelName").asString(""));
+                if ("CPU".equals(category) && cpuName == null && model != null) {
+                    cpuName = model;
+                    cpuId = readUuid(component.path("productId"));
+                } else if ("GPU".equals(category) && gpuName == null && model != null) {
+                    gpuName = model;
+                    gpuId = readUuid(component.path("productId"));
+                } else if ("RAM".equals(category)) {
+                    ramGb += ramOf(component);
+                }
+            }
+            if (!profile.path("page").path("hasNext").asBoolean(false)) break;
+        }
+        Integer ram = ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
+        return Optional.of(new HardwareSnapshot(cpuId, cpuName, gpuId, gpuName, ram));
+    }
+
+    private static long ramOf(JsonNode component) {
+        var capacity = component.path("specifications").path("capacityGb");
+        if (!capacity.isIntegralNumber() || capacity.asLong() <= 0) return 0;
+        var quantity = component.path("quantity");
+        long count = quantity.isIntegralNumber() && quantity.asLong() > 0 ? quantity.asLong() : 1;
+        return capacity.asLong() * count;
+    }
+
+    private static UUID readUuid(JsonNode node) {
+        if (node == null || !node.isString()) return null;
+        try {
+            return UUID.fromString(node.asString());
+        } catch (IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static String trimToNull(String value) {
+        var trimmed = value == null ? "" : value.strip();
+        return trimmed.isEmpty() ? null : trimmed.length() > 200 ? trimmed.substring(0, 200) : trimmed;
+    }
+
     private JsonNode findProfile(String authorization, UUID profileId) {
+        return findProfile(authorization, profileId, 0, 1);
+    }
+
+    private JsonNode findProfile(String authorization, UUID profileId, int page, int size) {
         if (authorization == null || !authorization.startsWith(BEARER_PREFIX)
                 || authorization.length() <= BEARER_PREFIX.length()) {
             throw new ServiceDependencyUnavailableException(UNAVAILABLE);
         }
-        var body = Map.of("profiles", List.of(Map.of("profileId", profileId, "page", 0, "size", 1)));
+        var body = Map.of("profiles", List.of(Map.of("profileId", profileId, "page", page, "size", size)));
         try {
             var reply = client.post(properties.hardwareProfilesBatchUri(), body, authorization);
             if (reply.status() == 404) return null;

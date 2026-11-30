@@ -55,6 +55,12 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   doğrulanır. Gerçek DEV/production history değiştirilmedi; canlı deploy/migration yapılmadı.
 - [TASK 2 kanıtı](../../docs-recommendation/testings/task-02-tests.md).
 
+### Performance V25 — oyuncu deneyimi paylaşımı, 2026-11-30
+
+- `V25__create_performance_experiences.sql`: `performance_experiences` tablosu (onaylı, dondurulmuş donanım özeti,
+  durum/FPS/çözünürlük CHECK'leri, `(user_id, client_request_id)` tekilliği, keşif indeksi) ve
+  `erase_performance_account` fonksiyonuna deneyim silmesi eklenir. V26–V30 boştur.
+
 ### Recommendation V11 — motor çalışma analitiği, 2026-11-14
 
 - TASK 1 öncesi Recommendation migration klasörü boştu; ilk boş V11 seçildi:

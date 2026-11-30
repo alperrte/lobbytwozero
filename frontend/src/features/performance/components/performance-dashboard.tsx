@@ -5,6 +5,7 @@ import { useRequireSession } from "@/features/auth";
 import { HardwareSnapshot } from "@/features/hardware";
 import { RecommendationShortcut } from "@/features/recommendation";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ExperienceHub } from "./experience-hub";
 import { PerformanceLoading } from "./performance-ui";
 import { SessionHistory } from "./session-history";
 import { useState } from "react";
@@ -19,6 +20,7 @@ export function PerformanceDashboard() {
     <PageHeader title={t("dashboard")} description={t("dashboardDescription")} />
     <div key={session.me.accountId} className="space-y-10">
       <HardwareSnapshot accountId={session.me.accountId} />
+      <ExperienceHub accountId={session.me.accountId} />
       <SessionHistory key={revision} accountId={session.me.accountId} />
       <section aria-labelledby="performance-compatibility" className="space-y-3 rounded-panel border border-border bg-surface p-5 sm:p-6">
         <h2 id="performance-compatibility" className="font-display text-2xl font-semibold">{t("compatibilityAndRecommendations")}</h2>

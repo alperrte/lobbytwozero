@@ -25,6 +25,7 @@ async function installFixture(page: Page, options: { guest?: boolean; empty?: bo
     if (path === "/api/v1/auth/me") return reply({ accountId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" });
     if (path === "/api/v1/user/me") return reply({ userId: accountId, displayName: "Fixture player", username: "fixture", avatarUrl: null });
     if (path === "/api/v1/performance/devices") return reply([]);
+    if (path === "/api/v1/performance/experiences/mine") return reply([]);
     if (path === "/api/v1/performance/sync-consent") {
       if (request.method() !== "GET") { expect(request.headers()["x-xsrf-token"]).toBe("test-csrf"); granted = request.method() === "PUT"; }
       return reply({ granted, grantedAt: granted ? startedAt : null, revokedAt: null });
