@@ -12,6 +12,9 @@ import { cn } from "@/shared/utils/cn";
 import { LtzGuideDrawer } from "../assistant/ltz-guide-drawer";
 import { ConsentGate } from "./consent-gate";
 
+// REC-22: Rehberi yeniden açmak için bu ayarı true yap.
+const ltzGuideEnabled = false;
+
 export const hubSections = ["overview", "games", "friends", "players", "events", "history"] as const;
 export type HubSection = (typeof hubSections)[number];
 
@@ -51,13 +54,13 @@ export function RecommendationHubFrame({ section, children }: { section: HubSect
           })}
         </ul>
       </nav>
-      {granted ? <button type="button" className={buttonClass("secondary", "md", "self-start lg:self-auto")} aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>
+      {ltzGuideEnabled && granted ? <button type="button" className={buttonClass("secondary", "md", "self-start lg:self-auto")} aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>
         <Icon name="message" className="size-4" />
         {t("guide.open")}
       </button> : null}
     </div>}>
       {children}
-      {guideOpen ? <LtzGuideDrawer onClose={() => setGuideOpen(false)} /> : null}
+      {ltzGuideEnabled && guideOpen ? <LtzGuideDrawer onClose={() => setGuideOpen(false)} /> : null}
     </ConsentGate>
   </>;
 }

@@ -12734,7 +12734,7 @@ Hardware/Game/Performance source HTTP'leri contract fixture; tam canlı çok ser
 
 Durum: IMPLEMENTED — kapalı konu/intent rehberliği; LLM veya serbest metin sohbeti yok
 Sorumlu: Alper
-Tüketici servisler: Frontend (bağlandı — Sana Özel hub, 2026-11-23)
+Tüketici servisler: Frontend (Sana Özel’de geçici olarak kapalı)
 
 #### Endpoint
 POST /api/v1/recommendation/assistant
