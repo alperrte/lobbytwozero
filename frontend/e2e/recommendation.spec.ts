@@ -25,7 +25,7 @@ const assessment = {
   upgrades: [], componentCompatibility: { status: "UNKNOWN", checks: [], limitations: [] }, limitations: ["UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE"]
 };
 
-type Options = { consent?: boolean; friendsStatus?: number; emptyRuns?: boolean; hardwarePages?: number };
+type Options = { consent?: boolean; friendsStatus?: number; emptyRuns?: boolean; emptyGeneration?: boolean; hardwarePages?: number };
 type Logged = { method: string; path: string; body: unknown; csrf: string | undefined };
 
 async function installFixture(page: Page, options: Options = {}) {
@@ -59,7 +59,10 @@ async function installFixture(page: Page, options: Options = {}) {
     if (path === `/api/v1/recommendation/runs/${freshRunId}`) return reply(run(freshRunId, "rpg"));
     const feedback = path.match(/^\/api\/v1\/recommendation\/runs\/[^/]+\/items\/([^/]+)\/feedback$/);
     if (feedback) return reply(method === "PUT" ? { itemId: feedback[1], value: body.feedback, version: body.version + 1 } : { itemId: feedback[1], value: null, version: 0 });
-    if (path === "/api/v1/recommendation/games" && method === "POST") return reply(run(freshRunId, body.genre ?? null), 201);
+    if (path === "/api/v1/recommendation/games" && method === "POST") {
+      const generated = run(freshRunId, body.genre ?? null);
+      return reply(options.emptyGeneration ? { ...generated, status: "EMPTY", items: [] } : generated);
+    }
     if (path === "/api/v1/recommendation/games/hardware-compatible") return reply({ algorithmVersion: "rec-v1", createdAt: now, hardwareProfileId: profileId, platform: "windows", items: [{ gameId: gameA, affinity: 4, matchedGenres: ["rpg"], compatibility: "UNKNOWN", reason: "MINIMUM_NOT_PROVEN" }, { gameId: gameB, affinity: 3, matchedGenres: [], compatibility: "MEETS_MINIMUM_COMPUTE", reason: "MINIMUM_CPU_GPU_RAM_PROVEN" }], excludedBelowMinimum: 1, limitations: [] });
     if (path === "/api/v1/recommendation/hardware/assessments") return reply(assessment);
     if (path === "/api/v1/recommendation/friends") return options.friendsStatus ? reply({ type: "about:blank", title: "Unavailable", status: options.friendsStatus }, options.friendsStatus) : reply({ kind: "FRIEND_SUGGESTIONS", algorithmVersion: "rec-v1", createdAt: now, items: [{ userId: friendId, score: 5, sharedGenres: ["rpg"], sharedPlatforms: ["pc"], sharedPlayerTypes: [] }], limitations: [] });
@@ -111,7 +114,7 @@ test("oyun önerisi: filtreyle oluştur, beğen (CSRF) ve geçmişte aç", async
 
   await chooseOption(main.getByRole("combobox", { name: "Tür" }), "rpg");
   await main.getByRole("button", { name: "Öneri oluştur", exact: true }).click();
-  await expect(main.getByRole("heading", { name: "Yeni önerilerin" })).toBeVisible();
+  await expect(main.getByRole("region", { name: "Yeni önerilerin" })).toBeFocused();
   const [post] = generationPosts(requests);
   expect(post?.body).toMatchObject({ genre: "rpg" });
   expect(post?.csrf).toBe("test-csrf");
@@ -127,6 +130,26 @@ test("oyun önerisi: filtreyle oluştur, beğen (CSRF) ve geçmişte aç", async
   await main.getByRole("link", { name: /Aç/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`/tr/sana-ozel/gecmis/${runId}$`));
   await expect(main.getByRole("link", { name: "Demir Liman" }).first()).toBeVisible();
+});
+
+test("oyun önerisi: filtresiz istek boş döndüğünde oyun tercihlerine yönlendirir", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 650 });
+  const requests = await installFixture(page, { emptyRuns: true, emptyGeneration: true });
+  await page.goto("/tr/sana-ozel/oyunlar");
+  const main = page.getByRole("main");
+
+  await main.getByRole("button", { name: "Öneri oluştur", exact: true }).click();
+
+  const results = main.getByRole("region", { name: "Yeni önerilerin" });
+  await expect(results).toBeFocused();
+  await expect(results.getByRole("heading", { name: "Bu listede oyun yok" })).toBeInViewport();
+  expect(generationPosts(requests).map((entry) => entry.body)).toEqual([{ size: 12 }]);
+
+  await results.getByRole("link", { name: "Profili düzenle" }).click();
+  await expect(page).toHaveURL("/tr/profil/duzenle");
+  await main.getByRole("link", { name: "Oyun tercihleri" }).click();
+  await expect(page).toHaveURL("/tr/profil/duzenle#prefs");
+  await expect(main.getByRole("heading", { name: "Oyun tercihleri" })).toBeInViewport();
 });
 
 test("geçmiş boşsa dürüst boş durum gösterilir", async ({ page }) => {

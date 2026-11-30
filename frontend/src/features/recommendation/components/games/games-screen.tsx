@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
@@ -28,11 +28,16 @@ export function GamesScreen() {
   const t = useTranslations("Recommendation.games");
   const headingId = useId();
   const resultId = useId();
+  const resultSection = useRef<HTMLElement>(null);
   const latest = useLatestRun();
   const generator = useGenerateRun();
   const [filters, setFilters] = useState<GameFilterValue>({ genre: "", platform: "", size: 12 });
   const run = generator.run ?? latest.data ?? null;
   const fresh = generator.run !== undefined;
+
+  useEffect(() => {
+    if (generator.run) resultSection.current?.focus();
+  }, [generator.run]);
 
   async function generate() {
     await generator.generate({
@@ -56,7 +61,7 @@ export function GamesScreen() {
       <p id={`${headingId}-note`} className="mt-3 text-xs leading-5 text-text-secondary">{t("generateNote")}</p>
     </section>
 
-    <section aria-labelledby={resultId} aria-busy={latest.loading && !generator.run}>
+    <section ref={resultSection} tabIndex={-1} aria-labelledby={resultId} aria-busy={latest.loading && !generator.run} className="scroll-mt-24">
       <SectionHeading id={resultId} title={fresh ? t("freshTitle") : t("latestTitle")} action={<Link href="/for-you/history" className={buttonClass("ghost", "sm")}><Icon name="clock" className="size-4" />{t("openHistory")}</Link>} />
       {run ? <div className="mb-5"><RunMeta run={run} /></div> : null}
       {run

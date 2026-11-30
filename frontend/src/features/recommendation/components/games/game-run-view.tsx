@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
+import { Link } from "@/shared/lib/i18n/navigation";
 import { useCatalogTerms, useGameCards, useGameMetadata } from "../../hooks/use-enrichment";
 import { useItemFeedback } from "../../hooks/use-item-feedback";
 import { useLabels } from "../../hooks/use-labels";
@@ -50,7 +51,9 @@ export function GameRunView({ run, fresh = false }: { run: RecommendationRun; fr
 
   if (run.status === "EMPTY" || run.items.length === 0) {
     return <div className="space-y-4">
-      <RecommendationEmpty icon="gamepad" title={t("emptyRunTitle")} description={t("emptyRunDescription")} />
+      <RecommendationEmpty icon="gamepad" title={t("emptyRunTitle")} description={t("emptyRunDescription")}>
+        <Link href="/profile/edit" className={buttonClass("secondary", "md")}>{t("editProfile")}</Link>
+      </RecommendationEmpty>
       <LimitationsNotice codes={run.limitations} />
     </div>;
   }
