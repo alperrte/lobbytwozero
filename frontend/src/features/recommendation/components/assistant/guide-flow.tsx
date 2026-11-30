@@ -30,7 +30,7 @@ const FIELD_OF: Record<AssistantMissingField, keyof AssistantInputs> = {
   PLATFORM: "platform"
 };
 
-/** Rehber adım kodu → uygulamadaki gerçek hedef. Donanım adımları değerlendirme penceresine (alanlar tamsa) veya donanım bölümüne gider. */
+/** Rehber adım kodu → uygulamadaki gerçek hedef. Donanım adımları alanlar tam olduğunda değerlendirme penceresini açar. */
 const STEP_TARGET: Record<AssistantStep, AppPathname | "assessment"> = {
   OPEN_GAME_DISCOVERY: "/games",
   FILTER_GENRE: "/for-you/games",
@@ -124,18 +124,20 @@ export function GuideFlow({ onNavigate }: { onNavigate: () => void }) {
 function StepAction({ step, index, onNavigate, onAssess }: { step: AssistantStep; index: number; onNavigate: () => void; onAssess?: () => void }) {
   const t = useTranslations("Recommendation.guide");
   const target = STEP_TARGET[step];
-  const rowClass = "flex w-full items-center gap-3 rounded-control border border-border px-3 py-2.5 text-start text-sm transition-colors hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  const rowClass = "flex w-full items-center gap-3 rounded-control border border-border px-3 py-2.5 text-start text-sm";
+  const actionable = target !== "assessment" || onAssess !== undefined;
+  const actionClass = cn(rowClass, "transition-colors hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus");
   const content: ReactNode = <>
     <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-xs font-semibold text-text-secondary">{index}</span>
     <span className="min-w-0 flex-1">{t(`steps.${step}`)}</span>
-    <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-text-secondary" />
+    {actionable ? <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-text-secondary" /> : null}
   </>;
   if (target === "assessment") {
     return onAssess
-      ? <button type="button" className={rowClass} aria-haspopup="dialog" onClick={onAssess}>{content}</button>
-      : <Link href="/for-you/hardware" className={rowClass} onClick={onNavigate}>{content}</Link>;
+      ? <button type="button" className={actionClass} aria-haspopup="dialog" onClick={onAssess}>{content}</button>
+      : <div className={rowClass}>{content}</div>;
   }
-  return <Link href={target} className={rowClass} onClick={onNavigate}>{content}</Link>;
+  return <Link href={target} className={actionClass} onClick={onNavigate}>{content}</Link>;
 }
 
 function FieldShell({ id, label, missing, hint, children }: { id: string; label: string; missing: boolean; hint?: ReactNode; children: ReactNode }) {

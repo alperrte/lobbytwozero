@@ -109,6 +109,10 @@ export const enrichmentApi = {
   async getConsent(signal?: AbortSignal): Promise<RecommendationConsent> {
     return toConsent(await readJson("/api/v1/user/me/consents", signal));
   },
+  async hasFavoriteGenres(signal?: AbortSignal): Promise<boolean | null> {
+    const { favoriteGenres } = record(await readJson("/api/v1/user/me", signal));
+    return Array.isArray(favoriteGenres) ? favoriteGenres.length > 0 : null;
+  },
   /** Yalnız `version` + `recommendation` gönderilir; 409 `CONCURRENT_MODIFICATION` çağırana iletilir. */
   async saveConsent(consent: RecommendationConsent, signal?: AbortSignal): Promise<RecommendationConsent> {
     return toConsent(await writeJson("PUT", "/api/v1/user/me/consents", { version: consent.version, recommendation: consent.recommendation }, signal));

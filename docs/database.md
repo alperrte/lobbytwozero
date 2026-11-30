@@ -613,7 +613,7 @@ testler gerçek PostgreSQL constraint/FK'larını ve Hibernate validate'ı ayrı
 | `user_hardware_snapshots` | user_id + profile_id PK, cpu_score, gpu_score, ram_mb, vram_mb, refreshed_at | hardware event'lerinden |
 | `game_requirement_snapshots` | game_id PK, min_cpu_score, min_gpu_score, min_ram_mb, rec_cpu_score, rec_gpu_score, rec_ram_mb, refreshed_at | game-service'ten |
 | `recommendation_runs` | id, user_id REF, algorithm_version, genre, platform, result_limit, created_at, expires_at, version | V12 MEVCUT; owner cursor geçmişi; type/algorithm/jsonb filters henüz yok |
-| `recommendation_items` | id, run_id FK, game_id REF, score integer, rank, matched_genres varchar(64)[], version | V12 MEVCUT; UQ(run_id,rank), UQ(run_id,game_id); FPS/compatibility henüz yok |
+| `recommendation_items` | id, run_id FK, game_id REF, score integer, rank, matched_genres varchar(64)[], version | V12 MEVCUT; V13, katalog önerilerinde boş matched_genres dizisine izin verir (0–10); UQ(run_id,rank), UQ(run_id,game_id); FPS/compatibility henüz yok |
 | `recommendation_feedback` | id, item_id FK UNIQUE, feedback (LIKE, NOT_INTERESTED), updated_at, version | V12 MEVCUT; ownership run üzerinden; son durum, gösterim/tıklama olayı değildir |
 | `assistant_rules` | id, topic (GAME, HARDWARE, LTZ_USAGE), rule_key, conditions jsonb, response_template_key, active, version | REC-22: Python algoritmaları + tanımlı şablonlar, **LLM yok** |
 | `recommendation_metrics_daily` | date, type, impressions, clicks, positive_feedback, negative_feedback | REC-23; PK (date, type) |

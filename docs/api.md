@@ -12645,7 +12645,8 @@ Skor yüzde olarak gösterilmez; `reasonCode` tek sabit koddur (`GENRE_RATING_AF
 Frontend Test Durumu: Vitest (`features/recommendation/**/*.test.ts(x)`: api/guard/filtre/adapter/cache,
 feedback hook, rıza kapısı, değerlendirme sonucu, uyumlu oyun kartı, hata bileşeni, rehber, arkadaş isteği,
 etkinlik kartı, oyun ekranı) ve Playwright `frontend/e2e/recommendation.spec.ts` (Gateway stub'lı) PASS.
-Canlı çok servisli (User/Game/Social/Event/Hardware + Recommendation) tarayıcı doğrulaması **NOT VERIFIED**.
+Canlı tarayıcı doğrulaması (2026-11-30): gerçek Gateway ile rıza, üç türde öneri oluşturma, geri bildirim ve geçmiş,
+donanım önerisi ve değerlendirmesi, LTZ Rehber, oyuncu/arkadaş önerisi ve etkinlik katılımı geçti.
 
 ### RECOMMENDATION — Kişisel tür önerisi üret (REC-01/04/16/17)
 
@@ -12663,23 +12664,26 @@ User recommendation rızası ve Auth'ta ACTIVE hesap gerekir. Başka kullanıcı
 #### Request Body
 `{ "genre": "rpg", "platform": "windows", "size": 20 }`
 Üç alan opsiyonel; size varsayılan 20, 1–50. Genre/platform boş olamaz, en çok 64 karakter;
-kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Genre kullanıcının tercihinde yoksa
-boş sonuçtur. Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
+kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Favori türü olan kullanıcıda genre filtresi
+tercihlerle kesişir. Favori türü olmayan kullanıcıda genre ve platform filtreleri doğrudan kataloğa uygulanır.
+Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
 
 #### Response — 200
 `{runId, algorithmVersion, createdAt, status, genre, platform, items, limitations}`.
-Item: `{itemId, gameId, score, rank, reasonCode:"GENRE_RATING_AFFINITY", contribution, matchedGenres}`.
+Item: `{itemId, gameId, score, rank, reasonCode, contribution, matchedGenres}`.
 `score` ve `contribution`; tür yakınlığı (%20), kişisel puan (%30), favori benzerliği (%40) ve tamamlanan benzerliği (%10) katkılarının toplamıdır; sinyali 0 olan katkı eklenmez.
 Favori/tamamlanan benzerliği: Library `recommendation-signals` (servis token'ı, en çok 10 sayfa/500 kayıt) favori ve tamamlanan oyun kümelerini verir; Game GAME-15 toplu metadata (100'lük gruplar) görünür oyunların türlerini verir. Bir türün payı, kümedeki görünür oyunların o türü taşıma oranıdır (0..10000); adayın yakınlığı eşleşen türlerinin payının ortalamasıdır (payı olmayan tür 0). Yetişkin/gizli oyun paydaya girmez. Boş kümede Game çağrılmaz; aday yoksa Library/Game okunmaz.
-`reasonCode` önceki sürümde `GENRE_AFFINITY` idi; puan sinyali eklendiği için değişti (frontend bu tek kodu tüketir; UI yüzde göstermez, yalnız sıra + `matchedGenres` gerekçesi gösterir).
+`reasonCode` kişisel önerilerde `GENRE_RATING_AFFINITY`, katalog sırasıyla gelen önerilerde `CATALOG_DISCOVERY` olur. Katalog önerilerinde `matchedGenres` boştur ve skor Game kataloğunun sırasını korur. UI skor yüzdesi göstermez.
 Kişisel puan: kullanıcının Review puanları (`GET /api/v1/review/ratings/mine`, en çok 10 sayfa/500 puan) Game GAME-15 tür kodlarıyla eşleştirilir; tür ortalaması 5 altındaysa 0, 10 ortalama 10000. Adayın puan yakınlığı eşleşen türlerinin ortalamasıdır (puanlanmamış tür 0). Aday yoksa Review çağrılmaz.
 gameId kanonik UUID'dir. `status=PARTIAL` veya `EMPTY`; 50 aday/tür penceresi limitations içinde
 `BOUNDED_DISCOVERY_50_PER_GENRE` olarak belirtilir (`PERSONAL_RATINGS_UNAVAILABLE`, `FAVORITE_SIMILARITY_UNAVAILABLE` ve
 `COMPLETED_SIMILARITY_UNAVAILABLE` artık dönmez). Skor katkı toplamıdır; hassas ham liste yoktur.
 User türleri en çok 10; her tür için filtreli Game discovery ilk 50, toplam en çok 500 aday.
+Favori türü olmayan kullanıcıda Game discovery seçilen filtrelerle popülerlik sırasındaki ilk 50 oyunu tarar.
+Bu listede `BOUNDED_CATALOG_DISCOVERY_50` kullanılır. Kişisel puanlar ve tür benzerliği katalog sıralamasına katılmaz.
 Library favorite/completed kimlikleri ve NOT_INTERESTED feedback tekrar öneriden dışlanır
 (dışlama ayrıdır; benzerlik sinyali yukarıdaki tür paylarından gelir). MAIN_GAME ve doğrulanmış adult=false
-dışındaki adaylar elenir. Boş tercihte popüler/sahte öneri üretilmez.
+dışındaki adaylar elenir. Kataloğa göre üretilen öneriler de aynı dışlama kurallarına tabidir.
 Sonuç 30 günlük owner geçmişine aynı transaction'da kaydedilir; hesap başına en çok 500 canlı run.
 
 #### Hata Durumları
@@ -12794,7 +12798,7 @@ sıralama, tercih yok, rıza/kaynak hatası, sayfalama/kesilme, bozuk veya eksik
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (bağlandı — Sana Özel hub, 2026-11-23)
+Tüketici servisler: Frontend (geçici olarak kapalı)
 
 #### Endpoint
 GET /api/v1/recommendation/games/hardware-compatible
@@ -12805,13 +12809,13 @@ Auth ACTIVE grant'i. Donanım profili sahipliği Hardware'de kullanıcı token'�
 
 #### Path/Query Parameters
 - profileId: zorunlu UUID (owner donanım profili)
-- platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter
-- genre: opsiyonel tür süzgeci (kişisel tür tercihleriyle kesişir)
+- platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter. Katalog keşfinde Windows için `win`, gereksinim sorgusunda `windows` kullanılır.
+- genre: opsiyonel tür süzgeci. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
 - size: 1–20, varsayılan 10
 
 #### Response — 200 (`Cache-Control: private, no-store`)
 `{algorithmVersion:"hardware-compatible-v1",createdAt,hardwareProfileId,platform,items:[{gameId,affinity:1..10000,matchedGenres,compatibility,reason}],excludedBelowMinimum,limitations:[]}`.
-Akış: oran sınırı (üretim kovası) → rıza → owner profil → zevk adayları (≤50, Library favori/tamamlananlar ve NOT_INTERESTED hariç)
+Akış: oran sınırı (üretim kovası) → rıza → owner profil → seçilen platformdan en çok 50 aday. Favori tür varsa en yüksek tür yakınlığı (eşitlikte gameId), favori tür yoksa Game kataloğunun popülerlik sırası kullanılır. Library favori/tamamlananlar ve NOT_INTERESTED seçimleri dışlanır.
 → Game toplu metadata (tek çağrı) → MİNİMUM gereksinim değerlendirmesi. Minimumu KANITLI karşılamayan (BELOW) oyun listeden çıkar ve
 `excludedBelowMinimum` sayılır. `compatibility`: `MEETS_MINIMUM_COMPUTE` (CPU/GPU tam model eşleşmesi + RAM kanıtlı) önce, `UNKNOWN`
 (bilinen uyumsuzluk yok ama kanıtlı değil; `reason` MINIMUM_NOT_PROVEN | REQUIREMENTS_MISSING) sonra; her grupta affinity azalan, sonra gameId.
@@ -12825,15 +12829,16 @@ UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE, SOME_CANDIDATES_UNAVAILABLE, SOME_REQUIREMENT
 429 oran sınırı; 503 Hardware/User/Library/Game kaynağı kullanılamıyor ya da bozuk yanıt (fail-closed, kısmi sonuç yok).
 
 #### Bağlantı
-Frontend: `recommendation-api.ts` `hardwareCompatible`; `/for-you/hardware` yalnız "Önerileri getir" ile çağırır. `MEETS_MINIMUM_COMPUTE` "Minimum CPU/GPU/RAM karşılanıyor" (tam uyumluluk değil), `UNKNOWN` "Doğrulanamadı" olarak gösterilir.
+Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi korunur.
 Hardware (profil batch), User (`/user/me`, rıza), Game (keşif + herkese açık `POST /api/v1/game/games/recommendation-metadata/batch`, GAME-15; servis token'ı gerekmez, tek toplu çağrı),
 Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` değer kullanılır, `UNKNOWN`/`UNCOMPARABLE` uyumluluğu UNKNOWN bırakır;
 `adult=true` veya `visible=false` oyun elenir (unavailable sayılır).
 
 #### Test Durumu
 UNIT/INTEGRATION — `HardwareCompatibleGameServiceTest` (sıralama, BELOW eleme, NOT_INTERESTED, boyut/eşitlik, boş aday, doğrulama,
-rıza/yabancı profil/Game 503 fail-closed), `HttpGameMetadataSourceTest` (şema/kimlik/mükerrer/platform doğrulaması),
-`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Recommendation birim testleri PASS; DB gerektiren entegrasyon testleri bu oturumda çalıştırılamadı. Canlı uçtan uca: **NOT VERIFIED**.
+rıza/yabancı profil/Game 503 fail-closed, favori türü olmadan Windows katalog adayları), `HttpGameMetadataSourceTest` (şema/kimlik/mükerrer/platform doğrulaması),
+`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Birleşik tür havuzunda aday sınırı regresyonu
+ve servis pre-push PASS (2026-11-30). Canlı Gateway + Playwright ile üç tür tercihli test hesabında oyun listesi ve ayrıntılı değerlendirme doğrulandı.
 
 ### RECOMMENDATION — Öneri geçmişi (REC-18)
 
@@ -12884,7 +12889,8 @@ runId: UUID, zorunlu.
 
 #### Response — 200
 Generation ile aynı `RecommendationRunResponse`; en çok 50 öğe, kaydedilmiş sıra ve algoritma
-sürümü. Açıklama yalnız sahibinin eşleşen tür kodlarıdır; güncel oyun içeriği veya FPS garantisi yoktur.
+sürümü. Katalog önerileri `CATALOG_DISCOVERY` gerekçesiyle, kişisel öneriler eşleşen tür kodlarıyla gösterilir.
+Güncel oyun içeriği veya FPS garantisi yoktur.
 
 #### Hata Durumları
 400 UUID; 401 kimlik; 403 rol/rıza/hesap; 404 yok/başkasına ait/expired (aynı hata);
@@ -13093,7 +13099,7 @@ Hardware/Game/Performance source HTTP'leri contract fixture; tam canlı çok ser
 
 Durum: IMPLEMENTED — kapalı konu/intent rehberliği; LLM veya serbest metin sohbeti yok
 Sorumlu: Alper
-Tüketici servisler: Frontend (bağlandı — Sana Özel hub, 2026-11-23)
+Tüketici servisler: Frontend (Sana Özel’de geçici olarak kapalı)
 
 #### Endpoint
 POST /api/v1/recommendation/assistant

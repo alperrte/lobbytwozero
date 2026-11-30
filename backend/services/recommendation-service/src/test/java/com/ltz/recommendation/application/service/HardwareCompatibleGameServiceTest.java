@@ -18,6 +18,7 @@ import com.ltz.recommendation.application.port.HardwareAssessmentSource;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.Requirement;
 import com.ltz.recommendation.application.port.PersonalizationSource;
 import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
+import com.ltz.recommendation.application.port.PersonalizationSource.Filters;
 import com.ltz.recommendation.application.port.PersonalizationSource.Match;
 import com.ltz.recommendation.application.port.RecommendationHistory;
 import com.ltz.recommendation.domain.exception.RecommendationRequestException;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -106,11 +108,40 @@ class HardwareCompatibleGameServiceTest {
     }
 
     @Test
+    void combinedGenresOnlySendTheHighestAffinityEligibleCandidatesToGame() {
+        candidates(IntStream.rangeClosed(1, 150).mapToObj(index -> match(id(index), index)).toArray(Match[]::new));
+        when(history.notInterested(ACCOUNT)).thenReturn(Set.of(id(150)));
+        var selected = IntStream.iterate(149, index -> index - 1).limit(50).mapToObj(HardwareCompatibleGameServiceTest::id).toList();
+        when(games.requirements(ACTOR, selected, "windows")).thenReturn(new Batch(Map.of(), Set.copyOf(selected)));
+
+        var result = service.recommend(ACTOR, PROFILE, "windows", null, 10);
+
+        verify(games).requirements(ACTOR, selected, "windows");
+        assertThat(result.items()).isEmpty();
+        assertThat(result.limitations()).contains("SOME_CANDIDATES_UNAVAILABLE");
+    }
+
+    @Test
     void noCandidatesDoesNotCallGameService() {
         candidates();
         var result = service.recommend(ACTOR, PROFILE, "windows", null, null);
         assertThat(result.items()).isEmpty();
         verify(games, never()).requirements(any(), any(), any());
+    }
+
+    @Test
+    void catalogCandidatesWithoutFavoriteGenresUseWindowsMetadataAndKeepUnknownGames() {
+        var catalogFilters = new Filters(null, "win", 50);
+        when(personalization.candidates(ACTOR, catalogFilters))
+                .thenReturn(List.of(new Match(NO_REQ, 10000, List.of()), new Match(MEETS, 9999, List.of())));
+        when(games.requirements(ACTOR, List.of(NO_REQ, MEETS), "windows")).thenReturn(new Batch(Map.of(
+                NO_REQ, List.of(), MEETS, List.of(minimum("cpu model", "GPU MODEL", 8192))), Set.of()));
+
+        var result = service.recommend(ACTOR, PROFILE, "windows", null, null);
+
+        assertThat(result.items()).extracting(HardwareCompatibleGameService.Item::gameId).containsExactly(MEETS, NO_REQ);
+        assertThat(result.items().getLast().reason()).isEqualTo("REQUIREMENTS_MISSING");
+        assertThat(result.items().getLast().matchedGenres()).isEmpty();
     }
 
     @Test

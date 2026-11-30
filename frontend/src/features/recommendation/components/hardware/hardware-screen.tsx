@@ -57,7 +57,12 @@ export function HardwareScreen() {
 
   function fetchList() {
     if (!selected) return;
-    setQuery({ profileId: selected, platform, genre: optionalCode(genre), size: clampSize("compatible", size) });
+    const next = { profileId: selected, platform, genre: optionalCode(genre), size: clampSize("compatible", size) };
+    if (query?.profileId === next.profileId && query.platform === next.platform && query.genre === next.genre && query.size === next.size) {
+      compatible.reload();
+      return;
+    }
+    setQuery(next);
   }
 
   return <div className="space-y-10">

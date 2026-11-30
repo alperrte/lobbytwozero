@@ -4184,13 +4184,15 @@
       "generateDescription": "Optionally pick a genre and platform. The list is ranked by the genres of the games you rated.",
       "generate": "Create recommendations",
       "generateNote": "Every list is saved to your history. You can make up to 10 recommendation requests per minute.",
+      "missingFavoriteGenres": "You haven’t chosen a favorite genre yet. Recommendations come from the catalog. Add genres to your profile for personalized results.",
       "freshTitle": "Your new recommendations",
       "latestTitle": "Your latest recommendations",
       "openHistory": "History",
       "noRunTitle": "You have not created recommendations yet",
       "noRunDescription": "Pick your filters and press “Create recommendations” to see your list here.",
       "emptyRunTitle": "This list has no games",
-      "emptyRunDescription": "Not enough games matched your filters. Broaden the filters and try again, or rate a few games.",
+      "emptyRunDescription": "Recommendations use the favorite genres saved in your profile. Add a favorite genre from the catalog or clear the genre and platform filters and try again.",
+      "editProfile": "Edit profile",
       "createdAt": "Created {date}",
       "filtersUsed": "Filters: {filters}",
       "noFilters": "No filters",
@@ -4199,6 +4201,7 @@
       "why": "Why?",
       "reason": "Matches genres you rated highly: {genres}.",
       "reasonGeneric": "Ranked by the overall genre trend of games you rated.",
+      "reasonCatalog": "Selected by popularity in the catalog.",
       "alsoGenres": "Genres: {genres}",
       "unavailable": "This game is no longer in the catalog.",
       "unknownTitle": "Unknown game",
@@ -4377,6 +4380,7 @@
       "title": "Limits of this result",
       "UNKNOWN": "This result has additional limitations.",
       "BOUNDED_DISCOVERY_50_PER_GENRE": "At most 50 candidate games were considered per genre.",
+      "BOUNDED_CATALOG_DISCOVERY_50": "At most 50 catalog games were considered.",
       "CANDIDATE_SCAN_TRUNCATED": "The candidate scan was capped; not every player may have been considered.",
       "EVENT_SCAN_TRUNCATED": "The event scan was capped; not every event may have been considered.",
       "VIEWER_PREFERENCES_MISSING": "Your profile has no gaming preferences. Adding genre and platform preferences improves suggestions.",
@@ -4554,7 +4558,7 @@
       "linux": "Linux"
     },
     "shortcut": {
-      "description": "Compare your saved computer with games' minimum requirements, or create personal game recommendations. Results rely on declared hardware details and are not an FPS guarantee.",
+      "description": "Create personal game recommendations in the For You section.",
       "hardware": "Games for your hardware",
       "games": "Games for you"
     }

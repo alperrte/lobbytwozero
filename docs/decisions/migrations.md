@@ -45,6 +45,10 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 
 ## Migration Kuralları
 
+### Recommendation V13 — katalogdan oyun önerileri, 2026-11-30
+
+- `V13__allow_catalog_game_recommendations.sql`, favori türü olmayan kullanıcıların katalog önerilerinde `matched_genres` dizisinin boş olmasına izin verir. Önceki kayıtlar ve V12 dosyası korunur. Kalan boş numaralar V14–V20.
+
 ### Recommendation V12 — owner geçmişi ve geri bildirim, 2026-11-14
 
 - TASK 2 öncesi aktif klasörde yalnız V11 vardı. İlk boş V12 seçildi:

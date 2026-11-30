@@ -123,14 +123,32 @@ class RecommendationApiIntegrationTest {
     }
 
     @Test
-    void filtersColdStartMissingMetadataAndNoSignalDoNotInventRecommendations() throws Exception {
+    void filtersAndMissingAdultMetadataStillConstrainPersonalRecommendations() throws Exception {
         assertThat(generate(tokenA, "{\"genre\":\"strategy\"}").path("items").size()).isZero();
         assertThat(generate(tokenA, "{\"platform\":\"linux\",\"size\":1}").path("items").size()).isEqualTo(1);
         assertThat(requests.stream().anyMatch(path -> path.contains("platform=linux"))).isTrue();
-        fault = "empty-preferences";
-        assertThat(generate(tokenA, "{}").path("items").size()).isZero();
         fault = "unknown-adult";
         assertThat(generate(tokenA, "{}").path("items").size()).isZero();
+    }
+
+    @Test
+    void missingFavoriteGenresUsesCatalogOrderAndSavesRealItems() throws Exception {
+        fault = "empty-preferences";
+        JsonNode run = generate(tokenA, "{\"size\":12}");
+        assertThat(run.path("items").valueStream().map(item -> item.path("gameId").asString()))
+                .containsExactly(OTHER.toString(), GAME.toString());
+        assertThat(run.path("items").get(0).path("reasonCode").asString()).isEqualTo("CATALOG_DISCOVERY");
+        assertThat(run.path("items").get(0).path("matchedGenres").size()).isZero();
+        assertThat(run.path("limitations").get(0).asString()).isEqualTo("BOUNDED_CATALOG_DISCOVERY_50");
+        assertThat(requests).contains("/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC");
+        assertThat(requests).noneMatch(path -> path.contains("/ratings/mine"));
+        assertThat(request(get("/api/v1/recommendation/runs/" + run.path("runId").asString()), tokenA, 200))
+                .isEqualTo(run);
+
+        var filtered = generate(tokenA, "{\"genre\":\"strategy\",\"platform\":\"linux\",\"size\":1}");
+        assertThat(filtered.path("items").valueStream().map(item -> item.path("gameId").asString()))
+                .containsExactly(OTHER.toString());
+        assertThat(requests).anyMatch(path -> path.contains("genre=strategy&platform=linux"));
     }
 
     @Test
@@ -252,7 +270,7 @@ class RecommendationApiIntegrationTest {
     void databaseConstraintsRejectDuplicateAndInvalidFeedbackAndRanks() throws Exception {
         generate(tokenA, "{}");
         for (String update : List.of("UPDATE recommendation_items SET score=0", "UPDATE recommendation_items SET rank=51",
-                "UPDATE recommendation_items SET matched_genres=ARRAY[]::varchar[]",
+                "UPDATE recommendation_items SET matched_genres=array_fill('rpg'::varchar, ARRAY[11])",
                 "INSERT INTO recommendation_items SELECT * FROM recommendation_items")) {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(update))
                     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
@@ -496,15 +514,16 @@ class RecommendationApiIntegrationTest {
 
     private static void gameReply(HttpExchange exchange) throws Exception {
         if (fault.equals("unavailable")) { reply(exchange, 503, "{}"); return; }
-        if (fault.equals("malformed")) { reply(exchange, 200, "{broken"); return; }
-        if (fault.equals("empty-body")) { reply(exchange, 200, ""); return; }
-        if (fault.equals("array-body")) { reply(exchange, 200, "[]"); return; }
+        String invalidBody = java.util.Map.of("malformed", "{broken", "empty-body", "", "array-body", "[]").get(fault);
+        if (invalidBody != null) { reply(exchange, 200, invalidBody); return; }
         if (fault.equals("redirect")) { exchange.getResponseHeaders().add("Location", "/forbidden"); reply(exchange, 302, "{}"); return; }
         if (fault.equals("timeout")) { new java.util.concurrent.CountDownLatch(1).await(400, java.util.concurrent.TimeUnit.MILLISECONDS); reply(exchange, 200, "{}"); return; }
         boolean strategy = exchange.getRequestURI().getQuery().contains("genre=strategy");
+        boolean allCatalog = exchange.getRequestURI().getQuery().endsWith("sort=POPULARITY&direction=DESC");
         String adult = fault.equals("unknown-adult") ? "null" : "false";
         String game = "{\"game\":{\"gameId\":\"%s\",\"gameType\":\"MAIN_GAME\"},\"adult\":%s}";
-        reply(exchange, 200, "{\"page\":0,\"items\":[" + game.formatted(strategy ? OTHER : GAME, adult)
+        reply(exchange, 200, "{\"page\":0,\"items\":[" + (allCatalog ? game.formatted(OTHER, "false") + "," : "")
+                + game.formatted(strategy ? OTHER : GAME, adult)
                 + "," + game.formatted(OWNED, "false") + "],\"includeAdultApplied\":false}");
     }
     private static void reply(HttpExchange exchange, int status, String body) throws java.io.IOException {

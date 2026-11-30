@@ -72,8 +72,13 @@ public class HardwareCompatibleGameService {
         consent.verifyConsent(actor);
         var profile = hardware.profile(actor, profileId);
         var excluded = history.notInterested(actor.accountId());
-        List<Match> matches = personalization.candidates(actor, new Filters(genre, null, CANDIDATE_POOL)).stream()
-                .filter(match -> !excluded.contains(match.gameId())).toList();
+        // Game keşfi Windows için win, gereksinim metadatası ise windows kodunu kullanır.
+        String catalogPlatform = "windows".equalsIgnoreCase(platform) ? "win" : platform;
+        List<Match> matches = personalization.candidates(actor, new Filters(genre, catalogPlatform, CANDIDATE_POOL)).stream()
+                .filter(match -> !excluded.contains(match.gameId()))
+                .sorted(Comparator.comparingInt(Match::affinity).reversed().thenComparing(match -> match.gameId().toString()))
+                .limit(CANDIDATE_POOL)
+                .toList();
         List<String> limitations = new ArrayList<>(List.of("DECLARED_TECHNICAL_DATA_ONLY", "OS_DRIVERS_AND_FREE_SPACE_NOT_VERIFIED",
                 "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER", "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE"));
         if (matches.isEmpty()) return result(profileId, platform, List.of(), 0, limitations);

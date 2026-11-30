@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { RecommendationScopeContext } from "../../hooks/recommendation-scope";
+import { enrichmentApi } from "../../services/enrichment-api";
 import { recommendationApi } from "../../services/recommendation-api";
 import { recommendationCache } from "../../services/recommendation-cache";
 import type { RecommendationRun } from "../../types/recommendation";
@@ -15,6 +16,7 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode } & Record<string, unknown>) => <a {...rest} href={href}>{children}</a>
 }));
 vi.mock("../../services/recommendation-api", () => ({ recommendationApi: { listRuns: vi.fn(), getRun: vi.fn(), generateGames: vi.fn() } }));
+vi.mock("../../services/enrichment-api", () => ({ enrichmentApi: { hasFavoriteGenres: vi.fn(async () => true) } }));
 vi.mock("./game-filters", () => ({
   GameFilters: ({ value, onChange }: { value: GameFilterValue; onChange: (value: GameFilterValue) => void }) =>
     <button type="button" onClick={() => onChange({ ...value, genre: "rpg", platform: "pc", size: 6 })}>filtre-sec</button>
@@ -55,6 +57,14 @@ describe("GamesScreen", () => {
     renderScreen();
     expect(await screen.findByText(games.noRunTitle)).toBeInTheDocument();
     expect(api.getRun).not.toHaveBeenCalled();
+  });
+
+  it("profil okunamazsa favori türlerin eksik olduğunu varsaymaz", async () => {
+    api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
+    vi.mocked(enrichmentApi.hasFavoriteGenres).mockRejectedValueOnce(new ApiHttpError(503));
+    renderScreen();
+    expect(await screen.findByRole("button", { name: games.generate })).toBeEnabled();
+    expect(screen.queryByText(games.missingFavoriteGenres)).not.toBeInTheDocument();
   });
 
   it("'Öneri oluştur' seçili filtrelerle tek POST atar ve yeni listeyi gösterir", async () => {

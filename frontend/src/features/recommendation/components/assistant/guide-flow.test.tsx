@@ -94,12 +94,13 @@ describe("GuideFlow", () => {
     expect(screen.getByRole("dialog", { name: "değerlendirme" })).toHaveTextContent("Kuzey Yolu:windows:p-1");
   });
 
-  it("alanlar eksikken değerlendirme adımı donanım bölümüne gider", async () => {
+  it("alanlar eksikken değerlendirme adımı metin olarak gösterilir", async () => {
     api.askAssistant.mockResolvedValue(response({ status: "NEEDS_INPUT", topic: "HARDWARE", intent: "ASSESS_GAME", steps: ["VERIFY_GAME_REQUIREMENTS"], missingFields: ["HARDWARE_PROFILE_ID", "GAME_ID", "PLATFORM"] }));
     renderFlow();
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(guide.tasks.ASSESS_GAME.label) }));
     fireEvent.click(screen.getByRole("button", { name: guide.ask }));
-    expect(await screen.findByRole("link", { name: new RegExp(guide.steps.VERIFY_GAME_REQUIREMENTS) })).toHaveAttribute("href", "/for-you/hardware");
+    expect(await screen.findByText(guide.steps.VERIFY_GAME_REQUIREMENTS)).toBeVisible();
+    expect(screen.queryByRole("link", { name: guide.steps.VERIFY_GAME_REQUIREMENTS })).not.toBeInTheDocument();
     expect(screen.getAllByText(guide.fieldMissing)).toHaveLength(3);
   });
 

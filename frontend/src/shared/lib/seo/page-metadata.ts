@@ -34,7 +34,7 @@ export async function buildPageMetadata(id: PageId): Promise<Metadata> {
           }
         }
       : {}),
-    ...(page.indexable ? {} : { robots: { index: false, follow: true } }),
+    ...(page.indexable ? {} : { robots: { index: false, follow: page.follow ?? true } }),
     // Sekme başlığı kök layout şablonundan ("LTZ | %s") gelir; paylaşım kartları aynı biçimi kullanır.
     openGraph: { title: formatPageTitle(title), description },
     twitter: { title: formatPageTitle(title), description }
