@@ -7,14 +7,12 @@ import type { AssessmentRequest, HardwareAssessment, RequirementPlatform } from 
 import { useRecommendationMutation } from "./use-recommendation-mutation";
 import { useRecommendationQuery } from "./use-recommendation-query";
 
-const MAX_PROFILE_PAGES = 5;
-
-/** Kullanıcının kendi bilgisayar profilleri (Hardware Service; en çok 5 sayfa). Profil yoksa boş dizi. */
+/** Kullanıcının kendi bilgisayar profilleri. Profil yoksa boş dizi. */
 export function useHardwareProfiles() {
   return useRecommendationQuery<HardwareProfile[]>("hardware:profiles", async (signal) => {
     const first = await hardwareApi.profiles(0, signal);
     const items = [...first.items];
-    for (let page = 1; page < Math.min(first.totalPages, MAX_PROFILE_PAGES); page++) items.push(...(await hardwareApi.profiles(page, signal)).items);
+    for (let page = 1; page < first.totalPages; page++) items.push(...(await hardwareApi.profiles(page, signal)).items);
     return items;
   }, { cache: true });
 }

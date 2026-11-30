@@ -25,11 +25,14 @@ const assessment = {
   upgrades: [], componentCompatibility: { status: "UNKNOWN", checks: [], limitations: [] }, limitations: ["UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE"]
 };
 
-type Options = { consent?: boolean; friendsStatus?: number; emptyRuns?: boolean };
+type Options = { consent?: boolean; friendsStatus?: number; emptyRuns?: boolean; hardwarePages?: number };
 type Logged = { method: string; path: string; body: unknown; csrf: string | undefined };
 
 async function installFixture(page: Page, options: Options = {}) {
-  await page.context().addCookies([{ name: "ltz_session", value: "1", url: "http://localhost:5101" }, { name: "XSRF-TOKEN", value: "test-csrf", url: "http://localhost:5101" }]);
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error("Recommendation fixtures require a Playwright baseURL");
+  const origin = new URL(baseURL).origin;
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: origin }, { name: "XSRF-TOKEN", value: "test-csrf", url: origin }]);
   const requests: Logged[] = [];
   let consent = { recommendation: options.consent ?? true, version: 3 };
   await page.route("http://localhost:5080/api/v1/**", async (route) => {
@@ -37,7 +40,7 @@ async function installFixture(page: Page, options: Options = {}) {
     const url = new URL(request.url());
     const path = url.pathname;
     const method = request.method();
-    const headers = { "access-control-allow-origin": "http://localhost:5101", "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, POST, PUT, OPTIONS", "access-control-allow-headers": "content-type, accept, x-xsrf-token", "cache-control": "private, no-store" };
+    const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, POST, PUT, OPTIONS", "access-control-allow-headers": "content-type, accept, x-xsrf-token", "cache-control": "private, no-store" };
     const reply = (json: unknown, status = 200) => route.fulfill({ json, status, headers });
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     const body = request.postData() ? JSON.parse(request.postData() as string) : null;
@@ -70,7 +73,12 @@ async function installFixture(page: Page, options: Options = {}) {
     if (path === "/api/v1/user/profiles/batch") return reply({ items: [{ userId: friendId, username: "deniz", displayName: "Deniz", avatar: null }] });
     if (path === "/api/v1/social/friend-requests") return reply({ id: "r-1" }, 201);
     if (path === `/api/v1/event/events/${eventId}/participations`) return reply({ id: "p-1", eventId, status: "JOINED" }, 201);
-    if (path === "/api/v1/hardware/profiles") return reply({ items: [{ id: profileId, name: "Fixture computer", deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: now, updatedAt: now }], page: 0, size: 12, totalElements: 1, totalPages: 1 });
+    if (path === "/api/v1/hardware/profiles") {
+      const page = Number(url.searchParams.get("page") ?? 0);
+      const totalPages = options.hardwarePages ?? 1;
+      const id = page === 0 ? profileId : `0198a3c2-cccc-7d44-9a55-3f1c2b4d5e0${page}`;
+      return reply({ items: [{ id, name: page === 0 ? "Fixture computer" : `Fixture computer ${page + 1}`, deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: now, updatedAt: now }], page, size: 12, totalElements: totalPages, totalPages });
+    }
     return reply({}, 404);
   });
   return requests;
@@ -86,7 +94,7 @@ test("kenar çubuğu Sana Özel'i açar; açılışta öneri üretilmez", async 
   await expect(page).toHaveURL(/\/tr\/sana-ozel$/);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Sana Özel" })).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator('meta[name="robots"][content*="noindex"][content*="nofollow"]')).toHaveCount(1);
   await expect(main.getByRole("link", { name: "Kuzey Yolu" }).first()).toBeVisible();
   await expect(main.getByText("Deniz").first()).toBeVisible();
   await expect(main.getByText("Kış Kupası")).toBeVisible();
@@ -144,6 +152,17 @@ test("donanım: doğrulanamayan oyun 'uyumlu' gösterilmez; ayrıntılı değerl
   await expect(dialog.getByText("Uyumluluk doğrulanamadı")).toBeVisible();
   const post = requests.find((entry) => entry.path === "/api/v1/recommendation/hardware/assessments");
   expect(post?.body).toMatchObject({ hardwareProfileId: profileId, platform: "windows" });
+});
+
+test("donanım: beşinci sayfadan sonraki bilgisayar seçilebilir", async ({ page }) => {
+  const requests = await installFixture(page, { hardwarePages: 6 });
+  await page.goto("/tr/sana-ozel/donanim");
+  const main = page.getByRole("main");
+  await chooseOption(main.getByRole("combobox", { name: "Bilgisayar" }), "0198a3c2-cccc-7d44-9a55-3f1c2b4d5e05");
+  await main.getByRole("button", { name: "Uygun oyunları getir" }).click();
+  await expect(main.getByText("Doğrulanamadı", { exact: true })).toBeVisible();
+  expect(requests.find((entry) => entry.path.startsWith("/api/v1/recommendation/games/hardware-compatible"))?.path)
+    .toContain("profileId=0198a3c2-cccc-7d44-9a55-3f1c2b4d5e05");
 });
 
 test("arkadaş önerisi ve etkinlik katılımı gerçek uçlara gider", async ({ page }) => {

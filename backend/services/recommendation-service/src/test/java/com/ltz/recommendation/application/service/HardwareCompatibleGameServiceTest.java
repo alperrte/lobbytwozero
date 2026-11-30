@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -103,6 +104,20 @@ class HardwareCompatibleGameServiceTest {
         when(games.requirements(any(), any(), any())).thenReturn(new Batch(Map.of(id(10), same, id(11), same, id(12), same), Set.of()));
         var result = service.recommend(ACTOR, PROFILE, "windows", null, 2);
         assertThat(result.items()).extracting(HardwareCompatibleGameService.Item::gameId).containsExactly(id(10), id(11));
+    }
+
+    @Test
+    void combinedGenresOnlySendTheHighestAffinityEligibleCandidatesToGame() {
+        candidates(IntStream.rangeClosed(1, 150).mapToObj(index -> match(id(index), index)).toArray(Match[]::new));
+        when(history.notInterested(ACCOUNT)).thenReturn(Set.of(id(150)));
+        var selected = IntStream.iterate(149, index -> index - 1).limit(50).mapToObj(HardwareCompatibleGameServiceTest::id).toList();
+        when(games.requirements(ACTOR, selected, "windows")).thenReturn(new Batch(Map.of(), Set.copyOf(selected)));
+
+        var result = service.recommend(ACTOR, PROFILE, "windows", null, 10);
+
+        verify(games).requirements(ACTOR, selected, "windows");
+        assertThat(result.items()).isEmpty();
+        assertThat(result.limitations()).contains("SOME_CANDIDATES_UNAVAILABLE");
     }
 
     @Test

@@ -12280,7 +12280,8 @@ Skor yüzde olarak gösterilmez; `reasonCode` tek sabit koddur (`GENRE_RATING_AF
 Frontend Test Durumu: Vitest (`features/recommendation/**/*.test.ts(x)`: api/guard/filtre/adapter/cache,
 feedback hook, rıza kapısı, değerlendirme sonucu, uyumlu oyun kartı, hata bileşeni, rehber, arkadaş isteği,
 etkinlik kartı, oyun ekranı) ve Playwright `frontend/e2e/recommendation.spec.ts` (Gateway stub'lı) PASS.
-Canlı çok servisli (User/Game/Social/Event/Hardware + Recommendation) tarayıcı doğrulaması **NOT VERIFIED**.
+Canlı tarayıcı doğrulaması (2026-11-30): gerçek Gateway ile rıza, üç türde öneri oluşturma, geri bildirim ve geçmiş,
+donanım önerisi ve değerlendirmesi, LTZ Rehber, oyuncu/arkadaş önerisi ve etkinlik katılımı geçti.
 
 ### RECOMMENDATION — Kişisel tür önerisi üret (REC-01/04/16/17)
 
@@ -12446,7 +12447,7 @@ Auth ACTIVE grant'i. Donanım profili sahipliği Hardware'de kullanıcı token'�
 
 #### Response — 200 (`Cache-Control: private, no-store`)
 `{algorithmVersion:"hardware-compatible-v1",createdAt,hardwareProfileId,platform,items:[{gameId,affinity:1..10000,matchedGenres,compatibility,reason}],excludedBelowMinimum,limitations:[]}`.
-Akış: oran sınırı (üretim kovası) → rıza → owner profil → zevk adayları (≤50, Library favori/tamamlananlar ve NOT_INTERESTED hariç)
+Akış: oran sınırı (üretim kovası) → rıza → owner profil → zevk adayları (Library favori/tamamlananlar ve NOT_INTERESTED hariç; birleşik tür havuzundan en yüksek yakınlığa sahip en çok 50 oyun, eşitlikte gameId)
 → Game toplu metadata (tek çağrı) → MİNİMUM gereksinim değerlendirmesi. Minimumu KANITLI karşılamayan (BELOW) oyun listeden çıkar ve
 `excludedBelowMinimum` sayılır. `compatibility`: `MEETS_MINIMUM_COMPUTE` (CPU/GPU tam model eşleşmesi + RAM kanıtlı) önce, `UNKNOWN`
 (bilinen uyumsuzluk yok ama kanıtlı değil; `reason` MINIMUM_NOT_PROVEN | REQUIREMENTS_MISSING) sonra; her grupta affinity azalan, sonra gameId.
@@ -12468,7 +12469,8 @@ Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` d
 #### Test Durumu
 UNIT/INTEGRATION — `HardwareCompatibleGameServiceTest` (sıralama, BELOW eleme, NOT_INTERESTED, boyut/eşitlik, boş aday, doğrulama,
 rıza/yabancı profil/Game 503 fail-closed), `HttpGameMetadataSourceTest` (şema/kimlik/mükerrer/platform doğrulaması),
-`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Recommendation birim testleri PASS; DB gerektiren entegrasyon testleri bu oturumda çalıştırılamadı. Canlı uçtan uca: **NOT VERIFIED**.
+`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Birleşik tür havuzunda aday sınırı regresyonu
+ve servis pre-push PASS (2026-11-30). Canlı Gateway + Playwright ile üç tür tercihli test hesabında oyun listesi ve ayrıntılı değerlendirme doğrulandı.
 
 ### RECOMMENDATION — Öneri geçmişi (REC-18)
 
