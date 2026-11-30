@@ -178,15 +178,7 @@ test("bekleyen katalog araması kategori seçimine eklenir, geri dönünce yenid
   await expect(search).toHaveValue("Ryzen");
 });
 
-/** Atölye altındaki klasik kayıt yönetimini açar; bileşen CRUD, gizlilik ve karşılaştırma burada kalır. */
-async function openAdvanced(page: Page) {
-  const advanced = page.getByTestId("workshop-advanced");
-  await advanced.locator(":scope > summary").click();
-  await expect(advanced).toHaveAttribute("open", "");
-  return advanced;
-}
-
-test("bilgisayar ve bileşen CRUD; opsiyonel marka, sürüm ve gizlilik", async ({ page }) => {
+test("bilgisayar oluşturma, görünürlük ayarı ve silme", async ({ page }) => {
   const calls = await installHardware(page, { empty: true });
   await page.goto("/tr/profil/bilgisayarlarim");
   await page.getByTestId("workshop-first-run").getByRole("button", { name: "Kuruluma başla" }).click();
@@ -195,41 +187,14 @@ test("bilgisayar ve bileşen CRUD; opsiyonel marka, sürüm ve gizlilik", async 
   await page.getByRole("button", { name: "Bilgisayarı kaydet", exact: true }).click();
   await expect(page.getByRole("button", { name: "My test computer", pressed: true })).toBeVisible();
   expect(calls.find((call) => call.method === "POST" && call.path === "/profiles")!.body).toEqual({ name: "My test computer", deviceType: "DESKTOP", caseColor: "BLACK" });
-  const advanced = await openAdvanced(page);
-  await expect(advanced.getByRole("heading", { name: "My test computer" })).toBeVisible();
-  await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Manual model");
-  await page.getByLabel("Adet", { exact: true }).fill("2");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(advanced.getByRole("heading", { name: "Manual model" })).toBeVisible();
-  expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/components"))!.body).not.toHaveProperty("brandId");
-  await advanced.getByRole("button", { name: "Gizlilik", exact: true }).click();
-  await chooseOption(page.getByLabel("Bilgisayarın görünürlüğü"), "FRIENDS");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByRole("dialog")).not.toBeVisible();
-  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ profileVersion: 1, visibility: "FRIENDS" });
-  await advanced.getByRole("article").filter({ has: page.getByRole("heading", { name: "Manual model" }) }).getByRole("button", { name: "Düzenle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Manual model updated");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(advanced.getByRole("heading", { name: "Manual model updated" })).toBeVisible();
-  await advanced.getByRole("article").filter({ has: page.getByRole("heading", { name: "Manual model updated" }) }).getByRole("button", { name: "Sil", exact: true }).click();
-  await page.getByRole("button", { name: "Silmeyi onayla" }).click();
-  await expect(advanced.getByRole("heading", { name: "Bileşenlerin için hazır" })).toBeVisible();
-  await advanced.getByRole("button", { name: "Sil", exact: true }).click();
+  const visibility = page.getByTestId("profile-visibility");
+  await chooseOption(visibility.getByLabel("Bilgisayarın görünürlüğü"), "FRIENDS");
+  await visibility.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(visibility.getByText("Değişiklik kaydedildi.")).toBeVisible();
+  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ visibility: "FRIENDS" });
+  await page.getByTestId("workshop-summary").getByRole("button", { name: "Bilgisayarı sil" }).click();
   await page.getByRole("button", { name: "Silmeyi onayla" }).click();
   await expect(page.getByRole("heading", { name: "İlk bilgisayarını kur" })).toBeVisible();
-});
-
-test("409 bileşen çakışmasında form ve girilen model korunur", async ({ page }) => {
-  await installHardware(page, { conflict: true });
-  await page.goto("/tr/profil/bilgisayarlarim");
-  const advanced = await openAdvanced(page);
-  await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Unsaved model");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Kayıt değişti");
-  await expect(page.getByLabel("Model adı", { exact: true })).toHaveValue("Unsaved model");
-  await expect(page.getByRole("button", { name: "Kaydet", exact: true })).toBeDisabled();
 });
 
 test("bilgisayarımda sonraki sayfadaki parça Atölyede görünür ve silinince kalan bileşenlere dönülür", async ({ page }) => {
@@ -258,39 +223,9 @@ test("bilgisayarımda sonraki sayfadaki parça Atölyede görünür ve silinince
   });
   await page.goto("/tr/profil/bilgisayarlarim");
   await expect(page.getByTestId("workshop-info-GPU")).toContainText(lastComponent.modelName);
-  const advanced = await openAdvanced(page);
-  const workspace = advanced.getByRole("region", { name: "Seçili bilgisayar" });
-  await workspace.getByRole("button", { name: "Sonraki", exact: true }).click();
-  const last = workspace.getByRole("article").filter({ has: page.getByRole("heading", { name: lastComponent.modelName, exact: true }) });
-  await expect(last).toBeVisible();
-  await last.getByRole("button", { name: "Sil", exact: true }).click();
-  await page.getByRole("button", { name: "Silmeyi onayla" }).click();
-  await expect(workspace.getByRole("heading", { name: "Test işlemci 1", exact: true })).toBeVisible();
-  await expect(last).toHaveCount(0);
+  await page.getByTestId("workshop-info-GPU").getByRole("button", { name: "Ekran kartı kaldır" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kaldır", exact: true }).click();
   await expect(page.getByTestId("workshop-info-GPU")).not.toContainText(lastComponent.modelName);
-});
-
-test("katalogdan bileşen seçimi üreticiyi zorunlu tutmaz ve teknik karşılaştırma çalışır", async ({ page }) => {
-  const calls = await installHardware(page);
-  await page.goto("/tr/profil/bilgisayarlarim");
-  const advanced = await openAdvanced(page);
-  for (const model of ["Fixture CPU 1", "Fixture CPU 2"]) {
-    await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-    await chooseOption(page.getByLabel("Ekleme yöntemi"), "catalog");
-    await page.getByRole("radio", { name: model, exact: true }).check();
-    await expect(page.getByText(`Seçilen model: ${model}`, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-    await expect(page.getByRole("dialog")).not.toBeVisible();
-  }
-  const saved = calls.filter((call) => call.method === "POST" && call.path.endsWith("/components"));
-  expect(saved).toHaveLength(2);
-  for (const entry of saved) { expect(entry.body.productId).toBeTruthy(); expect(entry.body).not.toHaveProperty("brandId"); expect(entry.body).not.toHaveProperty("modelName"); }
-  await advanced.getByRole("button", { name: "Bileşenleri karşılaştır" }).click();
-  const second = page.getByLabel("İkinci bileşen");
-  await chooseOption(second, { index: 1 });
-  await page.getByRole("dialog").getByRole("button", { name: "Karşılaştır", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("table")).toBeVisible();
-  expect(calls.find((call) => call.path === "/comparisons/components")!.body).toMatchObject({ left: { profileId }, right: { profileId } });
 });
 
 /** Konsol hataları ve hydration uyarıları; atölye testlerinde boş kalmalıdır. */
@@ -355,7 +290,6 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   const summary = page.getByTestId("workshop-summary");
   await expect(summary.getByRole("heading", { name: "Bilgisayar Bilgilerim" })).toBeVisible();
   await expect(summary).toContainText("Atölye kasası / Beyaz kasa");
-  for (const text of ["360 mm sıvı soğutma", "7 kasa fanı"]) await expect(summary).toContainText(text);
 
   // Headless Chromium WebGL'i yazılımla sunar; yeni bilgisayar sahnesi kurulduğunda montaj kendiliğinden oynar.
   // Sahne görünür alanda değilken çizim (ve montaj zamanı) durur; kayıttan sonra sayfa özetteyse sahneye dönülür.

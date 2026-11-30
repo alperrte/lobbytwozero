@@ -1043,7 +1043,7 @@
       "ACHIEVEMENTS": "Başarımlar",
       "GUIDES": "Rehberler",
       "EASTER_EGGS": "Easter egg’ler",
-      "EXPERIENCES": "Oyuncu deneyimleri"
+      "EXPERIENCES": "Performans deneyimleri"
     },
     "errors": {
       "400": "İstek geçerli değil. Aramanı veya seçimini kontrol et.",
@@ -1973,9 +1973,9 @@
       "caseColor": "Kasa rengi",
       "vendor": "{category}: {vendor}",
       "stepsTitle": "Montaj sırası",
-      "advanced": {
-        "title": "Gelişmiş yönetim",
-        "description": "Cihaz türü, gizlilik, tüm bileşen kayıtları, karşılaştırma ve istatistikler."
+      "visibility": {
+        "title": "Görünürlük",
+        "description": "Bilgisayarını kimlerin görebileceğini seç. Yalnız ben seçilirse bilgisayarın gizli kalır."
       },
       "stage": {
         "title": "Montaj sahnesi",
@@ -2066,9 +2066,7 @@
         "removeLabel": "{category} kaldır",
         "removeTitle": "Parçayı kaldır",
         "removeDescription": "{model} bu bilgisayardan kaldırılacak.",
-        "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var; Gelişmiş yönetim bölümünden görebilirsin.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var; Gelişmiş yönetim bölümünden görebilirsin.}}",
-        "autoTitle": "Atölyenin tamamladıkları",
-        "autoNote": "Bu parçalar montaj sahnesinde görsel olarak eklenir; profiline bileşen olarak kaydedilmez."
+        "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.}}"
       },
       "auto": {
         "aio": "360 mm sıvı soğutma",
@@ -2489,6 +2487,7 @@
       "activity": "Aktivite",
       "games": "Oyunlar",
       "hardware": "Donanım",
+      "performance": "Performans",
       "friends": "Arkadaşlar"
     },
     "stats": {
@@ -3801,10 +3800,112 @@
       "403": "Bu işlem için erişim iznin yok.",
       "404": "Kayıt bulunamadı veya erişilemiyor.",
       "409": "Kayıt değişti. Güncel verileri yeniden yükle.",
+      "422": "İstek işlenemedi. Bilgileri, onayı ve bilgisayarın donanım özetini kontrol et.",
       "429": "Çok fazla istek gönderildi. Biraz bekleyip tekrar dene.",
       "500": "Servis işlemi tamamlayamadı. Daha sonra tekrar dene.",
       "503": "Bağımlı servis şu anda kullanılamıyor.",
       "network": "Bağlantı kurulamadı veya istek zaman aşımına uğradı. Bağlantını kontrol et."
+    },
+    "experiences": {
+      "pageTitle": "Performans deneyimleri",
+      "pageDescription": "Oyuncuların oyunlarda yaşadığı performansı gör, kendi bilgisayarına benzer sistemleri filtrele ve kendi deneyimini paylaş.",
+      "clearFilters": "Filtreleri temizle",
+      "loading": "Deneyimler yükleniyor",
+      "emptyTitle": "Henüz paylaşılmış deneyim yok",
+      "emptyDescription": "İlk deneyimi sen paylaşabilirsin.",
+      "emptyFilteredTitle": "Filtreye uyan deneyim yok",
+      "pagination": "Sayfalama",
+      "settings": "Oyun ayarları",
+      "declared": "Oyuncu beyanı",
+      "hardwareFrozen": "Donanım bilgisi paylaşım anındaki hâliyle gösterilir.",
+      "mine": "Senin paylaşımın",
+      "gameTitle": "Bu oyunun performans deneyimleri",
+      "gameHint": "Oyuncuların bu oyun için paylaştığı ayarlar ve ortalama FPS değerleri. Değerler oyuncu beyanıdır.",
+      "gameEmpty": "Bu oyun için henüz performans deneyimi paylaşılmamış. İlk paylaşımı performans panelinden sen yapabilirsin.",
+      "gameSignIn": "Performans deneyimlerini görmek için",
+      "gameSignInLink": "giriş yap.",
+      "view": "Görünüm",
+      "viewGrid": "Izgara",
+      "viewList": "Liste",
+      "discoveryTitle": "Benzer sistemlerden deneyimler",
+      "discoveryDescription": "Bir oyun seç ve o oyunu oynayan oyuncuların paylaştığı deneyimlere bak. Kendi bilgisayarını seçersen benzer sistemler öne çıkar. Değerler oyuncu beyanıdır, performans garantisi değildir.",
+      "game": "Oyun",
+      "gamePlaceholder": "Oyun ara",
+      "gameResults": "Oyun sonuçları",
+      "searching": "Aranıyor…",
+      "noGames": "Eşleşen oyun bulunamadı.",
+      "gameSearchFailed": "Oyun araması şu anda yapılamadı. Biraz sonra tekrar dene.",
+      "changeGame": "Oyunu değiştir",
+      "myComputer": "Bilgisayarım",
+      "noComputerSelected": "Seçilmedi",
+      "chooseComputer": "Bilgisayar seç",
+      "noComputers": "Kayıtlı bilgisayarın yok.",
+      "goToComputers": "Bilgisayarlarım sayfasına git",
+      "resolution": "Çözünürlük",
+      "graphics": "Grafik ayarı",
+      "avgFps": "Ortalama FPS",
+      "note": "Kısa not (isteğe bağlı)",
+      "all": "Tümü",
+      "pickGameFirst": "Deneyimleri görmek için bir oyun seç.",
+      "empty": "{game} için henüz yayımlanmış deneyim yok.",
+      "emptyFiltered": "Filtreleri gevşetmeyi dene.",
+      "count": "{count, plural, one {# deneyim} other {# deneyim}}",
+      "previous": "Önceki",
+      "next": "Sonraki",
+      "cpu": "İşlemci",
+      "gpu": "Ekran kartı",
+      "ram": "RAM",
+      "notSpecified": "Belirtilmedi",
+      "preset": {
+        "LOW": "Düşük",
+        "MEDIUM": "Orta",
+        "HIGH": "Yüksek",
+        "ULTRA": "Ultra",
+        "CUSTOM": "Özel"
+      },
+      "match": {
+        "SAME_GPU": "Aynı ekran kartı",
+        "SAME_CPU": "Aynı işlemci",
+        "SAME_RAM": "Aynı RAM miktarı",
+        "SAME_CPU_SAME_GPU": "Aynı işlemci ve ekran kartı",
+        "SAME_GPU_SAME_RAM": "Aynı ekran kartı ve RAM",
+        "SAME_CPU_SAME_RAM": "Aynı işlemci ve RAM",
+        "SAME_CPU_SAME_GPU_SAME_RAM": "Aynı işlemci, ekran kartı ve RAM"
+      },
+      "shareTitle": "Deneyimini paylaş",
+      "shareDescription": "Oynadığın oyundaki ortalama FPS değerini ve bilgisayarının donanım özetini yayımla. Masaüstü uygulaması gerekmez.",
+      "shareAction": "Deneyim paylaş",
+      "previewTitle": "Yayımlanacak donanım özeti",
+      "previewHint": "Yalnız işlemci, ekran kartı ve RAM görünür. Bilgisayar adın ve hesabın paylaşılmaz.",
+      "previewEmpty": "Bu bilgisayarda yayımlanabilecek donanım bilgisi yok. Bilgisayarlarım sayfasından bileşen ekle.",
+      "consent": "Bu donanım özetinin ve girdiğim değerlerin oturum açan oyuncularla paylaşılmasını onaylıyorum.",
+      "consentHint": "Yayımladıktan sonra düzenleyebilir, yayından kaldırabilir veya silebilirsin.",
+      "publish": "Yayımla",
+      "publishing": "Yayımlanıyor…",
+      "published": "Deneyimin yayımlandı.",
+      "manageInProfile": "Paylaşımlarını profilindeki Performans sekmesinden yönet.",
+      "cancel": "Vazgeç",
+      "invalid": {
+        "resolution": "Çözünürlüğü 1920x1080 biçiminde gir.",
+        "preset": "Bir grafik ayarı seç.",
+        "fps": "Ortalama FPS değerini 0 ile 1000 arasında bir sayı olarak gir."
+      },
+      "mineTitle": "Paylaşımlarım",
+      "mineDescription": "Yayımladığın deneyimleri düzenle, yayından kaldır veya sil.",
+      "mineEmpty": "Henüz deneyim paylaşmadın.",
+      "status": {
+        "PUBLISHED": "Yayında",
+        "UNPUBLISHED": "Yayında değil"
+      },
+      "edit": "Düzenle",
+      "save": "Kaydet",
+      "unpublish": "Yayından kaldır",
+      "republish": "Yeniden yayımla",
+      "republishTitle": "Deneyim yeniden yayımlansın mı?",
+      "republishDescription": "Kayıtlı donanım özeti ve deneyimin oturum açan oyunculara tekrar gösterilecek.",
+      "delete": "Sil",
+      "deleteTitle": "Deneyim silinsin mi?",
+      "deleteDescription": "Bu deneyim kalıcı olarak silinir. Bu işlem geri alınamaz."
     },
     "dashboard": "Performans paneli",
     "dashboardDescription": "Kendi donanım profillerini, kayıtlı oturumlarını ve oyun raporlarını incele.",
@@ -3922,6 +4023,7 @@
     "uncertainMutation": "İşlemin sonucu kesinleşmedi. Yeniden denemeden önce sunucudaki güncel durumu kontrol et.",
     "reviewData": "Güncel durumu kontrol et",
     "reviewRequired": "Önce güncel durumu kontrol et",
+    "privateRecords": "Özel kayıtlarım ve gizlilik",
     "compatibilityAndRecommendations": "Oyun uyumluluğu ve öneriler"
   },
   "Recommendation": {

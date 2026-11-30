@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/shared/lib/i18n/messages/en.json";
 import { PerformanceDashboard } from "./performance-dashboard";
 
-const { requireSession, hardware, history } = vi.hoisted(() => ({ requireSession: vi.fn(), hardware: vi.fn(), history: vi.fn() }));
+const { requireSession, hub, history } = vi.hoisted(() => ({ requireSession: vi.fn(), hub: vi.fn(), history: vi.fn() }));
 vi.mock("@/features/auth", () => ({ useRequireSession: requireSession }));
-vi.mock("@/features/hardware", () => ({ HardwareSnapshot: ({ accountId }: { accountId: string }) => { hardware(accountId); return <p>{accountId}</p>; } }));
+vi.mock("@/features/recommendation", () => ({ RecommendationShortcut: () => null }));
+vi.mock("./experience-hub", () => ({ ExperienceHub: ({ accountId }: { accountId: string }) => { hub(accountId); return <p>{accountId}</p>; } }));
 vi.mock("./session-history", () => ({ SessionHistory: ({ accountId }: { accountId: string }) => { history(accountId); return null; } }));
 vi.mock("./performance-privacy", () => ({ PerformancePrivacy: () => null }));
 const setup = () => render(<NextIntlClientProvider locale="en" messages={en}><PerformanceDashboard /></NextIntlClientProvider>);
@@ -16,16 +17,18 @@ describe("Performance dashboard access", () => {
     requireSession.mockReturnValue({ status, me: null });
     setup();
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(hardware).not.toHaveBeenCalled();
+    expect(hub).not.toHaveBeenCalled();
     expect(history).not.toHaveBeenCalled();
   });
-  it("keys private consumers to the verified session account", () => {
+  it("keys consumers to the verified session account and hides private records for now consumers to the verified session account", () => {
     requireSession.mockReturnValue({ status: "authenticated", me: { accountId: "first-owner" } });
     const view = setup();
-    expect(hardware).toHaveBeenLastCalledWith("first-owner");
+    expect(hub).toHaveBeenLastCalledWith("first-owner");
+    expect(history).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "My private records and privacy" })).not.toBeInTheDocument();
     requireSession.mockReturnValue({ status: "authenticated", me: { accountId: "second-owner" } });
     view.rerender(<NextIntlClientProvider locale="en" messages={en}><PerformanceDashboard /></NextIntlClientProvider>);
     expect(screen.queryByText("first-owner")).not.toBeInTheDocument();
-    expect(history).toHaveBeenLastCalledWith("second-owner");
+    expect(hub).toHaveBeenLastCalledWith("second-owner");
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { GameExperiences } from "@/features/performance";
 import { useGameResource } from "../hooks/use-game-resource";
 import { moduleTypes, type CommunityDetail, type ModulePage, type ModuleType } from "../types/game";
 import { controlClass, GameStatus } from "./game-status";
@@ -59,6 +60,7 @@ export function GameModules({ gameId }: { gameId: string }) {
     <div role="group" aria-label={t("modules")} className="my-6 flex flex-wrap gap-2">
       {moduleTypes.map((value) => <button key={value} type="button" aria-pressed={type === value} className={`${controlClass} aria-pressed:border-brand-text aria-pressed:bg-surface-elevated aria-pressed:text-brand-text`} onClick={() => setType(value)}>{t(`types.${value}`)}</button>)}
     </div>
+    {type === "EXPERIENCES" ? <GameExperiences gameId={gameId} /> : null}
     <ModuleContent key={`${gameId}/${type}`} gameId={gameId} type={type} />
   </section>;
 }

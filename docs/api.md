@@ -14484,6 +14484,107 @@ farklı bağlamların karışmaması, legacy/ACTIVE/30 gün üstü/yabancı otur
 penceresi (`windowLimited`), 600 örnek tavanı, 401/403/400, DB CHECK/FK, indeks. Recommendation
 tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 modül PASS).
 
+### PERFORMANCE — Oyuncu deneyimi paylaşımı ve keşfi (PERF-22)
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler. Profil > Performans: Paylaşımlarım. Oyun sayfası > Performans deneyimleri: `gameId` filtreli keşif.)
+
+Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
+otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
+gerekmez. Tüm yanıtlar `Cache-Control: no-store, private`. Yetkilendirme: kullanıcı Bearer token'ı (Owner).
+
+Donanım özeti (CPU, GPU, RAM) sunucuda, çağıranın Bearer'ı ile Hardware HW-17 çağrılarak üretilir
+(sahiplik Hardware'de doğrulanır; istemci donanım değeri gönderemez) ve yayın anında dondurulur.
+Oyun, Game GAME-15 ile doğrulanır. Peer çağrıları DB işleminin dışındadır; peer kesintisi 503 verir, kayıt oluşmaz.
+
+#### Endpoint'ler
+- GET /api/v1/performance/experiences/preview?hardwareProfileId={UUID}: yayında görünecek özet, kayıt yapmaz.
+  200 `{ "hardware": { "cpuName", "gpuName", "ramGb" }, "publishable": true }`
+- POST /api/v1/performance/experiences: yayımla. 201 yeni kayıt, 200 aynı `clientRequestId` tekrarı (idempotent).
+- GET /api/v1/performance/experiences?gameId&hardwareProfileId&similarOnly&resolution&graphicsPreset&page&size: keşif (oyun verilmezse tüm oyunlar).
+- GET /api/v1/performance/experiences/mine: çağıranın kayıtları (yayında ve yayından kaldırılmış).
+- PUT /api/v1/performance/experiences/{id}: sahibi değerleri/notu düzenler; donanım özeti değişmez.
+- POST /api/v1/performance/experiences/{id}/unpublish: yayından kaldır (idempotent, keşiften hemen çıkar).
+- POST /api/v1/performance/experiences/{id}/publish: yeni açık onayla tekrar yayımla, gövde `{ "consent": true }`.
+- DELETE /api/v1/performance/experiences/{id}: kalıcı sil, 204.
+
+#### Request Body — POST
+```json
+{
+  "clientRequestId": "UUID",
+  "gameId": "UUID",
+  "hardwareProfileId": "UUID",
+  "resolution": "1920x1080",
+  "graphicsPreset": "HIGH",
+  "avgFps": 75.0,
+  "note": "İsteğe bağlı kısa not (en çok 500 karakter)",
+  "consent": true
+}
+```
+`consent` açıkça `true` olmalıdır. `avgFps` 0 ile 1000 arasında (0 hariç). `graphicsPreset`:
+`LOW|MEDIUM|HIGH|ULTRA|CUSTOM`. `resolution`: `^[0-9]{3,5}x[0-9]{3,5}$`. Bilinmeyen alan (ör. userId) reddedilir.
+PUT gövdesi: `resolution`, `graphicsPreset`, `avgFps`, `note`.
+
+#### Query Parameters — keşif
+- gameId: UUID, isteğe bağlı; verilmezse tüm oyunların paylaşımları (Kampanyalar benzeri akış) listelenir
+- hardwareProfileId: UUID, isteğe bağlı; verilirse çağıranın kendi bilgisayarına benzerler öne alınır
+- similarOnly: boolean, varsayılan false; true ise yalnız en az bir gerekçesi (GPU/CPU/RAM) eşleşen paylaşımlar döner.
+  `hardwareProfileId` olmadan true gönderilirse 400
+- resolution, graphicsPreset: isteğe bağlı filtreler
+- page ≥ 0 (varsayılan 0), size 1–50 (varsayılan 20)
+
+Benzerlik yalnız katalog CPU/GPU ürün kimliği ve RAM eşitliğinden gelir; sıralama GPU, CPU, RAM ağırlığı,
+sonra yeni yayın. Eşleşme gerekçeleri: `SAME_GPU`, `SAME_CPU`, `SAME_RAM`. Bilgisayar seçilmezse gerekçe boştur.
+Eksik bilgide tam eşleşme iddia edilmez. Ağırlıklar mühendislik varsayımıdır. Tek bir beyandan kararlı FPS
+veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilmelidir.
+
+#### Response — keşif 200
+```json
+{
+  "items": [{
+    "id": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
+    "hardware": { "cpuName": "Ryzen 5 5600", "gpuName": "RTX 3060", "ramGb": 16 },
+    "resolution": "1920x1080", "graphicsPreset": "HIGH", "avgFps": 75.0, "note": "…",
+    "publishedAt": "2026-11-30T10:00:00Z", "matchReasons": ["SAME_GPU"], "mine": false
+  }],
+  "page": 0, "size": 20, "hasNext": false, "totalElements": 1
+}
+```
+Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ham sensör verisi dönmez.
+`GET /mine` yanıtı (`MyExperienceResponse`) yalnız sahibine `hardwareProfileId`, `status`
+(`PUBLISHED|UNPUBLISHED`), `consentedAt`, `publishedAt`, `createdAt`, `updatedAt`, `version` ekler.
+
+#### Hata Durumları
+- 400: Geçersiz gövde/parametre (`INVALID_REQUEST`)
+- 401: Token yok/geçersiz
+- 404: Kayıt yok veya başkasına ait (`PERFORMANCE_NOT_FOUND`)
+- 409: `IDEMPOTENCY_KEY_REUSED` (aynı kimlik farklı içerik), `EXPERIENCE_LIMIT_REACHED` (hesap başına 200)
+- 422: `EXPERIENCE_CONSENT_REQUIRED`, `GAME_NOT_FOUND`, `HARDWARE_PROFILE_NOT_FOUND`, `HARDWARE_SUMMARY_EMPTY`
+- 429: Hız sınırı
+- 503: Game/Hardware ulaşılamıyor (fail-closed, kayıt yok)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
+Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları; uç oturum istediği için misafire giriş bağlantısı gösterilir)
+API Gateway üzerinden /api/v1/performance/experiences/**
+
+Diğer mikroservisler:
+Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı)
+
+#### Test Durumu
+INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (15) — 401,
+önizleme ve sızıntı yokluğu, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
+retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
+düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
+FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`
+(iki ayrı tarayıcı bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 benzer sistem kartını görür, yayından
+kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px).
+CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle
+üç test hesabı, beş donanım profili ve üç oyunda yayınlama, benzerlik, filtreleme, oyun sekmesi,
+düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı.
+
 ## NOTIFICATION
 
 Sorumlu: Ortak (belirlenecek) · Gateway: `/api/v1/notification/**`
