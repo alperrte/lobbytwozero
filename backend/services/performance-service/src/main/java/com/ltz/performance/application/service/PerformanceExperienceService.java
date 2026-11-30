@@ -37,6 +37,8 @@ public class PerformanceExperienceService {
     /** Hesap başına saklanan en çok deneyim; hesap silme fonksiyonuyla aynı turda temizlenir. */
     public static final int MAX_STORED_EXPERIENCES = 200;
     public static final int MAX_PAGE_SIZE = 50;
+    /** Hesap deneyim sınırı dolduğunda dönen çakışma kodu. */
+    public static final String EXPERIENCE_LIMIT_REACHED = "EXPERIENCE_LIMIT_REACHED";
 
     /** {@code created} yeni kayıt (201), aksi halde aynı isteğin tekrarı (200) demektir. */
     public record PublishResult(MyExperienceResponse experience, boolean created) { }
@@ -92,7 +94,7 @@ public class PerformanceExperienceService {
                 var existing = experiences.findByUserIdAndClientRequestId(userId, request.clientRequestId()).orElse(null);
                 if (existing != null) return replay(existing, request, values);
                 if (experiences.countByUserId(userId) >= MAX_STORED_EXPERIENCES) {
-                    throw new PerformanceConflictException(PerformanceConflictException.EXPERIENCE_LIMIT_REACHED);
+                    throw new PerformanceConflictException(EXPERIENCE_LIMIT_REACHED);
                 }
                 var saved = experiences.saveAndFlush(PerformanceExperience.publish(userId, request.clientRequestId(),
                         game.gameId(), game.title(), request.hardwareProfileId(), snapshot, values, clock.instant()));
