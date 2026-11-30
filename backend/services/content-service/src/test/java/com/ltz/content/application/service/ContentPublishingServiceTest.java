@@ -54,9 +54,9 @@ class ContentPublishingServiceTest {
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ContentViewAssembler assembler = new ContentViewAssembler(translationRepository,
 			mock(ContentImageRepository.class), mock(ContentCategoryAssignmentRepository.class),
-			mock(ContentSourceRepository.class), new ContentMapper());
+			mock(ContentSourceRepository.class), new ContentMapper(Clock.systemUTC()));
 	private final ContentPublishingService service = new ContentPublishingService(contentRepository, translationRepository,
-			new ContentAccess(contentRepository), assembler, currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+			new ContentAccess(contentRepository, currentUser), assembler, mock(ContentAuditRecorder.class), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@BeforeEach
 	void signIn() {

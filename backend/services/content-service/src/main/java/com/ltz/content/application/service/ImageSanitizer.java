@@ -9,22 +9,28 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Objects;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.ltz.content.domain.entity.ContentImage;
+import com.ltz.content.domain.exception.ImageProcessingBusyException;
 import com.ltz.content.domain.exception.InvalidImageException;
 import com.ltz.content.domain.exception.InvalidImageException.Reason;
 
 /**
  * Yüklenen görseli sunucuda doğrular: dosya adı/Content-Type yerine içeriğin gerçek biçimine bakar (yalnız JPEG ve PNG;
  * SVG, HTML, GIF ve diğer her şey reddedilir), boyut/piksel sınırını çözmeden önce uygular ve görseli yeniden kodlar.
- * Yeniden kodlama EXIF/konum ve diğer gömülü metadata'yı ile polyglot yükleri atar.
+ * Yeniden kodlama EXIF/konum ve diğer gömülü metadata'yı ile polyglot yükleri atar; JPEG'in EXIF yönü atılmadan önce
+ * piksellere uygulanır. Bellek sınırlı kalsın diye aynı anda en çok {@code concurrency} görsel işlenir.
  */
 @Component
 public class ImageSanitizer {
@@ -50,6 +56,26 @@ public class ImageSanitizer {
 		}
 	}
 
+	private static final int DEFAULT_CONCURRENCY = 2;
+	private static final long BUSY_WAIT_SECONDS = 3;
+
+	private final Semaphore slots;
+	private final long busyWaitMillis;
+
+	@Autowired
+	public ImageSanitizer(@Value("${ltz.content.image.concurrency:2}") int concurrency) {
+		this(concurrency, TimeUnit.SECONDS.toMillis(BUSY_WAIT_SECONDS));
+	}
+
+	ImageSanitizer(int concurrency, long busyWaitMillis) {
+		this.slots = new Semaphore(concurrency);
+		this.busyWaitMillis = busyWaitMillis;
+	}
+
+	ImageSanitizer() {
+		this(DEFAULT_CONCURRENCY, TimeUnit.SECONDS.toMillis(BUSY_WAIT_SECONDS));
+	}
+
 	public SanitizedImage sanitize(byte[] upload) {
 		if (upload == null || upload.length == 0) {
 			throw new InvalidImageException(Reason.EMPTY);
@@ -57,16 +83,30 @@ public class ImageSanitizer {
 		if (upload.length > ContentImage.MAX_SIZE_BYTES) {
 			throw new InvalidImageException(Reason.TOO_LARGE);
 		}
+		acquireSlot();
 		try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(upload))) {
-			return reencode(input);
+			return reencode(input, upload);
 		} catch (IOException | RuntimeException exception) {
 			throw exception instanceof InvalidImageException invalid
 					? invalid
 					: new InvalidImageException(Reason.CORRUPT, exception);
+		} finally {
+			slots.release();
 		}
 	}
 
-	private SanitizedImage reencode(ImageInputStream input) throws IOException {
+	private void acquireSlot() {
+		try {
+			if (!slots.tryAcquire(busyWaitMillis, TimeUnit.MILLISECONDS)) {
+				throw new ImageProcessingBusyException();
+			}
+		} catch (InterruptedException _) {
+			Thread.currentThread().interrupt();
+			throw new ImageProcessingBusyException();
+		}
+	}
+
+	private SanitizedImage reencode(ImageInputStream input, byte[] upload) throws IOException {
 		ImageReader reader = pickReader(input);
 		try {
 			reader.setInput(input, true, true);
@@ -77,12 +117,13 @@ public class ImageSanitizer {
 				throw new InvalidImageException(Reason.DIMENSIONS_EXCEEDED);
 			}
 			boolean png = "png".equalsIgnoreCase(reader.getFormatName());
-			BufferedImage decoded = reader.read(0);
+			BufferedImage decoded = png ? reader.read(0)
+					: ExifOrientation.apply(reader.read(0), ExifOrientation.read(upload));
 			byte[] encoded = png ? encodePng(decoded) : encodeJpeg(decoded);
 			if (encoded.length > ContentImage.MAX_SIZE_BYTES) {
 				throw new InvalidImageException(Reason.TOO_LARGE);
 			}
-			return new SanitizedImage(encoded, png ? "image/png" : "image/jpeg", width, height);
+			return new SanitizedImage(encoded, png ? "image/png" : "image/jpeg", decoded.getWidth(), decoded.getHeight());
 		} finally {
 			reader.dispose();
 		}

@@ -18,5 +18,8 @@ public record ContentCardResponse(
 		List<String> categories,
 		String coverImageUrl,
 		boolean featured,
-		Instant publishedAt) {
+		Instant publishedAt,
+		UUID eventId,
+		CampaignResponse campaign,
+		String coverImageAlt) {
 }

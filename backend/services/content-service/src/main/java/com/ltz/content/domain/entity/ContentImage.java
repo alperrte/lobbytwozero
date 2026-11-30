@@ -24,6 +24,7 @@ public class ContentImage {
 	public static final int MAX_SIZE_BYTES = 2 * 1024 * 1024;
 	public static final int MAX_SIDE_PIXELS = 6000;
 	public static final int MAX_PIXELS = 12_000_000;
+	public static final int ALT_TEXT_MAX_LENGTH = 300;
 
 	@Id
 	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -50,6 +51,13 @@ public class ContentImage {
 	@Column(name = "sort_order", nullable = false, updatable = false)
 	private int sortOrder;
 
+	/** Erişilebilirlik için alternatif metin (isteğe bağlı, yükleme sırasında verilir). */
+	@Column(name = "alt_tr", updatable = false, length = ALT_TEXT_MAX_LENGTH)
+	private String altTr;
+
+	@Column(name = "alt_en", updatable = false, length = ALT_TEXT_MAX_LENGTH)
+	private String altEn;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -65,5 +73,12 @@ public class ContentImage {
 		image.sortOrder = sortOrder;
 		image.createdAt = now;
 		return image;
+	}
+
+	/** Yeni görsele alternatif metinleri ekler (boş olan null verilir); kaydedilmeden önce bir kez çağrılır. */
+	public ContentImage describedAs(String turkish, String english) {
+		this.altTr = turkish;
+		this.altEn = english;
+		return this;
 	}
 }

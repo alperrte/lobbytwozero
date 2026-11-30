@@ -11,7 +11,8 @@ import com.ltz.content.domain.enums.ContentType;
  * İçerik görünümü. Metin ({@code title}, {@code summary}, {@code body}) {@code locale} alanındaki dildedir: istenen dilde
  * çeviri varsa o, yoksa içeriğin ilk dilindeki çeviri sunulur; {@code availableLocales} mevcut çevirileri listeler.
  * {@code publishedAt} taslakta null'dır. {@code removedAt}/{@code removalReason} yalnız moderatörce kaldırılmış (REMOVED)
- * içerikte dolu olur ve yalnız içeriğin yazarına gösterilir (başkası kaldırılmış içeriği göremez); karar veren yetkili dönmez.
+ * içerikte dolu olur; kaldırılmış içeriği yalnız yazarı (resmî duyuruda ayrıca her yönetici) görür; karar veren yetkili
+ * dönmez. {@code eventId} bağlı etkinliktir; {@code campaign} yalnız kampanya içeriğinde doludur.
  */
 public record ContentResponse(
 		UUID id,
@@ -32,5 +33,7 @@ public record ContentResponse(
 		Instant publishedAt,
 		List<String> availableLocales,
 		Instant removedAt,
-		String removalReason) {
+		String removalReason,
+		UUID eventId,
+		CampaignResponse campaign) {
 }

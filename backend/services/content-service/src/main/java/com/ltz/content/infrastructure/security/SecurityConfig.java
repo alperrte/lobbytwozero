@@ -27,7 +27,8 @@ import com.ltz.content.infrastructure.config.JwtConfig;
  * <ul>
  *   <li>{@code /api/v1/content/**}: Auth'un kullanıcı access token'ı ({@code at+jwt}, {@code aud=ltz-api}).</li>
  *   <li>{@code /internal/**}: Auth'un imzaladığı servis token'ı ({@code svc+jwt}, {@code aud=content-service}) ve ucun
- *       istediği kapsam ({@code events:ingest}); tanımsız her iç yol reddedilir.</li>
+ *       istediği kapsam (olay girişi {@code events:ingest}, hesap silme {@code account:erase}); tanımsız her iç yol
+ *       reddedilir.</li>
  * </ul>
  * Token'lar JWKS ile bu serviste doğrulanır ({@link JwtConfig}); Gateway'in kimlik başlıklarına güvenilmez. CSRF koruması
  * varsayılan olarak açıktır; resource server yapılandırması yalnız Bearer başlıklı istekleri muaf tutar. Tarayıcı çerezi →
@@ -58,6 +59,9 @@ public class SecurityConfig {
 						// Servisler arası uçlar (Gateway'e açılmaz): her biri kendi kapsamını ister, kalanı reddedilir.
 						.requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.EVENTS))
 								.hasAuthority(SCOPE_PREFIX + TokenClaims.EVENT_INGEST_SCOPE)
+						// Çağıranın Auth olduğu ve token'ın yoldaki hesaba bağlı olduğu AccountErasureController'da ayrıca denetlenir.
+						.requestMatchers(PATHS.matcher(HttpMethod.DELETE, InternalApiPaths.ACCOUNT_ERASURE))
+								.hasAuthority(SCOPE_PREFIX + TokenClaims.ACCOUNT_ERASE_SCOPE)
 						.requestMatchers(INTERNAL_ENDPOINTS).denyAll()
 						// Herkese açık okuma (ürün kararı, CONT-02): akış, detay, görsel ve kategori listesi (GET). Servis katmanı yalnız
 						// YAYIMLANMIŞ ve silinmemiş içeriği (veya sahibine kendi içeriğini) verir; taslak ve kaldırılmış içerik başkası

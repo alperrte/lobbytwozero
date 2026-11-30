@@ -211,6 +211,8 @@ Kullanım koşulu: **çağıranın yanıtı hemen gerekiyorsa** ve hedef servis 
 | lfp → game | İlan oyun doğrulaması |
 | event → game | Etkinliğin oyun bağlantısı (EVT-17) |
 | community → game | Oyuna bağlı gönderi (COM-14) |
+| content → game | Haber/duyurunun oyun bağlantısı (CONT-13) |
+| content → event | Resmî duyurunun etkinliğe bağlanması (EVT-22 content ayağı); yöneticinin kendi token'ı iletilir |
 | messaging → social | Engelleme kontrolü (MSG-15) |
 | lfp → social | Engelleme kontrolü (LFP-17) |
 | user → library, review | Profil özetleri (USER-12) için sayaçlar (alternatif: event ile önbellek) |

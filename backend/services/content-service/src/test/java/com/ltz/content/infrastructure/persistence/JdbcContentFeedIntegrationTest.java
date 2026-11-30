@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import com.ltz.content.application.port.ContentFeedPort;
 import com.ltz.content.application.port.ContentFeedPort.Card;
 import com.ltz.content.application.port.ContentFeedPort.Criteria;
 import com.ltz.content.application.port.ContentFeedPort.Position;
@@ -135,7 +136,8 @@ class JdbcContentFeedIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static Criteria criteria(String search, String category, UUID gameId, ContentType type, Boolean featured, Instant from,
 			Instant to, String locale, Position after, int limit) {
-		return new Criteria(search, category, gameId, type, featured, from, to, locale, after, limit);
+		return new Criteria(search, category, gameId, type, featured, from, to, locale, after, limit,
+				ContentFeedPort.Linked.none());
 	}
 
 	private List<UUID> ids(Criteria criteria) {
@@ -336,9 +338,10 @@ class JdbcContentFeedIntegrationTest extends PostgreSqlIntegrationTest {
 	void theCoverIsTheImageWithTheLowestSortOrder() {
 		UUID first = jdbc.queryForObject("select id from content_images where content_id = ? and sort_order = 0", UUID.class, A);
 
-		Map<UUID, UUID> covers = feed.coverImageIds(List.of(A, B));
+		Map<UUID, UUID> covers = feed.covers(List.of(A, B)).entrySet().stream().collect(java.util.stream.Collectors
+				.toMap(Map.Entry::getKey, entry -> entry.getValue().imageId()));
 
 		assertThat(covers).containsEntry(A, first).doesNotContainKey(B);
-		assertThat(feed.coverImageIds(List.of())).isEmpty();
+		assertThat(feed.covers(List.of())).isEmpty();
 	}
 }

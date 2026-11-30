@@ -1,7 +1,11 @@
 # LTZ-NIS-CONT-AUTH-01 — Hesap silme entegrasyonu (ayrı görev, takip)
 
-> Durum: **PLANLANDI, kodlanmadı.** LTZ-NIS-CONT-01 kapsamı dışındadır; bu belge politikayı ve kabul ölçütlerini kaydeder.
-> Kaynaklar: `docs-auth/servis-sozlesmeleri.md` §3.1, `docs-auth/d4-ekip-notlari/01_ORTAK_SILME_UCU_UYGULAMA_REHBERI.md`, `docs-auth/verilen-cevaplar/content-service/bilgilendirme-2026-11-05.md`.
+> Durum (2026-11-29): **content-service tarafı uygulandı.** Testler geçti ve **gerçek Auth ile yalıtılmış ortamda** `content` görevi `CONFIRMED` oldu. API kaydı `docs/api.md` → CONTENT → Hesap Verisi Silme. Kalan: commit/`main`, dağıtılmış dev ortamında Auth sahibiyle birlikte doğrulama. Aşağıdaki politika ve kabul ölçütleri geçerlidir.
+>
+> **Politika eki:** CONT-02/03 ile başkasının içeriğinde de hesap referansı oluşur. Silinen hesap yönetici/moderatör olarak `contents.featured_by`, `contents.removed_by` ya da `content_moderation_actions.actor_id` alanındaysa referans nil UUID yapılır; içerik, öne çıkarma/kaldırma durumu, karar, karar rolü, zaman ve gerekçe korunur (`docs/service-docs/docs-auth/d4-ekip-notlari/01_ORTAK_SILME_UCU_UYGULAMA_REHBERI.md` §3). Bu saklama istisnasının Auth sahibiyle teyidi ve ortak dev doğrulaması **bekliyor** (`docs/service-docs/docs-content/auth-service/talep/req-03.md`).
+> Kaynaklar: `docs/service-docs/docs-auth/servis-sozlesmeleri.md` §3.1, `docs/service-docs/docs-auth/d4-ekip-notlari/01_ORTAK_SILME_UCU_UYGULAMA_REHBERI.md`, `docs/service-docs/docs-auth/verilen-cevaplar/content-service/bilgilendirme-2026-11-05.md`.
+
+> **2026-11-30:** (1) Denetim kaydındaki (`audit_logs`) aktör referansı da nil UUID olur. (2) Resmî duyuruları anonim saklayan davranış kodda vardır ama **kapalıdır**; aşağıdaki politika (yazarın bütün içeriği silinir) aynen geçerlidir. Değişmesi için Auth sahibinin teyidi gerekir (`docs/service-docs/docs-content/auth-service/talep/req-03.md` §1B). (3) Auth `ADMIN` rolündeki hesabı sildirmez; duyuru yazarı için silme ancak rol kaldırıldıktan sonra gelir.
 
 ## Neden gerekli
 

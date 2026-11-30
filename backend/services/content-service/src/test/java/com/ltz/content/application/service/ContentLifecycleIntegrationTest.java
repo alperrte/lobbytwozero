@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.ltz.content.infrastructure.persistence.JdbcContentAuditLog;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.request.CreateContentRequest;
 import com.ltz.content.api.dto.request.UpdateContentRequest;
@@ -47,8 +48,17 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ ContentService.class, ContentImageService.class, ContentAccess.class, ContentMapper.class,
-		ContentFingerprint.class, ImageSanitizer.class, ContentViewAssembler.class, ClockConfig.class })
+		ContentFingerprint.class, ImageSanitizer.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
+		ContentLifecycleIntegrationTest.JdbcClientConfig.class })
 class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
+
+	@org.springframework.boot.test.context.TestConfiguration
+	static class JdbcClientConfig {
+		@org.springframework.context.annotation.Bean
+		org.springframework.jdbc.core.simple.JdbcClient jdbcClient(org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+			return org.springframework.jdbc.core.simple.JdbcClient.create(jdbcTemplate);
+		}
+	}
 
 	private static final UUID USER = UUID.fromString("0198a3c2-7b1e-7d44-9a55-3f1c2b4d5e66");
 	private static final UUID OTHER = UUID.fromString("0198a3c2-8c2f-7d44-9a55-3f1c2b4d5e66");
@@ -106,7 +116,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(edited.body()).isEqualTo("Yeni gövde");
 		assertThat(edited.updatedAt()).isAfterOrEqualTo(created.updatedAt());
 
-		ContentImageResponse image = imageService.addImage(created.id(), TestImages.png(40, 20));
+		ContentImageResponse image = imageService.addImage(created.id(), TestImages.png(40, 20), null, null);
 		assertThat(image.sortOrder()).isZero();
 		assertThat(image.mimeType()).isEqualTo("image/png");
 
@@ -135,8 +145,8 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 	@Test
 	void deletionKeepsOnlyTheMarkedRowAndErasesTextAndImagesPermanently() throws IOException {
 		UUID id = contentService.createDraft(news("Silinecek haber")).id();
-		imageService.addImage(id, TestImages.png(10, 10));
-		imageService.addImage(id, TestImages.jpeg(10, 10));
+		imageService.addImage(id, TestImages.png(10, 10), null, null);
+		imageService.addImage(id, TestImages.jpeg(10, 10), null, null);
 		entityManager.flush();
 		assertThat(rows("content_images", id)).isEqualTo(2);
 		assertThat(rows("content_translations", id)).isEqualTo(1);
@@ -169,7 +179,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 	@Test
 	void imageUrlsOfADeletedContentStopWorking() throws IOException {
 		UUID id = contentService.createDraft(news("Görselli haber")).id();
-		UUID imageId = imageService.addImage(id, TestImages.png(10, 10)).id();
+		UUID imageId = imageService.addImage(id, TestImages.png(10, 10), null, null).id();
 		contentService.deleteContent(id);
 		entityManager.flush();
 		entityManager.clear();
@@ -177,7 +187,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThatThrownBy(() -> imageService.getImage(id, imageId)).isInstanceOf(ContentNotFoundException.class);
 		assertThatThrownBy(() -> imageService.deleteImage(id, imageId)).isInstanceOf(ContentNotFoundException.class);
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> imageService.addImage(id, upload)).isInstanceOf(ContentNotFoundException.class);
+		assertThatThrownBy(() -> imageService.addImage(id, upload, null, null)).isInstanceOf(ContentNotFoundException.class);
 	}
 
 	@Test
@@ -196,7 +206,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 	@Test
 	void anotherUserCannotSeeEditDeleteOrUseImagesOfSomeoneElsesDraft() throws IOException {
 		UUID id = contentService.createDraft(news("Özel taslak")).id();
-		UUID imageId = imageService.addImage(id, TestImages.png(10, 10)).id();
+		UUID imageId = imageService.addImage(id, TestImages.png(10, 10), null, null).id();
 		entityManager.flush();
 		entityManager.clear();
 
@@ -209,7 +219,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThatThrownBy(() -> contentService.deleteContent(id)).isInstanceOf(ContentNotFoundException.class);
 		assertThatThrownBy(() -> imageService.getImage(id, imageId)).isInstanceOf(ContentNotFoundException.class);
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> imageService.addImage(id, upload)).isInstanceOf(ContentNotFoundException.class);
+		assertThatThrownBy(() -> imageService.addImage(id, upload, null, null)).isInstanceOf(ContentNotFoundException.class);
 		assertThatThrownBy(() -> imageService.deleteImage(id, imageId)).isInstanceOf(ContentNotFoundException.class);
 
 		// Hiçbir şey değişmedi: sahibi hâlâ aynı içeriği ve görseli görür.
@@ -314,7 +324,7 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 		UUID id = contentService.createDraft(news("Çok görselli haber")).id();
 		UUID third = null;
 		for (int index = 0; index < 6; index++) {
-			ContentImageResponse image = imageService.addImage(id, TestImages.png(10 + index, 10));
+			ContentImageResponse image = imageService.addImage(id, TestImages.png(10 + index, 10), null, null);
 			assertThat(image.sortOrder()).isEqualTo(index);
 			if (index == 2) {
 				third = image.id();
@@ -323,17 +333,17 @@ class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
 		entityManager.flush();
 
 		byte[] upload = TestImages.png(10, 10);
-		assertThatThrownBy(() -> imageService.addImage(id, upload)).isInstanceOf(ContentImageLimitExceededException.class);
+		assertThatThrownBy(() -> imageService.addImage(id, upload, null, null)).isInstanceOf(ContentImageLimitExceededException.class);
 
 		imageService.deleteImage(id, third);
 		entityManager.flush();
-		assertThat(imageService.addImage(id, TestImages.png(10, 10)).sortOrder()).isEqualTo(2);
+		assertThat(imageService.addImage(id, TestImages.png(10, 10), null, null).sortOrder()).isEqualTo(2);
 	}
 
 	@Test
 	void deletingAnImageTwiceIsNotFound() throws IOException {
 		UUID id = contentService.createDraft(news("Görsel silme")).id();
-		UUID imageId = imageService.addImage(id, TestImages.png(10, 10)).id();
+		UUID imageId = imageService.addImage(id, TestImages.png(10, 10), null, null).id();
 		imageService.deleteImage(id, imageId);
 		entityManager.flush();
 

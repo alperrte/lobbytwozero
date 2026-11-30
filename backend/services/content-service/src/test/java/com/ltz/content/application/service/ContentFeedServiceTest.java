@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Clock;
 import com.ltz.content.api.dto.request.ContentFeedRequest;
 import com.ltz.content.api.dto.response.ContentPageResponse;
 import com.ltz.content.application.mapper.ContentMapper;
@@ -32,11 +33,11 @@ class ContentFeedServiceTest {
 
 	private final ContentFeedPort feed = mock(ContentFeedPort.class);
 	private final ContentFeedService service = new ContentFeedService(feed, mock(ContentCategoryRepository.class),
-			new ContentMapper());
+			new ContentMapper(Clock.systemUTC()), Clock.systemUTC());
 
 	private static ContentFeedRequest request(String q, String category, UUID gameId, ContentType type, Boolean featured,
 			Instant from, Instant to, String locale, Integer limit, String cursor) {
-		return new ContentFeedRequest(q, category, gameId, type, featured, from, to, locale, limit, cursor);
+		return new ContentFeedRequest(q, category, gameId, type, featured, from, to, locale, limit, cursor, null, null);
 	}
 
 	private static ContentFeedRequest empty() {
@@ -45,7 +46,8 @@ class ContentFeedServiceTest {
 
 	private static Card card(int index) {
 		return new Card(UUID.fromString(String.format("0198a3c2-0000-7d44-9a55-%012d", index)), UUID.randomUUID(),
-				ContentType.NEWS, "tr", "Haber " + index, "Özet", null, false, PUBLISHED.minusSeconds(index));
+				ContentType.NEWS, "tr", "Haber " + index, "Özet", null, false, PUBLISHED.minusSeconds(index),
+				null, null, null);
 	}
 
 	private Criteria capturedCriteria() {
@@ -94,7 +96,7 @@ class ContentFeedServiceTest {
 		when(feed.find(any())).thenReturn(rows);
 		when(feed.categoryCodes(any())).thenReturn(Map.of(rows.get(0).id(), List.of("PC", "UPDATE")));
 		UUID cover = UUID.randomUUID();
-		when(feed.coverImageIds(any())).thenReturn(Map.of(rows.get(1).id(), cover));
+		when(feed.covers(any())).thenReturn(Map.of(rows.get(1).id(), new ContentFeedPort.Cover(cover, null, null)));
 
 		ContentPageResponse page = service.list(request(null, null, null, null, null, null, null, null, 2, null));
 

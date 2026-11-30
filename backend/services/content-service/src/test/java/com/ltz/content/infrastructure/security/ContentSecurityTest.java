@@ -112,7 +112,7 @@ class ContentSecurityTest {
 	private static ContentResponse response() {
 		return new ContentResponse(CONTENT_ID, USER_ID, ContentType.NEWS, ContentStatus.DRAFT, "tr", "Başlık", null, null,
 				List.of(), Instant.parse("2026-11-06T10:00:00Z"), Instant.parse("2026-11-06T10:00:00Z"), null,
-				List.of(), List.of(), false, null, List.of("tr"), null, null);
+				List.of(), List.of(), false, null, List.of("tr"), null, null, null, null);
 	}
 
 	private ResultActions getWithToken(String token) throws Exception {
@@ -210,13 +210,14 @@ class ContentSecurityTest {
 
 	@Test
 	void internalPathsAreClosedToEveryone() throws Exception {
-		// Tek açık iç uç POST /internal/events (events:ingest kapsamlı servis token'ı); gerisi herkese kapalıdır.
+		// Açık iç uçlar yalnız olay alımı ile hesap silmedir (silme AccountErasureControllerTest'te sınanır).
+		// Kalan bütün iç yollar herkese kapalıdır.
 		mockMvc.perform(get("/internal/events")).andExpect(status().isUnauthorized());
 		// Kullanıcı token'ı iç yollarda geçmez (yola göre doğrulayıcı seçilir), rolü ne olursa olsun.
 		mockMvc.perform(get("/internal/v1/accounts/" + USER_ID).with(bearer(AuthTestSupport.userToken(USER_ID, "ADMIN"))))
 				.andExpect(status().isUnauthorized());
-		// Hesap silme ucu henüz yok: geçerli bir servis token'ı bile tanımsız iç yolda 403 alır.
-		mockMvc.perform(delete("/internal/v1/accounts/" + USER_ID)
+		// Geçerli bir silme token'ı bile tanımsız iç yolda 403 alır.
+		mockMvc.perform(delete("/internal/v1/contents/" + USER_ID)
 				.with(bearer(AuthTestSupport.serviceToken("svc:auth-service", "account:erase"))))
 				.andExpect(status().isForbidden());
 		verifyNoInteractions(inboundEventService);

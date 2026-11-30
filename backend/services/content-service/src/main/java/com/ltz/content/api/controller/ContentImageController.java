@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,9 +35,10 @@ public class ContentImageController {
 
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@ResponseStatus(HttpStatus.CREATED)
-	public ContentImageResponse addImage(@PathVariable UUID contentId, @RequestPart("file") MultipartFile file)
+	public ContentImageResponse addImage(@PathVariable UUID contentId, @RequestPart("file") MultipartFile file,
+			@RequestParam(required = false) String altTr, @RequestParam(required = false) String altEn)
 			throws IOException {
-		return imageService.addImage(contentId, file.getBytes());
+		return imageService.addImage(contentId, file.getBytes(), altTr, altEn);
 	}
 
 	/**
