@@ -14488,7 +14488,7 @@ tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 mod�
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler; Profil > Performans: Paylaşımlarım; Oyun sayfası > Oyuncu deneyimleri: `gameId` filtreli keşif)
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler. Profil > Performans: Paylaşımlarım. Oyun sayfası > Performans deneyimleri: `gameId` filtreli keşif.)
 
 Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
 otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
@@ -14580,8 +14580,10 @@ retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, 
 düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
 FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`
 (iki ayrı tarayıcı bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 benzer sistem kartını görür, yayından
-kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px). Bu e2e canlı backend yetkisini
-kanıtlamaz; sözleşme fixture'ıdır.
+kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px).
+CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle
+üç test hesabı, beş donanım profili ve üç oyunda yayınlama, benzerlik, filtreleme, oyun sekmesi,
+düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı.
 
 ## NOTIFICATION
 

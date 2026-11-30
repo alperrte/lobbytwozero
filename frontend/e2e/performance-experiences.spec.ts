@@ -21,7 +21,7 @@ function createBackend() {
 }
 type Backend = ReturnType<typeof createBackend>;
 
-async function install(context: BrowserContext, page: Page, who: Who, backend: Backend, options: { failFirstPublish?: boolean } = {}) {
+async function install(context: BrowserContext, page: Page, who: Who, backend: Backend, options: { failFirstPublish?: boolean; computersUnavailable?: boolean; computerPages?: number } = {}) {
   const baseURL = test.info().project.use.baseURL;
   if (!baseURL) throw new Error("Fixtures require a Playwright baseURL");
   const origin = new URL(baseURL).origin;
@@ -45,7 +45,13 @@ async function install(context: BrowserContext, page: Page, who: Who, backend: B
     if (path === "/api/v1/performance/devices") return reply([]);
     if (path === "/api/v1/performance/sync-consent") return reply({ granted: false, grantedAt: null, revokedAt: null });
     if (path === "/api/v1/performance/sessions") return reply({ items: [], page: 0, size: 20, hasNext: false, totalElements: 0 });
-    if (path === "/api/v1/hardware/profiles") return reply({ items: [{ id: me.profileId, name: "Fixture computer", deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z" }], page: 0, size: 12, totalElements: 1, totalPages: 1 });
+    if (path === "/api/v1/hardware/profiles") {
+      if (options.computersUnavailable) return reply({ code: "DEPENDENCY_UNAVAILABLE" }, 503);
+      const index = Number(url.searchParams.get("page") ?? 0);
+      const totalPages = options.computerPages ?? 1;
+      const computer = { id: index === 0 ? me.profileId : crypto.randomUUID(), name: index === 0 ? "Fixture computer" : `Fixture computer page ${index + 1}`, deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z" };
+      return reply({ items: [computer], page: index, size: 12, totalElements: totalPages, totalPages });
+    }
     if (path === "/api/v1/game/games/search") return reply({ items: [{ game: { gameId, title: "Fixture Game" } }] });
     if (path === "/api/v1/performance/experiences/preview") return reply({ hardware, publishable: true });
     if (path === "/api/v1/performance/experiences/mine") return reply(backend.store.filter((item) => item.owner === who).map((item) => ({
@@ -76,6 +82,15 @@ async function install(context: BrowserContext, page: Page, who: Who, backend: B
       const found = backend.store.find((item) => item.id === unpublish[1] && item.owner === who);
       if (!found) return reply({ code: "NOT_FOUND" }, 404);
       found.published = false; found.version += 1;
+      return reply(card(found, true));
+    }
+    const republish = path.match(/^\/api\/v1\/performance\/experiences\/([^/]+)\/publish$/);
+    if (republish && request.method() === "POST") {
+      expect(request.headers()["x-xsrf-token"]).toBe(me.token);
+      expect(request.postDataJSON()).toEqual({ consent: true });
+      const found = backend.store.find((item) => item.id === republish[1] && item.owner === who);
+      if (!found) return reply({ code: "NOT_FOUND" }, 404);
+      found.published = true; found.version += 1;
       return reply(card(found, true));
     }
     return reply({}, 404);
@@ -111,6 +126,12 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   await pageOne.goto("/tr/performans/panel");
   const form = await fillShareForm(pageOne, "one");
   const publish = form.getByRole("button", { name: "Yayımla", exact: true });
+  await expect(publish).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  const computer = form.locator("#share-computer");
+  await chooseOption(computer, { index: 0 });
+  await chooseOption(computer, accounts.one.profileId);
+  await expect(form.getByRole("checkbox")).not.toBeChecked();
   await expect(publish).toBeDisabled();
   await form.getByRole("checkbox").check();
   await publish.click();
@@ -158,6 +179,15 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   await expect(again.getByText("Henüz paylaşılmış deneyim yok")).toBeVisible();
   await expect(again.getByTestId("experience-card")).toHaveCount(0);
 
+  await mine.getByRole("button", { name: "Yeniden yayımla" }).click();
+  await pageOne.getByRole("dialog").getByRole("button", { name: "Vazgeç" }).click();
+  await expect(mine.getByTestId("my-experience")).toContainText("Yayında değil");
+  await mine.getByRole("button", { name: "Yeniden yayımla" }).click();
+  await pageOne.getByRole("dialog").getByRole("button", { name: "Yeniden yayımla" }).click();
+  await expect(mine.getByTestId("my-experience").getByText("Yayında", { exact: true })).toBeVisible();
+  await pageTwo.reload();
+  await expect(again.getByTestId("experience-card")).toHaveCount(1);
+
   await contextOne.close();
   await contextTwo.close();
 });
@@ -186,4 +216,21 @@ test("mobile: share form and discovery fit without horizontal scroll", async ({ 
   await fillShareForm(page, "one");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/playwright/performance-experiences-375.png", fullPage: true });
+});
+
+test("hardware failure can be retried and computers past the third page can be chosen", async ({ page, context }) => {
+  const hardware = { computersUnavailable: true, computerPages: 4 };
+  await install(context, page, "one", createBackend(), hardware);
+  await page.goto("/tr/performans/panel");
+  const main = page.getByRole("main");
+  const error = main.getByRole("alert");
+  await expect(error).toContainText("Bağımlı servis");
+  await expect(main.getByText("Kayıtlı bilgisayarın yok.")).toHaveCount(0);
+  hardware.computersUnavailable = false;
+  await error.getByRole("button").click();
+  await main.getByRole("button", { name: "Deneyim paylaş", exact: true }).click();
+  const computer = main.locator("#share-computer");
+  await computer.click();
+  await page.getByRole("option", { name: "Fixture computer page 4" }).click();
+  await expect(computer).toHaveText("Fixture computer page 4");
 });

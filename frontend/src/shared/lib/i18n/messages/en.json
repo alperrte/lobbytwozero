@@ -3856,7 +3856,7 @@
       "previewTitle": "Hardware summary to be published",
       "previewHint": "Only processor, graphics card and RAM are visible. Your computer name and account are not shared.",
       "previewEmpty": "This computer has no hardware that can be published. Add components in My Computers.",
-      "consent": "I agree to publish this hardware summary and the values I entered publicly.",
+      "consent": "I agree to share this hardware summary and the values I entered with signed-in players.",
       "consentHint": "After publishing you can edit, unpublish or delete it.",
       "publish": "Publish",
       "publishing": "Publishing…",
@@ -3879,6 +3879,8 @@
       "save": "Save",
       "unpublish": "Unpublish",
       "republish": "Publish again",
+      "republishTitle": "Publish this experience again?",
+      "republishDescription": "Your saved hardware summary and experience will be visible to signed-in players again.",
       "delete": "Delete",
       "deleteTitle": "Delete this experience?",
       "deleteDescription": "This experience will be permanently deleted. This cannot be undone."

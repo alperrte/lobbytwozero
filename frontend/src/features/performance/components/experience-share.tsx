@@ -53,7 +53,7 @@ export function ExperienceValueFields({ draft, onChange, invalid, idPrefix }: { 
 
 const emptyDraft: ExperienceDraft = { resolution: "", preset: "", fps: "", note: "" };
 
-export function ExperienceShare({ accountId, computers, computersLoading, onClose, onPublished }: { accountId: string; computers: Computer[]; computersLoading: boolean; onClose: () => void; onPublished: () => void }) {
+export function ExperienceShare({ accountId, computers, computersLoading, computersUnavailable, onClose, onPublished }: { accountId: string; computers: Computer[]; computersLoading: boolean; computersUnavailable: boolean; onClose: () => void; onPublished: () => void }) {
   const t = useTranslations("Performance.experiences");
   const [game, setGame] = useState<GameChoice | null>(null);
   const [computerId, setComputerId] = useState("");
@@ -99,9 +99,9 @@ export function ExperienceShare({ accountId, computers, computersLoading, onClos
         <GameSearchField label={t("game")} value={game} onChange={setGame} />
         <div>
           <label htmlFor="share-computer" className="mb-1.5 block text-sm font-medium">{t("myComputer")}</label>
-          <Select id="share-computer" value={computerId} onChange={setComputerId} disabled={computersLoading}
+          <Select id="share-computer" value={computerId} onChange={(value) => { setComputerId(value); setConsent(false); }} disabled={computersLoading || computersUnavailable || pending}
             options={[{ value: "", label: t("chooseComputer") }, ...computers.map((item) => ({ value: item.id, label: item.name }))]} />
-          {!computersLoading && computers.length === 0
+          {!computersLoading && !computersUnavailable && computers.length === 0
             ? <p className="mt-2 text-sm text-text-secondary">{t("noComputers")} <Link href="/profile/computers" className="font-semibold text-brand-text hover:underline">{t("goToComputers")}</Link></p>
             : null}
         </div>

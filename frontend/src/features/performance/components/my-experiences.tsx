@@ -20,6 +20,7 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
   const [draft, setDraft] = useState(toDraft(item));
   const [invalid, setInvalid] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRepublish, setConfirmRepublish] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
   const published = item.status === "PUBLISHED";
@@ -57,11 +58,16 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
         <button className={control} disabled={pending} onClick={() => setEditing(true)}>{t("edit")}</button>
         {published
           ? <button className={control} disabled={pending} onClick={() => void run(() => performanceApi.unpublishExperience(item.id, signal()))}>{t("unpublish")}</button>
-          : <button className={control} disabled={pending} onClick={() => void run(() => performanceApi.republishExperience(item.id, signal()))}>{t("republish")}</button>}
+          : <button className={control} disabled={pending} onClick={() => setConfirmRepublish(true)}>{t("republish")}</button>}
         <button className={control} disabled={pending} onClick={() => setConfirmDelete(true)}>{t("delete")}</button>
       </div>
     </>}
-    {error ? <PerformanceError error={error} /> : null}
+    {error && !confirmRepublish ? <PerformanceError error={error} /> : null}
+    {confirmRepublish ? <ConfirmDialog title={t("republishTitle")} description={t("republishDescription")} confirmLabel={t("republish")}
+      cancelLabel={t("cancel")} busy={pending} onCancel={() => { setError(undefined); setConfirmRepublish(false); }}
+      onConfirm={() => void run(() => performanceApi.republishExperience(item.id, signal()), () => setConfirmRepublish(false))}>
+      <PerformanceError error={error} />
+    </ConfirmDialog> : null}
     {confirmDelete ? <ConfirmDialog tone="danger" title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("delete")} cancelLabel={t("cancel")} busy={pending}
       onCancel={() => setConfirmDelete(false)} onConfirm={() => void run(() => performanceApi.deleteExperience(item.id, signal()), () => setConfirmDelete(false))} /> : null}
   </li>;

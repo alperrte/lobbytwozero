@@ -3856,7 +3856,7 @@
       "previewTitle": "Yayımlanacak donanım özeti",
       "previewHint": "Yalnız işlemci, ekran kartı ve RAM görünür. Bilgisayar adın ve hesabın paylaşılmaz.",
       "previewEmpty": "Bu bilgisayarda yayımlanabilecek donanım bilgisi yok. Bilgisayarlarım sayfasından bileşen ekle.",
-      "consent": "Bu donanım özetinin ve girdiğim değerlerin herkese açık yayımlanmasını onaylıyorum.",
+      "consent": "Bu donanım özetinin ve girdiğim değerlerin oturum açan oyuncularla paylaşılmasını onaylıyorum.",
       "consentHint": "Yayımladıktan sonra düzenleyebilir, yayından kaldırabilir veya silebilirsin.",
       "publish": "Yayımla",
       "publishing": "Yayımlanıyor…",
@@ -3879,6 +3879,8 @@
       "save": "Kaydet",
       "unpublish": "Yayından kaldır",
       "republish": "Yeniden yayımla",
+      "republishTitle": "Deneyim yeniden yayımlansın mı?",
+      "republishDescription": "Kayıtlı donanım özeti ve deneyimin oturum açan oyunculara tekrar gösterilecek.",
       "delete": "Sil",
       "deleteTitle": "Deneyim silinsin mi?",
       "deleteDescription": "Bu deneyim kalıcı olarak silinir. Bu işlem geri alınamaz."

@@ -60,36 +60,49 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
      */
     @Override
     public Optional<HardwareSnapshot> ownedSnapshot(String authorization, UUID profileId) {
-        String cpuName = null;
-        String gpuName = null;
-        String gpuBrand = null;
-        UUID cpuId = null;
-        UUID gpuId = null;
-        long ramGb = 0;
+        var summary = new SnapshotComponents();
         for (int page = 0; page < SNAPSHOT_MAX_PAGES; page++) {
             var profile = findProfile(authorization, profileId, page, SNAPSHOT_PAGE_SIZE);
             if (profile == null) return Optional.empty();
             var components = profile.path("components");
             if (!components.isArray()) throw new ServiceDependencyUnavailableException(UNAVAILABLE);
-            for (JsonNode component : components) {
-                String category = component.path("category").asString("");
-                String model = displayName(component.path("brandName").asString(""), component.path("modelName").asString(""));
-                if ("CPU".equals(category) && cpuName == null && model != null) {
-                    cpuName = model;
-                    cpuId = readUuid(component.path("productId"));
-                } else if ("GPU".equals(category) && gpuName == null && model != null) {
-                    gpuName = trimToNull(component.path("modelName").asString(""));
-                    gpuBrand = trimToNull(component.path("brandName").asString(""));
-                    gpuId = readUuid(component.path("productId"));
-                } else if ("RAM".equals(category)) {
-                    ramGb += ramOf(component);
-                }
-            }
+            for (JsonNode component : components) summary.add(component);
             if (!profile.path("page").path("hasNext").asBoolean(false)) break;
         }
-        gpuName = gpuDisplayName(authorization, gpuId, gpuName, gpuBrand);
-        Integer ram = ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
-        return Optional.of(new HardwareSnapshot(cpuId, cpuName, gpuId, gpuName, ram));
+        String gpuName = gpuDisplayName(authorization, summary.gpuId, summary.gpuName, summary.gpuBrand);
+        return Optional.of(new HardwareSnapshot(summary.cpuId, summary.cpuName, summary.gpuId, gpuName, summary.ramCapacity()));
+    }
+
+    private static final class SnapshotComponents {
+        private String cpuName;
+        private String gpuName;
+        private String gpuBrand;
+        private UUID cpuId;
+        private UUID gpuId;
+        private long ramGb;
+
+        private void add(JsonNode component) {
+            String category = component.path("category").asString("");
+            if ("RAM".equals(category)) {
+                ramGb += ramOf(component);
+                return;
+            }
+            String model = trimToNull(component.path("modelName").asString(""));
+            if (model == null) return;
+            String brand = trimToNull(component.path("brandName").asString(""));
+            if ("CPU".equals(category) && cpuName == null) {
+                cpuName = displayName(brand, model);
+                cpuId = readUuid(component.path("productId"));
+            } else if ("GPU".equals(category) && gpuName == null) {
+                gpuName = model;
+                gpuBrand = brand;
+                gpuId = readUuid(component.path("productId"));
+            }
+        }
+
+        private Integer ramCapacity() {
+            return ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
+        }
     }
 
     /**

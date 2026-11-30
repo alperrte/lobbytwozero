@@ -41,10 +41,10 @@ function CardSkeleton() {
   return <div className="h-40 animate-pulse rounded-panel border border-border bg-surface-elevated motion-reduce:animate-none" aria-hidden="true" />;
 }
 
-type FeedProps = { accountId: string; computers: Computer[]; computersLoading: boolean; revision: number };
+type FeedProps = { accountId: string; computers: Computer[]; computersLoading: boolean; computersUnavailable: boolean; revision: number };
 
 /** Kampanyalar benzeri akış: tüm oyunların paylaşılmış deneyimleri; oyun, bilgisayar ve benzerlik filtreleri. */
-export function ExperienceFeed({ accountId, computers, computersLoading, revision }: FeedProps) {
+export function ExperienceFeed({ accountId, computers, computersLoading, computersUnavailable, revision }: FeedProps) {
   const t = useTranslations("Performance.experiences");
   const [game, setGame] = useState<GameChoice | null>(null);
   // null = kullanıcı dokunmadı: ilk bilgisayar seçili gelir ki benzer sistem rozetleri hemen görünsün.
@@ -70,7 +70,7 @@ export function ExperienceFeed({ accountId, computers, computersLoading, revisio
       <GameSearchField label={t("game")} value={game} onChange={change(setGame)} />
       <div>
         <label htmlFor="discover-computer" className="mb-1.5 block text-sm font-medium text-text-primary">{t("myComputer")}</label>
-        <Select id="discover-computer" value={computerId} onChange={change(setComputerChoice)} disabled={computersLoading}
+        <Select id="discover-computer" value={computerId} onChange={change(setComputerChoice)} disabled={computersLoading || computersUnavailable}
           options={[{ value: "", label: t("noComputerSelected") }, ...computers.map((item) => ({ value: item.id, label: item.name }))]} />
       </div>
       <ResolutionSelect id="discover-resolution" label={t("resolution")} allLabel={t("all")} value={resolution} onChange={change(setResolution)} />
@@ -84,7 +84,7 @@ export function ExperienceFeed({ accountId, computers, computersLoading, revisio
         {filtered ? <button type="button" className={control} onClick={clear}>{t("clearFilters")}</button> : null}
       </div>
     </div>
-    {!computersLoading && computers.length === 0
+    {!computersLoading && !computersUnavailable && computers.length === 0
       ? <p className="text-sm text-text-secondary">{t("noComputers")} <Link href="/profile/computers" className="font-semibold text-brand-text hover:underline">{t("goToComputers")}</Link></p>
       : null}
     {result.loading && !data ? <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3" aria-busy="true" aria-label={t("loading")}>
