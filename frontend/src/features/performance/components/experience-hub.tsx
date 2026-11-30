@@ -29,6 +29,6 @@ export function ExperienceHub({ accountId }: { accountId: string }) {
     {published ? <p role="status" className="text-sm font-medium text-success-text">{t("published")} <Link href="/profile" className="font-semibold text-brand-text hover:underline">{t("manageInProfile")}</Link></p> : null}
     {sharing ? <ExperienceShare accountId={accountId} computers={computers} computersLoading={loading} onClose={() => setSharing(false)}
       onPublished={() => { setSharing(false); setPublished(true); setRevision((value) => value + 1); }} /> : null}
-    <ExperienceFeed accountId={accountId} computers={computers} computersLoading={loading} revision={revision} />
+    {!sharing ? <ExperienceFeed accountId={accountId} computers={computers} computersLoading={loading} revision={revision} /> : null}
   </div>;
 }

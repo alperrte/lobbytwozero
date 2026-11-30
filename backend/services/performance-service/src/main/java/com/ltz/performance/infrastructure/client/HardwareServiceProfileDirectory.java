@@ -72,7 +72,7 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
             if (!components.isArray()) throw new ServiceDependencyUnavailableException(UNAVAILABLE);
             for (JsonNode component : components) {
                 String category = component.path("category").asString("");
-                String model = trimToNull(component.path("modelName").asString(""));
+                String model = displayName(component.path("brandName").asString(""), component.path("modelName").asString(""));
                 if ("CPU".equals(category) && cpuName == null && model != null) {
                     cpuName = model;
                     cpuId = readUuid(component.path("productId"));
@@ -104,6 +104,15 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
         } catch (IllegalArgumentException _) {
             return null;
         }
+    }
+
+    /** Marka varsa ve model adı markayla başlamıyorsa "Marka Model" yapar; yalnız parça kodu olan modeller okunur kalır. */
+    private static String displayName(String brand, String model) {
+        var cleanModel = trimToNull(model);
+        var cleanBrand = trimToNull(brand);
+        if (cleanModel == null || cleanBrand == null) return cleanModel;
+        if (cleanModel.regionMatches(true, 0, cleanBrand, 0, cleanBrand.length())) return cleanModel;
+        return trimToNull(cleanBrand + " " + cleanModel);
     }
 
     private static String trimToNull(String value) {

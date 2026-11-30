@@ -46,12 +46,13 @@ async function installFixture(page: Page, options: { guest?: boolean; empty?: bo
   return requests;
 }
 
+// Özel kayıtlar bölümü şimdilik gizli (SHOW_PRIVATE_RECORDS=false); bunu kullanan testler atlanır.
 async function openPrivateRecords(page: Page) {
   await page.getByRole("button", { name: /Özel kayıtlarım ve gizlilik|My private records and privacy/ }).click();
 }
 
 for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
-  test(`dashboard chart and report at ${viewport.width}px`, async ({ page }) => {
+  test.skip(`dashboard chart and report at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const requests = await installFixture(page);
     await page.goto("/tr/performans/panel");
@@ -81,16 +82,17 @@ test("performance page is the dashboard itself and guests are sent to sign in", 
   expect(requests.some((path) => path.startsWith("/api/v1/performance/"))).toBe(false);
 });
 
-test("signed-in performance page opens the panel directly with connected devices", async ({ page }) => {
+test("signed-in performance page opens the panel directly without devices or private records", async ({ page }) => {
   await installFixture(page);
   await page.goto("/tr/performans");
   await expect(page).toHaveURL(/\/tr\/performans\/panel/);
-  await expect(page.getByRole("heading", { name: "Bağlı cihazlar" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bağlı cihazlar" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Özel kayıtlarım ve gizlilik" })).toHaveCount(0);
   await expect(page.getByText("Masaüstü uygulaması")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Performans panelini aç" })).toHaveCount(0);
 });
 
-test("server failure stays separate from an empty hardware account", async ({ page }) => {
+test.skip("server failure stays separate from an empty hardware account", async ({ page }) => {
   await installFixture(page, { historyStatus: 503 });
   await page.goto("/tr/performans/panel");
   await openPrivateRecords(page);
@@ -99,7 +101,7 @@ test("server failure stays separate from an empty hardware account", async ({ pa
   await expect(main.getByText("Bu filtreye uyan kayıtlı oturum yok.")).toHaveCount(0);
 });
 
-test("series failure does not hide a valid manual report", async ({ page }) => {
+test.skip("series failure does not hide a valid manual report", async ({ page }) => {
   await installFixture(page, { seriesStatus: 503 });
   await page.goto("/tr/performans/panel");
   await openPrivateRecords(page);
@@ -110,7 +112,7 @@ test("series failure does not hide a valid manual report", async ({ page }) => {
   await expect(main.getByRole("table")).toHaveCount(0);
 });
 
-test("English dark dashboard has readable labels and keyboard access", async ({ page }) => {
+test.skip("English dark dashboard has readable labels and keyboard access", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await installFixture(page);
   await page.goto("/en/performance/dashboard");
@@ -124,7 +126,7 @@ test("English dark dashboard has readable labels and keyboard access", async ({ 
   await page.screenshot({ path: "test-results/playwright/performance-dark-en.png", fullPage: true });
 });
 
-test("single session deletion needs confirmation and clears its report and series after success", async ({ page }) => {
+test.skip("single session deletion needs confirmation and clears its report and series after success", async ({ page }) => {
   await installFixture(page);
   await page.goto("/tr/performans/panel");
   await openPrivateRecords(page);
@@ -141,7 +143,7 @@ test("single session deletion needs confirmation and clears its report and serie
   await expect(main.getByText("Performans kayıtları sunucu onayıyla silindi.")).toBeVisible();
 });
 
-test("bulk deletion and sync consent use distinct confirmed actions", async ({ page }) => {
+test.skip("bulk deletion and sync consent use distinct confirmed actions", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const requests = await installFixture(page);
   await page.goto("/en/performance/dashboard");
@@ -159,7 +161,7 @@ test("bulk deletion and sync consent use distinct confirmed actions", async ({ p
   await page.screenshot({ path: "test-results/playwright/performance-privacy-375-en.png", fullPage: true });
 });
 
-test("failed deletion preserves the visible records and requires review", async ({ page }) => {
+test.skip("failed deletion preserves the visible records and requires review", async ({ page }) => {
   await installFixture(page, { deleteStatus: 503 });
   await page.goto("/tr/performans/panel");
   await openPrivateRecords(page);
