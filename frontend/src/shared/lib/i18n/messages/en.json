@@ -2487,6 +2487,7 @@
       "activity": "Activity",
       "games": "Games",
       "hardware": "Hardware",
+      "performance": "Performance",
       "friends": "Friends"
     },
     "stats": {
@@ -3783,6 +3784,19 @@
       "network": "Unable to connect or the request timed out. Check your connection."
     },
     "experiences": {
+      "pageTitle": "Performance experiences",
+      "pageDescription": "See how games run for other players, filter for systems similar to yours, and share your own experience.",
+      "similarOnly": "Similar systems only",
+      "similarOnlyHint": "Reports from systems with the same graphics card, processor or RAM as your selected computer.",
+      "similarOnlyNeedsComputer": "Select a computer to use this.",
+      "clearFilters": "Clear filters",
+      "loading": "Loading experiences",
+      "emptyTitle": "No experiences shared yet",
+      "emptyDescription": "You can share the first one.",
+      "emptyFilteredTitle": "No experiences match these filters",
+      "emptySimilar": "No reports from systems similar to yours match this filter. Try turning off similar systems only.",
+      "pagination": "Pagination",
+      "settings": "Game settings",
       "declared": "Player-declared",
       "hardwareFrozen": "Hardware is shown as it was when the report was shared.",
       "mine": "Your report",
@@ -3842,6 +3856,7 @@
       "publish": "Publish",
       "publishing": "Publishing…",
       "published": "Your experience is published.",
+      "manageInProfile": "Manage your shares from the Performance tab on your profile.",
       "cancel": "Cancel",
       "invalid": {
         "resolution": "Enter the resolution like 1920x1080.",
@@ -3979,6 +3994,7 @@
     "uncertainMutation": "The outcome is uncertain. Check the current server state before trying again.",
     "reviewData": "Check current state",
     "reviewRequired": "Check current state first",
+    "privateRecords": "My private records and privacy",
     "compatibilityAndRecommendations": "Game compatibility and recommendations"
   },
   "Recommendation": {

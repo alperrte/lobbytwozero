@@ -16,6 +16,7 @@ import { ProfileHardware } from "./profile-hardware";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { primaryLinkClass, ProfileHeader } from "./profile-header";
 import { ProfileOverview } from "./profile-overview";
+import { ProfilePerformance } from "./profile-performance";
 import { ProfileStateNotice } from "./profile-state-notice";
 import { ProfileStatsStrip } from "./profile-stats";
 import { panelId, ProfileTabs, profileTabs, tabId, type ProfileTabId } from "./profile-tabs";
@@ -141,6 +142,8 @@ function TabBody({
       return <ProfileFriends friends={friends} />;
     case "hardware":
       return <ProfileHardware hardware={hardware} />;
+    case "performance":
+      return accountId ? <ProfilePerformance accountId={accountId} /> : null;
   }
 }
 

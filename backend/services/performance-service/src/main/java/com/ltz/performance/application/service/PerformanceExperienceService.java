@@ -165,13 +165,14 @@ public class PerformanceExperienceService {
      * benzerler öne alınır (katalog CPU/GPU kimliği, RAM miktarı); verilmezse benzerlik hesaplanmaz.
      */
     public ExperiencePageResponse discover(UUID userId, String authorization, UUID gameId, UUID hardwareProfileId,
-            String resolution, GraphicsPreset graphicsPreset, int page, int size) {
+            String resolution, GraphicsPreset graphicsPreset, boolean similarOnly, int page, int size) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException("Invalid page");
+        if (similarOnly && hardwareProfileId == null) throw new IllegalArgumentException("similarOnly needs a computer");
         var own = hardwareProfileId == null ? null : ownedSnapshot(authorization, hardwareProfileId);
         var result = transaction.execute(_ -> {
             guard.requireActive(userId);
             return discovery.find(userId, gameId, resolution, graphicsPreset == null ? null : graphicsPreset.name(),
-                    own, page, size);
+                    own, similarOnly, page, size);
         });
         long seen = (long) page * size + result.items().size();
         return new ExperiencePageResponse(result.items().stream().map(SharedExperienceResponse::from).toList(), page,

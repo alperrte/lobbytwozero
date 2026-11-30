@@ -59,13 +59,14 @@ public class PerformanceExperienceController {
     @GetMapping
     @Operation(summary = "PERF-22: Bir oyunun yayımlanmış deneyimleri; hardwareProfileId verilirse benzer sistemler öne alınır")
     public ResponseEntity<ExperiencePageResponse> discover(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestParam UUID gameId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestParam(required = false) UUID gameId,
             @RequestParam(required = false) UUID hardwareProfileId,
             @RequestParam(required = false) @Pattern(regexp = "^\\d{3,5}x\\d{3,5}$") String resolution,
             @RequestParam(required = false) GraphicsPreset graphicsPreset,
+            @RequestParam(defaultValue = "false") boolean similarOnly,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return PerformanceControllerSupport.privateResponse(experiences.discover(actor.requireUserId(), authorization,
-                gameId, hardwareProfileId, resolution, graphicsPreset, page, size));
+                gameId, hardwareProfileId, resolution, graphicsPreset, similarOnly, page, size));
     }
 
     @GetMapping("/mine")

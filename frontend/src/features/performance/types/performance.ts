@@ -50,7 +50,7 @@ export type SharedExperience = {
   graphicsPreset: GraphicsPreset; avgFps: number; note: string | null; publishedAt: string; matchReasons: MatchReason[]; mine: boolean;
 };
 export type ExperiencePage = { items: SharedExperience[]; page: number; size: number; hasNext: boolean; totalElements: number };
-export type ExperienceFilter = { gameId: string; hardwareProfileId?: string; resolution?: string; graphicsPreset?: GraphicsPreset; page: number };
+export type ExperienceFilter = { gameId?: string; similarOnly?: boolean; hardwareProfileId?: string; resolution?: string; graphicsPreset?: GraphicsPreset; page: number };
 export type MyExperience = Omit<SharedExperience, "matchReasons" | "mine" | "publishedAt"> & {
   hardwareProfileId: string; status: "PUBLISHED" | "UNPUBLISHED"; consentedAt: string; publishedAt: string | null;
   createdAt: string; updatedAt: string; version: number;

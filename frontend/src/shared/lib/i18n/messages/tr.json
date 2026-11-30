@@ -2487,6 +2487,7 @@
       "activity": "Aktivite",
       "games": "Oyunlar",
       "hardware": "Donanım",
+      "performance": "Performans",
       "friends": "Arkadaşlar"
     },
     "stats": {
@@ -3783,6 +3784,19 @@
       "network": "Bağlantı kurulamadı veya istek zaman aşımına uğradı. Bağlantını kontrol et."
     },
     "experiences": {
+      "pageTitle": "Performans deneyimleri",
+      "pageDescription": "Oyuncuların oyunlarda yaşadığı performansı gör, kendi bilgisayarına benzer sistemleri filtrele ve kendi deneyimini paylaş.",
+      "similarOnly": "Yalnız benzer sistemler",
+      "similarOnlyHint": "Seçili bilgisayarınla aynı ekran kartı, işlemci veya RAM'e sahip paylaşımlar.",
+      "similarOnlyNeedsComputer": "Bunun için bir bilgisayar seç.",
+      "clearFilters": "Filtreleri temizle",
+      "loading": "Deneyimler yükleniyor",
+      "emptyTitle": "Henüz paylaşılmış deneyim yok",
+      "emptyDescription": "İlk deneyimi sen paylaşabilirsin.",
+      "emptyFilteredTitle": "Filtreye uyan deneyim yok",
+      "emptySimilar": "Bilgisayarına benzer sistemlerden bu filtreyle paylaşım yok. Yalnız benzer sistemler seçeneğini kapatmayı dene.",
+      "pagination": "Sayfalama",
+      "settings": "Oyun ayarları",
       "declared": "Oyuncu beyanı",
       "hardwareFrozen": "Donanım bilgisi paylaşım anındaki hâliyle gösterilir.",
       "mine": "Senin paylaşımın",
@@ -3842,6 +3856,7 @@
       "publish": "Yayımla",
       "publishing": "Yayımlanıyor…",
       "published": "Deneyimin yayımlandı.",
+      "manageInProfile": "Paylaşımlarını profilindeki Performans sekmesinden yönet.",
       "cancel": "Vazgeç",
       "invalid": {
         "resolution": "Çözünürlüğü 1920x1080 biçiminde gir.",
@@ -3979,6 +3994,7 @@
     "uncertainMutation": "İşlemin sonucu kesinleşmedi. Yeniden denemeden önce sunucudaki güncel durumu kontrol et.",
     "reviewData": "Güncel durumu kontrol et",
     "reviewRequired": "Önce güncel durumu kontrol et",
+    "privateRecords": "Özel kayıtlarım ve gizlilik",
     "compatibilityAndRecommendations": "Oyun uyumluluğu ve öneriler"
   },
   "Recommendation": {

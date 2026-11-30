@@ -54,7 +54,9 @@ async function install(context: BrowserContext, page: Page, who: Who, backend: B
     })));
     if (path === "/api/v1/performance/experiences" && request.method() === "GET") {
       backend.sharedUrls.push(path + url.search);
-      const items = backend.store.filter((item) => item.published && item.owner !== who).map((item) => card(item, false));
+      const similarOnly = url.searchParams.get("similarOnly") === "true";
+      const items = backend.store.filter((item) => item.published && item.owner !== who).map((item) => card(item, false))
+        .filter((item) => !similarOnly || item.matchReasons.length > 0);
       return reply({ items, page: 0, size: 10, hasNext: false, totalElements: items.length });
     }
     if (path === "/api/v1/performance/experiences" && request.method() === "POST") {
@@ -115,37 +117,45 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   await expect(pageOne.getByRole("status").filter({ hasText: "Deneyimin yayımlandı." })).toBeVisible();
   expect(backend.publishBodies).toHaveLength(1);
   expect(backend.publishBodies[0]).toMatchObject({ gameId, hardwareProfileId: accounts.one.profileId, resolution: "1920x1080", graphicsPreset: "HIGH", avgFps: 87.5, note: "Akıcı çalıştı", consent: true });
+  // Own shares are managed from the profile, not from the performance page.
+  await expect(pageOne.getByRole("region", { name: "Paylaşımlarım" })).toHaveCount(0);
+  await pageOne.getByRole("link", { name: /profilindeki Performans sekmesinden/ }).click();
+  await pageOne.getByRole("tab", { name: "Performans", exact: true }).click();
   const mine = pageOne.getByRole("region", { name: "Paylaşımlarım" });
   await expect(mine.getByTestId("my-experience")).toContainText("Yayında");
 
-  // Account 2 picks the same game and its own computer and sees the similar-system card.
+  // Account 2 opens the feed without picking a game: its first computer is preselected, so the similar-system card shows at once.
   await pageTwo.goto("/tr/performans/panel");
   const discovery = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
-  await expect(discovery.getByText("Deneyimleri görmek için bir oyun seç.")).toBeVisible();
-  await discovery.getByRole("searchbox").fill("Fixture");
-  await discovery.getByRole("button", { name: "Fixture Game", exact: true }).click();
-  await chooseOption(discovery.locator("#discover-computer"), accounts.two.profileId);
   const cards = discovery.getByTestId("experience-card");
   await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Fixture Game");
   await expect(cards.first()).toContainText("Aynı ekran kartı");
   await expect(cards.first()).toContainText("87.5 FPS");
   await expect(cards.first()).toContainText("1920x1080");
   await expect(cards.first()).toContainText("Oyuncu beyanı");
   await expect(cards.first()).toContainText("Akıcı çalıştı");
-  expect(backend.sharedUrls.some((entry) => entry.includes(`hardwareProfileId=${accounts.two.profileId}`))).toBe(true);
+  expect(backend.sharedUrls.some((entry) => entry.includes(`hardwareProfileId=${accounts.two.profileId}`) && !entry.includes("gameId="))).toBe(true);
   const html = await cards.first().innerHTML();
   expect(html).not.toContain(accounts.one.accountId);
   expect(html).not.toContain(accounts.one.profileId);
   expect(html).not.toContain("Fixture computer");
 
-  // Account 1 unpublishes; account 2 no longer sees it after refreshing the list.
+  // Similar-only filter keeps the similar report, and a game filter is sent as gameId.
+  await discovery.getByRole("checkbox", { name: "Yalnız benzer sistemler" }).check();
+  await expect(cards).toHaveCount(1);
+  expect(backend.sharedUrls.some((entry) => entry.includes("similarOnly=true"))).toBe(true);
+  await discovery.getByRole("searchbox").fill("Fixture");
+  await discovery.getByRole("button", { name: "Fixture Game", exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  expect(backend.sharedUrls.some((entry) => entry.includes(`gameId=${gameId}`))).toBe(true);
+
+  // Account 1 unpublishes; account 2 no longer sees it after reloading.
   await mine.getByRole("button", { name: "Yayından kaldır" }).click();
   await expect(mine.getByTestId("my-experience")).toContainText("Yayında değil");
   await pageTwo.reload();
   const again = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
-  await again.getByRole("searchbox").fill("Fixture");
-  await again.getByRole("button", { name: "Fixture Game", exact: true }).click();
-  await expect(again.getByText("Fixture Game için henüz yayımlanmış deneyim yok.")).toBeVisible();
+  await expect(again.getByText("Henüz paylaşılmış deneyim yok")).toBeVisible();
   await expect(again.getByTestId("experience-card")).toHaveCount(0);
 
   await contextOne.close();

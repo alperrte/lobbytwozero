@@ -26,6 +26,7 @@ async function installFixture(page: Page, options: { guest?: boolean; empty?: bo
     if (path === "/api/v1/user/me") return reply({ userId: accountId, displayName: "Fixture player", username: "fixture", avatarUrl: null });
     if (path === "/api/v1/performance/devices") return reply([]);
     if (path === "/api/v1/performance/experiences/mine") return reply([]);
+    if (path === "/api/v1/performance/experiences") return reply({ items: [], page: 0, size: 12, hasNext: false, totalElements: 0 });
     if (path === "/api/v1/performance/sync-consent") {
       if (request.method() !== "GET") { expect(request.headers()["x-xsrf-token"]).toBe("test-csrf"); granted = request.method() === "PUT"; }
       return reply({ granted, grantedAt: granted ? startedAt : null, revokedAt: null });
@@ -45,11 +46,16 @@ async function installFixture(page: Page, options: { guest?: boolean; empty?: bo
   return requests;
 }
 
+async function openPrivateRecords(page: Page) {
+  await page.getByRole("button", { name: /Özel kayıtlarım ve gizlilik|My private records and privacy/ }).click();
+}
+
 for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
   test(`dashboard chart and report at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const requests = await installFixture(page);
     await page.goto("/tr/performans/panel");
+    await openPrivateRecords(page);
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: "Recorded Fixture Game", exact: true })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
@@ -65,22 +71,30 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
   });
 }
 
-test("guest landing has a disabled download and private dashboard redirects", async ({ page }) => {
+test("performance page is the dashboard itself and guests are sent to sign in", async ({ page }) => {
   const requests = await installFixture(page, { guest: true });
   await page.goto("/en/performance");
-  await expect(page.getByRole("button", { name: "Download not available yet" })).toBeDisabled();
-  await expect(page.getByRole("main").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/login\?next=/);
   expect(requests.some((path) => path.startsWith("/api/v1/performance/"))).toBe(false);
   await page.goto("/en/performance/dashboard");
   await expect(page).toHaveURL(/\/en\/login\?next=/);
   expect(requests.some((path) => path.startsWith("/api/v1/performance/"))).toBe(false);
 });
 
+test("signed-in performance page opens the panel directly with connected devices", async ({ page }) => {
+  await installFixture(page);
+  await page.goto("/tr/performans");
+  await expect(page).toHaveURL(/\/tr\/performans\/panel/);
+  await expect(page.getByRole("heading", { name: "Bağlı cihazlar" })).toBeVisible();
+  await expect(page.getByText("Masaüstü uygulaması")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Performans panelini aç" })).toHaveCount(0);
+});
+
 test("server failure stays separate from an empty hardware account", async ({ page }) => {
   await installFixture(page, { historyStatus: 503 });
   await page.goto("/tr/performans/panel");
+  await openPrivateRecords(page);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "Kayıtlı bilgisayarın yok" })).toBeVisible();
   await expect(main.getByRole("alert")).toContainText("Bağımlı servis");
   await expect(main.getByText("Bu filtreye uyan kayıtlı oturum yok.")).toHaveCount(0);
 });
@@ -88,6 +102,7 @@ test("server failure stays separate from an empty hardware account", async ({ pa
 test("series failure does not hide a valid manual report", async ({ page }) => {
   await installFixture(page, { seriesStatus: 503 });
   await page.goto("/tr/performans/panel");
+  await openPrivateRecords(page);
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Recorded Fixture Game oturumunu incele" }).click();
   await expect(main.getByRole("alert")).toContainText("Bağımlı servis");
@@ -99,6 +114,7 @@ test("English dark dashboard has readable labels and keyboard access", async ({ 
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await installFixture(page);
   await page.goto("/en/performance/dashboard");
+  await openPrivateRecords(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const open = page.getByRole("button", { name: "Review Recorded Fixture Game session" });
   await open.focus();
@@ -111,6 +127,7 @@ test("English dark dashboard has readable labels and keyboard access", async ({ 
 test("single session deletion needs confirmation and clears its report and series after success", async ({ page }) => {
   await installFixture(page);
   await page.goto("/tr/performans/panel");
+  await openPrivateRecords(page);
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Recorded Fixture Game oturumunu incele" }).click();
   await main.getByRole("button", { name: "Bu oturumu sil", exact: true }).click();
@@ -128,6 +145,7 @@ test("bulk deletion and sync consent use distinct confirmed actions", async ({ p
   await page.setViewportSize({ width: 375, height: 812 });
   const requests = await installFixture(page);
   await page.goto("/en/performance/dashboard");
+  await openPrivateRecords(page);
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Grant sync consent", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Yes, grant consent" }).click();
@@ -144,6 +162,7 @@ test("bulk deletion and sync consent use distinct confirmed actions", async ({ p
 test("failed deletion preserves the visible records and requires review", async ({ page }) => {
   await installFixture(page, { deleteStatus: 503 });
   await page.goto("/tr/performans/panel");
+  await openPrivateRecords(page);
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Tüm performans oturumlarımı sil" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Evet, kalıcı olarak sil" }).click();

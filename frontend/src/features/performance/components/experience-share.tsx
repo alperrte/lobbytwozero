@@ -53,9 +53,8 @@ export function ExperienceValueFields({ draft, onChange, invalid, idPrefix }: { 
 
 const emptyDraft: ExperienceDraft = { resolution: "", preset: "", fps: "", note: "" };
 
-export function ExperienceShare({ accountId, computers, computersLoading, onPublished }: { accountId: string; computers: Computer[]; computersLoading: boolean; onPublished: () => void }) {
+export function ExperienceShare({ accountId, computers, computersLoading, onClose, onPublished }: { accountId: string; computers: Computer[]; computersLoading: boolean; onClose: () => void; onPublished: () => void }) {
   const t = useTranslations("Performance.experiences");
-  const [open, setOpen] = useState(false);
   const [game, setGame] = useState<GameChoice | null>(null);
   const [computerId, setComputerId] = useState("");
   const [draft, setDraft] = useState<ExperienceDraft>(emptyDraft);
@@ -63,7 +62,6 @@ export function ExperienceShare({ accountId, computers, computersLoading, onPubl
   const [invalid, setInvalid] = useState<string>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [done, setDone] = useState(false);
   // The same request id is reused for a retry of identical content so a lost response never duplicates a report.
   const attempt = useRef<{ signature: string; id: string }>(undefined);
   const preview = usePerformanceQuery(`preview:${accountId}:${computerId}`, (signal) => performanceApi.experiencePreview(computerId, signal), Boolean(computerId));
@@ -82,9 +80,6 @@ export function ExperienceShare({ accountId, computers, computersLoading, onPubl
     try {
       await performanceApi.publishExperience({ ...parsed.values, clientRequestId: attempt.current.id, gameId: game.gameId, hardwareProfileId: computerId, consent: true }, new AbortController().signal);
       attempt.current = undefined;
-      setDone(true);
-      setOpen(false);
-      setGame(null); setComputerId(""); setDraft(emptyDraft); setConsent(false);
       onPublished();
     } catch (cause) {
       setError(cause);
@@ -95,15 +90,11 @@ export function ExperienceShare({ accountId, computers, computersLoading, onPubl
 
   const canPublish = Boolean(preview.data?.publishable);
   return <section aria-labelledby="experience-share" className={`${panel} space-y-4`}>
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 id="experience-share" className="font-display text-2xl font-semibold">{t("shareTitle")}</h2>
-        <p className="mt-1 text-sm text-text-secondary">{t("shareDescription")}</p>
-      </div>
-      {!open ? <button className={control} onClick={() => { setOpen(true); setDone(false); }}>{t("shareAction")}</button> : null}
+    <div>
+      <h2 id="experience-share" className="font-display text-2xl font-semibold">{t("shareTitle")}</h2>
+      <p className="mt-1 text-sm text-text-secondary">{t("shareDescription")}</p>
     </div>
-    {done ? <p role="status" className="text-sm font-medium text-success-text">{t("published")}</p> : null}
-    {open ? <form className="space-y-4" onSubmit={submit} noValidate>
+    <form className="space-y-4" onSubmit={submit} noValidate>
       <div className="grid gap-4 md:grid-cols-2">
         <GameSearchField label={t("game")} value={game} onChange={setGame} />
         <div>
@@ -129,8 +120,8 @@ export function ExperienceShare({ accountId, computers, computersLoading, onPubl
       {error ? <PerformanceError error={error} /> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={control} disabled={pending || !game || !computerId || !consent || !canPublish}>{pending ? t("publishing") : t("publish")}</button>
-        <button type="button" className={control} disabled={pending} onClick={() => { setOpen(false); setError(undefined); }}>{t("cancel")}</button>
+        <button type="button" className={control} disabled={pending} onClick={() => { setError(undefined); onClose(); }}>{t("cancel")}</button>
       </div>
-    </form> : null}
+    </form>
   </section>;
 }

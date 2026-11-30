@@ -14502,7 +14502,7 @@ Oyun, Game GAME-15 ile doğrulanır. Peer çağrıları DB işleminin dışında
 - GET /api/v1/performance/experiences/preview?hardwareProfileId={UUID}: yayında görünecek özet, kayıt yapmaz.
   200 `{ "hardware": { "cpuName", "gpuName", "ramGb" }, "publishable": true }`
 - POST /api/v1/performance/experiences: yayımla. 201 yeni kayıt, 200 aynı `clientRequestId` tekrarı (idempotent).
-- GET /api/v1/performance/experiences?gameId&hardwareProfileId&resolution&graphicsPreset&page&size: keşif.
+- GET /api/v1/performance/experiences?gameId&hardwareProfileId&similarOnly&resolution&graphicsPreset&page&size: keşif (oyun verilmezse tüm oyunlar).
 - GET /api/v1/performance/experiences/mine: çağıranın kayıtları (yayında ve yayından kaldırılmış).
 - PUT /api/v1/performance/experiences/{id}: sahibi değerleri/notu düzenler; donanım özeti değişmez.
 - POST /api/v1/performance/experiences/{id}/unpublish: yayından kaldır (idempotent, keşiften hemen çıkar).
@@ -14527,8 +14527,10 @@ Oyun, Game GAME-15 ile doğrulanır. Peer çağrıları DB işleminin dışında
 PUT gövdesi: `resolution`, `graphicsPreset`, `avgFps`, `note`.
 
 #### Query Parameters — keşif
-- gameId: UUID, zorunlu
+- gameId: UUID, isteğe bağlı; verilmezse tüm oyunların paylaşımları (Kampanyalar benzeri akış) listelenir
 - hardwareProfileId: UUID, isteğe bağlı; verilirse çağıranın kendi bilgisayarına benzerler öne alınır
+- similarOnly: boolean, varsayılan false; true ise yalnız en az bir gerekçesi (GPU/CPU/RAM) eşleşen paylaşımlar döner.
+  `hardwareProfileId` olmadan true gönderilirse 400
 - resolution, graphicsPreset: isteğe bağlı filtreler
 - page ≥ 0 (varsayılan 0), size 1–50 (varsayılan 20)
 
@@ -14564,7 +14566,7 @@ Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ha
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
-Frontend: IMPLEMENTED (`frontend/src/features/performance/components/experience-*.tsx`, `my-experiences.tsx`)
+Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
 API Gateway üzerinden /api/v1/performance/experiences/**
 
 Diğer mikroservisler:

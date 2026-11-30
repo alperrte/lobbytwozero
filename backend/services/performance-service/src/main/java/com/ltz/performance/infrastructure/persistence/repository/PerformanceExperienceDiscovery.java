@@ -22,58 +22,58 @@ public class PerformanceExperienceDiscovery {
 
     public record Page(List<Row> items, long total) { }
 
-    private static final String BASE = """
-        SELECT id, game_id, game_title, cpu_name, gpu_name, ram_gb, resolution, graphics_preset, avg_fps, note,
-               published_at, same_cpu, same_gpu, same_ram, mine,
-               (CASE WHEN same_gpu THEN 4 ELSE 0 END + CASE WHEN same_cpu THEN 2 ELSE 0 END
-                + CASE WHEN same_ram THEN 1 ELSE 0 END) AS score
-        FROM (SELECT e.*,
-                     (e.cpu_product_id IS NOT NULL AND e.cpu_product_id = ?::uuid) AS same_cpu,
-                     (e.gpu_product_id IS NOT NULL AND e.gpu_product_id = ?::uuid) AS same_gpu,
-                     (e.ram_gb IS NOT NULL AND e.ram_gb = ?::integer) AS same_ram,
-                     (e.user_id = ?::uuid) AS mine
-              FROM performance_experiences e
-              WHERE e.status = 'PUBLISHED' AND e.game_id = ?::uuid%s) t
-        ORDER BY score DESC, published_at DESC, id DESC
-        LIMIT ? OFFSET ?
+    private static final String SCORED = """
+        SELECT s.* FROM (
+          SELECT t.*, (CASE WHEN t.same_gpu THEN 4 ELSE 0 END + CASE WHEN t.same_cpu THEN 2 ELSE 0 END
+                       + CASE WHEN t.same_ram THEN 1 ELSE 0 END) AS score
+          FROM (SELECT e.*,
+                       (e.cpu_product_id IS NOT NULL AND e.cpu_product_id = ?::uuid) AS same_cpu,
+                       (e.gpu_product_id IS NOT NULL AND e.gpu_product_id = ?::uuid) AS same_gpu,
+                       (e.ram_gb IS NOT NULL AND e.ram_gb = ?::integer) AS same_ram,
+                       (e.user_id = ?::uuid) AS mine
+                FROM performance_experiences e
+                WHERE e.status = 'PUBLISHED'%s) t) s
+        WHERE (NOT ?::boolean OR s.score > 0)
         """;
 
     private final JdbcTemplate jdbc;
 
     public PerformanceExperienceDiscovery(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** {@code gameId} null ise tüm oyunlar; {@code similarOnly} yalnız çağıranın sistemine benzerleri bırakır. */
     public Page find(UUID viewerId, UUID gameId, String resolution, String graphicsPreset, HardwareSnapshot own,
-            int page, int size) {
+            boolean similarOnly, int page, int size) {
         var filters = new StringBuilder();
-        var filterArgs = new ArrayList<Object>();
-        if (resolution != null) {
-            filters.append(" AND e.resolution = ?");
-            filterArgs.add(resolution);
-        }
-        if (graphicsPreset != null) {
-            filters.append(" AND e.graphics_preset = ?");
-            filterArgs.add(graphicsPreset);
-        }
         var args = new ArrayList<Object>();
         args.add(own == null ? null : own.cpuProductId());
         args.add(own == null ? null : own.gpuProductId());
         args.add(own == null ? null : own.ramGb());
         args.add(viewerId);
-        args.add(gameId);
-        args.addAll(filterArgs);
-        args.add(size);
-        args.add((long) page * size);
-        var items = jdbc.query(BASE.formatted(filters), (rs, _) -> new Row(
+        if (gameId != null) {
+            filters.append(" AND e.game_id = ?::uuid");
+            args.add(gameId);
+        }
+        if (resolution != null) {
+            filters.append(" AND e.resolution = ?");
+            args.add(resolution);
+        }
+        if (graphicsPreset != null) {
+            filters.append(" AND e.graphics_preset = ?");
+            args.add(graphicsPreset);
+        }
+        args.add(similarOnly);
+        var inner = SCORED.formatted(filters);
+        Long total = jdbc.queryForObject("SELECT count(*) FROM (" + inner + ") c", Long.class, args.toArray());
+        var pageArgs = new ArrayList<>(args);
+        pageArgs.add(size);
+        pageArgs.add((long) page * size);
+        var items = jdbc.query("SELECT * FROM (" + inner + ") r ORDER BY score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?",
+                (rs, _) -> new Row(
                 rs.getObject("id", UUID.class), rs.getObject("game_id", UUID.class), rs.getString("game_title"),
                 rs.getString("cpu_name"), rs.getString("gpu_name"), (Integer) rs.getObject("ram_gb"),
                 rs.getString("resolution"), rs.getString("graphics_preset"), rs.getDouble("avg_fps"),
                 rs.getString("note"), rs.getTimestamp("published_at").toInstant(), rs.getBoolean("same_cpu"),
-                rs.getBoolean("same_gpu"), rs.getBoolean("same_ram"), rs.getBoolean("mine")), args.toArray());
-        var countArgs = new ArrayList<Object>();
-        countArgs.add(gameId);
-        countArgs.addAll(filterArgs);
-        Long total = jdbc.queryForObject("SELECT count(*) FROM performance_experiences e "
-                + "WHERE e.status = 'PUBLISHED' AND e.game_id = ?::uuid" + filters, Long.class, countArgs.toArray());
+                rs.getBoolean("same_gpu"), rs.getBoolean("same_ram"), rs.getBoolean("mine")), pageArgs.toArray());
         return new Page(items, total == null ? 0 : total);
     }
 }

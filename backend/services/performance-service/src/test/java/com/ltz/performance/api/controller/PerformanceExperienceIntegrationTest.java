@@ -331,10 +331,36 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
         assertThat(second.get("items").size()).isEqualTo(1);
         assertThat(second.get("hasNext").asBoolean()).isFalse();
         for (String bad : List.of("gameId=" + game + "&size=0", "gameId=" + game + "&size=51",
-                "gameId=" + game + "&page=-1", "gameId=" + game + "&resolution=abc", "gameId=yok", "size=5")) {
+                "gameId=" + game + "&page=-1", "gameId=" + game + "&resolution=abc", "gameId=yok", "similarOnly=true")) {
             mvc.perform(get(EXPERIENCES + "?" + bad).header("Authorization", bearer(viewer)))
                     .andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    void feedWithoutGameListsAllGamesAndSimilarOnlyNarrowsToMatchingSystems() throws Exception {
+        UUID cpu = UUID.randomUUID();
+        UUID gpu = UUID.randomUUID();
+        UUID gameA = game("Feed Oyunu A");
+        UUID gameB = game("Feed Oyunu B");
+        publish(rig(cpu, gpu), gameA, 201);
+        publish(rig(UUID.randomUUID(), UUID.randomUUID()), gameB, 201);
+        var viewer = rig(UUID.randomUUID(), UUID.randomUUID());
+        var all = discover(viewer.account(), "size=50");
+        assertThat(all.get("totalElements").asLong()).isGreaterThanOrEqualTo(2);
+        var titles = new ArrayList<String>();
+        all.get("items").forEach(n -> titles.add(n.get("gameTitle").asString()));
+        assertThat(titles).contains("Feed Oyunu A", "Feed Oyunu B");
+
+        var mine = rig(cpu, gpu);
+        var similar = discover(mine.account(), "similarOnly=true&hardwareProfileId=" + mine.profile() + "&size=50");
+        assertThat(similar.get("items").size()).isGreaterThanOrEqualTo(1);
+        for (JsonNode item : similar.get("items")) {
+            assertThat(item.get("matchReasons").size()).isGreaterThan(0);
+        }
+        var similarTitles = new ArrayList<String>();
+        similar.get("items").forEach(n -> similarTitles.add(n.get("gameTitle").asString()));
+        assertThat(similarTitles).contains("Feed Oyunu A");
     }
 
     @Test
