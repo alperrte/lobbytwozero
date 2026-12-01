@@ -850,7 +850,7 @@ test.describe("10 · Responsive, erişilebilirlik, klavye ve reduced-motion (ger
       const page = await context.newPage();
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      await page.route(new RegExp(`${gw.replace(/[.]/g, "\\.")}/api/v1/game/games\\?`), async (route) => { await gate; await route.continue(); });
+      await page.route(new RegExp(`${gw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/api/v1/game/games\\?`), async (route) => { await gate; await route.continue(); });
       await page.goto("/tr/oyunlar");
       const skeleton = page.locator("ul[aria-hidden='true'] li > div").first();
       await expect(skeleton).toBeVisible();

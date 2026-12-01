@@ -25,7 +25,7 @@ export function GameCover({ url, className, priority = false, children }: { url:
   const [failed, setFailed] = useState<string>();
   const show = safe && failed !== safe;
   // IGDB kapakları dikey (poster) orandadır: 16:9 çerçevede kırpılmadan, bulanık arka planla ortalanır. Steam başlık görseli (16:9) çerçeveyi doldurur.
-  const poster = !!safe && safe.includes("images.igdb.com");
+  const poster = !!safe && new URL(safe).hostname === "images.igdb.com";
   return <div className={cn("relative aspect-video overflow-hidden bg-surface-elevated", className)}>
     {show
       ? <>
