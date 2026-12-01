@@ -18,6 +18,7 @@ export function CatalogProductCard({ product }: { product: Product }) {
   const keys = cardSpecKeys(product, 4);
   const name = productName(product);
   const subtitle = productSubtitle(product);
+  const review = product.reviewSummary;
   const href = { pathname: "/hardware/[productId]" as const, params: { productId: product.id } };
 
   return <article className={styles.card} data-selected={selected} data-testid="catalog-product">
@@ -30,7 +31,14 @@ export function CatalogProductCard({ product }: { product: Product }) {
     </div>
     <div className={styles.cardBody}>
       <h2 className={styles.productName}><Link href={href} title={name}>{name}</Link></h2>
-      <p className={styles.productDescription} title={subtitle}>{subtitle ?? " "}</p>
+      <div className="min-w-0">
+        {subtitle ? <p className={styles.productDescription} title={subtitle}>{subtitle}</p> : null}
+        {review ? <p className="text-xs text-text-secondary">
+          {review.reviewCount === 0 ? t("visual.noReviews") : review.averageRating === null
+            ? t("visual.reviewCount", { count: review.reviewCount })
+            : t("visual.reviewSummary", { count: review.reviewCount, rating: review.averageRating })}
+        </p> : null}
+      </div>
       <dl className={styles.specList}>
         {keys.length ? keys.map((key) => <div className={styles.specRow} key={key}>
           <CatalogIcon name={product.category} />

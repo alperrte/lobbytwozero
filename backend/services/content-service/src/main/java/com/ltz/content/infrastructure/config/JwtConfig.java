@@ -33,7 +33,8 @@ import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
  * edilir ({@code alg=none} ve HS256 reddedilir). İki ayrı token türü vardır ve {@code typ} başlığıyla birbirinden ayrılır:
  * <ul>
  *   <li>Kullanıcı access token'ı ({@code at+jwt}): {@code /api/v1/content/**} uçları için.</li>
- *   <li>Servis token'ı ({@code svc+jwt}, D4 sözleşmesi): yalnız {@code /internal/**} uçları için (admin-service olayları).</li>
+ *   <li>Servis token'ı ({@code svc+jwt}, D4 sözleşmesi): yalnız {@code /internal/**} uçları için (admin-service olayları ve
+ *       auth-service hesap silme çağrısı).</li>
  * </ul>
  * Kullanıcı kuralları Auth'un kendi doğrulayıcısıyla aynıdır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §3.2); fazladan
  * kural eklenmez. JWKS, ilk doğrulamada Auth'tan çekilir ve önbelleğe alınır (bilinmeyen {@code kid} için yenilenir).

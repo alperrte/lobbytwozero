@@ -49,6 +49,24 @@ class ImageSanitizerTest {
 		assertThat(ImageIO.read(new ByteArrayInputStream(image.content()))).isNotNull();
 	}
 
+	/** Telefon fotoğrafı: EXIF "90° saat yönünde" (6) der; EXIF atıldığı için dönüş piksellere uygulanmalıdır. */
+	@Test
+	void theExifOrientationIsAppliedBeforeTheMetadataIsDropped() throws IOException {
+		SanitizedImage image = sanitizer.sanitize(TestImages.jpegWithOrientation(40, 20, 6));
+
+		assertThat(image.width()).isEqualTo(20);
+		assertThat(image.height()).isEqualTo(40);
+		BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(image.content()));
+		// Soldaki (kırmızı) yarı 90° dönünce üste gelir.
+		java.awt.Color top = new java.awt.Color(decoded.getRGB(10, 5));
+		java.awt.Color bottom = new java.awt.Color(decoded.getRGB(10, 35));
+		assertThat(top.getRed()).isGreaterThan(200);
+		assertThat(top.getBlue()).isLessThan(60);
+		assertThat(bottom.getBlue()).isGreaterThan(200);
+		assertThat(bottom.getRed()).isLessThan(60);
+		assertThat(new String(image.content(), java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("Exif");
+	}
+
 	@Test
 	void trailingPayloadAfterTheImageIsDroppedByReencoding() throws IOException {
 		byte[] png = TestImages.png(10, 10);

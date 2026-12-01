@@ -4,7 +4,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/utils/cn";
 
-export const profileTabs = ["overview", "activity", "games", "hardware", "friends"] as const;
+export const profileTabs = ["overview", "activity", "games", "hardware", "performance", "friends"] as const;
 export type ProfileTabId = (typeof profileTabs)[number];
 
 export function tabId(prefix: string, tab: ProfileTabId): string {

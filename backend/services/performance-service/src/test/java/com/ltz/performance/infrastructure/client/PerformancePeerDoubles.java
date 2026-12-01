@@ -26,6 +26,7 @@ public final class PerformancePeerDoubles {
     private static final HttpServer SERVER;
     private static final Map<UUID, String> GAMES = new ConcurrentHashMap<>();
     private static final Map<String, Long> PROFILES = new ConcurrentHashMap<>();
+    private static final Map<String, String> COMPONENTS = new ConcurrentHashMap<>();
     private static final AtomicInteger GAME_CALLS = new AtomicInteger();
     private static final AtomicInteger HARDWARE_CALLS = new AtomicInteger();
     private static final AtomicReference<String> LAST_HARDWARE_AUTHORIZATION = new AtomicReference<>();
@@ -63,6 +64,11 @@ public final class PerformancePeerDoubles {
 
     /** Hardware HW-17 yanıtındaki profileVersion değerini taklit eder; sürüm değişimi aynı kimlikle yeniden kayıtla simüle edilir. */
     public static void registerProfile(UUID account, UUID profileId, long version) { PROFILES.put(account + ":" + profileId, version); }
+
+    /** HW-17 {@code components} dizisini (JSON metni) profile bağlar; sonraki donanım değişimi aynı çağrıyla simüle edilir. */
+    public static void registerComponents(UUID account, UUID profileId, String componentsJson) {
+        COMPONENTS.put(account + ":" + profileId, componentsJson);
+    }
 
     public static void forceGame(int status, String body) {
         gameStatus = status;
@@ -143,8 +149,10 @@ public final class PerformancePeerDoubles {
                 send(exchange, 404, null);
                 return;
             }
-            send(exchange, 200, "{\"profiles\":[{\"profileId\":\"%s\",\"profileVersion\":%d}]}".formatted(profile,
-                    PROFILES.get(account + ":" + profile)));
+            String components = COMPONENTS.get(account + ":" + profile);
+            send(exchange, 200, "{\"profiles\":[{\"profileId\":\"%s\",\"profileVersion\":%d%s}]}".formatted(profile,
+                    PROFILES.get(account + ":" + profile), components == null ? ""
+                            : ",\"components\":" + components + ",\"page\":{\"number\":0,\"size\":100,\"hasNext\":false}"));
         } finally {
             exchange.close();
         }

@@ -5,44 +5,51 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.enums.ContentStatus;
-import com.ltz.content.domain.exception.ContentAccessDeniedException;
 import com.ltz.content.domain.enums.ContentType;
+import com.ltz.content.domain.exception.CampaignAdministratorRequiredException;
+import com.ltz.content.domain.exception.ContentAccessDeniedException;
 import com.ltz.content.domain.exception.ContentNotFoundException;
 import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 
 /**
- * İçeriğe erişim kuralları: silinmiş içerik herkes için yok sayılır. Sahibi olmayan kullanıcıya (misafir dahil) yayımlanmamış
- * (taslak, kaldırılmış, arşivlenmiş) içeriğin varlığı sızdırılmaz (404); yayımlanmış içerikte başkasının içeriğini değiştirme
- * girişimi 403'tür. Her zaman sunucu tarafında, doğrulanmış kullanıcı kimliğiyle denetlenir (IDOR).
+ * İçeriğe erişim kuralları: silinmiş içerik herkes için yok sayılır. İçeriği <b>sahibi</b> yönetir; resmî duyuruyu ayrıca
+ * her {@code ADMIN} görür ve yönetir (kurumsal içerik). Başkasının haber ya da kullanıcı içeriğinde yönetici rolü hiçbir ek
+ * hak vermez. Yetkisiz kullanıcıya (misafir dahil) yayımlanmamış içeriğin varlığı sızdırılmaz (404); yayımlanmış içerikte
+ * başkasının içeriğini değiştirme girişimi 403'tür. Her zaman sunucu tarafında, doğrulanmış kimlikle denetlenir (IDOR).
  */
 @Component
 public class ContentAccess {
 
 	private final ContentRepository contentRepository;
+	private final CurrentUserPort currentUser;
 
-	public ContentAccess(ContentRepository contentRepository) {
+	public ContentAccess(ContentRepository contentRepository, CurrentUserPort currentUser) {
 		this.contentRepository = contentRepository;
+		this.currentUser = currentUser;
 	}
 
-	public Content loadOwned(UUID contentId, UUID userId) {
-		return requireOwned(contentRepository.findByIdAndDeletedAtIsNull(contentId), userId);
+	public Content loadManageable(UUID contentId, UUID userId) {
+		return requireManageable(contentRepository.findByIdAndDeletedAtIsNull(contentId), userId);
 	}
 
 	/** Eşzamanlı işlemleri sıraya sokmak için satır kilidiyle yükler. */
-	public Content loadOwnedForUpdate(UUID contentId, UUID userId) {
-		return requireOwned(contentRepository.findActiveByIdForUpdate(contentId), userId);
+	public Content loadManageableForUpdate(UUID contentId, UUID userId) {
+		return requireManageable(contentRepository.findActiveByIdForUpdate(contentId), userId);
 	}
 
 	/**
-	 * Yayımlanmış içeriği herkes (misafir dahil), diğer durumları yalnız sahibi görebilir. {@code viewerId} misafirde null'dır.
+	 * Yayımlanmış içeriği herkes (misafir dahil), diğer durumları yalnız yönetebilen görür. {@code viewerId} misafirde
+	 * null'dır.
 	 */
 	public Content loadViewable(UUID contentId, UUID viewerId) {
 		Content content = contentRepository.findByIdAndDeletedAtIsNull(contentId)
 				.orElseThrow(ContentNotFoundException::new);
-		boolean visible = content.getStatus() == ContentStatus.PUBLISHED || content.isOwnedBy(viewerId);
+		boolean visible = content.getStatus() == ContentStatus.PUBLISHED
+				|| viewerId != null && canManage(content, viewerId);
 		if (!visible) {
 			throw new ContentNotFoundException();
 		}
@@ -64,9 +71,26 @@ public class ContentAccess {
 		}
 	}
 
-	private Content requireOwned(Optional<Content> found, UUID userId) {
+	/**
+	 * Değiştirme ve yayımlama kuralı: resmî duyuruya ek olarak kampanya içeriği de yalnız {@code ADMIN} rolüyle
+	 * değiştirilir. Sahibin kendi kampanya haberini <b>silme</b> hakkı etkilenmez (silme yalnız
+	 * {@link #requireOfficialRights} ister).
+	 */
+	public static void requireEditRights(Content content, boolean admin) {
+		requireOfficialRights(content, admin);
+		if (content.isCampaign() && !admin) {
+			throw new CampaignAdministratorRequiredException();
+		}
+	}
+
+	private boolean canManage(Content content, UUID userId) {
+		return content.isOwnedBy(userId)
+				|| content.getType() == ContentType.ANNOUNCEMENT && currentUser.hasAdminRole();
+	}
+
+	private Content requireManageable(Optional<Content> found, UUID userId) {
 		Content content = found.orElseThrow(ContentNotFoundException::new);
-		if (content.isOwnedBy(userId)) {
+		if (canManage(content, userId)) {
 			return content;
 		}
 		if (content.getStatus() != ContentStatus.PUBLISHED) {

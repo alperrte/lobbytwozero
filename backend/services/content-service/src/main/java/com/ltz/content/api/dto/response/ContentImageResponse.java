@@ -12,5 +12,7 @@ public record ContentImageResponse(
 		int height,
 		int sortOrder,
 		String contentUrl,
-		Instant createdAt) {
+		Instant createdAt,
+		String altTr,
+		String altEn) {
 }

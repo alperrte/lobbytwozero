@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
@@ -23,6 +24,7 @@ import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentCategory;
 import com.ltz.content.domain.entity.ContentCategoryAssignment;
 import com.ltz.content.domain.entity.ContentSource;
+import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.GameNotAvailableException;
 import com.ltz.content.domain.exception.InvalidContentRequestException;
@@ -47,13 +49,17 @@ public class ContentMetadataService {
 	private final ContentAccess contentAccess;
 	private final ContentViewAssembler viewAssembler;
 	private final GameCatalogPort gameCatalog;
+	private final ContentAuditRecorder audit;
+	private final TransactionOperations transactions;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
 
 	public ContentMetadataService(ContentRepository contentRepository, ContentCategoryRepository categoryRepository,
 			ContentCategoryAssignmentRepository assignmentRepository, ContentSourceRepository sourceRepository,
 			ContentAccess contentAccess, ContentViewAssembler viewAssembler, GameCatalogPort gameCatalog,
-			CurrentUserPort currentUser, Clock clock) {
+			ContentAuditRecorder audit, TransactionOperations transactions, CurrentUserPort currentUser, Clock clock) {
+		this.audit = audit;
+		this.transactions = transactions;
 		this.contentRepository = contentRepository;
 		this.categoryRepository = categoryRepository;
 		this.assignmentRepository = assignmentRepository;
@@ -69,6 +75,12 @@ public class ContentMetadataService {
 	public ContentResponse replaceCategories(UUID contentId, ReplaceCategoriesRequest request) {
 		Content content = editableOwnedForUpdate(contentId);
 		Set<String> codes = new LinkedHashSet<>(request.categories());
+		// Kampanya kategorisi kampanya ucuna aittir: kampanya içeriğinde korunur, diğerlerinde elle atanamaz.
+		if (content.isCampaign()) {
+			codes.add(ContentCategory.CAMPAIGN_CODE);
+		} else if (codes.contains(ContentCategory.CAMPAIGN_CODE)) {
+			throw new InvalidContentRequestException("The CAMPAIGN category is assigned through the campaign endpoint.");
+		}
 		if (codes.size() > ContentCategoryAssignment.MAX_PER_CONTENT) {
 			throw new InvalidContentRequestException(
 					"At most " + ContentCategoryAssignment.MAX_PER_CONTENT + " categories are allowed.");
@@ -81,6 +93,7 @@ public class ContentMetadataService {
 		assignmentRepository.saveAll(categories.stream()
 				.map(category -> ContentCategoryAssignment.of(contentId, category.getId())).toList());
 		touch(content);
+		audit.recordIfAudited(content, ContentAuditAction.CATEGORIES_REPLACE);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
@@ -95,6 +108,7 @@ public class ContentMetadataService {
 		sourceRepository.deleteByContentId(contentId);
 		sourceRepository.saveAll(sources);
 		touch(content);
+		audit.recordIfAudited(content, ContentAuditAction.SOURCES_REPLACE);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
@@ -106,7 +120,10 @@ public class ContentMetadataService {
 				throw new GameNotAvailableException();
 			}
 			content.linkGame(gameId, Instant.now(clock));
-			contentRepository.save(content);
+			transactions.executeWithoutResult(status -> {
+				contentRepository.save(content);
+				audit.recordIfAudited(content, ContentAuditAction.GAME_LINK);
+			});
 		}
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
@@ -116,20 +133,21 @@ public class ContentMetadataService {
 		Content content = editableOwnedForUpdate(contentId);
 		if (content.unlinkGame(Instant.now(clock))) {
 			contentRepository.save(content);
+			audit.recordIfAudited(content, ContentAuditAction.GAME_UNLINK);
 		}
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
 	private Content editableOwned(UUID contentId) {
-		return requireEditable(contentAccess.loadOwned(contentId, currentUser.requireUserId()));
+		return requireEditable(contentAccess.loadManageable(contentId, currentUser.requireUserId()));
 	}
 
 	private Content editableOwnedForUpdate(UUID contentId) {
-		return requireEditable(contentAccess.loadOwnedForUpdate(contentId, currentUser.requireUserId()));
+		return requireEditable(contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId()));
 	}
 
 	private Content requireEditable(Content content) {
-		ContentAccess.requireOfficialRights(content, currentUser.hasAdminRole());
+		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
 		if (!content.isEditableByOwner()) {
 			throw new ContentNotEditableException();
 		}

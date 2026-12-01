@@ -11,6 +11,9 @@ public final class InternalApiPaths {
 	/** Diğer servislerin content-service'e ilettiği olaylar (docs/architecture.md §6.2). */
 	public static final String EVENTS = BASE + "/events";
 
+	/** Auth'un hesap silme koordinasyonunun çağırdığı uç (docs-auth/servis-sozlesmeleri.md §3.1). */
+	public static final String ACCOUNT_ERASURE = BASE + "/v1/accounts/{accountId}";
+
 	private InternalApiPaths() {
 	}
 }

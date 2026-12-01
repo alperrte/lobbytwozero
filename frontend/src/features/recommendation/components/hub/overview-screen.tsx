@@ -56,8 +56,7 @@ export function OverviewScreen() {
 
     <nav aria-labelledby={`${id}-more`}>
       <h2 id={`${id}-more`} className="mb-4 font-display text-lg font-semibold">{t("moreTitle")}</h2>
-      <ul className="grid gap-3 md:grid-cols-3">
-        <EntryLink href="/for-you/hardware" icon="cpu" title={t("hardwareTitle")} description={t("hardwareDescription")} />
+      <ul className="grid gap-3 md:grid-cols-2">
         <EntryLink href="/for-you/players" icon="users" title={t("playersTitle")} description={t("playersDescription")} />
         <EntryLink href="/for-you/history" icon="clock" title={t("historyTitle")} description={t("historyDescription")} />
       </ul>

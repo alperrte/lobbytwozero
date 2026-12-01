@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import org.springframework.transaction.support.TransactionOperations;
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
 import com.ltz.content.api.dto.request.SourceRequest;
@@ -65,9 +66,10 @@ class ContentMetadataServiceTest {
 	private final GameCatalogPort gameCatalog = mock(GameCatalogPort.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ContentViewAssembler assembler = new ContentViewAssembler(translationRepository,
-			mock(ContentImageRepository.class), assignmentRepository, sourceRepository, new ContentMapper());
+			mock(ContentImageRepository.class), assignmentRepository, sourceRepository, new ContentMapper(Clock.systemUTC()));
 	private final ContentMetadataService service = new ContentMetadataService(contentRepository, categoryRepository,
-			assignmentRepository, sourceRepository, new ContentAccess(contentRepository), assembler, gameCatalog, currentUser,
+			assignmentRepository, sourceRepository, new ContentAccess(contentRepository, currentUser), assembler, gameCatalog, mock(ContentAuditRecorder.class),
+			TransactionOperations.withoutTransaction(), currentUser,
 			Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@BeforeEach

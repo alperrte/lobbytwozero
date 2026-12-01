@@ -57,6 +57,20 @@ import com.ltz.content.infrastructure.security.SecurityContextCurrentUser;
 		ContentImageService.class, ContentAccess.class, ImageSanitizer.class, ContentMapper.class, ClockConfig.class })
 class ContentImageControllerTest {
 
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	private com.ltz.content.application.service.ContentAuditRecorder auditRecorder;
+
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+	@org.springframework.boot.test.context.TestConfiguration
+	static class DirectTransactions {
+		@org.springframework.context.annotation.Bean
+		org.springframework.transaction.support.TransactionOperations transactionOperations() {
+			return org.springframework.transaction.support.TransactionOperations.withoutTransaction();
+		}
+	}
+
 	private static final UUID USER_ID = UUID.fromString("0198a3c2-7b1e-7d44-9a55-3f1c2b4d5e66");
 	private static final UUID OTHER_ID = UUID.fromString("0198a3c2-8c2f-7d44-9a55-3f1c2b4d5e66");
 	private static final UUID CONTENT_ID = UUID.fromString("0198a3c2-9999-7d44-9a55-3f1c2b4d5e66");

@@ -18,6 +18,12 @@ public final class TokenClaims {
 	public static final Duration SERVICE_TOKEN_MAX_LIFETIME = Duration.ofSeconds(60);
 	/** Olay girişi ({@code POST /internal/events}) kapsamı; Auth çağıran→hedef çifti başına verir. */
 	public static final String EVENT_INGEST_SCOPE = "events:ingest";
+	/** Hesap verisi silme ({@code DELETE /internal/v1/accounts/{accountId}}) kapsamı. */
+	public static final String ACCOUNT_ERASE_SCOPE = "account:erase";
+	/** Silme ucunu çağırabilen tek servis; {@code sub} bu değerle tam eşleşmelidir ({@code svc:} öneki yetmez). */
+	public static final String AUTH_SERVICE_SUBJECT = SERVICE_SUBJECT_PREFIX + "auth-service";
+	/** Silme token'ının bağlandığı hesap; istek yolundaki kimlikle eşit olmalıdır. */
+	public static final String ACCOUNT_ID = "account_id";
 	/** Servis token'ında yetki kapsamı. */
 	public static final String SCOPE = "scope";
 	/** Kullanıcı token'ında rol listesi, öneksiz ad ({@code PLAYER}, {@code MODERATOR}, {@code ADMIN} ...). */

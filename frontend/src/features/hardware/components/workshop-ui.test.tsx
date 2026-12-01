@@ -129,7 +129,7 @@ describe("Bilgisayar Bilgilerim", () => {
     expect(within(screen.getByTestId("workshop-info-RAM")).getByText(w.summary.missing)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: w.stage.replay })).toBeDisabled();
     expect(screen.getByText(/1 ek kayıt/)).toBeInTheDocument();
-    for (const key of ["aio", "fans", "rgb", "psu", "cables"] as const) expect(screen.getByText(w.auto[key])).toBeInTheDocument();
+    expect(screen.queryByText(w.auto.aio)).not.toBeInTheDocument();
   });
 
   it("parça kaldırma onaylanınca profil sürümüyle silinir", async () => {
@@ -151,6 +151,7 @@ describe("Bilgisayarlarım ekranı", () => {
     let profiles: Profile[] = [];
     api.profiles.mockImplementation(async () => page(profiles));
     api.statistics.mockResolvedValue(statistics);
+    api.privacy.mockResolvedValue({ profileId: "pc9", profileVersion: 1, visibility: "PRIVATE", fields: {}, categories: {} });
     api.products.mockResolvedValue({ ...page([cpu]), size: 8 });
     api.product.mockResolvedValue(cpu);
     api.createProfile.mockImplementation(async () => { profiles = [created]; return created; });

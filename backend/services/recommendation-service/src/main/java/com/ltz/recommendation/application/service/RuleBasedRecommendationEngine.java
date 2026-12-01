@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 public class RuleBasedRecommendationEngine implements RecommendationAlgorithm {
     private static final Map<Signal, Integer> WEIGHTS = Map.of(
             Signal.FAVORITE_AFFINITY, 40, Signal.RATING_AFFINITY, 30,
-            Signal.GENRE_AFFINITY, 20, Signal.COMPLETED_AFFINITY, 10);
+            Signal.GENRE_AFFINITY, 20, Signal.COMPLETED_AFFINITY, 10, Signal.CATALOG_POSITION, 100);
 
     @Override
     public String version() {

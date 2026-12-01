@@ -60,6 +60,8 @@ public class HardwareSecurityConfiguration {
                                 "/api/v1/hardware/comparisons/**", "/api/v1/hardware/reviews/**",
                                 "/api/v1/hardware/catalog/products/*/reviews", "/api/v1/hardware/review-reports/**")
                         .access((authentication, context) -> ownerAccess(authentication.get()))
+                        .requestMatchers("/api/v1/hardware/deal-posts", "/api/v1/hardware/deal-posts/**")
+                        .access((authentication, context) -> ownerAccess(authentication.get()))
                         .requestMatchers("/api/v1/hardware/catalog/**", "/api/v1/hardware/campaigns",
                                 "/api/v1/hardware/campaigns/**")
                         .access((authentication, context) -> catalogAccess(authentication.get(),

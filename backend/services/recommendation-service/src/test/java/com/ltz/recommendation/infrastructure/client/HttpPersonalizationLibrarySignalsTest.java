@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -33,11 +34,15 @@ class HttpPersonalizationLibrarySignalsTest {
     }
 
     private static RecommendationHttpClient http(Object library) {
+        return http(library, "[\"rpg\"]");
+    }
+
+    private static RecommendationHttpClient http(Object library, String genres) {
         RecommendationHttpClient http = mock(RecommendationHttpClient.class);
         when(http.get(any(), any())).thenAnswer(invocation -> {
             URI uri = invocation.getArgument(0);
             if (uri.getPath().equals("/api/v1/user/me")) {
-                return json("{\"userId\":\"" + ACCOUNT + "\",\"favoriteGenres\":[\"rpg\"]}");
+                return json("{\"userId\":\"" + ACCOUNT + "\",\"favoriteGenres\":" + genres + "}");
             }
             if (uri.getPath().contains("recommendation-signals")) {
                 if (library instanceof RuntimeException failure) throw failure;
@@ -94,6 +99,21 @@ class HttpPersonalizationLibrarySignalsTest {
         var http = http(json("{\"items\":[],\"page\":0,\"size\":50,\"totalElements\":0}"));
         assertThat(source(http, tokens()).candidates(ACTOR, new Filters(null, null, 20))).isEmpty();
         verify(http, atLeastOnce()).get(argThat(uri -> uri.getPath().equals("/api/v1/game/games")), any());
+    }
+
+    @Test
+    void emptyFavoriteGenresDiscoversGamesOnTheRequestedCatalogPlatform() {
+        var http = http(json("{\"items\":[],\"page\":0,\"size\":50,\"totalElements\":0}"), "[]");
+        UUID game = new UUID(0, 42);
+        doReturn(json("{\"page\":0,\"includeAdultApplied\":false,\"items\":[{\"adult\":false,\"game\":{\"gameId\":\""
+                + game + "\",\"gameType\":\"MAIN_GAME\"}}]}"))
+                .when(http).get(URI.create("http://game.local/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC&platform=win"),
+                        ACTOR.bearer());
+        var matches = source(http, tokens()).candidates(ACTOR, new Filters(null, "win", 50));
+        assertThat(matches).singleElement().satisfies(match -> {
+            assertThat(match.gameId()).isEqualTo(game);
+            assertThat(match.matchedGenres()).isEmpty();
+        });
     }
 
     private static void candidates(RecommendationHttpClient http) {

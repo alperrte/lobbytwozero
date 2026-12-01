@@ -31,7 +31,6 @@ export type PageId =
   | "performanceDashboard"
   | "forYou"
   | "forYouGames"
-  | "forYouHardware"
   | "forYouFriends"
   | "forYouPlayers"
   | "forYouEvents"
@@ -46,18 +45,19 @@ export type PageEntry = {
   href: AppPathname;
   section?: PageSection;
   indexable: boolean;
+  /** Arama motorlarının noindex sayfadaki bağlantıları takip edip etmeyeceği. Varsayılan true. */
+  follow?: boolean;
   /** Aramada eşleşecek ek sözcükler (TR ve EN karışık olabilir). */
   keywords: readonly string[];
 };
 
 export const pages: readonly PageEntry[] = [
-  { id: "forYou", href: "/for-you", indexable: false, keywords: ["sana özel", "for you", "öneri", "recommendation", "tavsiye"] },
-  { id: "forYouGames", href: "/for-you/games", indexable: false, keywords: ["oyun önerisi", "game recommendations", "öneri"] },
-  { id: "forYouHardware", href: "/for-you/hardware", indexable: false, keywords: ["donanıma uygun", "hardware compatible", "sistem gereksinimi"] },
-  { id: "forYouFriends", href: "/for-you/friends", indexable: false, keywords: ["arkadaş önerisi", "friend suggestions"] },
-  { id: "forYouPlayers", href: "/for-you/players", indexable: false, keywords: ["benzer oyuncular", "similar players"] },
-  { id: "forYouEvents", href: "/for-you/events", indexable: false, keywords: ["etkinlik önerisi", "event suggestions"] },
-  { id: "forYouHistory", href: "/for-you/history", indexable: false, keywords: ["öneri geçmişi", "recommendation history"] },
+  { id: "forYou", href: "/for-you", indexable: false, follow: false, keywords: ["sana özel", "for you", "öneri", "recommendation", "tavsiye"] },
+  { id: "forYouGames", href: "/for-you/games", indexable: false, follow: false, keywords: ["oyun önerisi", "game recommendations", "öneri"] },
+  { id: "forYouFriends", href: "/for-you/friends", indexable: false, follow: false, keywords: ["arkadaş önerisi", "friend suggestions"] },
+  { id: "forYouPlayers", href: "/for-you/players", indexable: false, follow: false, keywords: ["benzer oyuncular", "similar players"] },
+  { id: "forYouEvents", href: "/for-you/events", indexable: false, follow: false, keywords: ["etkinlik önerisi", "event suggestions"] },
+  { id: "forYouHistory", href: "/for-you/history", indexable: false, follow: false, keywords: ["öneri geçmişi", "recommendation history"] },
   { id: "performanceDashboard", href: "/performance/dashboard", indexable: false, keywords: ["performans paneli", "dashboard", "grafik", "rapor"] },
   { id: "performance", href: "/performance", indexable: false, keywords: ["performance", "performans", "fps", "cihaz"] },
   { id: "library", href: "/library", indexable: false, keywords: ["kütüphane", "library", "koleksiyon"] },

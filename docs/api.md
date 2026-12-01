@@ -8692,16 +8692,19 @@ UNIT + INTEGRATION: gerçek RS256 imzalı token'lar ve yerel JWKS sunucusuyla g�
 
 Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 
-> **Kapsam (LTZ-NIS-CONT-01 + LTZ-NIS-CONT-02):** taslak oluşturma, düzenleme, silme, görsel yönetimi (CONT-01) ve yayınlama, herkese açık akış, arama, filtre, kategori, kaynak, oyun ilişkisi, öne çıkarma ve çoklu dil (CONT-02). Moderasyon (yayından kaldırma) ve resmî duyuru yayın akışının yönetici ekranı sonraki fazlardadır.
+> **Kapsam (LTZ-NIS-CONT-01 + LTZ-NIS-CONT-02):** taslak oluşturma, düzenleme, silme, görsel yönetimi (CONT-01) ve yayınlama, herkese açık akış, arama, filtre, kategori, kaynak, oyun ilişkisi, öne çıkarma ve çoklu dil (CONT-02). Moderasyon kaynaklı kaldırma/geri alma ve resmî duyuru kuralları (LTZ-NIS-CONT-03) ile hesap silme iç ucu (CONT-19) da bu bölümdedir; yönetici ekranı admin-service'e aittir ve henüz yoktur. Servis entegrasyonlarının güncel durumu: `docs/service-docs/docs-content/LTZ-NIS-CONT-19-Entegrasyon-Raporu.md`. Arayüzün diğer servislerle birleştireceği veriler (yazar adı, oyun kartı), anonim gösterim ve etkinlik duyurusu akışı: `docs/service-docs/docs-content/LTZ-NIS-CONT-19-Arayuz-Sozlesmesi.md`; kararlar: `docs/service-docs/docs-content/decisions/CONT-19-entegrasyon-kararlari.md`.
 >
 > **Ortak kurallar.**
-> - **Kimlik:** yazar yalnız doğrulanmış JWT'nin `sub` claim'inden alınır (gövde/sorgu/başlıktaki kimlik güven kaynağı değildir). Token Auth Service'in JWKS anahtarıyla bu serviste doğrulanır (yalnız RS256, `typ=at+jwt`, `iss=ltz-auth`, `aud=ltz-api`, `exp`/`nbf`/`iat`/`sub` zorunlu); servis token'ı (`svc+jwt`) kabul edilmez; `/internal/**` altında uç yoktur ve tamamı reddedilir.
+> - **Kimlik:** yazar yalnız doğrulanmış JWT'nin `sub` claim'inden alınır (gövde/sorgu/başlıktaki kimlik güven kaynağı değildir). Token Auth Service'in JWKS anahtarıyla bu serviste doğrulanır (yalnız RS256, `typ=at+jwt`, `iss=ltz-auth`, `aud=ltz-api`, `exp`/`nbf`/`iat`/`sub` zorunlu); servis token'ı (`svc+jwt`) bu uçlarda kabul edilmez. `/internal/**` altında yalnız iki iç uç açıktır (`POST /internal/events` ve `DELETE /internal/v1/accounts/{accountId}`; yalnız servis token'ı, Gateway'de route edilmez); kalan her iç yol reddedilir.
 > - **Herkese açık okuma (ürün kararı, CONT-02):** yalnız şu `GET` uçları kimliksiz (misafir) çağrılabilir: akış (`/contents`), detay (`/contents/{id}`), görsel (`/contents/{id}/images/{imageId}`) ve kategori listesi (`/categories`). Hepsi yalnız **yayımlanmış ve silinmemiş** içeriği döndürür; taslak, kaldırılmış ve silinmiş içerik başkası için `404`'tür. Geçersiz/bozuk bir `Authorization: Bearer` başlığı bu uçlarda da `401` döndürür (misafir olarak devam edilmez). Diğer tüm uçlar kimlik ister.
 > - Bilinmeyen istek alanları reddedilir (400). Hatalar `ProblemDetail` (RFC 9457). Başkasının **taslağı** hiçbir uçta varlığı sızdırılmadan `404` döner; başkasının yayımlanmış içeriği üzerinde yazma girişimi `403`'tür.
-> - **Yayımlanmış içerik düzenlenebilir** (yazarı tarafından): metin, kategori, kaynak, oyun, çeviri ve görseller değişebilir; metin değişikliklerinde yayın kuralları yeniden denetlenir. Moderatörce kaldırılmış (`REMOVED`) ve arşivlenmiş içerik düzenlenemez (`409`).
+> - **Yayımlanmış içerik düzenlenebilir** (yazarı; resmî duyuruda her `ADMIN`): metin, kategori, kaynak, oyun, çeviri ve görseller değişebilir; metin değişikliklerinde yayın kuralları yeniden denetlenir. Moderatörce kaldırılmış (`REMOVED`) ve arşivlenmiş içerik düzenlenemez (`409`).
 > - **Önizleme/ön moderasyon yoktur:** yazar yayınla der demez içerik yayındadır (yayın sonrası moderasyon).
 > - **Moderasyon (CONT-10):** content-service moderasyon kaynaklı durum değişikliğini **yalnız admin-service'in `ModerationActionTaken` olayıyla** uygular (`POST /internal/events`, docs/architecture.md moderasyon akışı); moderatör için doğrudan yazma ucu **yoktur**. Karar yayımlanmış içeriği yayından kaldırır (`REMOVED`) ya da geri alır. Karar, gerekçe, karar veren yetkili ve rolü, zaman ve olay değişmez kayda yazılır. Kaldırılmış içerik başkası için `404`'tür, yazarı görür (gerekçeyle) ama düzenleyemez; yazar normal haberini mevcut silme ucuyla silebilmeye devam eder. Salt okunur moderasyon geçmişi `GET /moderation/contents/{id}/actions` ile yalnız `MODERATOR`/`ADMIN`'e açıktır.
-> - **Resmî duyuru (CONT-04):** `type=ANNOUNCEMENT` yalnız `ADMIN` tarafından oluşturulur, yayımlanır, düzenlenir, silinir, çevrilir, görsel/kategori/kaynak/oyun değişir; moderasyon kararıyla kaldırma **ve geri alma** da yalnız `ADMIN` kararıyla uygulanır (olay yükündeki doğrulanmış karar rolü `ADMIN` olmalıdır; `MODERATOR` kararı reddedilir). Yazarın `ADMIN` rolü sonradan alınmışsa kendi duyurusunu da değiştiremez (`403`). Duyuru ayrımı `type` alanıyla yapılır ve akışta `type=ANNOUNCEMENT` filtresiyle ayrı listelenir.
+> - **Resmî duyuru (CONT-04):** `type=ANNOUNCEMENT` yalnız `ADMIN` tarafından oluşturulur, yayımlanır, düzenlenir, silinir, çevrilir, görsel/kategori/kaynak/oyun değişir; **her `ADMIN`, başka yöneticinin duyurusunu ve taslağını da görür ve yönetir** (yazar alanı değişmez); moderasyon kararıyla kaldırma **ve geri alma** da yalnız `ADMIN` kararıyla uygulanır (olay yükündeki doğrulanmış karar rolü `ADMIN` olmalıdır; `MODERATOR` kararı reddedilir). Yazarın `ADMIN` rolü sonradan alınmışsa kendi duyurusunu da değiştiremez (`403`). Duyuru ayrımı `type` alanıyla yapılır ve akışta `type=ANNOUNCEMENT` filtresiyle ayrı listelenir.
+> - **Kampanya (FR-CONT-02):** kampanya içeriği yalnız `ADMIN` tarafından tanımlanır, değiştirilir ve yayımlanır ("Kampanya Tanımla"). Yazarın kendi kampanya haberini silme hakkı sürer. Kullanıcıların diğer haberleri oluşturma ve yayımlama hakkı değişmez.
+> - **Denetim kaydı (NFR-SEC-06):** `ADMIN` rolüyle resmî duyuru ve kampanya içeriğinde yapılan her değişiklik ile bütün içeriklerde öne çıkarma ve kampanya işlemleri, işlemle aynı transaction'da `audit_logs`'a yazılır (veritabanında append-only). Okuma ucu yoktur (admin-service aşaması).
+> - **İstek sınırları (SECURITY.md §10, §12):** multipart dışındaki gövde en çok 256 KiB (aşımda `413`). Yazma istekleri kullanıcı başına sınırlıdır; aşımda `429` + `Retry-After`: görsel yükleme 30/saat, oyun ve etkinlik bağlama 20/dk, `ADMIN` yazmaları 120/dk, diğer yazmalar 60/dk. Reddedilen istekler de sayılır; sayaçlar servis örneğinin belleğindedir. `GET` ve iç uçlar kapsam dışıdır. Bu `413`/`429` yanıtları aşağıdaki bütün yazma uçları için geçerlidir.
 > - **İçerik Üreticisi rolü (CONT-17):** `CONTENT_CREATOR` rolü yalnız yüksek MVP kotalarını açar (saatte 30 yeni içerik, 20 yerine 50 etkin taslak). Normal kayıtlı kullanıcının haber/içerik yayımlama hakkı aynen korunur; öne çıkarma ve duyuru yine yalnız `ADMIN`'dir.
 >
 > **İçerik gövdesi (`ContentResponse`)** — oluşturma, detay, düzenleme, yayın, öne çıkarma, çeviri, kategori, kaynak ve oyun uçları aynı gövdeyi döndürür:
@@ -8715,7 +8718,7 @@ Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 >   "title": "string",
 >   "summary": "string | null",
 >   "body": "string | null",
->   "images": [ { "id": "UUID", "contentId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": "0-5", "contentUrl": "/api/v1/content/contents/{contentId}/images/{imageId}", "createdAt": "ISO-8601 UTC" } ],
+>   "images": [ { "id": "UUID", "contentId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": "0-5", "contentUrl": "/api/v1/content/contents/{contentId}/images/{imageId}", "createdAt": "ISO-8601 UTC", "altTr": "string | null", "altEn": "string | null" } ],
 >   "createdAt": "ISO-8601 UTC",
 >   "updatedAt": "ISO-8601 UTC",
 >   "gameId": "UUID | null (ilişkili LTZ oyunu)",
@@ -8724,10 +8727,13 @@ Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 >   "featured": false,
 >   "publishedAt": "ISO-8601 UTC | null (taslakta null)",
 >   "availableLocales": ["tr", "en"],
->   "removedAt": "ISO-8601 UTC | null (yalnız moderatörce kaldırılmış içerikte, yalnız yazara)",
->   "removalReason": "string | null (kaldırma gerekçesi; karar veren yetkili dönmez)"
+>   "removedAt": "ISO-8601 UTC | null (yalnız moderatörce kaldırılmış içerikte; yazara, resmî duyuruda her yöneticiye)",
+>   "removalReason": "string | null (kaldırma gerekçesi; karar veren yetkili dönmez)",
+>   "eventId": "UUID | null (resmî duyurunun bağlı olduğu etkinlik)",
+>   "campaign": "null (kampanya olmayan içerik) | { \"startsAt\": \"ISO-8601 UTC | null\", \"endsAt\": \"ISO-8601 UTC\", \"status\": \"UPCOMING | ACTIVE | EXPIRED\" }"
 > }
 > ```
+> `campaign` yalnız kampanya içeriğinde doludur, diğerlerinde `null`.
 
 ### CONTENT — İçerik Taslağı Oluştur
 
@@ -8772,7 +8778,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc güvenlik zinciri gerçek RS256 token + yerel JWKS ile; servis kuralları; gerçek PostgreSQL entegrasyonu). **İzole PostgreSQL ile çalıştırıldı ve geçti (2026-11-06).** Gateway ve gerçek auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc güvenlik zinciri gerçek RS256 token + yerel JWKS ile; servis kuralları; gerçek PostgreSQL entegrasyonu). **İzole PostgreSQL ile çalıştırıldı ve geçti (2026-11-06).** Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek Auth token'ıyla `201` (`authorId` = `sub`), tokensız `401`, `PLAYER` için `ANNOUNCEMENT` `403`, `ADMIN` için `201`; Gateway üzerinden çerez→Bearer: CSRF başlığı yokken `403`, yabancı `Origin` `403`, geçerli istek `201`. `ContentProductDecisionsHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL): `PLAYER` ve `MODERATOR` duyuru oluşturamaz (`403`), `ADMIN` oluşturur. `ContentSafeguardsHttpIntegrationTest`: 20 eşzamanlı istekte saatlik sınır aşılmaz (10 `201`, 10 `429`; kilit kapatılınca testin 12 `201` ile başarısız olduğu 2026-11-30'da doğrulandı); gövde sınırı `413`; yazar başına yazma sınırı.
 
 ### CONTENT — İçerik Akışı (Liste, Arama, Filtre)
 
@@ -8784,13 +8790,15 @@ Tüketici servisler: Frontend
 GET /api/v1/content/contents
 
 #### Yetkilendirme
-Public (misafir dahil). Yalnız yayımlanmış ve silinmemiş içerik listelenir; taslak/kaldırılmış/silinmiş içerik hiçbir koşulda görünmez. Sahibinin kendi taslak listesi bu fazda yoktur (taslak kimliğiyle `GET /contents/{id}` kullanılır).
+Public (misafir dahil). Yalnız yayımlanmış ve silinmemiş içerik listelenir; taslak/kaldırılmış/silinmiş içerik hiçbir koşulda görünmez. Kendi taslakları için "Yönetim Listesi" kullanılır.
 
 #### Query Parameters
 - q: string, opsiyonel, 2–100 karakter, kontrol karakteri yok. Arama (CONT-12): başlık, özet ve gövdede büyük/küçük harf duyarsız **"içerir"** eşleşmesi (V105 `pg_trgm` GIN indeksleriyle desteklenir); içeriğin **tüm dillerindeki** metinlerine bakar. `%`, `_` ve `!` karakterleri düz metin olarak aranır (joker değildir); tek karakter `400`, boşluk/boş metin "arama yok" sayılır. Harf katlamasını sütun ve desen için aynı veritabanı `lower()` fonksiyonu yapar. Gözlenen davranış (PostgreSQL 17, `en_US.utf8`): `İ`→`i` ve `I`→`i` olduğundan `istanbul`, `İstanbul` ve `ISTANBUL` aynı içeriği bulur; **noktasız `ı` büyük `I` ile eşleşmez** (`ışık` araması `Işık` başlığını bulmaz, `Işık` araması bulur).
 - category: string, opsiyonel, kategori kodu (`GET /categories`; ör. `PC`, `UPDATE`)
 - gameId: UUID, opsiyonel, ilişkili oyun
 - type: `NEWS | ANNOUNCEMENT | USER_CONTENT`, opsiyonel
+- eventId: UUID, opsiyonel, yalnız bu etkinliğe bağlı resmî duyurular
+- campaignStatus: `UPCOMING | ACTIVE | EXPIRED`, opsiyonel, yalnız o durumdaki kampanya içerikleri (durum sorgu anında hesaplanır; `category=CAMPAIGN` bütün kampanyaları verir)
 - featured: boolean, opsiyonel (`true` yalnız öne çıkanlar, `false` öne çıkmayanlar)
 - from: ISO-8601 an, opsiyonel, yayınlanma zamanı alt sınırı (dahil)
 - to: ISO-8601 an, opsiyonel, yayınlanma zamanı üst sınırı (hariç); `from` < `to` olmalı
@@ -8815,13 +8823,18 @@ Sıralama sabittir: yayınlanma zamanına göre yeniden eskiye (eşitlikte `id` 
       "categories": ["PC", "UPDATE"],
       "coverImageUrl": "/api/v1/content/contents/{contentId}/images/{imageId} | null",
       "featured": false,
-      "publishedAt": "ISO-8601 UTC"
+      "publishedAt": "ISO-8601 UTC",
+      "eventId": "UUID | null",
+      "campaign": { "startsAt": "ISO-8601 UTC | null", "endsAt": "ISO-8601 UTC", "status": "UPCOMING | ACTIVE | EXPIRED" },
+      "coverImageAlt": "string | null (gösterilen dilde; yoksa diğer dildeki)"
     }
   ],
   "nextCursor": "string | null (null ise son sayfa)"
 }
 ```
 Kart gövde (`body`) taşımaz; kapak görseli ilk (en düşük `sortOrder`) görseldir.
+
+**Yazar adı:** content yazar için yalnız `authorId` döndürür; ad, e-posta ya da başka kişi bilgisi saklamaz ve döndürmez. Görünen ad User Service'tendir: oturumlu arayüz sayfanın benzersiz `authorId` değerlerini `POST /api/v1/user/profiles/batch` ile tek istekte alır (üst sınır 50; bu akışın `limit` üst sınırıyla aynı). **Misafir bu toplu ucu kullanamaz (`401`)**; misafir listesinde ad için User'da anonim toplu okuma beklenir (`docs/service-docs/docs-content/user-service/talep/req-01.md`).
 
 #### Hata Durumları
 - 400: Geçersiz sorgu parametresi (limit 1–50 dışı, `locale` tr/en dışı, küçük harfli/bozuk `category`, `q` çok uzun/kontrol karakteri içeriyor ya da 1 karakter, geçersiz `type`/`gameId`/`featured`/tarih, `from` ≥ `to`, bozuk/başka akışa ait `cursor`)
@@ -8836,7 +8849,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (gerçek PostgreSQL: yalnız yayımlanmış içerik, filtreler, tarih aralığı, keyset sayfalama ve eşit zaman damgası, dil seçimi, arama kaçışları, SQL enjeksiyon denemesi; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (gerçek PostgreSQL: yalnız yayımlanmış içerik, filtreler, tarih aralığı, keyset sayfalama ve eşit zaman damgası, dil seçimi, arama kaçışları, SQL enjeksiyon denemesi; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim akış ve `gameId` filtresi Gateway üzerinden doğrulandı. İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): `q`, `type`, `category`, `featured`, `from`/`to` filtreleri Gateway üzerinden misafir olarak doğrulandı; kartta `authorId` vardır, e-posta yoktur. Kart alan kümesi `ContentProductDecisionsHttpIntegrationTest` ile sabitlenir. `ContentCampaignAndEventLinkHttpIntegrationTest`: `eventId` ve `campaignStatus` filtreleri. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): aynı filtreler Gateway üzerinden misafir olarak doğrulandı.
 
 ### CONTENT — Kategori Listesi
 
@@ -8848,7 +8861,7 @@ Tüketici servisler: Frontend
 GET /api/v1/content/categories
 
 #### Yetkilendirme
-Public (misafir dahil). Kategoriler **sabit listedir** (migration ile eklenir); kategori yönetim ucu yoktur (ürün kararı). Liste: platform (`PC`, `PLAYSTATION`, `XBOX`, `NINTENDO_SWITCH`, `MOBILE`, `VR`) ve konu (`INDUSTRY`, `RELEASE`, `UPDATE`, `ESPORTS`, `GUIDE`, `HARDWARE`, `COMMUNITY`, `EVENT`) olmak üzere 14 kayıt.
+Public (misafir dahil). Kategoriler **sabit listedir** (migration ile eklenir); kategori yönetim ucu yoktur (ürün kararı). Liste: platform (`PC`, `PLAYSTATION`, `XBOX`, `NINTENDO_SWITCH`, `MOBILE`, `VR`) ve konu (`INDUSTRY`, `RELEASE`, `UPDATE`, `ESPORTS`, `GUIDE`, `HARDWARE`, `COMMUNITY`, `EVENT`, `CAMPAIGN`; `CAMPAIGN` yalnız kampanya ucuyla atanır) olmak üzere 14 kayıt.
 
 #### Response — 200
 ```json
@@ -8870,7 +8883,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT (MockMvc) + INTEGRATION (14 sabit kategori, kısıtlar; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT (MockMvc) + INTEGRATION (14 sabit kategori, kısıtlar; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim liste Gateway üzerinden `200`.
 
 ### CONTENT — İçerik Getir
 
@@ -8882,7 +8895,7 @@ Tüketici servisler: Frontend
 GET /api/v1/content/contents/{contentId}
 
 #### Yetkilendirme
-Public (misafir dahil) — yalnız **yayımlanmış ve silinmemiş** içerik için. Sahibi kendi içeriğini her durumda (silinmemişse; taslak dahil) görür; başka kullanıcı ve misafir taslağı/kaldırılmış içeriği göremez (`404`).
+Public (misafir dahil) — yalnız **yayımlanmış ve silinmemiş** içerik için. Sahibi kendi içeriğini her durumda (silinmemişse; taslak dahil) görür; resmî duyurunun taslağını ve kaldırılmış halini her `ADMIN` görür. Diğer herkes için taslak ve kaldırılmış içerik `404`'tür.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -8892,6 +8905,8 @@ Public (misafir dahil) — yalnız **yayımlanmış ve silinmemiş** içerik iç
 
 #### Response — 200
 `ContentResponse` (yukarıdaki ortak gövde).
+
+**Yazar adı:** yalnız `authorId` döner. Arayüz görünen adı `GET /api/v1/user/profiles/{userId}` ile alır (misafire de açık); `404` anonim gösterilir (bkz. `docs/service-docs/docs-content/LTZ-NIS-CONT-19-Arayuz-Sozlesmesi.md`).
 
 #### Hata Durumları
 - 400: Geçersiz UUID ya da `locale` tr/en dışı
@@ -8907,7 +8922,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim detay Gateway üzerinden `200`; hesap silmeyle silinen içerik `404`. İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): misafir `?locale=en` çevirisini okudu; yasaklanan yazarın haberi `200` kaldı. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): resmî duyuru taslağını başka yönetici gördü, oyuncu ve misafir `404` aldı.
 
 ### CONTENT — İçerik Düzenle
 
@@ -8919,7 +8934,7 @@ Tüketici servisler: Frontend
 PATCH /api/v1/content/contents/{contentId}
 
 #### Yetkilendirme
-Owner (yalnız içeriğin yazarı; sahiplik servis içinde doğrulanır). **Taslak ve yayımlanmış** içerik düzenlenebilir; yayımlanmış içerikte sonuç yayın kurallarını sağlamalıdır. Yazar, tür, dil, durum, öne çıkarma ve yayın zamanı bu uçla değiştirilemez (bu alanlar istekte kabul edilmez, 400). Bu uç içeriğin **ilk dilindeki** metni değiştirir; diğer dil için `PUT .../translations/{locale}` kullanılır.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. **Taslak ve yayımlanmış** içerik düzenlenebilir; yayımlanmış içerikte sonuç yayın kurallarını sağlamalıdır. Yazar, tür, dil, durum, öne çıkarma ve yayın zamanı bu uçla değiştirilemez (bu alanlar istekte kabul edilmez, 400). Bu uç içeriğin **ilk dilindeki** metni değiştirir; diğer dil için `PUT .../translations/{locale}` kullanılır.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -8955,7 +8970,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): taslakta `PATCH` Gateway üzerinden `200`. Yayımlanmış içeriğin düzenlenmesi gerçek yığında denenmedi (NOT VERIFIED). `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): **yayımlanmış** haber Gateway üzerinden düzenlendi (misafir ve arama yeni başlığı gördü), yayın kuralını bozan düzenleme `422` aldı; yayımlanmış duyuruyu başka yönetici düzenledi. Yukarıdaki "yayımlanmış içerik gerçek yığında denenmedi" notu bu denemeyle kapanmıştır.
 
 ### CONTENT — İçerik Yayınla
 
@@ -8967,7 +8982,7 @@ Tüketici servisler: Frontend
 POST /api/v1/content/contents/{contentId}/publish
 
 #### Yetkilendirme
-Owner. Yalnız `DRAFT` içerik yayımlanır; **ön moderatör onayı yoktur** (yayın sonrası moderasyon). `ANNOUNCEMENT` yalnız `ADMIN` yayımlayabilir. Yayın kuralları (CONT-18, MVP: başlık en az 5, gövde en az 30 karakter) içeriğin **tüm dillerdeki** çevirileri için denetlenir.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Yalnız `DRAFT` içerik yayımlanır; **ön moderatör onayı yoktur** (yayın sonrası moderasyon). `ANNOUNCEMENT` yalnız `ADMIN` yayımlayabilir. Yayın kuralları (CONT-18, MVP: başlık en az 5, gövde en az 30 karakter) içeriğin **tüm dillerdeki** çevirileri için denetlenir.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -8991,7 +9006,7 @@ Diğer mikroservisler:
 - Yok. (Yayın olayı/bildirim bu fazda üretilmez: broker kararı bekliyor; notification-service entegrasyonu yok.)
 
 #### Test Durumu
-UNIT + INTEGRATION (yayın kuralları, duyuru yetkisi, taslak→yayın→akış→silme tutarlılığı; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (yayın kuralları, duyuru yetkisi, taslak→yayın→akış→silme tutarlılığı; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek Auth token'ıyla yazarın haberi ve `ADMIN` duyurusu yayımlandı (doğrudan content-service). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden çerez→Bearer + CSRF ile `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — İçeriği Öne Çıkar
 
@@ -9026,7 +9041,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek `ADMIN` token'ıyla `200` (doğrudan content-service). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `200`; `featured=true` filtresinde göründü.
 
 ### CONTENT — Öne Çıkarmayı Kaldır
 
@@ -9060,7 +9075,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): gerçek `ADMIN` ile Gateway üzerinden `200`; filtreden düştü.
 
 ### CONTENT — Çeviri Ekle / Değiştir
 
@@ -9072,7 +9087,7 @@ Tüketici servisler: Frontend
 PUT /api/v1/content/contents/{contentId}/translations/{locale}
 
 #### Yetkilendirme
-Owner. Desteklenen diller `tr` ve `en`'dir. İçeriğin **ilk dili** bu uçla değiştirilemez (onun için `PATCH`); yalnız diğer dil eklenir/tam değiştirilir. Taslak ve yayımlanmış içerik için çalışır; yayımlanmış içerikte çeviri yayın kurallarını sağlamalıdır.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Desteklenen diller `tr` ve `en`'dir. İçeriğin **ilk dili** bu uçla değiştirilemez (onun için `PATCH`); yalnız diğer dil eklenir/tam değiştirilir. Taslak ve yayımlanmış içerik için çalışır; yayımlanmış içerikte çeviri yayın kurallarını sağlamalıdır.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9108,7 +9123,7 @@ Diğer mikroservisler:
 - Yok. (Otomatik çeviri sağlayıcısı kullanılmaz; çeviriyi yazar girer.)
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `en` ekleme `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — Çeviri Sil
 
@@ -9120,7 +9135,7 @@ Tüketici servisler: Frontend
 DELETE /api/v1/content/contents/{contentId}/translations/{locale}
 
 #### Yetkilendirme
-Owner. İçeriğin ilk dilindeki metin silinemez. Çeviri fiziksel olarak silinir (saklama süresi 0 gün).
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. İçeriğin ilk dilindeki metin silinemez. Çeviri fiziksel olarak silinir (saklama süresi 0 gün).
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9145,7 +9160,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — Kategorileri Değiştir
 
@@ -9157,7 +9172,7 @@ Tüketici servisler: Frontend
 PUT /api/v1/content/contents/{contentId}/categories
 
 #### Yetkilendirme
-Owner (taslak ve yayımlanmış içerik). Kategoriler sabit listeden seçilir (`GET /categories`); yeni kategori eklenemez.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak ve yayımlanmış içerik. Kategoriler sabit listeden seçilir (`GET /categories`); yeni kategori eklenemez.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9167,7 +9182,7 @@ Tam değiştirme; boş liste tüm kategorileri kaldırır, tekrar eden kodlar te
 ```json
 { "categories": ["PC", "UPDATE"] }
 ```
-En çok 5 kod, her kod en çok 32 karakter.
+En çok 5 kod, her kod en çok 32 karakter. `CAMPAIGN` kampanya ucuna aittir: kampanya içeriğinde istekte olmasa da korunur ve 5 sınırına sayılır; kampanya olmayan içerikte istekte yer alırsa `400`.
 
 #### Response — 200
 `ContentResponse`.
@@ -9188,7 +9203,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `EVENT` ataması `200`. **Etkinlik duyurusu (bu aşama):** `ADMIN` `ANNOUNCEMENT` oluşturur, `EVENT` kategorisi atar ve yayımlar; akış `type=ANNOUNCEMENT&category=EVENT` ile listeler. Event Service ile bağlantı (`eventId`, otomatik oluşturma, iptal eşitlemesi) yoktur. Test: `ContentProductDecisionsHttpIntegrationTest`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — Kaynakları Değiştir
 
@@ -9200,7 +9215,7 @@ Tüketici servisler: Frontend
 PUT /api/v1/content/contents/{contentId}/sources
 
 #### Yetkilendirme
-Owner (taslak ve yayımlanmış içerik). Kaynak bağlantısı yalnız saklanır ve gösterilir; **sunucu bu adrese hiçbir zaman istek atmaz** (SSRF yüzeyi yoktur).
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak ve yayımlanmış içerik. Kaynak bağlantısı yalnız saklanır ve gösterilir; **sunucu bu adrese hiçbir zaman istek atmaz** (SSRF yüzeyi yoktur).
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9234,7 +9249,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (güvensiz bağlantı senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (güvensiz bağlantı senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — Oyun Bağla
 
@@ -9246,7 +9261,7 @@ Tüketici servisler: Frontend
 PUT /api/v1/content/contents/{contentId}/game
 
 #### Yetkilendirme
-Owner (taslak ve yayımlanmış içerik). Oyun, game-service'in oyun kataloğunda doğrulanır (aşağıda); doğrulanamazsa ilişki yazılmaz.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak ve yayımlanmış içerik. Oyun, game-service'in oyun kataloğunda doğrulanır (aşağıda); doğrulanamazsa ilişki yazılmaz.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9277,7 +9292,7 @@ Diğer mikroservisler:
 RestClient ile game-service `POST /api/v1/game/games/batch` (gövde `{ "gameIds": ["UUID"] }`; yanıttaki `items[]` içinde bulunan oyun geçerlidir, `unavailable[]` içindeki geçersizdir). Doğrulama veritabanı transaction'ı dışında yapılır; adres `ltz.clients.game-service.url` (`GAME_SERVICE_URL`) ile ayarlanır. Çağrı Gateway'e uğramaz; servisler arası çağrı sözleşmesi docs/api.md GAME bölümündedir.
 
 #### Test Durumu
-UNIT (RestClient `MockRestServiceServer` ile; hata/boş yanıt senaryoları dahil) + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gerçek game-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT (RestClient `MockRestServiceServer` ile; hata/boş yanıt senaryoları dahil) + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): content ucu gerçek Auth token'ı ve gerçek game-service ile denendi: yayındaki oyun `200`, katalogda olmayan oyun `422`, arşivlenen oyun `422`, geri alınınca `200`, game-service kapalıyken `503` ve ilişki yazılmadı. İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden bağlama `200`. Uygulamadaki istemci bean'inin yapılandırılan okuma zaman aşımını uyguladığı ve yönlendirme izlemediği `GameCatalogClientWiringTest` ile ayrıca sınanır (sahte game-service).
 
 ### CONTENT — Oyun Bağını Kaldır
 
@@ -9289,7 +9304,7 @@ Tüketici servisler: Frontend
 DELETE /api/v1/content/contents/{contentId}/game
 
 #### Yetkilendirme
-Owner (taslak ve yayımlanmış içerik). İdempotenttir.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak ve yayımlanmış içerik. İdempotenttir.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9312,7 +9327,212 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `200`, `gameId` `null`.
+
+### CONTENT — Yönetim Listesi (Kendi İçeriklerim ve Resmî Duyurular)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/content/me/contents
+
+#### Yetkilendirme
+Authenticated. `scope=OWN` (varsayılan): yalnız çağıranın silinmemiş içerikleri (taslak, yayımlanmış, moderatörce kaldırılmış); yazar yalnız token'dan alınır. `scope=OFFICIAL`: yalnız `ADMIN`; bütün yöneticilerin silinmemiş resmî duyuruları (taslaklar dahil).
+
+#### Query Parameters
+- scope: `OWN | OFFICIAL`, opsiyonel
+- status: `DRAFT | PUBLISHED | REMOVED`, opsiyonel (`ARCHIVED` değeri kabul edilir ama bu durumda içerik üretilmez)
+- type: içerik türü, opsiyonel (`OFFICIAL` ile yalnız `ANNOUNCEMENT`)
+- locale: `tr | en`, varsayılan `tr`
+- limit: 1–50, varsayılan 20
+- cursor: önceki yanıttaki `nextCursor` (bu listeye özeldir; herkese açık akışın imleci geçmez)
+
+Sıra: oluşturulma zamanına göre yeniden eskiye. `Cache-Control: no-store, private`.
+
+#### Response — 200
+```json
+{ "items": [ { "id": "UUID", "authorId": "UUID", "type": "NEWS", "status": "DRAFT", "locale": "tr", "title": "string", "summary": "string | null", "gameId": null, "eventId": null, "campaign": null, "categories": [], "coverImageUrl": null, "coverImageAlt": null, "featured": false, "createdAt": "ISO-8601 UTC", "updatedAt": "ISO-8601 UTC", "publishedAt": null, "removedAt": null, "removalReason": null } ], "nextCursor": null }
+```
+Karar veren yetkili dönmez.
+
+#### Hata Durumları
+- 400: Geçersiz parametre, `limit` 1–50 dışı, bozuk ya da başka listeye ait imleç, `OFFICIAL` ile duyuru dışı `type`
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` olmayanın `scope=OFFICIAL` isteği
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/me/contents
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS: sahiplik, durum/tür filtresi, sayfalama, rol). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): Gateway üzerinden kendi listesi, misafir `401`, oyuncu `OFFICIAL` `403`, yönetici başka yöneticinin taslağını listeledi.
+
+### CONTENT — Kampanya Tanımla / Güncelle
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/content/contents/{contentId}/campaign
+
+#### Yetkilendirme
+Yalnız `ADMIN`, yönetebildiği içerikte (kendi içeriği ya da herhangi bir resmî duyuru); taslak ve yayımlanmış içerik. `CAMPAIGN` kategorisi bu uçla birlikte atanır.
+
+#### Path Parameters
+- contentId: UUID
+
+#### Request Body
+```json
+{ "startsAt": "ISO-8601 | null", "endsAt": "ISO-8601 (zorunlu, gelecekte)" }
+```
+Fiyat ve indirim alanı yoktur. Süresi dolan içerik yayında kalır, durumu `EXPIRED` olur. Zamanlar milisaniyeye kırpılır.
+
+#### Response — 200
+`ContentResponse` (`campaign` dolu).
+
+#### Hata Durumları
+- 400: `endsAt` yok ya da geçmişte, `startsAt` ≥ `endsAt`, başka 5 kategori dolu (kampanya kategorisi sınıra sayılır)
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` değil; başkasının yayımlanmış haberi
+- 404: İçerik yok/silinmiş ya da başkasının taslağı
+- 409: İçerik düzenlenemez durumda; eşzamanlı değişiklik
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/campaign
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `ContentCampaignAndEventLinkHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS). UNIT: durum sınır anları. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): oyuncu `403`, `ADMIN` `200`/`ACTIVE`, misafir filtresi, oyuncunun diğer içerik hakkı sürdü.
+
+### CONTENT — Kampanyayı Kaldır
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+DELETE /api/v1/content/contents/{contentId}/campaign
+
+#### Yetkilendirme
+Yalnız `ADMIN`, yönetebildiği içerikte. Geçerlilik tarihleri ve `CAMPAIGN` kategorisi birlikte kaldırılır; kampanya olmayan içerikte etkisizdir.
+
+#### Path Parameters
+- contentId: UUID
+
+#### Response — 200
+`ContentResponse` (`campaign: null`).
+
+#### Hata Durumları
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` değil; başkasının yayımlanmış haberi
+- 404: İçerik yok/silinmiş ya da başkasının taslağı
+- 409: İçerik düzenlenemez durumda
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/campaign
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `ContentCampaignAndEventLinkHttpIntegrationTest`. Gerçek servis yığınında kaldırma ucu denenmedi (NOT VERIFIED).
+
+### CONTENT — Duyuruyu Etkinliğe Bağla (EVT-22)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/content/contents/{contentId}/event
+
+#### Yetkilendirme
+Yalnız `ADMIN`; yalnız `ANNOUNCEMENT` (herhangi bir yöneticinin duyurusu), taslak ya da yayımlanmış. Duyuru elle yazılır; etkinlikten otomatik içerik üretilmez.
+
+#### Path Parameters
+- contentId: UUID
+
+#### Request Body
+```json
+{ "eventId": "UUID" }
+```
+
+**Doğrulama:** `GET {EVENT_SERVICE_URL}/api/v1/event/events/{eventId}`; çağıran yöneticinin **kendi access token'ı** iletilir (`docs/service-docs/docs-auth/servis-sozlesmeleri.md` §3.5). Yanıttan yalnız `id`, `status`, `endsAt` okunur. Bağlanabilir: `status` `PLANNED` ya da `ACTIVE` **ve** `endsAt` gelecekte (event-service süresi geçen etkinliğin durumunu bugün değiştirmez). Token saklanmaz ve loglanmaz; yönlendirme izlenmez; yeniden deneme yoktur. Aynı etkinliğe yeniden bağlama etkisizdir ve Event sorulmaz.
+
+**Sonradan iptal ya da tamamlanma:** content bunu öğrenmez (olay ya da eşitleme yoktur). Duyuru yayında ve bağlantılı kalır, metni değişmez; yayımlama sırasında etkinlik yeniden sorulmaz. Güncel durumu arayüz Event'ten okur; Event detayı oturum ister (KD-4), bu yüzden misafir durumu göremez. Gerekirse bir yönetici duyuruyu elle günceller, bağlantıyı kaldırır ya da duyuruyu siler.
+
+#### Response — 200
+`ContentResponse` (`eventId` dolu).
+
+#### Hata Durumları
+- 400: `eventId` yok/geçersiz, içerik resmî duyuru değil
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` değil
+- 404: İçerik yok/silinmiş ya da başkasının taslağı
+- 409: İçerik düzenlenemez durumda; eşzamanlı değişiklik
+- 422: Etkinlik yok, iptal edilmiş, tamamlanmış ya da bitiş zamanı geçmiş
+- 429: Bağlama sınırı (20/dk)
+- 503: event-service doğrulanamadı (zaman aşımı, bağlantı, `401`/`403`/`5xx`, yönlendirme ya da beklenmeyen yanıt); bağlantı yazılmaz
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/event
+
+Diğer mikroservisler:
+content-service → event-service (`EVENT_SERVICE_URL`, doğrudan; kullanıcı adına çağrı). Yeni ENV, Auth izni ve Event kod değişikliği yoktur.
+
+#### Test Durumu
+INTEGRATION: `ContentCampaignAndEventLinkHttpIntegrationTest` (**sahte** event sunucusu: durumlar, süre, hata ve yönlendirme, token iletimi). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): **gerçek** event-service ile bağlama `200`, olmayan ve süresi geçmiş (durumu hâlâ `PLANNED`) etkinlik `422`, Event kapalıyken `503`; organizatör hesabı gerçek Auth akışıyla silinince Event etkinliği `CANCELLED` yaptı, duyuru bağlı ve yayında kaldı, yeni bağlama `422`. Dağıtılmış dev ortamında doğrulama: NOT VERIFIED.
+
+### CONTENT — Etkinlik Bağını Kaldır
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+DELETE /api/v1/content/contents/{contentId}/event
+
+#### Yetkilendirme
+Yalnız `ADMIN`; taslak ya da yayımlanmış resmî duyuru. Bağ yoksa etkisizdir. Event sorulmaz.
+
+#### Path Parameters
+- contentId: UUID
+
+#### Response — 200
+`ContentResponse` (`eventId: null`).
+
+#### Hata Durumları
+- 400: İçerik resmî duyuru değil
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` değil
+- 404: İçerik yok/silinmiş ya da başkasının taslağı
+- 409: İçerik düzenlenemez durumda
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/event
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `ContentCampaignAndEventLinkHttpIntegrationTest`. Gerçek servis yığınında kaldırma ucu denenmedi (NOT VERIFIED).
 
 ### CONTENT — Moderasyon Geçmişi
 
@@ -9364,19 +9584,19 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (rol denetimi, yazma yöntemlerinin 405'i, geçmiş sırası ve alanları; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (rol denetimi, yazma yöntemlerinin 405'i, geçmiş sırası ve alanları; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek `ADMIN` token'ıyla geçmiş okundu (kayıt, aşağıdaki simüle moderasyon çağrısından). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `ADMIN` `200` (kaydı olmayan içerikte boş liste), oyuncu `403`.
 
 ### CONTENT — İç Olay Girişi (admin-service kararı)
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Admin Service (üretici). Admin Service henüz sahipsiz ve alıcı/üretici sözleşmesi yoktur: teslim NOT VERIFIED.
+Tüketici servisler: Admin Service (üretici). Admin Service'te gönderici kod yoktur ve sorumlusu atanmamıştır: teslim NOT VERIFIED (talep: `docs/service-docs/docs-content/admin-service/talep/req-01.md`; **ortak servis aşamasında yapılacak**).
 
 #### Endpoint
 POST /internal/events
 
 #### Yetkilendirme
-Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'un servis token'ı sözleşmesine (D4: `typ=svc+jwt`, RS256/JWKS, `iss=ltz-auth`, `aud=content-service`, `jti`, ömür ≤ 60 sn) uyan token ve `SCOPE_events:ingest` kapsamı gerekir; token'ın `sub` değeri zarftaki `producer` ile **tam olarak `svc:<producer>`** olmalıdır (bir servis başkası adına olay yayınlayamaz). Kimlik yoksa/geçersizse 401 (kullanıcı token'ı dahil), kapsam ya da çağıran uyuşmazsa 403. **Auth tarafında `admin-service → content-service` çifti için `events:ingest` kapsamının tanımlanması gerekir** (Auth sahibine iletilecek; şu an yalnız bu serviste test edilmiştir). **Karar yetkisi iki katmanda denetlenir:** admin-service kararı veren kullanıcının rolünü doğrular ve yüke `moderatorRole` olarak yazar; servis token'ı çağrıyı yapan servisin admin-service olduğunu kanıtlar, bu yüzden content-service yükteki doğrulanmış role güvenir. Content-service ayrıca içerik türünü **kendi veritabanından** okuyup yetkiyi içerik türüne göre denetler (aşağıdaki tablo). İstemci/kullanıcı hiçbir şekilde karar veremez.
+Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'un servis token'ı sözleşmesine (D4: `typ=svc+jwt`, RS256/JWKS, `iss=ltz-auth`, `aud=content-service`, `jti`, ömür ≤ 60 sn) uyan token ve `SCOPE_events:ingest` kapsamı gerekir; token'ın `sub` değeri zarftaki `producer` ile **tam olarak `svc:<producer>`** olmalıdır (bir servis başkası adına olay yayınlayamaz). Kimlik yoksa/geçersizse 401 (kullanıcı token'ı dahil), kapsam ya da çağıran uyuşmazsa 403. **Auth'ta `admin-service → content-service` çifti tanımlı değildir** (2026-11-29: gerçek Auth, depodaki yapılandırmayla bu token isteğine `403 SERVICE_AUDIENCE_FORBIDDEN` döndürdü; talep: `docs/service-docs/docs-content/auth-service/talep/req-01.md`). **Karar yetkisi iki katmanda denetlenir:** admin-service kararı veren kullanıcının rolünü doğrular ve yüke `moderatorRole` olarak yazar; servis token'ı çağrıyı yapan servisin admin-service olduğunu kanıtlar, bu yüzden content-service yükteki doğrulanmış role güvenir. Content-service ayrıca içerik türünü **kendi veritabanından** okuyup yetkiyi içerik türüne göre denetler (aşağıdaki tablo). İstemci/kullanıcı hiçbir şekilde karar veremez.
 
 #### Request Body (olay zarfı, docs/architecture.md §6.2)
 ```json
@@ -9429,7 +9649,47 @@ Diğer mikroservisler:
 Admin Service → Content Service (`POST /internal/events`, Auth servis token'ı). Admin-service'in kendi sözleşmesi docs/api.md ADMIN bölümünde henüz yoktur; yük biçimi buradaki gibi ortaklaştırılmalıdır (docs/api.md COMMUNITY'deki `ModerationActionTaken` yükünden farkı: hedef `CONTENT`; `moderatorId`, **`moderatorRole`** ve `reason` zorunlu). **Admin-service'te gerekenler:** (1) kararı veren kullanıcının rolünü kendi yetkilendirmesinde doğrulayıp `moderatorRole` olarak yazmak; (2) `ANNOUNCEMENT` kararını yalnız `ADMIN` rolüyle vermek (content bunu ayrıca zorlar, 403 döner); (3) 403/400'ü kalıcı red saymak (yeniden denememek; durumu `PENDING_APPLY` yerine `REJECTED` benzeri bir durumla izlemek); (4) `DUPLICATE`/`PROCESSED` ve etkisiz sonuçları başarı saymak; (5) Auth'ta `admin-service → content-service` çifti için `events:ingest` servis token'ını almak.
 
 #### Test Durumu
-UNIT (gerçek RS256 servis token'ı ve yerel JWKS ile güvenlik zinciri, yük ve rol doğrulaması, yetki matrisi) + INTEGRATION (gerçek PostgreSQL: kaldırma/geri alma, duyuru yetkisi, reddedilen kararın içerik/geçmiş/inbox'ta iz bırakmaması ve aynı `eventId`'nin yetkili kararla işlenebilmesi, yeniden teslimde `DUPLICATE` ve ikinci kayıt oluşmaması). Gerçek admin-service ve Auth'tan token alımı ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT (gerçek RS256 servis token'ı ve yerel JWKS ile güvenlik zinciri, yük ve rol doğrulaması, yetki matrisi) + INTEGRATION (gerçek PostgreSQL: kaldırma/geri alma, duyuru yetkisi, reddedilen kararın içerik/geçmiş/inbox'ta iz bırakmaması ve aynı `eventId`'nin yetkili kararla işlenebilmesi, yeniden teslimde `DUPLICATE` ve ikinci kayıt oluşmaması). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): başka hedefe verilmiş gerçek servis token'ı ve gerçek yönetici kullanıcı token'ı `401`. **Simülasyon:** eksik Auth çifti yalnız o çalıştırmada komut satırı ayarıyla tanımlanıp gerçek Auth'un ürettiği token'la `REMOVE` (`PROCESSED`, içerik misafire `404`, yazar gerekçeyi görür), aynı `eventId` (`DUPLICATE`) ve duyuruya `MODERATOR` kararı (`403`) doğrulandı; olayı admin-service yerine test betiği gönderdi. Gerçek admin-service ve depodaki Auth yapılandırmasıyla teslim: NOT VERIFIED (engelli; ortak servis aşaması). `ContentProductDecisionsHttpIntegrationTest`: Auth biçimindeki `AccountStatusChanged` (`BANNED`) olayı `IGNORED` döner; yazarın haberi yayında kalır ve moderasyon kaydı oluşmaz (olayı test gönderir; content Auth'un olay hedefi değildir).
+
+### CONTENT — Hesap Verisi Silme (Internal, Auth → Content)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: auth-service (hesap silme koordinatörü)
+
+#### Endpoint
+DELETE /internal/v1/accounts/{accountId}
+
+#### Yetkilendirme
+Internal; Gateway'de route edilmez. Yalnız Auth'un servis token'ı (`docs/service-docs/docs-auth/servis-sozlesmeleri.md` §3.1): RS256/JWKS, `typ=svc+jwt`, `iss=ltz-auth`, `aud=content-service`, `jti`, `iat`, ömür ≤ 60 sn, `scope=account:erase`, `sub=svc:auth-service` (tam eşleşme) ve `account_id` = yoldaki `{accountId}`. Kullanıcı token'ı ve başka çağıranın servis token'ı kabul edilmez.
+
+#### Path Parameters
+- accountId: UUID, zorunlu
+
+#### Response — 204
+Gövde yok. Tek transaction'da: yazarın tüm içerikleri (taslak, yayımlanmış, moderatörce kaldırılmış, silme işaretli) ve bağlı kayıtları (çeviri, görsel, kategori bağlantısı, kaynak, moderasyon kaydı) kalıcı silinir. Başkasının içeriğindeki `featured_by`, `removed_by` ve moderasyon `actor_id` referansları nil UUID (`00000000-0000-0000-0000-000000000000`) olur; içerik, öne çıkarma/kaldırma durumu, karar, karar rolü, zaman ve gerekçe korunur (moderasyon geçmişi ucu bu kayıtlarda `actorId` olarak nil UUID döndürür). Hesabın verisi yoksa ve tekrar çağrıda da `204`.
+
+Denetim kaydındaki (`audit_logs`) `actor_id` referansı da nil UUID olur; kayıtlar silinmez (metin ve kişisel veri taşımazlar).
+
+**Resmî duyuru saklama ayarı — KAPALI:** `ltz.content.erasure.retain-official-announcements` (varsayılan `false`). Açıldığında yazarın yayımlanmış ve moderatörce kaldırılmış resmî duyuruları silinmez, `authorId` nil UUID olur; taslaklar ve silme işaretli satırlar yine silinir. Onaylı silme politikasını değiştirdiği için **Auth sahibinin teyidi gelmeden açılmaz** (`docs/service-docs/docs-content/auth-service/talep/req-03.md`). Bugün geçerli davranış: yazarın duyuruları da silinir.
+
+Not: Auth `ADMIN` rolündeki hesabın silinmesine izin vermez (`409 ADMIN_DELETION_FORBIDDEN`); duyuru yazarı için bu uç ancak rol kaldırıldıktan sonra çağrılır.
+
+#### Hata Durumları
+- 400: Geçersiz UUID
+- 401: Token yok ya da geçersiz (kullanıcı token'ı; yanlış `typ`/`iss`/`aud`; süresi dolmuş; ömür > 60 sn; `jti` ya da `iat` yok; RS256 dışı ya da bilinmeyen anahtar)
+- 403: `account:erase` kapsamı yok, `sub` ≠ `svc:auth-service`, `account_id` yok ya da yoldakiyle farklı
+- 500: Silme tamamlanamadı; hiçbir değişiklik kalmaz, Auth görevi bekletip yeniden dener
+
+#### Bağlantı
+Frontend:
+-
+
+Diğer mikroservisler:
+auth-service → content-service (`CONTENT_SERVICE_URL`, doğrudan; Auth hedef listesinde `content` tanımlıdır).
+
+#### Test Durumu
+UNIT (gerçek RS256 token + yerel JWKS) + INTEGRATION (gerçek PostgreSQL: veri etkisi, anonimleştirme, tekrar çağrı, hata halinde tam geri alma; gerçek HTTP portu). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek Auth hesap silme akışında (`AUTH_DELETION_GRACE_PERIOD=PT0S`) `content` görevi ilk denemede `CONFIRMED`; yazar silmesinde içerik ve bağlı satırlar kalmadı, başkasının içeriği durdu; moderatör referanslarının anonimleşmesi aynı gerçek akışla doğrulandı (moderasyon kaydı simüle çağrıyla oluşturuldu). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): 45 sn'lik bekleme süresinde User yazar profilini gizledi (`404`) ve haber yayında kaldı; süre sonunda `content` ve `user` görevleri `CONFIRMED`, yazarın içeriği kalmadı. Dağıtılmış dev ortamında doğrulama: NOT VERIFIED (`docs/service-docs/docs-content/auth-service/talep/req-03.md`). `AnnouncementRetentionHttpIntegrationTest` (ayar yalnız testte açık) ve `ContentManagementHttpIntegrationTest` (ayar kapalı: duyurular silinir, denetim aktörü anonimleşir). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): `ADMIN` hesap Auth tarafından reddedildi (`409`); rol kaldırılıp destek talebi onaylandıktan sonra `content` görevi `CONFIRMED`, ayar kapalıyken duyurular silindi, denetim kayıtları nil aktörle kaldı.
 
 ### CONTENT — İçerik Sil
 
@@ -9441,7 +9701,7 @@ Tüketici servisler: Frontend
 DELETE /api/v1/content/contents/{contentId}
 
 #### Yetkilendirme
-Owner. Silme politikası (LTZ-NIS-CONT-01 kararı): tek transaction'da (1) `contents` satırına **silme işareti** (`deleted_at`) konur, satır kalır ve hiçbir okuma yolunda (akış, detay, arama, görsel) görünmez; öne çıkarma kaldırılır; (2) metin ve çeviriler (`content_translations`), (3) görsel baytları (`content_images`), (4) kategori bağlantıları ve (5) kaynaklar **kalıcı olarak silinir**; silinen metin için saklama süresi **0 gün**, metinden türeyen parmak izi de nötr değerle değiştirilir. Silinmiş içeriğin görsel adresleri `404` döner. Silme saatlik oluşturma kotasını sıfırlamaz (silinen satırlar sayılmaya devam eder). Yayımlanmış içerik de sahibi tarafından silinebilir. Moderatörce kaldırılmış (`REMOVED`) içerik moderasyon kaydı olarak korunur ve sahibi tarafından silinemez. Hesap silindiğinde kullanıcının tüm içerik kayıtları kalıcı olarak silinir: ayrı görev, bkz. `docs-content/LTZ-NIS-CONT-AUTH-01-Hesap-Silme-Gorevi.md`.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. **Silme istisnası:** yazar, yönetici rolü olmasa da kendi kampanya haberini silebilir (resmî duyuruda istisna yoktur). Silme politikası (LTZ-NIS-CONT-01 kararı): tek transaction'da (1) `contents` satırına **silme işareti** (`deleted_at`) konur, satır kalır ve hiçbir okuma yolunda (akış, detay, arama, görsel) görünmez; öne çıkarma kaldırılır; (2) metin ve çeviriler (`content_translations`), (3) görsel baytları (`content_images`), (4) kategori bağlantıları ve (5) kaynaklar **kalıcı olarak silinir**; silinen metin için saklama süresi **0 gün**, metinden türeyen parmak izi de nötr değerle değiştirilir. Silinmiş içeriğin görsel adresleri `404` döner. Silme saatlik oluşturma kotasını sıfırlamaz (silinen satırlar sayılmaya devam eder). Yayımlanmış içerik de sahibi tarafından silinebilir. Moderatörce kaldırılmış (`REMOVED`) içerik moderasyon kaydı olarak korunur ve sahibi tarafından silinemez. Hesap silindiğinde kullanıcının tüm içerik kayıtları kalıcı olarak silinir (kaldırılmış olanlar dahil): bkz. "Hesap Verisi Silme".
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9465,7 +9725,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (gerçek PostgreSQL: soft delete, metin/görsel/kategori/kaynak silinmesi, silme sonrası akış/detay/görsel erişiminin 404 olması; izole PostgreSQL ile çalıştırıldı ve geçti). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (gerçek PostgreSQL: soft delete, metin/görsel/kategori/kaynak silinmesi, silme sonrası akış/detay/görsel erişiminin 404 olması; izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): yayımlanmış haber Gateway üzerinden `204`; sonrasında misafir `404`, akışta yok. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
 
 ### CONTENT — Görsel Ekle
 
@@ -9477,13 +9737,17 @@ Tüketici servisler: Frontend
 POST /api/v1/content/contents/{contentId}/images
 
 #### Yetkilendirme
-Owner; taslak ve yayımlanmış içeriğe eklenir (`REMOVED`/`ARCHIVED` içeriğe eklenmez). Ayrı media-service yoktur: görsel baytları `content_db` içinde saklanır (community-service ile aynı depolama kararı).
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak/yayın kuralı: taslak ve yayımlanmış içeriğe eklenir (`REMOVED`/`ARCHIVED` içeriğe eklenmez). Ayrı media-service yoktur: görsel baytları `content_db` içinde saklanır (community-service ile aynı depolama kararı).
 
 #### Path Parameters
 - contentId: UUID, zorunlu
 
 #### Request Body
 `multipart/form-data`, tek parça `file`. Sunucu tarafında doğrulanır: dosya adı ve istemcinin bildirdiği `Content-Type` güvenilmez, **içeriğin gerçek biçimine** bakılır; yalnız JPEG ve PNG kabul edilir (SVG, HTML, GIF ve diğer her şey reddedilir); en çok 2 MiB, kenar başına 6000 piksel, toplam 12 milyon piksel (çözmeden önce kontrol edilir); görsel yeniden kodlanır (EXIF/konum ve gömülü yükler atılır); içerik başına en çok 6 görsel; dosya adı saklanmaz.
+
+#### Ek multipart alanları
+- altTr, altEn: opsiyonel düz metin, kırpılır, en çok 300 karakter, kontrol karakteri yok; boş değer "yok" sayılır. Sonradan değiştirilemez (görsel silinip yeniden yüklenir).
+- JPEG'in EXIF yön bilgisi, metadata atılmadan önce piksellere uygulanır; dönen `width`/`height` düzeltilmiş boyuttur. Aynı anda en çok 2 görsel işlenir.
 
 #### Response — 201
 ```json
@@ -9509,6 +9773,8 @@ Owner; taslak ve yayımlanmış içeriğe eklenir (`REMOVED`/`ARCHIVED` içeriğ
 - 413: Dosya 2 MiB'tan büyük
 - 415: Desteklenmeyen biçim (SVG, HTML, GIF, JPEG/PNG olmayan her şey)
 - 422: Bozuk görsel ya da piksel sınırı aşıldı
+- 429: Görsel yükleme sınırı (30/saat) aşıldı; `Retry-After`
+- 503: Görsel işleme sırası dolu (3 sn içinde yer açılmadı); `Retry-After: 3`
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -9519,7 +9785,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (geçersiz/zararlı görsel senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (geçersiz/zararlı görsel senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): Gateway üzerinden çerez→Bearer + CSRF ile yaklaşık 1,8 MB PNG `201`, 2 MiB üstü dosya `413`. `ImageSanitizerTest` ve `ExifOrientationTest` (sekiz yön değeri; düzeltmeden önce başarısız olduğu görüldü), `ContentSafeguardsHttpIntegrationTest` (alternatif metin, yükleme sınırı). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): yön 6 olan 80×40 fotoğraf 40×80 saklandı, EXIF kalmadı, alternatif metin döndü.
 
 ### CONTENT — Görsel Getir
 
@@ -9531,7 +9797,7 @@ Tüketici servisler: Frontend
 GET /api/v1/content/contents/{contentId}/images/{imageId}
 
 #### Yetkilendirme
-Public (misafir dahil) — yalnız **yayımlanmış** içeriğin görseli için. Taslak görseline yalnız sahibi erişir (başkası ve misafir için `404`); silinmiş/kaldırılmış içeriğin görseli kimseye verilmez.
+Public (misafir dahil) — yalnız **yayımlanmış** içeriğin görseli için. Taslak görseline sahibi (resmî duyuruda her `ADMIN`) erişir; diğer herkes ve misafir için `404`; silinmiş/kaldırılmış içeriğin görseli kimseye verilmez.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9554,7 +9820,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Gateway çerez→Bearer akışıyla uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): sahibi taslak görselini Gateway üzerinden çerezle okudu (`200`), misafir `404` aldı.
 
 ### CONTENT — Görsel Sil
 
@@ -9566,7 +9832,7 @@ Tüketici servisler: Frontend
 DELETE /api/v1/content/contents/{contentId}/images/{imageId}
 
 #### Yetkilendirme
-Owner; taslak ve yayımlanmış içeriğin görseli silinir. Görsel baytları fiziksel olarak silinir; boşalan sıra numarası sonraki yüklemede yeniden kullanılır.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Taslak/yayın kuralı: taslak ve yayımlanmış içeriğin görseli silinir. Görsel baytları fiziksel olarak silinir; boşalan sıra numarası sonraki yüklemede yeniden kullanılır.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -9591,7 +9857,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): taslakta yükleme `201`, silme `204`, detayda görsel kalmadı (Gateway üzerinden).
 
 ## EVENT
 
@@ -9688,7 +9954,7 @@ UNIT — test sınıfları **yazıldı, çalıştırılmadı** (`EventTest`, `Ev
 
 Durum: IN PROGRESS (testler çalıştı; DB/canlı doğrulama bekliyor)
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok), Recommendation (REC-15, liste ucu)
+Tüketici servisler: Frontend (henüz yok), Recommendation (REC-15, liste ucu); **content-service** (resmî duyuruyu etkinliğe bağlarken, çağıran yöneticinin kendi token'ıyla; yalnız `id`, `status`, `endsAt` okunur, `404` "etkinlik yok" sayılır. Bu alanların adı ve anlamı kırıcı biçimde değiştirilirse content etkilenir)
 
 > Ad, açıklama, zamanlar, tür, durum ve **katılım bilgileri** (kapasite, katılımcı sayısı, kalan kontenjan, kullanıcının katılım durumu, `joinable`) döner. Katılım cezası EVT-03'ün zorunlu kapsamında değildir (EVT-11). Gereksinim tablosu: [docs-event/event-service/evt-03-etkinlik-detayi.md](../docs-event/event-service/evt-03-etkinlik-detayi.md).
 
@@ -10845,6 +11111,7 @@ Public iş endpoint'i yok. Tüm yanıtlar private/no-store.
 #### Query Parameters
 - page: 0..10000, varsayılan 0.
 - size: 1..100, varsayılan 20.
+- discovery: opsiyonel boolean (varsayılan false). true, keşif kategorileri ve ürün başına değerlendirme özeti döndürür.
 - q: opsiyonel 0..160; NFKC/Locale.ROOT normalizasyonundan sonra boşluklarla jetonlara bölünür (en çok 8) ve her jeton
 model adında ya da ürünün aktif üretici adında bulunmalıdır (AND). 3 karakterden kısa jeton yalnız kelime başında eşleşir
 (`r` → Ryzen, `ryzen 98` → Ryzen 7 9800X3D; kelime başı boşluk ya da `-` sonrasıdır); 3+ karakterli jeton kelime içinde de eşleşir
@@ -10887,6 +11154,12 @@ ile ayrılır; tekillik V9'dan beri category/normalized_model/catalog_variant't�
 Aşağıdaki V2 tekillik açıklaması önceki sözleşmenin tarihçesidir.
 `discovery=true` artık beş kategoriyi (GPU dahil) kapsar. GPU `category`, marka,
 kapasite ve frekans filtreleri mevcut sözleşmeyle çalışır.
+Keşif yanıtındaki her ürünün `reviewSummary` alanı `{reviewCount, averageRating}` içerir.
+`reviewCount` puansız olanlar da dahil izleyicinin görebildiği VISIBLE değerlendirmeleri sayar.
+`averageRating` görünür puanların 0,5–5 aralığındaki ortalamasıdır, puan yoksa null döner.
+Aday yazarlar sayfa için birleştirilir. REVIEW_AUTHOR kararı geçersiz veya aday sayısı 1000'i aşarsa
+yalnız izleyicinin kendi VISIBLE değerlendirmeleri sayılır. Özette yazar veya yorum gövdesi dönmez.
+Keşif dışı yanıtlarda `reviewSummary` alanı bulunmaz.
 Sayfa ve toplam sayaç aynı filtre/REPEATABLE_READ snapshot'ını kullanır.
 HW-11 filtreleri HardwareCatalogSearchTest içindeki 27 yeni senaryoda PASS;
 modül 117 PASS, exit 0, 2026-10-21 01:47:00 +03:00, PostgreSQL 17/Flyway V1–V4/JPA validate.
@@ -10897,12 +11170,14 @@ modül 117 PASS, exit 0, 2026-10-21 01:47:00 +03:00, PostgreSQL 17/Flyway V1–V
 500 INTERNAL_ERROR. İç hata/SQL veya audit içeriği dönmez.
 
 #### Bağlantı
-Frontend: API Gateway üzerinden tam path. Diğer mikroservisler: çağrı yok.
+Frontend: API Gateway üzerinden tam path. Keşif özeti Auth `privacy:read` servis kimliğiyle
+User REVIEW_AUTHOR kararını mevcut HW-12 adaptörü üzerinden toplu alır.
 Flyway V2__create_hardware_catalog.sql.
 İsim tekilliği NFKC, boşluk normalizasyonu ve Locale.ROOT küçük harfle korunur;
 model tekilliği category/normalized_model olup marka bağımsızdır.
 
 #### Test Durumu
+HW-12 keşif özeti, gizli/engelli ve puansız değerlendirmeler ile keşif dışı sözleşme için HardwareReviewControllerTest kapsamındadır.
 INTEGRATION — HardwareCatalogControllerTest: 32 yeni senaryo PASS; modül 90 PASS, exit 0, 2026-10-21 01:44:06 +03:00. PostgreSQL 17/Flyway V1–V3/JPA validate; gerçek Auth DEFERRED_AUTH.
 2026-11-08: PcPartImportIntegrationTest beş kategori (GPU dahil), discovery, kapasite filtresi,
 source.typedSpecifications ve anonim 401 senaryoları PASS. Import için yeni HTTP
@@ -12242,6 +12517,362 @@ başka hesabın ölçümsüz oturumu ve silme sonrası güncellik doğrulandı. 
 gerçek Game/ortak DEV/TLS/tarayıcı kabulü iddia edilmez.
 [Kanıt](../docs-hardware/integration/performance-profile-summary.md).
 
+### HARDWARE — Kampanya forumu: gönderi oluştur, listele, detay
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Kullanıcı gönderisi tabanlı kampanya/indirim forumu (yeni bounded context). Eski `/api/v1/hardware/campaigns`
+(admin kataloğu) uçları değişmedi. Bu uçlar `sourceUrl` adresini çağırmaz; dış çağrıyı yalnız aşağıdaki
+`link-preview` ucu, izin listesindeki mağazalara yapar. `authorId` gövdeden alınmaz, doğrulanmış principal'dan gelir ve
+yanıtta açılmaz (yalnız `mine`).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts
+GET /api/v1/hardware/deal-posts
+GET /api/v1/hardware/deal-posts/{id}
+
+#### Yetkilendirme
+Authenticated (owner token; okumalar da oturum gerektirir).
+
+#### Path Parameters
+- id: UUID, zorunlu (detay)
+
+#### Query Parameters (liste)
+- sort: `NEW` | `POPULAR` | `COMMENTED`, opsiyonel, varsayılan `NEW`. `POPULAR` son 7 günü sıralar
+  (`(upvote − downvote)*2 + yorum`); tüm sıralamalar `createdAt DESC, id DESC` ile kararlıdır.
+- category: `HARDWARE|SOFTWARE|GAMES|PHONES_TABLETS|CLOTHING|GROCERY|HOME|SERVICES|OTHER`, opsiyonel
+- q: string, opsiyonel, en çok 80 karakter (başlık/metinde büyük-küçük harf duyarsız arama)
+- page: int, opsiyonel, 0–10000, varsayılan 0
+- size: int, opsiyonel, 1–50, varsayılan 20
+
+#### Request Body (oluşturma)
+```json
+{
+  "category": "enum, zorunlu",
+  "title": "string 3–160, tek satır, düz metin",
+  "body": "string 10–5000, düz metin (< > yasak)",
+  "sourceName": "string ≤80, opsiyonel",
+  "sourceUrl": "https URL ≤2048, opsiyonel (http, userinfo, IP, localhost, .local/.internal/.lan reddedilir)",
+  "oldPrice": "decimal ≥0, ≤2 basamak, opsiyonel",
+  "newPrice": "decimal ≥0, ≤2 basamak, opsiyonel",
+  "currency": "TRY|USD|EUR|GBP — fiyat varsa zorunlu",
+  "endsAt": "ISO-8601, opsiyonel (şimdi−60sn … +366 gün)"
+}
+```
+
+#### Response — 201 / 200
+```json
+{
+  "id": "uuid", "category": "OTHER", "title": "string", "body": "string",
+  "sourceName": "string|null", "sourceUrl": "string|null",
+  "oldPrice": "decimal|null", "newPrice": "decimal|null", "currency": "string|null", "endsAt": "instant|null",
+  "expired": false, "status": "VISIBLE", "upvoteCount": 0, "downvoteCount": 0, "commentCount": 0,
+  "viewerVoted": false, "viewerVote": "UP|DOWN|null", "mine": true, "version": 0, "createdAt": "instant", "updatedAt": "instant",
+  "image": { "width": 1200, "height": 800, "mimeType": "image/jpeg", "version": 0 }
+}
+```
+`viewerVoted` yalnız `viewerVote=UP` iken `true`dur (geriye uyum).
+`image` görsel yoksa `null`dır (V195 öncesi gönderiler görselsizdir). Görsel baytları `GET .../{id}/image` ile alınır; `image.version` önbellek anahtarıdır.
+Liste yanıtı: `{ "items": [<yukarıdaki>], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0 }`.
+`Cache-Control: no-store, private`; oluşturmada `Location`.
+
+#### Hata Durumları
+- 400: doğrulama (kategori yok, başlık/metin sınırı, `<`/`>`, güvensiz bağlantı, para birimsiz fiyat, size>50)
+- 401: oturum yok
+- 404: olmayan/silinmiş gönderi
+- 409: aynı kullanıcının aktif gönderisiyle aynı başlık
+- 429: dakikalık yazma limiti veya 24 saatte 10 gönderi sınırı
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts`.
+Diğer mikroservisler: -. Outbox yok. Audit tablosu `hardware_deal_audit` (append-only). Migration V194, V196.
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` (Testcontainers PostgreSQL) PASS; `DealUrlTest` PASS.
+2026-11-29 yerel Gateway + Playwright kabulü PASS. İki doğrulanmış oyuncu hesabıyla fiyatlı ve
+fiyatsız gönderi oluşturma, detay, kategori, arama ve sıralama doğrulandı. Sayfalama gerçek Gateway
+yanıtıyla ve arayüzde tarayıcı senaryosuyla doğrulandı.
+
+### HARDWARE — Kampanya forumu: gönderi güncelle ve sil
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}
+DELETE /api/v1/hardware/deal-posts/{id}?postVersion={n}
+
+#### Yetkilendirme
+Owner (yalnız gönderi sahibi; başkasının gönderisi 404 döner, varlık sızdırılmaz).
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Query Parameters
+- postVersion: long ≥0, DELETE için zorunlu
+
+#### Request Body (PUT)
+Oluşturma gövdesi + `"postVersion": "long ≥0, zorunlu"`.
+
+#### Response — 200 / 204
+PUT: gönderi nesnesi (`version` artar). DELETE: gövde yok; içerik temizlenir, gönderi soft-delete olur.
+
+#### Hata Durumları
+- 400: doğrulama
+- 401: oturum yok
+- 404: sahibi değil veya silinmiş
+- 409: sürüm eski
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (owner/IDOR, sürüm çakışması, silinmiş gönderi 404).
+
+### HARDWARE — Kampanya forumu: oy (upvote/downvote)
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Kullanıcı başına gönderi başına bir oy; yön değiştirmek aynı oyu taşır. Geri alınabilir, idempotent. Kendi gönderine oy verilemez.
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}/vote?direction=UP|DOWN
+DELETE /api/v1/hardware/deal-posts/{id}/vote
+
+#### Yetkilendirme
+Authenticated
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Query Parameters (PUT)
+- direction: `UP` | `DOWN`, opsiyonel, varsayılan `UP`
+
+#### Response — 200
+```json
+{ "voted": true, "upvoteCount": 1, "downvoteCount": 0, "viewerVote": "UP|DOWN|null" }
+```
+
+#### Hata Durumları
+- 400: kendi gönderisine oy veya geçersiz `direction`
+- 401: oturum yok
+- 404: olmayan/silinmiş/görünmez gönderi
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/vote`.
+Diğer mikroservisler: -. Audit: `VOTE_POST` (`USER_DEAL_VOTE_UP|DOWN`). Migration V196.
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (idempotent oy, yön değiştirme, geri alma, self-vote 400, geçersiz yön 400).
+Gerçek Gateway + Playwright (2026-11-30) ile ikinci hesap üzerinden iki oy yönü, yön değiştirme ve oyu geri alma doğrulandı.
+
+### HARDWARE — Kampanya forumu: yorumlar ve yanıtlar
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Yanıtlar yalnız bir seviyedir (yanıta yanıt yok); kök yorum başına en çok 100 yanıt.
+Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null` yer tutucu olarak döner.
+
+#### Endpoint
+GET /api/v1/hardware/deal-posts/{id}/comments
+POST /api/v1/hardware/deal-posts/{id}/comments
+DELETE /api/v1/hardware/deal-posts/{id}/comments/{commentId}?commentVersion={n}
+
+#### Yetkilendirme
+Authenticated; DELETE yalnız yorum sahibi (Owner).
+
+#### Path Parameters
+- id: UUID, zorunlu
+- commentId: UUID, DELETE için zorunlu
+
+#### Query Parameters
+- page: int 0–10000, varsayılan 0; size: int 1–50, varsayılan 20 (GET)
+- commentVersion: long ≥0, DELETE için zorunlu
+
+#### Request Body (POST)
+```json
+{ "body": "string 1–2000, düz metin", "parentId": "uuid, opsiyonel (kök yorum)" }
+```
+
+#### Response — 200 / 201 / 204
+```json
+{
+  "items": [
+    { "id": "uuid", "parentId": null, "body": "string|null", "deleted": false, "mine": false,
+      "version": 0, "createdAt": "instant", "replies": [ { "id": "uuid", "parentId": "uuid", "body": "string" } ] }
+  ],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1
+}
+```
+POST 201 tek yorum nesnesi döner. `commentCount` gönderide atomik güncellenir.
+
+#### Hata Durumları
+- 400: doğrulama, yanıta yanıt
+- 401: oturum yok
+- 404: olmayan gönderi/üst yorum, sahibi olmayan silme
+- 409: sürüm eski, yanıt sınırı (100)
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/comments`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (kök/yanıt, derinlik 400, sayaçlar, owner silme).
+
+### HARDWARE — Kampanya forumu: raporlama
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Raporlar kaydedilir (`PENDING`); moderasyon uçları bu görevde yoktur (ayrı/admin görevi).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts/{id}/reports
+POST /api/v1/hardware/deal-posts/{id}/comments/{commentId}/reports
+
+#### Yetkilendirme
+Authenticated
+
+#### Request Body
+```json
+{ "reason": "EXPIRED|WRONG_INFO|SPAM|SUSPICIOUS_LINK|INAPPROPRIATE|OTHER", "details": "string ≤500, opsiyonel" }
+```
+
+#### Response — 201
+```json
+{ "id": "uuid", "reason": "SPAM", "status": "PENDING", "createdAt": "instant" }
+```
+
+#### Hata Durumları
+- 400: doğrulama, kendi içeriğini raporlama
+- 401: oturum yok
+- 404: olmayan/görünmez gönderi veya yorum
+- 409: aynı içerik zaten raporlanmış
+- 429: yazma limiti
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/reports`.
+Diğer mikroservisler: -
+
+#### Test Durumu
+INTEGRATION — `HardwareDealPostControllerTest` PASS (self-report 400, tekrar 409).
+
+### HARDWARE — Kampanya forumu: gönderi görseli
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanyalar sayfası)
+
+Gönderi başına en fazla bir isteğe bağlı görsel. Baytlar `hardware_db` içinde tutulur; sunucu görseli yeniden kodlar
+(EXIF/gömülü veri atılır). Yalnız JPEG/PNG kabul edilir (WebP ve SVG desteklenmez), en çok 2 MiB, kenar ≤ 6000 px, toplam ≤ 12 MP.
+
+#### Endpoint
+PUT /api/v1/hardware/deal-posts/{id}/image
+GET /api/v1/hardware/deal-posts/{id}/image
+DELETE /api/v1/hardware/deal-posts/{id}/image
+
+#### Yetkilendirme
+PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Authenticated; görünür gönderi herkese, gizli gönderi yalnız sahibine açıktır.
+
+#### Path Parameters
+- id: UUID, zorunlu
+
+#### Request Body (PUT)
+`multipart/form-data`, tek parça `file` (JPEG/PNG). Değiştirme aynı uçtur; `version` artar.
+
+#### Response — 200 / 204
+- PUT 200: `{ "width": 1200, "height": 800, "mimeType": "image/jpeg", "version": 0 }`
+- GET 200: görsel baytları; `Cache-Control: no-store, private`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`
+- DELETE 204: idempotent (görsel yoksa da 204). Gönderi silinince görsel de silinir (CASCADE + servis).
+
+#### Hata Durumları
+- 400 `IMAGE_EMPTY`: boş dosya
+- 401: oturum yok
+- 403: CSRF
+- 404: sahibi değil, gönderi yok/silinmiş/gizli veya görsel yok
+- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü; istek gövdesi 2560 KiB'ı aşarsa istek filtresi de 413 döner
+- 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
+- 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
+- 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/image`.
+Diğer mikroservisler: -. Audit: `PUT_POST_IMAGE`, `DELETE_POST_IMAGE`. Migration V195.
+
+#### Test Durumu
+INTEGRATION — `HardwareDealImageControllerTest` (ekle/değiştir/oku/sil, IDOR, misafir, geçersiz tür, boyut, gizli gönderi, gönderi silinince bayt temizliği) ve
+`DealImageSanitizerTest` ve `HardwareRequestBodyLimitFilterTest` PASS (2026-11-30). Gerçek Gateway + Playwright ile PNG yükleme, JPEG ile değiştirme, büyütme, kaldırma ve tekrar yükleme doğrulandı. Tarayıcıda örnek 503 yanıtıyla görsel işlemini tekrar deneme ve örnek 401 yanıtıyla oturumu yenileme de sınandı.
+
+### HARDWARE — Kampanya forumu: bağlantı önizlemesi
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Kampanya paylaş/düzenle formu)
+
+Kullanıcının girdiği mağaza bağlantısından OpenGraph başlığı, açıklaması ve görselini okur; form yalnız boş alanları doldurur.
+Hiçbir şey saklanmaz. Yalnız izinli mağaza alan adları çağrılır (SECURITY.md §7 izin listesi; `DealLinkAddressPolicy`).
+
+#### Endpoint
+POST /api/v1/hardware/deal-posts/link-preview
+
+#### Yetkilendirme
+Authenticated (CSRF zorunlu).
+
+#### Request Body
+```json
+{ "url": "https URL ≤2048, zorunlu" }
+```
+
+#### Response — 200
+```json
+{
+  "status": "OK | UNSUPPORTED_HOST | UNAVAILABLE",
+  "title": "string ≤160 | null",
+  "description": "string ≤1000 | null",
+  "image": { "mimeType": "image/jpeg | image/png", "base64": "string" }
+}
+```
+- `UNSUPPORTED_HOST`: mağaza izin listesinde değil; dışarı çağrı yapılmaz. `UNAVAILABLE`: mağaza yanıt vermedi, yönlendirdi veya etiket yok.
+- `image` görsel yoksa, görsel sunucusu izinli değilse veya biçim JPEG/PNG değilse `null`dır. Görsel, yükleme ile aynı temizleyiciden geçer (≤ 2 MiB).
+- `Cache-Control: no-store, private`.
+
+#### Güvenlik sınırları
+Mağaza ve görsel sunucusu için ayrı izin listesi (tam eşleşme veya alt alan adı); yalnız https/443; çözümlenen IP'nin genel adres olması;
+yönlendirme takip edilmez; 3 sn bağlantı, 5 sn toplam süre; sayfa 1 MiB, görsel 2 MiB ile sınırlı.
+
+#### Hata Durumları
+- 400: boş veya geçersiz URL
+- 401: oturum yok
+- 403: CSRF
+- 429: dakikalık yazma limiti (20/dk, diğer kampanya yazmalarıyla ortak)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: API Gateway → `/api/v1/hardware/deal-posts/link-preview`.
+Diğer mikroservisler: -. Dış çağrı: izin listesindeki mağaza ve görsel sunucuları.
+
+#### Test Durumu
+UNIT + INTEGRATION — `DealLinkAddressPolicyTest`, `DealLinkHttpClientTest`, `DealLinkMetaParserTest`, `HardwareDealLinkPreviewServiceTest`,
+`HardwareDealPostControllerTest` PASS (2026-11-30). Gerçek Gateway + Playwright ile Steam bağlantısı `OK`, desteklenmeyen bağlantı `UNSUPPORTED_HOST` döndürdü. Sabit önizleme verisiyle boş alanların doldurulması ve elle girilen başlığın korunması doğrulandı.
+
 ## RECOMMENDATION
 
 Sorumlu: Alper · Gateway: `/api/v1/recommendation/**` · Görevler: REC-
@@ -12280,7 +12911,8 @@ Skor yüzde olarak gösterilmez; `reasonCode` tek sabit koddur (`GENRE_RATING_AF
 Frontend Test Durumu: Vitest (`features/recommendation/**/*.test.ts(x)`: api/guard/filtre/adapter/cache,
 feedback hook, rıza kapısı, değerlendirme sonucu, uyumlu oyun kartı, hata bileşeni, rehber, arkadaş isteği,
 etkinlik kartı, oyun ekranı) ve Playwright `frontend/e2e/recommendation.spec.ts` (Gateway stub'lı) PASS.
-Canlı çok servisli (User/Game/Social/Event/Hardware + Recommendation) tarayıcı doğrulaması **NOT VERIFIED**.
+Canlı tarayıcı doğrulaması (2026-11-30): gerçek Gateway ile rıza, üç türde öneri oluşturma, geri bildirim ve geçmiş,
+donanım önerisi ve değerlendirmesi, LTZ Rehber, oyuncu/arkadaş önerisi ve etkinlik katılımı geçti.
 
 ### RECOMMENDATION — Kişisel tür önerisi üret (REC-01/04/16/17)
 
@@ -12298,23 +12930,26 @@ User recommendation rızası ve Auth'ta ACTIVE hesap gerekir. Başka kullanıcı
 #### Request Body
 `{ "genre": "rpg", "platform": "windows", "size": 20 }`
 Üç alan opsiyonel; size varsayılan 20, 1–50. Genre/platform boş olamaz, en çok 64 karakter;
-kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Genre kullanıcının tercihinde yoksa
-boş sonuçtur. Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
+kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Favori türü olan kullanıcıda genre filtresi
+tercihlerle kesişir. Favori türü olmayan kullanıcıda genre ve platform filtreleri doğrudan kataloğa uygulanır.
+Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
 
 #### Response — 200
 `{runId, algorithmVersion, createdAt, status, genre, platform, items, limitations}`.
-Item: `{itemId, gameId, score, rank, reasonCode:"GENRE_RATING_AFFINITY", contribution, matchedGenres}`.
+Item: `{itemId, gameId, score, rank, reasonCode, contribution, matchedGenres}`.
 `score` ve `contribution`; tür yakınlığı (%20), kişisel puan (%30), favori benzerliği (%40) ve tamamlanan benzerliği (%10) katkılarının toplamıdır; sinyali 0 olan katkı eklenmez.
 Favori/tamamlanan benzerliği: Library `recommendation-signals` (servis token'ı, en çok 10 sayfa/500 kayıt) favori ve tamamlanan oyun kümelerini verir; Game GAME-15 toplu metadata (100'lük gruplar) görünür oyunların türlerini verir. Bir türün payı, kümedeki görünür oyunların o türü taşıma oranıdır (0..10000); adayın yakınlığı eşleşen türlerinin payının ortalamasıdır (payı olmayan tür 0). Yetişkin/gizli oyun paydaya girmez. Boş kümede Game çağrılmaz; aday yoksa Library/Game okunmaz.
-`reasonCode` önceki sürümde `GENRE_AFFINITY` idi; puan sinyali eklendiği için değişti (frontend bu tek kodu tüketir; UI yüzde göstermez, yalnız sıra + `matchedGenres` gerekçesi gösterir).
+`reasonCode` kişisel önerilerde `GENRE_RATING_AFFINITY`, katalog sırasıyla gelen önerilerde `CATALOG_DISCOVERY` olur. Katalog önerilerinde `matchedGenres` boştur ve skor Game kataloğunun sırasını korur. UI skor yüzdesi göstermez.
 Kişisel puan: kullanıcının Review puanları (`GET /api/v1/review/ratings/mine`, en çok 10 sayfa/500 puan) Game GAME-15 tür kodlarıyla eşleştirilir; tür ortalaması 5 altındaysa 0, 10 ortalama 10000. Adayın puan yakınlığı eşleşen türlerinin ortalamasıdır (puanlanmamış tür 0). Aday yoksa Review çağrılmaz.
 gameId kanonik UUID'dir. `status=PARTIAL` veya `EMPTY`; 50 aday/tür penceresi limitations içinde
 `BOUNDED_DISCOVERY_50_PER_GENRE` olarak belirtilir (`PERSONAL_RATINGS_UNAVAILABLE`, `FAVORITE_SIMILARITY_UNAVAILABLE` ve
 `COMPLETED_SIMILARITY_UNAVAILABLE` artık dönmez). Skor katkı toplamıdır; hassas ham liste yoktur.
 User türleri en çok 10; her tür için filtreli Game discovery ilk 50, toplam en çok 500 aday.
+Favori türü olmayan kullanıcıda Game discovery seçilen filtrelerle popülerlik sırasındaki ilk 50 oyunu tarar.
+Bu listede `BOUNDED_CATALOG_DISCOVERY_50` kullanılır. Kişisel puanlar ve tür benzerliği katalog sıralamasına katılmaz.
 Library favorite/completed kimlikleri ve NOT_INTERESTED feedback tekrar öneriden dışlanır
 (dışlama ayrıdır; benzerlik sinyali yukarıdaki tür paylarından gelir). MAIN_GAME ve doğrulanmış adult=false
-dışındaki adaylar elenir. Boş tercihte popüler/sahte öneri üretilmez.
+dışındaki adaylar elenir. Kataloğa göre üretilen öneriler de aynı dışlama kurallarına tabidir.
 Sonuç 30 günlük owner geçmişine aynı transaction'da kaydedilir; hesap başına en çok 500 canlı run.
 
 #### Hata Durumları
@@ -12429,7 +13064,7 @@ sıralama, tercih yok, rıza/kaynak hatası, sayfalama/kesilme, bozuk veya eksik
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (bağlandı — Sana Özel hub, 2026-11-23)
+Tüketici servisler: Frontend (geçici olarak kapalı)
 
 #### Endpoint
 GET /api/v1/recommendation/games/hardware-compatible
@@ -12440,13 +13075,13 @@ Auth ACTIVE grant'i. Donanım profili sahipliği Hardware'de kullanıcı token'�
 
 #### Path/Query Parameters
 - profileId: zorunlu UUID (owner donanım profili)
-- platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter
-- genre: opsiyonel tür süzgeci (kişisel tür tercihleriyle kesişir)
+- platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter. Katalog keşfinde Windows için `win`, gereksinim sorgusunda `windows` kullanılır.
+- genre: opsiyonel tür süzgeci. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
 - size: 1–20, varsayılan 10
 
 #### Response — 200 (`Cache-Control: private, no-store`)
 `{algorithmVersion:"hardware-compatible-v1",createdAt,hardwareProfileId,platform,items:[{gameId,affinity:1..10000,matchedGenres,compatibility,reason}],excludedBelowMinimum,limitations:[]}`.
-Akış: oran sınırı (üretim kovası) → rıza → owner profil → zevk adayları (≤50, Library favori/tamamlananlar ve NOT_INTERESTED hariç)
+Akış: oran sınırı (üretim kovası) → rıza → owner profil → seçilen platformdan en çok 50 aday. Favori tür varsa en yüksek tür yakınlığı (eşitlikte gameId), favori tür yoksa Game kataloğunun popülerlik sırası kullanılır. Library favori/tamamlananlar ve NOT_INTERESTED seçimleri dışlanır.
 → Game toplu metadata (tek çağrı) → MİNİMUM gereksinim değerlendirmesi. Minimumu KANITLI karşılamayan (BELOW) oyun listeden çıkar ve
 `excludedBelowMinimum` sayılır. `compatibility`: `MEETS_MINIMUM_COMPUTE` (CPU/GPU tam model eşleşmesi + RAM kanıtlı) önce, `UNKNOWN`
 (bilinen uyumsuzluk yok ama kanıtlı değil; `reason` MINIMUM_NOT_PROVEN | REQUIREMENTS_MISSING) sonra; her grupta affinity azalan, sonra gameId.
@@ -12460,15 +13095,16 @@ UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE, SOME_CANDIDATES_UNAVAILABLE, SOME_REQUIREMENT
 429 oran sınırı; 503 Hardware/User/Library/Game kaynağı kullanılamıyor ya da bozuk yanıt (fail-closed, kısmi sonuç yok).
 
 #### Bağlantı
-Frontend: `recommendation-api.ts` `hardwareCompatible`; `/for-you/hardware` yalnız "Önerileri getir" ile çağırır. `MEETS_MINIMUM_COMPUTE` "Minimum CPU/GPU/RAM karşılanıyor" (tam uyumluluk değil), `UNKNOWN` "Doğrulanamadı" olarak gösterilir.
+Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi korunur.
 Hardware (profil batch), User (`/user/me`, rıza), Game (keşif + herkese açık `POST /api/v1/game/games/recommendation-metadata/batch`, GAME-15; servis token'ı gerekmez, tek toplu çağrı),
 Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` değer kullanılır, `UNKNOWN`/`UNCOMPARABLE` uyumluluğu UNKNOWN bırakır;
 `adult=true` veya `visible=false` oyun elenir (unavailable sayılır).
 
 #### Test Durumu
 UNIT/INTEGRATION — `HardwareCompatibleGameServiceTest` (sıralama, BELOW eleme, NOT_INTERESTED, boyut/eşitlik, boş aday, doğrulama,
-rıza/yabancı profil/Game 503 fail-closed), `HttpGameMetadataSourceTest` (şema/kimlik/mükerrer/platform doğrulaması),
-`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Recommendation birim testleri PASS; DB gerektiren entegrasyon testleri bu oturumda çalıştırılamadı. Canlı uçtan uca: **NOT VERIFIED**.
+rıza/yabancı profil/Game 503 fail-closed, favori türü olmadan Windows katalog adayları), `HttpGameMetadataSourceTest` (şema/kimlik/mükerrer/platform doğrulaması),
+`RecommendationApiIntegrationTest` (401/rol/400 kaynak çağrısından önce). Birleşik tür havuzunda aday sınırı regresyonu
+ve servis pre-push PASS (2026-11-30). Canlı Gateway + Playwright ile üç tür tercihli test hesabında oyun listesi ve ayrıntılı değerlendirme doğrulandı.
 
 ### RECOMMENDATION — Öneri geçmişi (REC-18)
 
@@ -12519,7 +13155,8 @@ runId: UUID, zorunlu.
 
 #### Response — 200
 Generation ile aynı `RecommendationRunResponse`; en çok 50 öğe, kaydedilmiş sıra ve algoritma
-sürümü. Açıklama yalnız sahibinin eşleşen tür kodlarıdır; güncel oyun içeriği veya FPS garantisi yoktur.
+sürümü. Katalog önerileri `CATALOG_DISCOVERY` gerekçesiyle, kişisel öneriler eşleşen tür kodlarıyla gösterilir.
+Güncel oyun içeriği veya FPS garantisi yoktur.
 
 #### Hata Durumları
 400 UUID; 401 kimlik; 403 rol/rıza/hesap; 404 yok/başkasına ait/expired (aynı hata);
@@ -12728,7 +13365,7 @@ Hardware/Game/Performance source HTTP'leri contract fixture; tam canlı çok ser
 
 Durum: IMPLEMENTED — kapalı konu/intent rehberliği; LLM veya serbest metin sohbeti yok
 Sorumlu: Alper
-Tüketici servisler: Frontend (bağlandı — Sana Özel hub, 2026-11-23)
+Tüketici servisler: Frontend (Sana Özel’de geçici olarak kapalı)
 
 #### Endpoint
 POST /api/v1/recommendation/assistant
@@ -14118,6 +14755,107 @@ INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceEvidenceIntegration
 farklı bağlamların karışmaması, legacy/ACTIVE/30 gün üstü/yabancı oturum dışlama, 20 oturum
 penceresi (`windowLimited`), 600 örnek tavanı, 401/403/400, DB CHECK/FK, indeks. Recommendation
 tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 modül PASS).
+
+### PERFORMANCE — Oyuncu deneyimi paylaşımı ve keşfi (PERF-22)
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler. Profil > Performans: Paylaşımlarım. Oyun sayfası > Performans deneyimleri: `gameId` filtreli keşif.)
+
+Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
+otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
+gerekmez. Tüm yanıtlar `Cache-Control: no-store, private`. Yetkilendirme: kullanıcı Bearer token'ı (Owner).
+
+Donanım özeti (CPU, GPU, RAM) sunucuda, çağıranın Bearer'ı ile Hardware HW-17 çağrılarak üretilir
+(sahiplik Hardware'de doğrulanır; istemci donanım değeri gönderemez) ve yayın anında dondurulur.
+Oyun, Game GAME-15 ile doğrulanır. Peer çağrıları DB işleminin dışındadır; peer kesintisi 503 verir, kayıt oluşmaz.
+
+#### Endpoint'ler
+- GET /api/v1/performance/experiences/preview?hardwareProfileId={UUID}: yayında görünecek özet, kayıt yapmaz.
+  200 `{ "hardware": { "cpuName", "gpuName", "ramGb" }, "publishable": true }`
+- POST /api/v1/performance/experiences: yayımla. 201 yeni kayıt, 200 aynı `clientRequestId` tekrarı (idempotent).
+- GET /api/v1/performance/experiences?gameId&hardwareProfileId&similarOnly&resolution&graphicsPreset&page&size: keşif (oyun verilmezse tüm oyunlar).
+- GET /api/v1/performance/experiences/mine: çağıranın kayıtları (yayında ve yayından kaldırılmış).
+- PUT /api/v1/performance/experiences/{id}: sahibi değerleri/notu düzenler; donanım özeti değişmez.
+- POST /api/v1/performance/experiences/{id}/unpublish: yayından kaldır (idempotent, keşiften hemen çıkar).
+- POST /api/v1/performance/experiences/{id}/publish: yeni açık onayla tekrar yayımla, gövde `{ "consent": true }`.
+- DELETE /api/v1/performance/experiences/{id}: kalıcı sil, 204.
+
+#### Request Body — POST
+```json
+{
+  "clientRequestId": "UUID",
+  "gameId": "UUID",
+  "hardwareProfileId": "UUID",
+  "resolution": "1920x1080",
+  "graphicsPreset": "HIGH",
+  "avgFps": 75.0,
+  "note": "İsteğe bağlı kısa not (en çok 500 karakter)",
+  "consent": true
+}
+```
+`consent` açıkça `true` olmalıdır. `avgFps` 0 ile 1000 arasında (0 hariç). `graphicsPreset`:
+`LOW|MEDIUM|HIGH|ULTRA|CUSTOM`. `resolution`: `^[0-9]{3,5}x[0-9]{3,5}$`. Bilinmeyen alan (ör. userId) reddedilir.
+PUT gövdesi: `resolution`, `graphicsPreset`, `avgFps`, `note`.
+
+#### Query Parameters — keşif
+- gameId: UUID, isteğe bağlı; verilmezse tüm oyunların paylaşımları (Kampanyalar benzeri akış) listelenir
+- hardwareProfileId: UUID, isteğe bağlı; verilirse çağıranın kendi bilgisayarına benzerler öne alınır
+- similarOnly: boolean, varsayılan false; true ise yalnız en az bir gerekçesi (GPU/CPU/RAM) eşleşen paylaşımlar döner.
+  `hardwareProfileId` olmadan true gönderilirse 400
+- resolution, graphicsPreset: isteğe bağlı filtreler
+- page ≥ 0 (varsayılan 0), size 1–50 (varsayılan 20)
+
+Benzerlik yalnız katalog CPU/GPU ürün kimliği ve RAM eşitliğinden gelir; sıralama GPU, CPU, RAM ağırlığı,
+sonra yeni yayın. Eşleşme gerekçeleri: `SAME_GPU`, `SAME_CPU`, `SAME_RAM`. Bilgisayar seçilmezse gerekçe boştur.
+Eksik bilgide tam eşleşme iddia edilmez. Ağırlıklar mühendislik varsayımıdır. Tek bir beyandan kararlı FPS
+veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilmelidir.
+
+#### Response — keşif 200
+```json
+{
+  "items": [{
+    "id": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
+    "hardware": { "cpuName": "Ryzen 5 5600", "gpuName": "RTX 3060", "ramGb": 16 },
+    "resolution": "1920x1080", "graphicsPreset": "HIGH", "avgFps": 75.0, "note": "…",
+    "publishedAt": "2026-11-30T10:00:00Z", "matchReasons": ["SAME_GPU"], "mine": false
+  }],
+  "page": 0, "size": 20, "hasNext": false, "totalElements": 1
+}
+```
+Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ham sensör verisi dönmez.
+`GET /mine` yanıtı (`MyExperienceResponse`) yalnız sahibine `hardwareProfileId`, `status`
+(`PUBLISHED|UNPUBLISHED`), `consentedAt`, `publishedAt`, `createdAt`, `updatedAt`, `version` ekler.
+
+#### Hata Durumları
+- 400: Geçersiz gövde/parametre (`INVALID_REQUEST`)
+- 401: Token yok/geçersiz
+- 404: Kayıt yok veya başkasına ait (`PERFORMANCE_NOT_FOUND`)
+- 409: `IDEMPOTENCY_KEY_REUSED` (aynı kimlik farklı içerik), `EXPERIENCE_LIMIT_REACHED` (hesap başına 200)
+- 422: `EXPERIENCE_CONSENT_REQUIRED`, `GAME_NOT_FOUND`, `HARDWARE_PROFILE_NOT_FOUND`, `HARDWARE_SUMMARY_EMPTY`
+- 429: Hız sınırı
+- 503: Game/Hardware ulaşılamıyor (fail-closed, kayıt yok)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
+Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları; uç oturum istediği için misafire giriş bağlantısı gösterilir)
+API Gateway üzerinden /api/v1/performance/experiences/**
+
+Diğer mikroservisler:
+Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı)
+
+#### Test Durumu
+INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (15) — 401,
+önizleme ve sızıntı yokluğu, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
+retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
+düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
+FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`
+(iki ayrı tarayıcı bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 benzer sistem kartını görür, yayından
+kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px).
+CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle
+üç test hesabı, beş donanım profili ve üç oyunda yayınlama, benzerlik, filtreleme, oyun sekmesi,
+düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı.
 
 ## NOTIFICATION
 

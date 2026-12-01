@@ -7,7 +7,8 @@ const secondId = "00000000-0000-0000-0000-000000000002";
 const profileId = "00000000-0000-0000-0000-000000000010";
 const now = "2026-11-07T00:00:00Z";
 const specs = { capacityGb: null, clockMhz: 3600, coreCount: 8, powerWatts: 65, memoryType: null, socket: "Test socket", interfaceType: null, formFactor: null };
-const products = [firstId, secondId].map((id, index) => ({ id, category: "CPU", model: `Fixture CPU ${index + 1}`, brands: [], specifications: specs, status: "ACTIVE", version: 0 }));
+const products = [firstId, secondId].map((id, index) => ({ id, category: "CPU", model: `Fixture CPU ${index + 1}`, brands: [], specifications: specs, status: "ACTIVE", version: 0,
+  reviewSummary: index === 0 ? { reviewCount: 3, averageRating: 4.5 } : { reviewCount: 0, averageRating: null } }));
 const profile = { id: profileId, name: "Fixture computer", deviceType: "DESKTOP", caseColor: "BLACK", source: "MANUAL", version: 0, createdAt: now, updatedAt: now };
 // LTZ Atölyesi için beş kategoride katalog ürünü; üretici model adından okunur.
 const part = (index: number, category: string, model: string, typed: Record<string, unknown> = {}) => ({ id: `20000000-0000-0000-0000-00000000000${index}`, category, model, brands: [], specifications: { ...specs, socket: null }, status: "ACTIVE", version: 0, source: { typedSpecifications: typed } });
@@ -16,9 +17,22 @@ const workshopParts = [
   part(4, "STORAGE", "990 Pro 2 TB"), part(5, "GPU", "GeForce RTX 4070 Super"), part(6, "GPU", "Radeon RX 7800 XT")
 ];
 const seededComponents = () => workshopParts.slice(0, 5).map((item, index) => ({ id: `00000000-0000-0000-0000-0000000001${index}0`, category: item.category, productId: item.id, modelName: item.model, brandName: null, brandId: null, quantity: 1, source: "MANUAL", version: 0, specifications: specs }));
-const campaign = { id: secondId, productId: firstId, title: "Fixture campaign", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", originalPrice: 200, salePrice: 150, currency: "TRY", discountPercent: 25, startsAt: "2026-01-01T00:00:00Z", endsAt: "2027-01-01T00:00:00Z", observedAt: now, status: "ACTIVE", version: 0 };
+const deal = { id: secondId, category: "HARDWARE", title: "Fixture deal", body: "Fixture deal description", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: null, expired: false, status: "VISIBLE", upvoteCount: 2, downvoteCount: 1, commentCount: 0, viewerVoted: false, viewerVote: null, image: null, mine: false, version: 0, createdAt: now, updatedAt: now };
 const review = { id: secondId, productId: firstId, body: "Fixture experience", rating: 4, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
 const paged = (items: unknown[], page = 0) => ({ items, page, size: 12, totalElements: items.length, totalPages: items.length ? 1 : 0 });
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHDsAAAAASUVORK5CYII=", "base64");
+
+function cors(page: Page) {
+  return { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" };
+}
+
+async function signInFixture(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: cors(page),
+  }));
+}
 
 async function installHardware(page: Page, options: { empty?: boolean; status?: number; conflict?: boolean; workshop?: boolean; seeded?: boolean; rejectCategory?: string } = {}) {
   // Existing gateway double-submit contract: keep fixture mutations away from the live Auth service.
@@ -82,8 +96,14 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
       if (method === "PUT") { const existing = reviews.find((item) => path.endsWith(item.id))!; expect(body.reviewVersion).toBe(existing.version); Object.assign(existing, { body: body.body, rating: body.rating, version: existing.version + 1 }); return respond(route, existing); }
       if (method === "DELETE") { const existing = reviews.find((item) => path.endsWith(item.id))!; expect(Number(url.searchParams.get("reviewVersion"))).toBe(existing.version); reviews = reviews.filter((item) => !path.endsWith(item.id)); return respond(route, null, 204); }
     }
-    if (path === "/campaigns") return respond(route, paged(options.empty ? [] : [campaign]));
-    if (path === `/campaigns/${secondId}`) return respond(route, campaign);
+    if (path === "/deal-posts") return respond(route, paged(options.empty ? [] : [deal]));
+    if (path === `/deal-posts/${secondId}`) return respond(route, deal);
+    if (path === `/deal-posts/${secondId}/comments`) return respond(route, paged([]));
+    if (path === `/deal-posts/${secondId}/vote`) {
+      const direction = method === "PUT" ? url.searchParams.get("direction") : null;
+      return respond(route, { voted: direction !== null, upvoteCount: direction === "UP" ? 3 : 2, downvoteCount: direction === "DOWN" ? 2 : 1, viewerVote: direction });
+    }
+    if (path === "/deal-posts/link-preview") return respond(route, { status: "OK", title: "Bağlantı başlığı", description: "Bağlantıdan gelen açıklama", image: null });
     return respond(route, { code: "UNEXPECTED_TEST_REQUEST" }, 404);
   });
   return calls;
@@ -94,6 +114,8 @@ test("katalog arama/filtre URL'si, karşılaştırma ve dil değişimi", async (
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/tr/donanimlar?category=CPU");
   await expect(page.getByRole("heading", { name: "Fixture CPU 1" })).toBeVisible();
+  await expect(page.getByText("4,5 / 5 · 3 değerlendirme", { exact: true })).toBeVisible();
+  await expect(page.getByText("Henüz değerlendirme yok", { exact: true })).toBeVisible();
   await page.getByRole("searchbox", { name: "Model ara" }).fill("new model");
   await expect.poll(() => calls.some((call) => call.query.includes("q=new+model"))).toBe(true);
   // Filtre paneli varsayılan kapalıdır; düğmeyle açılır.
@@ -137,15 +159,26 @@ test("katalog arama/filtre URL'si, karşılaştırma ve dil değişimi", async (
   await expect(page.getByRole("heading", { name: "Technical specifications" })).toBeVisible();
 });
 
-/** Atölye altındaki klasik kayıt yönetimini açar; bileşen CRUD, gizlilik ve karşılaştırma burada kalır. */
-async function openAdvanced(page: Page) {
-  const advanced = page.getByTestId("workshop-advanced");
-  await advanced.locator("summary").click();
-  await expect(advanced).toHaveAttribute("open", "");
-  return advanced;
-}
+test("bekleyen katalog araması kategori seçimine eklenir, geri dönünce yeniden uygulanmaz", async ({ page }) => {
+  const calls = await installHardware(page);
+  await page.goto("/tr/donanimlar");
+  await expect(page.getByRole("heading", { name: "Fixture CPU 1" })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Model ara" });
+  await search.fill("Ryzen");
+  await page.getByRole("button", { name: "İşlemci", exact: true }).click();
+  await expect.poll(() => calls.some(({ path, query }) => {
+    const params = new URLSearchParams(query);
+    return path === "/catalog/products" && params.get("category") === "CPU" && params.get("q") === "Ryzen";
+  })).toBe(true);
+  await expect(search).toHaveValue("Ryzen");
+  await page.goBack();
+  await expect(page).toHaveURL("/tr/donanimlar");
+  await expect(search).toHaveValue("");
+  await page.goForward();
+  await expect(search).toHaveValue("Ryzen");
+});
 
-test("bilgisayar ve bileşen CRUD; opsiyonel marka, sürüm ve gizlilik", async ({ page }) => {
+test("bilgisayar oluşturma, görünürlük ayarı ve silme", async ({ page }) => {
   const calls = await installHardware(page, { empty: true });
   await page.goto("/tr/profil/bilgisayarlarim");
   await page.getByTestId("workshop-first-run").getByRole("button", { name: "Kuruluma başla" }).click();
@@ -154,64 +187,45 @@ test("bilgisayar ve bileşen CRUD; opsiyonel marka, sürüm ve gizlilik", async 
   await page.getByRole("button", { name: "Bilgisayarı kaydet", exact: true }).click();
   await expect(page.getByRole("button", { name: "My test computer", pressed: true })).toBeVisible();
   expect(calls.find((call) => call.method === "POST" && call.path === "/profiles")!.body).toEqual({ name: "My test computer", deviceType: "DESKTOP", caseColor: "BLACK" });
-  const advanced = await openAdvanced(page);
-  await expect(advanced.getByRole("heading", { name: "My test computer" })).toBeVisible();
-  await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Manual model");
-  await page.getByLabel("Adet", { exact: true }).fill("2");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(advanced.getByRole("heading", { name: "Manual model" })).toBeVisible();
-  expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/components"))!.body).not.toHaveProperty("brandId");
-  await advanced.getByRole("button", { name: "Gizlilik", exact: true }).click();
-  await chooseOption(page.getByLabel("Bilgisayarın görünürlüğü"), "FRIENDS");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByRole("dialog")).not.toBeVisible();
-  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ profileVersion: 1, visibility: "FRIENDS" });
-  await advanced.getByRole("article").filter({ has: page.getByRole("heading", { name: "Manual model" }) }).getByRole("button", { name: "Düzenle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Manual model updated");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(advanced.getByRole("heading", { name: "Manual model updated" })).toBeVisible();
-  await advanced.getByRole("article").filter({ has: page.getByRole("heading", { name: "Manual model updated" }) }).getByRole("button", { name: "Sil", exact: true }).click();
-  await page.getByRole("button", { name: "Silmeyi onayla" }).click();
-  await expect(advanced.getByRole("heading", { name: "Bileşenlerin için hazır" })).toBeVisible();
-  await advanced.getByRole("button", { name: "Sil", exact: true }).click();
+  const visibility = page.getByTestId("profile-visibility");
+  await chooseOption(visibility.getByLabel("Bilgisayarın görünürlüğü"), "FRIENDS");
+  await visibility.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(visibility.getByText("Değişiklik kaydedildi.")).toBeVisible();
+  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ visibility: "FRIENDS" });
+  await page.getByTestId("workshop-summary").getByRole("button", { name: "Bilgisayarı sil" }).click();
   await page.getByRole("button", { name: "Silmeyi onayla" }).click();
   await expect(page.getByRole("heading", { name: "İlk bilgisayarını kur" })).toBeVisible();
 });
 
-test("409 bileşen çakışmasında form ve girilen model korunur", async ({ page }) => {
-  await installHardware(page, { conflict: true });
+test("bilgisayarımda sonraki sayfadaki parça Atölyede görünür ve silinince kalan bileşenlere dönülür", async ({ page }) => {
+  await installHardware(page);
+  const savedComponents = Array.from({ length: 21 }, (_, index) => ({
+    ...seededComponents()[0],
+    id: `00000000-0000-0000-0000-${String(100 + index).padStart(12, "0")}`,
+    productId: null,
+    category: index === 20 ? "GPU" : "CPU",
+    modelName: index === 20 ? "Test ekran kartı" : `Test işlemci ${index + 1}`,
+  }));
+  let version = 0;
+  const lastComponent = savedComponents[20];
+  await page.route(`**/api/v1/hardware/profiles/${profileId}?*`, async (route) => {
+    const pageNumber = Number(new URL(route.request().url()).searchParams.get("page"));
+    await route.fulfill({ headers: cors(page), json: {
+      profile: { ...profile, version }, components: savedComponents.slice(pageNumber * 20, (pageNumber + 1) * 20),
+      page: pageNumber, size: 20, totalComponents: savedComponents.length, totalPages: Math.ceil(savedComponents.length / 20),
+    } });
+  });
+  await page.route(`**/api/v1/hardware/profiles/${profileId}/components/${lastComponent.id}?*`, async (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    savedComponents.pop();
+    version++;
+    await route.fulfill({ status: 204, headers: cors(page) });
+  });
   await page.goto("/tr/profil/bilgisayarlarim");
-  const advanced = await openAdvanced(page);
-  await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-  await page.getByLabel("Model adı", { exact: true }).fill("Unsaved model");
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Kayıt değişti");
-  await expect(page.getByLabel("Model adı", { exact: true })).toHaveValue("Unsaved model");
-  await expect(page.getByRole("button", { name: "Kaydet", exact: true })).toBeDisabled();
-});
-
-test("katalogdan bileşen seçimi üreticiyi zorunlu tutmaz ve teknik karşılaştırma çalışır", async ({ page }) => {
-  const calls = await installHardware(page);
-  await page.goto("/tr/profil/bilgisayarlarim");
-  const advanced = await openAdvanced(page);
-  for (const model of ["Fixture CPU 1", "Fixture CPU 2"]) {
-    await advanced.getByRole("button", { name: "Bileşen ekle" }).click();
-    await chooseOption(page.getByLabel("Ekleme yöntemi"), "catalog");
-    await page.getByRole("radio", { name: model, exact: true }).check();
-    await expect(page.getByText(`Seçilen model: ${model}`, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-    await expect(page.getByRole("dialog")).not.toBeVisible();
-  }
-  const saved = calls.filter((call) => call.method === "POST" && call.path.endsWith("/components"));
-  expect(saved).toHaveLength(2);
-  for (const entry of saved) { expect(entry.body.productId).toBeTruthy(); expect(entry.body).not.toHaveProperty("brandId"); expect(entry.body).not.toHaveProperty("modelName"); }
-  await advanced.getByRole("button", { name: "Bileşenleri karşılaştır" }).click();
-  const second = page.getByLabel("İkinci bileşen");
-  await chooseOption(second, { index: 1 });
-  await page.getByRole("dialog").getByRole("button", { name: "Karşılaştır", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("table")).toBeVisible();
-  expect(calls.find((call) => call.path === "/comparisons/components")!.body).toMatchObject({ left: { profileId }, right: { profileId } });
+  await expect(page.getByTestId("workshop-info-GPU")).toContainText(lastComponent.modelName);
+  await page.getByTestId("workshop-info-GPU").getByRole("button", { name: "Ekran kartı kaldır" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kaldır", exact: true }).click();
+  await expect(page.getByTestId("workshop-info-GPU")).not.toContainText(lastComponent.modelName);
 });
 
 /** Konsol hataları ve hydration uyarıları; atölye testlerinde boş kalmalıdır. */
@@ -242,6 +256,7 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   await page.goto("/tr/profil/bilgisayarlarim");
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-assembly", "incomplete");
+  await expect(page.getByRole("list", { name: "Montaj sırası" })).toContainText("Depolama");
   await expect(page.getByTestId("workshop-missing")).toContainText("Montaja başlamak için parçalarını seç");
   await expect(page.getByTestId("workshop-status")).toHaveText("Montaj için 5 parça eksik.");
   await expect(page.getByRole("button", { name: "Montajı başlat" })).toBeDisabled();
@@ -275,7 +290,6 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   const summary = page.getByTestId("workshop-summary");
   await expect(summary.getByRole("heading", { name: "Bilgisayar Bilgilerim" })).toBeVisible();
   await expect(summary).toContainText("Atölye kasası / Beyaz kasa");
-  for (const text of ["360 mm sıvı soğutma", "7 kasa fanı"]) await expect(summary).toContainText(text);
 
   // Headless Chromium WebGL'i yazılımla sunar; yeni bilgisayar sahnesi kurulduğunda montaj kendiliğinden oynar.
   // Sahne görünür alanda değilken çizim (ve montaj zamanı) durur; kayıttan sonra sayfa özetteyse sahneye dönülür.
@@ -336,6 +350,28 @@ test("atölye: parça kaydı reddedilirse başarı yazmaz; oluşan profil listed
   await expect(page.getByTestId("workshop-missing")).toBeVisible();
 });
 
+test("atölye: mevcut bilgisayarda kısmi kayıt sonrası kalan parça tekrar kaydedilebilir", async ({ page }) => {
+  const calls = await installHardware(page, { workshop: true });
+  let failed = false;
+  await page.route(`**/api/v1/hardware/profiles/${profileId}/components`, (route) => {
+    if (route.request().method() !== "POST" || failed) return route.fallback();
+    failed = true;
+    return route.fulfill({ status: 422, headers: cors(page), json: { code: "VALIDATION_FAILED" } });
+  });
+  await page.goto("/tr/profil/bilgisayarlarim");
+  const builder = page.getByTestId("workshop-builder");
+  await builder.getByLabel("Bilgisayar adı", { exact: true }).fill("Güncellenen bilgisayar");
+  await pickPart(page, "Depolama seç", "990 Pro 2 TB");
+  const save = builder.getByRole("button", { name: "Değişiklikleri kaydet", exact: true });
+  await save.click();
+  await expect(builder.getByRole("alert")).toBeVisible();
+  await expect(builder.getByTestId("workshop-slot-STORAGE")).toContainText("990 Pro 2 TB");
+  await save.click();
+  await expect(page.getByTestId("workshop-info-STORAGE")).toContainText("990 Pro 2 TB");
+  expect(calls.filter((call) => call.method === "PUT" && call.path === `/profiles/${profileId}`)).toHaveLength(1);
+  expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/components"))?.body).toMatchObject({ profileVersion: 1 });
+});
+
 test("atölye: kayıtlı bilgisayar geri yüklenir; ekran kartı ve kasa rengi düzenlenir, parça kaldırılır", async ({ page }) => {
   test.setTimeout(90_000);
   const problems = collectProblems(page);
@@ -366,7 +402,8 @@ test("atölye: kayıtlı bilgisayar geri yüklenir; ekran kartı ve kasa rengi d
   expect(gpu.path.endsWith(seededComponents()[4].id)).toBe(true);
   expect(gpu.body).toMatchObject({ category: "GPU", productId: workshopParts[5].id, profileVersion: 1 });
   // Düzenleme kaydından sonra aynı sahne montajı baştan oynatır.
-  await expect(stage).toHaveAttribute("data-assembly", /playing|done/);
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage).toHaveAttribute("data-assembly", /playing|done/, { timeout: 15_000 });
   await expect(page.getByTestId("workshop-info-GPU")).toContainText("Radeon RX 7800 XT");
   // Düzenleme yenilemeden sonra da korunur.
   await page.reload();
@@ -411,7 +448,7 @@ for (const [width, theme, locale] of [[375, "light", "en"], [768, "dark", "tr"],
 
 test("boş katalog, bilgisayar ve kampanya kayıtları örnek veriye dönüşmez", async ({ page }) => {
   await installHardware(page, { empty: true });
-  for (const [path, heading] of [["/tr/donanimlar", "Bu seçimde donanım bulunamadı"], ["/tr/profil/bilgisayarlarim", "İlk bilgisayarını kur"], ["/tr/donanimlar/kampanyalar", "Şu an geçerli kampanya yok"]]) {
+  for (const [path, heading] of [["/tr/donanimlar", "Bu seçimde donanım bulunamadı"], ["/tr/profil/bilgisayarlarim", "İlk bilgisayarını kur"], ["/tr/donanimlar/kampanyalar", "Henüz gönderi yok"]]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main")).not.toContainText("Fixture");
@@ -470,13 +507,198 @@ for (const status of [401, 403, 404, 429, 500, 503]) {
   });
 }
 
-test("kampanya detayı gerçek detail isteğini kullanır; forum eylemi uydurulmaz", async ({ page }) => {
+test("kampanya kartı tam sayfa detaya açılır; kapakta yeşil/kırmızı oy verilir, altta yorum kutusu vardır", async ({ page }) => {
   const calls = await installHardware(page);
   await page.goto("/tr/donanimlar/kampanyalar");
-  await page.getByRole("button", { name: "Fixture campaign" }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Kaynağa git" })).toHaveAttribute("href", campaign.sourceUrl);
-  expect(calls.some((call) => call.path === `/campaigns/${secondId}`)).toBe(true);
-  await expect(page.getByRole("button", { name: /paylaş|oy ver/i })).toHaveCount(0);
+  await page.getByRole("link", { name: "Fixture deal" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tr/donanimlar/kampanyalar/${secondId}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const source = page.getByRole("link", { name: /Kaynağa git/ });
+  await expect(source).toHaveAttribute("href", deal.sourceUrl);
+  await expect(source).toHaveAttribute("rel", /nofollow ugc noopener noreferrer/);
+  await expect(page.getByText(/kullanıcı beyanı/)).toHaveCount(0);
+  const up = page.getByRole("button", { name: /^Yukarı oy/ });
+  const down = page.getByRole("button", { name: /^Aşağı oy/ });
+  await up.click();
+  await expect(up).toHaveAttribute("aria-pressed", "true");
+  await down.click();
+  await expect(down).toHaveAttribute("aria-pressed", "true");
+  await expect(up).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("region", { name: /Yorumlar/ }).getByRole("textbox")).toBeVisible();
+  expect(calls.filter((call) => call.path === `/deal-posts/${secondId}/vote` && call.method === "PUT").map((call) => call.query)).toEqual(["?direction=UP", "?direction=DOWN"]);
+  expect(calls.some((call) => call.path === `/deal-posts/${secondId}`)).toBe(true);
+});
+
+test("kampanya sayfalaması sıralamayı ve URL'yi korur", async ({ page }) => {
+  const secondPage = { ...deal, id: firstId, title: "Second page deal" };
+  await page.route("**/api/v1/hardware/deal-posts?*", (route) => {
+    const url = new URL(route.request().url());
+    const index = Number(url.searchParams.get("page"));
+    return route.fulfill({
+      json: { items: [index ? secondPage : deal], page: index, size: 12, totalElements: 13, totalPages: 2 },
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+    });
+  });
+  await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  await expect(page.getByRole("link", { name: deal.title })).toBeVisible();
+  await page.getByRole("button", { name: "Sonraki", exact: true }).click();
+  await expect(page).toHaveURL(/sort=POPULAR&page=1/);
+  await expect(page.getByRole("link", { name: secondPage.title })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("link", { name: deal.title })).toBeVisible();
+});
+
+test("kampanya paylaş popup değil tam sayfadır; taslak yenilemede geri gelir, breadcrumb listeye döner", async ({ page }) => {
+  await installHardware(page);
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(test.info().project.use.baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+  }));
+  await page.goto("/tr/donanimlar/kampanyalar");
+  await page.getByRole("link", { name: "Kampanya paylaş" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar\/yeni$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator('input[name="title"]').fill("Yarım kalan kampanya");
+  await expect(page.getByText(/Taslak kaydedildi/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('input[name="title"]')).toHaveValue("Yarım kalan kampanya");
+  await expect(page.getByText(/taslağın geri yüklendi/)).toBeVisible();
+  await page.getByRole("button", { name: "Taslağı sil" }).click();
+  await expect(page.locator('input[name="title"]')).toHaveValue("");
+  await expect(page.getByText(/taslağın geri yüklendi/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('input[name="title"]')).toHaveValue("");
+  await page.getByRole("navigation", { name: "İçerik yolu" }).getByRole("link", { name: "Kampanyalar" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar$/);
+});
+
+test("bağlantı girilince boş alanlar dolar, yazılmış alan ezilmez", async ({ page }) => {
+  const calls = await installHardware(page);
+  await page.context().addCookies([{ name: "ltz_session", value: "1", url: new URL(test.info().project.use.baseURL!).origin }]);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({
+    json: { accountId: profileId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" },
+    headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+  }));
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  await page.locator('input[name="title"]').fill("Kendi başlığım");
+  await page.locator('input[name="sourceUrl"]').fill("https://www.amazon.com.tr/urun");
+  await page.locator('input[name="sourceUrl"]').blur();
+  await expect(page.getByText(/bağlantıdan dolduruldu/)).toBeVisible();
+  await expect(page.locator('textarea[name="body"]')).toHaveValue("Bağlantıdan gelen açıklama");
+  await expect(page.locator('input[name="title"]')).toHaveValue("Kendi başlığım");
+  expect(calls.filter((call) => call.path === "/deal-posts/link-preview" && call.method === "POST")).toHaveLength(1);
+});
+
+test("kampanya görseli aksarsa dosya değiştirilebilir ve paylaşım ikinci kez oluşturulmaz", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  let posts = 0;
+  let uploads = 0;
+  await page.route("**/api/v1/hardware/deal-posts", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts++;
+    return route.fulfill({ status: 201, headers: cors(page), json: { ...deal, ...route.request().postDataJSON(), mine: true } });
+  });
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}/image`, (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    uploads++;
+    return route.fulfill(uploads === 1
+      ? { status: 503, headers: cors(page), json: { code: "UNAVAILABLE" } }
+      : { headers: cors(page), json: { width: 1, height: 1, mimeType: "image/png", version: 0 } });
+  });
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  const title = page.locator('input[name="title"]');
+  const body = page.locator('textarea[name="body"]');
+  const image = page.locator('input[type="file"]');
+  await title.fill("Kampanya başlığı");
+  await body.fill("Bu içerik kaydedildi ve görsel bekleniyor.");
+  await image.setInputFiles({ name: "ilk.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Paylaş", exact: true }).click();
+  await page.getByRole("button", { name: "Evet, paylaş" }).click();
+  await expect(page.getByText(/Kampanya kaydedildi ancak görsel işlenemedi/)).toBeVisible();
+  await image.setInputFiles({ name: "yedek.png", mimeType: "image/png", buffer: png });
+  await expect(title).toBeDisabled();
+  await expect(body).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Görselsiz devam et" })).toBeEnabled();
+  await page.getByRole("button", { name: "Görseli yeniden dene" }).click();
+  await expect(page).toHaveURL(/\/tr\/donanimlar\/kampanyalar$/);
+  expect([posts, uploads]).toEqual([1, 2]);
+});
+
+test("kampanya görseli oturum yenilemesinden sonra sayfayı yenilemeden açılır", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  let refreshed = false;
+  const image = { width: 1, height: 1, mimeType: "image/png", version: 1 };
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}`, (route) => route.fulfill({ headers: cors(page), json: { ...deal, image } }));
+  await page.route("**/api/v1/auth/session/refresh", (route) => {
+    refreshed = true;
+    return route.fulfill({ status: 204, headers: cors(page) });
+  });
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}/image?*`, (route) => route.fulfill(refreshed
+    ? { contentType: "image/png", headers: cors(page), body: png }
+    : { status: 401, headers: cors(page) }));
+  await page.goto(`/tr/donanimlar/kampanyalar/${secondId}`);
+  const picture = page.getByRole("img", { name: deal.title });
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  expect(refreshed).toBe(true);
+});
+
+test("kampanya düzenlemede görsel kaldırılamazsa mevcut görselle detaya dönülür", async ({ page, baseURL }) => {
+  await installHardware(page);
+  await signInFixture(page, baseURL);
+  const existing = { ...deal, mine: true, image: { width: 1, height: 1, mimeType: "image/png", version: 1 } };
+  await page.route(`**/api/v1/hardware/deal-posts/${secondId}`, (route) => route.fulfill({ headers: cors(page), json: existing }));
+  await page.route(new RegExp(`/deal-posts/${secondId}/image(?:\\?.*)?$`), (route) => route.fulfill(route.request().method() === "DELETE"
+    ? { status: 503, headers: cors(page), json: { code: "UNAVAILABLE" } }
+    : { contentType: "image/png", headers: cors(page), body: png }));
+  await page.goto(`/tr/donanimlar/kampanyalar/${secondId}/duzenle`);
+  await page.getByRole("button", { name: "Görseli kaldır" }).click();
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.getByText(/Görsel işlemini yeniden deneyebilir/)).toBeVisible();
+  await page.getByRole("button", { name: "Kampanyaya dön" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tr/donanimlar/kampanyalar/${secondId}$`));
+  await expect(page.getByRole("img", { name: deal.title })).toBeVisible();
+});
+
+test("misafir kampanya formunu açamaz ve giriş bağlantısı filtreli sayfaya döner", async ({ page }) => {
+  await installHardware(page, { status: 401 });
+  await page.goto("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  const error = page.getByRole("main").getByRole("alert");
+  await expect(error).toContainText("Oturum gerekli");
+  await expect(page.getByRole("link", { name: "Kampanya paylaş" })).toHaveCount(0);
+  await error.getByRole("link", { name: "Giriş yap" }).click();
+  await expect(page).toHaveURL(/\/tr\/giris\?/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/tr/donanimlar/kampanyalar?sort=POPULAR");
+  await page.goto("/tr/donanimlar/kampanyalar/yeni");
+  await expect(page).toHaveURL(/\/tr\/giris\?/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/tr/donanimlar/kampanyalar/yeni");
+  await expect(page.locator('input[name="title"]')).toHaveCount(0);
+});
+
+test.describe("kampanya bitiş saati", () => {
+  test.use({ timezoneId: "Europe/Istanbul" });
+
+  test("yerel saat gösterilir ve değişmeyen bitiş anı korunur", async ({ page }) => {
+    await installHardware(page);
+    const endsAt = "2027-01-02T15:00:30.000Z";
+    const existing = { ...deal, mine: true, endsAt };
+    await page.route(`**/api/v1/hardware/deal-posts/${deal.id}`, (route) => route.fulfill({
+      json: existing, headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+    }));
+    for (const [hour, expected] of [["", endsAt], ["19", "2027-01-02T16:00:00.000Z"]]) {
+      await page.goto(`/tr/donanimlar/kampanyalar/${deal.id}/duzenle`);
+      await expect(page.locator('input[name="endsAt"]')).toHaveValue("2027-01-02T18:00");
+      if (hour) {
+        await page.getByRole("combobox", { name: "Saat", exact: true }).click();
+        await page.getByRole("option", { name: hour, exact: true }).click();
+      }
+      const write = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/deal-posts/${deal.id}`));
+      await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+      expect((await write).postDataJSON().endsAt).toBe(expected);
+    }
+  });
 });
 
 for (const width of [375, 768, 1440]) for (const theme of ["dark", "light"]) for (const locale of ["tr", "en"]) {

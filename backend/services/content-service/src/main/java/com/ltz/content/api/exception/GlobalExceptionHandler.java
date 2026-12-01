@@ -8,17 +8,25 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.server.ContentTooLargeException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.ltz.content.domain.exception.AdministratorRequiredException;
 import com.ltz.content.domain.exception.AuthenticationRequiredException;
+import com.ltz.content.domain.exception.CampaignAdministratorRequiredException;
+import com.ltz.content.domain.exception.EventCatalogUnavailableException;
+import com.ltz.content.domain.exception.EventNotLinkableException;
+import com.ltz.content.domain.exception.ImageProcessingBusyException;
+import com.ltz.content.domain.exception.WriteRateLimitExceededException;
 import com.ltz.content.domain.exception.ContentAccessDeniedException;
 import com.ltz.content.domain.exception.ContentAlreadyPublishedException;
 import com.ltz.content.domain.exception.ContentImageLimitExceededException;
@@ -46,6 +54,47 @@ import com.ltz.content.domain.exception.TooManyContentsException;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+	private static final String BODY_TOO_LARGE = "The request body is too large.";
+
+	/** Uzunluk bildirmeyen gövde sınırı okurken aşarsa ayrıştırma hatasına sarılır; yanıt yine 413'tür. */
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (NestedExceptionUtils.getMostSpecificCause(exception) instanceof ContentTooLargeException) {
+			ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, BODY_TOO_LARGE);
+			return handleExceptionInternal(exception, problem, headers, HttpStatus.CONTENT_TOO_LARGE, request);
+		}
+		return super.handleHttpMessageNotReadable(exception, headers, status, request);
+	}
+
+	@ExceptionHandler(ContentTooLargeException.class)
+	public ProblemDetail handleBodyTooLarge(ContentTooLargeException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, BODY_TOO_LARGE);
+	}
+
+	@ExceptionHandler(WriteRateLimitExceededException.class)
+	public ResponseEntity<ProblemDetail> handleRateLimit(WriteRateLimitExceededException exception) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.getRetryAfterSeconds()))
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage()));
+	}
+
+	@ExceptionHandler(ImageProcessingBusyException.class)
+	public ResponseEntity<ProblemDetail> handleImageBusy(ImageProcessingBusyException exception) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "3")
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage()));
+	}
+
+	@ExceptionHandler(EventNotLinkableException.class)
+	public ProblemDetail handleEventNotLinkable(EventNotLinkableException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+	}
+
+	@ExceptionHandler(EventCatalogUnavailableException.class)
+	public ProblemDetail handleEventCatalogUnavailable(EventCatalogUnavailableException exception) {
+		log.warn("Event service could not be verified: {}", exception.getCause().getClass().getSimpleName());
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+	}
 
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
@@ -72,7 +121,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler({ ContentAccessDeniedException.class, OfficialAnnouncementForbiddenException.class,
 			AdministratorRequiredException.class, ModeratorRequiredException.class,
-			InsufficientModerationAuthorityException.class })
+			InsufficientModerationAuthorityException.class, CampaignAdministratorRequiredException.class })
 	public ProblemDetail handleForbidden(RuntimeException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
 	}

@@ -7,6 +7,7 @@ import { loadGameResource } from "../services/game-api";
 import { GameModules } from "./game-modules";
 
 vi.mock("../services/game-api", () => ({ loadGameResource: vi.fn() }));
+vi.mock("@/features/performance", () => ({ GameExperiences: ({ gameId }: { gameId: string }) => <p>performans:{gameId}</p> }));
 const load = vi.mocked(loadGameResource);
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 const contentId = "0198a3c2-9999-7d44-9a55-3f1c2b4d5e66";
@@ -52,5 +53,16 @@ describe("Oyun modülleri", () => {
     fireEvent.focus(window);
     await waitFor(() => expect(screen.queryByText("Eski içerik")).toBeNull());
     expect(screen.getByRole("status")).toHaveTextContent(messages.Game.loading);
+  });
+  it("yalnız Performans deneyimleri sekmesinde oyunun performans paylaşımlarını gösterir", async () => {
+    load.mockResolvedValue({ kind: "achievements", items: [], totalElements: 0, page: 0, size: 20 });
+    mount();
+    await screen.findByText(messages.Game.emptyModule);
+    expect(screen.queryByText(`performans:${gameId}`)).toBeNull();
+    load.mockResolvedValue({ kind: "community", items: [], totalElements: 0, page: 0, size: 20 });
+    fireEvent.click(screen.getByRole("button", { name: "Performans deneyimleri" }));
+    expect(await screen.findByText(`performans:${gameId}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Rehberler" }));
+    await waitFor(() => expect(screen.queryByText(`performans:${gameId}`)).toBeNull());
   });
 });

@@ -81,7 +81,10 @@ public class PerformanceSecurityConfiguration {
                                 "/api/v1/performance/sessions/*", "/api/v1/performance/sessions/*/end",
                                 "/api/v1/performance/sessions/*/report", "/api/v1/performance/sessions/*/samples",
                                 "/api/v1/performance/sessions/*/stats", "/api/v1/performance/sessions/*/series",
-                                "/api/v1/performance/stats")
+                                "/api/v1/performance/stats", "/api/v1/performance/experiences",
+                                "/api/v1/performance/experiences/preview", "/api/v1/performance/experiences/mine",
+                                "/api/v1/performance/experiences/*", "/api/v1/performance/experiences/*/publish",
+                                "/api/v1/performance/experiences/*/unpublish")
                         .access((authentication, context) -> actorAccess(authentication.get()))
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.authenticationManagerResolver(request -> {

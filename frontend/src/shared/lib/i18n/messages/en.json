@@ -1043,7 +1043,7 @@
       "ACHIEVEMENTS": "Achievements",
       "GUIDES": "Guides",
       "EASTER_EGGS": "Easter eggs",
-      "EXPERIENCES": "Player experiences"
+      "EXPERIENCES": "Performance experiences"
     },
     "errors": {
       "400": "This request is invalid. Check your search or selection.",
@@ -1775,6 +1775,7 @@
     "common": {
       "loading": "Loading hardware…",
       "reload": "Reload",
+      "signIn": "Sign in",
       "unknown": "Unknown",
       "noImage": "Image unavailable",
       "clear": "Clear",
@@ -1965,16 +1966,16 @@
       "syncDescription": "Automatic hardware scanning will be available after the desktop client is released. For now, manage your components manually."
     },
     "workshop": {
-      "concept": "Build your computer part by part in the LTZ Workshop. You pick the CPU, motherboard, memory, graphics card and SSD from the catalog; the workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
+      "concept": "Build your computer part by part in the LTZ Workshop. Pick the CPU, motherboard, memory, graphics card and storage drive from the catalog. The workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
       "firstRunAction": "Start building",
       "switcher": "My computers",
       "newComputer": "New computer",
       "caseColor": "Case color",
       "vendor": "{category}: {vendor}",
       "stepsTitle": "Assembly order",
-      "advanced": {
-        "title": "Advanced management",
-        "description": "Device type, privacy, every component entry, comparison and statistics."
+      "visibility": {
+        "title": "Visibility",
+        "description": "Choose who can see your computer. Pick Only me to keep it hidden."
       },
       "stage": {
         "title": "Assembly stage",
@@ -2007,7 +2008,7 @@
         "motherboard": "Motherboard",
         "cpu": "CPU",
         "ram": "Memory",
-        "ssd": "SSD",
+        "ssd": "Storage",
         "gpu": "Graphics card",
         "aio": "Liquid cooling",
         "fans": "Fans",
@@ -2028,7 +2029,7 @@
       },
       "missing": {
         "title": "Pick your parts to start the assembly",
-        "description": "The workshop starts the assembly once a CPU, motherboard, memory, graphics card and SSD are selected. Liquid cooling, fans, RGB, the power supply and cabling are added for you.",
+        "description": "The workshop starts the assembly once a CPU, motherboard, memory, graphics card and storage drive are selected. Liquid cooling, fans, RGB, the power supply and cabling are added for you.",
         "pick": "Pick the missing part"
       },
       "picker": {
@@ -2065,9 +2066,7 @@
         "removeLabel": "Remove {category}",
         "removeTitle": "Remove part",
         "removeDescription": "{model} will be removed from this computer.",
-        "extra": "{count, plural, one {This computer has # more entry that the workshop does not show; see Advanced management.} other {This computer has # more entries that the workshop does not show; see Advanced management.}}",
-        "autoTitle": "Added by the workshop",
-        "autoNote": "These parts are added visually on the assembly stage; they are not saved to your profile as components."
+        "extra": "{count, plural, one {This computer has # more entry that the workshop does not show.} other {This computer has # more entries that the workshop does not show.}}"
       },
       "auto": {
         "aio": "360 mm liquid cooling",
@@ -2146,9 +2145,7 @@
       "emptyDescription": "Offers within their validity window appear here. Reload to check for new records.",
       "editorRecord": "Editorial offer",
       "aboutTitle": "Check the source",
-      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing.",
-      "communityTitle": "Community offers",
-      "communityUnavailable": "User offer sharing and discussions are not available yet. Only authorized editorial records appear here."
+      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing."
     },
     "errors": {
       "400": {
@@ -2157,7 +2154,7 @@
       },
       "401": {
         "title": "Sign-in required",
-        "description": "This hardware area requires a verified session. Sign-in is not connected to this interface yet. If you already have a session, try reloading."
+        "description": "Sign in to access the hardware area."
       },
       "403": {
         "title": "Action not permitted",
@@ -2222,6 +2219,9 @@
       "more": "More",
       "results": "Product results",
       "productsFound": "products found",
+      "noReviews": "No reviews yet",
+      "reviewCount": "{count, plural, one {# review} other {# reviews}}",
+      "reviewSummary": "{rating, number} / 5 · {count, plural, one {# review} other {# reviews}}",
       "comparisonList": "Comparison list",
       "removeProduct": "Remove {model} from comparison",
       "openComparison": "Open comparison",
@@ -2275,6 +2275,191 @@
         "cacheMb": "Cache",
         "rotationRpm": "Rotation speed"
       }
+    },
+    "deals": {
+      "detail": "Deal post",
+      "search": "Search deals",
+      "categoryFilter": "Category",
+      "allCategories": "All categories",
+      "sortLabel": "Sort",
+      "sorts": {
+        "NEW": "New",
+        "POPULAR": "Popular",
+        "COMMENTED": "Most commented"
+      },
+      "categories": {
+        "HARDWARE": "Hardware",
+        "SOFTWARE": "Software",
+        "GAMES": "Games",
+        "PHONES_TABLETS": "Phones and tablets",
+        "CLOTHING": "Clothing",
+        "GROCERY": "Grocery",
+        "HOME": "Home",
+        "SERVICES": "Services",
+        "OTHER": "Other"
+      },
+      "create": "Share a deal",
+      "results": "{count, number} posts",
+      "emptyTitle": "No posts yet",
+      "emptyDescription": "No deal matches this filter. You can share the first one.",
+      "mine": "Your post",
+      "voteOwn": "You cannot upvote your own post.",
+      "commentCount": "{count, number} comments",
+      "expired": "Expired",
+      "endsAt": "Ends: {date}",
+      "deleteTitle": "Delete this post?",
+      "deleteDescription": "The post and its comments will no longer be visible. This cannot be undone.",
+      "form": {
+        "createTitle": "Share a deal",
+        "editTitle": "Edit post",
+        "category": "Category",
+        "title": "Title",
+        "body": "Description",
+        "bodyHint": "Plain text; the < and > characters are not allowed.",
+        "sourceUrl": "Link (optional)",
+        "sourceUrlHint": "Paste the product link; if the store supports it, the title, description and image come in automatically. https only.",
+        "oldPrice": "Old price",
+        "newPrice": "New price",
+        "currency": "Currency",
+        "endsAt": "End time (optional)",
+        "publish": "Share",
+        "priceInvalid": "Price must be a valid number.",
+        "urlInvalid": "The link must be a safe https address.",
+        "basicSection": "Basic information",
+        "infoSection": "Deal details",
+        "imageSection": "Deal image",
+        "confirmTitle": "Share this deal?",
+        "confirmDescription": "The deal will be published to the community. Check the price and link one last time.",
+        "confirmPublish": "Yes, share",
+        "datePicker": {
+          "placeholder": "mm/dd/yyyy",
+          "open": "Open calendar",
+          "dialog": "Choose end date",
+          "today": "Today",
+          "clear": "Clear",
+          "prevMonth": "Previous month",
+          "nextMonth": "Next month",
+          "month": "Month",
+          "year": "Year",
+          "invalid": "Enter a valid date (e.g. {example}).",
+          "hour": "Hour",
+          "minute": "Minute"
+        },
+        "link": {
+          "loading": "Getting product details from the link…",
+          "filled": "Empty fields were filled from the link. You can edit them before sharing.",
+          "nothing": "The link has no new details to fill in.",
+          "unsupported": "Details can't be read from this site. Fill in the fields yourself.",
+          "unavailable": "Details couldn't be read from this link. Fill in the fields yourself.",
+          "limit": "Too many attempts in a short time. Try again soon or fill in the fields yourself."
+        }
+      },
+      "errors": {
+        "conflictTitle": "Action could not be completed",
+        "conflictDescription": "You already have an active post with this title, or the post changed elsewhere. Reload and try again.",
+        "staleDescription": "The post changed elsewhere. Reload and try again.",
+        "limitTitle": "Posting limit reached",
+        "limitDescription": "You did too many actions in a short time or hit the 24-hour post limit. Wait a moment and try again.",
+        "goneTitle": "Post not found",
+        "goneDescription": "The post was deleted or is no longer visible."
+      },
+      "comments": {
+        "title": "Comments",
+        "emptyTitle": "No comments yet",
+        "emptyDescription": "Be the first to comment.",
+        "deleted": "This comment was deleted.",
+        "reply": "Reply",
+        "write": "Write a comment",
+        "send": "Send",
+        "deleteTitle": "Delete this comment?",
+        "deleteDescription": "This cannot be undone.",
+        "limitTitle": "Reply limit reached",
+        "limitDescription": "No more replies can be added to this comment.",
+        "mine": "Your comment",
+        "writeReply": "Write a reply",
+        "placeholder": "What do you think about this deal?"
+      },
+      "report": {
+        "action": "Report",
+        "title": "Report content",
+        "reason": "Reason",
+        "details": "Details (optional)",
+        "send": "Report",
+        "done": "Your report was received. Thank you.",
+        "ownTitle": "Could not report",
+        "ownDescription": "You cannot report your own content.",
+        "duplicateTitle": "Already reported",
+        "duplicateDescription": "You have already reported this content.",
+        "reasons": {
+          "EXPIRED": "Offer has ended",
+          "WRONG_INFO": "Wrong information",
+          "SPAM": "Spam",
+          "SUSPICIOUS_LINK": "Suspicious link",
+          "INAPPROPRIATE": "Inappropriate content",
+          "OTHER": "Other"
+        }
+      },
+      "createDescription": "Share a deal you found with the community. What you write is kept as a draft in this browser for 24 hours.",
+      "draft": {
+        "hint": "Draft saves automatically (in this browser, for 24 hours).",
+        "saved": "Draft saved · {time}",
+        "restored": "Your unfinished draft was restored (last saved: {time}).",
+        "discard": "Discard draft"
+      },
+      "headerDescription": "Discover deals and discounts shared by players.",
+      "discount": "{percent}% off",
+      "opensNewTab": "opens in a new tab",
+      "clearFilters": "Clear filters",
+      "viewLabel": "View",
+      "viewGrid": "Grid view",
+      "viewList": "List view",
+      "filteredEmptyTitle": "No matching deals",
+      "filteredEmptyDescription": "Try changing or clearing the search and filters.",
+      "toast": {
+        "deleted": "Deal deleted."
+      },
+      "preview": {
+        "title": "Preview",
+        "titlePlaceholder": "Deal title",
+        "bodyPlaceholder": "Your description will appear here."
+      },
+      "image": {
+        "none": "No image",
+        "failed": "Image could not be loaded",
+        "previewAlt": "Preview of the selected deal image",
+        "current": "Current image",
+        "drop": "Drag an image here or choose a file",
+        "select": "Choose image",
+        "replace": "Replace image",
+        "remove": "Remove image",
+        "help": "Optional. JPEG or PNG, up to {size} MB. The image is re-processed on the server and metadata such as location is removed.",
+        "uploading": "Uploading image…",
+        "removing": "Removing image…",
+        "savedWithoutImage": "The deal was saved but the image could not be processed. You can retry the image or continue without it.",
+        "savedImageIssue": "The deal was saved. You can retry the image operation or return to the deal.",
+        "retry": "Retry image",
+        "continueWithout": "Continue without image",
+        "returnToPost": "Return to deal",
+        "enlarge": "Enlarge image",
+        "errors": {
+          "empty": "The selected file is empty.",
+          "type": "Only JPEG and PNG images are accepted.",
+          "size": "The image is too large. The limit is 2 MB.",
+          "limit": "You have reached today's image upload limit. Try again later.",
+          "gone": "The deal was not found or you are not allowed to change it.",
+          "corrupt": "The image could not be read. The file may be corrupted.",
+          "dimensions": "The image dimensions are too large. Choose a smaller image.",
+          "generic": "The image could not be uploaded. Please try again."
+        }
+      },
+      "vote": {
+        "label": "Vote on this deal",
+        "up": "Upvote, {count, number}",
+        "down": "Downvote, {count, number}"
+      },
+      "sharedAt": "Shared on {date}",
+      "endedAt": "Ended on {date}",
+      "bodyTitle": "Deal details"
     }
   },
   "Profile": {
@@ -2302,6 +2487,7 @@
       "activity": "Activity",
       "games": "Games",
       "hardware": "Hardware",
+      "performance": "Performance",
       "friends": "Friends"
     },
     "stats": {
@@ -3614,10 +3800,112 @@
       "403": "You do not have permission for this action.",
       "404": "Record not found or unavailable.",
       "409": "The record changed. Reload the latest data.",
+      "422": "The request could not be processed. Check the details, consent and the computer's hardware summary.",
       "429": "Too many requests. Please wait before trying again.",
       "500": "The service could not complete the operation. Try again later.",
       "503": "A dependent service is currently unavailable.",
       "network": "Unable to connect or the request timed out. Check your connection."
+    },
+    "experiences": {
+      "pageTitle": "Performance experiences",
+      "pageDescription": "See how games run for other players, filter for systems similar to yours, and share your own experience.",
+      "clearFilters": "Clear filters",
+      "loading": "Loading experiences",
+      "emptyTitle": "No experiences shared yet",
+      "emptyDescription": "You can share the first one.",
+      "emptyFilteredTitle": "No experiences match these filters",
+      "pagination": "Pagination",
+      "settings": "Game settings",
+      "declared": "Player-declared",
+      "hardwareFrozen": "Hardware is shown as it was when the report was shared.",
+      "mine": "Your report",
+      "gameTitle": "Performance experiences for this game",
+      "gameHint": "Settings and average FPS players shared for this game. Values are player declarations.",
+      "gameEmpty": "No performance experience has been shared for this game yet. You can add the first one from the performance dashboard.",
+      "gameSignIn": "Sign in to see performance experiences:",
+      "gameSignInLink": "Sign in.",
+      "view": "View",
+      "viewGrid": "Grid",
+      "viewList": "List",
+      "discoveryTitle": "Experiences from similar systems",
+      "discoveryDescription": "Pick a game to see experiences other players shared. Choose your own computer to bring similar systems first. Values are declared by players and are not a performance guarantee.",
+      "game": "Game",
+      "gamePlaceholder": "Search games",
+      "gameResults": "Game results",
+      "searching": "Searching…",
+      "noGames": "No matching games found.",
+      "gameSearchFailed": "Game search is unavailable right now. Try again in a moment.",
+      "changeGame": "Change game",
+      "myComputer": "My computer",
+      "noComputerSelected": "Not selected",
+      "chooseComputer": "Choose a computer",
+      "noComputers": "You have no saved computers.",
+      "goToComputers": "Go to My Computers",
+      "resolution": "Resolution",
+      "graphics": "Graphics setting",
+      "avgFps": "Average FPS",
+      "note": "Short note (optional)",
+      "all": "All",
+      "pickGameFirst": "Pick a game to see experiences.",
+      "empty": "No experiences have been published for {game} yet.",
+      "emptyFiltered": "Try relaxing the filters.",
+      "count": "{count, plural, one {# experience} other {# experiences}}",
+      "previous": "Previous",
+      "next": "Next",
+      "cpu": "Processor",
+      "gpu": "Graphics card",
+      "ram": "RAM",
+      "notSpecified": "Not specified",
+      "preset": {
+        "LOW": "Low",
+        "MEDIUM": "Medium",
+        "HIGH": "High",
+        "ULTRA": "Ultra",
+        "CUSTOM": "Custom"
+      },
+      "match": {
+        "SAME_GPU": "Same graphics card",
+        "SAME_CPU": "Same processor",
+        "SAME_RAM": "Same amount of RAM",
+        "SAME_CPU_SAME_GPU": "Same processor and graphics card",
+        "SAME_GPU_SAME_RAM": "Same graphics card and RAM",
+        "SAME_CPU_SAME_RAM": "Same processor and RAM",
+        "SAME_CPU_SAME_GPU_SAME_RAM": "Same processor, graphics card and RAM"
+      },
+      "shareTitle": "Share your experience",
+      "shareDescription": "Publish your average FPS in a game together with a summary of your computer's hardware. No desktop app needed.",
+      "shareAction": "Share experience",
+      "previewTitle": "Hardware summary to be published",
+      "previewHint": "Only processor, graphics card and RAM are visible. Your computer name and account are not shared.",
+      "previewEmpty": "This computer has no hardware that can be published. Add components in My Computers.",
+      "consent": "I agree to share this hardware summary and the values I entered with signed-in players.",
+      "consentHint": "After publishing you can edit, unpublish or delete it.",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published": "Your experience is published.",
+      "manageInProfile": "Manage your shares from the Performance tab on your profile.",
+      "cancel": "Cancel",
+      "invalid": {
+        "resolution": "Enter the resolution like 1920x1080.",
+        "preset": "Choose a graphics setting.",
+        "fps": "Enter average FPS as a number between 0 and 1000."
+      },
+      "mineTitle": "My reports",
+      "mineDescription": "Edit, unpublish or delete the experiences you published.",
+      "mineEmpty": "You have not shared any experience yet.",
+      "status": {
+        "PUBLISHED": "Published",
+        "UNPUBLISHED": "Not published"
+      },
+      "edit": "Edit",
+      "save": "Save",
+      "unpublish": "Unpublish",
+      "republish": "Publish again",
+      "republishTitle": "Publish this experience again?",
+      "republishDescription": "Your saved hardware summary and experience will be visible to signed-in players again.",
+      "delete": "Delete",
+      "deleteTitle": "Delete this experience?",
+      "deleteDescription": "This experience will be permanently deleted. This cannot be undone."
     },
     "dashboard": "Performance dashboard",
     "dashboardDescription": "Review your own hardware profiles, saved sessions and game reports.",
@@ -3735,6 +4023,7 @@
     "uncertainMutation": "The outcome is uncertain. Check the current server state before trying again.",
     "reviewData": "Check current state",
     "reviewRequired": "Check current state first",
+    "privateRecords": "My private records and privacy",
     "compatibilityAndRecommendations": "Game compatibility and recommendations"
   },
   "Recommendation": {
@@ -3895,13 +4184,15 @@
       "generateDescription": "Optionally pick a genre and platform. The list is ranked by the genres of the games you rated.",
       "generate": "Create recommendations",
       "generateNote": "Every list is saved to your history. You can make up to 10 recommendation requests per minute.",
+      "missingFavoriteGenres": "You haven’t chosen a favorite genre yet. Recommendations come from the catalog. Add genres to your profile for personalized results.",
       "freshTitle": "Your new recommendations",
       "latestTitle": "Your latest recommendations",
       "openHistory": "History",
       "noRunTitle": "You have not created recommendations yet",
       "noRunDescription": "Pick your filters and press “Create recommendations” to see your list here.",
       "emptyRunTitle": "This list has no games",
-      "emptyRunDescription": "Not enough games matched your filters. Broaden the filters and try again, or rate a few games.",
+      "emptyRunDescription": "Recommendations use the favorite genres saved in your profile. Add a favorite genre from the catalog or clear the genre and platform filters and try again.",
+      "editProfile": "Edit profile",
       "createdAt": "Created {date}",
       "filtersUsed": "Filters: {filters}",
       "noFilters": "No filters",
@@ -3910,6 +4201,7 @@
       "why": "Why?",
       "reason": "Matches genres you rated highly: {genres}.",
       "reasonGeneric": "Ranked by the overall genre trend of games you rated.",
+      "reasonCatalog": "Selected by popularity in the catalog.",
       "alsoGenres": "Genres: {genres}",
       "unavailable": "This game is no longer in the catalog.",
       "unknownTitle": "Unknown game",
@@ -4088,6 +4380,7 @@
       "title": "Limits of this result",
       "UNKNOWN": "This result has additional limitations.",
       "BOUNDED_DISCOVERY_50_PER_GENRE": "At most 50 candidate games were considered per genre.",
+      "BOUNDED_CATALOG_DISCOVERY_50": "At most 50 catalog games were considered.",
       "CANDIDATE_SCAN_TRUNCATED": "The candidate scan was capped; not every player may have been considered.",
       "EVENT_SCAN_TRUNCATED": "The event scan was capped; not every event may have been considered.",
       "VIEWER_PREFERENCES_MISSING": "Your profile has no gaming preferences. Adding genre and platform preferences improves suggestions.",
@@ -4265,7 +4558,7 @@
       "linux": "Linux"
     },
     "shortcut": {
-      "description": "Compare your saved computer with games' minimum requirements, or create personal game recommendations. Results rely on declared hardware details and are not an FPS guarantee.",
+      "description": "Create personal game recommendations in the For You section.",
       "hardware": "Games for your hardware",
       "games": "Games for you"
     }

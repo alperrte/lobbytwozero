@@ -92,6 +92,18 @@ export async function apiRequest<T>(
   path: `/${string}`,
   options: ApiRequestOptions = {}
 ): Promise<T> {
+  const response = await request(path, options);
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+export async function apiRequestBlob(path: `/${string}`, options: ApiRequestOptions = {}): Promise<Blob> {
+  return (await request(path, options)).blob();
+}
+
+async function request(path: `/${string}`, options: ApiRequestOptions): Promise<Response> {
   const { skipSessionRefresh = false, ...init } = options;
   let response = await sendRequest(path, init);
 
@@ -103,11 +115,7 @@ export async function apiRequest<T>(
     throw new ApiHttpError(response.status, await readErrorDetails(response));
   }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return (await response.json()) as T;
+  return response;
 }
 
 function canRefreshSession(path: string): boolean {

@@ -25,6 +25,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import static com.ltz.hardware.api.controller.HardwareProfileControllerTest.actor;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -119,6 +120,39 @@ class HardwareReviewControllerTest extends PostgresIntegrationSupport {
                 .andExpect(jsonPath("$.summary.averageRating").isEmpty());
         mvc.perform(get(collection(second)).with(actor(viewer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @Test
+    void discoverySummariesBatchVisibleReviewsAndDoNotLeakHiddenOrBlockedScores() throws Exception {
+        var unratedAuthor = UUID.randomUUID();
+        var hiddenAuthor = UUID.randomUUID();
+        create(viewer, product, "Own rated review", 4.5);
+        create(owner, product, "Blocked rated review", 1);
+        create(unratedAuthor, product, "Visible review without rating", null);
+        var hidden = create(hiddenAuthor, second, "Hidden rated review", 2);
+        jdbc.update("UPDATE hardware_reviews SET status = 'HIDDEN' WHERE id = ?", hidden);
+        var candidates = Set.of(viewer, owner, unratedAuthor);
+        when(audience.evaluate(viewer, candidates))
+                .thenReturn(new HardwareReviewAudiencePolicy.Decision(true, Set.of(viewer, owner)));
+
+        var response = mvc.perform(get(BASE + "/catalog/products").with(actor(viewer)).param("discovery", "true"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store, private"))
+                .andReturn().getResponse().getContentAsString();
+        var summaries = new HashMap<String, JsonNode>();
+        for (var row : json.readTree(response).get("items")) {
+            summaries.put(row.get("id").asString(), row.get("reviewSummary"));
+        }
+        assertThat(summaries).containsOnlyKeys(product.toString(), second.toString());
+        var firstSummary = summaries.get(product.toString());
+        assertThat(firstSummary.get("reviewCount").asLong()).isEqualTo(2);
+        assertThat(firstSummary.get("averageRating").asDouble()).isEqualTo(4.5);
+        var secondSummary = summaries.get(second.toString());
+        assertThat(secondSummary.get("reviewCount").asLong()).isZero();
+        assertThat(secondSummary.get("averageRating").isNull()).isTrue();
+        verify(audience).evaluate(viewer, candidates);
+
+        mvc.perform(get(BASE + "/catalog/products").with(actor(viewer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].reviewSummary").isEmpty());
     }
 
     @Test

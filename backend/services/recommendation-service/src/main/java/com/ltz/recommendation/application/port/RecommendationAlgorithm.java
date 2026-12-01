@@ -12,7 +12,7 @@ public interface RecommendationAlgorithm {
     List<Item> rank(Input input);
 
     enum Signal {
-        FAVORITE_AFFINITY, RATING_AFFINITY, GENRE_AFFINITY, COMPLETED_AFFINITY
+        FAVORITE_AFFINITY, RATING_AFFINITY, GENRE_AFFINITY, COMPLETED_AFFINITY, CATALOG_POSITION
     }
 
     record Candidate(UUID targetId, Map<Signal, Integer> signals) {
@@ -21,6 +21,9 @@ public interface RecommendationAlgorithm {
             signals = Map.copyOf(signals);
             if (signals.values().stream().anyMatch(value -> value < 0 || value > 10000)) {
                 throw new IllegalArgumentException("Signal must be between 0 and 10000");
+            }
+            if (signals.containsKey(Signal.CATALOG_POSITION) && signals.size() != 1) {
+                throw new IllegalArgumentException("Catalog order is independent of personal signals");
             }
         }
     }

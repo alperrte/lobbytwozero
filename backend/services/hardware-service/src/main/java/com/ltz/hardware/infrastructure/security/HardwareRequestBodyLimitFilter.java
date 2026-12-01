@@ -12,41 +12,68 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
-/** Hardware APIs accept one small record per mutation, never bulk uploads. */
+/**
+ * Hardware APIs accept one small record per mutation, never bulk uploads. The single exception is the deal image:
+ * its multipart body must reach the servlet container unread, which enforces spring.servlet.multipart limits.
+ */
 final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
     private static final int MAX_BYTES = 16 * 1024;
+    private static final long MAX_IMAGE_REQUEST_BYTES = 2560 * 1024L;
+    private static final Pattern IMAGE_PATH = Pattern.compile("^/api/v1/hardware/deal-posts/[0-9a-fA-F-]{36}/image$");
     private final ObjectMapper mapper;
 
     HardwareRequestBodyLimitFilter(ObjectMapper mapper) { this.mapper = mapper; }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getServletPath().isEmpty() ? request.getRequestURI() : request.getServletPath();
-        boolean hardwarePath = path.startsWith("/api/v1/hardware/");
+        boolean hardwarePath = path(request).startsWith("/api/v1/hardware/");
         return !hardwarePath || !(request.getMethod().equals("POST") || request.getMethod().equals("PUT")
                 || request.getMethod().equals("DELETE"));
+    }
+
+    private static String path(HttpServletRequest request) {
+        return request.getServletPath().isEmpty() ? request.getRequestURI() : request.getServletPath();
+    }
+
+    private static boolean imageUpload(HttpServletRequest request) {
+        var type = request.getContentType();
+        return "PUT".equals(request.getMethod()) && IMAGE_PATH.matcher(path(request)).matches()
+                && type != null && type.regionMatches(true, 0, "multipart/form-data", 0, 19);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        if (imageUpload(request)) {
+            if (request.getContentLengthLong() > MAX_IMAGE_REQUEST_BYTES) {
+                reject(response, "Görsel isteği en fazla 2,5 MiB olabilir.");
+            } else {
+                chain.doFilter(request, response);
+            }
+            return;
+        }
         byte[] body = request.getInputStream().readNBytes(MAX_BYTES + 1);
         if (body.length > MAX_BYTES) {
-            var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "İstek gövdesi en fazla 16 KiB olabilir.");
-            problem.setProperty("code", "REQUEST_TOO_LARGE");
-            response.setStatus(413);
-            response.setContentType("application/problem+json");
-            response.setCharacterEncoding("UTF-8");
-            response.setHeader("Cache-Control", "private, no-store");
-            response.getWriter().write(mapper.writeValueAsString(problem));
+            reject(response, "İstek gövdesi en fazla 16 KiB olabilir.");
             return;
         }
         chain.doFilter(new BufferedRequest(request, body), response);
+    }
+
+    private void reject(HttpServletResponse response, String detail) throws IOException {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, detail);
+        problem.setProperty("code", "REQUEST_TOO_LARGE");
+        response.setStatus(413);
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader("Cache-Control", "private, no-store");
+        response.getWriter().write(mapper.writeValueAsString(problem));
     }
 
     private static final class BufferedRequest extends HttpServletRequestWrapper {

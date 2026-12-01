@@ -57,7 +57,7 @@ class ContentFeedControllerTest {
 	private static ContentPageResponse page() {
 		ContentCardResponse card = new ContentCardResponse(CONTENT_ID, AUTHOR_ID, ContentType.NEWS, "tr", "Yeni Güncelleme",
 				"Kısa özet", GAME_ID, List.of("PC", "UPDATE"), "/api/v1/content/contents/" + CONTENT_ID + "/images/x", true,
-				Instant.parse("2026-11-07T09:00:00Z"));
+				Instant.parse("2026-11-07T09:00:00Z"), null, null, null);
 		return new ContentPageResponse(List.of(card), "abc_DEF-123");
 	}
 

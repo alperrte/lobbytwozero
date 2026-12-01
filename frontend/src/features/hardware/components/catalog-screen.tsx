@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { catalogCategories, type Category } from "../types/hardware";
@@ -23,13 +23,18 @@ export function CatalogScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [list, setList] = useState(false);
-  const [draft, setDraft] = useState({ value: search.get("q") ?? "", base: search.toString() });
-  const draftValue = draft.base === search.toString() ? draft.value : search.get("q") ?? "";
+  const searchKey = search.toString();
+  const savedQuery = search.get("q") ?? "";
+  const [draft, setDraft] = useState({ value: savedQuery, base: searchKey });
+  if (draft.base !== searchKey) setDraft({ value: savedQuery, base: searchKey });
+  const draftValue = draft.base === searchKey ? draft.value : savedQuery;
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
-    if (draft.base !== search.toString() || draft.value === (search.get("q") ?? "")) return;
-    const timer = setTimeout(() => update({ q: draft.value, page: "0" }), 400);
+    if (draftValue === savedQuery) return;
+    const timer = setTimeout(() => update({ q: draftValue, page: "0" }), 400);
+    searchTimer.current = timer;
     return () => clearTimeout(timer);
-  }, [draft, search, update]);
+  }, [draftValue, savedQuery, update]);
   const discoveryQuery = new URLSearchParams(query);
   discoveryQuery.set("discovery", "true");
   if (!catalogCategories.includes(discoveryQuery.get("category") as Category)) discoveryQuery.delete("category");
@@ -40,10 +45,15 @@ export function CatalogScreen() {
   const filterOptions = useHardwareQuery(`filter-options:${category ?? "none"}`, (signal) => hardwareApi.filterOptions(category, signal));
   // Aynı alanın en az/en fazla çifti tek filtre sayılır.
   const activeFilters = new Set(["brand", "brandId", ...technicalQueryKeys].filter((key) => search.get(key)).map((key) => key.replace(/^(min|max)(?=[A-Z])/, "").replace(/^brand$/, "brandId"))).size;
-  const apply = (values: FilterValues) => { update({ q: search.get("q") ?? "", category: category ?? "", ...values }, true); setFilterOpen(false); };
+  const apply = (values: FilterValues) => {
+    clearTimeout(searchTimer.current);
+    update({ ...values, q: draftValue, category: category ?? "" }, true);
+    setFilterOpen(false);
+  };
   function chooseCategory(value: string) {
     // Üretici listesi kategoriye özgüdür; kategori değişince eski üretici ve teknik filtreler bırakılır.
-    update({ q: search.get("q") ?? "", category: value }, true);
+    clearTimeout(searchTimer.current);
+    update({ q: draftValue, category: value }, true);
   }
   const filters = <CatalogFilters key={query} category={category} search={new URLSearchParams(search.toString())} filterOptions={filterOptions} onApply={apply} />;
   return <div className={styles.catalog}>
@@ -59,7 +69,7 @@ export function CatalogScreen() {
             <CatalogIcon name="filter" /><span>{t("catalog.filters")}</span>{activeFilters ? <b className={styles.filterCount}>{activeFilters}</b> : null}
           </button>
           <button type="button" className={`${styles.action} ${styles.mobileFilters}`} onClick={() => setFilterOpen(true)}><CatalogIcon name="filter" />{t("catalog.filters")}{activeFilters ? <b className={styles.filterCount}>{activeFilters}</b> : null}</button>
-          <SearchField className={styles.search} label={t("catalog.search")} maxLength={160} placeholder={t("catalog.search")} value={draftValue} onChange={(event) => setDraft({ value: event.target.value, base: search.toString() })} />
+          <SearchField className={styles.search} label={t("catalog.search")} maxLength={160} placeholder={t("catalog.search")} value={draftValue} onChange={(event) => setDraft({ value: event.target.value, base: searchKey })} />
           <div className={styles.views} role="group" aria-label={t("catalog.view")}>
             <button type="button" className={styles.viewButton} aria-label={t("catalog.grid")} aria-pressed={!list} onClick={() => setList(false)}><CatalogIcon name="grid" /><span>{t("catalog.grid")}</span></button>
             <button type="button" className={styles.viewButton} aria-label={t("catalog.list")} aria-pressed={list} onClick={() => setList(true)}><CatalogIcon name="list" /><span>{t("catalog.list")}</span></button>
@@ -70,7 +80,10 @@ export function CatalogScreen() {
         {result.error ? <div className={styles.errorState}><HardwareError error={result.error} retry={result.reload} /></div> : null}
         {result.data?.items.length === 0 && !result.loading ? <div className={styles.emptyState}><HardwareEmpty title={t("catalog.emptyTitle")} description={t("catalog.emptyDescription")} /></div> : null}
         <div className={list ? styles.list : styles.grid} data-testid="catalog-grid" data-stale={result.loading && Boolean(result.data)} aria-busy={result.loading}>{result.data?.items.map((product) => <CatalogProductCard key={product.id} product={product} />)}</div>
-        {result.data ? <HardwarePagination page={result.data.page} totalPages={result.data.totalPages} onPage={(page) => update({ page: String(page) })} /> : null}
+        {result.data ? <HardwarePagination page={result.data.page} totalPages={result.data.totalPages} onPage={(page) => {
+          clearTimeout(searchTimer.current);
+          update({ q: draftValue, page: draftValue === savedQuery ? String(page) : "0" });
+        }} /> : null}
       </section>
     </div>
     {filterOpen ? <HardwareDialog title={t("catalog.filters")} onClose={() => setFilterOpen(false)}>{filters}</HardwareDialog> : null}

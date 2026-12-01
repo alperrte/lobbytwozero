@@ -1,106 +1,107 @@
 "use client";
-import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useCallback, useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Icon } from "@/shared/components/ui/icons";
+import { SearchField } from "@/shared/components/ui/search-field";
+import { Select } from "@/shared/components/ui/select";
 import { hardwareApi } from "../services/hardware-api";
-import { safeExternalUrl, isUuid } from "../schemas/hardware";
-import { useHardwareQuery } from "../hooks/use-hardware-query";
-import type { Campaign } from "../types/hardware";
-import { button, panel, HardwareDialog, HardwareEmpty, HardwareError, HardwareHeading, HardwareLoading, HardwarePagination } from "./hardware-ui";
+import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
+import { dealCategories, dealSorts, type DealCategory, type DealPost, type DealSort } from "../types/hardware";
+import { ViewToggle } from "@/shared/components/ui/view-toggle";
+import { DealCard, DealCardSkeleton, type DealView } from "./deal-card";
+import { DealReportForm } from "./deal-form";
+import { DealToast } from "./deal-toast";
+import { ovalButton, ovalPrimaryButton, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
 
-function CampaignFacts({ campaign }: { campaign: Campaign }) {
-  const t = useTranslations("Hardware");
-  const format = useFormatter();
-  const url = safeExternalUrl(campaign.sourceUrl);
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <strong className="font-display text-2xl">{format.number(campaign.salePrice, { style: "currency", currency: campaign.currency })}</strong>
-      <del className="text-sm text-text-secondary">{format.number(campaign.originalPrice, { style: "currency", currency: campaign.currency })}</del>
-      <span className="text-sm font-semibold text-success">{t("campaigns.discount", { value: format.number(campaign.discountPercent, { maximumFractionDigits: 2 }) })}</span>
-    </div>
-    <dl className="space-y-2 text-xs leading-5 text-text-secondary">
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.source")}: </dt>
-        <dd className="inline break-words">{campaign.sourceName}</dd>
-      </div>
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.observed")}: </dt>
-        <dd className="inline">{format.dateTime(new Date(campaign.observedAt), { dateStyle: "medium", timeStyle: "short" })}</dd>
-      </div>
-      <div>
-        <dt className="inline font-semibold">
-          {t("campaigns.validity")}: </dt>
-        <dd className="inline">
-          {format.dateTime(new Date(campaign.startsAt), { dateStyle: "medium", timeStyle: "short" })} — {format.dateTime(new Date(campaign.endsAt), { dateStyle: "medium", timeStyle: "short" })}
-        </dd>
-      </div>
-    </dl>
-    <div className="flex flex-wrap gap-2">
-      <Link className={button} href={{ pathname: "/hardware/[productId]", params: { productId: campaign.productId } }}>{t("campaigns.product")}</Link>
-      {url ? <a className={button} href={url} rel="noopener noreferrer" target="_blank">{t("campaigns.visitSource")}</a> : <span className="text-sm text-warning">{t("campaigns.unsafeUrl")}</span>}
-    </div>
-  </div>;
-}
-function CampaignDetail({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
-  const t = useTranslations("Hardware");
-  const result = useHardwareQuery(`campaign:${campaignId}`, (signal) => hardwareApi.campaign(campaignId, signal));
-  return <HardwareDialog title={result.data?.title ?? t("campaigns.detail")} onClose={onClose}>
-    {result.loading ? <HardwareLoading /> : null}
-    <HardwareError error={result.error} retry={result.reload} />
-    {result.data ? <CampaignFacts campaign={result.data} /> : null}
-    <p className="text-sm leading-6 text-text-secondary">{t("campaigns.priceNotice")}</p>
-  </HardwareDialog>;
-}
+
+/** Kampanyalar: kullanıcı gönderili forum; liste ve detay oturum gerektirir. */
 export function CampaignsScreen() {
   const t = useTranslations("Hardware");
   const search = useSearchParams();
   const router = useRouter();
   const number = Number(search.get("page"));
   const page = Number.isInteger(number) && number >= 0 && number <= 10000 ? number : 0;
-  const filter = search.get("productId");
-  const productId = filter && isUuid(filter) ? filter : undefined;
-  const result = useHardwareQuery(`campaigns:${page}:${productId ?? ""}`, (signal) => hardwareApi.campaigns(page, productId, signal));
-  const [selected, setSelected] = useState<string>();
-  return <>
-    <HardwareHeading title={t("campaigns.title")} description={t("campaigns.description")} />
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
-      <section className="min-w-0 space-y-4">
-        {productId ? <button className={button} onClick={() => router.push("/hardware/campaigns")}>{t("campaigns.clearProduct")}</button> : null}
-        {result.data ? <p className="text-sm text-text-secondary">{t("campaigns.results", { count: result.data.totalElements })}</p> : null}
-        {result.loading ? <HardwareLoading /> : null}
-        <HardwareError error={result.error} retry={result.reload} />
-        {result.data?.items.length === 0 ? <HardwareEmpty title={t("campaigns.emptyTitle")} description={t("campaigns.emptyDescription")} /> : null}
-        {result.data?.items.map((campaign) => <article className={`${panel} p-5 sm:p-6`} key={campaign.id}>
-          <div className="mb-4 flex items-start gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface-elevated">
-              <Icon name="tag" className="size-5 text-brand-text" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs text-text-secondary">{t("campaigns.editorRecord")}</p>
-              <h2 className="mt-1 break-words font-display text-xl font-semibold">
-                <button type="button" className="min-h-11 text-start hover:underline" onClick={() => setSelected(campaign.id)}>{campaign.title}</button>
-              </h2>
-            </div>
-          </div>
-          <CampaignFacts campaign={campaign} />
-        </article>)}
-        {result.data ? <HardwarePagination page={page} totalPages={result.data.totalPages} onPage={(next) => router.push({ pathname: "/hardware/campaigns", query: { page: String(next), ...(productId ? { productId } : {}) } }, { scroll: false })} /> : null}
-      </section>
-      <aside className="space-y-5">
-        <section className={`${panel} p-5`}>
-          <h2 className="font-display text-lg font-semibold">{t("campaigns.aboutTitle")}</h2>
-          <p className="mt-3 text-sm leading-6 text-text-secondary">{t("campaigns.priceNotice")}</p>
-        </section>
-        <section className={`${panel} p-5`}>
-          <h2 className="font-display text-lg font-semibold">{t("campaigns.communityTitle")}</h2>
-          <p className="mt-3 text-sm leading-6 text-text-secondary">{t("campaigns.communityUnavailable")}</p>
-        </section>
-      </aside>
+  const sortParam = search.get("sort");
+  const sort: DealSort = dealSorts.find((value) => value === sortParam) ?? "NEW";
+  const categoryParam = search.get("category");
+  const category: DealCategory | undefined = dealCategories.find((value) => value === categoryParam);
+  const q = (search.get("q") ?? "").slice(0, 80);
+  const result = useHardwareQuery(`deals:${sort}:${category ?? ""}:${q}:${page}`, (signal) => hardwareApi.dealPosts({ sort, category, q: q || undefined, page }, signal), true, "deals");
+  const [view, setView] = useState<DealView>("grid");
+  const [deleting, setDeleting] = useState<DealPost>();
+  const [reporting, setReporting] = useState<string>();
+  const [toast, setToast] = useState<string>();
+  const clearToast = useCallback(() => setToast(undefined), []);
+  const remove = useHardwareMutation();
+  const filtered = Boolean(category || q || sort !== "NEW");
+
+  function go(next: { sort?: DealSort; category?: DealCategory | ""; q?: string; page?: number }) {
+    const merged = { sort, category: category ?? "", q, page, ...next };
+    const query: Record<string, string> = {};
+    if (merged.sort !== "NEW") query.sort = merged.sort;
+    if (merged.category) query.category = merged.category;
+    if (merged.q) query.q = merged.q;
+    if (merged.page) query.page = String(merged.page);
+    router.push({ pathname: "/hardware/campaigns", query }, { scroll: false });
+  }
+  function onSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    go({ q: String(new FormData(event.currentTarget).get("q") ?? "").trim(), page: 0 });
+  }
+  const gridClass = view === "grid" ? "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4" : "grid gap-4";
+
+  return <div className="@container min-w-0 space-y-5">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-primary"><Icon name="tag" className="size-5" /></span>
+      <div className="min-w-0 flex-1">
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{t("campaigns.title")}</h1>
+        <p className="text-sm text-text-secondary">{t("deals.headerDescription")}</p>
+      </div>
+      {result.data ? <Link href="/hardware/campaigns/new" className={`${ovalPrimaryButton} w-full sm:w-auto`}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
+    </header>
+
+    <div className="flex flex-wrap items-center gap-3">
+      <form className="min-w-0 w-full @md:w-72" onSubmit={onSearch} role="search">
+        <SearchField key={q} label={t("deals.search")} name="q" placeholder={t("deals.search")} defaultValue={q} maxLength={80} />
+      </form>
+      <Select aria-label={t("deals.categoryFilter")} className="w-full @md:w-52" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
+        options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
+      <Select aria-label={t("deals.sortLabel")} className="w-full @md:w-52" value={sort} onChange={(value) => go({ sort: value as DealSort, page: 0 })}
+        options={dealSorts.map((value) => ({ value, label: t(`deals.sorts.${value}`) }))} />
+      <div className="ms-auto flex items-center gap-3">
+        {result.data ? <p className="text-sm text-text-secondary" role="status">{t("deals.results", { count: result.data.totalElements })}</p> : null}
+        {filtered ? <button type="button" className={ovalButton} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
+        <ViewToggle value={view} onChange={setView} groupLabel={t("deals.viewLabel")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} />
+      </div>
     </div>
-    {selected ? <CampaignDetail campaignId={selected} onClose={() => setSelected(undefined)} /> : null}
-  </>;
+
+    {result.loading && !result.data ? <div className={gridClass} aria-busy="true" aria-label={t("common.loading")}>
+      {Array.from({ length: view === "grid" ? 8 : 4 }, (_, index) => <DealCardSkeleton key={index} view={view} />)}
+    </div> : null}
+    <HardwareError error={result.error} retry={result.reload} />
+    {result.data?.items.length === 0 ? <div className="space-y-3">
+      <HardwareEmpty title={t(filtered ? "deals.filteredEmptyTitle" : "deals.emptyTitle")} description={t(filtered ? "deals.filteredEmptyDescription" : "deals.emptyDescription")} />
+      {filtered ? <button type="button" className={ovalButton} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
+    </div> : null}
+    {result.data?.items.length ? <div className={gridClass}>
+      {result.data.items.map((post) => <DealCard key={post.id} post={post} view={view}
+        onEdit={(target) => router.push({ pathname: "/hardware/campaigns/[dealId]/edit", params: { dealId: target.id } })} onDelete={setDeleting} onReport={(target) => setReporting(target.id)} />)}
+    </div> : null}
+    {result.data ? <HardwarePagination page={page} totalPages={result.data.totalPages} onPage={(next) => go({ page: next })} /> : null}
+
+    {reporting ? <DealReportForm postId={reporting} onClose={() => setReporting(undefined)} /> : null}
+    {deleting ? <ConfirmDialog tone="danger" title={t("deals.deleteTitle")} description={t("deals.deleteDescription")}
+      confirmLabel={t(remove.pending ? "common.deleting" : "common.confirmDelete")} cancelLabel={t("common.cancel")} busy={remove.pending}
+      onCancel={() => setDeleting(undefined)}
+      onConfirm={async () => {
+        const done = await remove.run(async () => { await hardwareApi.deleteDealPost(deleting); return true; });
+        if (done) { setDeleting(undefined); result.reload(); setToast(t("deals.toast.deleted")); }
+      }}>
+      <HardwareError error={remove.error} messages={{ 409: { title: t("deals.errors.conflictTitle"), description: t("deals.errors.staleDescription") } }} />
+    </ConfirmDialog> : null}
+    {toast ? <DealToast message={toast} onDone={clearToast} /> : null}
+  </div>;
 }

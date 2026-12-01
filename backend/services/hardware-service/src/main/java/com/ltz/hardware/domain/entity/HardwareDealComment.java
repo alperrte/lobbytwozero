@@ -1,0 +1,58 @@
+package com.ltz.hardware.domain.entity;
+
+import com.ltz.hardware.domain.enums.DealContentStatus;
+import com.ltz.hardware.domain.exception.HardwareConflictException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.Getter;
+
+@Entity
+@Table(name = "hardware_deal_comments")
+@Getter
+public class HardwareDealComment {
+    @Id private UUID id;
+    @Column(name = "post_id", nullable = false, updatable = false) private UUID postId;
+    @Column(name = "parent_id", updatable = false) private UUID parentId;
+    @Column(name = "author_id", nullable = false, updatable = false) private UUID authorId;
+    @Column(length = 2000) private String body;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16) private DealContentStatus status;
+    @Version private Long version;
+    @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+    @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    @Column(name = "deleted_at") private Instant deletedAt;
+
+    protected HardwareDealComment() { }
+
+    public HardwareDealComment(UUID postId, UUID parentId, UUID authorId, String body) {
+        id = UUID.randomUUID();
+        this.postId = Objects.requireNonNull(postId);
+        this.parentId = parentId;
+        this.authorId = Objects.requireNonNull(authorId);
+        this.body = HardwareReviewText.clean(body, 2000);
+        status = DealContentStatus.VISIBLE;
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    public void requireVersion(long expected) {
+        if (version == null || version != expected) throw new HardwareConflictException();
+    }
+
+    public void delete() {
+        if (status == DealContentStatus.DELETED) throw new HardwareConflictException();
+        status = DealContentStatus.DELETED;
+        body = null;
+        var now = Instant.now();
+        updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);
+        deletedAt = updatedAt;
+    }
+}

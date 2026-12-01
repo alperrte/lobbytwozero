@@ -6,6 +6,9 @@
 - V191        → HARDWARE-SERVICE (2026-11-07 açık kullanıcı onayı; GPU kaynak kategorisi için kullanıldı)
 - V192        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; yarım yıldız değerlendirme puanı için kullanıldı)
 - V193        → HARDWARE-SERVICE (2026-11-08 açık kullanıcı onayı; bilgisayar profili kasa rengi için kullanıldı)
+- V194        → HARDWARE-SERVICE (2026-11-29 açık kullanıcı onayı; Kampanya forumu tabloları için kullanıldı)
+- V195        → HARDWARE-SERVICE (2026-11-29 açık kullanıcı onayı; Kampanya gönderi görselleri için kullanıldı)
+- V196        → HARDWARE-SERVICE (2026-11-30 açık kullanıcı onayı; Kampanya oy yönü için kullanıldı)
 - V11–V20      → RECOMMENDATION-SERVICE
 - V21–V30      → PERFORMANCE-SERVICE
 
@@ -42,6 +45,10 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 
 ## Migration Kuralları
 
+### Recommendation V13 — katalogdan oyun önerileri, 2026-11-30
+
+- `V13__allow_catalog_game_recommendations.sql`, favori türü olmayan kullanıcıların katalog önerilerinde `matched_genres` dizisinin boş olmasına izin verir. Önceki kayıtlar ve V12 dosyası korunur. Kalan boş numaralar V14–V20.
+
 ### Recommendation V12 — owner geçmişi ve geri bildirim, 2026-11-14
 
 - TASK 2 öncesi aktif klasörde yalnız V11 vardı. İlk boş V12 seçildi:
@@ -51,6 +58,12 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 - Gerçek PostgreSQL testlerinde quota rollback, retention, ownership ve eşzamanlı feedback
   doğrulanır. Gerçek DEV/production history değiştirilmedi; canlı deploy/migration yapılmadı.
 - [TASK 2 kanıtı](../../docs-recommendation/testings/task-02-tests.md).
+
+### Performance V25 — oyuncu deneyimi paylaşımı, 2026-11-30
+
+- `V25__create_performance_experiences.sql`: `performance_experiences` tablosu (onaylı, dondurulmuş donanım özeti,
+  durum/FPS/çözünürlük CHECK'leri, `(user_id, client_request_id)` tekilliği, keşif indeksi) ve
+  `erase_performance_account` fonksiyonuna deneyim silmesi eklenir. V26–V30 boştur.
 
 ### Recommendation V11 — motor çalışma analitiği, 2026-11-14
 
@@ -100,6 +113,38 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   kullanıcı onayıyla 2026-11-08'de DEV'e uygulandı (önce yedek alındı, eski imajın V175'li şemayla uyumu izole PostgreSQL'de doğrulandı).
 - Her iki migration yeni bir şema yükseltmesidir; "başlangıç zincirinde ALTER yok" kuralı V31–V40 ve V171–V173 için aynen sürer
   (`MigrationArchitectureTest` yalnız V174'ü ALTER için muaf tutar). Uygulanmış migration dosyaları değiştirilmedi.
+
+### Hardware Service V196 — Kampanya oy yönü (upvote/downvote), 2026-11-30
+
+- Kampanya kartı ve detayında yeşil upvote / kırmızı downvote için kullanıcı V196'nın Hardware Service'e alınmasını açıkça
+  onayladı ("1. yi yapmanı onaylıyorum"). Yalnız V196 tahsis edildi; V197 ve sonrası için tahsis verilmedi.
+- `V196__add_hardware_deal_vote_direction.sql`: `hardware_deal_votes.direction` (`varchar(4) NOT NULL DEFAULT 'UP'`,
+  CHECK `UP|DOWN`) ve `hardware_deal_posts.downvote_count` (`integer NOT NULL DEFAULT 0`, CHECK ≥ 0) kolonlarını ekler.
+- Üretilmiş `popularity_score` ifadesi `(upvote_count - downvote_count) * 2 + comment_count` olur.
+- Mevcut oylar `UP` kalır ve mevcut gönderilerin puanı değişmez. Kullanıcı başına gönderide tek oy kuralı aynıdır.
+- V1–V10 ve V191–V195 dosyaları değiştirilmedi.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
+
+### Hardware Service V195 — Kampanya gönderi görselleri, 2026-11-29
+
+- Kampanyalar sayfası görsel yükleme entegrasyonu için kullanıcı V195'in Hardware Service'e alınmasını açıkça onayladı
+  (bayt içeriği `hardware_db` içinde `bytea`). Yalnız V195 tahsis edildi; V196 ve sonrası için tahsis verilmedi.
+- `V195__create_hardware_deal_post_images.sql`: gönderi başına tek isteğe bağlı görsel tutan `hardware_deal_post_images`
+  tablosunu ekler (PK = FK `post_id`, `ON DELETE CASCADE`; mime yalnız `image/jpeg|image/png`; boyut ≤ 2 MiB,
+  kenar ≤ 6000 px, toplam ≤ 12 MP; `size_bytes = octet_length(content)`; `version` önbellek anahtarıdır).
+- Aynı dosya `hardware_deal_audit.ck_hardware_deal_audit_action` CHECK'ini `PUT_POST_IMAGE` ve `DELETE_POST_IMAGE`
+  ile genişletir (V194 dosyası değiştirilmedi; kısıt yeni migration ile yeniden tanımlandı).
+- Mevcut gönderiler görselsiz kalır; geriye dönük uyumludur. V1–V10, V191–V194 değiştirilmez.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
+
+### Hardware Service V194 — Kampanya forumu (kullanıcı gönderileri), 2026-11-29
+
+- Kampanyalar sayfası kullanıcı gönderili forum olarak çalışacağından kullanıcı açıkça V194'ün alınmasını onayladı
+  ("izin veriyorum sendeyiz"). Yalnız V194 Hardware Service'e tahsis edildi; V195 ve sonrası için tahsis verilmedi.
+- `V194__create_hardware_deal_forum.sql`: `hardware_deal_posts`, `hardware_deal_comments`, `hardware_deal_votes`,
+  `hardware_deal_reports` ve append-only `hardware_deal_audit` tablolarını ekler. Mevcut tablolar ve V1–V10, V191–V193
+  değiştirilmez. Eski `hardware_campaigns` (admin kataloğu) olduğu gibi kalır.
+- Bu karar diğer servislerin tahsislerini değiştirmez; numaralandırma sahibi ekip bilgilendirilmelidir.
 
 ### Hardware Service V193 — Bilgisayar profili kasa rengi, 2026-11-08
 

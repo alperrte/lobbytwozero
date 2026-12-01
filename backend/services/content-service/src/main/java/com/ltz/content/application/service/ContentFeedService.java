@@ -1,5 +1,7 @@
 package com.ltz.content.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,7 +16,9 @@ import com.ltz.content.api.dto.response.ContentPageResponse;
 import com.ltz.content.application.mapper.ContentMapper;
 import com.ltz.content.application.port.ContentFeedPort;
 import com.ltz.content.application.port.ContentFeedPort.Card;
+import com.ltz.content.application.port.ContentFeedPort.Cover;
 import com.ltz.content.application.port.ContentFeedPort.Criteria;
+import com.ltz.content.application.port.ContentFeedPort.Linked;
 import com.ltz.content.application.port.ContentFeedPort.Position;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.exception.InvalidContentQueryException;
@@ -33,9 +37,11 @@ public class ContentFeedService {
 	private final ContentFeedPort feed;
 	private final ContentCategoryRepository categoryRepository;
 	private final ContentMapper contentMapper;
+	private final Clock clock;
 
 	public ContentFeedService(ContentFeedPort feed, ContentCategoryRepository categoryRepository,
-			ContentMapper contentMapper) {
+			ContentMapper contentMapper, Clock clock) {
+		this.clock = clock;
 		this.feed = feed;
 		this.categoryRepository = categoryRepository;
 		this.contentMapper = contentMapper;
@@ -48,9 +54,10 @@ public class ContentFeedService {
 			throw new InvalidContentQueryException("The 'from' date must be before the 'to' date.");
 		}
 		Position after = request.cursor() == null ? null : PublishedCursor.decode(request.cursor());
+		Instant now = Instant.now(clock);
 		Criteria criteria = new Criteria(searchPattern(request.q()), request.category(), request.gameId(), request.type(),
 				request.featured(), request.from(), request.to(), request.locale() == null ? Content.DEFAULT_LOCALE
-						: request.locale(), after, limit + 1);
+						: request.locale(), after, limit + 1, new Linked(request.eventId(), request.campaignStatus(), now));
 
 		// limit + 1 satır okunur: fazla satır varsa sonraki sayfa vardır (ayrı COUNT sorgusu yok).
 		List<Card> rows = feed.find(criteria);
@@ -59,9 +66,10 @@ public class ContentFeedService {
 
 		List<UUID> ids = cards.stream().map(Card::id).toList();
 		Map<UUID, List<String>> categories = feed.categoryCodes(ids);
-		Map<UUID, UUID> covers = feed.coverImageIds(ids);
+		Map<UUID, Cover> covers = feed.covers(ids);
 		List<ContentCardResponse> items = cards.stream()
-				.map(card -> contentMapper.toCard(card, categories.getOrDefault(card.id(), List.of()), covers.get(card.id())))
+				.map(card -> contentMapper.toCard(card, categories.getOrDefault(card.id(), List.of()), covers.get(card.id()),
+						now))
 				.toList();
 		String nextCursor = null;
 		if (hasMore) {

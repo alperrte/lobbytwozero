@@ -41,4 +41,21 @@ describe("Performance API", () => {
     await expect(performanceApi.setConsent(true, new AbortController().signal)).rejects.toMatchObject({ status: 403, code: "CSRF_TOKEN_INVALID" });
     expect(apiRequest).toHaveBeenCalledTimes(1);
   });
+  it("publishes an experience with a JSON body, the request id and the CSRF header", async () => {
+    document.cookie = "XSRF-TOKEN=test-csrf; path=/";
+    vi.mocked(apiRequest).mockResolvedValue({});
+    const input = { clientRequestId: "req-1", gameId: "g1", hardwareProfileId: "p1", resolution: "1920x1080", graphicsPreset: "HIGH" as const, avgFps: 60, consent: true as const };
+    await performanceApi.publishExperience(input, new AbortController().signal);
+    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences", expect.objectContaining({ method: "POST", body: JSON.stringify(input), headers: expect.objectContaining({ "X-XSRF-TOKEN": "test-csrf", "Content-Type": "application/json" }) }));
+  });
+  it("encodes experience filters and unpublish identifiers", async () => {
+    vi.mocked(apiRequest).mockResolvedValue({});
+    await performanceApi.experiences({ gameId: "g/1", hardwareProfileId: "p1", similarOnly: true, resolution: "1920x1080", graphicsPreset: "ULTRA", page: 1 }, new AbortController().signal);
+    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences?page=1&size=12&gameId=g%2F1&hardwareProfileId=p1&similarOnly=true&resolution=1920x1080&graphicsPreset=ULTRA", expect.any(Object));
+    await performanceApi.experiences({ similarOnly: true, page: 0 }, new AbortController().signal);
+    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences?page=0&size=12", expect.any(Object));
+    document.cookie = "XSRF-TOKEN=test-csrf; path=/";
+    await performanceApi.unpublishExperience("a/b", new AbortController().signal);
+    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences/a%2Fb/unpublish", expect.objectContaining({ method: "POST" }));
+  });
 });

@@ -23,7 +23,7 @@ public interface PersonalizationSource {
     record Match(UUID gameId, int affinity, List<String> matchedGenres) {
         public Match {
             matchedGenres = List.copyOf(matchedGenres);
-            if (gameId == null || affinity < 1 || affinity > 10000 || matchedGenres.isEmpty() || matchedGenres.size() > 10) {
+            if (gameId == null || affinity < 1 || affinity > 10000 || matchedGenres.size() > 10) {
                 throw new IllegalArgumentException("Invalid catalog match");
             }
         }

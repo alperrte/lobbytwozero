@@ -18,7 +18,8 @@ export type CatalogFacets = { category: Category; facets: FilterOptions };
 export type Brand = { id: string; name: string; status: "ACTIVE" | "ARCHIVED"; version: number };
 export type TypedValue = { number: number | null; text: string | null; unit: string | null; featureId?: string | null };
 export type ProductSource = { provider?: string; brand?: string; typedSpecifications?: Record<string, TypedValue> | null } | null;
-export type Product = { id: string; category: Category; model: string; brands: Brand[]; specifications: Specifications; status: "ACTIVE" | "ARCHIVED"; version: number; source?: ProductSource };
+export type CatalogReviewSummary = { reviewCount: number; averageRating: number | null };
+export type Product = { id: string; category: Category; model: string; brands: Brand[]; specifications: Specifications; status: "ACTIVE" | "ARCHIVED"; version: number; source?: ProductSource; reviewSummary?: CatalogReviewSummary };
 export type Profile = { id: string; name: string; deviceType: DeviceType; caseColor: CaseColor; source: string; version: number; createdAt: string; updatedAt: string };
 export type Component = { id: string; category: Category; productId: string | null; brandId: string | null; modelName: string; brandName: string | null; quantity: number; source: string; version: number; specifications: Specifications };
 export type ProfileDetail = { profile: Profile; components: Component[]; page: number; size: number; totalComponents: number; totalPages: number };
@@ -32,3 +33,26 @@ export type Comparison<T = TechnicalItem> = { left: T; right: T };
 export type ProfileComparisonItem = { profileId: string; deviceType: DeviceType; categories: Partial<Record<Category, { entries: number; units: number }>>; ram: { knownCapacityGb: number; unitsWithoutCapacity: number }; storage: { knownCapacityGb: number; unitsWithoutCapacity: number } };
 export type ComponentInput = { profileVersion: number; category: Category; quantity: number; productId?: string; brandId?: string; modelName?: string; brandName?: string; specifications?: Partial<Specifications> };
 export const reportReasons = ["SPAM", "HARASSMENT", "HATE_SPEECH", "SEXUAL_CONTENT", "PERSONAL_DATA", "OTHER"] as const;
+
+export const dealCategories = ["HARDWARE", "SOFTWARE", "GAMES", "PHONES_TABLETS", "CLOTHING", "GROCERY", "HOME", "SERVICES", "OTHER"] as const;
+export const dealCurrencies = ["TRY", "USD", "EUR", "GBP"] as const;
+export const dealSorts = ["NEW", "POPULAR", "COMMENTED"] as const;
+export const dealReportReasons = ["EXPIRED", "WRONG_INFO", "SPAM", "SUSPICIOUS_LINK", "INAPPROPRIATE", "OTHER"] as const;
+export type DealCategory = (typeof dealCategories)[number];
+export type DealCurrency = (typeof dealCurrencies)[number];
+export type DealSort = (typeof dealSorts)[number];
+export type DealImage = { width: number; height: number; mimeType: string; version: number };
+export type DealPost = {
+  id: string; category: DealCategory; title: string; body: string; sourceName: string | null; sourceUrl: string | null;
+  oldPrice: number | null; newPrice: number | null; currency: DealCurrency | null; endsAt: string | null; expired: boolean;
+  status: string; upvoteCount: number; downvoteCount: number; commentCount: number; viewerVoted: boolean; viewerVote: DealVoteDirection | null; mine: boolean; version: number; createdAt: string; updatedAt: string;
+  image: DealImage | null;
+};
+export type DealComment = { id: string; parentId: string | null; body: string | null; deleted: boolean; mine: boolean; version: number; createdAt: string; replies: DealComment[] };
+export type DealVoteDirection = "UP" | "DOWN";
+export type DealVote = { voted: boolean; upvoteCount: number; downvoteCount: number; viewerVote: DealVoteDirection | null };
+export type DealLinkPreview = { status: "OK" | "UNSUPPORTED_HOST" | "UNAVAILABLE"; title: string | null; description: string | null; image: { mimeType: string; base64: string } | null };
+export type DealPostInput = {
+  category: DealCategory; title: string; body: string; sourceName?: string; sourceUrl?: string;
+  oldPrice?: number; newPrice?: number; currency?: DealCurrency; endsAt?: string;
+};

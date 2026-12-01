@@ -358,9 +358,9 @@ class ContentRepositoryIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Test
 	void theFixedCategoryListIsSeededWithBothKinds() {
-		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories", Integer.class)).isEqualTo(14);
+		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories", Integer.class)).isEqualTo(15);
 		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'PLATFORM'", Integer.class)).isEqualTo(6);
-		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'TOPIC'", Integer.class)).isEqualTo(8);
+		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'TOPIC'", Integer.class)).isEqualTo(9);
 		assertThat(jdbcTemplate.queryForList("select code from content_categories order by sort_order", String.class))
 				.startsWith("PC", "PLAYSTATION", "XBOX").contains("UPDATE", "ESPORTS");
 		assertRejected("uq_content_categories_code", "insert into content_categories (id, code, kind, name_tr, name_en, sort_order) values (?, 'PC', 'PLATFORM', 'x', 'x', 99)",

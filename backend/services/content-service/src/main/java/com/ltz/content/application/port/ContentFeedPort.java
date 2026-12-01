@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.ltz.content.domain.enums.CampaignStatus;
+import com.ltz.content.domain.enums.ContentStatus;
 import com.ltz.content.domain.enums.ContentType;
 
 /**
@@ -19,7 +21,32 @@ public interface ContentFeedPort {
 	 * (çeviri yoksa içeriğin ilk dili kullanılır). {@code from} dahil, {@code to} hariç yayınlanma zamanıdır.
 	 */
 	record Criteria(String searchPattern, String categoryCode, UUID gameId, ContentType type, Boolean featured,
-			Instant from, Instant to, String locale, Position after, int limit) {
+			Instant from, Instant to, String locale, Position after, int limit, Linked linked) {
+	}
+
+	/** Etkinlik ve kampanya filtreleri; {@code now} kampanya durumunun hesaplandığı andır. */
+	record Linked(UUID eventId, CampaignStatus campaignStatus, Instant now) {
+
+		public static Linked none() {
+			return new Linked(null, null, null);
+		}
+	}
+
+	/**
+	 * Yönetim listesi kriteri (silinmemiş içerik, her durumda): {@code authorId} doluysa yalnız o yazarın içeriği;
+	 * null ise yazar filtresi yoktur (yalnız {@code type} ile birlikte kullanılır). Sıra oluşturulma zamanına göredir.
+	 */
+	record ManagedCriteria(UUID authorId, ContentType type, ContentStatus status, String locale, Position after,
+			int limit) {
+	}
+
+	/** Yönetim listesi kartı: akış kartına ek olarak durum ve zamanlar. Taslakta {@code card.publishedAt} null'dır. */
+	record ManagedCard(Card card, ContentStatus status, Instant createdAt, Instant updatedAt, Instant removedAt,
+			String removalReason) {
+	}
+
+	/** Kapak görseli ve alternatif metinleri. */
+	record Cover(UUID imageId, String altTr, String altEn) {
 	}
 
 	/** Keyset imleci: bu konumdan daha eski kayıtlar getirilir. */
@@ -28,7 +55,7 @@ public interface ContentFeedPort {
 
 	/** Liste kartı; gösterilen dildeki başlık ve özet ({@code locale} gerçekten sunulan dildir). */
 	record Card(UUID id, UUID authorId, ContentType type, String locale, String title, String summary, UUID gameId,
-			boolean featured, Instant publishedAt) {
+			boolean featured, Instant publishedAt, UUID eventId, Instant campaignStartsAt, Instant campaignEndsAt) {
 	}
 
 	/** En çok {@code limit} kart döndürür; çağıran sonraki sayfa var mı diye {@code limit + 1} ister. */
@@ -37,6 +64,9 @@ public interface ContentFeedPort {
 	/** Verilen içeriklerin kategori kodları (içerik kimliğine göre, kategori sırasında). */
 	Map<UUID, List<String>> categoryCodes(Collection<UUID> contentIds);
 
-	/** Verilen içeriklerin ilk (en küçük sıra numaralı) görselinin kimliği; görseli olmayan içerik haritada yoktur. */
-	Map<UUID, UUID> coverImageIds(Collection<UUID> contentIds);
+	/** Verilen içeriklerin ilk (en küçük sıra numaralı) görseli; görseli olmayan içerik haritada yoktur. */
+	Map<UUID, Cover> covers(Collection<UUID> contentIds);
+
+	/** En çok {@code limit} yönetim kartı döndürür (en yeni oluşturulan önce). */
+	List<ManagedCard> findManaged(ManagedCriteria criteria);
 }

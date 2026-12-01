@@ -68,10 +68,10 @@ class ContentServiceTest {
 	private final ContentSourceRepository sourceRepository = mock(ContentSourceRepository.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ContentViewAssembler assembler = new ContentViewAssembler(translationRepository, imageRepository,
-			assignmentRepository, sourceRepository, new ContentMapper());
+			assignmentRepository, sourceRepository, new ContentMapper(Clock.systemUTC()));
 	private final ContentService service = new ContentService(contentRepository, translationRepository, imageRepository,
-			assignmentRepository, sourceRepository, new ContentAccess(contentRepository), assembler,
-			new ContentFingerprint(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+			assignmentRepository, sourceRepository, new ContentAccess(contentRepository, currentUser), assembler,
+			new ContentFingerprint(), mock(ContentAuditRecorder.class), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
 
 	/** Sahte depodaki çeviriler (içerik kimliğine göre); görünüm derleyicisi bunları okur. */
 	private final Map<UUID, List<ContentTranslation>> storedTranslations = new HashMap<>();

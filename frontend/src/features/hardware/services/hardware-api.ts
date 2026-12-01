@@ -1,6 +1,6 @@
-import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
+import { ApiHttpError, apiRequest, apiRequestBlob, apiUrl } from "@/shared/lib/api/client";
 import { CSRF_PATH } from "@/shared/lib/session/csrf";
-import type { Brand, Campaign, CaseColor, CatalogFacets, FilterOptions, Comparison, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
+import type { Brand, Campaign, DealComment, DealImage, DealPost, DealPostInput, DealSort, DealLinkPreview, DealVote, DealVoteDirection, CaseColor, CatalogFacets, FilterOptions, Comparison, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
 
 const base = "/api/v1/hardware";
 const id = encodeURIComponent;
@@ -41,8 +41,9 @@ async function write<T>(path: string, method: string, body?: unknown) {
     try {
       return await apiRequest<T>(`${base}${path}`, {
         method, cache: "no-store", signal: AbortSignal.timeout(20000),
-        headers: { "Content-Type": "application/json", ...currentCsrf() },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+        // Çok parçalı gövdede Content-Type başlığını tarayıcı sınır (boundary) ile kendisi yazar.
+        headers: { ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...currentCsrf() },
+        ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) })
       });
     } catch (error) {
       if (!retried && error instanceof ApiHttpError && error.status === 403 && error.code === "CSRF_TOKEN_INVALID") { retried = true; await primeCsrf(); continue; }
@@ -66,6 +67,18 @@ async function allBrands(signal?: AbortSignal): Promise<Brand[]> {
 async function filterOptions(category: string | undefined, signal?: AbortSignal): Promise<FilterOptions> {
   if (category) return (await read<CatalogFacets>(`/catalog/facets${queryString({ category })}`, signal)).facets;
   return { brandId: (await allBrands(signal)).map((brand) => ({ value: brand.id, label: brand.name, count: 0 })) };
+}
+/** Kampanya görselinin `<img>` adresi; `version` değişince tarayıcı yeni baytı çeker (önbellek anahtarı). */
+function dealImagePath(postId: string, version: number): `/${string}` {
+  return `${base}/deal-posts/${id(postId)}/image?v=${version}`;
+}
+export function dealImageUrl(post: { id: string; image: DealImage | null }): string | undefined {
+  return post.image ? apiUrl(dealImagePath(post.id, post.image.version)) : undefined;
+}
+export function readDealImage(postId: string, version: number, signal: AbortSignal) {
+  return apiRequestBlob(dealImagePath(postId, version), {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), cache: "no-store"
+  });
 }
 export const hardwareApi = {
   allBrands,
@@ -93,5 +106,24 @@ export const hardwareApi = {
   deleteReview: (review: Review) => write<void>(`/reviews/${id(review.id)}?reviewVersion=${review.version}`, "DELETE"),
   reportReview: (reviewId: string, body: { reason: string; details?: string }) => write<{ id: string; deliveryStatus: string }>(`/reviews/${id(reviewId)}/reports`, "POST", body),
   campaigns: (page: number, productId?: string, signal?: AbortSignal) => read<Page<Campaign>>(`/campaigns${queryString({ page, size: 12, productId })}`, signal),
-  campaign: (campaignId: string, signal?: AbortSignal) => read<Campaign>(`/campaigns/${id(campaignId)}`, signal)
+  campaign: (campaignId: string, signal?: AbortSignal) => read<Campaign>(`/campaigns/${id(campaignId)}`, signal),
+  dealPosts: (params: { sort: DealSort; category?: string; q?: string; page: number }, signal?: AbortSignal) => read<Page<DealPost>>(`/deal-posts${queryString({ ...params, size: 12 })}`, signal),
+  dealPost: (postId: string, signal?: AbortSignal) => read<DealPost>(`/deal-posts/${id(postId)}`, signal),
+  createDealPost: (body: DealPostInput) => write<DealPost>("/deal-posts", "POST", body),
+  updateDealPost: (postId: string, body: DealPostInput & { postVersion: number }) => write<DealPost>(`/deal-posts/${id(postId)}`, "PUT", body),
+  deleteDealPost: (post: DealPost) => write<void>(`/deal-posts/${id(post.id)}?postVersion=${post.version}`, "DELETE"),
+  putDealImage: (postId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return write<DealImage>(`/deal-posts/${id(postId)}/image`, "PUT", form);
+  },
+  deleteDealImage: (postId: string) => write<void>(`/deal-posts/${id(postId)}/image`, "DELETE"),
+  dealLinkPreview: (url: string) => write<DealLinkPreview>("/deal-posts/link-preview", "POST", { url }),
+  voteDealPost: (postId: string, direction: DealVoteDirection) => write<DealVote>(`/deal-posts/${id(postId)}/vote?direction=${direction}`, "PUT"),
+  unvoteDealPost: (postId: string) => write<DealVote>(`/deal-posts/${id(postId)}/vote`, "DELETE"),
+  dealComments: (postId: string, page: number, signal?: AbortSignal) => read<Page<DealComment>>(`/deal-posts/${id(postId)}/comments${queryString({ page, size: 20 })}`, signal),
+  createDealComment: (postId: string, body: { body: string; parentId?: string }) => write<DealComment>(`/deal-posts/${id(postId)}/comments`, "POST", body),
+  deleteDealComment: (postId: string, comment: DealComment) => write<void>(`/deal-posts/${id(postId)}/comments/${id(comment.id)}?commentVersion=${comment.version}`, "DELETE"),
+  reportDealPost: (postId: string, body: { reason: string; details?: string }) => write<{ id: string }>(`/deal-posts/${id(postId)}/reports`, "POST", body),
+  reportDealComment: (postId: string, commentId: string, body: { reason: string; details?: string }) => write<{ id: string }>(`/deal-posts/${id(postId)}/comments/${id(commentId)}/reports`, "POST", body)
 };

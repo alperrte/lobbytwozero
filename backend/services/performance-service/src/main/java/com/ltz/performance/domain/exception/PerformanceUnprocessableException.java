@@ -7,6 +7,8 @@ public class PerformanceUnprocessableException extends RuntimeException {
     public static final String DEVICE_LINK_NOT_FOUND = "DEVICE_LINK_NOT_FOUND";
     public static final String REPORT_EMPTY = "REPORT_EMPTY";
     public static final String REPORT_INCONSISTENT = "REPORT_INCONSISTENT";
+    public static final String EXPERIENCE_CONSENT_REQUIRED = "EXPERIENCE_CONSENT_REQUIRED";
+    public static final String HARDWARE_SUMMARY_EMPTY = "HARDWARE_SUMMARY_EMPTY";
     public static final String SAMPLE_METRIC_UNSUPPORTED = "SAMPLE_METRIC_UNSUPPORTED";
     public static final String SAMPLE_VALUE_INVALID = "SAMPLE_VALUE_INVALID";
     public static final String SAMPLE_TIME_INVALID = "SAMPLE_TIME_INVALID";

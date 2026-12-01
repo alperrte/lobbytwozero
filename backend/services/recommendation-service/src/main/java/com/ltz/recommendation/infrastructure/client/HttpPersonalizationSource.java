@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -45,15 +46,28 @@ public class HttpPersonalizationSource implements PersonalizationSource {
 
     @Override
     public List<Match> candidates(Actor actor, Filters filters) {
+        List<String> genres = preferredGenres(actor);
+        if (!genres.isEmpty()) return personalizedMatches(actor, filters, genres);
+        Set<UUID> excluded = library(actor);
+        List<UUID> games = discovery(actor, filters, filters.genre(), true).stream()
+                .distinct().filter(id -> !excluded.contains(id)).toList();
+        return IntStream.range(0, games.size())
+                .mapToObj(index -> new Match(games.get(index), 10000 - index, List.of())).toList();
+    }
+
+    private List<String> preferredGenres(Actor actor) {
         var profile = http.get(RecommendationHttpClient.origin(userUrl).resolve("/api/v1/user/me"), actor.bearer());
         if (!actor.accountId().equals(uuid(profile.path("userId")))) throw RecommendationHttpClient.unavailable();
-        List<String> genres = strings(profile.path("favoriteGenres"));
+        return strings(profile.path("favoriteGenres"));
+    }
+
+    private List<Match> personalizedMatches(Actor actor, Filters filters, List<String> genres) {
         if (filters.genre() != null) genres = genres.stream().filter(filters.genre()::equals).toList();
         if (genres.isEmpty()) return List.of();
         Set<UUID> excluded = library(actor);
         Map<UUID, Set<String>> matches = new HashMap<>();
         for (String genre : genres) {
-            for (UUID id : discovery(actor, filters, genre)) {
+            for (UUID id : discovery(actor, filters, genre, false)) {
                 if (!excluded.contains(id)) matches.computeIfAbsent(id, ignored -> new LinkedHashSet<>()).add(genre);
             }
         }
@@ -65,12 +79,17 @@ public class HttpPersonalizationSource implements PersonalizationSource {
         return List.copyOf(result);
     }
 
-    private List<UUID> discovery(Actor actor, Filters filters, String genre) {
+    private List<UUID> discovery(Actor actor, Filters filters, String genre, boolean catalogOrder) {
         var uri = UriComponentsBuilder.fromUri(RecommendationHttpClient.origin(gameUrl))
                 .path("/api/v1/game/games").queryParam("page", 0).queryParam("size", 50)
-                .queryParam("genre", genre).queryParam("sort", "TITLE").queryParam("direction", "ASC");
+                .queryParam("sort", catalogOrder ? "POPULARITY" : "TITLE")
+                .queryParam("direction", catalogOrder ? "DESC" : "ASC");
+        if (genre != null) uri.queryParam("genre", genre);
         if (filters.platform() != null) uri.queryParam("platform", filters.platform());
-        JsonNode reply = http.get(uri.build().encode().toUri(), actor.bearer());
+        return discoveryIds(http.get(uri.build().encode().toUri(), actor.bearer()));
+    }
+
+    private static List<UUID> discoveryIds(JsonNode reply) {
         JsonNode items = reply.path("items");
         if (!items.isArray() || items.size() > 50 || !reply.path("page").isIntegralNumber()
                 || reply.path("page").asInt(-1) != 0 || !reply.path("includeAdultApplied").isBoolean()

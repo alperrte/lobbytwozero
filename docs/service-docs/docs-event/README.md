@@ -14,6 +14,7 @@ Event Service (Nisa) çalışma belgeleri. Kural belgelerinin (`docs/`) yerine g
 | [event-service/evt-06-etkinlik-filtreleme.md](event-service/evt-06-etkinlik-filtreleme.md) | EVT-06: oyun/tür/tarih/platform filtreleri; platform etkinliğin kendi alanı (KD-6/A); platform sözlüğü KD-6a **onaylandı** (karar kaydı doğrulamadan ayrı) |
 | [event-service/evt-17-oyun-baglantisi.md](event-service/evt-17-oyun-baglantisi.md) | EVT-17: `gameId` ile oyun bağlantısı (oluşturma anında), Game doğrulaması |
 | [event-service/hesap-silme-entegrasyonu.md](event-service/hesap-silme-entegrasyonu.md) | Auth hesap silme akışının beklediği `DELETE /internal/v1/accounts/{accountId}` ucu: eksik, sözleşme, bağımlılık |
+| [event-service/evt-22-content-baglantisi.md](event-service/evt-22-content-baglantisi.md) | EVT-22 content ayağı: content'in etkinlik detay sözleşmesine bağımlılığı, etkinlik sonradan iptal olur ya da biterse davranış; EVT-22/24 açık kalır. Event kodu değişmedi |
 
 ## Başka servislere talepler
 

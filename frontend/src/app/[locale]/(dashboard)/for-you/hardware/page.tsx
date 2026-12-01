@@ -1,7 +1,6 @@
-import { HardwareScreen, RecommendationHubFrame } from "@/features/recommendation";
-import { buildPageMetadata } from "@/shared/lib/seo/page-metadata";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export const generateMetadata = () => buildPageMetadata("forYouHardware");
-export default function ForYouHardwarePage() {
-  return <RecommendationHubFrame section="hardware"><HardwareScreen /></RecommendationHubFrame>;
+export default async function ForYouHardwarePage() {
+  return redirect({ href: "/for-you", locale: await getLocale() });
 }

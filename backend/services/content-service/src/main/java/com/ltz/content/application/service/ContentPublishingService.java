@@ -13,6 +13,7 @@ import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
+import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.enums.ContentType;
 import com.ltz.content.domain.exception.AdministratorRequiredException;
 import com.ltz.content.domain.exception.ContentAlreadyPublishedException;
@@ -36,11 +37,14 @@ public class ContentPublishingService {
 	private final ContentTranslationRepository translationRepository;
 	private final ContentAccess contentAccess;
 	private final ContentViewAssembler viewAssembler;
+	private final ContentAuditRecorder audit;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
 
 	public ContentPublishingService(ContentRepository contentRepository, ContentTranslationRepository translationRepository,
-			ContentAccess contentAccess, ContentViewAssembler viewAssembler, CurrentUserPort currentUser, Clock clock) {
+			ContentAccess contentAccess, ContentViewAssembler viewAssembler, ContentAuditRecorder audit,
+			CurrentUserPort currentUser, Clock clock) {
+		this.audit = audit;
 		this.contentRepository = contentRepository;
 		this.translationRepository = translationRepository;
 		this.contentAccess = contentAccess;
@@ -51,7 +55,7 @@ public class ContentPublishingService {
 
 	@Transactional
 	public ContentResponse publish(UUID contentId) {
-		Content content = contentAccess.loadOwnedForUpdate(contentId, currentUser.requireUserId());
+		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
 		if (content.isPublished()) {
 			throw new ContentAlreadyPublishedException();
 		}
@@ -61,9 +65,11 @@ public class ContentPublishingService {
 		if (content.getType() == ContentType.ANNOUNCEMENT && !currentUser.hasAdminRole()) {
 			throw new OfficialAnnouncementForbiddenException();
 		}
+		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
 		requirePublishable(translationRepository.findByIdContentId(contentId));
 		content.publish(Instant.now(clock));
 		contentRepository.save(content);
+		audit.recordIfAudited(content, ContentAuditAction.PUBLISH);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
@@ -76,6 +82,7 @@ public class ContentPublishingService {
 		}
 		if (content.feature(adminId, Instant.now(clock))) {
 			contentRepository.save(content);
+			audit.recordIfAudited(content, ContentAuditAction.FEATURE);
 		}
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
@@ -86,6 +93,7 @@ public class ContentPublishingService {
 		Content content = contentAccess.loadActiveForUpdate(contentId);
 		if (content.unfeature(Instant.now(clock))) {
 			contentRepository.save(content);
+			audit.recordIfAudited(content, ContentAuditAction.UNFEATURE);
 		}
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
