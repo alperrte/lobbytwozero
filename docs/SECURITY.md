@@ -130,6 +130,10 @@
 
 - CORS explicit allowlist ile yönetilir: `CORS_ALLOWED_ORIGINS` (DEV varsayılanı `http://localhost:5001`). Credential ile `*` birleştirilmez; method/header listeleri dar tutulur. CORS **Gateway'de tek noktada** yapılandırılır (NOT IMPLEMENTED).
 - GET istekleri state değiştirmez. Cookie auth ile CSRF politikası (SameSite + token veya Origin doğrulama) tüm mutasyonlarda test edilir.
+- `[MEVCUT]` İş servislerinde Spring CSRF'nin kapalı olması (`csrf(disable)`) şu üç koşula dayanır; biri bozulursa CSRF açığı doğar ve CodeQL `java/spring-disabled-csrf-protection` bulgularının "false positive" kapatma gerekçesi geçersizleşir:
+  1. **GET/HEAD state değiştirmez.** Gateway CSRF/Origin kontrolünü yalnız durum değiştiren metotlarda yapar ve access çerezi `SameSite=Lax` olduğundan dış siteden gelen üst düzey GET gezinmesinde gönderilir; veri değiştiren GET ucu doğrudan CSRF açığıdır.
+  2. **Servisler çerez okumaz.** Kimlik yalnız `Authorization: Bearer` başlığından alınır; çerez→Bearer çevirisi ve CSRF doğrulaması yalnız Gateway'de (`CookieBearerFilter`) yapılır.
+  3. **Servis portları dışarı açılmaz.** Servislere yalnız Gateway üzerinden erişilir (Compose'da `127.0.0.1` bağlaması); production'da da servis portu public ağa yayınlanmaz.
 - Production: HTTPS/TLS, HSTS, `X-Content-Type-Options: nosniff`, CSP (`frame-ancestors` dahil), `Referrer-Policy`, `Permissions-Policy`. Next.js CSP nonce/hash planı gerçek render ile test edilir.
 - Kimlikli/özel yanıtlar `Cache-Control: private, no-store` ile korunur; paylaşımlı cache kullanıcı verisini karıştırmaz.
 - Açık yönlendirme, kontrolsüz dış link ve `target="_blank"` riskleri (`rel="noopener noreferrer"`) engellenir.
