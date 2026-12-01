@@ -25,7 +25,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Başkalarının profilleri: açık profil (USER-05, misafire de açık), toplu kart ve oyuncu arama (USER-11; yalnız giriş
+ * Başkalarının profilleri: açık profil ve toplu kart (USER-05, misafire de açık), oyuncu arama (USER-11; yalnız giriş
  * yapmış üye). İzleyici yalnız doğrulanmış token'dan gelir; token yoksa misafirdir. Yanıt izleyiciye göre değiştiği için
  * önbelleğe alınmaz.
  */
@@ -51,7 +51,7 @@ public class PublicProfileController {
     @PostMapping(UserApiPaths.PROFILES_BATCH)
     public ResponseEntity<ProfileCardsResponse> batch(@AuthenticationPrincipal Jwt token,
                                                       @Valid @RequestBody BatchProfilesRequest request) {
-        return noStore(ProfileCardsResponse.from(search.batch(member(token), request.userIds())));
+        return noStore(ProfileCardsResponse.from(search.batch(viewer(token), request.userIds())));
     }
 
     @GetMapping(UserApiPaths.SEARCH)
@@ -67,7 +67,7 @@ public class PublicProfileController {
         return Optional.ofNullable(token).map(jwt -> UUID.fromString(jwt.getSubject()));
     }
 
-    /** Arama ve toplu uç güvenlik zincirinde kimlik ister; burada token her zaman vardır. */
+    /** Arama güvenlik zincirinde kimlik ister; burada token her zaman vardır. */
     private static UUID member(Jwt token) {
         return UUID.fromString(token.getSubject());
     }

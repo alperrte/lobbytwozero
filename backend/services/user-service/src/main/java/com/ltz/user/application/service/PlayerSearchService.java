@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -44,14 +45,17 @@ public class PlayerSearchService {
         return cards(profiles.search(ProfileText.searchPrefix(query), viewer, SEARCH_LIMIT));
     }
 
-    /** İstek sırasını korur; olmayan ya da gösterilemeyen kimlikler sessizce atlanır (hangisi olduğu sızdırılmaz). */
+    /**
+     * İstek sırasını korur; olmayan ya da gösterilemeyen kimlikler sessizce atlanır (hangisi olduğu sızdırılmaz).
+     * Misafirde ({@code viewer} boş) engel ilişkisi yoktur; kart yalnız ad ve avatardır (misafir BASIC görünümü).
+     */
     @Transactional(readOnly = true)
-    public List<ProfileCardView> batch(UUID viewer, List<UUID> requested) {
+    public List<ProfileCardView> batch(Optional<UUID> viewer, List<UUID> requested) {
         Set<UUID> ids = new LinkedHashSet<>(requested);
         if (ids.isEmpty()) {
             return List.of();
         }
-        Set<UUID> blocked = new HashSet<>(social.blockedAmong(viewer, ids));
+        Set<UUID> blocked = viewer.<Set<UUID>>map(id -> new HashSet<>(social.blockedAmong(id, ids))).orElseGet(Set::of);
         Map<UUID, UserProfile> found = profiles.findAllById(ids).stream()
                 .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
         List<UserProfile> visible = new ArrayList<>();
