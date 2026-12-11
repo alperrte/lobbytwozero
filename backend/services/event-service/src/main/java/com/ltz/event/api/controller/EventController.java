@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ltz.event.api.dto.request.CalendarRequest;
 import com.ltz.event.api.dto.request.CreateEventRequest;
 import com.ltz.event.api.dto.request.EventListRequest;
+import com.ltz.event.api.dto.response.CalendarResponse;
 import com.ltz.event.api.dto.response.EventPageResponse;
 import com.ltz.event.api.dto.response.EventResponse;
 import com.ltz.event.api.dto.response.ParticipationResponse;
@@ -46,6 +48,11 @@ public class EventController {
 	@GetMapping
 	public ResponseEntity<EventPageResponse> listEvents(@Valid EventListRequest request) {
 		return ResponseEntity.ok().cacheControl(CacheControl.empty().cachePrivate()).body(eventService.listEvents(request));
+	}
+
+	@GetMapping("/calendar")
+	public ResponseEntity<CalendarResponse> calendar(@Valid CalendarRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.empty().cachePrivate()).body(eventService.calendar(request));
 	}
 
 	@GetMapping("/{eventId}")

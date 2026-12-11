@@ -1043,7 +1043,7 @@ erDiagram
 erDiagram
   events ||--o{ event_participations : has
   event_participations ||--o| participation_penalties : causes
-  events ||--o{ event_polls : runs
+  events ||--o| event_polls : runs
   event_polls ||--o{ event_poll_options : offers
   event_polls ||--o{ event_poll_votes : collects
   event_poll_options ||--o{ event_poll_votes : chosen
@@ -1076,12 +1076,14 @@ erDiagram
   }
   event_polls {
     uuid id PK
-    uuid event_id FK
+    uuid event_id FK,UK
     varchar question
   }
   event_poll_options {
     uuid id PK
     uuid poll_id FK
+    smallint position
+    varchar label
   }
   event_poll_votes {
     uuid poll_id PK,FK

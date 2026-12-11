@@ -1,5 +1,7 @@
 # req-01 — game-service: etkinlik araması için oyun adı arama sözleşmesinin sınırları
 
+> **2026-12-11:** Talep karşılanmadı. Teslim kapsamında Game'den yeni geliştirme beklenmiyor; Event mevcut sözleşmeyle çalışır ve sınırlar bilinen eksiklik olarak [entegrasyon raporunda](../../event-service/evt-entegrasyon-raporu-2026-12-01.md) §6'dadır.
+
 > Kimden: Event Service (Nisa) · Kime: game-service sahibi (Hamza) · Tarih: 2026-11-09 · Durum: **AÇIK (engelleyici değil; EVT-05'in tam karşılanmasını sınırlıyor)**
 > Bu talep yalnız bildirim ve ihtiyaç tanımıdır. Event Service tarafında game-service kodu değiştirilmedi. **Auth tarafında değişiklik gerekmiyor:** kullanılan iki uç herkese açıktır, servis kimliği/secret ve yeni ENV gerekmez.
 

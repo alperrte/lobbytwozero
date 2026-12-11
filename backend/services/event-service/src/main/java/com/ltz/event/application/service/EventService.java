@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,10 +17,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ltz.event.api.dto.request.CalendarRequest;
 import com.ltz.event.api.dto.request.CreateEventRequest;
 import com.ltz.event.api.dto.request.EventListRequest;
+import com.ltz.event.api.dto.response.CalendarResponse;
 import com.ltz.event.api.dto.response.EventPageResponse;
 import com.ltz.event.api.dto.response.EventResponse;
+import com.ltz.event.api.dto.response.EventSummaryResponse;
 import com.ltz.event.api.dto.response.ParticipationResponse;
 import com.ltz.event.application.mapper.EventMapper;
 import com.ltz.event.application.port.CurrentUserPort;
@@ -32,6 +36,7 @@ import com.ltz.event.domain.enums.EventStatus;
 import com.ltz.event.domain.enums.ParticipationStatus;
 import com.ltz.event.domain.exception.EventCreationForbiddenException;
 import com.ltz.event.domain.exception.EventNotFoundException;
+import com.ltz.event.domain.exception.EventRuleViolationException;
 import com.ltz.event.domain.exception.GameNotAvailableException;
 import com.ltz.event.domain.exception.ParticipationConflictException;
 import com.ltz.event.domain.exception.ParticipationConflictException.Reason;
@@ -53,6 +58,9 @@ public class EventService {
 	/** Kontenjanı tutan (geçerli) katılım durumları. */
 	static final List<ParticipationStatus> CURRENT_PARTICIPATIONS = List.of(ParticipationStatus.ACTIVE,
 			ParticipationStatus.ATTENDED);
+
+	/** Bir takvim isteğinin döndürebileceği en çok etkinlik. */
+	static final int MAX_CALENDAR_EVENTS = 200;
 
 	private final EventRepository eventRepository;
 	private final EventParticipationRepository participationRepository;
@@ -142,6 +150,32 @@ public class EventService {
 	}
 
 	/**
+	 * Takvim (EVT-07): aralıkla kesişen yaklaşan ve süren etkinliklerin tamamı; liste ile aynı sorgu ve aynı öğe biçimi.
+	 * Sayfalanmaz; {@value #MAX_CALENDAR_EVENTS} etkinlik aşılırsa kırpılmış sonuç yerine hata döner.
+	 */
+	public CalendarResponse calendar(CalendarRequest request) {
+		UUID viewerId = currentUser.requireUserId();
+		Instant now = Instant.now(clock);
+		EventSearchCriteria criteria = new EventSearchCriteria(now, LISTED_STATUSES, null, Set.of(), request.typeSet(),
+				request.platformSet(), request.gameId(), request.from(), request.to());
+		Page<Event> page = eventRepository.search(criteria, PageRequest.of(0, MAX_CALENDAR_EVENTS));
+		if (page.getTotalElements() > MAX_CALENDAR_EVENTS) {
+			throw new EventRuleViolationException(EventRuleViolationException.Code.CALENDAR_TOO_BUSY);
+		}
+		return new CalendarResponse(request.from(), request.to(),
+				page.getContent().stream().map(summaries(page.getContent(), viewerId, now)).toList());
+	}
+
+	/** İzleyicinin katılım durumunu taşıyan liste öğesi eşleyicisi; sayfa için tek ek sorgu. */
+	Function<Event, EventSummaryResponse> summaries(List<Event> events, UUID viewerId, Instant now) {
+		Map<UUID, ParticipationStatus> statuses = viewerStatuses(viewerId, events);
+		return event -> {
+			ParticipationStatus viewerStatus = statuses.get(event.getId());
+			return eventMapper.toSummary(event, viewerStatus, joinable(event, viewerId, viewerStatus, now));
+		};
+	}
+
+	/**
 	 * Etkinliğe katıl (EVT-08). Sahip yalnız token'dan gelir. Kurallar: kendi etkinliğine katılınamaz; etkinlik PLANNED/ACTIVE
 	 * ve bitmemiş olmalı; kullanıcının aynı etkinlikte geçerli kaydı olamaz (DB kısmi UNIQUE de mükerrerliği engeller);
 	 * kontenjan tek atomik UPDATE ile ayrılır, böylece eşzamanlı isteklerde kapasite aşılmaz (EVT-13). Herhangi bir kural
@@ -178,16 +212,21 @@ public class EventService {
 
 	/**
 	 * Katılımı iptal et (EVT-09). Yalnız kullanıcının kendi ACTIVE kaydı iptal edilebilir (başkasının kaydı 404 görünür:
-	 * IDOR). Kayıt silinmez, CANCELLED_BY_USER olur ve kontenjan aynı transaction'da geri verilir. Katılım cezası
-	 * (EVT-10/11) henüz uygulanmaz.
+	 * IDOR). Bitmiş etkinlikten ayrılınamaz ({@code 409 EVENT_NOT_OPEN}): tamamlanan etkinliğin kaydı değişmez. Süren
+	 * etkinlikten ayrılınabilir. Kayıt silinmez, CANCELLED_BY_USER olur ve kontenjan aynı transaction'da geri verilir.
+	 * Katılım cezası (EVT-10/11) henüz uygulanmaz.
 	 */
 	@Transactional
 	public ParticipationResponse cancelParticipation(UUID eventId) {
 		UUID userId = currentUser.requireUserId();
 		Instant now = Instant.now(clock);
+		eventRepository.lockForSeatChange(eventId);
 		EventParticipation participation = participationRepository
 				.findByEventIdAndUserIdAndStatus(eventId, userId, ParticipationStatus.ACTIVE)
 				.orElseThrow(ParticipationNotFoundException::new);
+		if (eventRepository.findById(eventId).map(event -> event.hasEndedAt(now)).orElse(false)) {
+			throw new ParticipationConflictException(Reason.EVENT_NOT_OPEN);
+		}
 		participation.cancelByUser(now);
 		EventParticipation saved = participationRepository.saveAndFlush(participation);
 		participationRepository.releaseSeat(eventId, now);

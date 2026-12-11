@@ -1,6 +1,6 @@
 # req-01 — auth-service: pre-push "Code Quality (new violations)" kırmızı (2 PMD ihlali)
 
-> Kimden: Event Service (Nisa) · Kime: auth-service sahibi (Kerem) · Tarih: 2026-11-09 · Durum: **AÇIK**
+> Kimden: Event Service (Nisa) · Kime: auth-service sahibi (Kerem) · Tarih: 2026-11-09 · Durum: **KARŞILANDI** (2026-12-01 `pre-push backend`: auth-service yeni lint ihlali 0)
 > Bu talep yalnız bildirimdir; Event Service tarafında auth-service kodu değiştirilmedi.
 
 ## Bulgu

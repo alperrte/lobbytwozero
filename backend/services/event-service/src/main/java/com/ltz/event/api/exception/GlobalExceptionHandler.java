@@ -21,20 +21,26 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.ltz.event.domain.exception.AuthenticationRequiredException;
+import com.ltz.event.domain.exception.EventActionForbiddenException;
 import com.ltz.event.domain.exception.EventCreationForbiddenException;
 import com.ltz.event.domain.exception.EventNotFoundException;
+import com.ltz.event.domain.exception.EventRuleViolationException;
+import com.ltz.event.domain.exception.EventStateConflictException;
 import com.ltz.event.domain.exception.GameCatalogUnavailableException;
 import com.ltz.event.domain.exception.GameNotAvailableException;
 import com.ltz.event.domain.exception.GameSearchTooBroadException;
 import com.ltz.event.domain.exception.InvalidEventScheduleException;
 import com.ltz.event.domain.exception.ParticipationConflictException;
 import com.ltz.event.domain.exception.ParticipationNotFoundException;
+import com.ltz.event.domain.exception.PollNotFoundException;
 
 /** Tüm hatalar ProblemDetail (RFC 9457) döner; stack trace, SQL veya kullanıcı girdisi yanıta yazılmaz. */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	private static final String CODE = "code";
 
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
@@ -67,8 +73,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ProblemDetail handleParticipationConflict(ParticipationConflictException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 		problem.setTitle("Participation Conflict");
-		problem.setProperty("reason", exception.getReason().name());
+		setReason(problem, exception.getReason().name());
 		return problem;
+	}
+
+	@ExceptionHandler(EventStateConflictException.class)
+	public ProblemDetail handleEventState(EventStateConflictException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Event State Conflict");
+		setReason(problem, exception.getReason().name());
+		return problem;
+	}
+
+	@ExceptionHandler(EventRuleViolationException.class)
+	public ProblemDetail handleRuleViolation(EventRuleViolationException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+		problem.setTitle("Event Rule Violation");
+		problem.setProperty(CODE, exception.getCode().name());
+		return problem;
+	}
+
+	@ExceptionHandler(EventActionForbiddenException.class)
+	public ProblemDetail handleActionForbidden(EventActionForbiddenException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+	}
+
+	@ExceptionHandler(PollNotFoundException.class)
+	public ProblemDetail handlePollNotFound(PollNotFoundException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
 	@ExceptionHandler(ParticipationNotFoundException.class)
@@ -93,7 +125,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ProblemDetail handleGameSearchTooBroad(GameSearchTooBroadException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
 		problem.setTitle("Search Too Broad");
-		problem.setProperty("code", GameSearchTooBroadException.CODE);
+		problem.setProperty(CODE, GameSearchTooBroadException.CODE);
 		return problem;
 	}
 
@@ -132,6 +164,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ProblemDetail handleUnexpected(Exception exception) {
 		log.error("Unexpected error while handling request", exception);
 		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
+	}
+
+	/** {@code reason} sözleşmedeki alandır; ön yüzün ortak istemcisi hata kodunu yalnız {@code code} alanından okur. */
+	private static void setReason(ProblemDetail problem, String value) {
+		problem.setProperty("reason", value);
+		problem.setProperty(CODE, value);
 	}
 
 	public record FieldViolation(String field, String message) {

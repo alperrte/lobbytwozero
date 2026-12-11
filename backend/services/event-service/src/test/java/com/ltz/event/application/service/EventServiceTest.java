@@ -201,8 +201,9 @@ class EventServiceTest {
 	void unauthenticatedCallersCannotReadEvents() {
 		when(currentUser.requireUserId()).thenThrow(new AuthenticationRequiredException("Authentication is required."));
 
-		assertThatThrownBy(() -> eventService.getEvent(UUID.randomUUID()))
-				.isInstanceOf(AuthenticationRequiredException.class);
+		UUID eventId = UUID.randomUUID();
+
+		assertThatThrownBy(() -> eventService.getEvent(eventId)).isInstanceOf(AuthenticationRequiredException.class);
 		verifyNoInteractions(eventRepository);
 	}
 

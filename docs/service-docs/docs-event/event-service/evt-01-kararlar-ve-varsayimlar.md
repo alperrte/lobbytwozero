@@ -1,7 +1,7 @@
 # EVT-01 — Etkinlik oluşturma: kaynaklar, açık kararlar ve varsayımlar
 
 > Durum: **IN PROGRESS, doğrulama bekliyor.** Kod ve testler yazıldı; testler, Flyway migration (V111) ve `ddl-auto=validate` **çalıştırılmadı**. Bu belge hangi kuralın nereden geldiğini ayırır: gereksinim, öneri (açık karar) veya geliştirici varsayımı.
-> Son güncelleme: 2026-11-09 · Sorumlu: Nisa · Endpoint kaydı: [docs/api.md](../../docs/api.md) → EVENT
+> Son güncelleme: 2026-11-09 · Sorumlu: Nisa · Endpoint kaydı: [docs/api.md](../../../api.md) → EVENT
 
 ## 1. Gereksinimden / belgeden gelenler
 
