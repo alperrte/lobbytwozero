@@ -139,6 +139,23 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
 
     private static String key() { return "key-" + UUID.randomUUID(); }
 
+    /** Süreç ölümünü simüle eder: Error, koordinatörün RuntimeException yakalamasından geçer ve operasyon kararsız kalır. */
+    private static final class SimulatedCrash extends Error {
+        private static final long serialVersionUID = 1L;
+        SimulatedCrash() { super("simüle edilen koordinatör çökmesi", null, false, false); }
+    }
+
+    /** İstek ya yanıtsız kesilir (Error dışarı sızar) ya da DispatcherServlet onu 500 yapar; her iki halde karar verilmemiş olmalıdır. */
+    private static void crash(org.junit.jupiter.api.function.ThrowingSupplier<ResultActions> request) throws Exception {
+        ResultActions result;
+        try {
+            result = request.get();
+        } catch (Throwable escaped) {
+            return;
+        }
+        result.andExpect(status().isInternalServerError());
+    }
+
     private long count(String table) { return jdbc.queryForObject("select count(*) from " + table, Long.class); }
 
     private UUID mappedGame(String appId) {
@@ -349,10 +366,10 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         UUID target = targetGame();
         fake.beforePrepare = name -> {
             if ("content-service".equals(name)) {
-                throw new IllegalStateException("simüle edilen koordinatör çökmesi");
+                throw new SimulatedCrash();
             }
         };
-        reassign(key(), "23345", source, target).andExpect(status().isInternalServerError());
+        crash(() -> reassign(key(), "23345", source, target));
         UUID operation = onlyOperation();
         assertEquals("PREPARING", state(operation));
         assertTrue(operations.isBlocked(source) && operations.isBlocked(target), "Karar yokken engel kalıcıdır.");
@@ -380,7 +397,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         long second = operations.claim(operation, "worker-b", Duration.ofSeconds(60)).orElseThrow();
         assertTrue(second > first);
         assertFalse(operations.markDelivered(operation, "library-service", first), "Eski çit teslim sonucu yazamaz.");
-        assertFalse(operations.markDeliveryFailed(operation, "library-service", first, "X", Instant.now()));
+        assertFalse(operations.markDeliveryFailed(operation, "library-service", first, "X", Duration.ofSeconds(1)));
         assertTrue(operations.markDelivered(operation, "library-service", second));
         operations.release(operation, second);
     }
@@ -417,10 +434,10 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         UUID target = targetGame();
         fake.beforePrepare = name -> {
             if ("content-service".equals(name)) {
-                throw new IllegalStateException("operasyon açık kalsın");
+                throw new SimulatedCrash();
             }
         };
-        reassign(key(), "53345", source, target).andExpect(status().isInternalServerError());
+        crash(() -> reassign(key(), "53345", source, target));
         Actor admin = Actor.of(ADMIN_ID, Set.of(ActorRole.ADMIN));
         for (UUID blocked : List.of(source, target)) {
             var error = assertThrows(GameIdentityCoordinationException.class,
@@ -453,10 +470,10 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         UUID target = targetGame();
         fake.beforePrepare = name -> {
             if ("review-service".equals(name)) {
-                throw new IllegalStateException("operasyon açık kalsın");
+                throw new SimulatedCrash();
             }
         };
-        reassign(key(), "63345", source, target).andExpect(status().isInternalServerError());
+        crash(() -> reassign(key(), "63345", source, target));
         send(put("/api/v1/game/admin/games/" + target + "/achievements/ach-one"), admin(),
                 "{\"title\":\"Başarım\",\"description\":\"Açıklama\",\"visible\":true,\"reason\":\"Doğrulanmış başarım tanımı\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GAME_IDENTITY_OPERATION_IN_PROGRESS"));
@@ -471,10 +488,10 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         UUID target = targetGame();
         fake.beforePrepare = name -> {
             if ("content-service".equals(name)) {
-                throw new IllegalStateException("operasyon açık kalsın");
+                throw new SimulatedCrash();
             }
         };
-        reassign(key(), "73345", source, target).andExpect(status().isInternalServerError());
+        crash(() -> reassign(key(), "73345", source, target));
         UUID operation = onlyOperation();
         String path = "/internal/v1/game-identity/operations/" + operation + "/decision";
         send(get(path), serviceToken("svc:library-service", "game-identity:decision:read"), null).andExpect(status().isOk())
@@ -544,6 +561,68 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         send(post(ROOT + "reassign").header("Idempotency-Key", key()), null, reassignBody("14345", source, target))
                 .andExpect(status().isUnauthorized());
         assertEquals(0, count("game_identity_operations"));
+    }
+
+    // ---- denetim sertleştirmeleri (GAME-26 final audit) ----
+
+    @Test void commitDiscardsDerivedRatingProjectionAndRebuildsDlcParentLinksOfBothGames() throws Exception {
+        UUID source = sourceGame("19345");
+        UUID target = targetGame();
+        UUID unrelated = game("Unrelated", "EXTERNAL", "MAIN_GAME", "ACTIVE");
+        UUID dlcOfSource = game("DLC of source", "EXTERNAL", "DLC", "ACTIVE");
+        UUID dlcOfUnrelated = game("DLC of unrelated", "EXTERNAL", "DLC", "ACTIVE");
+        jdbc.update("update games set parent_game_id=? where id=?", source, dlcOfSource);
+        jdbc.update("update games set parent_game_id=? where id=?", unrelated, dlcOfUnrelated);
+        for (UUID dlc : List.of(dlcOfSource, dlcOfUnrelated)) {
+            jdbc.update("insert into game_metadata_provenance(game_id,field,source,data_state,recorded_at) values (?,'DLC_PARENT','IGDB','AVAILABLE',now())", dlc);
+        }
+        for (UUID game : List.of(source, target, unrelated)) {
+            jdbc.update("insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?,7.5,2,1,now())", game);
+        }
+
+        reassign(key(), "19345", source, target).andExpect(status().isOk());
+
+        assertEquals(0, jdbc.queryForObject("select count(*) from game_rating_projection where game_id in (?,?)", Integer.class, source, target),
+                "Review puan projeksiyonu eski eşleme için atılır (satır yoksa oyun puansızdır).");
+        assertEquals(1, jdbc.queryForObject("select count(*) from game_rating_projection where game_id=?", Integer.class, unrelated),
+                "İlgisiz oyunun projeksiyonu korunur.");
+        assertEquals(null, jdbc.queryForObject("select parent_game_id from games where id=?", UUID.class, dlcOfSource),
+                "Taşınan ana oyunun DLC bağlantısı yeniden kurulmak üzere sıfırlanır.");
+        assertEquals(0, jdbc.queryForObject("select count(*) from game_metadata_provenance where game_id=? and field='DLC_PARENT'", Integer.class, dlcOfSource),
+                "Eski DLC_PARENT gözlemi yeniden çözümlemeyi engellememeli.");
+        assertEquals(unrelated, jdbc.queryForObject("select parent_game_id from games where id=?", UUID.class, dlcOfUnrelated),
+                "İlgisiz DLC bağlantısı değişmez.");
+        assertEquals(1, jdbc.queryForObject("select count(*) from game_metadata_provenance where game_id=? and field='DLC_PARENT'", Integer.class, dlcOfUnrelated));
+    }
+
+    @Test void abortedOperationLeavesDerivedDataUntouched() throws Exception {
+        UUID source = sourceGame("29345");
+        UUID target = targetGame();
+        UUID dlc = game("DLC", "EXTERNAL", "DLC", "ACTIVE");
+        jdbc.update("update games set parent_game_id=? where id=?", source, dlc);
+        jdbc.update("insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?,7.5,2,1,now())", source);
+        fake.prepareResults.put("library-service", GameIdentityParticipantPort.PrepareOutcome.rejected("GAME_REFERENCES_EXIST"));
+
+        reassign(key(), "29345", source, target).andExpect(status().isConflict());
+
+        assertEquals(source, jdbc.queryForObject("select parent_game_id from games where id=?", UUID.class, dlc));
+        assertEquals(1, count("game_rating_projection"));
+    }
+
+    @Test void unexpectedFailureWhilePreparingAbortsInsteadOfLeavingTheBlockUntilTheStaleTimeout() throws Exception {
+        UUID source = sourceGame("39345");
+        UUID target = targetGame();
+        fake.beforePrepare = name -> {
+            if ("review-service".equals(name)) throw new IllegalStateException("beklenmeyen istemci hatası");
+        };
+        reassign(key(), "39345", source, target).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("GAME_IDENTITY_COORDINATION_UNAVAILABLE"));
+        UUID operation = onlyOperation();
+        assertEquals("ABORTED", state(operation), "Karar verilmeden çıkan operasyon PREPARING'de bırakılmaz.");
+        assertEquals("COORDINATOR_ERROR", jdbc.queryForObject("select abort_reason from game_identity_operations", String.class));
+        assertEquals(PARTICIPANTS, finalizeCalls("ABORTED"), "Hiç hazırlanmamış olanlar dahil herkes kararı alır.");
+        assertEquals(source, mappedGame("39345"));
+        assertFalse(operations.isBlocked(source));
     }
 
     // ---- token yardımcısı ----

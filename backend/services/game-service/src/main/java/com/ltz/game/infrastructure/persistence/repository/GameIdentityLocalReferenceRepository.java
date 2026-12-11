@@ -38,12 +38,24 @@ public class GameIdentityLocalReferenceRepository {
     }
 
     /**
-     * Commit sonrası türetilmiş önbelleklerin atılması: fiyat teklifleri/yenileme durumu ve yerelleştirilmiş açıklamalar
-     * dış kimlikten üretilir; eşleme değiştiği için eski oyunda kalmaları yanlış anlam taşırdı. Sonraki yenileme turu yeniden üretir.
+     * Commit sonrası türetilmiş verilerin atılması: fiyat teklifleri/yenileme durumu, yerelleştirilmiş açıklamalar ve Review puan
+     * projeksiyonu dış kimlikten ya da Review verisinden üretilir; eşleme değiştiği için eski oyunda kalmaları yanlış anlam taşırdı
+     * (projeksiyonda satır yoksa oyun puansızdır; taşıma yalnız Review'da sıfır ilişki varken yapılır). Sonraki turlar yeniden üretir.
+     *
+     * <p>DLC ana oyun bağlantıları da Steam/IGDB kimlik kanıtından türetilir: iki oyunun çocuk DLC'lerinin ve oyunların kendi
+     * ana oyun bağlantısı sıfırlanır, "DLC_PARENT" gözlemi silinir; {@code DlcParentService} bağlantıyı yeni eşlemeye göre yeniden kurar.
+     * Aksi halde eski ana oyuna bağlı DLC'ler kalıcı olarak yanlış oyunda görünürdü (yalnız bağlantısı boş DLC'ler aday olur).
      */
     public void invalidateDerivedCaches(UUID sourceGameId, UUID targetGameId) {
-        for (String table : new String[] {"game_price_quotes", "game_price_refresh_state", "game_localized_descriptions"}) {
+        for (String table : new String[] {"game_price_quotes", "game_price_refresh_state", "game_localized_descriptions",
+            "game_rating_projection"}) {
             jdbc.update("DELETE FROM " + table + " WHERE game_id IN (?, ?)", sourceGameId, targetGameId);
         }
+        jdbc.update("DELETE FROM game_metadata_provenance WHERE field = 'DLC_PARENT' AND game_id IN"
+                + " (SELECT id FROM games WHERE id IN (?, ?) OR parent_game_id IN (?, ?))",
+                sourceGameId, targetGameId, sourceGameId, targetGameId);
+        jdbc.update("UPDATE games SET parent_game_id = NULL, version = version + 1, updated_at = clock_timestamp()"
+                + " WHERE parent_game_id IN (?, ?) OR (id IN (?, ?) AND parent_game_id IS NOT NULL)",
+                sourceGameId, targetGameId, sourceGameId, targetGameId);
     }
 }

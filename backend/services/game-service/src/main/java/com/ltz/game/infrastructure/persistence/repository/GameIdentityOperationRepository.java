@@ -22,7 +22,8 @@ public class GameIdentityOperationRepository {
     private static final String COLUMNS = "operation_id, idempotency_key, request_fingerprint, kind, provider, external_id,"
             + " source_game_id, target_game_id, actor_id, evidence, state, abort_reason, decision_version, fence, created_at, updated_at";
     private static final String PARTICIPANT_COLUMNS = "operation_id, participant, prepare_state, prepare_error, finalize_state,"
-            + " finalize_attempts, next_attempt_at, last_error";
+            + " finalize_attempts, next_attempt_at, last_error,"
+            + " (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp()) AS due";
 
     private final JdbcTemplate jdbc;
 
@@ -41,7 +42,7 @@ public class GameIdentityOperationRepository {
 
     /** Katılımcı satırı. */
     public record Participant(UUID operationId, String participant, String prepareState, String prepareError,
-            String finalizeState, int finalizeAttempts, Instant nextAttemptAt, String lastError) { }
+            String finalizeState, int finalizeAttempts, Instant nextAttemptAt, String lastError, boolean due) { }
 
     /** Bu transaction'daki kilit beklemelerini sınırlar; HTTP açıkken süresiz kilit bekleyişi olmaz. */
     public void limitLockWait() {
@@ -144,17 +145,19 @@ public class GameIdentityOperationRepository {
                 operationId, fence);
     }
 
-    /** Karar bekleyen ve {@code threshold}'tan eski açık operasyonlar (en eskiden başlayarak). */
-    public List<UUID> staleOpen(Instant threshold, int limit) {
-        return jdbc.queryForList("SELECT operation_id FROM game_identity_operations WHERE state = 'PREPARING' AND updated_at < ?"
-                + " ORDER BY updated_at, operation_id LIMIT ?", UUID.class, Timestamp.from(threshold), limit);
+    /** Karar bekleyen ve {@code staleAfter} süresinden eski açık operasyonlar (en eskiden başlayarak). */
+    public List<UUID> staleOpen(Duration staleAfter, int limit) {
+        return jdbc.queryForList("SELECT operation_id FROM game_identity_operations WHERE state = 'PREPARING'"
+                + " AND updated_at < clock_timestamp() - make_interval(secs => ?)"
+                + " ORDER BY updated_at, operation_id LIMIT ?",
+                UUID.class, staleAfter.toMillis() / 1000.0, limit);
     }
 
     /** Kararı verilmiş fakat en az bir katılımcıya teslimi tamamlanmamış operasyonlar. */
     public List<UUID> undelivered(int limit) {
         return jdbc.queryForList("SELECT o.operation_id FROM game_identity_operations o WHERE o.state <> 'PREPARING' AND EXISTS ("
                 + "SELECT 1 FROM game_identity_operation_participants p WHERE p.operation_id = o.operation_id AND p.finalize_state = 'PENDING'"
-                + " AND (p.next_attempt_at IS NULL OR p.next_attempt_at <= now())) ORDER BY o.decided_at, o.operation_id LIMIT ?",
+                + " AND (p.next_attempt_at IS NULL OR p.next_attempt_at <= clock_timestamp())) ORDER BY o.decided_at, o.operation_id LIMIT ?",
                 UUID.class, limit);
     }
 
@@ -166,11 +169,12 @@ public class GameIdentityOperationRepository {
                 operationId, participant, fence) == 1;
     }
 
-    public boolean markDeliveryFailed(UUID operationId, String participant, long fence, String error, Instant nextAttempt) {
+    public boolean markDeliveryFailed(UUID operationId, String participant, long fence, String error, Duration delay) {
         return jdbc.update("UPDATE game_identity_operation_participants p SET finalize_attempts = finalize_attempts + 1, last_error = ?,"
-                + " next_attempt_at = ?, updated_at = now() WHERE p.operation_id = ? AND p.participant = ? AND p.finalize_state = 'PENDING'"
+                + " next_attempt_at = clock_timestamp() + make_interval(secs => ?), updated_at = now()"
+                + " WHERE p.operation_id = ? AND p.participant = ? AND p.finalize_state = 'PENDING'"
                 + " AND (SELECT o.fence FROM game_identity_operations o WHERE o.operation_id = p.operation_id) = ?",
-                error, Timestamp.from(nextAttempt), operationId, participant, fence) == 1;
+                error, delay.toMillis() / 1000.0, operationId, participant, fence) == 1;
     }
 
     private static Operation map(ResultSet rs) throws SQLException {
@@ -187,6 +191,6 @@ public class GameIdentityOperationRepository {
         Timestamp next = rs.getTimestamp("next_attempt_at");
         return new Participant(rs.getObject("operation_id", UUID.class), rs.getString("participant"), rs.getString("prepare_state"),
                 rs.getString("prepare_error"), rs.getString("finalize_state"), rs.getInt("finalize_attempts"),
-                next == null ? null : next.toInstant(), rs.getString("last_error"));
+                next == null ? null : next.toInstant(), rs.getString("last_error"), rs.getBoolean("due"));
     }
 }

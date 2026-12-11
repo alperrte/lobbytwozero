@@ -12,20 +12,19 @@ import com.ltz.game.infrastructure.persistence.repository.GameIdentityLocalRefer
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository.Operation;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository.Participant;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -45,6 +44,8 @@ public class GameIdentityCoordinator {
     private static final String PREPARED = "PREPARED";
     private static final String REFERENCES_EXIST = "GAME_REFERENCES_EXIST";
     private static final Duration BASE_BACKOFF = Duration.ofSeconds(5);
+    /** Bu denemeden itibaren her başarısız teslim WARN olarak izlenir (operasyonlar için tek gözlemlenebilirlik sinyali). */
+    private static final int ALERT_ATTEMPTS = 5;
 
     /** Yönetici isteği; kimlik doğrulaması ve ADMIN denetimi çağıranındır. */
     public record Command(String kind, String provider, String externalId, UUID expectedGameId, UUID targetGameId,
@@ -101,16 +102,16 @@ public class GameIdentityCoordinator {
         if (!properties.enabled()) {
             throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE);
         }
-        Begin begin = transaction.execute(_ -> begin(command));
+        Begin begin = startOperation(command);
         Operation operation = begin == null ? null : begin.operation();
         if (operation == null) {
             throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE);
         }
         if (!begin.created()) {
-            return replay(operation);
+            return GameIdentityOutcomes.replay(operation);
         }
         drive(operation);
-        return replay(operations.find(operation.operationId()).orElseThrow());
+        return GameIdentityOutcomes.replay(operations.find(operation.operationId()).orElseThrow());
     }
 
     /** Yönetici durum sorgusu. */
@@ -144,10 +145,20 @@ public class GameIdentityCoordinator {
 
     // ---- 1. Başlangıç ----
 
+    /** Kilit zaman aşımı veya DB erişim hatasında hiçbir kayıt oluşmaz; çağıran güvenle yeniden deneyebilir (503). */
+    private Begin startOperation(Command command) {
+        try {
+            return transaction.execute(_ -> begin(command));
+        } catch (TransientDataAccessException | DataAccessResourceFailureException | CannotCreateTransactionException error) {
+            LOG.warn("GAME-26 operasyon başlatılamadı ({}); kayıt oluşmadı.", error.getClass().getSimpleName());
+            throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE, error);
+        }
+    }
+
     private Begin begin(Command command) {
         operations.limitLockWait();
         operations.lockKey(command.idempotencyKey());
-        String fingerprint = fingerprint(command);
+        String fingerprint = GameIdentityOutcomes.fingerprint(command);
         Optional<Operation> existing = operations.findByKey(command.idempotencyKey());
         if (existing.isPresent()) {
             if (!existing.get().fingerprint().equals(fingerprint)) {
@@ -187,7 +198,31 @@ public class GameIdentityCoordinator {
 
     // ---- 2-3. Hazırlama ve karar ----
 
+    /**
+     * Hazırlama + karar + teslim. Beklenmeyen bir hata karar vermeden çıkarsa operasyon PREPARING'de kalır ve katılımcılar engeli
+     * tutar; bu yüzden iptal denenir. İptal yalnız hâlâ PREPARING olan operasyona karar yazar: commit gerçekte yapılmışsa
+     * (ör. bağlantı commit yanıtında koptuysa) karar değişmez ve teslim COMMITTED olarak sürer. İptal de yapılamazsa
+     * kurtarma işçisi ({@link #abortStale()}) süresi dolunca iptal eder.
+     */
     private void drive(Operation operation) {
+        try {
+            prepareAndDecide(operation);
+        } catch (RuntimeException error) {
+            LOG.warn("GAME-26 operasyon sürücüsü beklenmedik hata verdi ({}); iptal deneniyor.", error.getClass().getSimpleName());
+            try {
+                abort(operation.operationId(), "COORDINATOR_ERROR");
+            } catch (RuntimeException abortError) {
+                LOG.warn("GAME-26 iptal yazılamadı ({}); kurtarma işçisi sonlandıracak.", abortError.getClass().getSimpleName());
+            }
+        }
+        try {
+            deliver(operation.operationId());
+        } catch (RuntimeException error) {
+            LOG.warn("GAME-26 ilk karar teslimi tamamlanamadı ({}); kurtarma işçisi yeniden deneyecek.", error.getClass().getSimpleName());
+        }
+    }
+
+    private void prepareAndDecide(Operation operation) {
         Body body = body(operation);
         String failure = null;
         for (Participant participant : operations.participants(operation.operationId())) {
@@ -203,7 +238,6 @@ public class GameIdentityCoordinator {
         } else {
             commit(operation);
         }
-        deliver(operation.operationId());
     }
 
     private static String failureReason(PrepareOutcome outcome) {
@@ -286,7 +320,7 @@ public class GameIdentityCoordinator {
         Body body = body(operation);
         int version = operation.decisionVersion() == null ? 1 : operation.decisionVersion();
         for (Participant participant : operations.participants(operation.operationId())) {
-            if (!"PENDING".equals(participant.finalizeState()) || notDue(participant)) {
+            if (!"PENDING".equals(participant.finalizeState()) || !participant.due()) {
                 continue;
             }
             boolean acknowledged = participantsPort.finalizeDecision(participant.participant(), body, operation.state(), version);
@@ -294,13 +328,14 @@ public class GameIdentityCoordinator {
                 operations.markDelivered(operation.operationId(), participant.participant(), fence);
             } else {
                 operations.markDeliveryFailed(operation.operationId(), participant.participant(), fence, "DELIVERY_FAILED",
-                        clock.instant().plus(backoff(participant.finalizeAttempts())));
+                        backoff(participant.finalizeAttempts()));
+                if (participant.finalizeAttempts() + 1 >= ALERT_ATTEMPTS) {
+                    // Katılımcı karar çağrısına ulaşılamıyor: katılımcıdaki engel çözücü işçi ya da elle müdahaleyle kalkar.
+                    LOG.warn("GAME-26 karar teslimi tekrar tekrar başarısız: operasyon={} katılımcı={} karar={} deneme={}",
+                            operation.operationId(), participant.participant(), operation.state(), participant.finalizeAttempts() + 1);
+                }
             }
         }
-    }
-
-    private boolean notDue(Participant participant) {
-        return participant.nextAttemptAt() != null && participant.nextAttemptAt().isAfter(clock.instant());
     }
 
     private Duration backoff(int attempts) {
@@ -314,7 +349,7 @@ public class GameIdentityCoordinator {
     /** Karar verilmemiş, süresi dolmuş operasyonları sahiplenip iptal eder; yeniden başlatma sonrası da çalışır. */
     public int abortStale() {
         int aborted = 0;
-        for (UUID id : operations.staleOpen(clock.instant().minus(properties.staleAfter()), properties.batchSize())) {
+        for (UUID id : operations.staleOpen(properties.staleAfter(), properties.batchSize())) {
             Optional<Long> fence = operations.claim(id, owner(), properties.leaseTtl());
             if (fence.isEmpty()) {
                 continue;
@@ -338,47 +373,11 @@ public class GameIdentityCoordinator {
 
     // ---- Yardımcılar ----
 
-    private Result replay(Operation operation) {
-        return switch (operation.state()) {
-            case COMMITTED -> new Result(operation.operationId(), COMMITTED, operation.targetGameId());
-            case ABORTED -> throw abortedFailure(operation);
-            default -> throw new GameIdentityCoordinationException(409, GameIdentityCoordinationException.IN_PROGRESS,
-                    operation.operationId());
-        };
-    }
-
-    private static RuntimeException abortedFailure(Operation operation) {
-        String reason = operation.abortReason();
-        if (REFERENCES_EXIST.equals(reason)) {
-            return new GameIdentityCoordinationException(409, GameIdentityCoordinationException.REFERENCES_EXIST,
-                    operation.operationId());
-        }
-        if ("PARTICIPANT_REJECTED".equals(reason)) {
-            return new GameIdentityCoordinationException(409, GameIdentityCoordinationException.PARTICIPANT_REJECTED,
-                    operation.operationId());
-        }
-        if ("MAPPING_CHANGED".equals(reason)) {
-            return new GameConflictException("REFERENCE_MAPPING_CONFLICT");
-        }
-        return new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE, operation.operationId());
-    }
-
     private static Body body(Operation operation) {
         return new Body(operation.operationId(), operation.kind(), operation.sourceGameId(), operation.targetGameId());
     }
 
     private static String owner() {
         return "game-" + Long.toHexString(ProcessHandle.current().pid()) + "-" + Long.toHexString(Thread.currentThread().threadId());
-    }
-
-    private static String fingerprint(Command command) {
-        String canonical = String.join("|", command.kind(), command.provider(), command.externalId(),
-                String.valueOf(command.expectedGameId()), String.valueOf(command.targetGameId()), command.evidence().strip(),
-                String.valueOf(command.actorId()));
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException(error);
-        }
     }
 }

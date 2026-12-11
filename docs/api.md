@@ -3032,14 +3032,14 @@ Bayrak açık, koordine edilmiş başarı:
 ```json
 { "gameId": "22222222-2222-2222-2222-222222222222", "operationId": "33333333-3333-3333-3333-333333333333", "state": "COMMITTED" }
 ```
-Split'te `gameId` önceden ayrılmış yeni oyunun kimliğidir. Başarıda Game eşlemeyi değiştirir, audit yazar ve türetilmiş önbellekleri (`game_price_quotes`, `game_price_refresh_state`, `game_localized_descriptions`) siler; tüm katılımcılara COMMITTED kararı dayanıklı kuyrukla (kira + fence + üstel geri çekilme) iletilir.
+Split'te `gameId` önceden ayrılmış yeni oyunun kimliğidir. Başarıda Game eşlemeyi değiştirir, audit yazar ve türetilmiş önbellekleri (`game_price_quotes`, `game_price_refresh_state`, `game_localized_descriptions`) siler; oyunların derlenmiş puan izdüşümünü (`game_rating_projection`, "satır yok = puanlanmamış") ve DLC üst bağlantılarını (`parent_game_id` ile `DLC_PARENT` kaynak kaydı; ilgili DLC'ler yeniden bağlanır) da sıfırlar; tüm katılımcılara COMMITTED kararı dayanıklı kuyrukla (kira + fence + üstel geri çekilme) iletilir.
 
 #### Hata Durumları
 - 400: Eksik/geçersiz gövde, kimlik, gerekçe veya `Idempotency-Key` (`INVALID_GAME_IDENTITY_OPERATION`).
 - 401/403: Kimlik doğrulama/ADMIN rolü.
 - 404: Dış referans veya aktif hedef oyun bulunamadı.
 - 409: `REFERENCE_MAPPING_CONFLICT` (beklenen eşleme eski), `FOREIGN_REFERENCE_SAFETY_UNVERIFIED` (bayrak kapalı), `GAME_REFERENCES_EXIST` (Game'de veya bir katılımcıda referans var), `GAME_IDENTITY_PARTICIPANT_REJECTED` (katılımcı reddetti), `GAME_IDENTITY_OPERATION_IN_PROGRESS` (aynı kimlik/oyun için açık operasyon; yanıt `operationId` taşır), `GAME_IDENTITY_IDEMPOTENCY_CONFLICT`.
-- 503: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (katılımcı erişilemez, kilit zaman aşımı, zaman aşımı). İşlem ABORTED olarak kayıtlanır; tüm katılımcılara ABORTED iletilir.
+- 503: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (katılımcı erişilemez, kilit zaman aşımı, zaman aşımı). İşlem ABORTED olarak kayıtlanır; tüm katılımcılara ABORTED iletilir. Operasyon kaydı başlamadan DB erişimi geçici koparsa (kilit zaman aşımı dahil) hiçbir kayıt oluşmaz ve istemci aynı anahtarla güvenle yeniden dener. Sürücü beklenmeyen bir çalışma zamanı hatası alırsa operasyon `COORDINATOR_ERROR` nedeniyle ABORTED yapılır (commit gerçekte yapılmışsa karar değişmez, COMMITTED olarak teslim sürer); süreç çökerse kurtarma işçisi `COORDINATOR_TIMEOUT` ile iptal eder.
 Yanıtlar ProblemDetail biçimindedir (`code`, uygunsa `operationId`).
 
 #### Bağlantı
@@ -3047,10 +3047,10 @@ Frontend: API Gateway üzerinden aynı path.
 Diğer mikroservisler: game-service → library, review, community, content (`/internal/v1/game-identity/operations/{id}/prepare|finalize`). Game'in yerel referansları (`game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`) aynı sayıma dahildir; bu yazıcılar (`DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService`) hazırlık sırasında 409 verir.
 Kalıcı tablolar: `game_identity_operations`, `game_identity_operation_participants` (migration V177).
 Zamanlanmış işçi (`ltz.game.identity.coordination.worker`, varsayılan açık): takılı PREPARING operasyonları COORDINATOR_TIMEOUT ile ABORTED yapar ve bekleyen finalize çağrılarını yeniden dener; bayraktan bağımsız çalışır.
-ENV önerisi (onay bekliyor): `ltz.game.identity.coordination.enabled` (varsayılan false) ve isteğe bağlı `...urls.<katılımcı>`; yeni gizli değer yoktur.
+ENV önerisi (onay bekliyor): `ltz.game.identity.coordination.enabled` (varsayılan false) ve isteğe bağlı `...urls.<katılımcı>`; yeni gizli değer yoktur. Katılımcı adresleri mevcut `LIBRARY_SERVICE_URL`, `REVIEW_SERVICE_URL`, `COMMUNITY_SERVICE_URL`, `CONTENT_SERVICE_URL` değişkenlerinden okunur (boşsa `http://<ad>:8080`); bayrak açıkken katılımcı listesi dört servisi de içermiyorsa uygulama açılışı reddeder (kısmi katılımcıyla koordinasyon çalışmaz). Karar teslimi tekrar tekrar başarısız olursa (5. denemeden itibaren) WARN log yazılır; bu operasyonlar için tek gözlemlenebilirlik sinyalidir.
 
 #### Test Durumu
-INTEGRATION — gerçek PostgreSQL üzerinde `GameIdentityCoordinationTest` (21: committed reassign/split, replay, abort yolları, mapping değişimi, çakışma, kayıp ACK ve yeniden iletim, kilit/fence, yarış, yerel yazıcı korumaları), `GameIdentityParticipantClientTest` (7), `GameIdentityCoordinationMigrationTest`; mevcut korumalı yol testleri (`GameIdentitySafetyTest`, `AdminGameIdentityControllerTest`) korunur. Gerçek Auth + Game + katılımcılar ortak kabulü, DEV dağıtımı ve Sonar NOT VERIFIED.
+INTEGRATION — gerçek PostgreSQL üzerinde `GameIdentityCoordinationTest` (24: committed reassign/split, replay, abort yolları, mapping değişimi, çakışma, kayıp ACK ve yeniden iletim, kilit/fence, yarış, yerel yazıcı korumaları), `GameIdentityParticipantClientTest` (7), `GameIdentityCoordinationMigrationTest`, `GameIdentityCoordinationDisabledTest` (bayrak kapalıyken işçi/durum/karar uçları), `GameIdentityCoordinationPropertiesTest`; mevcut korumalı yol testleri (`GameIdentitySafetyTest`, `AdminGameIdentityControllerTest`) korunur. **Gerçek çok servisli kabul (11 Aralık 2026, izole PostgreSQL + Auth, Game, Library, Review, Community, Content jar'ları, gerçek Auth servis token'ları; kullanıcı/admin token'ları fixture anahtarıyla imzalıdır, gerçek login DEĞİLDİR):** 63/63 kontrol PASS (başarı, replay, çakışma, referans reddi, katılımcı kesintisi + yeniden iletim, split, çözücüyle kendi kendine kurtarma, yetkilendirme, bayrak kapalı). Event/LFP katılımcı olmadığından bayrak etkinleştirmesi BLOCKED; DEV dağıtımı ve Sonar NOT VERIFIED.
 
 ### GAME — Yönetici: kimlik operasyonu durumu (GAME-26)
 

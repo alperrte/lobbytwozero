@@ -17,7 +17,7 @@ public class GameIdentityCoordinationException extends RuntimeException {
     private final transient UUID operationId;
 
     public GameIdentityCoordinationException(int status, String code) {
-        this(status, code, null);
+        this(status, code, (UUID) null);
     }
 
     /** {@code operationId}: istemcinin durum sorgulayabilmesi için (varsa) ProblemDetail'e yazılır. */
@@ -26,6 +26,14 @@ public class GameIdentityCoordinationException extends RuntimeException {
         this.status = status;
         this.code = code;
         this.operationId = operationId;
+    }
+
+    /** Altta yatan hatayı (ör. DB erişimi) iz olarak korur; istemciye yalnız {@code code} döner. */
+    public GameIdentityCoordinationException(int status, String code, Throwable cause) {
+        super(code, cause);
+        this.status = status;
+        this.code = code;
+        this.operationId = null;
     }
 
     public int status() {

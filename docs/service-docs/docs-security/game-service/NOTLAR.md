@@ -7,6 +7,12 @@
 
 - Windows'ta `core.autocrlf=true` ise SQL migration dosyaları CRLF kalır ve 8 migration testi kırmızı çıkar (kod hatası değil, Linux CI'da yok). `.gitattributes` (`*.sql text eol=lf`) bunu çözer; eski checkout'ta migration klasörünü silip `git checkout -- <klasör>` ile LF'e çevir.
 
+## 11 Aralık 2026 — GAME-26 final denetimi ve sertleştirme
+
+- Koordinatör bağımsız incelendi; düzeltmeler: COMMITTED sonrası `game_rating_projection` ve DLC üst bağlantılarının sıfırlanması, başlangıçta geçici DB hatasının 503'e çevrilmesi, sürücüde beklenmeyen hatada `COORDINATOR_ERROR` ile iptal, bayrak açıkken dört zorunlu katılımcının doğrulanması, katılımcı adreslerinin `*_SERVICE_URL`'den okunması, teslim/kurtarma zamanlamasının DB saatine taşınması (JVM/DB saat karışımından doğan flaky test), tekrarlayan teslim hatası için WARN.
+- Doğrulama: Game `-Pci verify` 854 test, Checkstyle 0, PMD 0, coverage kapısı PASS. Gerçek Auth + Game + Library + Review + Community + Content (izole PostgreSQL) çok servisli koşu 63/63 PASS; kullanıcı/admin token'ları fixture imzalıdır (gerçek login değil). Sonar, pre-push, lint-ratchet ve eski şemadan yükseltme NOT RUN.
+- Bayrak (`ltz.game.identity.coordination.enabled`) varsayılan false kalır; Event ve LFP katılımcı olmadığı için etkinleştirme BLOCKED. Ayrıntı, runbook ve devirler: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
+
 ## 10 Kasım 2026 — Katalog yaşam döngüsü: görünürlük, hız, Steam yedeği, tüm mağazalar, TR, +18 (kod hazır, DEV'e uygulanmadı)
 
 - **Kapsam:** Steam durum kolonları (`games.free`, `coming_soon`, `adult`, `delisted_at`) V31'e, fiyat kaynağı kısıtı (ITAD+STEAM) V173'e taşındı (kullanıcı onaylı tek seferlik migration kuralı istisnası; yeni migration yok; checksum değişti); `SteamReleaseStatusService` (erken erişim, ücretsiz,

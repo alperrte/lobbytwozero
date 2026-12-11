@@ -37,14 +37,18 @@ public record GameIdentityCoordinationProperties(
         @DefaultValue("10") int batchSize,
         @DefaultValue("true") boolean worker) {
 
+    /** Açık koordinasyonda listede bulunması zorunlu katılımcılar; ek katılımcılar eklenebilir, bunlar çıkarılamaz. */
+    static final List<String> REQUIRED_PARTICIPANTS = List.of("library-service", "review-service", "community-service", "content-service");
+
     public GameIdentityCoordinationProperties {
         participants = List.copyOf(participants);
         urls = Map.copyOf(urls);
         if (batchSize < 1 || batchSize > 100) {
             throw new IllegalArgumentException("ltz.game.identity.coordination.batch-size 1–100 olmalıdır.");
         }
-        if (enabled && participants.isEmpty()) {
-            throw new IllegalArgumentException("Koordinasyon açıkken en az bir katılımcı tanımlanmalıdır.");
+        if (enabled && !participants.containsAll(REQUIRED_PARTICIPANTS)) {
+            // Eksik katılımcı "sıfır referans" anlamına gelmez; listeden çıkarmak güvenliği sessizce düşürürdü.
+            throw new IllegalArgumentException("Koordinasyon açıkken Library, Review, Community ve Content katılımcıları zorunludur.");
         }
         for (String participant : participants) {
             if (!participant.matches("[a-z][a-z0-9-]{0,63}")) {
