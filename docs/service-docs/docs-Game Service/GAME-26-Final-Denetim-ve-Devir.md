@@ -1,98 +1,120 @@
-# GAME-26 — Final denetim, sertleştirme ve devir notu (11 Aralık 2026)
+# GAME-26 — Tam entegrasyon, final kabul ve devir notu (11 Aralık 2026)
 
-Sahip: Hamza. Kapsam: Game (koordinatör), Library, Review (yetkili); Community, Content (yalnız GAME-26 incelemesi; Nisa'nın bağımsız mantığına dokunulmadı); Auth (salt okunur). Performance bilinçli olarak kapsam dışıdır. Ön yüz kodu hiçbir serviste değiştirilmedi.
+Sahip: Hamza. Bu tur, kullanıcının açık yetkisiyle GAME-26 kapsamındaki kalan tüm teknik işleri tamamlar: Event ve LFP katılımcı oldu, Auth 12 yönlü iletişime göre düzeltildi, Game koordinatörü altı zorunlu katılımcıya genişletildi, Community/Content yeniden incelendi, sekiz servislik gerçek ve tekrarlanabilir bir kabul koşucusu eklendi. Performance bilinçli olarak kapsam dışıdır (iptal). Hiçbir servisin ön yüz koduna dokunulmadı.
 
-Taban: HEAD `e4e96615`. Bu belgedeki değişiklikler henüz commit edilmemiştir.
+Taban: HEAD `8d790b3f`. Bu belgedeki değişiklikler commit edilmemiştir. **Bayrak `ltz.game.identity.coordination.enabled` varsayılan `false` kalır.**
 
-## 1. Bu turda bulunan ve düzeltilen sorunlar (Game)
+## 1. Nihai mimari
 
-| # | Önem | Bulgu | Kök neden | Düzeltme | Regresyon testi |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Orta | COMMITTED sonrası eski türetilmiş veri kalıyordu: `game_rating_projection` (puan başka oyunun kimliğine ait kalır) ve DLC üst bağlantıları (`parent_game_id`, `DLC_PARENT` kaynak kaydı; `DlcParentService` yalnız üst bağı boş DLC'leri yeniden bağladığı için bayat bağ sonsuza kadar kalırdı) | `invalidateDerivedCaches` yalnız fiyat/yerelleştirme önbelleklerini siliyordu | İki oyun ve DLC çocukları için puan izdüşümü, `DLC_PARENT` kaydı ve `parent_game_id` sıfırlanır (sürüm artırılır) | `commitDiscardsDerivedRatingProjectionAndRebuildsDlcParentLinksOfBothGames`, `abortedOperationLeavesDerivedDataUntouched` |
-| 2 | Orta | Başlangıç transaction'ı DB hatası/kilit zaman aşımında ham 500 verebiliyordu; sürücüde beklenmeyen çalışma zamanı hatası operasyonu `stale-after` süresi boyunca PREPARING bırakıyor, katılımcı engelleri o süre açık kalıyordu | Hata eşleme ve sürücü koruması yoktu | `startOperation` geçici DB hatalarını 503 `GAME_IDENTITY_COORDINATION_UNAVAILABLE` yapar (kayıt oluşmaz); `drive` beklenmeyen hatada `COORDINATOR_ERROR` ile iptal dener (commit yapılmışsa karar değişmez); teslim hatası kurtarma işçisine bırakılır | `unexpectedFailureWhilePreparingAbortsInsteadOfLeavingTheBlockUntilTheStaleTimeout` |
-| 3 | Orta | Bayrak açıkken katılımcı listesi eksikse (ör. yalnız Library) koordinasyon sessizce kısmi çalışıyordu | Yalnız "boş olmayan liste" doğrulanıyordu | Dört zorunlu katılımcı (`library`, `review`, `community`, `content`) yoksa açılış reddedilir | `GameIdentityCoordinationPropertiesTest` |
-| 4 | Orta | Katılımcı adresleri yalnız `http://<ad>:8080` varsayımına bağlıydı | `urls.*` özellikleri ENV'e bağlı değildi | `urls.<ad>` mevcut `*_SERVICE_URL` değişkenlerinden okunur (boşsa eski varsayılan); yeni ENV yok | `GameIdentityCoordinationPropertiesTest`, gerçek çok servisli koşu |
-| 5 | Orta (flaky test + gerçek tutarsızlık) | Yeniden teslim zamanlaması JVM saati ile DB saatini karıştırıyordu (`next_attempt_at` JVM `Instant`, karşılaştırma DB `now()`); saat sapmasında `redeliver()`/`abortStale()` 0 dönebiliyordu | İki saat kaynağı | Tüm zamanlama DB saatine (`clock_timestamp()`) taşındı: `markDeliveryFailed(Duration)`, `staleOpen(Duration)`, satır başına `due` | `lostAcknowledgementKeepsTheCommitAndIsRetriedOnlyForThePendingParticipant` (3 art arda koşu temiz) |
-| 6 | Düşük | Tekrarlanan teslim başarısızlığı için gözlemlenebilirlik yoktu | — | 5. denemeden itibaren WARN log | — |
-| 7 | Düşük | Bayrak kapatıldığında işçi/durum/karar uçlarının sürdüğü test edilmemişti | — | `GameIdentityCoordinationDisabledTest` | aynı |
-
-Ek: yeni özellik değil, PMD `PreserveStackTrace` ve sınıf karmaşıklığı kapısı için `GameIdentityOutcomes` (replay/hata eşleme/parmak izi) ayrıldı; `GameIdentityCoordinationException` nedenli yapıcı aldı.
-
-## 2. Katılımcı ve referans kapsama (Faz 3-4)
-
-Yazma koruması (aynı transaction'da, `GameIdentityGuard.requireWritable`): Library `LibraryEntryWriter.write`; Review `RatingWriter`, `RecommendationWriter`, `ReviewWriter.create`; Community `GameLinkedWriter.savePost/saveForum` (forum `game_id` güncellenemez); Content `ContentMetadataService.linkGame`. Düzenleme/silme/bağ kaldırma yeni oyun referansı eklemediğinden engellenmez. Game yerel: `game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`.
-
-| Servis | Referans | Sınıf |
+| Rol | Servisler | Migration |
 | --- | --- | --- |
-| library, review, community, content | koordinasyon katılımcısı | COORDINATION REQUIRED — UYGULANDI |
-| event (`events.game_id`) | kullanıcı verisi | COORDINATION REQUIRED — **KATILIMCI DEĞİL** (Nisa) |
-| lfp (`lfp_listings.game_id`, `game_title_snapshot`) | kullanıcı verisi | COORDINATION REQUIRED — **KATILIMCI DEĞİL** (Umut) |
-| recommendation (öneri geçmişi `game_id`) | yeniden üretilebilir geçmiş | SAFE WITHOUT COORDINATION (kimlikler çözülebilir kalır) |
-| performance | oturum/rapor/deneyim | INTENTIONALLY OUT OF SCOPE (kullanıcı kararı; taşınan oyunun performans kayıtları eski kimlikte kalır, bu bilinen bir bütünlük riskidir) |
-| user, social, messaging, notification, admin, hardware, gateway, mail, auth | oyun kimliği yok (Auth yalnız kapsam adları) | SAFE |
+| Koordinatör | Game | V177 (+ önceki) |
+| Katılımcı (altı, zorunlu) | Library (V44), Review (V197), Community (V183), Content (V198), **Event (V118)**, **LFP (V142)** | |
+| Kimlik | Auth (12 yönlü servis token iletişimi) | |
+| Kapsam dışı | Performance (iptal, bilinçli); Recommendation (yalnız türetilmiş veri, güvenli) | |
 
-## 3. Çok servisli gerçek kabul (Faz 8-9)
+Protokol: iki aşamalı prepare/finalize; karar Game'de değişmezdir. Katılımcı kümesi **operasyon başına dondurulur** (`game_identity_operation_participants`): eski dört katılımcılı operasyonlar kendi kümeleriyle kurtarılır/yeniden teslim edilir (geriye uyumlu). Kayıt tablosu (varchar(64) serbest) olduğundan yeni migration gerekmedi. Gerçek taşıma/ayırma yalnız kaynak ve hedef oyunda **her serviste sıfır referans** varsa yapılır.
 
-Ortam: tek etiketli geçici `postgres:17-alpine`, altı veritabanı; Auth, Game, Library, Review, Community, Content jar'ları gerçek HTTP ile çalıştırıldı. Servis token'ları gerçek Auth'tan alındı. **Kullanıcı/admin token'ları fixture anahtarıyla imzalıdır; gerçek login değildir.** Betik repoda değildir (geçici çalışma alanı). Bayrak yalnız bu yığında açık; kısa süreler (stale 15 sn, çözücü grace 5 sn) kullanıldı.
+Servis kapsamları: Game→katılımcı `game-identity:prepare|finalize|read` (`aud`=katılımcı); katılımcı→Game `game-identity:decision:read` (`aud=game-service`; çağıran o operasyonun kayıtlı katılımcısı olmalı). Event ve LFP servis JWT doğrulayıcıları çok-`aud`'lu token'ı reddeder (tek `aud` kuralı).
 
-Sonuç: **63/63 kontrol PASS.**
+## 2. Önceki engellerin durumu
 
-| Grup | Kapsam | Sonuç |
+| Engel (önceki rapor) | Durum |
+| --- | --- |
+| Event katılımcı değil | ÇÖZÜLDÜ (V118, uçlar, koruma, 19 + 2 test) |
+| LFP katılımcı değil | ÇÖZÜLDÜ (V142, uçlar, koruma, 160 test toplam) |
+| `docker-compose.yml` Content secret boşluğu | ÇÖZÜLDÜ (auth/content/event ortamına satırlar; yeni değer yok, yalnız boş şablon) |
+| `performance-service` Auth çiftleri | KALDIRILDI (game→performance artık 403, testli) |
+| Gerçek kullanıcı girişi / Gateway kabulü | KOŞULDU (gerçek kayıt + SMTP OTP + Gateway çerez/CSRF) |
+| Community/Content gerçek referansla çok servisli koşu | KOŞULDU (D grubu, altı katılımcı) |
+| Süreç çökmesi senaryoları | KOŞULDU (F grubu, süreç öldürme) |
+| Yükseltme (eski şemadan) | KOŞULDU (J grubu, Flyway `target` + örnek veri) |
+| Community/Content/Event/LFP/Auth insan incelemesi | **BEKLİYOR** (aşağıda bildirimler) |
+| DEV dağıtımı ve bayrak açma | **BEKLİYOR** (ayrı kullanıcı onayı) |
+
+## 3. Çok servisli gerçek kabul
+
+Çalıştırma: `node ops/game26-integration.mjs` (`--only=<grup,...>`, `--list`). Betik repoda (`ops/game26-integration.mjs`), kendi içinde yeterlidir. Tek etiketli geçici `postgres:17-alpine` ve Mailpit başlatır; `auth, game, library, review, community, content, event, lfp` için ayrı `*_it` veritabanları; sekiz servis jar'ı + `api-gateway`. Game→katılımcı trafiği, yalnız bu koşuya ait taşıma vekillerinden geçer (kesinti, kayıp ACK, 503, tutma enjekte etmek için). Sır değerleri her koşuda rastgele üretilir ve çıktıdan temizlenir. DEV kaynaklarına dokunmaz; yalnız kendi başlattığı süreç ve konteynerleri kapatır. Bayrak yalnız bu yalıtılmış yığında açıktır.
+
+Sonuç sınıfları ayrı raporlanır: `gerçek-login` (gerçek kayıt/OTP/login, Gateway), `servis-token` (gerçek Auth'tan alınan servis token'ları), `fixture-token` (yalnız olumsuz testler), `altyapı` (yükseltme/DB).
+
+| Koşu | Kapsam | Sonuç |
 | --- | --- | --- |
-| A. Başarı | 4 katılımcılı reassign COMMITTED, eşleme taşındı, dört katılımcıda yerel COMMITTED, 4/4 ACKED, replay aynı operasyon, farklı gövde 409, commit sonrası yazım engelsiz, eski kaynak 409/404 | PASS |
-| B. Referans | Library ve Review referansı varken 409 `GAME_REFERENCES_EXIST`, eşleme değişmez, ABORTED, sonrası yazım engelsiz | PASS |
-| C. Kesinti | Community kapalıyken 503 + ABORTED; Community dönünce ABORTED teslimi tamamlanır; yeni anahtarla başarı | PASS |
-| D. Split | Sıfır referansla yeni oyun | PASS |
-| E. Bayrak kapalı | Gerçek reassign 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`; durum ve karar uçları çalışır | PASS |
-| F. Yetki | Token yok 401, PLAYER 403, `Idempotency-Key` yok 400; karar ucu yalnız kayıtlı katılımcı servis kimliği; kullanıcı ve ADMIN token'ı reddi; yanlış `aud` ve yanlış kapsam reddi; Auth kapsam eşlemeleri (8 çift) | PASS |
-| G. Kurtarma | Game kararı PENDING iken katılımcı engeli kaldırmaz (fail-closed); ABORTED kararı doğrulanınca dört katılımcının çözücüsü engeli kendisi kaldırır (Content dahil; secret kurulumu doğruysa) | PASS |
+| **Son tam koşu #5 (tüm gruplar A–J, tek koşu)** | A–J | **406/406 PASS** (gerçek-login 271, servis-token 72, fixture-token 7, altyapı 56; FAIL 0; temizlik hatası 0) |
+| Tam koşu #3 (tüm gruplar, 361 kontrol) | A–J | 358/361: üç hata betik sorunuydu (E7 önbellek/JWKS sırası ×2, J kütüphane örnek SQL kolon adı); ürün hatası yok |
+| Hedefli koşu #4 (`--only=failures,upgrade`) | E, J (düzeltilmiş betikle) | **106/106 PASS** |
+| Önceki hatalar (ilk tam koşular) | Content D0 yinelenen gövde, F1 sıra, G2 denetim SQL'i | betikte düzeltildi (#3'te PASS) |
 
-Koşulmayanlar (dürüst durum): Community ve Content tarafında gerçek referansla 409 (yalnız modül testlerinde: Community 541, Content 443 test); Game sürecinin prepare ile karar arasında çökmesi (modül testlerinde `SimulatedCrash` ile kapsanır, süreç düzeyinde öldürme koşulmadı); COMMITTED kararının çözücüyle kurtarılması (yalnız ABORTED yolu çok servisli koşuldu); gerçek kullanıcı girişi; Gateway üzerinden istek; yük/eşzamanlılık.
+Gruplar: **A** gerçek login/yetki/Gateway sınırı; **B** 12 yönlü Auth servis kimlikleri ve olumsuz eşleşmeler; **C** başarılı 6/6 koordinasyon, replay, split, Gateway durum sorgusu; **D** altı katılımcının her birinde gerçek referans → 409 (eşleme değişmez, kullanıcı verisi korunur) ve çok katılımcılı eşzamanlı referans; **E** her katılımcı kapalı/zaman aşımı/kayıp ACK/finalize 503/Auth kesintisi (E7: Game soğuk token önbelleğiyle, Auth kapalıyken → 503, Auth dönünce yeni anahtarla başarı); **F** Game prepare sırasında, COMMITTED sonrası (Game işçisi kapalı, katılımcı çözücüleri kurtarır), ABORTED sonrası ve katılımcı PREPARED iken süreç öldürme; **G** deterministik eşzamanlılık (aynı kaynağa iki farklı anahtar: tam biri başarılı; ikinci Game örneği); **H** bayrak (kapalı → 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`, eksik katılımcıyla açılış reddi); **I** PostgreSQL bütünlük sorguları; **J** yükseltme.
 
-## 4. Test ve kalite (Faz 10-11)
+Not (E7): Game servis token'ı önbelleğe alır; önbellek sıcakken kısa Auth kesintisi fark edilmez. Bu beklenen ve istenen davranıştır; kesinti etkisi yalnız önbellek soğukken/süresi dolunca görülür.
+
+Bilinen sınırlamalar: Süreç düzeyinde dosya-sistemi hataları (disk dolu vb.) ve yüksek yük koşulmadı.
+
+## 4. Test ve kalite
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Game `-Pci verify` (değişiklik sonrası) | 854 test PASS, Checkstyle 0, PMD 0, merkezi coverage kapısı PASS |
-| Library/Review/Community/Content | Bu turda kodları değişmedi; HEAD'deki son doğrulamaları: Library 169, Review 258, Community 541, Content 443 PASS |
-| Temiz şema (Flyway, `ddl-auto=validate`) | Altı servis temiz DB'de açıldı (çok servisli koşu) PASS |
-| Yükseltme (eski şemadan) | NOT RUN — bu turda yeni migration yok; V177/V44/V197/V183/V198 HEAD'de ve ilk kez uygulanacak |
-| `git diff --check` | temiz |
-| Sonar | NOT RUN (tarama DEV DB ve `.env.dev` kullanır; onay gerekir) |
-| `lint-ratchet check` | NOT RUN — tüm modüllerin raporlarını ister; modül başına Checkstyle/PMD kapıları geçti |
-| pre-push | NOT RUN — DEV ayarlarını kullanır |
+| Game `-Pci verify` | 856 test PASS, Checkstyle 0, PMD 0, coverage kapısı PASS |
+| Event `-Pci verify` | 286 test PASS |
+| LFP `-Pci verify` | 160 test PASS |
+| Auth `-Pci verify` | 698 test PASS |
+| Library / Review / Community / Content `-Pci verify` | bkz. §4.1 |
+| `lint-ratchet check` (8 modül, `--base main`) | yeni ihlal 0 (Community taban 6) |
+| `node --test ops/dev.test.mjs` | 100/100 PASS |
+| Sonar, `pre-push`, tam `node pre-push/ci/backend.mjs` | **NOT RUN** — DEV DB ve `.env.dev` kullanırlar; kullanıcı onayı gerekir |
+| Gateway | değişmedi (dahili yollar yönlendirilmez); gerçek koşuda sınır doğrulandı |
 
-## 5. İşletme ve müdahale (runbook)
+### 4.1 Library / Review / Community / Content
 
-- **Takılı PREPARING:** `stale-after` (varsayılan 2 dk) sonunda işçi `COORDINATOR_TIMEOUT` ile iptal eder. Yönetici durumu `GET /api/v1/game/admin/identity/operations/{id}` ile görür.
-- **Katılımcıda PREPARED engel kalıyor:** önce Game'de kararı doğrula (`GET .../decision` veya yukarıdaki durum). Karar COMMITTED/ABORTED ise katılımcı çözücüsü (varsayılan 30 sn'de bir, 60 sn grace) engeli kendisi kaldırır. Game 404/PENDING dönmeye devam ediyorsa engel bilerek kalkmaz; operasyonu Game'de sonlandırmadan katılımcı kaydını elle değiştirme. Elle müdahale yalnız Game'in kararı doğrulandıktan sonra, katılımcı sahibiyle yapılır.
-- **Teslim tekrar başarısız:** Game logunda `GAME-26 karar teslimi tekrar tekrar başarısız` WARN satırı; katılımcıyı ve Auth kapsamını kontrol et.
-- **Bayrağı kapatmak:** yeni operasyonlar 409 olur; işçi, durum ve karar uçları bayraktan bağımsız çalışır, uçuştaki operasyonlar tamamlanır.
-- **Temizlik:** idempotency ve tombstone kayıtları otomatik silinmez (bilerek). Boyut ölçümü ve temizlik politikası ekip kararıdır.
-- **ABORTED replay:** aynı anahtarla yeniden gönderim aynı hatayı verir; yeniden denemek için yeni anahtar gerekir.
+Tek Maven çalıştırması, `-Pci`, yalnız bu tur için açılmış geçici PostgreSQL (ayrı veritabanları sıfırdan): Library 169, Review 258, Community 541, Content 443 test, 0 hata, 0 atlanan; Checkstyle/PMD ve merkezi coverage kapısı dahil `BUILD SUCCESS`. Bu servislerin kaynak kodu bu turda değişmedi (Community/Content yeniden incelendi, değişiklik gerekmedi).
 
-## 6. Devirler
+`git diff --check` temiz; yeni dosyalar LF.
 
-**Nisa (Community, Content, Event):**
-- GAME-26 kapsamında kullanıcının açık talimatıyla Community (V183) ve Content (V198) servislerinde katılımcı kodu, migration ve testler eklendi; mevcut bazı testler de düzenlendi. İnceleme bekleniyor. Bu turda iki servise dokunulmadı.
-- Event `events.game_id` kullanıcı verisidir ve bayrak açıkken denetlenmez. Gerekli iş: katılımcı sözleşmesi (`docs/service-docs/docs-Game Service/GAME-26-Servis-Sahipleri-Entegrasyon-Sozlesmesi.md`), `prepare/finalize/read` uçları, `game_identity_operations` tablosu ve yazma koruması. Etkinleştirme önünde ENGEL (BLOCKED) olarak kalır.
+## 5. Etkinleştirme hazırlık kontrol listesi (Faz 12)
 
-**Kerem (Auth, salt okunur):**
-- Servis kimlikleri ve kapsamlar doğru çalışıyor (8 çift gerçek Auth'ta doğrulandı).
-- Bilgi: `performance-service` ↔ `game-service` çiftleri Auth yapılandırmasında artık fazlalıktır (Performance iptal); işlevsel etkisi yok, temizlik önerisi.
-- `docker-compose.yml` boşluğu için aşağıya bak (Auth ve Content ortamına `AUTH_CONTENT_SERVICE_CLIENT_SECRET`).
+| Madde | Durum |
+| --- | --- |
+| Altı katılımcı kodu, migration, testler | TAMAM |
+| Auth 12 yön, performance çiftleri kaldırıldı | TAMAM |
+| Compose/ENV şablonları (boş şablon, değer yok) | TAMAM; **DEV `.env.dev` değerleri kullanıcı tarafından üretilmeli** (`AUTH_EVENT_SERVICE_CLIENT_SECRET` yeni; `AUTH_CONTENT_SERVICE_CLIENT_SECRET` ve diğer katılımcı sırları dolu olmalı) |
+| Çok servisli gerçek kabul ve yükseltme | TAMAM (yalıtılmış ortam) |
+| Sahip incelemeleri: Nisa (Community V183, Content V198, Event V118), Umut (LFP V142), Kerem (Auth) | **BEKLİYOR** |
+| DEV'e dağıtım (yedek + rollback etiketi, `game-dev-deploy-procedure`) | **BEKLİYOR** (kullanıcı onayı) |
+| DEV'de katılımcı migration'larının uygulanması | **BEKLİYOR** |
+| Bayrağın DEV'de açılması | **BEKLİYOR** (ayrı onay; varsayılan `false`) |
+| Sonar/pre-push | NOT RUN (DEV kaynakları) |
 
-**Umut (LFP):** `lfp_listings.game_id` + `game_title_snapshot` kullanıcı verisidir; katılımcı olması gerekir. Sözleşme yukarıdaki belgede. Etkinleştirme önünde BLOCKED.
+### Etkinleştirme sırası (öneri)
+1. Altı katılımcıyı ve Game'i bayrak KAPALI iken dağıt; migration'lar uygulansın (Library V44, Review V197, Community V183, Content V198, Event V118, LFP V142, Game V177).
+2. Altı servisin de Auth istemci sırlarının dolu olduğunu doğrula (kimlik sırları kayıt dışı yönetilir; çıktıya yazma).
+3. Her katılımcının sağlık ucu ve `GET /internal/.../game-identity` uçlarının (servis token'ı ile) erişilebilir olduğunu doğrula.
+4. Bayrağı DEV'de aç (`LTZ_GAME_IDENTITY_COORDINATION_ENABLED=true` benzeri ENV; yeni ENV oluşturma kararı kullanıcıya aittir) ve önce **sıfır referanslı** bir test oyunuyla reassign dene.
+5. İzleme: Game logunda `GAME-26 karar teslimi tekrar tekrar başarısız` WARN, katılımcılarda PREPARED engel sayısı.
 
-**Alper (Recommendation):** Yalnız bilgi: öneri geçmişi `game_id` tutar; bir oyun taşınınca eski kimlik çözülebilir kalır. Aksiyon gerekmez. Performance için yeni görev yoktur.
+### Geri alma (rollback)
+- Bayrağı kapat: yeni operasyonlar 409 olur; işçi/durum/karar uçları çalışır, uçuştaki operasyonlar tamamlanır.
+- Takılı PREPARING: `stale-after` sonunda Game `COORDINATOR_TIMEOUT` ile iptal eder; katılımcı çözücüleri ABORTED kararını alıp engeli kaldırır.
+- Katılımcı kodu geri alınacaksa önce Game bayrağı kapatılır ve hiç PREPARED engel kalmadığı doğrulanır (`game_identity_operations`); migration'lar geri alınmaz (yalnız ek tablolar).
+- Game ve imaj geri dönüşü: `game-dev-deploy-procedure` yedek/rollback etiketi.
 
-**Paylaşılan altyapı (kullanıcı onayı bekliyor; UYGULANMADI):** `docker-compose.yml` içinde `AUTH_CONTENT_SERVICE_CLIENT_SECRET` hem `auth-service` hem `content-service` ortam bölümünde eksik (`.env.example` ve `ops/dev.mjs` zaten tanımlar). Etkisi: Auth content istemcisini kapatır; Content çözücüsü kendi kendine kurtaramaz (güvenli tarafta kalır; Content'in gelen prepare/finalize çağrıları çalışır). Önerilen fark: her iki bölüme `AUTH_CONTENT_SERVICE_CLIENT_SECRET: ${AUTH_CONTENT_SERVICE_CLIENT_SECRET:-}` satırı eklenmesi (diğer `AUTH_*_SERVICE_CLIENT_SECRET` satırlarıyla aynı biçim).
+## 6. İşletme ve müdahale (runbook)
 
-## 7. Bayrak etkinleştirme hazırlığı (Faz 13)
+- **Takılı PREPARING:** `stale-after` (varsayılan 2 dk) sonunda işçi iptal eder. Durum: `GET /api/v1/game/admin/identity/operations/{id}`.
+- **Katılımcıda PREPARED engel kalıyor:** önce Game'de kararı doğrula. COMMITTED/ABORTED ise katılımcı çözücüsü (30 sn, 60 sn grace) engeli kendisi kaldırır. Game 404/PENDING dönüyorsa engel bilerek kalkmaz; elle müdahale yalnız kararı doğruladıktan sonra, katılımcı sahibiyle.
+- **Teslim tekrar başarısız:** WARN satırı; katılımcıyı ve Auth kapsamını kontrol et.
+- **Bayrağı kapatmak:** bkz. geri alma.
+- **Temizlik:** idempotency ve tombstone kayıtları otomatik silinmez (bilerek); boyut/temizlik politikası ekip kararı.
+- **ABORTED replay:** aynı anahtar aynı hatayı verir; yeniden deneme için yeni anahtar.
 
-Durum: **BLOCKED.** Engeller:
-1. Event ve LFP katılımcı değil; bayrak açılınca bu servislerdeki oyun referansları denetlenmez (veri bütünlüğü riski).
-2. Community/Content kodu Nisa incelemesi bekliyor.
-3. `docker-compose.yml` Content secret boşluğu (onay gerekir).
-4. Gerçek kullanıcı girişi ve Gateway üzerinden kabul, Community/Content gerçek referansla çok servisli koşu, süreç çökmesi senaryosu koşulmadı.
-5. DEV'e dağıtım ve bayrak açma kullanıcının ayrı onayını ister; bayrak varsayılan `false` kalır.
+## 7. Devirler ve bildirimler
+
+**Nisa (Community, Content, Event):** kullanıcının açık talimatıyla Community V183, Content V198 ve **Event V118** (katılımcı uçları, `EventWriter` yazma koruması, `EventService` yapıcı imzası değişti, `JwtConfig` tek-`aud` kuralı, `SecurityConfig`, testler) kod/migration/test olarak değiştirildi. Gözden geçirme bekleniyor; özellikle `EventService` yapıcı değişikliği ve `JwtConfig` kuralı.
+
+**Umut (LFP):** **LFP V142** (katılımcı uçları, `ListingService.create` yazma koruması, `ix_lfp_listings_game`, `JwtConfig` tek-`aud` kuralı, testler) eklendi. Gözden geçirme bekleniyor.
+
+**Kerem (Auth):** `performance-service` çiftleri kaldırıldı; `event-service` istemcisi ve 12 yönlü hedefler eklendi; testler güncellendi. `AUTH_EVENT_SERVICE_CLIENT_SECRET` yeni **boş** ENV şablonu (`.env.example`, compose, `ops/dev.mjs` üretici). Gözden geçirme bekleniyor.
+
+**Alper (Recommendation):** yalnız bilgi; aksiyon yok. **Performance:** dokunulmadı; taşınan oyunun performans kayıtları eski kimlikte kalır (bilinen, bilinçli risk).
+
+**Paylaşılan altyapı:** `docker-compose.yml`, `.env.example`, `ops/dev.mjs`, `ops/game26-integration.mjs`, `docs/*` güncellendi. `.env`/`.env.dev` okunmadı.

@@ -73,6 +73,8 @@ public abstract class IntegrationTestSupport {
     protected static final String GAME_CLIENT_SECRET = "test-game-client-secret-0123456789-abcdefgh";
     protected static final String MAIL_CLIENT_SECRET = "test-mail-client-secret-0123456789-abcdefgh";
     protected static final String RECOMMENDATION_CLIENT_SECRET = "test-recommendation-client-secret-012345678";
+    protected static final String EVENT_CLIENT_SECRET = "test-event-client-secret-0123456789-abcdefgh";
+    protected static final String CONTENT_CLIENT_SECRET = "test-content-client-secret-0123456789-abcdef";
     private static final int TEST_RSA_BITS = 3072;
     /** Her test çalıştırmasında üretilen imza anahtarı; repoda veya çıktıda gerçek anahtar yoktur. */
     protected static final KeyPair TEST_JWT_KEYS = rsaKeyPair();
@@ -142,6 +144,8 @@ public abstract class IntegrationTestSupport {
         registry.add("ltz.auth.service-clients.clients.review-service.secret", () -> REVIEW_CLIENT_SECRET);
         registry.add("ltz.auth.service-clients.clients.game-service.secret", () -> GAME_CLIENT_SECRET);
         registry.add("ltz.auth.service-clients.clients.recommendation-service.secret", () -> RECOMMENDATION_CLIENT_SECRET);
+        registry.add("ltz.auth.service-clients.clients.event-service.secret", () -> EVENT_CLIENT_SECRET);
+        registry.add("ltz.auth.service-clients.clients.content-service.secret", () -> CONTENT_CLIENT_SECRET);
         registry.add("AUTH_TOTP_ENCRYPTION_KEY", () -> TEST_TOTP_KEY);
         registry.add("AUTH_JWT_PRIVATE_KEY",
                 () -> Base64.getEncoder().encodeToString(TEST_JWT_KEYS.getPrivate().getEncoded()));

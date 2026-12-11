@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(properties = {"ltz.game.identity.coordination.worker=false", "ltz.game.identity.coordination.stale-after=PT0S",
     "ltz.game.identity.coordination.max-backoff=PT0S"})
 class GameIdentityCoordinationDisabledTest extends AuthenticatedApiTest {
-    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "library-service", "review-service");
+    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "event-service", "lfp-service", "library-service", "review-service");
 
     /** Her çağrıyı kaydeden ve onaylayan katılımcı sahtesi. */
     public static class RecordingParticipants implements GameIdentityParticipantPort {

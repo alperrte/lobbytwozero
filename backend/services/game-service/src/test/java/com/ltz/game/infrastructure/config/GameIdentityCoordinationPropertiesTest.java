@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 
 /** GAME-26 koordinasyon ayarları: güvenli varsayılanlar, zorunlu katılımcılar ve adres çözümü. */
 class GameIdentityCoordinationPropertiesTest {
-    private static final List<String> REQUIRED = List.of("library-service", "review-service", "community-service", "content-service");
+    private static final List<String> REQUIRED = List.of("library-service", "review-service", "community-service", "content-service", "event-service", "lfp-service");
 
     private static GameIdentityCoordinationProperties bind(Map<String, String> source) {
         return new Binder(new MapConfigurationPropertySource(source)).bindOrCreate("ltz.game.identity.coordination",
@@ -44,7 +44,7 @@ class GameIdentityCoordinationPropertiesTest {
         GameIdentityCoordinationProperties properties = bind(Map.of("ltz.game.identity.coordination.enabled", "true",
                 "ltz.game.identity.coordination.participants", String.join(",", REQUIRED) + ",event-service"));
         assertTrue(properties.enabled());
-        assertEquals(5, properties.participants().size());
+        assertEquals(7, properties.participants().size());
     }
 
     @Test void invalidParticipantNamesAndBatchSizesAreRejected() {

@@ -7,11 +7,18 @@
 
 - Windows'ta `core.autocrlf=true` ise SQL migration dosyaları CRLF kalır ve 8 migration testi kırmızı çıkar (kod hatası değil, Linux CI'da yok). `.gitattributes` (`*.sql text eol=lf`) bunu çözer; eski checkout'ta migration klasörünü silip `git checkout -- <klasör>` ile LF'e çevir.
 
+## 11 Aralık 2026 — GAME-26 tam entegrasyon turu (altı katılımcı, kod hazır, bayrak KAPALI)
+
+- Koordinatör altı zorunlu katılımcıya genişledi: Library, Review, Community, Content, **Event, LFP**. `GameIdentityCoordinationProperties.REQUIRED_PARTICIPANTS` ve `application.properties` (`urls.event-service`, `urls.lfp-service` = mevcut `EVENT_SERVICE_URL`, `LFP_SERVICE_URL`) güncellendi; yeni ENV yok.
+- Katılımcı kümesi operasyon başına dondurulur; eski dört katılımcılı operasyonlar kendi kümeleriyle kurtarılır (testli: `operationStartedWithTheLegacyFourParticipantSetIsRecoveredWithItsOwnPersistedSet`). Yeni migration gerekmedi.
+- Doğrulama: Game `-Pci verify` 856 test PASS. Sekiz servisli yalıtılmış gerçek koşu (`node ops/game26-integration.mjs`): gerçek kayıt/OTP/login + Gateway; son tam koşu (A–J, tek koşu) 406/406 PASS; yükseltme (J) dahil.
+- Bayrak varsayılan false kalır. Etkinleştirme: sahip incelemeleri ve DEV onayı bekliyor. Ayrıntı, runbook ve geri alma: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
+
 ## 11 Aralık 2026 — GAME-26 final denetimi ve sertleştirme
 
 - Koordinatör bağımsız incelendi; düzeltmeler: COMMITTED sonrası `game_rating_projection` ve DLC üst bağlantılarının sıfırlanması, başlangıçta geçici DB hatasının 503'e çevrilmesi, sürücüde beklenmeyen hatada `COORDINATOR_ERROR` ile iptal, bayrak açıkken dört zorunlu katılımcının doğrulanması, katılımcı adreslerinin `*_SERVICE_URL`'den okunması, teslim/kurtarma zamanlamasının DB saatine taşınması (JVM/DB saat karışımından doğan flaky test), tekrarlayan teslim hatası için WARN.
 - Doğrulama: Game `-Pci verify` 854 test, Checkstyle 0, PMD 0, coverage kapısı PASS. Gerçek Auth + Game + Library + Review + Community + Content (izole PostgreSQL) çok servisli koşu 63/63 PASS; kullanıcı/admin token'ları fixture imzalıdır (gerçek login değil). Sonar, pre-push, lint-ratchet ve eski şemadan yükseltme NOT RUN.
-- Bayrak (`ltz.game.identity.coordination.enabled`) varsayılan false kalır; Event ve LFP katılımcı olmadığı için etkinleştirme BLOCKED. Ayrıntı, runbook ve devirler: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
+- Bayrak (`ltz.game.identity.coordination.enabled`) varsayılan false kalır; (Bu madde tam entegrasyon turuyla aşıldı: Event ve LFP artık katılımcı; yukarıdaki bölüme bak.) Ayrıntı, runbook ve devirler: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
 
 ## 10 Kasım 2026 — Katalog yaşam döngüsü: görünürlük, hız, Steam yedeği, tüm mağazalar, TR, +18 (kod hazır, DEV'e uygulanmadı)
 

@@ -56,7 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
 class GameIdentityCoordinationTest extends AuthenticatedApiTest {
     private static final String ROOT = "/api/v1/game/admin/identity/";
     private static final String EVIDENCE = "Doğrulanmış mağaza kimliği kanıtı";
-    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "library-service", "review-service");
+    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "event-service", "lfp-service", "library-service", "review-service");
 
     /** Katılımcı çağrılarının betiklenebilir sahtesi; çağrı sırası {@link #calls} içinde tutulur. */
     public static class FakeParticipants implements GameIdentityParticipantPort {
@@ -200,6 +200,47 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         assertEquals(PARTICIPANTS.size(), fake.count("prepare:"));
         // Operasyon sonrası kalıcı engel kalmaz.
         assertFalse(operations.isBlocked(source) || operations.isBlocked(target));
+    }
+
+    @Test void eachOfTheSixParticipantsCanRejectAndTheOperationAbortsWithoutMutation() throws Exception {
+        int index = 0;
+        for (String rejecting : PARTICIPANTS) {
+            String appId = "9" + index++ + "0001";
+            UUID source = sourceGame(appId);
+            UUID target = targetGame();
+            fake.reset();
+            fake.prepareResults.put(rejecting, GameIdentityParticipantPort.PrepareOutcome.rejected("GAME_REFERENCES_EXIST"));
+            reassign(key(), appId, source, target).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("GAME_REFERENCES_EXIST"));
+            assertEquals(source, mappedGame(appId), rejecting);
+            assertEquals(PARTICIPANTS, finalizeCalls("ABORTED"), rejecting);
+            assertFalse(operations.isBlocked(source) || operations.isBlocked(target), rejecting);
+        }
+        assertEquals(PARTICIPANTS.size(), jdbc.queryForObject("select count(*) from game_identity_operations where state='ABORTED'", Integer.class));
+        assertEquals(0, count("game_identity_audits"));
+    }
+
+    /** Altı katılımcıya geçişten önce başlamış 4 katılımcılı operasyon, kendi dondurulmuş kümesiyle kurtarılır; Event/LFP'ye çağrı gitmez. */
+    @Test void operationStartedWithTheLegacyFourParticipantSetIsRecoveredWithItsOwnPersistedSet() throws Exception {
+        UUID source = sourceGame("97001");
+        UUID target = targetGame();
+        fake.beforePrepare = name -> {
+            if ("content-service".equals(name)) {
+                throw new SimulatedCrash();
+            }
+        };
+        crash(() -> reassign(key(), "97001", source, target));
+        UUID operation = onlyOperation();
+        assertEquals("PREPARING", state(operation));
+        jdbc.update("delete from game_identity_operation_participants where operation_id=? and participant in ('event-service','lfp-service')", operation);
+        assertEquals(4, jdbc.queryForObject("select count(*) from game_identity_operation_participants where operation_id=?", Integer.class, operation));
+        fake.reset();
+        assertEquals(1, coordinator.abortStale());
+        assertEquals("ABORTED", state(operation));
+        assertEquals(1, coordinator.redeliver());
+        assertEquals(List.of("community-service", "content-service", "library-service", "review-service"), finalizeCalls("ABORTED"));
+        assertFalse(operations.isBlocked(source) || operations.isBlocked(target));
+        assertEquals(source, mappedGame("97001"));
     }
 
     @Test void sameKeyAndBodyReplaysTheStoredResultWithoutNewCallsOrAudits() throws Exception {
@@ -498,7 +539,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
                 .andExpect(jsonPath("$.contractVersion").value(1)).andExpect(jsonPath("$.operationId").value(operation.toString()))
                 .andExpect(jsonPath("$.state").value("PENDING")).andExpect(jsonPath("$.kind").value("REASSIGN"))
                 .andExpect(jsonPath("$.sourceGameId").value(source.toString())).andExpect(jsonPath("$.targetGameId").value(target.toString()))
-                .andExpect(jsonPath("$.participants.length()").value(4)).andExpect(jsonPath("$.decisionVersion").doesNotExist());
+                .andExpect(jsonPath("$.participants.length()").value(6)).andExpect(jsonPath("$.decisionVersion").doesNotExist());
         coordinator.abortStale();
         send(get(path), serviceToken("svc:content-service", "game-identity:decision:read"), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("ABORTED")).andExpect(jsonPath("$.decisionVersion").value(1));
@@ -529,7 +570,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         reassign(key(), "93345", source, targetGame()).andExpect(status().isOk());
         UUID operation = onlyOperation();
         send(get(ROOT + "operations/" + operation), admin(), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("COMMITTED")).andExpect(jsonPath("$.participants.length()").value(4))
+                .andExpect(jsonPath("$.state").value("COMMITTED")).andExpect(jsonPath("$.participants.length()").value(6))
                 .andExpect(jsonPath("$.participants[?(@.participant=='library-service')].finalizeState").value("PENDING"))
                 .andExpect(jsonPath("$.evidence").doesNotExist());
         send(get(ROOT + "operations/" + operation), developer(), null).andExpect(status().isForbidden());

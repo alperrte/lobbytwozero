@@ -1,6 +1,6 @@
 # 0002 — Harici oyun kimliği düzeltme protokolü
 
-Durum: UYGULANDI (kod, 11 Aralık 2026; Game bayrağı varsayılan KAPALI, ortak kabul NOT VERIFIED) — gerçek kimlik taşıma/ayırma ek kapsamının teknik sözleşmesi; asıl GAME-26 kabul kapanışı geçerlidir.
+Durum: UYGULANDI (kod, 11 Aralık 2026; altı katılımcı; Game bayrağı varsayılan KAPALI; paylaşılan DEV etkinleştirmesi ve insan incelemeleri BEKLİYOR) — gerçek kimlik taşıma/ayırma ek kapsamının teknik sözleşmesi; asıl GAME-26 kabul kapanışı geçerlidir.
 
 Tarih: 5 Kasım 2026  
 Hazırlayan alan: Hamza / Game, Library, Review.
@@ -82,3 +82,25 @@ GAME-26'nın 5 Kasım kabul kapanışı bu taslak nedeniyle yeniden açılmaz.
 
 İlgili kaynaklar: `docs/api.md` → GAME / Yönetici: dış kimliği yeniden eşleme ve
 ayırma; `docs-Game Service/Game-Service-Bekleyen-Tasklar.md`; AGENTS.md §1/§8.
+
+## 11 Aralık 2026 — Nihai mimari (tam entegrasyon turu)
+
+Kullanıcı, kalan tüm GAME-26 teknik işlerinin (Event, LFP, Auth, Community, Content ve gerekli paylaşılan altyapı) başka geliştiricileri beklemeden
+yapılmasını açıkça yetkilendirdi; yetki yalnız GAME-26 kapsamıyla sınırlıdır.
+
+| Rol | Servisler |
+| --- | --- |
+| Koordinatör | game-service (kalıcı karar, idempotency, kiralama/çit, teslim kuyruğu, yerel referanslar) |
+| Katılımcı (6) | library-service, review-service, community-service, content-service, event-service, lfp-service |
+| Kimlik | auth-service (`game-identity:prepare|finalize|read` Game → katılımcı; `game-identity:decision:read` katılımcı → Game; 12 yönlü iletişim) |
+| Kapsam dışı (bilinçli) | performance-service (iptal; `game-service ↔ performance-service` Auth çiftleri kaldırıldı), recommendation-service (yalnız türetilmiş veri) |
+
+Kararlar:
+1. **Katılımcı kümesi operasyon başına dondurulur.** Operasyon başlarken `ltz.game.identity.coordination.participants` listesi `game_identity_operation_participants` satırlarına yazılır; kurtarma, teslim ve karar sorgusu yalnız bu satırları kullanır. Altı katılımcıya geçişten önce dört katılımcıyla başlamış operasyonlar silinmez ve yeniden yazılmaz; kendi kümeleriyle tamamlanır. Karar ucunun çağıran denetimi de operasyonun kendi katılımcılarına göre yapılır. Migration gerekmedi.
+2. **Açılış doğrulaması:** bayrak açıkken altı katılımcının hepsi listede olmak zorundadır; eksik liste uygulamanın başlamasını engeller (kısmi koordinasyon yok).
+3. **Servis token'ı sıkılığı:** katılımcı iç uçları tek alıcılı (`aud` yalnız kendi servisi) servis token'ı ister; Event ve LFP'de çoklu alıcılı token artık reddedilir.
+4. **Event/LFP referans anlamı:** `events.game_id` (tüm durumlar) ve `lfp_listings.game_id` (OPEN/CLOSED/EXPIRED) kullanıcı verisidir; sayılır, hiçbir zaman taşınmaz. `lfp_listings.game_title_snapshot` değiştirilmez.
+5. **Kurtarma bağımsızlığı:** her katılımcı kendi çözücüsüyle Game'in kalıcı kararını sorar; PENDING, 404, Game/Auth erişilemez ya da gövde/katılımcı uyuşmazlığında engel KALKMAZ. Game'in teslim işçisi kapalı olsa da katılımcılar COMMITTED/ABORTED kararını kendileri uygular (gerçek süreç çökmesi senaryolarıyla doğrulandı: `ops/game26-integration.mjs`).
+6. **Özellik bayrağı:** varsayılan `false`; kapalıyken gerçek reassign/split 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`, durum/karar uçları ve kurtarma/teslim işçileri çalışır. Paylaşılan DEV etkinleştirmesi ayrı onay ister (aşağıdaki prosedür `GAME-26-Final-Denetim-ve-Devir.md` içindedir).
+
+Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (kullanıcı kararı, garanti dışı).

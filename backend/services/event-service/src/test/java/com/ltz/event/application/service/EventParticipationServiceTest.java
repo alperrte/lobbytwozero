@@ -68,8 +68,8 @@ class EventParticipationServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		eventService = new EventService(eventRepository, participationRepository, new EventMapper(), currentUser,
-				gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
+		eventService = new EventService(eventRepository, new EventWriter(eventRepository, org.mockito.Mockito.mock(GameIdentityGuard.class)),
+				participationRepository, new EventMapper(), currentUser, gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
 	private static Event openEvent(Integer capacity) {
@@ -141,8 +141,8 @@ class EventParticipationServiceTest {
 		viewerIs(VIEWER_ID);
 		when(eventRepository.findById(idOf(event))).thenReturn(Optional.of(event));
 		Clock later = Clock.fixed(NOW.plusSeconds(600), ZoneOffset.UTC);
-		EventService lateService = new EventService(eventRepository, participationRepository, new EventMapper(),
-				currentUser, gameCatalog, later);
+		EventService lateService = new EventService(eventRepository, new EventWriter(eventRepository, org.mockito.Mockito.mock(GameIdentityGuard.class)),
+				participationRepository, new EventMapper(), currentUser, gameCatalog, later);
 
 		assertThatThrownBy(() -> lateService.joinEvent(idOf(event)))
 				.isInstanceOfSatisfying(ParticipationConflictException.class,

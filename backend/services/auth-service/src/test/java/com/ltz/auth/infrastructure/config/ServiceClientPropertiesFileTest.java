@@ -23,7 +23,7 @@ class ServiceClientPropertiesFileTest {
     private static final String STRONG = "t".repeat(ServiceClientConfig.MIN_SECRET_LENGTH);
     private static final String[] CLIENTS = {
         "ADMIN", "SOCIAL", "COMMUNITY", "MESSAGING", "LFP", "LIBRARY", "HARDWARE", "GAME", "REVIEW",
-        "RECOMMENDATION", "CONTENT", "PERFORMANCE"
+        "RECOMMENDATION", "CONTENT", "EVENT"
     };
 
     @Test
@@ -38,11 +38,17 @@ class ServiceClientPropertiesFileTest {
         ServiceClientProperties.Client game = properties.clients().get("game-service");
         assertThat(game.enabled()).isTrue();
         assertThat(game.targets()).containsKeys("review-service", "library-service", "community-service",
-                "content-service", "performance-service");
+                "content-service", "event-service", "lfp-service");
+        assertThat(game.targets()).doesNotContainKey("performance-service");
+        assertThat(properties.clients()).doesNotContainKey("performance-service");
         assertThat(properties.clients().get("content-service").targets())
                 .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));
-        assertThat(properties.clients().get("performance-service").targets())
-                .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));
+        for (String participant : java.util.List.of("event-service", "lfp-service")) {
+            assertThat(properties.clients().get(participant).targets())
+                    .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));
+            assertThat(game.targets()).containsEntry(participant,
+                    java.util.Set.of("game-identity:prepare", "game-identity:finalize", "game-identity:read"));
+        }
     }
 
     @Test
@@ -51,7 +57,7 @@ class ServiceClientPropertiesFileTest {
 
         assertThatCode(() -> new ServiceClientConfig(properties)).doesNotThrowAnyException();
         assertThat(properties.clients().get("content-service").enabled()).isFalse();
-        assertThat(properties.clients().get("performance-service").enabled()).isFalse();
+        assertThat(properties.clients().get("event-service").enabled()).isFalse();
     }
 
     private static ServiceClientProperties bind(Map<String, Object> secrets) throws IOException {

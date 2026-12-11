@@ -962,7 +962,7 @@ Bu uçlar **Gateway'e açılmaz** (Gateway yalnız `/api/v1/<servis>/**` yönlen
 #### Yetkilendirme
 - `service-tokens`: Public (cookie okunmaz, CSRF gerekmez); kimlik gövdedeki `clientId` + `clientSecret`.
 - Diğer uçlar: `Authorization: Bearer <svc+jwt>`.
-- **GAME-26 kimlik düzeltme kapsamları (planlı sözleşme, Game ↔ katılımcılar):** `game-identity:prepare`, `game-identity:finalize`, `game-identity:read` (Game → beş katılımcı, her token yalnız çağrılan servisin `aud` değeriyle); `game-identity:decision:read` (katılımcı → `game-service`, yalnız kurtarma sorgusu). Hesaba bağlı değildir; kullanıcı token'ı ve `ADMIN` rolü bu uçlara yetki vermez. İstemciler: `game-service` (hedef), `content-service` ve `performance-service` (yeni kayıt, gizli anahtar `AUTH_*_SERVICE_CLIENT_SECRET` boşsa devre dışı). Kullanıcı token'ı (`at+jwt`), cookie ve Auth'un başka servislere yolladığı token'lar kabul edilmez.
+- **GAME-26 kimlik düzeltme kapsamları (Game ↔ altı katılımcı; uygulandı):** `game-identity:prepare`, `game-identity:finalize`, `game-identity:read` (Game → altı katılımcı: library, review, community, content, event, lfp; her token yalnız çağrılan servisin `aud` değeriyle); `game-identity:decision:read` (katılımcı → `game-service`, yalnız kurtarma sorgusu). Hesaba bağlı değildir; kullanıcı token'ı ve `ADMIN` rolü bu uçlara yetki vermez. İstemciler: `game-service` (hedefler: altı katılımcı), `library/review/community/content/event/lfp-service` (hedef `game-service`, yalnız `decision:read`); `content-service` ve `event-service` yeni kayıtlardır (gizli anahtar `AUTH_*_SERVICE_CLIENT_SECRET` boşsa devre dışı). **Performance iptal edildi:** `performance-service` istemcisi ve `game-service → performance-service` hedefi kaldırıldı; `performance-service` GAME-26 katılımcısı değildir. Kullanıcı token'ı (`at+jwt`), cookie ve Auth'un başka servislere yolladığı token'lar kabul edilmez.
 
 #### Request Body (`service-tokens`)
 ```json
@@ -2994,7 +2994,7 @@ INTEGRATION — gizlenme, veri korunması, idempotency, geri alma, MERGED reddi,
 
 ### GAME — Yönetici: dış kimliği yeniden eşleme ve ayırma (GAME-26)
 
-Durum: IMPLEMENTED — iki modlu. **Varsayılan (`ltz.game.identity.coordination.enabled=false`)**: mevcut korumalı davranış değişmez; no-op reassign 200, gerçek reassign ve tüm split istekleri 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`. **Bayrak açıkken**: iki aşamalı prepare/finalize koordinasyonu çalışır; Game koordinatördür ve yalnız **hiç referansı olmayan** oyunlarda gerçek taşıma/ayırma yapar (iş kuralı 7 Kasım 2026'da onaylandı). Katılımcılar: Library, Review, Community, Content; Game'in kendi tabloları yerel olarak sayılır. Performance katılımcısı iptal edildi. Event (`events.game_id`), LFP (`lfp_listings.game_id`) ve Recommendation katılımcı **değildir**: bayrağın açılması bu tüketicilerin referanslarını denetlemez; gerçek mutasyonu açmak ekip kararıdır. Gerçek Auth + Game + katılımcılar ortak kabulü ve DEV dağıtımı **NOT VERIFIED**.
+Durum: IMPLEMENTED — iki modlu. **Varsayılan (`ltz.game.identity.coordination.enabled=false`)**: mevcut korumalı davranış değişmez; no-op reassign 200, gerçek reassign ve tüm split istekleri 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`. **Bayrak açıkken**: iki aşamalı prepare/finalize koordinasyonu çalışır; Game koordinatördür ve yalnız **hiç referansı olmayan** oyunlarda gerçek taşıma/ayırma yapar (iş kuralı 7 Kasım 2026'da onaylandı). Katılımcılar: Library, Review, Community, Content, Event (`events.game_id`), LFP (`lfp_listings.game_id`); Game'in kendi tabloları yerel olarak sayılır. Performance katılımcısı iptal edildi. Recommendation yalnız türetilmiş veri tuttuğundan katılımcı **değildir**. Gerçek Auth + Game + katılımcılar ortak kabulü ve DEV dağıtımı **NOT VERIFIED**.
 
 Auth'ta `game-identity:prepare|finalize|read|decision:read` kapsamları ve hedef çiftleri tanımlı ve uygulanmıştır; bu yalnız servis token izinleridir.
 
@@ -3044,10 +3044,10 @@ Yanıtlar ProblemDetail biçimindedir (`code`, uygunsa `operationId`).
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path.
-Diğer mikroservisler: game-service → library, review, community, content (`/internal/v1/game-identity/operations/{id}/prepare|finalize`). Game'in yerel referansları (`game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`) aynı sayıma dahildir; bu yazıcılar (`DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService`) hazırlık sırasında 409 verir.
+Diğer mikroservisler: game-service → library, review, community, content, event, lfp (`/internal/v1/game-identity/operations/{id}/prepare|finalize`). Game'in yerel referansları (`game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`) aynı sayıma dahildir; bu yazıcılar (`DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService`) hazırlık sırasında 409 verir.
 Kalıcı tablolar: `game_identity_operations`, `game_identity_operation_participants` (migration V177).
 Zamanlanmış işçi (`ltz.game.identity.coordination.worker`, varsayılan açık): takılı PREPARING operasyonları COORDINATOR_TIMEOUT ile ABORTED yapar ve bekleyen finalize çağrılarını yeniden dener; bayraktan bağımsız çalışır.
-ENV önerisi (onay bekliyor): `ltz.game.identity.coordination.enabled` (varsayılan false) ve isteğe bağlı `...urls.<katılımcı>`; yeni gizli değer yoktur. Katılımcı adresleri mevcut `LIBRARY_SERVICE_URL`, `REVIEW_SERVICE_URL`, `COMMUNITY_SERVICE_URL`, `CONTENT_SERVICE_URL` değişkenlerinden okunur (boşsa `http://<ad>:8080`); bayrak açıkken katılımcı listesi dört servisi de içermiyorsa uygulama açılışı reddeder (kısmi katılımcıyla koordinasyon çalışmaz). Karar teslimi tekrar tekrar başarısız olursa (5. denemeden itibaren) WARN log yazılır; bu operasyonlar için tek gözlemlenebilirlik sinyalidir.
+ENV önerisi (onay bekliyor): `ltz.game.identity.coordination.enabled` (varsayılan false) ve isteğe bağlı `...urls.<katılımcı>`; yeni gizli değer yoktur. Katılımcı adresleri mevcut `LIBRARY_SERVICE_URL`, `REVIEW_SERVICE_URL`, `COMMUNITY_SERVICE_URL`, `CONTENT_SERVICE_URL`, `EVENT_SERVICE_URL`, `LFP_SERVICE_URL` değişkenlerinden okunur (boşsa `http://<ad>:8080`); bayrak açıkken katılımcı listesi altı servisin hepsini içermiyorsa uygulama açılışı reddeder. Katılımcı kümesi **operasyon başlarken dondurulur** (`game_identity_operation_participants`); altı katılımcıya geçişten önce dört katılımcıyla başlamış bir operasyon, kendi dondurulmuş kümesiyle kurtarılır/teslim edilir (silinmez, yeniden yazılmaz) (kısmi katılımcıyla koordinasyon çalışmaz). Karar teslimi tekrar tekrar başarısız olursa (5. denemeden itibaren) WARN log yazılır; bu operasyonlar için tek gözlemlenebilirlik sinyalidir.
 
 #### Test Durumu
 INTEGRATION — gerçek PostgreSQL üzerinde `GameIdentityCoordinationTest` (24: committed reassign/split, replay, abort yolları, mapping değişimi, çakışma, kayıp ACK ve yeniden iletim, kilit/fence, yarış, yerel yazıcı korumaları), `GameIdentityParticipantClientTest` (7), `GameIdentityCoordinationMigrationTest`, `GameIdentityCoordinationDisabledTest` (bayrak kapalıyken işçi/durum/karar uçları), `GameIdentityCoordinationPropertiesTest`; mevcut korumalı yol testleri (`GameIdentitySafetyTest`, `AdminGameIdentityControllerTest`) korunur. **Gerçek çok servisli kabul (11 Aralık 2026, izole PostgreSQL + Auth, Game, Library, Review, Community, Content jar'ları, gerçek Auth servis token'ları; kullanıcı/admin token'ları fixture anahtarıyla imzalıdır, gerçek login DEĞİLDİR):** 63/63 kontrol PASS (başarı, replay, çakışma, referans reddi, katılımcı kesintisi + yeniden iletim, split, çözücüyle kendi kendine kurtarma, yetkilendirme, bayrak kapalı). Event/LFP katılımcı olmadığından bayrak etkinleştirmesi BLOCKED; DEV dağıtımı ve Sonar NOT VERIFIED.
@@ -7469,6 +7469,53 @@ Auth, silme onaylandığında `${LFP_SERVICE_URL}/internal/v1/accounts/{accountI
 #### Test Durumu
 INTEGRATION — `AccountErasureTest` (16 test: rehberin senaryoları ve veri senaryoları). Gerçek Auth servis token'ıyla uçtan uca: **PASS** (2026-11-17, DEV): test hesabı Gateway'den silme isteyip e-posta token'ıyla onayladı → Auth'taki `lfp` görevi `CONFIRMED`; `lfp_db`'de hesabın ilanları 0 (`docs-lfp/TASK-04.md`). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
 
+### LFP — Internal: oyun kimliği operasyonu hazırlama / bitirme / durum (GAME-26)
+
+Durum: IMPLEMENTED — kod ve izole PostgreSQL testleri hazır; gerçek çok servisli koşu `ops/game26-integration.mjs` ile yapılır. Game koordinatörü varsayılan **KAPALI** olduğundan (`ltz.game.identity.coordination.enabled=false`) bu uçlar canlı akışta çağrılmaz; paylaşılan DEV etkinleştirmesi ayrı onaya bağlıdır ve **NOT VERIFIED**. lfp-service sahibinin (insan) incelemesi BEKLİYOR; bu kayıt Hamza tarafından, kullanıcının açık yetkisiyle yazıldı.
+Sorumlu: Umut (servis sahibi); GAME-26 katılımcı kodu Hamza tarafından yazıldı
+Tüketici servisler: game-service (koordinatör)
+
+#### Endpoint
+POST /internal/v1/game-identity/operations/{operationId}/prepare
+POST /internal/v1/game-identity/operations/{operationId}/finalize
+GET /internal/v1/game-identity/operations/{operationId}
+
+#### Yetkilendirme
+Internal; Gateway'de route edilmez. Yalnız Game'in servis token'ı: RS256/JWKS, `typ=svc+jwt`, `iss=ltz-auth`, `aud=lfp-service` (tek hedef; çoklu alıcılı token reddedilir), `jti`, `iat`, ömür ≤ 60 sn, `sub=svc:game-service` (tam eşleşme). Kapsam uç başınadır: `game-identity:prepare`, `game-identity:finalize`, `game-identity:read`; bir uç başka ucun kapsamını kabul etmez. Kullanıcı JWT'si, `ADMIN` rolü, başka servis token'ı ve `scp` yedeği erişim vermez.
+
+#### Path Parameters
+- operationId: UUID, zorunlu (Game üretir; tüm denemelerde aynıdır).
+
+#### Request Body
+prepare: `{ "contractVersion": 1, "kind": "REASSIGN | SPLIT", "sourceGameId": "uuid", "targetGameId": "uuid" }` (kaynak ≠ hedef; bilinmeyen alan reddedilir).
+finalize: aynı gövde + `"decision": "COMMITTED | ABORTED"`, `"decisionVersion": ≥ 1`.
+status: gövde yok.
+
+#### Response — 200
+prepare: `{ "contractVersion": 1, "operationId": "uuid", "participant": "lfp-service", "state": "PREPARED", "references": [ { "gameId": "uuid", "count": 0 }, { "gameId": "uuid", "count": 0 } ] }`. Aynı operationId + aynı gövde aynı sonucu verir.
+finalize: `{ ..., "state": "COMMITTED | ABORTED" }`; aynı karar tekrarında 200 (idempotent). ABORTED, prepare hiç gelmemiş olsa da kabul edilir ve terminal kayıt (tombstone) yazar; gecikmiş prepare sonradan engel koyamaz.
+status: operasyon durumu, karar sürümü ve kaydedilmiş referans sayıları.
+
+#### Hata Durumları
+- 400: `INVALID_GAME_IDENTITY_OPERATION` (UUID/gövde/contractVersion/kind geçersiz)
+- 401: eksik, geçersiz ya da süresi geçmiş token
+- 403: yanlış subject/kapsam
+- 404: `GAME_IDENTITY_OPERATION_NOT_FOUND` (yalnız status)
+- 409: `GAME_REFERENCES_EXIST` (REJECTED kaydı saklanır, engel bırakılmaz), `GAME_IDENTITY_OPERATION_IN_PROGRESS` (başka açık operasyon aynı oyunlara dokunuyor; kullanıcı uçlarında da bu kodla döner), `GAME_IDENTITY_OPERATION_CONFLICT` (aynı operationId, farklı gövde), `GAME_IDENTITY_DECISION_CONFLICT` (karşıt/uygunsuz karar; COMMITTED yalnız PREPARED katılımcıda)
+- 503: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (DB/kilit zaman aşımı)
+Yanıtlar ProblemDetail biçimindedir.
+
+#### Bağlantı
+Frontend: Yok.
+Diğer mikroservisler: game-service → lfp-service (doğrudan RestClient). Karar kaybolursa lfp zamanlanmış çözücüyle Game'in `GET /internal/v1/game-identity/operations/{id}/decision` ucunu sorgular (`game-identity:decision:read`, `aud=game-service`). PENDING, 404, erişilemeyen Game/Auth ya da uyuşmayan gövde/katılımcı listesi engeli KALDIRMAZ.
+Sayılan ilişkiler: `lfp_listings` (tüm durumlar: OPEN, CLOSED, EXPIRED); `game_title_snapshot` oyun adı kopyasıdır ve bu görevde değiştirilmez.
+Yazma engeli: `ListingService.create` ilan yazımı aynı transaction içinde, oyun başına PostgreSQL advisory kilidiyle (prepare özel, yazma paylaşımlı) denetlenir; engelli oyunda 409 `GAME_IDENTITY_OPERATION_IN_PROGRESS`. Güncelleme ve kapatma `game_id` değiştirmediğinden engellenmez.
+Kalıcı tablo: `game_identity_operations` (migration V142; ek `ix_lfp_listings_game (game_id)` — mevcut indeks yalnız OPEN ilanlar içindir).
+ENV: mevcut `AUTH_LFP_SERVICE_CLIENT_SECRET` (social engel sorgusuyla aynı istemci; Auth artık `game-service` için `game-identity:decision:read` da verir) ve `GAME_SERVICE_URL`; yeni değişken yok. Çözücü işçi: `ltz.lfp.game-identity.resolver.*`.
+
+#### Test Durumu
+UNIT + INTEGRATION — `GameIdentityParticipantTest` (gerçek PostgreSQL/Flyway ve güvenlik zinciri; yazma-hazırlık yarışı ×25, eşzamanlı prepare ×15), `GameIdentityDecisionClientTest`. Gerçek Auth + Game + diğer katılımcılarla ortak koşu `node ops/game26-integration.mjs`. Sonar ve DEV dağıtımı NOT VERIFIED.
+
 ## COMMUNITY
 
 Sorumlu: Nisa · Gateway: `/api/v1/community/**` · Görevler: COM-
@@ -10571,6 +10618,53 @@ Auth Service (çağıran). Token'lar Auth JWKS ile doğrulanır.
 
 #### Test Durumu
 UNIT + SLICE: `EventEndpointSecurityTest` (204, 401, 403 varyantları) geçti (2026-11-18). **NOT VERIFIED:** gerçek DB'de silme sırası, gerçek Auth servis token'ıyla uçtan uca (Auth tarafı bekliyor).
+
+### EVENT — Internal: oyun kimliği operasyonu hazırlama / bitirme / durum (GAME-26)
+
+Durum: IMPLEMENTED — kod ve izole PostgreSQL testleri hazır; gerçek çok servisli koşu `ops/game26-integration.mjs` ile yapılır. Game koordinatörü varsayılan **KAPALI** olduğundan (`ltz.game.identity.coordination.enabled=false`) bu uçlar canlı akışta çağrılmaz; paylaşılan DEV etkinleştirmesi ayrı onaya bağlıdır ve **NOT VERIFIED**. event-service sahibinin (insan) incelemesi BEKLİYOR; bu kayıt Hamza tarafından, kullanıcının açık yetkisiyle yazıldı.
+Sorumlu: Nisa (servis sahibi); GAME-26 katılımcı kodu Hamza tarafından yazıldı
+Tüketici servisler: game-service (koordinatör)
+
+#### Endpoint
+POST /internal/v1/game-identity/operations/{operationId}/prepare
+POST /internal/v1/game-identity/operations/{operationId}/finalize
+GET /internal/v1/game-identity/operations/{operationId}
+
+#### Yetkilendirme
+Internal; Gateway'de route edilmez. Yalnız Game'in servis token'ı: RS256/JWKS, `typ=svc+jwt`, `iss=ltz-auth`, `aud=event-service` (tek hedef; çoklu alıcılı token reddedilir), `jti`, `iat`, ömür ≤ 60 sn, `sub=svc:game-service` (tam eşleşme). Kapsam uç başınadır: `game-identity:prepare`, `game-identity:finalize`, `game-identity:read`; bir uç başka ucun kapsamını kabul etmez. Kullanıcı JWT'si, `ADMIN` rolü, başka servis token'ı ve `scp` yedeği erişim vermez.
+
+#### Path Parameters
+- operationId: UUID, zorunlu (Game üretir; tüm denemelerde aynıdır).
+
+#### Request Body
+prepare: `{ "contractVersion": 1, "kind": "REASSIGN | SPLIT", "sourceGameId": "uuid", "targetGameId": "uuid" }` (kaynak ≠ hedef; bilinmeyen alan reddedilir).
+finalize: aynı gövde + `"decision": "COMMITTED | ABORTED"`, `"decisionVersion": ≥ 1`.
+status: gövde yok.
+
+#### Response — 200
+prepare: `{ "contractVersion": 1, "operationId": "uuid", "participant": "event-service", "state": "PREPARED", "references": [ { "gameId": "uuid", "count": 0 }, { "gameId": "uuid", "count": 0 } ] }`. Aynı operationId + aynı gövde aynı sonucu verir.
+finalize: `{ ..., "state": "COMMITTED | ABORTED" }`; aynı karar tekrarında 200 (idempotent). ABORTED, prepare hiç gelmemiş olsa da kabul edilir ve terminal kayıt (tombstone) yazar; gecikmiş prepare sonradan engel koyamaz.
+status: operasyon durumu, karar sürümü ve kaydedilmiş referans sayıları.
+
+#### Hata Durumları
+- 400: `INVALID_GAME_IDENTITY_OPERATION` (UUID/gövde/contractVersion/kind geçersiz)
+- 401: eksik, geçersiz ya da süresi geçmiş token
+- 403: yanlış subject/kapsam
+- 404: `GAME_IDENTITY_OPERATION_NOT_FOUND` (yalnız status)
+- 409: `GAME_REFERENCES_EXIST` (REJECTED kaydı saklanır, engel bırakılmaz), `GAME_IDENTITY_OPERATION_IN_PROGRESS` (başka açık operasyon aynı oyunlara dokunuyor; kullanıcı uçlarında da bu kodla döner), `GAME_IDENTITY_OPERATION_CONFLICT` (aynı operationId, farklı gövde), `GAME_IDENTITY_DECISION_CONFLICT` (karşıt/uygunsuz karar; COMMITTED yalnız PREPARED katılımcıda)
+- 503: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (DB/kilit zaman aşımı)
+Yanıtlar ProblemDetail biçimindedir.
+
+#### Bağlantı
+Frontend: Yok.
+Diğer mikroservisler: game-service → event-service (doğrudan RestClient). Karar kaybolursa event zamanlanmış çözücüyle Game'in `GET /internal/v1/game-identity/operations/{id}/decision` ucunu sorgular (`game-identity:decision:read`, `aud=game-service`). PENDING, 404, erişilemeyen Game/Auth ya da uyuşmayan gövde/katılımcı listesi engeli KALDIRMAZ.
+Sayılan ilişkiler: `events` (tüm durumlar: PLANNED, ACTIVE, COMPLETED, CANCELLED; `game_id` boş olanlar sayılmaz). `event_participations` oyun taşımaz.
+Yazma engeli: `EventWriter.save` (etkinlik oluşturma) aynı transaction içinde, oyun başına PostgreSQL advisory kilidiyle (prepare özel, yazma paylaşımlı) denetler; engelli oyunda 409 `GAME_IDENTITY_OPERATION_IN_PROGRESS`. `game_id` boş etkinlik engellenmez.
+Kalıcı tablo: `game_identity_operations` (migration V118; mevcut `ix_events_game_id` yeniden kullanılır).
+ENV: yeni değişken `AUTH_EVENT_SERVICE_CLIENT_SECRET` (Event → Auth `game-service` token'ı; boşsa istemci kapalı, karar sorgusu yapılmaz ve engel kalkmaz). `.env.example`, `docker-compose.yml` (auth-service ve event-service) ve `ops/dev.mjs` anahtar üreticisi güncellendi; gerçek değer repoda yoktur. Çözücü işçi: `ltz.event.game-identity.resolver.*`.
+
+#### Test Durumu
+UNIT + INTEGRATION — `GameIdentityParticipantTest` (gerçek PostgreSQL/Flyway ve güvenlik zinciri; yazma-hazırlık yarışı ×25, eşzamanlı prepare ×15), `GameIdentityDecisionClientTest`, `AuthServiceTokenClientTest`. Gerçek Auth + Game + diğer katılımcılarla ortak koşu `node ops/game26-integration.mjs`. Sonar ve DEV dağıtımı NOT VERIFIED.
 
 ## HARDWARE
 

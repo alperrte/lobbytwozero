@@ -74,8 +74,8 @@ class EventServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		eventService = new EventService(eventRepository, participationRepository, new EventMapper(), currentUser,
-				gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
+		eventService = new EventService(eventRepository, new EventWriter(eventRepository, org.mockito.Mockito.mock(GameIdentityGuard.class)),
+				participationRepository, new EventMapper(), currentUser, gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
 	private static CreateEventRequest request(String title, String description, Instant startsAt, Instant endsAt) {
