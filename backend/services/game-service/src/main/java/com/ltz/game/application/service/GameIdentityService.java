@@ -9,11 +9,13 @@ import com.ltz.game.domain.exception.GameNotFoundException;
 import com.ltz.game.domain.exception.ReferenceMappingConflictException;
 import com.ltz.game.infrastructure.persistence.repository.GameExternalReferenceRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityAuditRepository;
+import com.ltz.game.infrastructure.persistence.repository.GameIdentityLocalReferenceRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameProviderSyncStateRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** HTTP'ye açık değildir. Doğrulayan operatör ve eşleme kanıtı zorunludur;
@@ -25,6 +27,7 @@ public class GameIdentityService {
     private final GameExternalReferenceRepository references;
     private final GameIdentityAuditRepository audits;
     private final GameProviderSyncStateRepository states;
+    private final GameIdentityLocalReferenceRepository localReferences;
 
     public record Verification(UUID actorId, String evidence) {
         public Verification {
@@ -34,8 +37,37 @@ public class GameIdentityService {
         }
     }
 
+    /**
+     * Koordinatörün kesin COMMITTED kararıyla aynı transaction'da çağırdığı tek mutasyon girişi (GAME-26). Katılımcı ACK'leri ve
+     * yerel referans sıfırlığı çağıran tarafından, operasyon satırı kilitliyken doğrulanmıştır. Çağıranın transaction'ı zorunludur.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    UUID applyCoordinated(String kind, String provider, String externalId, UUID sourceGameId, UUID targetGameId,
+            Verification verification) {
+        UUID result = "SPLIT".equals(kind) ? split(provider, externalId, sourceGameId, verification, targetGameId)
+                : reassign(provider, externalId, sourceGameId, targetGameId, verification);
+        localReferences.invalidateDerivedCaches(sourceGameId, targetGameId);
+        return result;
+    }
+
+    /**
+     * Operasyon başlamadan önce, eşlemeyi kilitleyerek doğrular: Steam referansı geçerli, beklenen oyun güncel eşleme ve
+     * (REASSIGN'da) hedef etkin oyun. Hiçbir şey değiştirmez.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void verifyForCoordination(String kind, String provider, String externalId, UUID expectedGameId, UUID targetGameId,
+            Verification verification) {
+        validateSafe(provider, externalId, expectedGameId, verification);
+        var ref = lockedReference(provider, externalId);
+        requireExpected(ref, expectedGameId);
+        if ("REASSIGN".equals(kind)) {
+            if (targetGameId == null) throw new IllegalArgumentException("Hedef oyun zorunlu.");
+            games.lockGame(targetGameId).filter(Game::isActive).orElseThrow(GameNotFoundException::new);
+        }
+    }
+
     @Transactional
-    public UUID reassign(String provider, String externalId, UUID expectedGameId, UUID targetGameId, Verification verification) {
+    UUID reassign(String provider, String externalId, UUID expectedGameId, UUID targetGameId, Verification verification) {
         validate(provider,externalId,expectedGameId,verification);
         if (targetGameId==null) throw new IllegalArgumentException("Hedef oyun zorunlu.");
         var ref=lockedReference(provider,externalId);
@@ -49,12 +81,19 @@ public class GameIdentityService {
     }
 
     @Transactional
-    public UUID split(String provider, String externalId, UUID expectedGameId, Verification verification) {
+    UUID split(String provider, String externalId, UUID expectedGameId, Verification verification) {
+        return split(provider,externalId,expectedGameId,verification,null);
+    }
+
+    /** {@code newGameId}: koordinatörün operasyon başında ayırdığı hedef UUID; null ise yeni UUID üretilir. */
+    @Transactional
+    UUID split(String provider, String externalId, UUID expectedGameId, Verification verification, UUID newGameId) {
         validate(provider,externalId,expectedGameId,verification);
         var ref=lockedReference(provider,externalId);
         var source=ref.getGame();
         if (!source.getId().equals(expectedGameId)) throw new ReferenceMappingConflictException();
         Game separated=new Game();
+        if (newGameId!=null) separated.setId(newGameId);
         separated.setTitle(source.getTitle());
         separated.setNormalizedTitle(source.getNormalizedTitle());
         separated.setOrigin(GameOrigin.EXTERNAL);

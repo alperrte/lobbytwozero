@@ -45,6 +45,7 @@ public class DeveloperContentService {
     private final GameUpdateNoteRepository notes;
     private final MediaUrlPolicy urls;
     private final Clock clock;
+    private final GameIdentityLocalGuard identityGuard;
 
     @Transactional(readOnly = true)
     public DeveloperContentResponse publicView(UUID gameId) {
@@ -73,6 +74,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.Description putDescription(Actor actor, UUID gameId, String text, Long version) {
+        identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String description = RequestRules.text(text, 8000, "INVALID_DESCRIPTION");
         var content = contents.findById(gameId).orElse(null);
@@ -95,6 +97,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.Media addMedia(Actor actor, UUID gameId, DeveloperMediaType type, String url, String altText) {
+        identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String validated = urls.validate(type, url);
         String alt = RequestRules.optionalText(altText, 200, "INVALID_ALT_TEXT");
@@ -126,6 +129,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.UpdateNote addNote(Actor actor, UUID gameId, String title, String body) {
+        identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String validTitle = RequestRules.text(title, 120, INVALID_NOTE);
         String validBody = RequestRules.text(body, 4000, INVALID_NOTE);

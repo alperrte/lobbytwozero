@@ -32,11 +32,13 @@ public class DeveloperGrantService {
     private final GameDeveloperGrantRepository grants;
     private final AdminAuditService audit;
     private final Clock clock;
+    private final GameIdentityLocalGuard identityGuard;
 
     @Transactional
     public DeveloperGrantResponse grant(Actor actor, UUID gameId, UUID developerUserId, String reason) {
         ActorRole role = actor.auditRole(ActorRole.ADMIN);
         String text = RequestRules.reason(reason);
+        identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
         Game game = games.lockGame(gameId).filter(found -> found.getStatus() != GameStatus.MERGED).orElseThrow(GameNotFoundException::new);
         var existing = grants.findByGameIdAndDeveloperUserIdAndRevokedAtIsNull(game.getId(), developerUserId);
         if (existing.isPresent()) return response(existing.get());

@@ -57,7 +57,7 @@ class SecurityBoundaryTest extends AuthenticatedApiTest {
                 }
             }
         }
-        org.junit.jupiter.api.Assertions.assertEquals(29, checked, "Yeni korumalı route eklenirse matris de gözden geçirilmeli");
+        org.junit.jupiter.api.Assertions.assertEquals(30, checked, "Yeni korumalı route eklenirse matris de gözden geçirilmeli");
     }
 
     @Test void anonymousRequestsToEveryProtectedRouteAreUnauthorizedWithProblemJson() throws Exception {

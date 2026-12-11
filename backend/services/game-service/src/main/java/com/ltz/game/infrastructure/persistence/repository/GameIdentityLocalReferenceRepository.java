@@ -1,0 +1,49 @@
+package com.ltz.game.infrastructure.persistence.repository;
+
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Game'in KENDİ kalıcı iş ilişkileri (GAME-26 yerel referans kontrolü). Durum/görünürlük filtresi yoktur: gizli, kaldırılmış ve
+ * iptal edilmiş kayıtlar da sayılır. Katalog metadata'sı (medya, terimler, alan kilitleri), kimlik eşlemesi, operasyon/audit
+ * kayıtları ve yeniden üretilebilir önbellekler kullanıcı iş ilişkisi değildir; sayılmaz.
+ */
+@Repository
+public class GameIdentityLocalReferenceRepository {
+    private static final String[] TABLES = {"game_developer_grants", "game_developer_contents", "game_developer_media",
+        "game_update_notes", "game_achievement_definitions", "game_developer_feedback"};
+    private static final String COUNT_SQL = countSql();
+
+    private final JdbcTemplate jdbc;
+
+    public GameIdentityLocalReferenceRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static String countSql() {
+        StringBuilder sql = new StringBuilder("SELECT ");
+        for (int i = 0; i < TABLES.length; i++) {
+            sql.append(i == 0 ? "" : " + ").append("(SELECT count(*) FROM ").append(TABLES[i]).append(" WHERE game_id = ?)");
+        }
+        return sql.toString();
+    }
+
+    /** Oyun başına toplam yerel ilişki sayısı. */
+    public long count(UUID gameId) {
+        Object[] arguments = new Object[TABLES.length];
+        java.util.Arrays.fill(arguments, gameId);
+        Long total = jdbc.queryForObject(COUNT_SQL, Long.class, arguments);
+        return total == null ? 0 : total;
+    }
+
+    /**
+     * Commit sonrası türetilmiş önbelleklerin atılması: fiyat teklifleri/yenileme durumu ve yerelleştirilmiş açıklamalar
+     * dış kimlikten üretilir; eşleme değiştiği için eski oyunda kalmaları yanlış anlam taşırdı. Sonraki yenileme turu yeniden üretir.
+     */
+    public void invalidateDerivedCaches(UUID sourceGameId, UUID targetGameId) {
+        for (String table : new String[] {"game_price_quotes", "game_price_refresh_state", "game_localized_descriptions"}) {
+            jdbc.update("DELETE FROM " + table + " WHERE game_id IN (?, ?)", sourceGameId, targetGameId);
+        }
+    }
+}

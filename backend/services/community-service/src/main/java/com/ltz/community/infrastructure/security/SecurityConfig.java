@@ -61,6 +61,12 @@ public class SecurityConfig {
 								.hasAuthority(SCOPE_PREFIX + TokenClaims.ACCOUNT_ERASE_SCOPE)
 						.requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.EVENTS))
 								.hasAuthority(SCOPE_PREFIX + TokenClaims.EVENT_INGEST_SCOPE)
+						.requestMatchers(PATHS.matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/prepare"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:prepare"))
+						.requestMatchers(PATHS.matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/finalize"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:finalize"))
+						.requestMatchers(PATHS.matcher(HttpMethod.GET, "/internal/v1/game-identity/operations/*"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:read"))
 						.requestMatchers(INTERNAL_ENDPOINTS).denyAll()
 						// Misafir okuması (kullanıcı kararı): akış, detay ve görsel içeriği; servis katmanı yalnız VISIBLE gönderiyi (veya
 						// sahibine kendi gizli gönderisini) verir. Yazma uçları kimlik ister.

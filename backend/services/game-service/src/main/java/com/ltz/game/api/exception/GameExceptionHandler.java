@@ -27,6 +27,13 @@ public class GameExceptionHandler extends org.springframework.web.servlet.mvc.me
         problem.setProperty("code","RATING_INTEGRATION_PENDING");
         return problem;
     }
+    @ExceptionHandler(com.ltz.game.domain.exception.GameIdentityCoordinationException.class)
+    public ProblemDetail identityCoordination(com.ltz.game.domain.exception.GameIdentityCoordinationException error) {
+        var problem = problem(HttpStatus.valueOf(error.status()), "Kimlik operasyonu tamamlanamadı.", error.code());
+        if (error.operationId() != null) problem.setProperty("operationId", error.operationId().toString());
+        return problem;
+    }
+
     @ExceptionHandler(GameNotFoundException.class)
     public ProblemDetail notFound() { return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Oyun bulunamadı."); }
 

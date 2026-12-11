@@ -109,3 +109,14 @@ Gateway katalog/durum okuması 200; fiyat okuması TR/TRY için UNAVAILABLE: mev
 Gerçek fiyat kabulü önceki geçici DB ITAD pilotunda PASS; tekrar edilmedi.
 Mevcut volume'lar korundu; kalıcı test kaydı veya manuel DB onarımı yapılmadı.
 Kanıt: `logs/ltz-game-dev-check.log`, `logs/ltz-dev-runtime-health.json`.
+
+## 11 Aralık 2026 — GAME-26 kimlik koordinasyonu (kod hazır, bayrak KAPALI)
+
+- **Sonar durumu:** 15 Kasım Sonar düzeltmelerinden sonra kullanıcı pre-push (`SAFE TO COMMIT`) ve Sonar'ı çalıştırdı; Game kendi servisi açısından temiz geçti. Bu kayıttan sonraki GAME-26 kodu için Sonar yeniden taraması YAPILMADI (NOT VERIFIED).
+- **Kapsam:** Game koordinatör olarak iki aşamalı prepare/finalize protokolünü uyguladı (`GameIdentityCoordinator`, `AdminGameIdentityService`, migration V177: `game_identity_operations`, `game_identity_operation_participants`). Katılımcılar Library, Review, Community, Content; Game'in kendi 6 referans tablosu yerel sayılır. Performance katılımcısı iptal edildi.
+- **Varsayılan KAPALI:** `ltz.game.identity.coordination.enabled=false`. Kapalıyken eski koruma aynen sürer (gerçek reassign/split → 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`). Açmak ekip kararıdır; açmadan önce Event (`events.game_id`), LFP (`lfp_listings.game_id`) ve Recommendation referansları katılımcı DEĞİL olduğundan bu boşluk kabul edilmeli ya da kapatılmalıdır.
+- **Zamanlanmış işçi bayraktan bağımsız çalışır** (`worker=true`): takılı PREPARING operasyonları ABORTED yapar, bekleyen finalize çağrılarını yeniden dener. Kapalıyken yapılacak iş yoktur.
+- **Yerel yazıcı korumaları:** `DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService` yazımdan önce `GameIdentityLocalGuard` ile aynı advisory kilidine bakar; hazırlık sürerken 409 verir.
+- **API:** `GameIdentityService.reassign/split` artık paket-içi (package-private); HTTP girişi yalnız `AdminGameIdentityService` üzerindendir.
+- **Doğrulama:** izole PostgreSQL üzerinde hedefli Game testleri (koordinasyon 21, katılımcı istemcisi 7, migration) geçti; tam `-Pci verify` sonucu için son rapor mesajına bakın. Gerçek Auth + Game + katılımcılar ortak kabulü ve DEV dağıtımı NOT VERIFIED.
+- **Dağıtım notu:** V177 yalnız yeni tablolar ekler; geri alma, Game imajını önceki etikete almak ve tabloları bırakmaktır (bayrak kapalıyken tablolar boştur).

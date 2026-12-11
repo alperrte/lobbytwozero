@@ -15,14 +15,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class LibraryEntryWriter {
     private final LibraryEntryRepository entries;
     private final LibrarySummaryOutboxRepository summaries;
+    private final GameIdentityGuard identityGuard;
 
-    public LibraryEntryWriter(LibraryEntryRepository entries, LibrarySummaryOutboxRepository summaries) {
+    public LibraryEntryWriter(LibraryEntryRepository entries, LibrarySummaryOutboxRepository summaries, GameIdentityGuard identityGuard) {
         this.entries = entries;
         this.summaries = summaries;
+        this.identityGuard = identityGuard;
     }
 
     @Transactional(timeout = 4)
     public LibraryEntryResponse write(UUID userId, UUID gameId, LibraryAction action) {
+        identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
         var entry = entries.write(userId, gameId, action);
         summaries.mark(userId);
         return LibraryEntryMapper.response(entry);

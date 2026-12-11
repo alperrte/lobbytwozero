@@ -43,11 +43,12 @@ public class PostService {
 	private final CurrentUserPort currentUser;
 	private final GameCatalogPort gameCatalog;
 	private final GameContentQuotaPort gameContentQuota;
+	private final GameLinkedWriter gameLinkedWriter;
 	private final Clock clock;
 
 	public PostService(PostRepository postRepository, PostImageRepository postImageRepository,
 			ForumRepository forumRepository, PostAccess postAccess, PostMapper postMapper, CurrentUserPort currentUser,
-			GameCatalogPort gameCatalog, GameContentQuotaPort gameContentQuota, Clock clock) {
+			GameCatalogPort gameCatalog, GameContentQuotaPort gameContentQuota, GameLinkedWriter gameLinkedWriter, Clock clock) {
 		this.postRepository = postRepository;
 		this.postImageRepository = postImageRepository;
 		this.forumRepository = forumRepository;
@@ -56,6 +57,7 @@ public class PostService {
 		this.currentUser = currentUser;
 		this.gameCatalog = gameCatalog;
 		this.gameContentQuota = gameContentQuota;
+		this.gameLinkedWriter = gameLinkedWriter;
 		this.clock = clock;
 	}
 
@@ -75,7 +77,7 @@ public class PostService {
 		UUID gameId = resolveGameId(forum, request.gameId());
 		Post post = Post.publishInForum(authorId, request.forumId(), request.body().strip(), gameId,
 				request.category(), Instant.now(clock));
-		return postMapper.toResponse(postRepository.save(post));
+		return postMapper.toResponse(gameLinkedWriter.savePost(post));
 	}
 
 	/**
@@ -141,7 +143,7 @@ public class PostService {
 		requireCompatibleWithForumGame(post, request.gameId());
 		requireAvailableGame(request.gameId());
 		post.linkGame(request.gameId(), Instant.now(clock));
-		return postMapper.toResponse(postRepository.save(post));
+		return postMapper.toResponse(gameLinkedWriter.savePost(post));
 	}
 
 	@Transactional

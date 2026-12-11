@@ -3,7 +3,7 @@
 Tarih: 7 Kasım 2026
 Koordinasyon: Hamza / Game Service
 İş kuralı: **Kullanıcı tarafından onaylandı — yalnız referanssız oyunlarda taşıma/ayırma.**
-Teknik durum: **ÖNERİ / PLANNED — servis sahiplerinin uygulaması ve ortak kabulü bekleniyor.**
+Teknik durum: **UYGULANDI (kod) — 11 Aralık 2026.** Game koordinatörü ve Library, Review, Community, Content katılımcıları kodlandı ve izole PostgreSQL testlerinden geçti (migration: Game V177, Library V44, Review V197, Community V183, Content V198). Game bayrağı `ltz.game.identity.coordination.enabled` varsayılan **KAPALI**; gerçek Auth + Game + katılımcılar ortak kabulü, DEV dağıtımı ve Sonar NOT VERIFIED. Performance katılımcısı iptal edildi; Event, LFP ve Recommendation katılımcı değildir (bayrak açılmadan önce ekip kararı gerekir). Aşağıdaki metin tasarım sözleşmesidir; `docs/api.md` uygulanan uçların güncel kaydıdır.
 
 Bu belge, ilgili servis sahiplerine iletilmek üzere hazırlanmıştır. Aşağıdaki yeni
 uçlar, kapsamlar ve tablolar henüz uygulanmış değildir. Bu belgeyi hazırlamak başka

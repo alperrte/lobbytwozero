@@ -39,6 +39,7 @@ import com.ltz.community.domain.enums.ForumStatus;
 import com.ltz.community.domain.exception.ForumGameMismatchException;
 import com.ltz.community.domain.exception.ForumNotFoundException;
 import com.ltz.community.domain.exception.PostNotFoundException;
+import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.community.infrastructure.config.ClockConfig;
 import com.ltz.community.infrastructure.persistence.PostgreSqlIntegrationTest;
 import com.ltz.community.infrastructure.persistence.GameContentQuotaAdapter;
@@ -50,7 +51,8 @@ import jakarta.persistence.EntityManager;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ EventTestConfig.class, ForumService.class, ForumMapper.class, PostService.class, PostFeedService.class, PostAccess.class,
 		PostViewAssembler.class, PostMapper.class, CommentService.class, CommentMapper.class, PostLikeService.class,
-		ClockConfig.class, GameContentQuotaAdapter.class })
+		ClockConfig.class, GameContentQuotaAdapter.class,
+		GameLinkedWriter.class, GameIdentityGuard.class, GameIdentityOperationRepository.class })
 class ForumPostIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static final UUID GAME_ID = UUID.randomUUID();

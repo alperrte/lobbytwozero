@@ -81,7 +81,8 @@ class GameContentCreationTest {
 	void setUp() {
 		postService = new PostService(postRepository, postImageRepository, forumRepository,
 				new PostAccess(postRepository, forumRepository, blockPolicy), new PostMapper(), currentUser, gameCatalog,
-				gameContentQuota, Clock.fixed(NOW, ZoneOffset.UTC));
+				gameContentQuota, new GameLinkedWriter(postRepository, forumRepository, org.mockito.Mockito.mock(GameIdentityGuard.class)),
+				Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
 	private static CreatePostRequest request(UUID gameId, UUID forumId, GameContentType type, String title) {

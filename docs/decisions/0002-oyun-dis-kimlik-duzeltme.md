@@ -1,6 +1,6 @@
 # 0002 — Harici oyun kimliği düzeltme protokolü
 
-Durum: TASLAK — gerçek kimlik taşıma/ayırma ek kapsamının teknik sözleşmesi; asıl GAME-26 kabul kapanışı geçerlidir.
+Durum: UYGULANDI (kod, 11 Aralık 2026; Game bayrağı varsayılan KAPALI, ortak kabul NOT VERIFIED) — gerçek kimlik taşıma/ayırma ek kapsamının teknik sözleşmesi; asıl GAME-26 kabul kapanışı geçerlidir.
 
 Tarih: 5 Kasım 2026  
 Hazırlayan alan: Hamza / Game, Library, Review.

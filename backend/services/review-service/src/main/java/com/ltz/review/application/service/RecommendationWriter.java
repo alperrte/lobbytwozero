@@ -11,15 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecommendationWriter {
     private final RecommendationRepository recommendations;
     private final AccountWriteLock accounts;
+    private final GameIdentityGuard identityGuard;
 
-    public RecommendationWriter(RecommendationRepository recommendations, AccountWriteLock accounts) {
+    public RecommendationWriter(RecommendationRepository recommendations, AccountWriteLock accounts, GameIdentityGuard identityGuard) {
         this.recommendations = recommendations;
         this.accounts = accounts;
+        this.identityGuard = identityGuard;
     }
 
     @Transactional(timeout = 4)
     public RecommendationResponse put(UUID userId, UUID gameId, boolean recommended) {
         accounts.requireWritable(userId);
+        identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
         recommendations.put(userId, gameId, recommended);
         return recommendations.find(userId, gameId).orElseThrow();
     }

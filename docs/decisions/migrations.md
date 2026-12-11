@@ -14,9 +14,10 @@
 
 ## HAMZA
 - V31–V40      → GAME-SERVICE (aktif başlangıç zinciri, 10 migration; tamamı kullanıldı)
-- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V176 kullanıldı, V177–V180 boş)
-- V41–V50      → LIBRARY-SERVICE
-- V51–V60      → REVIEW-SERVICE
+- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V177 kullanıldı, V178–V180 boş)
+- V41–V50      → LIBRARY-SERVICE (V41–V44 kullanıldı; V44 GAME-26 katılımcı kaydı, V45–V50 boş)
+- V51–V60      → REVIEW-SERVICE (V51–V60 dolu)
+- V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı)
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`; sıradaki boş V70)
@@ -25,8 +26,9 @@
 
 ## NISA
 - V91–V100     → COMMUNITY-SERVICE
-- V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181 ve V182 kullanıldı, V183–V190 boş)
-- V101–V110    → CONTENT-SERVICE
+- V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
+- V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; V110 boş)
+- V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı)
 - V111–V120    → EVENT-SERVICE
 
 ## UMUT
@@ -90,6 +92,19 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   `MigrationArchitectureTest`, `MigrationTransferTest`, `MigrationTransferApplicationTest`.
 - **Gelecek için ilke:** uygulanmış migration değişikliği yeniden yapılmaz; yeni şema değişikliği yeni numarayla yazılır. Migration sayısını azaltmanın doğru yolu canlıya
   çıkmadan hemen önce tek başlangıç dosyasına indirmektir (baseline squash).
+
+### GAME-26 kimlik koordinasyonu — katılımcı ve koordinatör migration'ları, 2026-12-11
+
+- GAME-26 (dış kimlik REASSIGN/SPLIT koordinasyonu) beş serviste yeni, bağımsız tablolar ister. Hiçbiri mevcut tabloyu değiştirmez (yalnız yeni tablo ve yeni indeks; ALTER yok).
+- **Kullanıcı onayı (2026-12-11):** Review için **V197**, Content için **V198** numaraları kullanıcı tarafından açıkça seçildi ("Review V197, Content V198").
+  Review'un V51–V60 aralığı doludur (V60 sonuncu). Content'in V101–V110 aralığında V110 boştu; yine de kullanıcının açık kararıyla V198 kullanıldı. V199 ve sonrası için tahsis verilmedi.
+- Kendi aralığındaki numaralarla yazılanlar: **Library V44** (`V44__create_game_identity_operations.sql`, Library aralığı V41–V50), **Community V183**
+  (`V183__create_game_identity_operations.sql`, Community ek aralığı V181–V190), **Game V177** (`V177__create_game_identity_coordination.sql`, Game aralığı V171–V180).
+- Her katılımcıda tablo `game_identity_operations` (operasyon gövdesi, durum PREPARED/REJECTED/COMMITTED/ABORTED, karar sürümü, referans sayıları); Library'de ek `ix_library_entries_game`,
+  Community'de `ix_posts_game_id_all` / `ix_forums_game_id_all`, Content'te `ix_contents_game_id_all` indeksleri vardır (hepsi `if not exists`/yeni indeks, tablo değişmez).
+  Game'de `game_identity_operations` ve `game_identity_operation_participants` (kalıcı karar, idempotency anahtarı, kiralama/çit, katılımcı teslim durumu).
+- Uygulanmış hiçbir migration değiştirilmedi. `MigrationArchitectureTest` dosya sayısını 17'ye ve V177'yi bilir; `PriceMarketDemandMigrationTest` hedefi 176'ya, `GameReleaseStatusMigrationTest` toplamı 17'ye sabitlendi.
+- DEV/üretim veritabanlarına uygulama YAPILMADI; her servis kendi imajıyla dağıtıldığında Flyway uygular (dağıtım ayrı onay ister).
 
 ### Game Service V176 kullanımı — 2026-11-12 (fiyat pazarı talebi)
 

@@ -47,6 +47,7 @@ import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.infrastructure.config.ClockConfig;
 import com.ltz.content.infrastructure.persistence.JdbcContentFeed;
 import com.ltz.content.infrastructure.persistence.PostgreSqlIntegrationTest;
+import com.ltz.content.infrastructure.persistence.repository.GameIdentityOperationRepository;
 
 import jakarta.persistence.EntityManager;
 
@@ -57,7 +58,7 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class, ContentTranslationService.class,
-		ContentMetadataService.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class,
+		ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class,
 		ContentMapper.class, ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentPublicationLifecycleIntegrationTest.JdbcClientConfig.class })
 class ContentPublicationLifecycleIntegrationTest extends PostgreSqlIntegrationTest {
