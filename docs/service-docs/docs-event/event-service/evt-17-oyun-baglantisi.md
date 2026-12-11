@@ -1,5 +1,7 @@
 # EVT-17 — Oyun bağlantısı: gereksinim karşılama durumu
 
+> **2026-12-11:** Organizatör bağlantıyı başlamadan önce güncellemeyle (EVT-14) değiştirebilir. Aşağıdaki "eksik" ifadeleri yazıldığı güne aittir. Güncel: `docs/api.md` → EVENT.
+
 > Durum: **IN PROGRESS, doğrulama bekliyor.** Kod ve testler yazıldı; **testler, V114 migration'ı ve Game Service çağrıları hiçbir veritabanında/serviste çalıştırılmadı.** Docker imajı güncel (2026-11-11 16:43 UTC; jar + V111–V115 doğrulandı), ama davranış token'la doğrulanmadı.
 > Son güncelleme: 2026-11-09 · Sorumlu: Nisa · İlgili: [EVT-05](evt-05-etkinlik-arama.md), [Game talebi req-01](../game-service/talep/req-01.md)
 

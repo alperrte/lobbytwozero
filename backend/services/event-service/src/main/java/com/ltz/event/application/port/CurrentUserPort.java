@@ -16,4 +16,7 @@ public interface CurrentUserPort {
 	 * sahipse true; kimlik yoksa ya da rol yoksa false (fail-closed). Rol, JWT'nin {@code roles} claim'inden okunur.
 	 */
 	boolean canCreateEvents();
+
+	/** {@code MODERATOR} ya da {@code ADMIN} rolü (yalnız katılımcı listesini görebilmek için); yoksa false. */
+	boolean isModeratorOrAdmin();
 }

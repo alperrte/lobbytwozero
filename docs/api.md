@@ -9863,21 +9863,21 @@ UNIT + INTEGRATION (izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-0
 
 Sorumlu: Nisa · Gateway: `/api/v1/event/**` · Görevler: EVT-
 
-> **Kararlar (KD-1..3) ve varsayımlar:** [docs-event/event-service/evt-01-kararlar-ve-varsayimlar.md](../docs-event/event-service/evt-01-kararlar-ve-varsayimlar.md). **Hesap silme bağımlılığı (Auth'u bloklar):** [docs-event/event-service/hesap-silme-entegrasyonu.md](../docs-event/event-service/hesap-silme-entegrasyonu.md).
+> **Güncel kapsam (2026-12-01):** mevcut entegrasyonlar ve başlangıç sözleşmesi korunur; takvim, güncelleme, organizatör iptali, katılımcı listesi, geçmiş ve oylama **yalnız yeni uç** olarak eklendi. Ceza (EVT-10/11), otomatik durum geçişi (EVT-16) ve hatırlatma (EVT-21) **uygulanmadı** (PLANNED). Bkz. [kapsam ve entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md), [hesap silme](service-docs/docs-event/event-service/hesap-silme-entegrasyonu.md).
 
 ### EVENT — Etkinlik Oluşturma (EVT-01)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> `IN PROGRESS`: kod ve testler yazıldı, doğrulama bekliyor (testler, migration ve `ddl-auto=validate` çalıştırılmadı). Sahibi doğruladıktan sonra `IMPLEMENTED` yapılır.
+> İstek, yanıt ve kurallar başlangıç sözleşmesiyle aynıdır.
 
 #### Endpoint
 POST /api/v1/event/events
 
 #### Yetkilendirme
-Authenticated + rol: `PLAYER`, `MODERATOR` veya `ADMIN` (Auth `roles` claim'i). Karar KD-1 (Nisa, 2026-11-09): kayıtlı oyuncular, moderatörler ve yöneticiler etkinlik oluşturabilir. Auth'ta `PLAYER` temel roldür ve geri alınamaz; pratikte kimliği doğrulanmış her aktif hesap oluşturabilir. `PLAYER` taşımayan ve yalnız `CONTENT_CREATOR`/`GAME_DEVELOPER` gibi rollerle gelen token → 403. Kural tek yerde: `EventRoles`. Bu karar yalnız oluşturmayı kapsar; güncelleme/iptal (EVT-14/15) kuralı ayrıca belirlenecektir.
+Authenticated + rol: `PLAYER`, `MODERATOR` veya `ADMIN` (Auth `roles` claim'i). Karar KD-1 (Nisa, 2026-11-09): kayıtlı oyuncular, moderatörler ve yöneticiler etkinlik oluşturabilir. Auth'ta `PLAYER` temel roldür ve geri alınamaz; pratikte kimliği doğrulanmış her aktif hesap oluşturabilir. `PLAYER` taşımayan ve yalnız `CONTENT_CREATOR`/`GAME_DEVELOPER` gibi rollerle gelen token → 403. Kural tek yerde: `EventRoles`. Bu karar yalnız oluşturmayı kapsar; güncelleme ve iptal yalnız organizatöre aittir (ilgili kayıtlar).
 Etkinlik sahibi (`organizerId`) yalnız doğrulanmış token'ın `sub` değerinden atanır; istekteki hiçbir kimlik alanı/başlığı (`X-User-Id`, `X-Role`) kullanılmaz.
 
 #### Request Body
@@ -9948,15 +9948,15 @@ Diğer mikroservisler:
 Auth Service JWKS (`GET /api/v1/auth/.well-known/jwks.json`) ile token doğrulama (Spring `JwtDecoder`; mevcut `AUTH_SERVICE_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, yeni ENV yok). `gameId` verilirse Game Service'in herkese açık `POST /api/v1/game/games/batch` ucu RestClient ile çağrılır (servis kimliği/secret gerekmez; `GAME_SERVICE_URL` mevcut). Outbox olayı yoktur. Tanımsız her yol kapalıdır; `/internal/**` yalnız Auth servis token'ıyla hesap silme ucuna açıktır (bkz. "Hesap Silme Hedefi").
 
 #### Test Durumu
-UNIT — test sınıfları **yazıldı, çalıştırılmadı** (`EventTest`, `EventServiceTest`, `EventControllerTest`, `EventEndpointSecurityTest` [gerçek RS256 token + yerel JWKS, DB deposu taklit], `SecurityContextCurrentUserTest`, `JwtConfigTest`). Kapsam dışı / **NOT VERIFIED**: Flyway migration V111 ve `ddl-auto=validate` (çalıştırılmadı), DB seviyesinde CHECK/entity eşlemesi testi (yok), gerçek Auth token'ıyla uçtan uca.
+UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinlik Detayı (EVT-03)
 
-Durum: IN PROGRESS (testler çalıştı; DB/canlı doğrulama bekliyor)
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok), Recommendation (REC-15, liste ucu); **content-service** (resmî duyuruyu etkinliğe bağlarken, çağıran yöneticinin kendi token'ıyla; yalnız `id`, `status`, `endsAt` okunur, `404` "etkinlik yok" sayılır. Bu alanların adı ve anlamı kırıcı biçimde değiştirilirse content etkilenir)
 
-> Ad, açıklama, zamanlar, tür, durum ve **katılım bilgileri** (kapasite, katılımcı sayısı, kalan kontenjan, kullanıcının katılım durumu, `joinable`) döner. Katılım cezası EVT-03'ün zorunlu kapsamında değildir (EVT-11). Gereksinim tablosu: [docs-event/event-service/evt-03-etkinlik-detayi.md](../docs-event/event-service/evt-03-etkinlik-detayi.md).
+> Yanıt alanları başlangıç sözleşmesiyle aynıdır. `status` zaman geçince kendiliğinden değişmez (EVT-16 uygulanmadı). Content bu uçtan yalnız `id`, `status`, `endsAt` okur.
 
 #### Endpoint
 GET /api/v1/event/events/{eventId}
@@ -9993,7 +9993,7 @@ Authenticated. Geçerli bir kullanıcı token'ı yeterlidir; oluşturma rolü (`
 
 `joinable` = çağıranın aktif katılımı yok **ve** etkinlik açık (`PLANNED`/`ACTIVE` ve bitmemiş) **ve** dolu değil **ve** çağıran organizatör değil. Katılım sınırsız kapasitede `participantCount` yine sayılır.
 
-`organizerId`: şu an her zaman doludur. Karar KD-3 (hesap silinince düzenleyici bağlantısının kaldırılması) uygulandığında **`null` olabilecektir** ("Silinmiş kullanıcı"); bu, `events.organizer_id`'yi nullable yapan migration ve Auth hesap silme ucuna bağlıdır. İstemci `null`'a dayanıklı olmalıdır.
+`organizerId`, düzenleyicinin hesabı silinmişse `null` olur; bu durumda `title` ve `description` sabit metindir. İstemci `null`'a dayanıklı olmalıdır.
 
 Katılım bilgileri (kapasite, katılımcı sayısı, kalan kontenjan, kullanıcının katılım durumu, `joinable`) EVT-13/EVT-08 ile eklendi; değerler gerçek veridir (`events.participant_count` ve `event_participations`). Katılım cezası (EVT-10/11) yoktur.
 
@@ -10012,15 +10012,15 @@ Diğer mikroservisler:
 Auth Service JWKS ile token doğrulama. Organizatör adı için istemci, `organizerId` ile User Service'ten profil bilgisi isteyebilir (bu serviste çağrı yoktur).
 
 #### Test Durumu
-UNIT — test sınıfları **yazıldı, EVT-03 testleri çalıştırılmadı** (`EventServiceTest`, `EventControllerTest`, `EventEndpointSecurityTest` [gerçek RS256 token + yerel JWKS, DB deposu taklit], `GlobalExceptionHandlerTest`). **NOT VERIFIED:** gerçek veritabanından okuma, Gateway üzerinden çağrı, gerçek Auth token'ı. Docker: event-service 2026-11-11 16:43 UTC'de yeniden build edilip başlatıldı; imajda bu uç (jar) ve V111–V115 var, token'sız çağrı 401; geçerli token'la davranış denenmedi.
+UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek content-service ile. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinlik Listesi (EVT-04)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> `IN PROGRESS`: kod ve testler yazıldı, doğrulama bekliyor (testler ve V113 çalıştırılmadı). "Yaklaşan" ve "mevcut" tanımı geliştirici varsayımıdır (zamana göre); ayrıntı: [docs-event/event-service/evt-04-etkinlik-listeleme.md](../docs-event/event-service/evt-04-etkinlik-listeleme.md).
+> Sözleşme başlangıçtakiyle aynıdır. Recommendation (REC-15) bu ucu değiştirilmeden kullanır.
 
 #### Endpoint
 GET /api/v1/event/events
@@ -10085,15 +10085,15 @@ Diğer mikroservisler:
 Auth Service JWKS ile token doğrulama. `q` verilmezse başka servis çağrısı yoktur; `q` ile arama yapılırsa Game Service çağrısı için EVT-05 kaydına bakın.
 
 #### Test Durumu
-UNIT + INTEGRATION — test sınıfları **yazıldı, çalıştırılmadı** (`EventServiceTest`, `EventControllerTest`, `EventEndpointSecurityTest`; gerçek PostgreSQL'de `EventRepositoryTest`, geçici veritabanı). **NOT VERIFIED:** V113 ve liste sorgusu hiçbir veritabanında çalıştırılmadı; Gateway üzerinden çağrı; gerçek Auth token'ı. Docker: event-service 2026-11-11 16:43 UTC'de yeniden build edilip başlatıldı; jar ve dev veritabanı (V111–V115) doğrulandı, sağlık 200, token'sız çağrı 401; geçerli token'la davranış denenmedi.
+UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek recommendation-service ile. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinlik Arama (EVT-05)
 
-Durum: IN PROGRESS (KISMEN KARŞILANDI — EVT-05 tamamlanmadı)
+Durum: IMPLEMENTED (KISMEN KARŞILANDI — Game arama sınırları sürüyor)
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> **Kısmen karşılandı:** etkinlik **adına** ve (KD-5/B) **ilişkili oyun adına** göre arama kodlandı; ancak Game Service'in mevcut arama sözleşmesi **önek** araması, yalnız **ana oyun** (MAIN_GAME) ve 1000+ eşleşmede eksiksiz sonuç alınamaması nedeniyle oyun tarafını tam karşılamıyor. Engel ve talep: [docs-event/game-service/talep/req-01.md](../docs-event/game-service/talep/req-01.md). Kod ve testler yazıldı; testler ve sorgular çalıştırılmadı. Ayrıntı: [docs-event/event-service/evt-05-etkinlik-arama.md](../docs-event/event-service/evt-05-etkinlik-arama.md).
+> Arama sözleşmesi başlangıçtakiyle aynıdır (KD-5/B). Sınırlar: yalnız önek, yalnız ana oyun, en çok 1000 eşleşme. Ayrıca yetişkin oyuna bağlı etkinlik oyun adıyla bulunamaz: Event aramayı token'sız yapar ve Game bu aramada yetişkin oyunları gizler; toplu doğrulama ise bağlamaya izin verir. Bu sınırlar teslimde bilinen eksikliktir ([req-01](service-docs/docs-event/game-service/talep/req-01.md)).
 
 #### Endpoint
 GET /api/v1/event/events?q={metin}
@@ -10131,15 +10131,15 @@ Diğer mikroservisler:
 Game Service'in herkese açık `GET /api/v1/game/games/search` ucu RestClient ile (yalnızca oyuna bağlı açık etkinlik varken ve `q` verildiğinde; DB transaction'ı dışında). Servis kimliği/secret ve yeni ENV gerekmez (`GAME_SERVICE_URL` mevcut). Sınır `ltz.event.game-search.max-games` (varsayılan 1000).
 
 #### Test Durumu
-UNIT + INTEGRATION — test sınıfları **yazıldı, çalıştırılmadı** (`EventSearchTest`, `EventServiceTest`, `GameServiceClientTest` [MockRestServiceServer], `EventControllerTest`, `EventEndpointSecurityTest`; gerçek PostgreSQL'de `EventRepositoryTest`). **NOT VERIFIED:** JPQL sorgularının Hibernate'te çözümlenmesi, V113/V114, gerçek Game Service'e karşı uçtan uca arama, Gateway üzerinden çağrı, gerçek Auth token'ı. Docker'daki event-service imajı EVT-05/EVT-17 öncesidir (yeniden build edilmedi).
+UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek game-service ile. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinlik Filtreleme (EVT-06)
 
-Durum: IN PROGRESS (doğrulama bekliyor; platform sözlüğü kararı KD-6a onaylandı)
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> **Dört filtre de kodlandı:** oyun, etkinlik türü, tarih ve **platform**. Platform, etkinliğin **kendi alanıdır** (karar KD-6/A): bağlı oyundan türetilmez; oyuna bağlanmamış etkinlik de platformla filtrelenebilir. Platform değerleri sözlüğü (PC, PLAYSTATION, XBOX, NINTENDO_SWITCH, MOBILE, VR — Content Service'in sabit PLATFORM listesiyle aynı) **KD-6a ile onaylandı (Nisa, 2026-11-11)**; sözlük değişirse enum + yeni migration gerekir. **Karar onayı işlevsel doğrulama değildir:** kod ve testler yazıldı; testler ve sorgular çalıştırılmadı, token'lı davranış denenmedi. Ayrıntı: [docs-event/event-service/evt-06-etkinlik-filtreleme.md](../docs-event/event-service/evt-06-etkinlik-filtreleme.md).
+> Platform etkinliğin kendi alanıdır (KD-6/A; sözlük KD-6a).
 
 #### Endpoint
 GET /api/v1/event/events?type=&platform=&gameId=&from=&to=
@@ -10176,15 +10176,15 @@ Diğer mikroservisler:
 Yok (filtreler Event DB'sinde çalışır; platform Game'den okunmaz/türetilmez).
 
 #### Test Durumu
-UNIT + INTEGRATION — test sınıfları **yazıldı, çalıştırılmadı** (`EventPlatformTest`, `EventTest`, `EventServiceTest`, `EventControllerTest`, `EventEndpointSecurityTest`; gerçek PostgreSQL'de `EventRepositoryTest`). **NOT VERIFIED:** Criteria `exists` alt sorgusunun ve `@ElementCollection` eşlemesinin Hibernate'te çözümlenmesi, V115, gerçek PostgreSQL'de sıra/sayfalama/toplam, token'la uçtan uca, Gateway üzerinden çağrı.
+UNIT + SLICE + gerçek PostgreSQL. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinlik–Oyun Bağlantısı (EVT-17)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> Ayrı bir endpoint yoktur: bağlantı `POST /api/v1/event/events` (EVT-01) gövdesindeki isteğe bağlı `gameId` ile **oluşturma anında** kurulur ve etkinlik yanıtlarında (`gameId`) döner. Oluşturulmuş etkinliğin bağlantısını değiştirme/kaldırma EVT-14'e bağlıdır (eksik). Ayrıntı: [docs-event/event-service/evt-17-oyun-baglantisi.md](../docs-event/event-service/evt-17-oyun-baglantisi.md).
+> Bağlantı oluşturmada kurulur; organizatör başlamadan önce güncellemeyle (EVT-14) değiştirebilir ya da kaldırabilir.
 
 #### Endpoint
 POST /api/v1/event/events (alan: `gameId`)
@@ -10205,15 +10205,15 @@ Diğer mikroservisler:
 Game Service `POST /api/v1/game/games/batch` (RestClient, herkese açık). Servis kimliği/secret gerekmez.
 
 #### Test Durumu
-UNIT + INTEGRATION — test sınıfları **yazıldı, çalıştırılmadı** (`EventServiceTest`, `GameServiceClientTest`, `EventControllerTest`, `EventEndpointSecurityTest`, `EventRepositoryTest`). **NOT VERIFIED:** V114, gerçek Game Service'e karşı oluşturma.
+UNIT + gerçek PostgreSQL + yalıtılmış gerçek game-service ile. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Etkinliğe Katılma (EVT-08)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> Kapasite ve katılım EVT-13/EVT-08 ile eklendi (V116). Katılım cezası/yasağı (EVT-10/11) **yoktur**.
+> Katılma kuralları başlangıçtakiyle aynıdır (süren etkinliğe katılınabilir; ayrılan yeniden katılabilir). Ceza (EVT-10/11) yoktur. Eklenen tek şey `409` yanıtında `reason` ile aynı değeri taşıyan `code` alanıdır.
 
 #### Endpoint
 POST /api/v1/event/events/{eventId}/participations
@@ -10242,7 +10242,7 @@ Katılım tek transaction'da kaydedilir; kontenjan tek bir koşullu `UPDATE` ile
 - 400: `eventId` geçerli UUID değil
 - 401: Token yok/geçersiz
 - 404: Etkinlik yok
-- 409 (`reason`): `ALREADY_JOINED`, `EVENT_NOT_OPEN` (iptal/tamamlanmış/bitmiş), `EVENT_FULL`, `ORGANIZER_CANNOT_JOIN`
+- 409 (`reason` ve aynı değerle `code`): `ALREADY_JOINED`, `EVENT_NOT_OPEN` (iptal/tamamlanmış/bitmiş), `EVENT_FULL`, `ORGANIZER_CANNOT_JOIN`
 - 503: Veritabanı geçici olarak erişilemiyor
 - 500: Beklenmeyen sunucu hatası
 
@@ -10254,15 +10254,15 @@ Diğer mikroservisler:
 Yok. Outbox olayı yoktur.
 
 #### Test Durumu
-UNIT + SLICE: `EventParticipationServiceTest`, `EventControllerTest`, `EventEndpointSecurityTest` çalıştırıldı ve geçti (2026-11-18, `mvn -pl services/event-service test`: 256 test, 0 hata). **NOT VERIFIED:** gerçek PostgreSQL'de V116/V117 ve `ddl-auto=validate`, eşzamanlı kapasite yarışı (DB IT yok), Gateway üzerinden uçtan uca.
+UNIT + SLICE + gerçek PostgreSQL (eşzamanlı kapasite; silme, iptal ve güncellemeyle birlikte) + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Katılımdan Ayrılma (EVT-09)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (henüz yok)
 
-> Yalnız kullanıcının **kendi** katılımını iptal eder; yasak/ceza uygulanmaz (EVT-10/11 yok).
+> Yalnız kullanıcının **kendi** katılımını iptal eder; yasak/ceza yoktur. Süren etkinlikten ayrılınabilir. **Hata düzeltmesi:** bitmiş etkinlikten artık ayrılınamaz.
 
 #### Endpoint
 DELETE /api/v1/event/events/{eventId}/participations/me
@@ -10280,6 +10280,7 @@ Authenticated. Yalnız çağıranın kendi `ACTIVE` katılımı etkilenir (başk
 - 400: `eventId` geçerli UUID değil
 - 401: Token yok/geçersiz
 - 404: Kullanıcının bu etkinlikte aktif katılımı yok
+- 409 (`reason`/`code`: `EVENT_NOT_OPEN`): etkinlik bitmiş; kayıt değişmez
 - 503: Veritabanı geçici olarak erişilemiyor
 - 500: Beklenmeyen sunucu hatası
 
@@ -10291,15 +10292,15 @@ Diğer mikroservisler:
 Yok.
 
 #### Test Durumu
-UNIT + SLICE: `EventParticipationServiceTest`, `EventControllerTest` geçti (2026-11-18). **NOT VERIFIED:** gerçek DB ve Gateway.
+UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ### EVENT — Hesap Silme Hedefi (KD-3, internal)
 
-Durum: IN PROGRESS
+Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Auth Service
 
-> Gateway'de **route edilmez**. Auth'un hesap silme akışındaki Event hedefidir. Auth tarafında `event-service` audience'ı ve `account:erase` kapsamı tanımlanana kadar çağrı gelmez (Kerem'e not: [docs-event/event-service/hesap-silme-entegrasyonu.md](../docs-event/event-service/hesap-silme-entegrasyonu.md)).
+> Gateway'de **route edilmez**. Auth'un hesap silme akışındaki Event hedefidir; Auth tarafı hazırdır. Anonim saklama biçimi Auth sahibine ayrıca teyit ettirilmedi.
 
 #### Endpoint
 DELETE /internal/v1/accounts/{accountId}
@@ -10311,7 +10312,7 @@ Servis token'ı: `typ=svc+jwt`, `aud=event-service`, `sub=svc:auth-service`, `sc
 - accountId: UUID, zorunlu
 
 #### Davranış
-İdempotent, tek transaction: hesabın düzenlediği açık etkinliklerin katılımları `CANCELLED_BY_EVENT` olur, bu etkinlikler iptal edilir; hesabın tüm etkinliklerinde `organizer_id` `NULL` yapılır ("Silinmiş kullanıcı"); hesabın kendi katılımları için kontenjan geri verilir ve katılım satırları silinir. Veri yoksa ve ikinci çağrıda da 204.
+İdempotent, tek transaction. Hesabın düzenlediği **bitmemiş** açık etkinliklerin katılımları `CANCELLED_BY_EVENT` olur ve etkinlikler iptal edilir; **bitmiş etkinlikler iptal edilmez**, katılımları korunur. Hesabın tüm etkinliklerinde başlık ve açıklama sabit metne döner, `organizer_id` `NULL` olur; oylama soru ve seçenekleri de sabit metne döner. Hesabın oyları ve katılım satırları silinir, kontenjanı geri verilir. Veri yoksa ve ikinci çağrıda da 204.
 
 #### Response — 204
 Gövde yok.
@@ -10331,7 +10332,195 @@ Diğer mikroservisler:
 Auth Service (çağıran). Token'lar Auth JWKS ile doğrulanır.
 
 #### Test Durumu
-UNIT + SLICE: `EventEndpointSecurityTest` (204, 401, 403 varyantları) geçti (2026-11-18). **NOT VERIFIED:** gerçek DB'de silme sırası, gerçek Auth servis token'ıyla uçtan uca (Auth tarafı bekliyor).
+SLICE + gerçek PostgreSQL (bitmiş etkinlik, anonimleştirme, eşzamanlı katılım ve ayrılma) + yalıtılmış gerçek Auth silme koordinatörü ile. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Etkinlik Takvimi (EVT-07)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok)
+
+#### Endpoint
+GET /api/v1/event/events/calendar
+
+#### Yetkilendirme
+Authenticated.
+
+#### Query Parameters
+- from, to: UTC ISO-8601, zorunlu; `to > from`, aralık en çok 62 gün
+- type, platform, gameId: EVT-06 ile aynı
+
+#### Response — 200
+`{ "from": "…", "to": "…", "items": [ …liste öğesiyle aynı biçim… ] }`. Aralıkla kesişen yaklaşan ve süren etkinliklerin tamamı, başlangıca göre; sayfalanmaz.
+
+#### Hata Durumları
+- 400: parametre eksik/geçersiz ya da aralık kuralı
+- 401: token yok/geçersiz
+- 422 (`code: CALENDAR_TOO_BUSY`): 200'den fazla etkinlik; sonuç kırpılmaz
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Etkinlik Güncelleme (EVT-14)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok)
+
+> Katılımcılara değişiklik bildirimi henüz gitmez (ortak Notification aşaması).
+
+#### Endpoint
+PUT /api/v1/event/events/{eventId}
+
+#### Yetkilendirme
+Authenticated; yalnız organizatör (başkası, `ADMIN` dahil, 403). Yalnız etkinlik başlamadan önce.
+
+#### Path Parameters
+- eventId: UUID, zorunlu
+
+#### Request Body
+Tam yerine koyma: `title`, `description`, `startsAt`, `endsAt` zorunlu; `gameId`, `platforms`, `capacity` verilmezse kaldırılır. Alan kuralları oluşturmayla aynıdır. `type`, `organizerId`, `status` ve bilinmeyen alanlar 400.
+
+#### Response — 200
+Etkinlik detayıyla aynı biçim.
+
+#### Hata Durumları
+- 400: alan kuralı; zaman kuralı (`reason`)
+- 401, 403, 404
+- 409 (`reason`/`code`): `EVENT_ALREADY_STARTED`, `EVENT_ENDED`, `EVENT_CANCELLED`, `CAPACITY_BELOW_PARTICIPANTS`
+- 422: yeni `gameId` yayında değil
+- 503: veritabanı ya da Game Service erişilemiyor
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yeni `gameId` için Game `POST /api/v1/game/games/batch`.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL (eşzamanlı katılımla kapasite dahil) + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Etkinlik İptali (EVT-15)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok); durum değişikliğini mevcut detay ve liste uçları gösterir
+
+> Yönetici/moderatör iptali ortak Admin aşamasındadır. Katılımcılara bildirim henüz gitmez.
+
+#### Endpoint
+POST /api/v1/event/events/{eventId}/cancel
+
+#### Yetkilendirme
+Authenticated; yalnız organizatör.
+
+#### Path Parameters
+- eventId: UUID, zorunlu
+
+#### Response — 200
+Etkinlik detayıyla aynı biçim, `status: CANCELLED`. Geçerli katılımlar `CANCELLED_BY_EVENT` olur ve sayaç sıfırlanır (hesap silmenin ürettiği durumun aynısı). Tekrar istek aynı yanıtı verir. İptal geri alınamaz.
+
+#### Hata Durumları
+- 401, 403, 404
+- 409 (`reason`/`code`: `EVENT_ENDED`): etkinlik bitmiş
+- 503
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL (eşzamanlı katılma ve ayrılmayla) + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Katılımcı Listesi (EVT-12)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok)
+
+#### Endpoint
+GET /api/v1/event/events/{eventId}/participants
+
+#### Yetkilendirme
+Authenticated; organizatör, etkinliğin geçerli kaydı olanlar, `MODERATOR`, `ADMIN`. Diğerleri 403.
+
+#### Query Parameters
+- page (0–1000, varsayılan 0), size (1–50, varsayılan 20)
+
+#### Response — 200
+`{ "items": [ { "userId": "UUID", "joinedAt": "…" } ], "page", "size", "totalItems", "totalPages", "hasNext" }`. Ad ve avatar istemci tarafından User `POST /api/v1/user/profiles/batch` ile alınır. `Cache-Control: no-store, private`.
+
+#### Hata Durumları
+- 400, 401, 403, 404, 503
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: Event, User'ı çağırmaz.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis (kimlikler User toplu ucunda çözüldü). Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Katılım Geçmişi (EVT-23)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok)
+
+#### Endpoint
+GET /api/v1/event/me/participations
+
+#### Yetkilendirme
+Authenticated; yalnız isteği yapanın kendi kayıtları.
+
+#### Query Parameters
+- eventState: `ALL` (varsayılan), `UPCOMING` (iptal edilmemiş, bitmemiş), `COMPLETED` (iptal edilmemiş, bitmiş), `CANCELLED`
+- page, size
+
+#### Response — 200
+`{ "items": [ { "participationId", "status", "joinedAt", "cancelledAt", "event": …liste öğesi… } ], sayfalama alanları }`. `status` **kayıt** durumudur, doğrulanmış fiilî katılım değildir. `eventState` bitiş zamanına göredir; `event.status` saklanan değerdir ve bitince `PLANNED` kalır. Ayrılıp yeniden katılan kullanıcıda aynı etkinlik birden çok kayıtla görünür.
+
+#### Hata Durumları
+- 400, 401, 503
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+
+### EVENT — Topluluk Oylaması (EVT-20)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (henüz yok)
+
+#### Endpoint
+- GET /api/v1/event/events/{eventId}/poll
+- PUT /api/v1/event/events/{eventId}/poll
+- PUT /api/v1/event/events/{eventId}/poll/vote
+
+#### Yetkilendirme
+Authenticated. Oylamayı yalnız organizatör yazar; her kullanıcı oy verebilir.
+
+#### Path Parameters
+- eventId: UUID, zorunlu
+
+#### Request Body
+- Oylama: `{ "question": "en çok 200", "options": ["2–10 seçenek, her biri en çok 100, birbirinden farklı"] }`
+- Oy: `{ "optionId": "UUID" }`
+
+#### Response — 200
+`{ "eventId", "question", "options": [ { "id", "label" } ], "myVoteOptionId", "votingOpen", "results": null | { "totalVotes", "options": [ { "optionId", "votes" } ] } }`. Yalnız `POLL` türündeki etkinlikte. İlk oydan sonra oylama değiştirilemez. Oy yalnız etkinlik sürerken (`startsAt ≤ şimdi < endsAt`) verilir ve bitene kadar değiştirilebilir. Sonuçlar yalnız bitince görünür; kimin ne oy verdiği dönmez.
+
+#### Hata Durumları
+- 400, 401, 403 (organizatör değil), 404 (etkinlik ya da oylama yok)
+- 409 (`reason`/`code`): `NOT_A_POLL_EVENT`, `POLL_LOCKED`, `VOTING_NOT_OPEN`, `EVENT_CANCELLED`, `EVENT_ENDED`
+- 422 (`code`): `POLL_OPTIONS_NOT_UNIQUE`, `INVALID_POLL_OPTION`
+- 503
+
+#### Bağlantı
+Frontend: API Gateway üzerinden aynı yollar. Diğer mikroservisler: yok.
+
+#### Test Durumu
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
 
 ## HARDWARE
 
