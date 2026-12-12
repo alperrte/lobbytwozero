@@ -22,7 +22,7 @@
 | Konu | Değer |
 | --- | --- |
 | Servis | `mail-service`, `backend/services/mail-service`, `com.ltz.mail`, `mail_db` (`DB_MAIL_NAME`) |
-| Migration | **V81–V90** (V81 şema, V82 şablon seed, V83 4 güvenlik türü, V84 koyu tasarım sürüm 2, V85 `WELCOME`, V86 `mail_templates` tablosu kaldırıldı (şablonlar dosyada), V87 platform kapısı (`NOTICE`, `caller`); sonraki: V88) |
+| Migration | **V81–V90** (V81 şema, V82 şablon seed, V83 4 güvenlik türü, V84 koyu tasarım sürüm 2, V85 `WELCOME`, V86 `mail_templates` tablosu kaldırıldı (şablonlar dosyada), V87 platform kapısı (`NOTICE`, `caller`); V88 silme iptali ve şüpheli giriş türleri, V89 `erased_accounts`; sonraki: V90, aralıktaki son numara) |
 | Port / adres | host 5083, container 8080, `MAIL_SERVICE_URL`; Gateway `/api/v1/mail/**` (kullanıcı ucu yok) |
 | Görevler | LTZ-KER-MAIL-01 (MAIL-10..16), -02 (MAIL-01..05, 08, 09), -03 (MAIL-06, 07 ertelendi) |
 | Stack | Java 25, Spring Boot 4.1.1, JPA, Flyway, `spring-boot-starter-mail`, resource-server (pom'da hazır) |
@@ -74,7 +74,7 @@
 ## 8. Fazlar (ayrıntı `progress/`)
 
 1. **MAIL-01 (altyapı):** KOD + TEST TAMAM (54 test PASS); resmi kapı PASS (%88,99). Mailpit ile uçtan uca doğrulandı (doğrulama kodu akışı).
-2. **MAIL-02 (hesap e-postaları):** KOD + TEST TAMAM (15 tür × TR/EN; V84 koyu tasarım, V85 `WELCOME`; bkz. [progress/LTZ-KER-MAIL-04.md](progress/LTZ-KER-MAIL-04.md)). `SUSPICIOUS_LOGIN` ve `ACCOUNT_DELETION_CANCELLED` şablonları V88 ile eklendi (Auth tetikleyicisi yok); `WELCOME` Mail tarafı hazır, Auth tetiği bekliyor.
+2. **MAIL-02 (hesap e-postaları):** KOD + TEST TAMAM (15 tür × TR/EN; V84 koyu tasarım, V85 `WELCOME`; bkz. [progress/LTZ-KER-MAIL-04.md](progress/LTZ-KER-MAIL-04.md)). `SUSPICIOUS_LOGIN` ve `ACCOUNT_DELETION_CANCELLED` şablonları V88 ile eklendi; bu ikisinin ve `WELCOME`'ın Auth tetikleri hazır (uçtan uca NOT VERIFIED).
 3. **Auth adaptör görevi:** KOD + TEST TAMAM (2026-10-31). `MAIL_SERVICE` adaptörü; prod artık bu adaptörle açılır (B5 kapandı, B12/B19 kısmen).
 4. **MAIL-03:** ertelendi; çağıran çıkınca.
 
