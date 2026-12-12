@@ -316,8 +316,13 @@ function EditFields({ initial }: { initial: MyProfile }) {
         ) : null}
       </div>
 
-      {/* Sabit kaydet çubuğu: sayfa uzun olsa da kaydet/vazgeç hep erişilebilir kalır. */}
-      <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface/95 px-4 py-3 shadow-popover backdrop-blur">
+      {/* Kaydet çubuğu yalnız değişiklik varken sabitlenir; aksi halde sayfa içeriğini boş yere örtmez. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface/95 px-4 py-3",
+          dirty && "sticky bottom-4 z-10 shadow-popover backdrop-blur"
+        )}
+      >
         <p className={cn("text-sm", dirty ? "text-text-primary" : "text-text-secondary")} aria-live="polite">
           {dirty ? (
             <>
@@ -455,7 +460,7 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
       </div>
       <div className="mt-12 grid gap-4 sm:grid-cols-2">
         <div className="rounded-panel border border-border bg-surface-elevated/40 p-4">
-          <p className="text-sm font-medium">{t("changeCover")}</p>
+          <p className="text-sm font-medium">{t("coverLabel")}</p>
           <ImageButtons
             kind="cover"
             hasImage={profile.cover !== null}
@@ -466,7 +471,7 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
           />
         </div>
         <div className="rounded-panel border border-border bg-surface-elevated/40 p-4">
-          <p className="text-sm font-medium">{t("changeAvatar")}</p>
+          <p className="text-sm font-medium">{t("avatarLabel")}</p>
           <ImageButtons
             kind="avatar"
             hasImage={profile.avatar !== null}

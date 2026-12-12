@@ -501,8 +501,8 @@
         "computers": "Bilgisayarlarım"
       },
       "logoutConfirm": {
-        "title": "Çıkış yapıyorsunuz",
-        "description": "Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?",
+        "title": "Çıkış yapıyorsun",
+        "description": "Hesabından çıkış yapıyorsun. Emin misin?",
         "confirm": "Evet, çıkış yap",
         "cancel": "Vazgeç"
       }
@@ -2592,6 +2592,8 @@
       "cancel": "Vazgeç"
     },
     "images": "Profil görselleri",
+    "coverLabel": "Kapak görseli",
+    "avatarLabel": "Profil fotoğrafı",
     "changeCover": "Kapağı değiştir",
     "changeAvatar": "Fotoğrafı değiştir",
     "remove": "Kaldır",
