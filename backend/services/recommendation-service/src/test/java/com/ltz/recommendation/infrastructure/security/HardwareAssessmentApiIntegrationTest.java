@@ -56,7 +56,7 @@ class HardwareAssessmentApiIntegrationTest {
     private static HttpServer server;
     private static ExecutorService executor;
     private static ProductionAuthSupport auth;
-    /** Bir kez üretilir: JWKS isteği 200 ms okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. */
+    /** Bir kez üretilir: JWKS isteği okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. Zaman aşımı 1 sn: yüklü CI makinesinde bağlamın ilk (soğuk) JWKS çekimi 200 ms'yi aşabiliyordu; "game-timeout" senaryosu bundan uzun (2 sn) bekler. */
     private static String jwks;
     @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
@@ -76,7 +76,7 @@ class HardwareAssessmentApiIntegrationTest {
             registry.add(name, () -> origin);
         }
         registry.add("ltz.recommendation.client-secret", () -> "test-only-recommendation-credential");
-        registry.add("ltz.recommendation.auth.read-timeout", () -> "200ms");
+        registry.add("ltz.recommendation.auth.read-timeout", () -> "1000ms");
         registry.add("ltz.recommendation.assistant.python-executable",
                 com.ltz.recommendation.infrastructure.client.PythonTestRuntime::executable);
     }
@@ -396,7 +396,7 @@ class HardwareAssessmentApiIntegrationTest {
     }
 
     private static void game(HttpExchange exchange) throws Exception {
-        if (mode.equals("game-timeout")) { new java.util.concurrent.CountDownLatch(1).await(500, java.util.concurrent.TimeUnit.MILLISECONDS); reply(exchange, 200, "{}"); return; }
+        if (mode.equals("game-timeout")) { new java.util.concurrent.CountDownLatch(1).await(2000, java.util.concurrent.TimeUnit.MILLISECONDS); reply(exchange, 200, "{}"); return; }
         if (mode.equals("game-redirect")) { exchange.getResponseHeaders().set("Location", "/redirect-target"); reply(exchange, 302, "{}"); return; }
         if (mode.equals("game-malformed")) { reply(exchange, 200, "[]"); return; }
         List<Object> requirements = mode.equals("missing-requirements") ? List.of() : List.of(

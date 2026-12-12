@@ -85,9 +85,45 @@ jobs:
           package-manager-cache: false
       - run: node pre-push/ci/install-tool.mjs prek
       - run: node pre-push/ci/hooks.mjs
+  backend-dependencies:
+    # Resolves every backend dependency/plugin once per pom.xml set into a cache the Backend Verify legs only restore,
+    # instead of each leg hitting Maven Central in parallel (HTTP 429 exhausted the resolver retries after ~12 min).
+    # A failure here skips every leg, which Quality Gate already rejects while backend is in scope.
+    name: Backend Dependencies
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          overwrite-settings: false
+      - id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ltz-maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: ltz-maven-${{ runner.os }}-
+      - name: Resolve backend dependencies once
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: node pre-push/ci/maven-dependencies.mjs
+      - if: steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
   backend:
     name: Backend Verify (${{ matrix.module }})
-    needs: scope
+    needs: [scope, backend-dependencies]
     if: needs.scope.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -125,9 +161,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          cache: maven
-          cache-dependency-path: "backend/**/pom.xml"
           overwrite-settings: false
+      # Restore only: Backend Dependencies owns the save, so parallel legs never race to write a partial repository.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ltz-maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: ltz-maven-${{ runner.os }}-
       - name: Prepare reviewed coverage context for tested merge
         env:
           COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
