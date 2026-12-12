@@ -1,5 +1,5 @@
 -- GAME-26: oyun dış kimliği taşıma/ayırma koordinasyonunda katılımcı kaydı (Game koordinatör, Performance katılımcı).
--- Kullanıcı kararı (2026-12-12): Performance oyuna bağlı kayıtlarını (performance_sessions.game_id, performance_experiences.game_id)
+-- Hamza kararı (2026-12-12; Alper onayı BEKLİYOR, onaylanana kadar DEV'e dağıtılmamalı): Performance oyuna bağlı kayıtlarını (performance_sessions.game_id, performance_experiences.game_id)
 -- SAYMAZ ve işlemi bu nedenle REDDETMEZ; yazma engeli de koymaz. Bu tablo yalnız protokol kaydıdır: idempotent hazırlama, karar
 -- ve terminal mezar taşı (geç gelen hazırlama iptal edilmiş operasyonu yeniden açamaz). Satırlar otomatik silinmez.
 -- Kişisel veri tutulmaz: yalnız operasyon ve oyun kimlikleri.

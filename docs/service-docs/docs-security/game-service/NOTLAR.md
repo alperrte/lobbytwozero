@@ -138,7 +138,7 @@ Kanıt: `logs/ltz-game-dev-check.log`, `logs/ltz-dev-runtime-health.json`.
 
 Sekiz servis DEV'e dağıtıldı; `GAME_IDENTITY_COORDINATION_ENABLED=true` yalnız DEV `.env.dev`'de. Kaynak varsayılanı `false`. Gerçek DEV kabulü 17/17 PASS; sahip incelemeleri bekliyor. Ayrıntı: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md` §8.
 
-- 2026-12-12: **GAME-26 yedi katılımcı.** Performance pasif katılımcı olarak eklendi (saymaz/engellemez); `participants` varsayılanı ve açılış doğrulaması
+- 2026-12-12: **GAME-26 yedi katılımcı.** Performance pasif katılımcı olarak eklendi (saymaz/engellemez; Game sabit 0'ı "referans yok" sayar, Alper onayı BEKLİYOR); `participants` varsayılanı ve açılış doğrulaması
   `performance-service` içerir, `urls.performance-service=${PERFORMANCE_SERVICE_URL:}` eklendi. Bayrak açık ortamda Game'den önce Auth ve Performance
   dağıtılmalıdır (aksi halde prepare 503). Koordinatör kilit zaman aşımı artık 503 `GAME_IDENTITY_COORDINATION_UNAVAILABLE` verir; PostgreSQL 55P03,
   Spring JDBC'de `CannotAcquireLockException` değil `UncategorizedSQLException` olarak gelir ve repository'de dönüştürülür.

@@ -11,9 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * GAME-26 katılımcı tarafı (Game koordinatör). Kullanıcı kararı (2026-12-12): Performance, oyuna bağlı kayıtlarını
+ * GAME-26 katılımcı tarafı (Game koordinatör). Hamza kararı (2026-12-12; Alper onayı BEKLİYOR): Performance, oyuna bağlı kayıtlarını
  * ({@code performance_sessions.game_id}, {@code performance_experiences.game_id}) SAYMAZ ve işlemi bu nedenle reddetmez; yeni
- * yazımlara engel de koymaz. Hazırlama bu yüzden her zaman PREPARED'dır. Servis yalnız protokolü sağlar: idempotent hazırlama,
+ * yazımlara engel de koymaz. Hazırlama bu yüzden her zaman PREPARED'dır ve Game bunu "referans yok" sayar. Servis yalnız protokolü sağlar: idempotent hazırlama,
  * kararın kalıcı kaydı, çelişen yeniden çağrıların reddi ve geç gelen hazırlamayı geçersiz kılan terminal kayıt (mezar taşı).
  */
 @Service

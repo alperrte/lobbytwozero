@@ -104,12 +104,17 @@ Kararlar:
 5. **Kurtarma bağımsızlığı:** her katılımcı kendi çözücüsüyle Game'in kalıcı kararını sorar; PENDING, 404, Game/Auth erişilemez ya da gövde/katılımcı uyuşmazlığında engel KALKMAZ. Game'in teslim işçisi kapalı olsa da katılımcılar COMMITTED/ABORTED kararını kendileri uygular (gerçek süreç çökmesi senaryolarıyla doğrulandı: `ops/game26-integration.mjs`).
 6. **Özellik bayrağı:** varsayılan `false`; kapalıyken gerçek reassign/split 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`, durum/karar uçları ve kurtarma/teslim işçileri çalışır. Paylaşılan DEV etkinleştirmesi ayrı onay ister (aşağıdaki prosedür `GAME-26-Final-Denetim-ve-Devir.md` içindedir).
 
-Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (kullanıcı kararı, garanti dışı).
+Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (Hamza kararı, Alper onayı BEKLİYOR; garanti dışı).
 
 **Performance kararı (2026-12-12, Hamza; Alper incelemesi BEKLİYOR).** `performance_sessions.game_id` (V22) ve
 `performance_experiences.game_id` (V25) kullanıcı verisidir ve deneyimler yayımlanır. Performance protokole katılımcı olarak
 eklendi (`prepare`/`finalize`/`read` iç uçları, V26 `game_identity_operations`), ancak bu kayıtları **saymaz, yazma engeli koymaz
-ve reddetmez**: hazırlama her zaman `PREPARED`, `references[].count` sabit `0` ("kontrol edilmedi"). Karar sorgusu ve çözücü yoktur
+ve reddetmez**: hazırlama her zaman `PREPARED`, `references[].count` sabit `0`. **Game bu 0'ı "referans yok" olarak kabul eder**
+(`GameIdentityParticipantClient.validPrepared` yalnız `count == 0` yanıtını geçerli sayar; "denetlenmedi" ayrımı yoktur), yani Performance
+verisi denetlenmeden taşıma onaylanır. Karar sorgusu ve çözücü yoktur
 (engel olmadığından gerekmez; `performance-service` Auth istemcisi ve `decision:read` kapsamı eklenmedi). Bu, "yalnız referanssız oyun
 taşınır" kuralının **bilinçli bir istisnasıdır**: Performance verisi olan bir oyun reassign/split ile taşınabilir ve o veri eski
 oyun kimliğinde kalır. İstisnayı Alper onaylamalıdır; sayım ve yazma engeli istenirse ayrı görev ve yeni migration gerekir.
+Tutarlı seçenekler: (1) Performance gerçek katılımcı olur (iki tabloyu sayar, kayıt varsa `GAME_REFERENCES_EXIST`, hazırlık süresince yazımı engeller,
+karar çözücüsü ekler) ya da (2) Performance eklemesi geri alınır ve istisna bu belgede açıkça kalır. Seçim Performance sahibine (Alper) aittir;
+karar verilene kadar bu sürüm DEV'e dağıtılmamalıdır, çünkü V26 bir kez uygulandıktan sonra sessizce kaldırılamaz (Content V198'deki durum).

@@ -81,7 +81,7 @@ bu güvenceyi tek başına sağlamaz.
 - **Nisa — content-service:** `contents.game_id`; taslak dahil içerik oluşturma,
   oyun bağlama/değiştirme ve yeniden yayınlama gibi ilişki doğuran yollar korunmalıdır.
 - **Alper — performance-service:** (güncel, 2026-12-12) yalnız protokol katılımcısı: `prepare/finalize/read` iç uçları ve V26 kaydı eklendi;
-  `performance_sessions.game_id` ve `performance_experiences.game_id` SAYILMAZ ve yazma engellenmez (kullanıcı kararı, bilinçli istisna).
+  `performance_sessions.game_id` ve `performance_experiences.game_id` SAYILMAZ ve yazma engellenmez (Hamza kararı, Alper onayı BEKLİYOR; bilinçli istisna). Game sabit 0'ı "referans yok" sayar.
   Aşağıdaki "bütün kayıt yolları korunmalıdır" beklentisi Performance için uygulanmaz.
 - **Kerem — auth-service:** aşağıdaki dar servis-token hedef/kapsam çiftleri ve
   gerekiyorsa mevcut client kayıtlarının genişletilmesi. Auth referans katılımcısı değildir.
