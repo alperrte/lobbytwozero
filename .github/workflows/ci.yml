@@ -107,12 +107,16 @@ jobs:
           distribution: temurin
           java-version: "25"
           overwrite-settings: false
+      # v2: v1 entries lacked plugin runtime artifacts (Surefire JUnit Platform provider), so an exact v1 hit must not skip
+      # this job. A v1 entry may still seed a v2 miss: the full resolution below then adds whatever is missing.
       - id: maven-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: ltz-maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
-          restore-keys: ltz-maven-${{ runner.os }}-
+          key: ltz-maven-v2-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            ltz-maven-v2-${{ runner.os }}-
+            ltz-maven-${{ runner.os }}-
       - name: Resolve backend dependencies once
         if: steps.maven-cache.outputs.cache-hit != 'true'
         run: node pre-push/ci/maven-dependencies.mjs
@@ -166,8 +170,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: ltz-maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
-          restore-keys: ltz-maven-${{ runner.os }}-
+          key: ltz-maven-v2-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: ltz-maven-v2-${{ runner.os }}-
       - name: Prepare reviewed coverage context for tested merge
         env:
           COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
