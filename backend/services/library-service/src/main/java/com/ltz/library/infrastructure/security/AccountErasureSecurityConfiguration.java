@@ -40,6 +40,12 @@ public class AccountErasureSecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.DELETE, AccountErasureController.PATH).hasAuthority("SCOPE_account:erase")
+                        .requestMatchers(HttpMethod.POST, "/internal/v1/game-identity/operations/*/prepare")
+                            .access(GameIdentityCallerAuthorization.scope("game-identity:prepare"))
+                        .requestMatchers(HttpMethod.POST, "/internal/v1/game-identity/operations/*/finalize")
+                            .access(GameIdentityCallerAuthorization.scope("game-identity:finalize"))
+                        .requestMatchers(HttpMethod.GET, "/internal/v1/game-identity/operations/*")
+                            .access(GameIdentityCallerAuthorization.scope("game-identity:read"))
                         .requestMatchers(HttpMethod.GET, "/internal/v1/library/users/*/entries", "/internal/v1/library/users/*/entries/statistics")
                             .hasAuthority("SCOPE_library:profile:read")
                         .requestMatchers(HttpMethod.GET, "/internal/v1/library/users/*/recommendation-signals")

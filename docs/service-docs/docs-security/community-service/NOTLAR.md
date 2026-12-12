@@ -18,3 +18,10 @@
 - Son tam doğrulama: **501/501 PASS**, LINE %99,13, değişen executable satırlar %94,12;
   yeni kalite ihlali 0 (mevcut PMD borcu 6). Trivy runtime HIGH/CRITICAL 0; merkezi
   kontrol `BACKEND TEST CHECK PASSED`. Game/Community/Gateway fixture kabulü 17/17 PASS.
+
+## 11 Aralık 2026 — GAME-26 katılımcı uçları (Hamza tarafından eklendi; Nisa gözden geçirecek)
+
+- Community, Game'in kimlik koordinasyonuna katılımcıdır (prepare/finalize/durum, migration V183, `game_identity_operations`). Kullanıcının açık talimatıyla Hamza ekledi; servis sahibi Nisa'dır. Sayılan ilişkiler: `posts.game_id` ve `forums.game_id` (tüm durumlar).
+- Yazma engeli yeni `GameLinkedWriter` ve `GameContentQuotaAdapter` içindedir (`PostService`, `ForumService` bunu kullanır). Bu nedenle mevcut Nisa testleri (`PostServiceTest`, `GameContentCreationTest`, `ForumServiceTest`, `ForumServiceIntegrationTest`, `ForumPostIntegrationTest`, `RepostServiceIntegrationTest`, `PostControllerTest`, `GameContentQuotaIntegrationTest`) yeni bağımlılığa uyarlandı; davranış beklentileri değişmedi.
+- Önceden var olan, değiştirilmeyen özellik: servis-token çözücüsü audience listesinde `community-service` bulunan çok-audience token'ı kabul eder (Auth çok-audience token üretmez).
+- Doğrulama: izole PostgreSQL ile `-Pci verify` PASS (541 test, Checkstyle yeni ihlal 0; PMD uyarıları yalnız önceden var olan dosyalarda). Gerçek Auth + Game + katılımcılar ortak kabulü, Sonar ve DEV dağıtımı NOT VERIFIED.

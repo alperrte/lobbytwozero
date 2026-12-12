@@ -40,7 +40,9 @@ class HardwareDealLinkPreviewServiceTest {
 
     private static HardwareDealLinkPreviewService service(DealLinkSource source) {
         var writes = new HardwareReviewWriteRepository(null) {
-            @Override public void limit(UUID actorId, String peer, boolean moderator) { }
+            @Override public void limit(UUID actorId, String peer, boolean moderator) {
+                // Hız sınırı bu testin konusu değil; ön izleme akışı sınırsız çalışır.
+            }
         };
         return new HardwareDealLinkPreviewService(source, new DealImageSanitizer(), writes, UUID::randomUUID);
     }
@@ -78,8 +80,9 @@ class HardwareDealLinkPreviewServiceTest {
 
     @Test
     void invalidLinksAreRejectedBeforeAnyRequest() {
+        var service = service(new Source(true, "", null));
         for (var url : new String[] {"http://itopya.com", "https://127.0.0.1/", "https://localhost/", "javascript:alert(1)"}) {
-            assertThatThrownBy(() -> service(new Source(true, "", null)).preview(url, "peer"))
+            assertThatThrownBy(() -> service.preview(url, "peer"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

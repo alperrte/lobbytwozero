@@ -43,9 +43,12 @@ public class ForumService {
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
 
+	private final GameLinkedWriter gameLinkedWriter;
+
 	public ForumService(ForumRepository forumRepository, GameCatalogPort gameCatalog, ForumMapper forumMapper,
-			CurrentUserPort currentUser, Clock clock) {
+			CurrentUserPort currentUser, GameLinkedWriter gameLinkedWriter, Clock clock) {
 		this.forumRepository = forumRepository;
+		this.gameLinkedWriter = gameLinkedWriter;
 		this.gameCatalog = gameCatalog;
 		this.forumMapper = forumMapper;
 		this.currentUser = currentUser;
@@ -69,7 +72,7 @@ public class ForumService {
 		Forum forum = Forum.open(creatorId, request.gameId(), request.slug(), request.title().strip(),
 				normalizeDescription(request.description()), Instant.now(clock));
 		try {
-			return forumMapper.toResponse(forumRepository.saveAndFlush(forum));
+			return forumMapper.toResponse(gameLinkedWriter.saveForum(forum));
 		} catch (DataIntegrityViolationException _) {
 			throw new ForumSlugTakenException();
 		}

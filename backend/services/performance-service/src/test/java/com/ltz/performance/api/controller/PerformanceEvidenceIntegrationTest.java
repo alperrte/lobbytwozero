@@ -289,12 +289,12 @@ class PerformanceEvidenceIntegrationTest extends PostgresIntegrationSupport {
         // Geçersiz değerler
         for (Object[] bad : new Object[][]{{RES, "EPIC", "NATIVE_RASTER"}, {RES, "HIGH", "UPSCALED"},
                 {"99999999x1080", "HIGH", "NATIVE_RASTER"}, {"20000x1080", "HIGH", "NATIVE_RASTER"}}) {
-            assertThatThrownBy(() -> jdbc.update(insert, id, o.id(), o.link(), o.game(), o.profile(), id, 1L, bad[0],
-                    bad[1], bad[2])).isInstanceOf(DataIntegrityViolationException.class);
+            Object[] invalid = {id, o.id(), o.link(), o.game(), o.profile(), id, 1L, bad[0], bad[1], bad[2]};
+            assertThatThrownBy(() -> jdbc.update(insert, invalid)).isInstanceOf(DataIntegrityViolationException.class);
         }
         // Profil bağlantısı olmadan bağlam yok
-        assertThatThrownBy(() -> jdbc.update(insert, id, o.id(), o.link(), o.game(), null, id, 1L, RES, "HIGH",
-                "NATIVE_RASTER")).isInstanceOf(DataIntegrityViolationException.class);
+        Object[] withoutProfile = {id, o.id(), o.link(), o.game(), null, id, 1L, RES, "HIGH", "NATIVE_RASTER"};
+        assertThatThrownBy(() -> jdbc.update(insert, withoutProfile)).isInstanceOf(DataIntegrityViolationException.class);
         // Örnek bağlamı başka oturumun bağlamını gösteremez
         UUID a = seed(o, now.minus(1, ChronoUnit.DAYS), 3, RES, "HIGH", 5, 0, 0);
         UUID b = seed(o, now.minus(2, ChronoUnit.DAYS), 3, RES, "HIGH", 5, 0, 0);

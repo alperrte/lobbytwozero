@@ -50,7 +50,7 @@ public class HardwareDealLinkPreviewService {
             if (bytes.isEmpty()) return null;
             var safe = sanitizer.sanitize(bytes.get());
             return new PreviewImage(safe.mimeType(), Base64.getEncoder().encodeToString(safe.content()));
-        } catch (IllegalArgumentException | HardwareInvalidImageException exception) {
+        } catch (IllegalArgumentException | HardwareInvalidImageException _) {
             return null;
         }
     }

@@ -178,6 +178,39 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
     }
 
     @Test
+    void gameAltiKatilimciyaKimlikKapsamlariylaTokenAlirKatilimcilarYalnizKararOkur() throws Exception {
+        for (String participant : new String[] {"library-service", "review-service", "community-service", "content-service",
+                "event-service", "lfp-service"}) {
+            String body = tokenRequest("game-service", GAME_CLIENT_SECRET, participant).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            JWTClaimsSet claims = SignedJWT.parse(JsonPath.<String>read(body, "$.accessToken")).getJWTClaimsSet();
+            assertThat(claims.getAudience()).containsExactly(participant);
+            assertThat(claims.getSubject()).isEqualTo("svc:game-service");
+            assertThat(claims.getStringClaim("scope")).contains("game-identity:prepare", "game-identity:finalize",
+                    "game-identity:read").doesNotContain("decision");
+            assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr", "account_id");
+        }
+        Object[][] participants = {{"library-service", LIBRARY_CLIENT_SECRET}, {"review-service", REVIEW_CLIENT_SECRET},
+                {"event-service", EVENT_CLIENT_SECRET}, {"lfp-service", LFP_CLIENT_SECRET}, {"content-service", CONTENT_CLIENT_SECRET},
+                {"community-service", COMMUNITY_CLIENT_SECRET}};
+        for (Object[] participant : participants) {
+            String client = (String) participant[0];
+            String secret = (String) participant[1];
+            String body = tokenRequest(client, secret, "game-service").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scope").value("game-identity:decision:read")).andReturn().getResponse().getContentAsString();
+            JWTClaimsSet claims = SignedJWT.parse(JsonPath.<String>read(body, "$.accessToken")).getJWTClaimsSet();
+            assertThat(claims.getAudience()).containsExactly("game-service");
+            assertThat(claims.getSubject()).isEqualTo("svc:" + client);
+            // Katılımcılar birbirine ve Game dışına kimlik kapsamı alamaz.
+            tokenRequest(client, secret, client).andExpect(status().isForbidden());
+            tokenRequest(client, secret, "event-service".equals(client) ? "lfp-service" : "event-service").andExpect(status().isForbidden());
+        }
+        // Başkasının anahtarı geçmez; Performance için istemci tanımı yoktur.
+        tokenRequest("event-service", LFP_CLIENT_SECRET, "game-service").andExpect(status().isUnauthorized());
+        tokenRequest("performance-service", GAME_CLIENT_SECRET, "game-service").andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void hardwarePerformanceIcinCihazDogrulamaTokeniniYalnizAktifTekHesabaBagliAlir() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
 
@@ -203,9 +236,8 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("hardware-service", HARDWARE_CLIENT_SECRET, "user-service").andExpect(status().isOk());
         // Başka istemciler Performance'a cihaz doğrulama için token alamaz.
         tokenRequest("library-service", LIBRARY_CLIENT_SECRET, "performance-service").andExpect(status().isForbidden());
-        // GAME-26: Game beş katılımcının hepsini çağırır; Performance'a yalnız kimlik kapsamlarıyla token alır, cihaz/özet kapsamıyla alamaz.
-        tokenRequest("game-service", GAME_CLIENT_SECRET, "performance-service")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.scope").value("game-identity:finalize game-identity:prepare game-identity:read"));
+        // GAME-26: Performance kapsam dışıdır; Game'in Performance hedefi ve Performance istemcisi yoktur.
+        tokenRequest("game-service", GAME_CLIENT_SECRET, "performance-service").andExpect(status().isForbidden());
     }
 
     @Test
@@ -305,9 +337,9 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
         performanceTokenRequest("library-service", LIBRARY_CLIENT_SECRET, account.toString())
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SERVICE_AUDIENCE_FORBIDDEN"));
-        // Game'in performance hedefi hesaba bağlı değildir; hesap bağlamak (accountId) reddedilir.
+        // Game'in Performance hedefi yoktur (GAME-26 kapsamı dışı); hesap bağlamak da hedef vermez.
         performanceTokenRequest("game-service", GAME_CLIENT_SECRET, account.toString())
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SERVICE_ACCOUNT_BINDING_INVALID"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SERVICE_AUDIENCE_FORBIDDEN"));
         performanceTokenRequest("hardware-service", RECOMMENDATION_CLIENT_SECRET, account.toString())
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CLIENT"));
         performanceTokenRequest("recommendation-service", HARDWARE_CLIENT_SECRET, account.toString())

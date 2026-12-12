@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.community.application.port.GameContentQuotaPort;
+import com.ltz.community.application.service.GameIdentityGuard;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.exception.TooManyGameContentException;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
@@ -18,10 +19,12 @@ public class GameContentQuotaAdapter implements GameContentQuotaPort {
 
 	private final JdbcTemplate jdbc;
 	private final PostRepository postRepository;
+	private final GameIdentityGuard identityGuard;
 
-	public GameContentQuotaAdapter(JdbcTemplate jdbc, PostRepository postRepository) {
+	public GameContentQuotaAdapter(JdbcTemplate jdbc, PostRepository postRepository, GameIdentityGuard identityGuard) {
 		this.jdbc = jdbc;
 		this.postRepository = postRepository;
+		this.identityGuard = identityGuard;
 	}
 
 	@Override
@@ -34,6 +37,7 @@ public class GameContentQuotaAdapter implements GameContentQuotaPort {
 		if (postRepository.countByAuthorIdAndContentTypeIsNotNullAndCreatedAtAfter(authorId, since) >= maximum) {
 			throw new TooManyGameContentException();
 		}
+		identityGuard.requireWritable(post.getGameId()); // GAME-26: açık kimlik operasyonu olan oyuna içerik yazılmaz
 		return postRepository.saveAndFlush(post);
 	}
 }

@@ -48,6 +48,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return handleExceptionInternal(exception, problem, headers, status, request);
 	}
 
+	/** GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında da kodlu döner. */
+	@ExceptionHandler(com.ltz.event.domain.exception.GameIdentityException.class)
+	public ProblemDetail handleGameIdentity(com.ltz.event.domain.exception.GameIdentityException exception) {
+		return GameIdentityExceptionHandler.problem(exception);
+	}
+
 	@ExceptionHandler(AuthenticationRequiredException.class)
 	public ProblemDetail handleAuthenticationRequired(AuthenticationRequiredException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Authentication is required.");

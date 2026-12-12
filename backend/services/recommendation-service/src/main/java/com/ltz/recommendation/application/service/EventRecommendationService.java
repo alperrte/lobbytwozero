@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +36,7 @@ public class EventRecommendationService {
     static final int GENRE_WEIGHT = 60;
     static final int PLATFORM_WEIGHT = 40;
     private static final int GAME_BATCH = 100;
+    private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]");
 
     public record Item(UUID eventId, String type, String title, Instant startsAt, Instant endsAt, UUID gameId, int score,
             List<String> sharedGenres, List<String> sharedPlatforms) {}
@@ -116,14 +118,14 @@ public class EventRecommendationService {
         long score = GENRE_WEIGHT * jaccard(sharedGenres, viewerGenres, eventGenres)
                 + PLATFORM_WEIGHT * jaccard(sharedPlatforms, viewerPlatforms, eventPlatforms);
         return new Item(event.id(), event.type(), event.title(), event.startsAt(), event.endsAt(), event.gameId(),
-                (int) Math.max(1, Math.min(10000, score)), List.copyOf(sharedGenres), List.copyOf(sharedPlatforms));
+                Math.clamp(score, 1, 10000), List.copyOf(sharedGenres), List.copyOf(sharedPlatforms));
     }
 
     /** Küçük harf ve harf/rakam dışı karakterler atılır: NINTENDO_SWITCH ile nintendo-switch eşleşir. */
     static Set<String> normalized(Collection<String> values) {
         Set<String> result = new TreeSet<>();
         for (String value : values) {
-            String key = value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+            String key = NON_ALPHANUMERIC.matcher(value.toLowerCase(Locale.ROOT)).replaceAll("");
             if (!key.isEmpty()) result.add(key);
         }
         return result;

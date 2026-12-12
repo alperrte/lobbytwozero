@@ -4,13 +4,13 @@ import com.ltz.hardware.api.dto.response.DealImageContent;
 import com.ltz.hardware.api.dto.response.DealImageInfo;
 import com.ltz.hardware.domain.entity.CatalogText;
 import com.ltz.hardware.domain.enums.DealVoteDirection;
-import java.sql.ResultSet;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -62,9 +62,8 @@ public class HardwareDealJdbcRepository {
         if (postIds.isEmpty()) return Map.of();
         var found = new HashMap<UUID, DealVoteDirection>();
         named.query("SELECT post_id, direction FROM hardware_deal_votes WHERE user_id = :user AND post_id IN (:ids)",
-                Map.of("user", userId, "ids", postIds), (ResultSet rs) -> {
-                    found.put(rs.getObject(1, UUID.class), DealVoteDirection.valueOf(rs.getString(2)));
-                });
+                Map.of("user", userId, "ids", postIds), (RowCallbackHandler) rs ->
+                        found.put(rs.getObject(1, UUID.class), DealVoteDirection.valueOf(rs.getString(2))));
         return found;
     }
 
@@ -99,9 +98,8 @@ public class HardwareDealJdbcRepository {
         if (postIds.isEmpty()) return Map.of();
         var found = new HashMap<UUID, DealImageInfo>();
         named.query("SELECT post_id, width, height, mime_type, version FROM hardware_deal_post_images WHERE post_id IN (:ids)",
-                Map.of("ids", postIds), (ResultSet rs) -> {
-                    found.put(rs.getObject(1, UUID.class), new DealImageInfo(rs.getInt(2), rs.getInt(3), rs.getString(4), rs.getLong(5)));
-                });
+                Map.of("ids", postIds), (RowCallbackHandler) rs ->
+                        found.put(rs.getObject(1, UUID.class), new DealImageInfo(rs.getInt(2), rs.getInt(3), rs.getString(4), rs.getLong(5))));
         return found;
     }
 

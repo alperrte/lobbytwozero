@@ -68,10 +68,10 @@ class RecommendationAnalyticsIntegrationTest {
         Observation observation = generated();
         try (var executor = Executors.newFixedThreadPool(4)) {
             List<Callable<Void>> tasks = new ArrayList<>();
-            for (int index = 0; index < 12; index++) tasks.add(() -> { analytics.record(observation); return null; });
+            for (int index = 0; index < 12; index++) tasks.add(() -> { analytics.observe(observation); return null; });
             for (var result : executor.invokeAll(tasks)) result.get();
         }
-        analytics.record(observation);
+        analytics.observe(observation);
         var totals = analytics.totals(Instant.now().minusSeconds(60), Instant.now().plusSeconds(1));
         assertThat(totals.getExecutions()).isEqualTo(1);
         assertThat(totals.getResults()).isEqualTo(2);
@@ -81,10 +81,10 @@ class RecommendationAnalyticsIntegrationTest {
     @Test
     void duplicateWithChangedPayloadIsRejectedWithoutChangingMetrics() {
         Observation observation = generated();
-        analytics.record(observation);
+        analytics.observe(observation);
         Observation conflict = new Observation(observation.runId(), "rules-v2", observation.occurredAt(),
                 RecommendationOutcome.GENERATED, 3, 2, 5000);
-        assertThatThrownBy(() -> analytics.record(conflict)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> analytics.observe(conflict)).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT algorithm_version FROM recommendation_observations", String.class))
                 .isEqualTo("rules-v1");
     }
@@ -92,7 +92,7 @@ class RecommendationAnalyticsIntegrationTest {
     @Test
     void databaseEnforcesBoundsStatusAndPrimaryKey() {
         Observation observation = generated();
-        analytics.record(observation);
+        analytics.observe(observation);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO recommendation_observations SELECT * FROM recommendation_observations"))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         for (String mutation : List.of("candidate_count = 501", "result_count = 51", "total_score = -1",
@@ -104,7 +104,7 @@ class RecommendationAnalyticsIntegrationTest {
 
     @Test
     void retentionRejectsOldOrFutureEventsAndPurgesOnlyExpiredRows() {
-        analytics.record(generated());
+        analytics.observe(generated());
         jdbc.update("INSERT INTO recommendation_observations (id, algorithm_version, occurred_at, outcome, "
                 + "candidate_count, result_count, total_score) VALUES (?, 'rules-v1', now() - interval '31 days', 'EMPTY', 0, 0, 0)",
                 UUID.randomUUID());
@@ -112,7 +112,7 @@ class RecommendationAnalyticsIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_observations", Integer.class)).isEqualTo(1);
         for (Instant time : List.of(Instant.now().minus(31, ChronoUnit.DAYS), Instant.now().plusSeconds(120))) {
             Observation observation = new Observation(UUID.randomUUID(), "rules-v1", time, RecommendationOutcome.EMPTY, 0, 0, 0);
-            assertThatThrownBy(() -> analytics.record(observation)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> analytics.observe(observation)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
