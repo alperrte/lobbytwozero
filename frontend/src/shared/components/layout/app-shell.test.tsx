@@ -109,7 +109,7 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
     const links = nav.querySelectorAll("a");
-    expect(links).toHaveLength(12);
+    expect(links).toHaveLength(13);
     expect(links[1]).toHaveAttribute("href", "/tr/oyunlar");
     expect(within(nav).getByRole("link", { name: "İncelemeler" })).toHaveAttribute("href", "/tr/incelemeler");
     expect(within(nav).queryByRole("button", { name: "İncelemeler — Yakında" })).not.toBeInTheDocument();
@@ -120,6 +120,7 @@ describe("AppShell", () => {
     expect(within(nav).queryByRole("button", { name: "Kütüphanem — Yakında" })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Performans" })).toHaveAttribute("href", "/tr/performans");
     expect(within(nav).getByRole("link", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
+    expect(within(nav).getByRole("link", { name: "Haberler" })).toHaveAttribute("href", "/tr/haberler");
     expect(links[0]).toHaveAttribute("href", "/tr");
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(nav.querySelectorAll('a[href="#"]')).toHaveLength(0);
@@ -129,8 +130,8 @@ describe("AppShell", () => {
     expect(nav).not.toHaveTextContent("Profil");
     expect(nav).not.toHaveTextContent("Bilgisayarlarım");
     expect(nav).toHaveTextContent("Kampanyalar");
-    // İncelemeler, Sana Özel, Mesajlar, Takım Bul ve Performans dahil on iki bağlantı açıktır; iki öğe henüz hazır değildir.
-    expect(screen.getAllByText("Yakında")).toHaveLength(2);
+    // Haberler, İncelemeler, Sana Özel, Mesajlar, Takım Bul ve Performans dahil on üç bağlantı açıktır; yalnız Etkinlikler henüz hazır değildir.
+    expect(screen.getAllByText("Yakında")).toHaveLength(1);
   });
 
   it("14 öğeyi üç grupta, belirlenen sırayla sunar", () => {
@@ -184,21 +185,21 @@ describe("AppShell", () => {
 
   it("'Yakında' öğeleri tıklanamaz: bağlantı değil, aria-disabled düğmedir", () => {
     renderShell();
-    const news = screen.getByRole("button", { name: "Haberler — Yakında" });
-    expect(news).toHaveAttribute("aria-disabled", "true");
-    expect(news.closest("a")).toBeNull();
-    // İncelemeler, Sana Özel, Mesajlar, Takım Bul ve Performans dahil on iki bağlantı açıktır; diğer iki öğe pasiftir.
+    const events = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
+    expect(events).toHaveAttribute("aria-disabled", "true");
+    expect(events.closest("a")).toBeNull();
+    // Haberler dahil on üç bağlantı açıktır; yalnız Etkinlikler pasiftir.
     expect(
       screen.getAllByRole("button", { name: /— Yakında$/ })
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it("'Yakında' öğesine odaklanınca tooltip çıkar, Escape ile kapanır", () => {
     renderShell();
-    const news = screen.getByRole("button", { name: "Haberler — Yakında" });
-    fireEvent.focus(news);
+    const events = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
+    fireEvent.focus(events);
     const tooltip = document.body.querySelector("span[aria-hidden='true'].fixed");
-    expect(tooltip).toHaveTextContent("Haberler — Yakında");
+    expect(tooltip).toHaveTextContent("Etkinlikler — Yakında");
 
     act(() => {
       fireEvent.keyDown(document, { key: "Escape" });

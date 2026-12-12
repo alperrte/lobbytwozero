@@ -698,6 +698,14 @@
     "forYouHistory": {
       "title": "Recommendation History",
       "description": "Game recommendations you created in the last 30 days."
+    },
+    "news": {
+      "title": "News and Announcements",
+      "description": "Gaming news, community posts and official announcements from the LTZ team."
+    },
+    "newsAnnouncements": {
+      "title": "Official Announcements",
+      "description": "Platform, event and campaign announcements from the LTZ team."
     }
   },
   "Footer": {
@@ -3561,6 +3569,522 @@
     },
     "toast": {
       "close": "Dismiss notification"
+    }
+  },
+  "Content": {
+    "type": {
+      "NEWS": "News",
+      "ANNOUNCEMENT": "Official announcement",
+      "USER_CONTENT": "User content"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "REMOVED": "Removed",
+      "ARCHIVED": "Archived"
+    },
+    "campaign": {
+      "activeUntil": "Active · until {date}",
+      "upcoming": "Upcoming · {date}",
+      "expired": "Expired"
+    },
+    "locale": {
+      "tr": "Türkçe",
+      "en": "English"
+    },
+    "author": {
+      "deleted": "Deleted account",
+      "anonymous": "LTZ user",
+      "loading": "Loading author",
+      "team": "LTZ Team"
+    },
+    "image": {
+      "altFallback": "Image for {title}"
+    },
+    "state": {
+      "loading": "Loading…",
+      "errorTitle": "Content could not be loaded",
+      "retry": "Try again",
+      "loadingMore": "Loading…",
+      "loadMore": "Show more",
+      "signIn": "Sign in"
+    },
+    "errors": {
+      "network": "The server could not be reached. Check your connection and try again.",
+      "validation": "Some of the information is invalid. Check the fields and try again.",
+      "unauthorized": "Your session has expired. Sign in again to continue.",
+      "forbidden": "You are not allowed to do this.",
+      "notFound": "The content was not found or is no longer available.",
+      "conflict": "The content changed somewhere else. Refresh the page and try again.",
+      "conflictCreate": "You already have content with the same text, or you reached your active draft limit. Check your drafts.",
+      "conflictSave": "The content changed meanwhile or cannot be edited in its current state. Refresh the page and try again.",
+      "conflictPublish": "The content cannot be published in its current state (it may already be published or removed). Refresh the page.",
+      "conflictDelete": "The content cannot be deleted in its current state. Refresh the page and try again.",
+      "imageLimit": "Image limit reached (up to 6 images).",
+      "notPublished": "Only published content can be featured.",
+      "tooLarge": "The data sent is too large. Images can be at most 2 MB.",
+      "unsupportedMedia": "This file type is not supported. Upload JPG or PNG only.",
+      "publishRules": "Publishing rules are not met: each language needs a title of at least 5 and a body of at least 30 characters.",
+      "imageInvalid": "The image could not be processed. Make sure the file is not corrupt and fits the size limits.",
+      "gameUnavailable": "The selected game was not found or is no longer available.",
+      "eventNotLinkable": "The event could not be linked: it does not exist, was cancelled or has ended.",
+      "unprocessable": "The request could not be processed. Check the fields and try again.",
+      "rateLimited": "Too many requests were sent.",
+      "quotaReached": "You reached the hourly content creation limit.",
+      "gameServiceDown": "Game details cannot be verified right now. Try again shortly.",
+      "eventServiceDown": "Event details cannot be verified right now. Try again shortly.",
+      "imageBusy": "The image cannot be processed right now.",
+      "unavailable": "The service is unavailable right now. Try again shortly.",
+      "server": "An unexpected server error occurred. Try again shortly.",
+      "retryAfterMinutes": "You can try again in {minutes} minutes.",
+      "retryAfterSeconds": "You can try again in {seconds} seconds."
+    },
+    "nav": {
+      "label": "News section",
+      "news": "News",
+      "announcements": "Official announcements",
+      "mine": "My content",
+      "drafts": "My drafts"
+    },
+    "actions": {
+      "newAnnouncement": "Create announcement",
+      "create": "Write news"
+    },
+    "hero": {
+      "title": "News and Announcements",
+      "description": "News from the gaming world, posts by the community and official announcements from the LTZ team in one place."
+    },
+    "card": {
+      "event": "Event"
+    },
+    "game": {
+      "loading": "Loading game…",
+      "selected": "Selected game",
+      "clear": "Clear {label}",
+      "placeholder": "Search games",
+      "results": "Game results",
+      "searching": "Searching…",
+      "failed": "Games cannot be searched right now.",
+      "none": "No matching games."
+    },
+    "filters": {
+      "label": "Search and filter news",
+      "search": "Search news",
+      "searchPlaceholder": "Search titles and text",
+      "searchIssue": {
+        "tooShort": "Search must be at least {min} characters.",
+        "tooLong": "Search can be at most {max} characters.",
+        "control": "The search contains invalid characters."
+      },
+      "type": "Type",
+      "allTypes": "All types",
+      "category": "Category",
+      "allCategories": "All categories",
+      "campaign": {
+        "label": "Campaign status",
+        "all": "All campaigns",
+        "ACTIVE": "Active",
+        "UPCOMING": "Upcoming",
+        "EXPIRED": "Expired"
+      },
+      "game": "Filter by game",
+      "period": {
+        "label": "Date",
+        "all": "Any time",
+        "day": "Last 24 hours",
+        "week": "Last 7 days",
+        "month": "Last 30 days",
+        "year": "Last year"
+      },
+      "eventFilter": "Announcements for an event",
+      "clearEvent": "Clear event filter",
+      "clear": "Clear filters",
+      "groupPlatforms": "Platforms",
+      "groupTopics": "Topics"
+    },
+    "home": {
+      "results": "Results",
+      "featured": "Featured story",
+      "latest": "Latest news",
+      "allNews": "All news",
+      "emptyTitle": "No published news yet",
+      "emptyDescription": "You can write the first story. Save it as a draft and publish when it is ready.",
+      "noResultsTitle": "No results",
+      "noResultsDescription": "Try a different search or change the filters."
+    },
+    "announcements": {
+      "title": "Official announcements",
+      "description": "Platform, event and campaign announcements from the LTZ team.",
+      "listLabel": "Official announcement list",
+      "noResults": "No announcements match these filters.",
+      "emptyTitle": "No official announcements yet",
+      "emptyDescription": "Announcements from the LTZ team will appear here."
+    },
+    "gallery": {
+      "roleDescription": "image gallery",
+      "previous": "Previous image",
+      "next": "Next image",
+      "position": "Image {current} of {total}",
+      "slide": "image"
+    },
+    "detail": {
+      "loading": "Loading content…",
+      "notFoundTitle": "Content not found",
+      "notFoundDescription": "This content may have been removed, not published yet, or never existed.",
+      "backToNews": "Back to news",
+      "backToAnnouncements": "Back to announcements",
+      "breadcrumb": "Location",
+      "featured": "Featured",
+      "updated": "Updated:",
+      "gallery": "Content images",
+      "noBody": "This content has no body text yet.",
+      "aside": "Content details",
+      "removedTitle": "This content was removed",
+      "removedDescription": "Removed content is hidden from everyone and cannot be edited.",
+      "removalReason": "Reason for removal:",
+      "privateTitle": "This content is not published yet",
+      "privateDescription": "Only you (and admins, for official announcements) can see this draft. It becomes public once published.",
+      "fallbackLocale": "This content has no translation in this language; it is shown in {shown}.",
+      "readIn": "Reading language",
+      "game": "Related game",
+      "categories": "Categories",
+      "related": "Related game and categories",
+      "sourcesLabel": "{count, plural, one {Source:} other {Sources:}}",
+      "newTab": "(opens in a new tab)"
+    },
+    "event": {
+      "label": "Linked event",
+      "loading": "Loading event details…",
+      "linked": "This announcement is linked to an event.",
+      "cancelled": "The event was cancelled.",
+      "ended": "The event has ended.",
+      "signIn": "Sign in",
+      "signInHint": "to see the current event status.",
+      "related": "Announcements for this event"
+    },
+    "manage": {
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published": "Content published.",
+      "edit": "Edit",
+      "feature": "Feature",
+      "unfeature": "Remove from featured",
+      "featuredOn": "Content featured.",
+      "featuredOff": "Removed from featured.",
+      "delete": "Delete",
+      "deleteTitle": "Delete this content?",
+      "deleteDescription": "The content, its images and translations will be deleted permanently. This cannot be undone.",
+      "deleteConfirm": "Delete permanently",
+      "deleting": "Deleting…",
+      "cancel": "Cancel",
+      "campaignLocked": "Only admins can edit campaign content; you can delete it.",
+      "actions": "Content actions"
+    },
+    "moderation": {
+      "title": "Moderation history",
+      "loading": "Loading history…",
+      "empty": "No moderation decisions for this content.",
+      "system": "System",
+      "by": "{actor} ({role})",
+      "action": {
+        "REMOVE": "Removed",
+        "RESTORE": "Restored"
+      },
+      "role": {
+        "MODERATOR": "Moderator",
+        "ADMIN": "Admin"
+      }
+    },
+    "mine": {
+      "title": "My content",
+      "description": "News and posts you wrote: drafts, published and removed.",
+      "draftsTitle": "My drafts",
+      "draftsDescription": "Content you have not published yet. Edit it and publish when it is ready.",
+      "filters": "List filters",
+      "scope": {
+        "label": "Scope",
+        "OWN": "My content",
+        "OFFICIAL": "Official announcements"
+      },
+      "statusFilter": "Status",
+      "allStatuses": "All statuses",
+      "typeFilter": "Type",
+      "allTypes": "All types",
+      "status": {
+        "DRAFT": "Draft",
+        "PUBLISHED": "Published",
+        "REMOVED": "Removed",
+        "ARCHIVED": "Archived"
+      },
+      "type": {
+        "NEWS": "News",
+        "ANNOUNCEMENT": "Official announcement",
+        "USER_CONTENT": "User content"
+      },
+      "empty": "You have no content yet",
+      "draftsEmpty": "You have no drafts",
+      "emptyDescription": "Write a new story; save it as a draft and publish whenever you like.",
+      "noResults": "No content matches these filters.",
+      "featured": "Featured",
+      "publishedAt": "Published:",
+      "updatedAt": "Last edited:",
+      "removalReason": "Reason for removal:",
+      "noReason": "No reason given.",
+      "signInTitle": "Sign in to see your content",
+      "signInDescription": "Your drafts and published content belong to your account."
+    },
+    "eventPicker": {
+      "label": "Linked event",
+      "placeholder": "Search events",
+      "hint": "Only events that have not ended or been cancelled are listed.",
+      "loading": "Loading event…",
+      "unknown": "Event details could not be read",
+      "clear": "Remove event link",
+      "results": "Event results",
+      "searching": "Searching…",
+      "failed": "Events cannot be searched right now.",
+      "none": "No matching open events."
+    },
+    "images": {
+      "rights": "Only upload images you have the right to use. If you use someone else's image, credit the source; content reported for rights violations may be removed.",
+      "listLabel": "Content images",
+      "cover": "Cover",
+      "pending": "Uploads on save",
+      "pendingAlt": "Preview of image {index} to upload",
+      "noAlt": "no alt text",
+      "altFixed": "Alt text cannot be changed later; delete and re-upload the image to change it.",
+      "remove": "Remove image {index}",
+      "altTr": "Alt text for image {index} (Turkish)",
+      "altEn": "Alt text for image {index} (English)",
+      "altIssue": {
+        "tooLong": "Alt text can be at most {max} characters.",
+        "control": "Alt text contains invalid characters."
+      },
+      "rules": "Up to {count} images · JPG or PNG · up to {size} MB per file · sides up to {side} px",
+      "used": "{count} / {max} images",
+      "choose": "Choose images",
+      "reading": "Reading images…",
+      "full": "Image limit reached",
+      "rejectedTitle": "Some files could not be added:",
+      "reject": {
+        "type": "{name}: only JPG or PNG can be uploaded.",
+        "size": "{name}: the file exceeds the {size} MB limit.",
+        "empty": "{name}: the file is empty.",
+        "duplicate": "{name}: this file is already added.",
+        "count": "{name}: up to {max} images can be added.",
+        "dimensions": "{name}: the image is too large (sides up to {side} px, up to 12 megapixels).",
+        "unreadable": "{name}: the image could not be read."
+      }
+    },
+    "preview": {
+      "title": "Live preview",
+      "device": "Preview device",
+      "desktop": "Desktop",
+      "mobile": "Mobile",
+      "region": "Content preview",
+      "empty": "Your content will appear here as you write.",
+      "untitled": "Untitled content",
+      "officialBy": "LTZ Team · official announcement",
+      "images": "{count} images"
+    },
+    "editor": {
+      "counter": "{count} / {max}",
+      "loading": "Preparing the editor…",
+      "optional": "optional",
+      "titleNews": "Write news",
+      "titleAnnouncement": "Create official announcement",
+      "titleEdit": "Edit content",
+      "descriptionNews": "Save it as a draft first and publish when it is ready. The preview updates as you type.",
+      "descriptionAnnouncement": "Prepare an official announcement on behalf of LTZ. Announcements are shown apart from user content.",
+      "descriptionEdit": "Saved changes also update the published content; publishing rules apply again.",
+      "signInTitle": "Sign in to write content",
+      "signInDescription": "Your drafts are saved to your account and only you can see them.",
+      "adminOnlyTitle": "This page is for admins only",
+      "adminOnlyDescription": "Only LTZ admins can create official announcements. Use the Write news page to write a story.",
+      "notFoundTitle": "Content not found",
+      "notFoundDescription": "This content may have been deleted, or you are not allowed to edit it.",
+      "locked": {
+        "removed": {
+          "title": "Removed content cannot be edited",
+          "description": "This content was removed by moderation. You can see the reason on the My content page."
+        },
+        "campaign": {
+          "title": "Only admins can edit campaign content",
+          "description": "A campaign is attached to this content. You cannot edit it, but you can delete it."
+        },
+        "forbidden": {
+          "title": "You cannot edit this content",
+          "description": "Only the owner (and admins, for official announcements) can edit it."
+        }
+      },
+      "viewContent": "View content",
+      "toMine": "Go to my content",
+      "sections": {
+        "basics": "Basics",
+        "basicsNew": "Type and content language cannot be changed after saving.",
+        "basicsEdit": "Type and content language are fixed.",
+        "text": "Text",
+        "textDescription": "Fill in the fields in the content language first; a title is required. The other language tab is an optional manual translation; if you fill it in, the same publishing rules apply to it.",
+        "images": "Images",
+        "imagesDescription": "The first image is used as the cover. Images upload when you save.",
+        "classification": "Category and game",
+        "sources": "Sources",
+        "sourcesDescription": "Add the sources the story is based on (up to {max}). Links must use https.",
+        "admin": "Admin settings",
+        "adminDescription": "These settings are only visible to admins and also require admin rights on the server."
+      },
+      "type": {
+        "label": "Content type",
+        "NEWS": "News",
+        "NEWSHint": "Report a development from the gaming world; adding sources is recommended.",
+        "USER_CONTENT": "User content",
+        "USER_CONTENTHint": "Your own article, guide or opinion.",
+        "fixed": "The type cannot be changed after saving."
+      },
+      "defaultLocale": "Content language",
+      "defaultLocaleHint": "You write the title and text yourself in the language you choose; nothing is translated automatically. The other language is optional.",
+      "defaultLocaleFixed": "Content language: {locale}",
+      "localeOption": {
+        "tr": "You write the title and text in Turkish.",
+        "en": "You write the title and text in English."
+      },
+      "localeTabs": "Text languages",
+      "primaryTag": "content language",
+      "translationTag": "optional translation",
+      "tabHasIssues": "(has fields to fix)",
+      "translationHint": "Optional manual translation. If you fill it in, readers who choose this language see your translation. If you leave it empty, the content is published in its content language only.",
+      "clearTranslation": "Clear translation",
+      "fields": {
+        "title": "Title",
+        "summary": "Summary",
+        "body": "Body text"
+      },
+      "titleHint": "At least {min} characters to publish, at most {max}.",
+      "summaryHint": "Shown in lists and share previews.",
+      "bodyHint": "Plain text: a blank line starts a new paragraph; HTML and Markdown are not rendered. At least {min} characters to publish.",
+      "body": {
+        "toolbar": "Text tools",
+        "bullet": "Bulleted list",
+        "numbered": "Numbered list",
+        "quote": "Quote (wrap in quotation marks)",
+        "quoteOpen": "“",
+        "quoteClose": "”",
+        "fullscreen": "Full screen",
+        "exitFullscreen": "Exit full screen",
+        "placeholder": "Write your story…",
+        "hint": "Plain text: a blank line starts a new paragraph."
+      },
+      "issues": {
+        "required": "This field is required.",
+        "tooLong": "Can be at most {max} characters.",
+        "control": "Contains invalid characters (line breaks are not allowed in titles).",
+        "tooShortForPublish": "At least {min} characters are needed to publish."
+      },
+      "issueSummary": "{count, plural, one {Fix # field before saving:} other {Fix # fields before saving:}}",
+      "categories": "Categories",
+      "categoryTopic": "Topic",
+      "categoryTopicPlaceholder": "Choose topics",
+      "categoryPlatform": "Platform",
+      "categoryPlatformPlaceholder": "Choose platforms",
+      "categoriesHint": "{count} / {max} categories selected (topics and platforms count together).",
+      "categoriesTooMany": "You can choose up to {max} categories (a campaign counts as one).",
+      "game": "Related game",
+      "sourceLegend": "Source {index}",
+      "sourceTitle": "Source name",
+      "sourceUrl": "Link",
+      "sourceUrlHint": "Only links starting with https://.",
+      "sourceUrlIssue": {
+        "required": "A link is required.",
+        "tooLong": "The link can be at most {max} characters.",
+        "invalidUrl": "Enter a valid https link."
+      },
+      "sourceDate": "Publication date",
+      "sourceDateFuture": "The source date cannot be in the future.",
+      "removeSource": "Remove source {index}",
+      "addSource": "Add source",
+      "sourcesEmpty": "No sources added yet.",
+      "sourcesFull": "Up to {max} sources can be added.",
+      "sourceInvalid": "A source has a missing or invalid field.",
+      "altInvalid": "An image has invalid alt text.",
+      "campaignInvalid": "Check the campaign dates.",
+      "imagesRemoved": "{count, plural, one {# image will be deleted when you save.} other {# images will be deleted when you save.}}",
+      "undoRemove": "Undo",
+      "campaign": {
+        "enable": "This content is a campaign",
+        "hint": "A campaign badge and dates are shown; the campaign category is added automatically.",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "required": "An end date is required.",
+        "past": "The end date must be in the future.",
+        "afterEnd": "The start must be before the end."
+      },
+      "featureAfterPublish": "Feature after publishing",
+      "featureAfterPublishHint": "Shown in the featured story slot on the news page.",
+      "featureOnDetail": "The featured setting is in the management panel on the content page.",
+      "datePicker": {
+        "placeholder": "yyyy-mm-dd",
+        "open": "Open calendar",
+        "dialog": "Choose a date",
+        "today": "Today",
+        "clear": "Clear",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "month": "Month",
+        "year": "Year",
+        "invalid": "Enter a valid date (e.g. {example}).",
+        "hour": "Hour",
+        "minute": "Minute"
+      },
+      "steps": {
+        "create": "Creating draft…",
+        "text": "Saving text…",
+        "translation": "Saving translation…",
+        "categories": "Saving categories…",
+        "sources": "Saving sources…",
+        "game": "Linking game…",
+        "images": "Uploading images…",
+        "event": "Linking event…",
+        "campaign": "Saving campaign…",
+        "publish": "Publishing…",
+        "feature": "Featuring…"
+      },
+      "saved": "Draft saved.",
+      "unsaved": "You have unsaved changes.",
+      "notSavedYet": "Not saved yet.",
+      "upToDate": "All changes saved.",
+      "partialSaved": "The draft was created but some steps did not finish. Saving again sends only the remaining steps.",
+      "cancel": "Cancel",
+      "saveDraft": "Save draft",
+      "saveChanges": "Save changes",
+      "publish": "Publish",
+      "publishAnnouncement": "Publish announcement",
+      "previewAside": "Preview",
+      "previewNote": "The preview is only visible on this device; nobody sees it until you save."
+    },
+    "meta": {
+      "mine": {
+        "title": "My content",
+        "description": "Manage the news and posts you wrote."
+      },
+      "drafts": {
+        "title": "My drafts",
+        "description": "Your unpublished content."
+      },
+      "newNews": {
+        "title": "Write news",
+        "description": "Create a new news or content draft."
+      },
+      "newAnnouncement": {
+        "title": "Create official announcement",
+        "description": "Prepare an official announcement on behalf of LTZ."
+      },
+      "edit": {
+        "title": "Edit content",
+        "description": "Edit a news story or announcement."
+      },
+      "detail": {
+        "title": "News"
+      }
     }
   },
   "Social": {

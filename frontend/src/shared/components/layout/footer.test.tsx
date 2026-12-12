@@ -89,13 +89,14 @@ describe("Footer", () => {
     expect(within(footer).getByRole("link", { name: "Donanımlar" })).toHaveAttribute("href", "/tr/donanimlar");
     const discover = within(footer).getByRole("navigation", { name: "Keşfet" });
     expect(within(discover).getByRole("link", { name: "Oyunlar" })).toHaveAttribute("href", "/tr/oyunlar");
+    expect(within(discover).getByRole("link", { name: "Haberler" })).toHaveAttribute("href", "/tr/haberler");
     for (const group of ["Topluluk"]) {
       const nav = within(footer).getByRole("navigation", { name: group });
       // Gerçek rotası olan Topluluk ve Takım Bul bağlantıdır; Etkinlikler düz metin kalır.
       expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/tr/topluluk", "/tr/takim-bul"]);
     }
     expect(within(footer).getByRole("link", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
-    for (const name of ["Haberler", "Etkinlikler"]) {
+    for (const name of ["Etkinlikler"]) {
       expect(within(footer).queryByRole("link", { name })).toBeNull();
       expect(within(footer).getByText(name).closest("a")).toBeNull();
     }

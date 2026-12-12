@@ -31,6 +31,10 @@ describe("robots ve sitemap", () => {
     expect(sitemap().map((entry) => entry.url)).toEqual([
       "https://ltz.example/tr",
       "https://ltz.example/en",
+      "https://ltz.example/tr/haberler",
+      "https://ltz.example/en/news",
+      "https://ltz.example/tr/haberler/duyurular",
+      "https://ltz.example/en/news/announcements",
       "https://ltz.example/tr/hakkimizda",
       "https://ltz.example/en/about",
       "https://ltz.example/tr/sss",

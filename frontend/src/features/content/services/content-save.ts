@@ -1,0 +1,229 @@
+import { isBlankText, type SourceDraft } from "../schemas/content.schema";
+import type { PendingImage } from "../schemas/image-validation";
+import {
+  CAMPAIGN_CATEGORY,
+  type ContentDetail,
+  type ContentLocale,
+  type ContentType,
+  type LocaleText
+} from "../types/content.types";
+import * as api from "./content-api";
+import type { ContentOperation } from "./content-errors";
+
+/** Düzenleyicinin gönderilecek hâli (formun tek kaynağı). Tarihler yerel `yyyy-mm-ddTHH:mm`. */
+export type EditorDraft = {
+  type: ContentType;
+  defaultLocale: ContentLocale;
+  texts: Record<ContentLocale, LocaleText>;
+  categories: string[];
+  sources: SourceDraft[];
+  gameId: string;
+  eventId: string;
+  pendingImages: PendingImage[];
+  removedImageIds: string[];
+  campaign: { enabled: boolean; startsAt: string; endsAt: string };
+};
+
+/** Sunucudaki son hâl: detay + (varsa) ikinci dildeki metin. Karşılaştırma bu değerle yapılır. */
+export type EditorBaseline = { detail: ContentDetail; translation: LocaleText | null };
+
+export type SaveStep = "create" | "text" | "translation" | "categories" | "sources" | "game" | "images" | "event" | "campaign" | "publish" | "feature";
+
+const OPERATION: Record<SaveStep, ContentOperation> = {
+  create: "create",
+  text: "save",
+  translation: "save",
+  categories: "save",
+  sources: "save",
+  game: "game",
+  images: "image",
+  event: "event",
+  campaign: "campaign",
+  publish: "publish",
+  feature: "feature"
+};
+
+/** Adım hatası: hangi adımda kaldığını ve (oluşturulduysa) içerik kimliğini taşır; arayüz kimliği korur, tekrar oluşturmaz. */
+export class SaveFailure extends Error {
+  constructor(
+    public readonly step: SaveStep,
+    public readonly cause: unknown,
+    public readonly contentId: string | null
+  ) {
+    super(`CONTENT_SAVE_FAILED:${step}`);
+    this.name = "SaveFailure";
+  }
+  get operation(): ContentOperation {
+    return OPERATION[this.step];
+  }
+}
+
+export const otherLocale = (locale: ContentLocale): ContentLocale => (locale === "tr" ? "en" : "tr");
+
+/** Yerel tarih-saat (`yyyy-mm-ddTHH:mm`) ↔ ISO anı (UTC). */
+export function localToIso(local: string): string | null {
+  if (!local) return null;
+  const date = new Date(local);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export function isoToLocal(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+const textOf = (detail: ContentDetail): LocaleText => ({ title: detail.title, summary: detail.summary ?? "", body: detail.body ?? "" });
+const sameText = (left: LocaleText, right: LocaleText) =>
+  left.title.trim() === right.title.trim() && left.summary.trim() === right.summary.trim() && left.body.trim() === right.body.trim();
+const sameList = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && [...left].sort().join("|") === [...right].sort().join("|");
+
+/** Değişen alanlar (PATCH yalnız bunları taşır; boş özet/gövde alanı temizler). */
+export function textChange(before: LocaleText, after: LocaleText): Partial<LocaleText> {
+  const change: Partial<LocaleText> = {};
+  if (before.title.trim() !== after.title.trim()) change.title = after.title.trim();
+  if (before.summary.trim() !== after.summary.trim()) change.summary = after.summary;
+  if (before.body.trim() !== after.body.trim()) change.body = after.body;
+  return change;
+}
+
+function normalizedSources(sources: readonly SourceDraft[]) {
+  return sources.map((source) => ({ title: source.title.trim(), url: source.url.trim(), date: source.date || null }));
+}
+
+function sourcesChanged(baseline: ContentDetail | null, sources: readonly SourceDraft[]): boolean {
+  const next = normalizedSources(sources);
+  const previous = baseline?.sources ?? [];
+  return JSON.stringify(next) !== JSON.stringify(previous.map((source) => ({ title: source.title, url: source.url, date: source.date })));
+}
+
+function campaignChanged(baseline: ContentDetail | null, draft: EditorDraft): boolean {
+  const before = baseline?.campaign ?? null;
+  if (!draft.campaign.enabled) return before !== null;
+  if (!before) return true;
+  return localToIso(draft.campaign.endsAt) !== new Date(before.endsAt).toISOString()
+    || (localToIso(draft.campaign.startsAt) ?? null) !== (before.startsAt ? new Date(before.startsAt).toISOString() : null);
+}
+
+/** Kaydedilmemiş değişiklik var mı (sayfadan ayrılma uyarısı ve "kaydedildi" durumu için). */
+export function isDirty(draft: EditorDraft, baseline: EditorBaseline | null): boolean {
+  if (!baseline) return !isBlankText(draft.texts[draft.defaultLocale]) || draft.pendingImages.length > 0;
+  const detail = baseline.detail;
+  const second = otherLocale(draft.defaultLocale);
+  return (
+    !sameText(textOf(detail), draft.texts[draft.defaultLocale]) ||
+    !sameText(baseline.translation ?? { title: "", summary: "", body: "" }, draft.texts[second]) ||
+    !sameList(detail.categories.filter((code) => code !== CAMPAIGN_CATEGORY), draft.categories) ||
+    sourcesChanged(detail, draft.sources) ||
+    (detail.gameId ?? "") !== draft.gameId ||
+    (detail.eventId ?? "") !== draft.eventId ||
+    draft.pendingImages.length > 0 ||
+    draft.removedImageIds.length > 0 ||
+    campaignChanged(detail, draft)
+  );
+}
+
+export type SaveOptions = {
+  isAdmin: boolean;
+  publish: boolean;
+  featureAfterPublish: boolean;
+  onStep?: (step: SaveStep) => void;
+  /** Her görsel yüklendiğinde (ya da silindiğinde) çağrılır: arayüz bekleyen listeden düşer, tekrar yüklenmez. */
+  onImageDone?: (change: { uploadedKey?: string; deletedId?: string }) => void;
+};
+
+/**
+ * Taslağı sunucuya yazar. Sıra sözleşmeden gelir: önce taslak (yoksa oluşturulur), sonra ana dil metni, çeviri, kampanya
+ * kaldırma, kategoriler (kampanya kategorisi 5 sınırına sayılır), kaynaklar, oyun, görseller, etkinlik, kampanya; en son
+ * istenirse yayın ve öne çıkarma. Her adım yalnız değişiklik varsa çağrılır; hata `SaveFailure` olarak yükselir.
+ */
+export async function saveContent(draft: EditorDraft, baseline: EditorBaseline | null, options: SaveOptions): Promise<string> {
+  const detail = baseline?.detail ?? null;
+  let contentId = detail?.id ?? null;
+
+  async function step<T>(name: SaveStep, run: () => Promise<T>): Promise<T> {
+    options.onStep?.(name);
+    try {
+      return await run();
+    } catch (error) {
+      throw new SaveFailure(name, error, contentId);
+    }
+  }
+
+  const primary = draft.texts[draft.defaultLocale];
+  if (!contentId) {
+    const created = await step("create", () => api.createDraft({ type: draft.type, locale: draft.defaultLocale, text: primary }));
+    contentId = created.id;
+  } else if (detail) {
+    const change = textChange(textOf(detail), primary);
+    if (Object.keys(change).length > 0) await step("text", () => api.updateText(contentId!, change));
+  }
+  const id = contentId;
+
+  const second = otherLocale(draft.defaultLocale);
+  const translation = draft.texts[second];
+  const hadTranslation = baseline?.translation != null;
+  if (isBlankText(translation)) {
+    if (hadTranslation) await step("translation", () => api.deleteTranslation(id, second));
+  } else if (!hadTranslation || !sameText(baseline!.translation!, translation)) {
+    await step("translation", () => api.putTranslation(id, second, translation));
+  }
+
+  const hadCampaign = detail?.campaign != null;
+  if (options.isAdmin && !draft.campaign.enabled && hadCampaign) {
+    await step("campaign", () => api.removeCampaign(id));
+  }
+
+  const currentCategories = (detail?.categories ?? []).filter((code) => code !== CAMPAIGN_CATEGORY);
+  if (!sameList(currentCategories, draft.categories)) {
+    await step("categories", () => api.replaceCategories(id, draft.categories));
+  }
+
+  if (sourcesChanged(detail, draft.sources)) {
+    await step("sources", () => api.replaceSources(id, normalizedSources(draft.sources)));
+  }
+
+  if ((detail?.gameId ?? "") !== draft.gameId) {
+    await step("game", () => (draft.gameId ? api.linkGame(id, draft.gameId) : api.unlinkGame(id)));
+  }
+
+  for (const imageId of draft.removedImageIds) {
+    await step("images", () => api.deleteImage(id, imageId));
+    options.onImageDone?.({ deletedId: imageId });
+  }
+  for (const image of draft.pendingImages) {
+    await step("images", () =>
+      api.uploadImage(id, image.file, { altTr: image.altTr.trim() || undefined, altEn: image.altEn.trim() || undefined })
+    );
+    options.onImageDone?.({ uploadedKey: image.key });
+  }
+
+  if (options.isAdmin && draft.type === "ANNOUNCEMENT" && (detail?.eventId ?? "") !== draft.eventId) {
+    await step("event", () => (draft.eventId ? api.linkEvent(id, draft.eventId) : api.unlinkEvent(id)));
+  }
+
+  if (options.isAdmin && draft.campaign.enabled && campaignChanged(detail, draft)) {
+    const endsAt = localToIso(draft.campaign.endsAt);
+    if (endsAt) await step("campaign", () => api.scheduleCampaign(id, localToIso(draft.campaign.startsAt), endsAt));
+  }
+
+  if (options.publish && detail?.status !== "PUBLISHED") {
+    await step("publish", () => api.publishContent(id));
+    if (options.isAdmin && options.featureAfterPublish) await step("feature", () => api.featureContent(id));
+  }
+
+  return id;
+}
+
+/** Düzenleme için sunucu hâli: ana dil detayı ve (varsa) ikinci dildeki metin. */
+export async function loadBaseline(contentId: string, signal?: AbortSignal): Promise<EditorBaseline> {
+  const detail = await api.fetchContent(contentId, null, signal);
+  const primary = detail.availableLocales[0] ?? detail.locale;
+  const second = detail.availableLocales.find((locale) => locale !== primary);
+  if (!second) return { detail, translation: null };
+  const translated = await api.fetchContent(contentId, second, signal);
+  return { detail, translation: translated.locale === second ? textOf(translated) : null };
+}
