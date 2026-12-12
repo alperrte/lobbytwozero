@@ -7,7 +7,7 @@ User **kimseyi çağırmaz**; dış veri yalnız olayla gelir, karar ucu yalnız
 
 | Kime | Ne istiyoruz | Öncelik | Durum | Dosya |
 | --- | --- | --- | --- | --- |
-| Auth (Kerem) | Steam bağlama/kaldırma ucu + `ExternalIdentityLinked/Unlinked` olayları | Orta | OPEN | [auth-requests-05](auth/auth-service-talepleri/auth-requests-05.md) |
+| Auth (Kerem) | Steam bağlama ucu + `ExternalIdentityLinked` olayı (kaldırma iptal) | Orta | **Auth hazır**; uçtan uca NOT VERIFIED | [auth-requests-05](auth/auth-service-talepleri/auth-requests-05.md) |
 | Auth (Kerem) | REQ-01..04: olay hedefi, eski hesaplar, silme durumu, token çiftleri | Yüksek | **Auth hazır** (REQ-02 karar B) | [01](auth/auth-service-talepleri/auth-requests-01.md) · [02](auth/auth-service-talepleri/auth-requests-02.md) · [03](auth/auth-service-talepleri/auth-requests-03.md) · [04](auth/auth-service-talepleri/auth-requests-04.md) |
 | Umut (social) | Arkadaşlık/engel olaylarını `user`'a göndermek, başlangıç aktarımı, `FRIENDS_LIST` karar adaptörü | Yüksek | OPEN | [social-requests-01](services/social-service-talepleri/social-requests-01.md) |
 | Hamza (library + review) | `LibrarySummaryChanged` / `ReviewSummaryChanged` olayları, LIB-11 için `LIBRARY` karar adaptörü | Orta | User cevabı verildi (2026-11-09): [library-cevap-01](services/library-review-talepleri/library-cevap-01.md) · Hamza tarafı OPEN | [library-review-requests-01](services/library-review-talepleri/library-review-requests-01.md) |
@@ -57,8 +57,8 @@ Açık soru: HardwareReviewAudiencePolicy engel listesi istiyor, User dökmüyor
 **Auth (Kerem / Steam):**
 ```text
 Auth: REQ-01..04 için teşekkürler, User tarafında hepsi işlendi ve gerçek Auth ile uçtan uca denendi (kayıt -> UserRegistered ->
-username dolu). Kalan tek istek Steam: docs-user/integration/auth/auth-service-talepleri/auth-requests-05.md (oturumlu hesaba
-bağlama/kaldırma + ExternalIdentityLinked/Unlinked olayları). User alıcısı hazır.
+username dolu). Steam bağlama ve ExternalIdentityLinked de hazır (kaldırma iptal).
+Kalan: gerçek token'la uçtan uca deneme (AUTH_EVENT_TARGETS=user).
 ```
 
 **Alper (frontend):**

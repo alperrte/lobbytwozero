@@ -520,7 +520,7 @@ Start ve callback `302` döner. Callback sonucu yapılandırmadaki SABİT fronte
 - `#error=<KOD>` — `EXTERNAL_AUTH_FAILED` (state/imza/nonce/aud/iss/replay/sağlayıcı hatası; ayrıntı verilmez), `EXTERNAL_EMAIL_UNVERIFIED`, `ACCOUNT_LINK_REQUIRED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_UNAVAILABLE`, `TWO_FACTOR_ENROLLMENT_REQUIRED`, `PROVIDER_NOT_CONFIGURED`
 
 #### Güvenlik kuralları
-- **Eşleştirme:** yalnız sağlayıcının değişmez kimliğiyle (Steam: doğrulanmış SteamID64, Google: `sub`). E-posta eşleşmesiyle hesaplar **birleştirilmez**; kayıtlı e-postayla gelen yeni Google kimliği `ACCOUNT_LINK_REQUIRED` alır (bağlama ucu henüz yok).
+- **Eşleştirme:** yalnız sağlayıcının değişmez kimliğiyle (Steam: doğrulanmış SteamID64, Google: `sub`). E-posta eşleşmesiyle hesaplar **birleştirilmez**; kayıtlı e-postayla gelen yeni Google kimliği `ACCOUNT_LINK_REQUIRED` alır; bağlama yalnız oturum açıkken `…/google/link/start` ile yapılır (aşağıda).
 - **Google:** `id_token` Google JWKS ile RS256 doğrulanır; `iss`, `aud=client_id`, `exp/iat`, `nonce`, `sub` zorunlu. Yeni hesap yalnız `email_verified=true` ve e-posta kayıtsızsa, kullanıcı adı seçilince açılır (ACTIVE, parolasız, `PLAYER`; e-posta Google'dan, doğrulanmış). Seçim yapılana kadar hesap yoktur. Eski otomatik adlı (`g_…`) hesaplar etkilenmez. PKCE verifier ve nonce state'ten sunucu anahtarıyla türetilir.
 - **Steam:** `ns`, `mode=id_res`, `op_endpoint`, `return_to` (state dahil birebir), `claimed_id` (steamcommunity.com + 17 haneli ID) = `identity`, `openid.signed` kapsamı, `response_nonce` zaman penceresi (5 dk) ve tek kullanım, ardından Steam'e `check_authentication`. Çoğaltılmış `openid.*` alanları reddedilir. Yeni Steam hesabı kullanıcı adı seçilince, e-postasız ve `ACTIVE` açılır; e-posta alınmaz ve doğrulama beklenmez. E-posta gerektiren işlemler e-postasız hesapta `409 ACCOUNT_EMAIL_REQUIRED` döner (hesap silme onayı, parola belirleme kodu); bildirim gönderilmez. Kullanıcı sonradan e-posta ekleyebilir: `POST /email/change` parolasız hesapta yalnız TOTP/kurtarma koduyla yeniden doğrular, yeni adres koduyla doğrulanır. Eski (e-postayla açılmış, doğrulanmamış) Steam hesapları `email_verification_required` akışıyla çalışmaya devam eder.
 - Harici giriş 2FA'yı atlatmaz: TOTP etkinse challenge, `ADMIN`/`MODERATOR` için TOTP yoksa oturum verilmez. Oturumun `amr` değeri `fed` içerir.
@@ -690,7 +690,7 @@ Authenticated (+ CSRF). Hesap kimliği yalnız token'dan alınır.
 - `confirm`: kod doğruysa adres değişir ve doğrulanmış sayılır; hesabın **tüm** oturumları iptal edilir, token sürümü artar, eski adrese gitmiş bekleyen parola sıfırlama bağlantıları geçersiz olur, cookie'ler silinir; yeni adresle yeniden giriş gerekir. Kod tek kullanımlıktır.
 - Parolasız (yalnız Google/Steam) hesap bu uçtan adres değiştiremez (`PASSWORD_REQUIRED`).
 - Yeni adres yalnız bekleyen kod satırında tutulur; süresi dolan kod (ve adres) temizlik işiyle, hesap silinirken silme akışıyla silinir.
-- **Açık:** eski adrese "e-posta adresiniz değişti" bildirimi gönderilmez (Mail Service bildirim sözleşmesi yok; B12 ile birlikte PENDING).
+- Onaydan sonra **eski** adrese `EMAIL_CHANGED` güvenlik bildirimi gönderilir. **Açık (B12):** bildirim commit sonrası tek seferliktir; süreç o anda çökerse kaybolabilir.
 
 #### Hata Durumları
 - 400: Doğrulama; yanlış parola (`CURRENT_PASSWORD_INVALID`); yanlış/eksik ikinci faktör (`INVALID_TWO_FACTOR_CODE`); kod yanlış/süresi dolmuş/deneme hakkı bitmiş veya adres bu arada başkasına geçmiş (`EMAIL_CHANGE_INVALID`, tek yanıt)
@@ -704,7 +704,7 @@ Frontend:
 API Gateway üzerinden /api/v1/auth/email/**
 
 Diğer mikroservisler:
-Mail Service (`VerificationCodeMailPort`, alıcı = yeni adres; amaç alanı port sözleşmesinde yok) — production `mail-service` adaptörü **IMPLEMENTED** (Mailpit ile uçtan uca doğrulandı, 2026-10-31), development'ta Mailpit. **User Service:** adres değişikliği için olay/çağrı yok (`UserRegistered` gibi Auth→User olayları PLANNED); profil servisi e-posta tutuyorsa ayrıca senkronize edilmelidir.
+Mail Service (`VerificationCodeMailPort`, alıcı = yeni adres; amaç alanı port sözleşmesinde yok) — production `mail-service` adaptörü **IMPLEMENTED** (Mailpit ile uçtan uca doğrulandı, 2026-10-31), development'ta Mailpit. **Olay:** `AccountEmailChanged` outbox ile `ltz.auth.events.targets` hedeflerine yayımlanır (yeni adresi taşımaz).
 
 #### Test Durumu
 INTEGRATION
@@ -1027,7 +1027,7 @@ UNIT + INTEGRATION (Auth tarafı; Admin tüketici testi yok). REQ-04-A hedef/hes
 Aşağıdakiler Auth'un çağıracağı/yayımlayacağı **PLANNED** sözleşmelerdir; karşı servisin kaydı o servis uygulanırken kendi başlığı altında açılır.
 
 - **Auth → Mail, doğrulama kodu teslimi (MAIL-01) — IMPLEMENTED (2026-10-31, `HttpMailServiceAdapter`; ayrıntılı sözleşme `## MAIL` altında; aynı adaptör `password-resets`, `account-deletions`, `security-notifications` uçlarını da çağırır, `scope=mail:send`, yalnız `202` kabul; `locale` yalnız User'dan okunabilirse gönderilir, aksi halde iki dilli):** `POST /internal/v1/mail/verification-codes`, Yetkilendirme: Internal (Auth'un imzaladığı, `aud=mail-service` sınırlı servis JWT'si — D4, Faz 2). Gövde: `idempotencyKey` (UUID, kod kaydı kimliği), `accountId`, `recipientEmail`, `code`, `validitySeconds`, `locale` (`tr`/`en`, açık konu). Mail Service yalnız teslim eder; kodu düz metin olarak kalıcı tutmaz (`payload_encrypted`, gönderim sonrası temizleme) ve loglamaz. `202` = teslim kuyruğa alındı; diğer her yanıt Auth'ta teslim başarısızlığı sayılır. Kimlik doğrulaması olmadan bu uç açılmaz.
-- **Auth → User, `UserRegistered` olayı:** Hesap `ACTIVE` olduktan **sonra** (kayıt anında değil) outbox ile yayımlanır. Alanlar: `eventId`, `accountId`, `username`, `occurredAt`. User Service profili `accountId` ile idempotent oluşturur; parola, e-posta doğrulama durumu ve rol User'a taşınmaz. Outbox altyapısı henüz yoktur (sonraki faz).
+- **Auth → User, `UserRegistered` olayı:** Hesap `ACTIVE` olduktan **sonra** (kayıt anında değil) outbox ile yayımlanır. Alanlar: `eventId`, `accountId`, `username`, `occurredAt`. User Service profili `accountId` ile idempotent oluşturur; parola, e-posta doğrulama durumu ve rol User'a taşınmaz. Teslim yalnız `ltz.auth.events.targets` (`AUTH_EVENT_TARGETS`) içinde `user` varsa yapılır.
 
 ## USER
 
@@ -1671,7 +1671,7 @@ UNIT + INTEGRATION (`PreferenceOnboardingTest` 11).
 
 ### USER — Kullanıcının dili (Internal, Auth → User)
 
-Durum: IMPLEMENTED (User tarafı). Auth'ta `preferences:locale:read` kapsamının tanımlanması ve Auth'un bu ucu çağırması **PENDING** (MAIL-AUTH-REQ-02, Auth işi)
+Durum: IMPLEMENTED (User tarafı). Auth tarafı da IMPLEMENTED (`preferences:locale:read`, `HttpUserLocaleClient`; MAIL-AUTH-REQ-02 kapandı)
 Sorumlu: Kerem
 Tüketici servisler: auth-service (e-posta dilini seçmek için; Mail kimseyi çağırmaz, dil Auth'tan `locale` olarak gider)
 
@@ -1699,7 +1699,7 @@ Frontend:
 -
 
 Diğer mikroservisler:
-auth-service, `${USER_SERVICE_URL}` üzerinden (hesap silme ucuyla aynı adres: `ltz.auth.deletion.service-urls.user`) çağırır. Auth'un çağrısı en iyi çabadır: ~2 sn zaman aşımı, hata/404/zaman aşımında `locale` göndermez. Gerçek Auth token'ıyla uçtan uca: **NOT VERIFIED**.
+auth-service, `${USER_SERVICE_URL}` üzerinden (hesap silme ucuyla aynı adres: `ltz.auth.deletion.service-urls.user`) çağırır. Auth'un çağrısı en iyi çabadır: ~2 sn zaman aşımı, hata/404/zaman aşımında `locale` göndermez. Gerçek Auth token'ıyla uçtan uca: DEV'de doğrulandı (2026-11-16).
 
 #### Test Durumu
 UNIT + INTEGRATION (`InternalLocaleTest` 13).
@@ -1760,7 +1760,7 @@ INTEGRATION PASS (Testcontainers PostgreSQL 17): `RecommendationCandidateTest` (
 
 ### USER — Hesap kullanılabilirliği (Internal, Messaging/Social → User)
 
-Durum: IMPLEMENTED (User tarafı). Auth'ta `messaging-service` ve `social-service` için `user-service` hedefinde `users:status:read` kapsamı **PENDING** (Auth işi, bu uç main'e gelince yapılır). Messaging ve Social istemcileri ayrı iştir.
+Durum: IMPLEMENTED (User tarafı). Auth tarafında `messaging-service` ve `social-service` için `users:status:read` kapsamı tanımlı (`ServiceAudienceTokenTest`). Messaging ve Social istemcileri ayrı iştir.
 Sorumlu: Kerem
 Tüketici servisler: messaging-service (birebir sohbet hedefi), social-service (arkadaşlık isteği ve engel hedefi). lfp-service ihtiyaç duymuyor
 
@@ -1896,11 +1896,11 @@ UNIT + INTEGRATION (`PreferenceOnboardingTest` 11).
 
 ### USER — Bağlı hesaplar: Steam (USER-07/08)
 
-Durum: IMPLEMENTED. Auth tarafı (bağlama/kaldırma ucu ve olaylar) PENDING (T4).
+Durum: IMPLEMENTED. Auth tarafında bağlama ucu ve `ExternalIdentityLinked` olayı hazır (T4); kullanıcıya kaldırma ucu yoktur (B10 kararı).
 Sorumlu: Kerem
 Tüketici servisler: Frontend
 
-Bağlama ve kaldırma **Auth'tadır** (kimlik kanıtı yalnız Auth'ta üretilir; son giriş yöntemi koruması da Auth'tadır). User, Auth'un `ExternalIdentityLinked` / `ExternalIdentityUnlinked` olaylarından durumu yansıtır ve yalnız açık profilde gösterme iznini yönetir. Yalnız Steam; Discord kapsam dışıdır. Steam OpenID access token vermez, saklanacak token yoktur.
+Bağlama **Auth'tadır** (kimlik kanıtı yalnız Auth'ta üretilir). User, Auth'un `ExternalIdentityLinked` / `ExternalIdentityUnlinked` olaylarından durumu yansıtır ve yalnız açık profilde gösterme iznini yönetir. Yalnız Steam; Discord kapsam dışıdır. Steam OpenID access token vermez, saklanacak token yoktur.
 
 #### Endpoint
 GET /api/v1/user/me/linked-accounts
@@ -1935,7 +1935,7 @@ Tanımsız alan reddedilir.
 - 409: `CONCURRENT_MODIFICATION` (sürüm güncel değil; bağlantı olayı araya girmiş olabilir)
 - 500: Beklenmeyen sunucu hatası
 
-#### Olay girişi (`POST /internal/events`, yalnız `auth-service`, **önerilen sözleşme T4**)
+#### Olay girişi (`POST /internal/events`, yalnız `auth-service`, sözleşme T4)
 - `ExternalIdentityLinked`: `{ "accountId": "UUID = aggregateId", "provider": "STEAM", "providerSubject": "^[0-9]{17}$" }`
 - `ExternalIdentityUnlinked`: `{ "accountId": "UUID = aggregateId", "provider": "STEAM" }`
 - Son-durum upsert, `occurredAt` ile korunur: eski bir "bağlandı" olayı daha yeni bir "kaldırıldı"yı geri alamaz. Tanınmayan `provider` sessizce yok sayılır (`200`); geçersiz kimlik ya da başka hesapta etkin aynı kimlik `400 INVALID_EVENT`.
@@ -1945,7 +1945,7 @@ Frontend:
 API Gateway üzerinden /api/v1/user/me/linked-accounts
 
 Diğer mikroservisler:
-Auth: `ExternalIdentityLinked/Unlinked` olayları (T4, henüz yayınlanmıyor)
+Auth: `ExternalIdentityLinked` outbox ile yayımlanır (`AUTH_EVENT_TARGETS` içinde `user` olmalı); `ExternalIdentityUnlinked` kaldırma ucu olmadığı için yayımlanmaz. Gerçek Auth token'ıyla uçtan uca: **NOT VERIFIED**.
 
 #### Test Durumu
 INTEGRATION (`LinkedAccountTest` 11, `AccountErasureTest` tohumu).
