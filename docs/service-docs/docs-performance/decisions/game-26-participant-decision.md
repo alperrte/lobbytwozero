@@ -23,3 +23,9 @@ Performance Service, GAME-26 oyun dış kimlik düzeltme (REASSIGN/SPLIT) akış
 ## Recommendation etkisi
 
 Yok. Recommendation `gameId` saklamaz; Performance verisini yalnız okur.
+
+## Güncelleme — 2026-12-12 (Hamza, Alper incelemesi BEKLİYOR)
+
+Bu karar geri çevrildi: Performance, GAME-26'ya **pasif katılımcı** olarak eklendi. `prepare`, `finalize` ve durum uçları ile V26 operasyon kaydı vardır; ancak oyuna bağlı
+Performance kayıtları SAYILMAZ, yazma engeli ve karar sorgusu YOKTUR (hazırlama her zaman PREPARED, sayılar sabit 0). Ayrıntı: [ADR 0002](../../../decisions/0002-oyun-dis-kimlik-duzeltme.md)
+ve `docs/api.md` PERFORMANCE bölümü. Yukarıdaki "kod, migration, `docs/api.md` kaydı yoktur" ifadeleri artık geçerli değildir.

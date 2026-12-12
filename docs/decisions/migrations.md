@@ -67,6 +67,12 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   durum/FPS/çözünürlük CHECK'leri, `(user_id, client_request_id)` tekilliği, keşif indeksi) ve
   `erase_performance_account` fonksiyonuna deneyim silmesi eklenir. V26–V30 boştur.
 
+### Performance V26 — GAME-26 katılımcı kaydı, 2026-12-12
+
+- `V26__create_game_identity_operations.sql`: `game_identity_operations` tablosu (yalnız protokol durumu: operasyon kimliği, `kind`,
+  kaynak/hedef oyun, `PREPARED|COMMITTED|ABORTED`, karar sürümü; CHECK kısıtları). Performance oyuna bağlı kayıtlarını saymadığı
+  için sayaç ya da ret nedeni kolonu yoktur. V27–V30 boştur.
+
 ### Recommendation V11 — motor çalışma analitiği, 2026-11-14
 
 - TASK 1 öncesi Recommendation migration klasörü boştu; ilk boş V11 seçildi:

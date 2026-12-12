@@ -3,12 +3,12 @@
 Tarih: 7 Kasım 2026
 Koordinasyon: Hamza / Game Service
 İş kuralı: **Kullanıcı tarafından onaylandı — yalnız referanssız oyunlarda taşıma/ayırma.**
-Teknik durum: **UYGULANDI (kod) — 11 Aralık 2026.** Game koordinatörü ve Library, Review, Community, Content katılımcıları kodlandı ve izole PostgreSQL testlerinden geçti (migration: Game V177, Library V44, Review V197, Community V183, Content V198). Game bayrağı `ltz.game.identity.coordination.enabled` varsayılan **KAPALI**; gerçek Auth + Game + katılımcılar ortak kabulü, DEV dağıtımı ve Sonar NOT VERIFIED. Performance katılımcısı iptal edildi; Event, LFP ve Recommendation katılımcı değildir (bayrak açılmadan önce ekip kararı gerekir). Aşağıdaki metin tasarım sözleşmesidir; `docs/api.md` uygulanan uçların güncel kaydıdır.
+Teknik durum: **UYGULANDI (kod) — 11 Aralık 2026.** Game koordinatörü ve Library, Review, Community, Content katılımcıları kodlandı ve izole PostgreSQL testlerinden geçti (migration: Game V177, Library V44, Review V197, Community V183, Content V198). Game bayrağı `ltz.game.identity.coordination.enabled` varsayılan **KAPALI**; gerçek Auth + Game + katılımcılar ortak kabulü, DEV dağıtımı ve Sonar NOT VERIFIED. Performance 12 Aralık 2026'da, oyuna bağlı kayıtlarını SAYMAYAN pasif katılımcı olarak eklendi (kullanıcı kararı; Alper incelemesi bekliyor); Event ve LFP 11 Aralık'ta eklendi; Recommendation katılımcı değildir. Aşağıdaki metin tasarım sözleşmesidir; `docs/api.md` uygulanan uçların güncel kaydıdır.
 
 > **GÜNCEL DURUM — 11 Aralık 2026 (tam entegrasyon turu, bu kutu aşağıdaki taslak metinlerin önüne geçer).**
 > Kullanıcı kalan tüm GAME-26 teknik işlerini (Event, LFP, Auth, Community, Content, paylaşılan altyapı) başka sahipleri beklemeden yapmam için açıkça yetkilendirdi.
-> - Katılımcılar **altıdır**: Library (V44), Review (V197), Community (V183), Content (V198), **Event (V118)**, **LFP (V142)**. Performance iptal edildi; Recommendation yalnız türetilmiş veri tuttuğundan katılımcı değildir.
-> - Auth: Game → altı katılımcı `game-identity:prepare|finalize|read`, altı katılımcı → Game `game-identity:decision:read` (12 yön); `performance-service` çiftleri kaldırıldı; yeni istemci `event-service` (`AUTH_EVENT_SERVICE_CLIENT_SECRET`).
+> - Katılımcılar **yedidir**: Library (V44), Review (V197), Community (V183), Content (V198), **Event (V118)**, **LFP (V142)** ve **Performance (V26, pasif)**. Performance oyuna bağlı kayıtlarını saymaz, yazmayı engellemez ve reddetmez (prepare hep PREPARED, sayılar sabit 0); Recommendation yalnız türetilmiş veri tuttuğundan katılımcı değildir.
+> - Auth: Game → yedi katılımcı `game-identity:prepare|finalize|read`, altı sayan katılımcı → Game `game-identity:decision:read` (13 yön; Performance karar sorgulamaz ve Auth istemcisi değildir); yeni istemci `event-service` (`AUTH_EVENT_SERVICE_CLIENT_SECRET`).
 > - Paylaşılan altyapı: `docker-compose.yml` (auth/content/event ortamına client secret), `.env.example`, `ops/dev.mjs` anahtar üreticisi güncellendi; gerçek değer yok.
 > - Bu belgedeki "Event/LFP/Recommendation katılımcı değil", "beş katılımcı" ve "uygulanmış değildir" ifadeleri **geçersizdir**; ayrıntı `docs/api.md` (Event/LFP bölümleri), `docs/decisions/0002-oyun-dis-kimlik-duzeltme.md` ve `GAME-26-Final-Denetim-ve-Devir.md` içindedir.
 > - **İnsan incelemesi:** Nisa (Community, Content, Event), Umut (LFP) ve Kerem (Auth) tarafında kod incelemesi BEKLİYOR; bu belge onların incelemesini yapılmış saymaz.
@@ -80,9 +80,9 @@ bu güvenceyi tek başına sağlamaz.
   mevcut gönderiyi oyuna bağlama yollarının tamamı korunmalıdır.
 - **Nisa — content-service:** `contents.game_id`; taslak dahil içerik oluşturma,
   oyun bağlama/değiştirme ve yeniden yayınlama gibi ilişki doğuran yollar korunmalıdır.
-- **Alper — performance-service:** `performance_sessions.game_id`; manuel oturum
-  başlatma, cihaz senkronu, yeniden oynatma/import gibi mevcut bütün kayıt yolları
-  korunmalıdır. Oturumla ilişkili örnek/raporlar oturum referansıyla birlikte değerlendirilir.
+- **Alper — performance-service:** (güncel, 2026-12-12) yalnız protokol katılımcısı: `prepare/finalize/read` iç uçları ve V26 kaydı eklendi;
+  `performance_sessions.game_id` ve `performance_experiences.game_id` SAYILMAZ ve yazma engellenmez (kullanıcı kararı, bilinçli istisna).
+  Aşağıdaki "bütün kayıt yolları korunmalıdır" beklentisi Performance için uygulanmaz.
 - **Kerem — auth-service:** aşağıdaki dar servis-token hedef/kapsam çiftleri ve
   gerekiyorsa mevcut client kayıtlarının genişletilmesi. Auth referans katılımcısı değildir.
 

@@ -44,6 +44,12 @@ public class PerformanceSecurityConfiguration {
             .matcher(HttpMethod.GET, "/internal/v1/accounts/*/games/*/performance-reference");
     private static final RequestMatcher PERFORMANCE_EVIDENCE = PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.GET, "/internal/v1/accounts/*/games/*/performance-evidence");
+    private static final RequestMatcher GAME_IDENTITY_PREPARE = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/prepare");
+    private static final RequestMatcher GAME_IDENTITY_FINALIZE = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/finalize");
+    private static final RequestMatcher GAME_IDENTITY_READ = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.GET, "/internal/v1/game-identity/operations/*");
     private static final RequestMatcher SYNC_BATCHES = PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.POST, "/api/v1/performance/sync/batches");
 
@@ -74,6 +80,9 @@ public class PerformanceSecurityConfiguration {
                         .requestMatchers(PERFORMANCE_SUMMARY).hasAuthority("SCOPE_summary:read")
                         .requestMatchers(PERFORMANCE_REFERENCE).hasAuthority("SCOPE_reference:read")
                         .requestMatchers(PERFORMANCE_EVIDENCE).hasAuthority("SCOPE_reference:read")
+                        .requestMatchers(GAME_IDENTITY_PREPARE).access(GameIdentityCallerAuthorization.scope("game-identity:prepare"))
+                        .requestMatchers(GAME_IDENTITY_FINALIZE).access(GameIdentityCallerAuthorization.scope("game-identity:finalize"))
+                        .requestMatchers(GAME_IDENTITY_READ).access(GameIdentityCallerAuthorization.scope("game-identity:read"))
                         .requestMatchers(SYNC_BATCHES)
                         .access((authentication, context) -> deviceAccess(authentication.get()))
                         .requestMatchers("/api/v1/performance/sync-consent", "/api/v1/performance/devices",

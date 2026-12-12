@@ -161,3 +161,14 @@ Sonar düzeltmeleri (yalnız GAME-26 dosyaları): kullanılmayan `Clock` kaldır
 2. **Auth `MailpitEndToEndTest`** `backend.mjs` sıkı ortamında kararsız; Kerem'in incelemesi gerekir.
 3. **Sonar kalite kapısı** GAME-26 dışındaki (hardware, performance, review `RatingRepository`) bulgular yüzünden FAILED; sahipleri çözmeli.
 4. Production etkinleştirmesi yapılmadı ve kapsam dışıdır.
+
+## Güncelleme — 12 Aralık 2026: Performance pasif katılımcı oldu
+
+Kullanıcı (Hamza) kararıyla Performance protokole eklendi; bu belgedeki "altı katılımcı", "12 yön" ve "Performance iptal" ifadeleri tarihsel durumdur (11 Aralık).
+
+- **Davranış:** Performance `prepare/finalize/read` iç uçlarını (V26 `game_identity_operations`) sağlar ama oyuna bağlı kayıtlarını (`performance_sessions.game_id`, `performance_experiences.game_id`) saymaz, yazmayı engellemez ve reddetmez; hazırlama her zaman PREPARED, sayılar sabit 0. Karar sorgusu/çözücü ve Auth istemcisi yoktur. Bu, "yalnız referanssız oyun taşınır" kuralının bilinçli istisnasıdır (bkz. ADR 0002 "Performance kararı"); taşınan oyunun Performance kayıtları eski kimlikte kalır.
+- **Game:** `ltz.game.identity.coordination.participants` varsayılanı ve açılış doğrulaması yedi katılımcıyı (performance-service dahil) ister; `urls.performance-service=${PERFORMANCE_SERVICE_URL:}` eklendi. Yeni ENV yok.
+- **Auth:** `game-service → performance-service` hedefi `game-identity:prepare|finalize|read` verir (yalnız Auth `application.properties`; yeni istemci/sır yok).
+- **Doğrulama:** Performance 203, Auth 699, Game 859 test PASS (`pre-push/ci/backend.mjs`, lint-ratchet ve Trivy temiz); `ops/game26-integration.mjs` Performance'ı yedinci süreç olarak başlatır; izole koşu **419/419 PASS** (7/7 ACK, Performance verisi olan oyunun taşınması, Auth Game → Performance çifti, V25 → V26 yükseltme dahil).
+- **DEV dağıtım sırası (ONAY BEKLİYOR, yapılmadı):** DEV'de bayrak açık olduğundan önce Auth ve Performance (V26), sonra Game dağıtılmalıdır; Game'in yedi katılımcılı sürümü Performance olmadan her prepare'de 503 verir. Dağıtım yedek/rollback prosedürüne (bu belgenin DEV bölümü) tabidir.
+- **Sahip incelemeleri BEKLİYOR:** Alper (performance-service kodu ve istisna), Kerem (Auth hedef çifti).

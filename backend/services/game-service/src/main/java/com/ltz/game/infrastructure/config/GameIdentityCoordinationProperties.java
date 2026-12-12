@@ -27,7 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("ltz.game.identity.coordination")
 public record GameIdentityCoordinationProperties(
         @DefaultValue("false") boolean enabled,
-        @DefaultValue({"library-service", "review-service", "community-service", "content-service", "event-service", "lfp-service"}) List<String> participants,
+        @DefaultValue({"library-service", "review-service", "community-service", "content-service", "event-service", "lfp-service", "performance-service"}) List<String> participants,
         @DefaultValue Map<String, String> urls,
         @DefaultValue("1s") Duration connectTimeout,
         @DefaultValue("3s") Duration readTimeout,
@@ -42,7 +42,7 @@ public record GameIdentityCoordinationProperties(
 
     /** Açık koordinasyonda listede bulunması zorunlu katılımcılar; ek katılımcılar eklenebilir, bunlar çıkarılamaz. */
     static final List<String> REQUIRED_PARTICIPANTS = List.of("library-service", "review-service", "community-service", "content-service",
-            "event-service", "lfp-service");
+            "event-service", "lfp-service", "performance-service");
 
     public GameIdentityCoordinationProperties {
         participants = List.copyOf(participants);
@@ -52,7 +52,7 @@ public record GameIdentityCoordinationProperties(
         }
         if (enabled && !participants.containsAll(REQUIRED_PARTICIPANTS)) {
             // Eksik katılımcı "sıfır referans" anlamına gelmez; listeden çıkarmak güvenliği sessizce düşürürdü.
-            throw new IllegalArgumentException("Koordinasyon açıkken Library, Review, Community, Content, Event ve LFP katılımcıları zorunludur.");
+            throw new IllegalArgumentException("Koordinasyon açıkken Library, Review, Community, Content, Event, LFP ve Performance katılımcıları zorunludur.");
         }
         for (String participant : participants) {
             if (!PARTICIPANT_NAME.matcher(participant).matches()) {

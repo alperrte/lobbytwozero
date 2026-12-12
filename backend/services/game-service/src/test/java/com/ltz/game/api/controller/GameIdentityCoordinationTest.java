@@ -59,7 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class GameIdentityCoordinationTest extends AuthenticatedApiTest {
     private static final String ROOT = "/api/v1/game/admin/identity/";
     private static final String EVIDENCE = "Doğrulanmış mağaza kimliği kanıtı";
-    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "event-service", "lfp-service", "library-service", "review-service");
+    private static final List<String> PARTICIPANTS = List.of("community-service", "content-service", "event-service", "lfp-service", "library-service", "performance-service", "review-service");
 
     /** Katılımcı çağrılarının betiklenebilir sahtesi; çağrı sırası {@link #calls} içinde tutulur. */
     public static class FakeParticipants implements GameIdentityParticipantPort {
@@ -225,7 +225,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         assertEquals(0, count("game_identity_audits"));
     }
 
-    /** Altı katılımcıya geçişten önce başlamış 4 katılımcılı operasyon, kendi dondurulmuş kümesiyle kurtarılır; Event/LFP'ye çağrı gitmez. */
+    /** Yedi katılımcıya geçişten önce başlamış 4 katılımcılı operasyon, kendi dondurulmuş kümesiyle kurtarılır; Event/LFP/Performance'a çağrı gitmez. */
     @Test void operationStartedWithTheLegacyFourParticipantSetIsRecoveredWithItsOwnPersistedSet() throws Exception {
         UUID source = sourceGame("97001");
         UUID target = targetGame();
@@ -237,7 +237,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         crash(() -> reassign(key(), "97001", source, target));
         UUID operation = onlyOperation();
         assertEquals("PREPARING", state(operation));
-        jdbc.update("delete from game_identity_operation_participants where operation_id=? and participant in ('event-service','lfp-service')", operation);
+        jdbc.update("delete from game_identity_operation_participants where operation_id=? and participant in ('event-service','lfp-service','performance-service')", operation);
         assertEquals(4, jdbc.queryForObject("select count(*) from game_identity_operation_participants where operation_id=?", Integer.class, operation));
         fake.reset();
         assertEquals(1, coordinator.abortStale());
@@ -623,7 +623,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
                 .andExpect(jsonPath("$.contractVersion").value(1)).andExpect(jsonPath("$.operationId").value(operation.toString()))
                 .andExpect(jsonPath("$.state").value("PENDING")).andExpect(jsonPath("$.kind").value("REASSIGN"))
                 .andExpect(jsonPath("$.sourceGameId").value(source.toString())).andExpect(jsonPath("$.targetGameId").value(target.toString()))
-                .andExpect(jsonPath("$.participants.length()").value(6)).andExpect(jsonPath("$.decisionVersion").doesNotExist());
+                .andExpect(jsonPath("$.participants.length()").value(7)).andExpect(jsonPath("$.decisionVersion").doesNotExist());
         coordinator.abortStale();
         send(get(path), serviceToken("svc:content-service", "game-identity:decision:read"), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("ABORTED")).andExpect(jsonPath("$.decisionVersion").value(1));
@@ -654,7 +654,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         reassign(key(), "93345", source, targetGame()).andExpect(status().isOk());
         UUID operation = onlyOperation();
         send(get(ROOT + "operations/" + operation), admin(), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("COMMITTED")).andExpect(jsonPath("$.participants.length()").value(6))
+                .andExpect(jsonPath("$.state").value("COMMITTED")).andExpect(jsonPath("$.participants.length()").value(7))
                 .andExpect(jsonPath("$.participants[?(@.participant=='library-service')].finalizeState").value("PENDING"))
                 .andExpect(jsonPath("$.evidence").doesNotExist());
         send(get(ROOT + "operations/" + operation), developer(), null).andExpect(status().isForbidden());

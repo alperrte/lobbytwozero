@@ -111,6 +111,12 @@ public final class ProductionAuthSupport implements AutoCloseable {
                 .invoke(clientIssuer, clientId, "performance-service", scopes, accountId);
     }
 
+    /** GAME-26: Game'in Performance'a yönelik istemci token'ı, gerçek Auth üreticisinden (hesap bağı yok). */
+    public String gameIdentityToken(String scope) throws Exception {
+        return (String) clientIssuer.getClass().getMethod("issue", String.class, String.class, Set.class, UUID.class)
+                .invoke(clientIssuer, "game-service", "performance-service", Set.of(scope), null);
+    }
+
     /** Gerçek Auth D4 servis token'ı; {@code audience} hedef servis adıdır (ör. performance-service). */
     public String serviceToken(String audience, String scope, UUID accountId) throws Exception {
         return (String) serviceIssuer.getClass().getMethod("issue", String.class, String.class, UUID.class)
