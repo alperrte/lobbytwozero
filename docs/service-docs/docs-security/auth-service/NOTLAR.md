@@ -7,3 +7,5 @@
 
 - Testler paylaşılan (CI) test veritabanında ikinci koşuda veri kalıntısı yüzünden kırılabilir; GitHub CI'da her koşu sıfır veritabanı açar. Yerelde `node pre-push/ci/backend.mjs` her seferinde yeni geçici veritabanı kullanır.
 - 2026-11-06, Windows/JDK25: tam test koşusunda Mockito self-attach başarısız olup 18 test `Could not initialize plugin: MockMaker` ile başlayamadı. Mevcut `mockito-core` JAR'ının yalnız test koşusu için `-javaagent` olarak JVM başlangıcında yüklenmesi sorunu giderdi; JaCoCo ve testler kapatılmadı. Komut ve son tam koşu sonucu: [REQ-04-A kalite kaydı](../../docs-performance/integration/auth/auth-integration-06.md). Ortak POM veya gerçek ENV değişikliği yapılmadı.
+- 2026-12-12, Windows 11/JDK 25.0.5/Docker Desktop 29: `MailpitEndToEndTest` 5/5 `ConditionTimeout` veriyor (`Verification code delivery failed`); değişiklik yapılmamış `63bdc242` kopyasında da aynı. Kök neden araştırılmadı. Diğer 699 test geçti.
+- V70 uygulanmış `auth_db`, bu dosyayı içermeyen bir koddan başlatılırsa Flyway doğrulaması başarısız olabilir.

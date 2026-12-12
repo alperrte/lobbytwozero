@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ import com.ltz.auth.ConcurrentRequests;
 import com.ltz.auth.IntegrationTestSupport;
 import com.ltz.auth.RecordingMailPortConfiguration;
 import com.ltz.auth.RecordingMailPortConfiguration.RecordingMailPort;
+import com.ltz.auth.infrastructure.config.PasswordResetProperties;
 
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
@@ -33,6 +35,9 @@ class PasswordResetTest extends IntegrationTestSupport {
 
     @Autowired
     private RecordingMailPort mailPort;
+
+    @Autowired
+    private PasswordResetProperties passwordResetProperties;
 
     @Test
     void bilinenVeBilinmeyenHesapAyniYanitiAlirYalnizBilinenHesabaEpostaGider() throws Exception {
@@ -47,6 +52,20 @@ class PasswordResetTest extends IntegrationTestSupport {
         assertThat(unknownBody).isEqualTo(knownBody);
         mailPort.awaitLatestResetToken(known, 1);
         assertThat(mailPort.resetsTo(unknown)).isEmpty();
+    }
+
+    @Test
+    void bilinenVeBilinmeyenHesapYanitiEnAzAyniSureSonraAlir() throws Exception {
+        String known = registerActiveAccount(uniqueEmail(), uniqueUsername());
+
+        for (String email : List.of(known, uniqueEmail())) {
+            long startedAt = System.nanoTime();
+            forgot(email).andExpect(status().isAccepted());
+
+            assertThat(Duration.ofNanos(System.nanoTime() - startedAt))
+                    .isGreaterThanOrEqualTo(passwordResetProperties.minResponseTime())
+                    .isGreaterThanOrEqualTo(Duration.ofMillis(500));
+        }
     }
 
     @Test

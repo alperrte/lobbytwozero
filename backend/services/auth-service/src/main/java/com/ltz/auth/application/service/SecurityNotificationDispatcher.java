@@ -14,35 +14,41 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.ltz.auth.application.port.RequestLocaleContext;
-import com.ltz.auth.application.port.SecurityNotificationMail;
-import com.ltz.auth.application.port.SecurityNotificationMailPort;
 import com.ltz.auth.application.port.SecurityNotificationType;
+import com.ltz.auth.domain.entity.AuthNotification;
+import com.ltz.auth.infrastructure.persistence.repository.AuthNotificationRepository;
+import com.ltz.auth.infrastructure.security.SecretCipher;
+import com.ltz.auth.infrastructure.security.SecretCipher.EncryptedSecret;
 
 /**
- * Güvenlik ve hesap durumu bildirimlerini, değişikliği yapan işlem <b>commit edildikten sonra</b> ve istek iş parçacığı
- * dışında Mail portuna iletir: geri alınan bir değişiklik için e-posta gitmez, yanıt süresi teslimden bağımsızdır.
- * Teslim en iyi çabayladır; başarısızlık işi bozmaz, yalnız bildirim türü ve hata türü loglanır (alıcı adresi yazılmaz).
+ * Güvenlik ve hesap durumu bildirimlerini, değişikliği yapan <b>işlemin içinde</b> kalıcı kuyruğa yazar; commit sonrası
+ * istek iş parçacığı dışında ilk teslim denenir. Geri alınan bir değişiklik için e-posta gitmez, yanıt süresi teslimden
+ * bağımsızdır ve süreç çökse ya da Mail Service erişilemese de bildirim kaybolmaz ({@link SecurityNotificationRelay}).
  */
 @Service
 public class SecurityNotificationDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityNotificationDispatcher.class);
 
-    private final SecurityNotificationMailPort mailPort;
+    private final AuthNotificationRepository repository;
+    private final SecurityNotificationRelay relay;
+    private final SecretCipher secretCipher;
     private final TaskExecutor taskExecutor;
     private final Clock clock;
     private final RequestLocaleContext requestLocale;
 
-    public SecurityNotificationDispatcher(SecurityNotificationMailPort mailPort,
+    public SecurityNotificationDispatcher(AuthNotificationRepository repository, SecurityNotificationRelay relay,
+                                          SecretCipher secretCipher,
                                           @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor, Clock clock,
                                           RequestLocaleContext requestLocale) {
-        this.mailPort = mailPort;
+        this.repository = repository;
+        this.relay = relay;
+        this.secretCipher = secretCipher;
         this.taskExecutor = taskExecutor;
         this.clock = clock;
         this.requestLocale = requestLocale;
     }
 
-    /** Açık bir işlem varsa commit sonrasında, yoksa hemen gönderir. */
     public void notifyAfterCommit(UUID accountId, String recipientEmail, SecurityNotificationType type) {
         notifyAfterCommit(accountId, recipientEmail, type, UUID.randomUUID());
     }
@@ -61,35 +67,37 @@ public class SecurityNotificationDispatcher {
         if (recipientEmail == null || recipientEmail.isBlank()) {
             return; // E-postasız hesap (yalnız SteamID): bildirim kanalı yok, sahte adres üretilmez.
         }
-        SecurityNotificationMail mail = new SecurityNotificationMail(idempotencyKey, accountId, recipientEmail, type,
-                clock.instant(), requestLocale.locale().orElse(null));
+        EncryptedSecret recipient = secretCipher.encrypt(recipientEmail.getBytes(StandardCharsets.UTF_8), accountId);
+        // Çağıranın işlemine katılır: değişiklik geri alınırsa bildirim de yazılmaz. Sonraki toplu güncellemeler
+        // persistence context'i temizleyebildiği için hemen flush edilir.
+        UUID notificationId = repository.saveAndFlush(AuthNotification.builder()
+                .accountId(accountId)
+                .idempotencyKey(idempotencyKey)
+                .type(type.name())
+                .recipientCiphertext(recipient.ciphertext())
+                .recipientNonce(recipient.nonce())
+                .keyVersion(recipient.keyVersion())
+                .requestLocale(requestLocale.locale().orElse(null))
+                .now(clock.instant())
+                .build()).getId();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    dispatch(mail);
+                    dispatch(notificationId, type);
                 }
             });
         } else {
-            dispatch(mail);
+            dispatch(notificationId, type);
         }
     }
 
-    private void dispatch(SecurityNotificationMail mail) {
+    /** İlk deneme beklemeden yapılır; reddedilir ya da yarıda kalırsa satır kuyrukta kalır. */
+    private void dispatch(UUID notificationId, SecurityNotificationType type) {
         try {
-            taskExecutor.execute(() -> deliver(mail));
+            taskExecutor.execute(() -> relay.deliver(notificationId));
         } catch (TaskRejectedException _) {
-            log.warn("Security notification rejected by executor type={}", mail.type());
-        }
-    }
-
-    private void deliver(SecurityNotificationMail mail) {
-        try {
-            mailPort.sendSecurityNotification(mail);
-        } catch (RuntimeException exception) {
-            // Adaptör hataları alıcı adresini içerebilir; yalnız tür loglanır.
-            log.warn("Security notification not delivered type={} cause={}", mail.type(),
-                    exception.getClass().getSimpleName());
+            log.warn("Security notification deferred to worker type={}", type);
         }
     }
 }

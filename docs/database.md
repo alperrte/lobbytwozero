@@ -124,6 +124,7 @@ Gösterim: **PK** birincil anahtar, **FK** servis içi yabancı anahtar, **REF**
 | `refresh_tokens` | id, account_id FK, family_id, token_hash, issued_at, expires_at, revoked_at, replaced_by, user_agent_hash, ip_hash | Rotation + replay tespiti (family iptali) |
 | `account_status_history` | id, account_id FK, from_status, to_status, reason, actor_id REF, until, created_at | Askı süresi `until` |
 | `security_events` | id, account_id FK nullable, type, ip_hash, created_at | AUTH-15; parola/token yok |
+| `auth_notification_outbox` | id, account_id FK (CASCADE), idempotency_key, notification_type, recipient_ciphertext, recipient_nonce, key_version, request_locale, attempts, next_attempt_at, last_error, occurred_at, created_at | B12; alıcı AES-256-GCM (AAD = account_id); teslim edilince ya da 7 gün dolunca silinir |
 | `audit_logs`, `outbox_events`, `idempotency_records` | §2.4 | |
 
 ### 3.2 user_db — user-service (Kerem)

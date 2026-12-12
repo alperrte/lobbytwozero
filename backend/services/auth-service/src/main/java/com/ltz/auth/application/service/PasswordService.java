@@ -1,6 +1,7 @@
 package com.ltz.auth.application.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -97,9 +98,11 @@ public class PasswordService {
      * ikinci istek e-posta üretmez.
      */
     public void requestReset(String email) {
+        long startedAt = System.nanoTime();
         String normalized = Account.normalizeEmail(email);
         attemptThrottle.reserve(hasher.hash(RESET_REQUEST_THROTTLE_DOMAIN, normalized));
         transactionTemplate.execute(status -> issueToken(normalized)).ifPresent(dispatcher::dispatch);
+        awaitMinimumResponseTime(startedAt);
     }
 
     public void resetPassword(String rawToken, String newPassword) {
@@ -139,6 +142,15 @@ public class PasswordService {
         securityEventRecorder.recordEvent(SecurityEventType.PASSWORD_RESET_COMPLETED, account.getId());
         notifier.notifyAfterCommit(account.getId(), account.getEmail(), SecurityNotificationType.PASSWORD_RESET);
         return true;
+    }
+
+    private void awaitMinimumResponseTime(long startedAt) {
+        Duration remaining = properties.minResponseTime().minusNanos(System.nanoTime() - startedAt);
+        try {
+            Thread.sleep(remaining); // Sıfır ya da negatif süre beklemeden döner.
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private Optional<PasswordResetMail> issueToken(String normalizedEmail) {

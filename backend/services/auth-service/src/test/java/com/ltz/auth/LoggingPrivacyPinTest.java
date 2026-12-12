@@ -30,7 +30,8 @@ class LoggingPrivacyPinTest extends IntegrationTestSupport {
             "org.springframework.jdbc",
             "org.springframework.web.method",
             "org.springframework.web.servlet.DispatcherServlet",
-            "org.springframework.web.servlet.mvc.method.annotation"
+            "org.springframework.web.servlet.mvc.method.annotation",
+            "org.apache.coyote.http11"
     })
     void gizliDegerYazabilenLoggerGenelSeviyedenAyrilmisVeInfoDadir(String loggerName) {
         Logger logger = (Logger) LoggerFactory.getLogger(loggerName);
