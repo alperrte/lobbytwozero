@@ -191,7 +191,7 @@ export function SettingsCard({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        "scroll-mt-24 overflow-hidden rounded-panel border bg-surface transition-colors duration-150",
+        "scroll-mt-24 rounded-panel border bg-surface transition-colors duration-150",
         danger ? "border-primary/50" : "border-border hover:border-control-border/60"
       )}
     >

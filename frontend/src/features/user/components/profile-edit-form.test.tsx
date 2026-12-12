@@ -188,3 +188,28 @@ describe("ProfileEditForm", () => {
     expect(hrefs).toEqual(["#images", "#info", "#prefs"]);
   });
 });
+
+describe("ProfileEditForm yerleşimi", () => {
+  const saveBar = () => screen.getByRole("button", { name: "Değişiklikleri kaydet" }).parentElement!.parentElement!;
+
+  it("kaydet çubuğu yalnız değişiklik varken ekrana sabitlenir", () => {
+    renderForm();
+    expect(saveBar()).not.toHaveClass("sticky");
+    fireEvent.change(nameInput(), { target: { value: "Yeni Ad" } });
+    expect(saveBar()).toHaveClass("sticky");
+  });
+
+  it("ayar kartları açılır listeyi kırpmaz", () => {
+    renderForm();
+    for (const id of ["images", "info", "prefs"]) {
+      expect(document.getElementById(id)).not.toHaveClass("overflow-hidden");
+    }
+  });
+
+  it("görsel kartlarının başlığı düğme yazısını tekrarlamaz", () => {
+    renderForm();
+    expect(screen.getByText("Kapak görseli")).toBeInTheDocument();
+    expect(screen.getByText("Profil fotoğrafı")).toBeInTheDocument();
+    expect(screen.getAllByText("Kapağı değiştir")).toHaveLength(1);
+  });
+});
