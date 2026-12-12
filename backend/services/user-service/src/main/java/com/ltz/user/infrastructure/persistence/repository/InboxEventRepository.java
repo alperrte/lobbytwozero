@@ -25,4 +25,8 @@ public interface InboxEventRepository extends JpaRepository<InboxEvent, UUID> {
             ON CONFLICT (event_id) DO NOTHING""", nativeQuery = true)
     int recordIfNew(@Param("eventId") UUID eventId, @Param("eventType") String eventType,
             @Param("producer") String producer, @Param("now") Instant now);
+
+    @Modifying
+    @Query(value = "DELETE FROM inbox_events WHERE processed_at < :cutoff", nativeQuery = true)
+    int deleteProcessedBefore(@Param("cutoff") Instant cutoff);
 }

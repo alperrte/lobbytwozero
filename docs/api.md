@@ -1038,6 +1038,8 @@ Sorumlu: Kerem · Gateway: `/api/v1/user/**` · Görevler: USER-
 >
 > Kimlik doğrulama (2026-10-30, LTZ-KER-USER-01 faz 1a): Kullanıcı uçları Auth'un RS256 imzasını JWKS ile, `typ=at+jwt`, `iss`, `aud` ⊇ `ltz-api`, UUID `sub` ve zorunlu `exp`/`nbf`/`iat` alanlarını doğrular; `iat` eksikse token reddedilir. İç uçlar (`/internal/**`) yalnız `typ=svc+jwt`, `aud=user-service` servis token'ı kabul eder; kullanıcı token'ı iç uçta, servis token'ı kullanıcı uçlarında geçmez. Mevcut `AUTH_SERVICE_URL`, `JWT_ISSUER`, `JWT_AUDIENCE` kullanılır, yeni ENV yoktur. Tanımsız her yol `denyAll`. Gerçek Auth token'ıyla uçtan uca doğrulama **NOT VERIFIED**.
 
+> Silinmiş hesap (V77): Hesap silme ucu çağrıldıktan sonra o hesap için profil **yeniden oluşturulmaz**. Token'ın kalan ömründe profil açan ya da yazan istekler (`GET`/`PATCH` profil, görsel yükleme, gizlilik, tercih ve rıza güncelleme, onboarding) `404 PROFILE_NOT_FOUND` alır.
+
 ### USER — Kendi profilimi getir (USER-01)
 
 Durum: IMPLEMENTED
@@ -1076,6 +1078,7 @@ Yanıt e-posta, hesap durumu veya kimlik bilgisi içermez.
 
 #### Hata Durumları
 - 401: Token yok/geçersiz (imza, `iss`, `aud`, `typ`, süre, `iat`, UUID olmayan `sub`); servis token'ı
+- 404: `PROFILE_NOT_FOUND`: hesabın verisi silinmiş (profil yeniden oluşturulmaz)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -1261,7 +1264,7 @@ Internal. Gateway'e açık **değildir** (`/internal/**` route edilmez). Yalnız
 - accountId: UUID, zorunlu — silinecek hesap
 
 #### Response — 204
-Gövde yok. Önce hesabın **tüm** profil görseli dosyaları (güncel olanlar ve silinmeyi bekleyenler dahil) diskten silinir; sonra tek transaction'da profil satırı silinir (görsel üst veri satırları FK `ON DELETE CASCADE` ile gider). **İdempotenttir:** veri yoksa, ikinci çağrıda ya da bilinmeyen hesapta da `204`. Başka hesapların verisine dokunulmaz. `inbox_events` hesap kimliği taşımadığı için silinecek veri içermez.
+Gövde yok. Önce hesabın **tüm** profil görseli dosyaları (güncel olanlar ve silinmeyi bekleyenler dahil) diskten silinir; sonra tek transaction'da profil satırı silinir (görsel üst veri satırları FK `ON DELETE CASCADE` ile gider). **İdempotenttir:** veri yoksa, ikinci çağrıda ya da bilinmeyen hesapta da `204`. Başka hesapların verisine dokunulmaz. `inbox_events` hesap kimliği taşımadığı için silinecek veri içermez. Aynı transaction'da `erased_accounts` tablosuna yalnız hesap kimliği ve silinme zamanı yazılır; böylece kalan token ömründeki istekler ve gecikmiş olaylar profili geri getiremez.
 
 Dosyalar silinemezse (depo erişilemez) **hiçbir veri satırı silinmez** ve `503 ACCOUNT_ERASURE_PENDING` döner; Auth yeniden dener. Bu yüzden `204` her zaman "kişisel veri kalmadı" demektir.
 
@@ -1326,6 +1329,8 @@ Zarfta tanımsız alan reddedilir. Gövde en fazla 16 KB.
 }
 ```
 Olay `inbox_events` tablosunda `eventId` ile tekilleştirilir ve etkisiyle **aynı transaction'da** uygulanır: aynı `eventId` ikinci kez gelirse (eşzamanlı teslim dahil) `DUPLICATE` döner ve hiçbir şey değişmez. Geçersiz yük işlenmiş diye kaydedilmez, aynı olay düzeltilmiş yükle sonra işlenebilir. Olay yükü ve hesap kimliği tabloya yazılmaz.
+
+Verisi silinmiş hesaba ait olay `PROCESSED` döner (üretici yeniden denemez) ama hiçbir veri yazmaz. İşlenmiş `inbox_events` satırları 30 gün sonra temizlenir.
 
 #### Hata Durumları
 - 400: Zarf doğrulama hatası (`VALIDATION_FAILED`), üretici-olay uyuşmazlığı (`EVENT_PRODUCER_MISMATCH`), geçersiz yük ya da `accountId` ≠ `aggregateId` (`INVALID_EVENT`), desteklenmeyen sürüm, tanımsız zarf alanı

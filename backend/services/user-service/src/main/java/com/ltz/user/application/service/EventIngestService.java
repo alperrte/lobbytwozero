@@ -37,6 +37,7 @@ public class EventIngestService {
 
     private final InboxEventRepository inbox;
     private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final ProjectionEventHandler projections;
     private final LinkedAccountEventHandler linkedAccounts;
     private final Clock clock;
@@ -83,7 +84,9 @@ public class EventIngestService {
         if (!USERNAME.matcher(username).matches()) {
             throw new UserException(UserErrorCode.INVALID_EVENT);
         }
-        profiles.insertIfAbsent(accountId, AccountStatus.ACTIVE.name(), null, now);
+        if (!provisioner.provision(accountId, AccountStatus.ACTIVE, null, now)) {
+            return;
+        }
         UserProfile profile = profiles.findById(accountId).orElseThrow();
         profile.applyUsername(username, now);
         profile.applyMemberSince(event.occurredAt(), now);
@@ -105,7 +108,7 @@ public class EventIngestService {
         if (existing.isPresent()) {
             existing.get().applyStatus(status, event.occurredAt(), now);
         } else if (status.isRestrictive()) {
-            profiles.insertIfAbsent(accountId, status.name(), event.occurredAt(), now);
+            provisioner.provision(accountId, status, event.occurredAt(), now);
         }
     }
 
