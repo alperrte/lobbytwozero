@@ -24,8 +24,6 @@ Performance Service, GAME-26 oyun dış kimlik düzeltme (REASSIGN/SPLIT) akış
 
 Yok. Recommendation `gameId` saklamaz; Performance verisini yalnız okur.
 
-## Güncelleme — 2026-12-12 (Hamza, Alper incelemesi BEKLİYOR)
+## Güncelleme — 2026-12-12 (Alper)
 
-Bu karar geri çevrildi: Performance, GAME-26'ya **pasif katılımcı** olarak eklendi. `prepare`, `finalize` ve durum uçları ile V26 operasyon kaydı vardır; ancak oyuna bağlı
-Performance kayıtları SAYILMAZ, yazma engeli ve karar sorgusu YOKTUR (hazırlama her zaman PREPARED, sayılar sabit 0). Ayrıntı: [ADR 0002](../../../decisions/0002-oyun-dis-kimlik-duzeltme.md)
-ve `docs/api.md` PERFORMANCE bölümü. Yukarıdaki "kod, migration, `docs/api.md` kaydı yoktur" ifadeleri artık geçerli değildir.
+PR #203 incelemesinde karar yeniden onaylandı: Performance GAME-26 katılımcısı olmayacak, bu kayıt geçerlidir. Taşınan oyunun Performance kayıtlarının eski oyun kimliğinde kalması paylaşılan DEV için bilinçli istisnadır ([ADR 0002](../../../decisions/0002-oyun-dis-kimlik-duzeltme.md)); production'da bayrak açılmadan önce yeniden değerlendirilir. Hamza'nın 12 Aralık'ta denediği "pasif katılımcı" eklemesi geri alındı.

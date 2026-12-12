@@ -38,13 +38,11 @@ class ServiceClientPropertiesFileTest {
         ServiceClientProperties.Client game = properties.clients().get("game-service");
         assertThat(game.enabled()).isTrue();
         assertThat(game.targets()).containsKeys("review-service", "library-service", "community-service",
-                "content-service", "event-service", "lfp-service", "performance-service");
-        // Performance katılımcıdır ama Game'e karar sorgulamaz; Auth'ta Performance istemcisi tanımlı değildir.
+                "content-service", "event-service", "lfp-service");
+        assertThat(game.targets()).doesNotContainKey("performance-service");
         assertThat(properties.clients()).doesNotContainKey("performance-service");
         assertThat(properties.clients().get("content-service").targets())
                 .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));
-        assertThat(game.targets()).containsEntry("performance-service",
-                java.util.Set.of("game-identity:prepare", "game-identity:finalize", "game-identity:read"));
         for (String participant : java.util.List.of("event-service", "lfp-service")) {
             assertThat(properties.clients().get(participant).targets())
                     .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));

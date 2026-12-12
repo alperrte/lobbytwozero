@@ -38,8 +38,8 @@ yapılmasın.
 1. Game, kaynak/hedef UUID ve dış referans için kalıcı operasyon kimliği oluşturur;
    ilgili katalog kaydını yeni referans edinimine kapatır.
 2. Tüketici envanteri eksiksiz olmalıdır. 7 Kasım kaynak taramasındaki katılımcılar:
-   Library, Review, Community, Content ve Performance (**Event ve LFP 2026-12-11'de eklendi; Performance 2026-12-12'de, oyuna
-   bağlı kayıtlarını SAYMAYAN pasif katılımcı olarak eklendi; bkz. "Bilinen kalan risk" ve "Performance kararı"**). Game kendi yerel ilişkilerini
+   Library, Review, Community, Content ve Performance (**Performance, 2026-12-11 kullanıcı kararıyla katılımcılıktan
+   çıkarıldı; bkz. "Bilinen kalan risk" ve "Karar"; Event ve LFP aynı gün eklendi**). Game kendi yerel ilişkilerini
    kontrol eder; Auth yalnız yetkilendirme sağlar. Diğer servisler kalıcı gameId
    ilişkisi eklediğinde envanter genişletilir; sahipler listeyi doğrulamalıdır.
    Eksik servis başarılı/boş kabul edilmez. Game geliştirici içeriği, başarım ve
@@ -92,29 +92,25 @@ yapılmasını açıkça yetkilendirdi; yetki yalnız GAME-26 kapsamıyla sını
 | Rol | Servisler |
 | --- | --- |
 | Koordinatör | game-service (kalıcı karar, idempotency, kiralama/çit, teslim kuyruğu, yerel referanslar) |
-| Katılımcı (7) | library-service, review-service, community-service, content-service, event-service, lfp-service (sayan altı) ve performance-service (pasif: sayım ve yazma engeli yok) |
-| Kimlik | auth-service (`game-identity:prepare|finalize|read` Game → yedi katılımcı; `game-identity:decision:read` yalnız altı sayan katılımcı → Game; 13 yönlü iletişim) |
-| Kapsam dışı (bilinçli) | recommendation-service (yalnız türetilmiş veri) |
+| Katılımcı (6) | library-service, review-service, community-service, content-service, event-service, lfp-service |
+| Kimlik | auth-service (`game-identity:prepare|finalize|read` Game → katılımcı; `game-identity:decision:read` katılımcı → Game; 12 yönlü iletişim) |
+| Kapsam dışı (bilinçli) | performance-service (iptal; `game-service ↔ performance-service` Auth çiftleri kaldırıldı), recommendation-service (yalnız türetilmiş veri) |
 
 Kararlar:
-1. **Katılımcı kümesi operasyon başına dondurulur.** Operasyon başlarken `ltz.game.identity.coordination.participants` listesi `game_identity_operation_participants` satırlarına yazılır; kurtarma, teslim ve karar sorgusu yalnız bu satırları kullanır. Yedi katılımcıya geçişten önce dört veya altı katılımcıyla başlamış operasyonlar silinmez ve yeniden yazılmaz; kendi kümeleriyle tamamlanır. Karar ucunun çağıran denetimi de operasyonun kendi katılımcılarına göre yapılır. Migration gerekmedi.
-2. **Açılış doğrulaması:** bayrak açıkken yedi katılımcının hepsi listede olmak zorundadır; eksik liste uygulamanın başlamasını engeller (kısmi koordinasyon yok).
+1. **Katılımcı kümesi operasyon başına dondurulur.** Operasyon başlarken `ltz.game.identity.coordination.participants` listesi `game_identity_operation_participants` satırlarına yazılır; kurtarma, teslim ve karar sorgusu yalnız bu satırları kullanır. Altı katılımcıya geçişten önce dört katılımcıyla başlamış operasyonlar silinmez ve yeniden yazılmaz; kendi kümeleriyle tamamlanır. Karar ucunun çağıran denetimi de operasyonun kendi katılımcılarına göre yapılır. Migration gerekmedi.
+2. **Açılış doğrulaması:** bayrak açıkken altı katılımcının hepsi listede olmak zorundadır; eksik liste uygulamanın başlamasını engeller (kısmi koordinasyon yok).
 3. **Servis token'ı sıkılığı:** katılımcı iç uçları tek alıcılı (`aud` yalnız kendi servisi) servis token'ı ister; Event ve LFP'de çoklu alıcılı token artık reddedilir.
 4. **Event/LFP referans anlamı:** `events.game_id` (tüm durumlar) ve `lfp_listings.game_id` (OPEN/CLOSED/EXPIRED) kullanıcı verisidir; sayılır, hiçbir zaman taşınmaz. `lfp_listings.game_title_snapshot` değiştirilmez.
 5. **Kurtarma bağımsızlığı:** her katılımcı kendi çözücüsüyle Game'in kalıcı kararını sorar; PENDING, 404, Game/Auth erişilemez ya da gövde/katılımcı uyuşmazlığında engel KALKMAZ. Game'in teslim işçisi kapalı olsa da katılımcılar COMMITTED/ABORTED kararını kendileri uygular (gerçek süreç çökmesi senaryolarıyla doğrulandı: `ops/game26-integration.mjs`).
 6. **Özellik bayrağı:** varsayılan `false`; kapalıyken gerçek reassign/split 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`, durum/karar uçları ve kurtarma/teslim işçileri çalışır. Paylaşılan DEV etkinleştirmesi ayrı onay ister (aşağıdaki prosedür `GAME-26-Final-Denetim-ve-Devir.md` içindedir).
 
-Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (Hamza kararı, Alper onayı BEKLİYOR; garanti dışı).
+Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (garanti dışı; Alper onaylı istisna, aşağıdaki "Karar" bölümü).
 
-**Performance kararı (2026-12-12, Hamza; Alper incelemesi BEKLİYOR).** `performance_sessions.game_id` (V22) ve
-`performance_experiences.game_id` (V25) kullanıcı verisidir ve deneyimler yayımlanır. Performance protokole katılımcı olarak
-eklendi (`prepare`/`finalize`/`read` iç uçları, V26 `game_identity_operations`), ancak bu kayıtları **saymaz, yazma engeli koymaz
-ve reddetmez**: hazırlama her zaman `PREPARED`, `references[].count` sabit `0`. **Game bu 0'ı "referans yok" olarak kabul eder**
-(`GameIdentityParticipantClient.validPrepared` yalnız `count == 0` yanıtını geçerli sayar; "denetlenmedi" ayrımı yoktur), yani Performance
-verisi denetlenmeden taşıma onaylanır. Karar sorgusu ve çözücü yoktur
-(engel olmadığından gerekmez; `performance-service` Auth istemcisi ve `decision:read` kapsamı eklenmedi). Bu, "yalnız referanssız oyun
-taşınır" kuralının **bilinçli bir istisnasıdır**: Performance verisi olan bir oyun reassign/split ile taşınabilir ve o veri eski
-oyun kimliğinde kalır. İstisnayı Alper onaylamalıdır; sayım ve yazma engeli istenirse ayrı görev ve yeni migration gerekir.
-Tutarlı seçenekler: (1) Performance gerçek katılımcı olur (iki tabloyu sayar, kayıt varsa `GAME_REFERENCES_EXIST`, hazırlık süresince yazımı engeller,
-karar çözücüsü ekler) ya da (2) Performance eklemesi geri alınır ve istisna bu belgede açıkça kalır. Seçim Performance sahibine (Alper) aittir;
-karar verilene kadar bu sürüm DEV'e dağıtılmamalıdır, çünkü V26 bir kez uygulandıktan sonra sessizce kaldırılamaz (Content V198'deki durum).
+**Karar (Performance sahibi Alper, 2026-12-12; PR #203):** Performance GAME-26 katılımcısı olmaz; 18 Kasım kararı geçerlidir.
+`performance_sessions.game_id` (V22) ve `performance_experiences.game_id` (V25) kullanıcı verisidir ve deneyimler yayımlanır. Performance
+katılımcı olmadığından bu kayıtlar varken de reassign/split onaylanabilir ve o veri eski oyun kimliğinde kalır. Bu, "eksik servis başarılı/boş
+kabul edilmez" ve "yalnız referanssız oyun taşınır" ilkelerinin **paylaşılan DEV için bilinçli, Alper tarafından onaylı istisnasıdır**.
+Production'da bayrak (`ltz.game.identity.coordination.enabled`) açılmadan önce bu istisna yeniden değerlendirilir (seçenekler: Performance'ın
+gerçek katılımcı olması, yani iki tabloyu sayıp `GAME_REFERENCES_EXIST` ile reddetmesi, hazırlık süresince yazımı engellemesi ve karar çözücüsü
+eklemesi; ya da istisnanın kalıcı kabulü). 12 Aralık'ta denenen "sayan olmayan pasif katılımcı" yaklaşımı sabit `0` yanıtı Game'de "referans
+yok" sayıldığı için yanıltıcıydı ve geri alındı.

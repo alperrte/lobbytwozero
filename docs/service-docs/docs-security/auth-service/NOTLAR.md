@@ -14,6 +14,3 @@
 - Performance iptal edildi: `performance-service` istemcisi ve `game-service → performance-service` hedefi kaldırıldı (`AUTH_PERFORMANCE_SERVICE_CLIENT_SECRET` artık kullanılmaz).
 - Bu değişiklikler Kerem'in servisinde, kullanıcının açık GAME-26 yetkisiyle Hamza tarafından yapıldı; Kerem'in insan incelemesi BEKLİYOR.
 - Doğrulama: `-Pci verify` (698 test) PASS; yeni `gameAltiKatilimciyaKimlikKapsamlariylaTokenAlirKatilimcilarYalnizKararOkur` altı yönlü iki doğrultuyu ve olumsuz eşleşmeleri sınar; gerçek Auth çok servisli koşuda 12 yön doğrulandı.
-
-- 2026-12-12: `game-service` istemcisine `performance-service` hedefi eklendi (`game-identity:prepare|finalize|read`; yalnız `application.properties`). Performance
-  Auth istemcisi değildir ve `decision:read` kapsamı yoktur; yeni gizli değer/ENV yok. Kerem incelemesi bekliyor.

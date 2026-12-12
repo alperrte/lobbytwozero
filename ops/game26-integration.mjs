@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // GAME-26 çok servisli, yeniden üretilebilir entegrasyon koşucusu.
 //
-// Gerçek süreçler: Auth, Game, Library, Review, Community, Content, Event, LFP, Performance ve API Gateway (hepsi kendi jar'ından).
+// Gerçek süreçler: Auth, Game, Library, Review, Community, Content, Event, LFP ve API Gateway (hepsi kendi jar'ından).
 // Tek, etiketli, geçici PostgreSQL ve Mailpit konteyneri; her servis kendi veritabanında. Gerçek kayıt/e-posta doğrulaması/login
 // (HttpOnly çerez + CSRF) Gateway üzerinden yapılır. Servis token'ları gerçek Auth'tan alınır.
 // Katılımcı adresleri (Game → katılımcı) koşucunun kendi ara vekillerinden geçer: vekiller yalnız aktarım hatalarını
@@ -116,13 +116,9 @@ async function http_(origin, route, { method = 'GET', body, token, headers = {},
 }
 
 // ---------------------------------------------------------------------------------------------------- topoloji
-const SERVICES = ['auth', 'game', 'library', 'review', 'community', 'content', 'event', 'lfp', 'performance'];
-// Sayan katılımcılar: oyuna bağlı kaydı sayar, yazmayı engeller, kararı Game'den okur (vekil, istemci gizli anahtarı, çözücü var).
+const SERVICES = ['auth', 'game', 'library', 'review', 'community', 'content', 'event', 'lfp'];
 const PARTICIPANTS = ['library', 'review', 'community', 'content', 'event', 'lfp'];
-// Pasif katılımcı: Performance protokole katılır ama oyuna bağlı kayıtlarını saymaz; hazırlama her zaman PREPARED'dır (karar 2026-12-12).
-const PASSIVE = ['performance'];
-const ALL_PARTICIPANTS = [...PARTICIPANTS, ...PASSIVE];
-const SORTED_PARTICIPANTS = ALL_PARTICIPANTS.map(p => `${p}-service`).sort();
+const SORTED_PARTICIPANTS = PARTICIPANTS.map(p => `${p}-service`).sort();
 const ports = {}, origins = {}, proxyPorts = {}, proxies = {};
 let dbId, dbEnv, baseEnv, authEnv, keys, kid, secretsByClient = {}, mail, gatewayOrigin;
 const DEAD = 'http://127.0.0.1:1';
@@ -153,7 +149,7 @@ async function startContainers() {
   mail = { id: mailId, smtp: (await run('docker', ['port', mailId, '1025/tcp'])).split(':')[1], web: (await run('docker', ['port', mailId, '8025/tcp'])).split(':')[1] };
   dbEnv = { POSTGRES_HOST: '127.0.0.1', POSTGRES_PORT: address.split(':')[1], POSTGRES_USER: 'fixture', POSTGRES_PASSWORD: password,
     DB_AUTH_NAME: 'auth_it', DB_GAME_NAME: 'game_it', DB_LIBRARY_NAME: 'library_it', DB_REVIEW_NAME: 'review_it',
-    DB_COMMUNITY_NAME: 'community_it', DB_CONTENT_NAME: 'content_it', DB_EVENT_NAME: 'event_it', DB_LFP_NAME: 'lfp_it', DB_PERFORMANCE_NAME: 'performance_it' };
+    DB_COMMUNITY_NAME: 'community_it', DB_CONTENT_NAME: 'content_it', DB_EVENT_NAME: 'event_it', DB_LFP_NAME: 'lfp_it' };
 }
 const sql = (db, statement) => run('docker', ['exec', dbId, 'psql', '-U', 'fixture', '-d', `${db}_it`, '-v', 'ON_ERROR_STOP=1', '-tA', '-c', statement]);
 const sqlInt = async (db, statement) => Number(await sql(db, statement));
@@ -196,7 +192,7 @@ async function kill(key) {
   delete processes[key];
 }
 
-// Game'in başlatma bağımsız değişkenleri; participants varsayılanı application.properties'tedir (yedi katılımcı: altı sayan + Performance).
+// Game'in başlatma bağımsız değişkenleri; participants varsayılanı application.properties'tedir (altı katılımcı).
 const gameArgs = ({ enabled = true, worker = true, extra = [] } = {}) => [`--ltz.game.identity.coordination.enabled=${enabled}`,
   `--ltz.game.identity.coordination.worker=${worker}`, '--ltz.game.identity.coordination.stale-after=PT15S',
   '--ltz.game.identity.coordination.poll-interval=PT2S', '--ltz.game.identity.coordination.max-backoff=PT4S',
@@ -205,8 +201,7 @@ const resolverArgs = name => [`--ltz.${name}.game-identity.resolver.initial-dela
   `--ltz.${name}.game-identity.resolver.grace=PT5S`];
 const argsFor = service => PARTICIPANTS.includes(service) ? resolverArgs(service) : [];
 const startGame = (options = {}) => launch('game', { env: gameEnv(), args: gameArgs(options) });
-const gameEnv = () => ({ ...Object.fromEntries(PARTICIPANTS.map(p => [`${p.toUpperCase()}_SERVICE_URL`, `http://127.0.0.1:${proxyPorts[p]}`])),
-  PERFORMANCE_SERVICE_URL: origins.performance });
+const gameEnv = () => Object.fromEntries(PARTICIPANTS.map(p => [`${p.toUpperCase()}_SERVICE_URL`, `http://127.0.0.1:${proxyPorts[p]}`]));
 async function restart(service, options) {
   await kill(service);
   if (service === 'game') return startGame(options);
@@ -372,7 +367,7 @@ const reassign = (appId, from, to, key = keyOf(), account = admin()) => gatewayR
 const split = (appId, from, key = keyOf()) => gatewayRequest(admin(), 'POST', '/api/v1/game/admin/identity/split',
   { provider: 'STEAM', externalId: appId, expectedGameId: from, evidence: 'Entegrasyon testi ayırma gerekçesi' }, { 'Idempotency-Key': key });
 const opStatus = opId => adminGw('GET', `/api/v1/game/admin/identity/operations/${opId}`);
-const allAcked = status => status.json?.participants?.length === 7 && status.json.participants.every(p => p.finalizeState === 'ACKED');
+const allAcked = status => status.json?.participants?.length === 6 && status.json.participants.every(p => p.finalizeState === 'ACKED');
 const waitAcked = async (opId, timeout = 60000) => tryWait(async () => { const s = await opStatus(opId); return allAcked(s) ? s.json : null; }, `ACK ${opId}`, timeout);
 const localState = (participant, opId) => sql(participant, `SELECT state FROM game_identity_operations WHERE operation_id='${opId}'`).catch(() => 'ERR');
 const waitLocal = async (participant, opId, wanted, timeout = 60000) => (await tryWait(async () => (await localState(participant, opId)) === wanted, `${participant} ${wanted}`, timeout)) === true;
@@ -427,7 +422,6 @@ async function setup() {
   baseEnv = { ...baseEnv, ...dead };
   await Promise.all([
     ...PARTICIPANTS.map(p => launch(p, { args: argsFor(p) })),
-    launch('performance'),
     startGame(),
     launch('gateway', { env: { CORS_ALLOWED_ORIGINS: gatewayOrigin } }),
   ]);
@@ -483,24 +477,19 @@ async function groupAuth() {
 }
 
 async function groupServices() {
-  section('B. Auth servis kimlikleri: yedi yön × (Game→katılımcı) ve altı karar okuma yönü, olumsuz eşleşmeler');
+  section('B. Auth servis kimlikleri: altı yön × iki (12 yönlü iletişim) ve olumsuz eşleşmeler');
   await asClass('servis-token', async () => {
     for (const p of PARTICIPANTS) {
       const out = await serviceToken('game-service', `${p}-service`);
       const scopes = (out.scope || '').split(' ');
       check(`B1 game-service -> ${p}-service: prepare/finalize/read`, out.status === 200 && ['game-identity:prepare', 'game-identity:finalize', 'game-identity:read'].every(s => scopes.includes(s)), `${out.status} ${out.scope}`);
     }
-    {
-      const out = await serviceToken('game-service', 'performance-service');
-      const scopes = (out.scope || '').split(' ');
-      check('B1 game-service -> performance-service: prepare/finalize/read', out.status === 200 && ['game-identity:prepare', 'game-identity:finalize', 'game-identity:read'].every(s => scopes.includes(s)), `${out.status} ${out.scope}`);
-    }
     for (const p of PARTICIPANTS) {
       const out = await serviceToken(`${p}-service`, 'game-service');
       check(`B2 ${p}-service -> game-service: decision:read`, out.status === 200 && (out.scope || '').split(' ').includes('game-identity:decision:read'), `${out.status} ${out.scope}`);
     }
     for (const [from, to] of [['library-service', 'event-service'], ['event-service', 'library-service'], ['lfp-service', 'event-service'], ['event-service', 'lfp-service'],
-      ['performance-service', 'game-service'], ['game-service', 'recommendation-service'], ['community-service', 'content-service']]) {
+      ['game-service', 'performance-service'], ['game-service', 'recommendation-service'], ['community-service', 'content-service']]) {
       const out = await serviceToken(from, to);
       const scopes = (out.scope || '').split(' ');
       check(`B3 ${from} -> ${to}: GAME-26 kapsamı verilmez`, out.status !== 200 || !scopes.some(s => s.startsWith('game-identity:')), `${out.status} ${out.scope}`);
@@ -535,21 +524,21 @@ async function groupServices() {
 }
 
 async function groupSuccess() {
-  section('C. Başarılı koordinasyon: 7/7 katılımcı, replay, split, Gateway durum sorgusu');
+  section('C. Başarılı koordinasyon: 6/6 katılımcı, replay, split, Gateway durum sorgusu');
   await asClass('gerçek-login', async () => {
     const before = await audits();
     const { gameId: source, appId } = await newGame('IT Başarı Kaynak', { steam: true });
     const target = (await newGame('IT Başarı Hedef')).gameId;
     const key = keyOf();
     const ok = await reassign(appId, source, target, key);
-    check('C1 sıfır referanslı reassign (yedi katılımcı) -> 200 COMMITTED', ok.status === 200 && ok.json?.state === 'COMMITTED', `${ok.status} ${ok.text}`);
+    check('C1 sıfır referanslı reassign (altı katılımcı) -> 200 COMMITTED', ok.status === 200 && ok.json?.state === 'COMMITTED', `${ok.status} ${ok.text}`);
     const opId = ok.json?.operationId;
     check('C1 eşleme Game DB\'de hedef oyuna taşındı', (await mappedGame(appId)) === target);
     check('C1 tek denetim kaydı', (await audits()) === before + 1);
     const status = await waitAcked(opId);
-    check('C2 Gateway durum sorgusu: 7/7 katılımcı ACKED', !!status, '');
-    check('C2 katılımcı adları yedi beklenen servis', status && JSON.stringify(status.participants.map(p => p.participant).sort()) === JSON.stringify(SORTED_PARTICIPANTS), JSON.stringify(status?.participants?.map(p => p.participant)));
-    for (const p of ALL_PARTICIPANTS) check(`C3 ${p} yerel operasyon COMMITTED`, (await localState(p, opId)) === 'COMMITTED');
+    check('C2 Gateway durum sorgusu: 6/6 katılımcı ACKED', !!status, '');
+    check('C2 katılımcı adları altı beklenen servis', status && JSON.stringify(status.participants.map(p => p.participant).sort()) === JSON.stringify(SORTED_PARTICIPANTS), JSON.stringify(status?.participants?.map(p => p.participant)));
+    for (const p of PARTICIPANTS) check(`C3 ${p} yerel operasyon COMMITTED`, (await localState(p, opId)) === 'COMMITTED');
     const replay = await reassign(appId, source, target, key);
     check('C4 aynı anahtar+gövde replay -> aynı operasyon, yeni denetim yok', replay.status === 200 && replay.json?.operationId === opId && (await audits()) === before + 1, `${replay.status} ${replay.text}`);
     check('C4 aynı anahtar farklı gövde -> 409', (await reassign(appId, source, (await newGame('IT Başka Hedef')).gameId, key)).status === 409);
@@ -560,21 +549,14 @@ async function groupSuccess() {
     const { gameId: splitGame, appId: splitApp } = await newGame('IT Split Kaynak', { steam: true });
     const sp2 = await split(splitApp, splitGame);
     check('C6 split (sıfır referans) -> 200 COMMITTED, yeni oyun', sp2.status === 200 && sp2.json?.state === 'COMMITTED' && sp2.json?.gameId && sp2.json.gameId !== splitGame, `${sp2.status} ${sp2.text}`);
-    check('C6 split 7/7 ACK', !!(await waitAcked(sp2.json?.operationId)));
-    // Performance oyuna bağlı kayıtlarını saymaz: kaynak oyuna bağlı bir Performance oturumu işlemi reddettirmez.
-    const { gameId: perfSource, appId: perfApp } = await newGame('IT Performance Kaynak', { steam: true });
-    const perfTarget = (await newGame('IT Performance Hedef')).gameId;
-    await sql('performance', `INSERT INTO performance_sessions(id,user_id,game_id,game_title,source,status,started_at,ended_at,version,created_at,updated_at) VALUES ('${randomUUID()}','${randomUUID()}','${perfSource}','Oyun','MANUAL','COMPLETED',now() - interval '1 hour',now(),0,now(),now())`);
-    const perf = await reassign(perfApp, perfSource, perfTarget);
-    check('C8 Performance oturumu bağlı oyun yine taşınır (Performance saymaz) -> 200 COMMITTED', perf.status === 200 && perf.json?.state === 'COMMITTED', `${perf.status} ${perf.text}`);
-    check('C8 Performance yerel kaydı COMMITTED, oturum kaydı korundu', !!(await waitLocal('performance', perf.json?.operationId, 'COMMITTED')) && (await sqlInt('performance', `SELECT count(*) FROM performance_sessions WHERE game_id='${perfSource}'`)) === 1);
+    check('C6 split 6/6 ACK', !!(await waitAcked(sp2.json?.operationId)));
   });
   await asClass('servis-token', async () => {
     const lastOp = await sql('game', `SELECT operation_id FROM game_identity_operations WHERE state='COMMITTED' ORDER BY created_at DESC LIMIT 1`);
     for (const p of PARTICIPANTS) {
       const t = (await serviceToken(`${p}-service`, 'game-service')).token;
       const d = await http_(origins.game, `/internal/v1/game-identity/operations/${lastOp}/decision`, { token: t });
-      check(`C7 ${p} Game'den kalıcı kararı okur (COMMITTED)`, d.status === 200 && d.json?.state === 'COMMITTED' && d.json.participants.length === 7, `${d.status} ${d.text}`);
+      check(`C7 ${p} Game'den kalıcı kararı okur (COMMITTED)`, d.status === 200 && d.json?.state === 'COMMITTED' && d.json.participants.length === 6, `${d.status} ${d.text}`);
     }
   });
 }
@@ -906,14 +888,14 @@ async function groupIntegrity() {
     await delay(3000);
     check('I1 Game: PREPARING durumda kalmış operasyon yok', (await sqlInt('game', `SELECT count(*) FROM game_identity_operations WHERE state='PREPARING'`)) === 0);
     check('I2 Game: bekleyen (PENDING) teslim yok', (await sqlInt('game', `SELECT count(*) FROM game_identity_operation_participants WHERE finalize_state='PENDING'`)) === 0);
-    for (const p of ALL_PARTICIPANTS) check(`I3 ${p}: PREPARED kalıntı yok`, (await sqlInt(p, `SELECT count(*) FROM game_identity_operations WHERE state='PREPARED'`)) === 0);
+    for (const p of PARTICIPANTS) check(`I3 ${p}: PREPARED kalıntı yok`, (await sqlInt(p, `SELECT count(*) FROM game_identity_operations WHERE state='PREPARED'`)) === 0);
     check('I4 Game: (provider, external_id) tekil eşleme', (await sqlInt('game', `SELECT count(*) FROM (SELECT provider, external_id FROM game_external_refs GROUP BY 1,2 HAVING count(*) > 1) d`)) === 0);
     check('I5 Game: COMMITTED operasyonların karar sürümü ≥ 1 ve ABORTED nedeni dolu', (await sqlInt('game', `SELECT count(*) FROM game_identity_operations WHERE (state='COMMITTED' AND decision_version IS NULL) OR (state='ABORTED' AND abort_reason IS NULL)`)) === 0);
     const decided = await sql('game', `SELECT operation_id || '|' || state FROM game_identity_operations WHERE state IN ('COMMITTED','ABORTED')`);
     let divergent = 0;
     for (const line of decided.split('\n').filter(Boolean)) {
       const [opId, state] = line.split('|');
-      for (const p of ALL_PARTICIPANTS) {
+      for (const p of PARTICIPANTS) {
         const local = await localState(p, opId);
         if (local !== '' && local !== state) divergent++;
       }
@@ -936,7 +918,6 @@ const UPGRADE = {
   content: { before: 109, after: 198, sample: null, keep: "SELECT count(*) FROM flyway_schema_history WHERE success", tables: ['game_identity_operations'] },
   event: { before: 117, after: 118, sample: null, keep: "SELECT count(*) FROM flyway_schema_history WHERE success", tables: ['game_identity_operations'] },
   lfp: { before: 141, after: 142, sample: null, keep: "SELECT count(*) FROM flyway_schema_history WHERE success", tables: ['game_identity_operations'] },
-  performance: { before: 25, after: 26, sample: null, keep: "SELECT count(*) FROM flyway_schema_history WHERE success", tables: ['game_identity_operations'] },
 };
 async function groupUpgrade() {
   section('J. Migration yükseltme: GAME-26 öncesi şemadan güncele (Flyway target + örnek veri + sağlama toplamı)');
@@ -944,7 +925,7 @@ async function groupUpgrade() {
     for (const [service, plan] of Object.entries(UPGRADE)) {
       const db = `${service}_up`;
       await run('docker', ['exec', dbId, 'psql', '-U', 'fixture', '-d', 'postgres', '-c', `CREATE DATABASE ${db}`]);
-      const dbName = { DB_GAME_NAME: db, DB_LIBRARY_NAME: db, DB_REVIEW_NAME: db, DB_COMMUNITY_NAME: db, DB_CONTENT_NAME: db, DB_EVENT_NAME: db, DB_LFP_NAME: db, DB_PERFORMANCE_NAME: db };
+      const dbName = { DB_GAME_NAME: db, DB_LIBRARY_NAME: db, DB_REVIEW_NAME: db, DB_COMMUNITY_NAME: db, DB_CONTENT_NAME: db, DB_EVENT_NAME: db, DB_LFP_NAME: db };
       const port = await freePort();
       const query = statement => run('docker', ['exec', dbId, 'psql', '-U', 'fixture', '-d', db, '-v', 'ON_ERROR_STOP=1', '-tA', '-c', statement]);
       const start = async extra => {
