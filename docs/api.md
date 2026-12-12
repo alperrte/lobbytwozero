@@ -3044,7 +3044,7 @@ Yanıtlar ProblemDetail biçimindedir (`code`, uygunsa `operationId`).
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path.
-Diğer mikroservisler: game-service → library, review, community, content, event, lfp (`/internal/v1/game-identity/operations/{id}/prepare|finalize`). Game'in yerel referansları (`game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`) aynı sayıma dahildir; bu yazıcılar (`DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService`) hazırlık sırasında 409 verir.
+Diğer mikroservisler: game-service → library, review, community, content, event, lfp (`/internal/v1/game-identity/operations/{id}/prepare|finalize`). Game'in yerel referansları (`game_developer_grants`, `game_developer_contents`, `game_developer_media`, `game_update_notes`, `game_achievement_definitions`, `game_developer_feedback`) aynı sayıma dahildir; bu yazıcılar (`DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService`) hazırlık sırasında 409 `GAME_IDENTITY_OPERATION_IN_PROGRESS`, oyun kilidi 2 sn içinde alınamazsa 503 `GAME_IDENTITY_COORDINATION_UNAVAILABLE` verir; yetki denetimi (403) bu engelden önce yapılır. Etkilenen uçların kendi "Hata Durumları" bölümleri: geliştirici yetkisi verme, açıklama, medya ekleme, güncelleme notu ekleme, başarım tanımı ve geri bildirim oluşturma.
 Kalıcı tablolar: `game_identity_operations`, `game_identity_operation_participants` (migration V177).
 Zamanlanmış işçi (`ltz.game.identity.coordination.worker`, varsayılan açık): takılı PREPARING operasyonları COORDINATOR_TIMEOUT ile ABORTED yapar ve bekleyen finalize çağrılarını yeniden dener; bayraktan bağımsız çalışır.
 ENV önerisi (onay bekliyor): `ltz.game.identity.coordination.enabled` (varsayılan false) ve isteğe bağlı `...urls.<katılımcı>`; yeni gizli değer yoktur. Katılımcı adresleri mevcut `LIBRARY_SERVICE_URL`, `REVIEW_SERVICE_URL`, `COMMUNITY_SERVICE_URL`, `CONTENT_SERVICE_URL`, `EVENT_SERVICE_URL`, `LFP_SERVICE_URL` değişkenlerinden okunur (boşsa `http://<ad>:8080`); bayrak açıkken katılımcı listesi altı servisin hepsini içermiyorsa uygulama açılışı reddeder. Katılımcı kümesi **operasyon başlarken dondurulur** (`game_identity_operation_participants`); altı katılımcıya geçişten önce dört katılımcıyla başlamış bir operasyon, kendi dondurulmuş kümesiyle kurtarılır/teslim edilir (silinmez, yeniden yazılmaz) (kısmi katılımcıyla koordinasyon çalışmaz). Karar teslimi tekrar tekrar başarısız olursa (5. denemeden itibaren) WARN log yazılır; bu operasyonlar için tek gözlemlenebilirlik sinyalidir.
@@ -3191,6 +3191,7 @@ Bu kayıt yalnız **oyun bazlı yetkidir**. Kullanıcının `GAME_DEVELOPER` rol
 
 #### Hata Durumları
 - 400: Doğrulama. 401/403. 404: Oyun yok veya (geri almada) aktif yetki yok (`GRANT_NOT_FOUND`).
+- Yalnız `POST .../developers` (yetki verme): `409 GAME_IDENTITY_OPERATION_IN_PROGRESS` (GAME-26: oyun için açık kimlik operasyonu varsa yeni ilişki yazılmaz) ve `503 GAME_IDENTITY_COORDINATION_UNAVAILABLE` (oyun kilidi 2 sn içinde alınamadı; güvenle yeniden denenebilir).
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path. `GRANT_DEVELOPER` / `REVOKE_DEVELOPER` denetim kayıtları.
@@ -3249,7 +3250,8 @@ Sunucu yalnız `description` ve `version` alanlarını kabul eder; yazar ve duru
 
 #### Hata Durumları
 - 400: Doğrulama. 401/403/404.
-- 409: `VERSION_CONFLICT`, `CONTENT_HIDDEN` (moderasyonla gizli içerik düzenlenemez), `CONCURRENT_MODIFICATION`.
+- 409: `VERSION_CONFLICT`, `CONTENT_HIDDEN` (moderasyonla gizli içerik düzenlenemez), `CONCURRENT_MODIFICATION`, `GAME_IDENTITY_OPERATION_IN_PROGRESS` (GAME-26: oyun için açık kimlik operasyonu).
+- 503: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (oyun kilidi 2 sn içinde alınamadı; yeniden denenebilir). Yetki, GAME-26 engelinden ÖNCE denetlenir: yetkisiz çağıran 403 alır, operasyon durumunu 409 ile öğrenemez.
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path.
@@ -3281,7 +3283,8 @@ POST 201: `{ "id", "type", "url", "altText", "status", "moderationReason", "crea
 
 #### Hata Durumları
 - 400: `INVALID_MEDIA_URL` ve doğrulama. 401/403. 404: `MEDIA_NOT_FOUND`.
-- 409: `MEDIA_LIMIT_REACHED`.
+- 409: `MEDIA_LIMIT_REACHED`; yalnız `POST` (medya ekleme): `GAME_IDENTITY_OPERATION_IN_PROGRESS` (GAME-26: oyun için açık kimlik operasyonu).
+- 503: yalnız `POST`: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (oyun kilidi 2 sn içinde alınamadı; yeniden denenebilir). Yetki önce denetlenir: yetkisiz çağıran 403 alır.
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path. Medya depolama kararı bekliyor; ayrı media servisi yoktur.
@@ -3311,7 +3314,8 @@ POST 201 / PUT 200: `{ "id", "title", "body", "status", "version", "moderationRe
 
 #### Hata Durumları
 - 400: Doğrulama / `VERSION_REQUIRED`. 401/403. 404: `NOTE_NOT_FOUND`.
-- 409: `VERSION_CONFLICT`, `CONTENT_HIDDEN`, `NOTE_LIMIT_REACHED`.
+- 409: `VERSION_CONFLICT`, `CONTENT_HIDDEN`, `NOTE_LIMIT_REACHED`; yalnız `POST` (not ekleme): `GAME_IDENTITY_OPERATION_IN_PROGRESS` (GAME-26: oyun için açık kimlik operasyonu).
+- 503: yalnız `POST`: `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (oyun kilidi 2 sn içinde alınamadı; yeniden denenebilir). Yetki önce denetlenir: yetkisiz çağıran 403 alır.
 
 #### Bağlantı
 Frontend: API Gateway üzerinden aynı path.
@@ -3444,7 +3448,8 @@ başarım başlığı/açıklaması audit'e kopyalanmaz. Kaynak ADMIN'dir.
 
 #### Hata Durumları
 400 girdi; 401 anonim; 403 ADMIN dışı; 404 oyun yok/PUT için aktif değil;
-409 VERSION_CONFLICT, ACHIEVEMENT_LIMIT_REACHED veya CONCURRENT_MODIFICATION.
+409 VERSION_CONFLICT, ACHIEVEMENT_LIMIT_REACHED, CONCURRENT_MODIFICATION veya GAME_IDENTITY_OPERATION_IN_PROGRESS (GAME-26: oyun için açık kimlik operasyonu);
+503 GAME_IDENTITY_COORDINATION_UNAVAILABLE (oyun kilidi 2 sn içinde alınamadı; yeniden denenebilir).
 
 #### Bağlantı
 Gateway üzerinden aynı path. Oyun satır kilidi, unique(game_id,code), version ve transaction kullanılır.
@@ -3493,7 +3498,9 @@ Yazarın içerik düzenleme, durum değiştirme, yorumlaşma veya yeniden açma 
 #### Hata Durumları
 400 geçersiz girdi/filtre/sayfa veya GAME_NOT_EARLY_ACCESS;
 401 anonim/geçersiz JWT; 403 yetkisiz işlem; 404 kayıt/aktif oyun bulunamadı;
-429 FEEDBACK_RATE_LIMITED + Retry-After (oluşturma).
+409 GAME_IDENTITY_OPERATION_IN_PROGRESS (yalnız oluşturma; GAME-26: oyun için açık kimlik operasyonu);
+429 FEEDBACK_RATE_LIMITED + Retry-After (oluşturma);
+503 GAME_IDENTITY_COORDINATION_UNAVAILABLE (yalnız oluşturma; oyun kilidi 2 sn içinde alınamadı, yeniden denenebilir).
 
 #### Bağlantı
 Gateway üzerinden aynı path. Başka servis DB/API çağrısı yoktur.

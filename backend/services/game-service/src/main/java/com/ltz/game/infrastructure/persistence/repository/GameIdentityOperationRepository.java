@@ -22,6 +22,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class GameIdentityOperationRepository {
     private static final String LOCK_NOT_AVAILABLE = "55P03";
+    private static final String LOCK_EXCLUSIVE = "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text";
+    private static final String LOCK_SHARED = "SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))::text";
     private static final String COLUMNS = "operation_id, idempotency_key, request_fingerprint, kind, provider, external_id,"
             + " source_game_id, target_game_id, actor_id, evidence, state, abort_reason, decision_version, fence, created_at, updated_at";
     private static final String SELECT_OPERATION = "SELECT " + COLUMNS + " FROM game_identity_operations";
@@ -60,30 +62,37 @@ public class GameIdentityOperationRepository {
     public void lockGameSharedBounded(UUID gameId) {
         String previous = jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
         limitLockWait();
-        try {
-            lockGameShared(gameId);
-        } catch (UncategorizedSQLException error) {
-            // Spring JDBC, PostgreSQL 55P03'ü (lock_not_available) sınıflandırmaz; çağıranın yakalayabilmesi için çevrilir.
-            if (error.getSQLException() != null && LOCK_NOT_AVAILABLE.equals(error.getSQLException().getSQLState())) {
-                throw new CannotAcquireLockException("Oyun advisory kilidi zaman aşımına uğradı.", error);
-            }
-            throw error;
-        }
+        lockGameShared(gameId);
         jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class, previous);
     }
 
     public void lockGameExclusive(UUID gameId) {
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
+        advisoryLock(LOCK_EXCLUSIVE, gameKey(gameId));
     }
 
     public void lockGameShared(UUID gameId) {
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
+        advisoryLock(LOCK_SHARED, gameKey(gameId));
     }
 
     /** Aynı idempotency anahtarıyla gelen eşzamanlı isteklerin tekilleştirilmesi için transaction kapsamlı kilit. */
     public void lockKey(String idempotencyKey) {
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class,
-                "ltz.game-identity.key:" + idempotencyKey);
+        advisoryLock(LOCK_EXCLUSIVE, "ltz.game-identity.key:" + idempotencyKey);
+    }
+
+    /**
+     * Tüm advisory kilitler tek yerden alınır. Spring JDBC, PostgreSQL 55P03'ü (lock_not_available, {@code lock_timeout} aşımı)
+     * sınıflandırmaz ve {@link UncategorizedSQLException} fırlatır; çağıranların (koordinatör 503, yerel guard 503) yakalayabilmesi
+     * için burada {@link CannotAcquireLockException}'a çevrilir.
+     */
+    private void advisoryLock(String sql, String key) {
+        try {
+            jdbc.queryForObject(sql, String.class, key);
+        } catch (UncategorizedSQLException error) {
+            if (error.getSQLException() != null && LOCK_NOT_AVAILABLE.equals(error.getSQLException().getSQLState())) {
+                throw new CannotAcquireLockException("Advisory kilit zaman aşımına uğradı.", error);
+            }
+            throw error;
+        }
     }
 
     private static String gameKey(UUID gameId) {

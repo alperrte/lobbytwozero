@@ -571,6 +571,29 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         }
     }
 
+    @Test void reassignReturnsServiceUnavailableWhenAnotherTransactionHoldsTheGameLockAndLeavesNoOperation() throws Exception {
+        UUID source = sourceGame("83345");
+        UUID target = targetGame();
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try (ExecutorService holder = Executors.newSingleThreadExecutor()) {
+            try {
+                holder.submit(() -> transaction.executeWithoutResult(_ -> {
+                    operations.lockGameExclusive(source);
+                    held.countDown();
+                    await(release);
+                }));
+                assertTrue(held.await(10, TimeUnit.SECONDS));
+                reassign(key(), "83345", source, target).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("GAME_IDENTITY_COORDINATION_UNAVAILABLE"));
+            } finally {
+                release.countDown();
+            }
+        }
+        assertEquals(0, count("game_identity_operations"));
+        assertEquals(0, fake.count("prepare:"));
+    }
+
     private <T> T transactionResult(Supplier<T> work) {
         return transaction.execute(_ -> work.get());
     }
