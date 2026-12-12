@@ -63,7 +63,8 @@ class RuleBasedRecommendationEngineTest {
     @ParameterizedTest
     @ValueSource(ints = {-1, 10001})
     void invalidSignalsAreRejected(int value) {
-        assertThatThrownBy(() -> candidate(1, Map.of(Signal.GENRE_AFFINITY, value)))
+        var signals = Map.of(Signal.GENRE_AFFINITY, value);
+        assertThatThrownBy(() -> candidate(1, signals))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -93,8 +94,9 @@ class RuleBasedRecommendationEngineTest {
         Reason half = new Reason(Signal.GENRE_AFFINITY, 50);
         List<Reason> single = List.of(half);
         List<Reason> twice = List.of(half, half);
-        assertThatThrownBy(() -> new Item(id(1), 100, 1, single)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Item(id(1), 100, 1, twice)).isInstanceOf(IllegalArgumentException.class);
+        var itemId = id(1);
+        assertThatThrownBy(() -> new Item(itemId, 100, 1, single)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Item(itemId, 100, 1, twice)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -103,7 +105,8 @@ class RuleBasedRecommendationEngineTest {
         Input input = input(candidates, 1);
         candidates.clear();
         assertThat(engine.rank(input)).hasSize(1);
-        assertThatThrownBy(() -> engine.rank(input).clear()).isInstanceOf(UnsupportedOperationException.class);
+        var ranked = engine.rank(input);
+        assertThatThrownBy(ranked::clear).isInstanceOf(UnsupportedOperationException.class);
     }
 
     static UUID id(int index) { return UUID.fromString("00000000-0000-0000-0000-%012d".formatted(index)); }

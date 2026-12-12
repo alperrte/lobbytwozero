@@ -68,42 +68,53 @@ public class SyncBatchService {
         limits.sync(device.userId(), device.deviceId(), peer);
         var parsed = request.hasSamples() ? parse(request.samples()) : List.<TelemetrySample>of();
         var requestHash = PerformanceDigest.hash(canonical(request, parsed));
-        return transaction.execute(_ -> {
-            guard.requireActive(device.userId());
-            var consent = consents.findById(device.userId()).orElse(null);
-            if (consent == null || !consent.isGranted()) {
-                throw new PerformanceForbiddenException(PerformanceForbiddenException.SYNC_CONSENT_REQUIRED);
+        return transaction.execute(_ -> persist(device, idempotencyKey, request, parsed, requestHash));
+    }
+
+    private SyncBatchResponse persist(AuthenticatedPerformanceDevice device, UUID idempotencyKey,
+            SyncBatchRequest request, List<TelemetrySample> parsed, String requestHash) {
+        guard.requireActive(device.userId());
+        requireConsent(device.userId());
+        // Bağ yoksa, başka hesaba aitse veya devre dışıysa aynı genel hata döner (sahiplik sızıntısı yok).
+        var link = links.findByAuthDeviceId(device.deviceId())
+                .filter(l -> l.isOwnedBy(device.userId()) && l.isActive())
+                .orElseThrow(() -> new PerformanceForbiddenException(PerformanceForbiddenException.DEVICE_NOT_LINKED));
+        var now = clock.instant();
+        requireClientTimeInWindow(request.clientSentAt(), now);
+        var stored = batches.findLive(link.getId(), idempotencyKey, now).orElse(null);
+        if (stored != null) {
+            if (!stored.requestHash().equals(requestHash)) {
+                throw new PerformanceConflictException(PerformanceConflictException.IDEMPOTENCY_KEY_REUSED);
             }
-            // Bağ yoksa, başka hesaba aitse veya devre dışıysa aynı genel hata döner (sahiplik sızıntısı yok).
-            var link = links.findByAuthDeviceId(device.deviceId())
-                    .filter(l -> l.isOwnedBy(device.userId()) && l.isActive())
-                    .orElseThrow(() -> new PerformanceForbiddenException(PerformanceForbiddenException.DEVICE_NOT_LINKED));
-            var now = clock.instant();
-            requireClientTimeInWindow(request.clientSentAt(), now);
-            var stored = batches.findLive(link.getId(), idempotencyKey, now).orElse(null);
-            if (stored != null) {
-                if (!stored.requestHash().equals(requestHash)) {
-                    throw new PerformanceConflictException(PerformanceConflictException.IDEMPOTENCY_KEY_REUSED);
-                }
-                return response(stored, true);
-            }
-            if (!batches.hasCapacity(link.getId(), now)) {
-                throw new PerformanceConflictException(PerformanceConflictException.SYNC_BATCH_LIMIT_REACHED);
-            }
-            var batchId = UUID.randomUUID();
-            var outcome = request.hasSamples()
-                    ? ingestion.ingest(request.sessionId(), device.userId(), link.getId(), batchId, parsed, now,
-                            request.measurementContext() == null ? null : request.measurementContext().toDomain())
-                    : SampleOutcome.NONE;
-            var created = batches.store(new NewBatch(
-                    new BatchKey(batchId, link.getId(), device.userId(), idempotencyKey),
-                    new BatchContent(requestHash, request.schemaVersion(), request.effectiveSampleCount(),
-                            request.clientSentAt()),
-                    outcome), now);
-            link.recordSync(now);
-            links.save(link);
-            return response(created, false);
-        });
+            return response(stored, true);
+        }
+        if (!batches.hasCapacity(link.getId(), now)) {
+            throw new PerformanceConflictException(PerformanceConflictException.SYNC_BATCH_LIMIT_REACHED);
+        }
+        var batchId = UUID.randomUUID();
+        var outcome = ingest(request, device.userId(), link.getId(), batchId, parsed, now);
+        var created = batches.store(new NewBatch(
+                new BatchKey(batchId, link.getId(), device.userId(), idempotencyKey),
+                new BatchContent(requestHash, request.schemaVersion(), request.effectiveSampleCount(),
+                        request.clientSentAt()),
+                outcome), now);
+        link.recordSync(now);
+        links.save(link);
+        return response(created, false);
+    }
+
+    private void requireConsent(UUID userId) {
+        var consent = consents.findById(userId).orElse(null);
+        if (consent == null || !consent.isGranted()) {
+            throw new PerformanceForbiddenException(PerformanceForbiddenException.SYNC_CONSENT_REQUIRED);
+        }
+    }
+
+    private SampleOutcome ingest(SyncBatchRequest request, UUID userId, UUID linkId, UUID batchId,
+            List<TelemetrySample> parsed, Instant now) {
+        if (!request.hasSamples()) return SampleOutcome.NONE;
+        var context = request.measurementContext() == null ? null : request.measurementContext().toDomain();
+        return ingestion.ingest(request.sessionId(), userId, linkId, batchId, parsed, now, context);
     }
 
     private static SyncBatchResponse response(SyncBatchRepository.StoredBatch batch, boolean replayed) {

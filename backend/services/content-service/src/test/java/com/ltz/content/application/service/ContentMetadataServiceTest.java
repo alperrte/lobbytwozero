@@ -69,7 +69,7 @@ class ContentMetadataServiceTest {
 			mock(ContentImageRepository.class), assignmentRepository, sourceRepository, new ContentMapper(Clock.systemUTC()));
 	private final ContentMetadataService service = new ContentMetadataService(contentRepository, categoryRepository,
 			assignmentRepository, sourceRepository, new ContentAccess(contentRepository, currentUser), assembler, gameCatalog, mock(ContentAuditRecorder.class),
-			TransactionOperations.withoutTransaction(), currentUser,
+			TransactionOperations.withoutTransaction(), currentUser, mock(GameIdentityGuard.class),
 			Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@BeforeEach

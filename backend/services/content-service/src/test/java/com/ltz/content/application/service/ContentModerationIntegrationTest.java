@@ -51,6 +51,7 @@ import com.ltz.content.infrastructure.config.ClockConfig;
 import com.ltz.content.infrastructure.messaging.inbox.InboxEventStore;
 import com.ltz.content.infrastructure.persistence.JdbcContentFeed;
 import com.ltz.content.infrastructure.persistence.PostgreSqlIntegrationTest;
+import com.ltz.content.infrastructure.persistence.repository.GameIdentityOperationRepository;
 
 import jakarta.persistence.EntityManager;
 
@@ -63,7 +64,7 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
-		ContentMetadataService.class, ContentTranslationService.class, ContentModerationService.class, InboundEventService.class,
+		ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentTranslationService.class, ContentModerationService.class, InboundEventService.class,
 		InboxEventStore.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class, ContentMapper.class,
 		ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentModerationIntegrationTest.JdbcClientConfig.class })

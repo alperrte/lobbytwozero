@@ -52,23 +52,25 @@ public class HardwareDealPost {
 
     protected HardwareDealPost() { }
 
-    public HardwareDealPost(UUID authorId, DealCategory category, String title, String body, String sourceName,
-            String sourceUrl, BigDecimal oldPrice, BigDecimal newPrice, DealCurrency currency, Instant endsAt) {
+    /** Yazarın düzenleyebildiği alanlar; oluşturma ve güncelleme aynı doğrulamadan geçer. */
+    public record Details(DealCategory category, String title, String body, String sourceName, String sourceUrl,
+            BigDecimal oldPrice, BigDecimal newPrice, DealCurrency currency, Instant endsAt) { }
+
+    public HardwareDealPost(UUID authorId, Details details) {
         id = UUID.randomUUID();
         this.authorId = Objects.requireNonNull(authorId);
         status = DealContentStatus.VISIBLE;
         createdAt = Instant.now();
-        apply(category, title, body, sourceName, sourceUrl, oldPrice, newPrice, currency, endsAt);
+        apply(details);
     }
 
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }
 
-    public void update(DealCategory category, String title, String body, String sourceName, String sourceUrl,
-            BigDecimal oldPrice, BigDecimal newPrice, DealCurrency currency, Instant endsAt) {
+    public void update(Details details) {
         if (status != DealContentStatus.VISIBLE) throw new HardwareConflictException();
-        apply(category, title, body, sourceName, sourceUrl, oldPrice, newPrice, currency, endsAt);
+        apply(details);
     }
 
     public void delete() {
@@ -88,24 +90,25 @@ public class HardwareDealPost {
 
     public boolean expired(Instant now) { return endsAt != null && !endsAt.isAfter(now); }
 
-    private void apply(DealCategory category, String title, String body, String sourceName, String sourceUrl,
-            BigDecimal oldPrice, BigDecimal newPrice, DealCurrency currency, Instant endsAt) {
-        this.category = Objects.requireNonNull(category);
-        this.title = clean(title, 3, 160, true);
-        this.body = clean(body, 10, 5000, false);
-        this.sourceName = sourceName == null || sourceName.isBlank() ? null : clean(sourceName, 1, 80, true);
-        this.sourceUrl = DealUrl.clean(sourceUrl);
-        this.oldPrice = price(oldPrice);
-        this.newPrice = price(newPrice);
-        if ((this.oldPrice != null || this.newPrice != null) && currency == null) {
+    private void apply(Details details) {
+        this.category = Objects.requireNonNull(details.category());
+        this.title = clean(details.title(), 3, 160, true);
+        this.body = clean(details.body(), 10, 5000, false);
+        this.sourceName = details.sourceName() == null || details.sourceName().isBlank() ? null
+                : clean(details.sourceName(), 1, 80, true);
+        this.sourceUrl = DealUrl.clean(details.sourceUrl());
+        this.oldPrice = price(details.oldPrice());
+        this.newPrice = price(details.newPrice());
+        if ((this.oldPrice != null || this.newPrice != null) && details.currency() == null) {
             throw new IllegalArgumentException("Fiyat için para birimi gerekli");
         }
-        this.currency = this.oldPrice == null && this.newPrice == null ? null : currency;
+        this.currency = this.oldPrice == null && this.newPrice == null ? null : details.currency();
         var now = Instant.now();
-        if (endsAt != null && (endsAt.isBefore(now.minusSeconds(60)) || endsAt.isAfter(now.plus(MAX_END)))) {
+        Instant ends = details.endsAt();
+        if (ends != null && (ends.isBefore(now.minusSeconds(60)) || ends.isAfter(now.plus(MAX_END)))) {
             throw new IllegalArgumentException("Geçersiz bitiş tarihi");
         }
-        this.endsAt = endsAt;
+        this.endsAt = ends;
         touch();
     }
 

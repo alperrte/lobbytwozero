@@ -62,6 +62,12 @@ public class SecurityConfig {
 						// Çağıranın Auth olduğu ve token'ın yoldaki hesaba bağlı olduğu AccountErasureController'da ayrıca denetlenir.
 						.requestMatchers(PATHS.matcher(HttpMethod.DELETE, InternalApiPaths.ACCOUNT_ERASURE))
 								.hasAuthority(SCOPE_PREFIX + TokenClaims.ACCOUNT_ERASE_SCOPE)
+						.requestMatchers(PATHS.matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/prepare"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:prepare"))
+						.requestMatchers(PATHS.matcher(HttpMethod.POST, "/internal/v1/game-identity/operations/*/finalize"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:finalize"))
+						.requestMatchers(PATHS.matcher(HttpMethod.GET, "/internal/v1/game-identity/operations/*"))
+								.access(GameIdentityCallerAuthorization.scope("game-identity:read"))
 						.requestMatchers(INTERNAL_ENDPOINTS).denyAll()
 						// Herkese açık okuma (ürün kararı, CONT-02): akış, detay, görsel ve kategori listesi (GET). Servis katmanı yalnız
 						// YAYIMLANMIŞ ve silinmemiş içeriği (veya sahibine kendi içeriğini) verir; taslak ve kaldırılmış içerik başkası

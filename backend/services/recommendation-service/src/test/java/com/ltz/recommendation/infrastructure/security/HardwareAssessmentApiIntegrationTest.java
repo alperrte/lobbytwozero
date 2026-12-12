@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.containing;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.ending;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.snapshot;
 
 import com.ltz.recommendation.application.service.RecommendationRateLimiter;
 import com.ltz.recommendation.infrastructure.persistence.DisposableDatabaseInitializer;
@@ -17,6 +20,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -112,7 +116,7 @@ class HardwareAssessmentApiIntegrationTest {
     @Test
     void foreignProfileAndAnotherPrincipalCannotReachGameOrPerformance() throws Exception {
         assess(auth.token(B, "PLAYER"), request(null, null), 404);
-        assertThat(REQUESTS).noneMatch(path -> path.contains("/metadata") || path.contains("performance-reference"));
+        assertThat(snapshot(REQUESTS)).noneMatch(containing("/metadata").or(containing("performance-reference")));
         REQUESTS.clear();
         assess(token, request(null, null).replace(PROFILE.toString(), B.toString()), 404);
     }
@@ -211,7 +215,7 @@ class HardwareAssessmentApiIntegrationTest {
         var fps = assess(token, request(null, null, "NATIVE_RASTER"), 200).path("fps");
         assertThat(fps.path("status").asString()).isEqualTo("INSUFFICIENT_DATA");
         assertThat(fps.path("estimatedLowerFps").isNull()).isTrue();
-        assertThat(REQUESTS).noneMatch(path -> path.contains("performance-evidence"));
+        assertThat(snapshot(REQUESTS)).noneMatch(containing("performance-evidence"));
     }
 
     @Test
@@ -235,7 +239,7 @@ class HardwareAssessmentApiIntegrationTest {
             mode = fault;
             assess(token, request(null, null), 503);
         }
-        assertThat(REQUESTS).noneMatch(path -> path.contains("redirect-target"));
+        assertThat(snapshot(REQUESTS)).noneMatch(containing("redirect-target"));
     }
 
     @Test
@@ -269,7 +273,7 @@ class HardwareAssessmentApiIntegrationTest {
         String usage = "{\"contractVersion\":\"assistant-v1\",\"topic\":\"LTZ_USAGE\",\"intent\":\"VIEW_HISTORY\",\"locale\":\"en\"}";
         assertThat(assistant(token, usage, 200).path("template").asString()).isEqualTo("HISTORY_GUIDE");
         assertThat(assistant(token, usage.replace("VIEW_HISTORY", "GIVE_FEEDBACK"), 200).path("template").asString()).isEqualTo("FEEDBACK_GUIDE");
-        assertThat(REQUESTS).allMatch(path -> path.equals("/api/v1/user/me/consents") || path.equals("/internal/v1/service-tokens"));
+        assertThat(snapshot(REQUESTS)).allMatch(Set.of("/api/v1/user/me/consents", "/internal/v1/service-tokens")::contains);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_runs", Long.class)).isEqualTo(before);
     }
 
@@ -284,7 +288,7 @@ class HardwareAssessmentApiIntegrationTest {
         assertThat(assistant(token, complete, 200).path("template").asString()).isEqualTo("HARDWARE_DEFICIT");
         REQUESTS.clear();
         assistant(auth.token(B, "PLAYER"), complete, 404);
-        assertThat(REQUESTS).noneMatch(path -> path.endsWith("/metadata") || path.contains("performance-reference"));
+        assertThat(snapshot(REQUESTS)).noneMatch(ending("/metadata").or(containing("performance-reference")));
     }
 
     @Test

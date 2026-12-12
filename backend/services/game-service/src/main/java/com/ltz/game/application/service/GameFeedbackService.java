@@ -32,6 +32,7 @@ public class GameFeedbackService {
     private final FeedbackMapper mapper;
     private final AdminAuditService audit;
     private final Clock clock;
+    private final GameIdentityLocalGuard identityGuard;
 
     @Transactional
     public FeedbackResponse create(Actor actor,UUID gameId,FeedbackType type,String title,String body) {
@@ -39,6 +40,7 @@ public class GameFeedbackService {
         String validTitle=RequestRules.text(title,120,"INVALID_FEEDBACK");
         String validBody=RequestRules.text(body,4000,"INVALID_FEEDBACK");
         if(type==null) throw new InvalidGameRequestException("INVALID_FEEDBACK_TYPE");
+        identityGuard.requireWritable(gameId); // GAME-26
         var game=games.lockGame(gameId).filter(Game::isActive).orElseThrow(GameNotFoundException::new);
         if(type==FeedbackType.EARLY_ACCESS && !Boolean.TRUE.equals(game.getEarlyAccess()))
             throw new InvalidGameRequestException("GAME_NOT_EARLY_ACCESS");

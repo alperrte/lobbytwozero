@@ -55,15 +55,18 @@ public class EventService {
 			ParticipationStatus.ATTENDED);
 
 	private final EventRepository eventRepository;
+	private final EventWriter eventWriter;
 	private final EventParticipationRepository participationRepository;
 	private final EventMapper eventMapper;
 	private final CurrentUserPort currentUser;
 	private final GameCatalogPort gameCatalog;
 	private final Clock clock;
 
-	public EventService(EventRepository eventRepository, EventParticipationRepository participationRepository,
-			EventMapper eventMapper, CurrentUserPort currentUser, GameCatalogPort gameCatalog, Clock clock) {
+	public EventService(EventRepository eventRepository, EventWriter eventWriter,
+			EventParticipationRepository participationRepository, EventMapper eventMapper, CurrentUserPort currentUser,
+			GameCatalogPort gameCatalog, Clock clock) {
 		this.eventRepository = eventRepository;
+		this.eventWriter = eventWriter;
 		this.participationRepository = participationRepository;
 		this.eventMapper = eventMapper;
 		this.currentUser = currentUser;
@@ -73,7 +76,7 @@ public class EventService {
 
 	/**
 	 * Dış servis çağrısı (gameId doğrulaması) bağlantı havuzunu tutmasın diye bilinçli olarak transaction dışındadır;
-	 * yalnız {@code save} kendi kısa transaction'ında çalışır. Zaman kuralları (yerel) dış çağrıdan önce doğrulanır.
+	 * yalnız kayıt ({@link EventWriter}, GAME-26 yazma engeliyle birlikte) kendi kısa transaction'ında çalışır. Zaman kuralları (yerel) dış çağrıdan önce doğrulanır.
 	 */
 	public EventResponse createEvent(CreateEventRequest request) {
 		UUID organizerId = currentUser.requireUserId();
@@ -87,7 +90,7 @@ public class EventService {
 		if (request.gameId() != null && !gameCatalog.isAvailable(request.gameId())) {
 			throw new GameNotAvailableException();
 		}
-		return eventMapper.toResponse(eventRepository.save(event));
+		return eventMapper.toResponse(eventWriter.save(event));
 	}
 
 	private static Set<EventPlatform> platformsOf(CreateEventRequest request) {

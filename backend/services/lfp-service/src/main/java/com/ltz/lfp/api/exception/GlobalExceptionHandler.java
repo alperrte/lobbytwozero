@@ -45,6 +45,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.valueOf(errorCode.httpStatus()), errorCode.name(), errorCode.detail());
     }
 
+    /** GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında da kodlu döner. */
+    @ExceptionHandler(com.ltz.lfp.domain.exception.GameIdentityException.class)
+    ResponseEntity<ProblemDetail> handleGameIdentity(com.ltz.lfp.domain.exception.GameIdentityException exception) {
+        ProblemDetail problem = GameIdentityExceptionHandler.problem(exception);
+        return ResponseEntity.status(problem.getStatus()).contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+    }
+
     /** İstek satırı başka bir işlem tarafından değiştirildi (@Version); istemci tekrar deneyebilir. */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<ProblemDetail> handleConcurrentModification() {

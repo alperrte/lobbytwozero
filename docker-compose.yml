@@ -108,6 +108,8 @@ services:
       AUTH_HARDWARE_SERVICE_CLIENT_SECRET: ${AUTH_HARDWARE_SERVICE_CLIENT_SECRET:-}
       AUTH_REVIEW_SERVICE_CLIENT_SECRET: ${AUTH_REVIEW_SERVICE_CLIENT_SECRET:-}
       AUTH_GAME_SERVICE_CLIENT_SECRET: ${AUTH_GAME_SERVICE_CLIENT_SECRET:-}
+      AUTH_CONTENT_SERVICE_CLIENT_SECRET: ${AUTH_CONTENT_SERVICE_CLIENT_SECRET:-}
+      AUTH_EVENT_SERVICE_CLIENT_SECRET: ${AUTH_EVENT_SERVICE_CLIENT_SECRET:-}
       AUTH_RECOMMENDATION_SERVICE_CLIENT_SECRET: ${AUTH_RECOMMENDATION_SERVICE_CLIENT_SECRET:-}
       AUTH_EVENT_TARGETS: ${AUTH_EVENT_TARGETS:-}
       AUTH_TOTP_ENCRYPTION_KEY: ${AUTH_TOTP_ENCRYPTION_KEY:?}
@@ -237,6 +239,8 @@ services:
       <<: *ltz-db-env
       DB_GAME_NAME: ${DB_GAME_NAME:?}
       AUTH_GAME_SERVICE_CLIENT_SECRET: ${AUTH_GAME_SERVICE_CLIENT_SECRET:-}
+      # GAME-26 oyun dış kimliği koordinasyonu; varsayılan KAPALI. Yalnız altı katılımcı ve Auth sırları hazırken açılır (docs/service-docs/docs-Game Service).
+      LTZ_GAME_IDENTITY_COORDINATION_ENABLED: ${GAME_IDENTITY_COORDINATION_ENABLED:-false}
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
       STEAM_CATALOG_ENABLED: ${STEAM_CATALOG_ENABLED:-false}
       GAME_CATALOG_SYNC_ENABLED: ${GAME_CATALOG_SYNC_ENABLED:-false}
@@ -353,6 +357,7 @@ services:
       DB_LFP_NAME: ${DB_LFP_NAME:?}
       # Engel sorgusu (LFP-17) için Auth'tan social-service servis token'ı alma gizli anahtarı; boşsa ilan okuma ve
       # ilan sahibiyle iletişim fail-closed 503 döner (ilan oluşturma/güncelleme/kapatma çalışır).
+      # Aynı anahtar GAME-26 Game kimlik kararı sorgusu (game-identity:decision:read) için de kullanılır; boşsa engel kalkmaz.
       AUTH_LFP_SERVICE_CLIENT_SECRET: ${AUTH_LFP_SERVICE_CLIENT_SECRET:-}
     depends_on:
       postgres:
@@ -394,6 +399,9 @@ services:
     environment:
       <<: *ltz-db-env
       DB_CONTENT_NAME: ${DB_CONTENT_NAME:?}
+      # GAME-26: Game kimlik kararı sorgusu için Auth'tan game-service servis token'ı alma gizli anahtarı; boşsa karar sorgusu yapılmaz,
+      # hazırlanmış engel kalkmaz (fail-closed).
+      AUTH_CONTENT_SERVICE_CLIENT_SECRET: ${AUTH_CONTENT_SERVICE_CLIENT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -413,6 +421,9 @@ services:
     environment:
       <<: *ltz-db-env
       DB_EVENT_NAME: ${DB_EVENT_NAME:?}
+      # GAME-26: Game kimlik kararı sorgusu için Auth'tan game-service servis token'ı alma gizli anahtarı; boşsa karar sorgusu yapılmaz,
+      # hazırlanmış engel kalkmaz (fail-closed).
+      AUTH_EVENT_SERVICE_CLIENT_SECRET: ${AUTH_EVENT_SERVICE_CLIENT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

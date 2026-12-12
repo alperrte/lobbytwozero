@@ -28,6 +28,7 @@ public class GameModuleService {
     private final AchievementMapper mapper;
     private final AdminAuditService audit;
     private final Clock clock;
+    private final GameIdentityLocalGuard identityGuard;
 
     @Transactional(readOnly=true)
     public GameModuleResponse read(UUID gameId,GameModuleType type,int page,int size) {
@@ -63,6 +64,7 @@ public class GameModuleService {
         String validTitle=RequestRules.text(edit.title(),120,"INVALID_ACHIEVEMENT");
         String validDescription=RequestRules.optionalText(edit.description(),2000,"INVALID_ACHIEVEMENT");
         String evidence=RequestRules.reason(edit.reason());
+        identityGuard.requireWritable(gameId); // GAME-26
         games.lockGame(gameId).filter(com.ltz.game.domain.entity.Game::isActive).orElseThrow(GameNotFoundException::new);
         var value=achievements.findByGameIdAndCode(gameId,code).orElse(null);
         if(value==null) {

@@ -8,7 +8,15 @@ import com.ltz.event.domain.exception.GameSearchTooBroadException;
 import com.ltz.event.domain.exception.GameNotAvailableException;
 import com.ltz.event.domain.exception.GameCatalogUnavailableException;
 import com.ltz.event.application.port.GameCatalogPort;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import com.ltz.event.api.dto.response.EventPageResponse;
 import com.ltz.event.api.dto.request.EventListRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,14 +25,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Page;
 import java.util.List;
 import com.ltz.event.domain.exception.EventNotFoundException;
-import static org.mockito.Mockito.never;
 import java.util.Optional;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -74,8 +75,8 @@ class EventServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		eventService = new EventService(eventRepository, participationRepository, new EventMapper(), currentUser,
-				gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
+		eventService = new EventService(eventRepository, new EventWriter(eventRepository, mock(GameIdentityGuard.class)),
+				participationRepository, new EventMapper(), currentUser, gameCatalog, Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
 	private static CreateEventRequest request(String title, String description, Instant startsAt, Instant endsAt) {
@@ -201,7 +202,8 @@ class EventServiceTest {
 	void unauthenticatedCallersCannotReadEvents() {
 		when(currentUser.requireUserId()).thenThrow(new AuthenticationRequiredException("Authentication is required."));
 
-		assertThatThrownBy(() -> eventService.getEvent(UUID.randomUUID()))
+		UUID eventId = UUID.randomUUID();
+		assertThatThrownBy(() -> eventService.getEvent(eventId))
 				.isInstanceOf(AuthenticationRequiredException.class);
 		verifyNoInteractions(eventRepository);
 	}

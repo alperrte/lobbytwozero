@@ -51,6 +51,10 @@ public class PostgresRecommendationHistory implements RecommendationHistory {
     @Override
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Run read(UUID owner, UUID runId) {
+        return readRun(owner, runId);
+    }
+
+    private Run readRun(UUID owner, UUID runId) {
         var runs = jdbc.query("SELECT * FROM recommendation_runs WHERE id=? AND user_id=? AND expires_at>now()",
                 (row, index) -> new Run(row.getObject("id", UUID.class), row.getString("algorithm_version"),
                         row.getTimestamp("created_at").toInstant(), new Filters(row.getString("genre"), row.getString("platform"),
@@ -74,7 +78,7 @@ public class PostgresRecommendationHistory implements RecommendationHistory {
                     ORDER BY created_at DESC,id DESC LIMIT ?
                     """, PostgresRecommendationHistory::summary, owner, size + 1);
         } else {
-            var cursor = read(owner, beforeRunId);
+            var cursor = readRun(owner, beforeRunId);
             items = jdbc.query("""
                     SELECT r.*, (SELECT count(*) FROM recommendation_items i WHERE i.run_id=r.id) AS result_count
                     FROM recommendation_runs r WHERE user_id=? AND expires_at>now() AND (created_at,id)<(?,?)

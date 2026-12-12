@@ -8,7 +8,9 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Iterator;
+import java.util.Objects;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -26,7 +28,25 @@ public class DealImageSanitizer {
     public static final int MAX_SIDE_PIXELS = 6000;
     public static final int MAX_PIXELS = 12_000_000;
 
-    public record SanitizedImage(byte[] content, String mimeType, int width, int height) { }
+    public record SanitizedImage(byte[] content, String mimeType, int width, int height) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof SanitizedImage(byte[] otherContent, String otherType, int otherWidth, int otherHeight)
+                    && Arrays.equals(content, otherContent) && Objects.equals(mimeType, otherType) && width == otherWidth
+                    && height == otherHeight;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(Arrays.hashCode(content), mimeType, width, height);
+        }
+
+        @Override
+        public String toString() {
+            return "SanitizedImage[content=" + content.length + " bytes, mimeType=" + mimeType + ", width=" + width
+                    + ", height=" + height + "]";
+        }
+    }
 
     public SanitizedImage sanitize(byte[] upload) {
         if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(Reason.EMPTY);

@@ -20,7 +20,7 @@ final class DealLinkMetaParser {
     private static final int TITLE_LIMIT = 160;
     private static final int DESCRIPTION_LIMIT = 1000;
     private static final int TAG_LIMIT = 8192;
-    private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([A-Za-z0-9_-]{1,40})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([a-z0-9_-]{1,40})", Pattern.CASE_INSENSITIVE);
     private static final Pattern ATTRIBUTE = Pattern.compile(
             "([A-Za-z:_-]{1,40})\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))");
     private static final Pattern TITLE = Pattern.compile("<title[^>]{0,200}>([^<]{1,1000})", Pattern.CASE_INSENSITIVE);
@@ -83,7 +83,7 @@ final class DealLinkMetaParser {
 
     private static String value(Matcher matcher) {
         if (matcher.group(2) != null) return matcher.group(2);
-        return matcher.group(3) != null ? matcher.group(3) : matcher.group(4);
+        return matcher.group(matcher.group(3) != null ? 3 : 4);
     }
 
     private static String first(Map<String, String> tags, String... names) {
@@ -118,7 +118,7 @@ final class DealLinkMetaParser {
     private static Charset named(String name) {
         try {
             return Charset.forName(name);
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException _) {
             return StandardCharsets.UTF_8;
         }
     }

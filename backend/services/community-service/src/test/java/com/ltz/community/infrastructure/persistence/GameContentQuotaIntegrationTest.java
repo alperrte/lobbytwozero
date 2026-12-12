@@ -20,15 +20,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ltz.community.application.service.GameIdentityGuard;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.GameContentType;
 import com.ltz.community.domain.exception.TooManyGameContentException;
+import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 
 /** Gerçek PostgreSQL üzerinde eşzamanlı oluşturma isteği son kota yerini iki kez kullanamaz. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(GameContentQuotaAdapter.class)
+@Import({ GameContentQuotaAdapter.class, GameIdentityGuard.class, GameIdentityOperationRepository.class })
 class GameContentQuotaIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static final Instant NOW = Instant.parse("2026-11-05T10:00:00Z");

@@ -42,6 +42,8 @@ import com.ltz.community.api.dto.request.PostFeedRequest;
 import com.ltz.community.api.dto.response.PostPageResponse;
 import com.ltz.community.application.service.PostAccess;
 import com.ltz.community.application.service.PostFeedService;
+import com.ltz.community.application.service.GameIdentityGuard;
+import com.ltz.community.application.service.GameLinkedWriter;
 import com.ltz.community.application.service.PostService;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.PostStatus;
@@ -57,7 +59,7 @@ import com.ltz.community.infrastructure.security.SecurityContextCurrentUser;
 
 @WebMvcTest(PostController.class)
 @Import({ SecurityConfig.class, ProblemDetailSecurityHandler.class, SecurityContextCurrentUser.class,
-		PostService.class, PostAccess.class, PostMapper.class, ClockConfig.class })
+		PostService.class, PostAccess.class, PostMapper.class, ClockConfig.class, GameLinkedWriter.class })
 class PostControllerTest {
 
 	private static final String URL = "/api/v1/community/posts";
@@ -85,6 +87,9 @@ class PostControllerTest {
 
 	@MockitoBean
 	private GameContentQuotaPort gameContentQuota;
+
+	@MockitoBean
+	private GameIdentityGuard identityGuard;
 
 	@MockitoBean
 	private PostFeedService postFeedService;

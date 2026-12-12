@@ -7,6 +7,19 @@
 
 - Windows'ta `core.autocrlf=true` ise SQL migration dosyaları CRLF kalır ve 8 migration testi kırmızı çıkar (kod hatası değil, Linux CI'da yok). `.gitattributes` (`*.sql text eol=lf`) bunu çözer; eski checkout'ta migration klasörünü silip `git checkout -- <klasör>` ile LF'e çevir.
 
+## 11 Aralık 2026 — GAME-26 tam entegrasyon turu (altı katılımcı, kod hazır, bayrak KAPALI)
+
+- Koordinatör altı zorunlu katılımcıya genişledi: Library, Review, Community, Content, **Event, LFP**. `GameIdentityCoordinationProperties.REQUIRED_PARTICIPANTS` ve `application.properties` (`urls.event-service`, `urls.lfp-service` = mevcut `EVENT_SERVICE_URL`, `LFP_SERVICE_URL`) güncellendi; yeni ENV yok.
+- Katılımcı kümesi operasyon başına dondurulur; eski dört katılımcılı operasyonlar kendi kümeleriyle kurtarılır (testli: `operationStartedWithTheLegacyFourParticipantSetIsRecoveredWithItsOwnPersistedSet`). Yeni migration gerekmedi.
+- Doğrulama: Game `-Pci verify` 856 test PASS. Sekiz servisli yalıtılmış gerçek koşu (`node ops/game26-integration.mjs`): gerçek kayıt/OTP/login + Gateway; son tam koşu (A–J, tek koşu) 406/406 PASS; yükseltme (J) dahil.
+- Bayrak varsayılan false kalır. Etkinleştirme: sahip incelemeleri ve DEV onayı bekliyor. Ayrıntı, runbook ve geri alma: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
+
+## 11 Aralık 2026 — GAME-26 final denetimi ve sertleştirme
+
+- Koordinatör bağımsız incelendi; düzeltmeler: COMMITTED sonrası `game_rating_projection` ve DLC üst bağlantılarının sıfırlanması, başlangıçta geçici DB hatasının 503'e çevrilmesi, sürücüde beklenmeyen hatada `COORDINATOR_ERROR` ile iptal, bayrak açıkken dört zorunlu katılımcının doğrulanması, katılımcı adreslerinin `*_SERVICE_URL`'den okunması, teslim/kurtarma zamanlamasının DB saatine taşınması (JVM/DB saat karışımından doğan flaky test), tekrarlayan teslim hatası için WARN.
+- Doğrulama: Game `-Pci verify` 854 test, Checkstyle 0, PMD 0, coverage kapısı PASS. Gerçek Auth + Game + Library + Review + Community + Content (izole PostgreSQL) çok servisli koşu 63/63 PASS; kullanıcı/admin token'ları fixture imzalıdır (gerçek login değil). Sonar, pre-push, lint-ratchet ve eski şemadan yükseltme NOT RUN.
+- Bayrak (`ltz.game.identity.coordination.enabled`) varsayılan false kalır; (Bu madde tam entegrasyon turuyla aşıldı: Event ve LFP artık katılımcı; yukarıdaki bölüme bak.) Ayrıntı, runbook ve devirler: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md`.
+
 ## 10 Kasım 2026 — Katalog yaşam döngüsü: görünürlük, hız, Steam yedeği, tüm mağazalar, TR, +18 (kod hazır, DEV'e uygulanmadı)
 
 - **Kapsam:** Steam durum kolonları (`games.free`, `coming_soon`, `adult`, `delisted_at`) V31'e, fiyat kaynağı kısıtı (ITAD+STEAM) V173'e taşındı (kullanıcı onaylı tek seferlik migration kuralı istisnası; yeni migration yok; checksum değişti); `SteamReleaseStatusService` (erken erişim, ücretsiz,
@@ -109,3 +122,18 @@ Gateway katalog/durum okuması 200; fiyat okuması TR/TRY için UNAVAILABLE: mev
 Gerçek fiyat kabulü önceki geçici DB ITAD pilotunda PASS; tekrar edilmedi.
 Mevcut volume'lar korundu; kalıcı test kaydı veya manuel DB onarımı yapılmadı.
 Kanıt: `logs/ltz-game-dev-check.log`, `logs/ltz-dev-runtime-health.json`.
+
+## 11 Aralık 2026 — GAME-26 kimlik koordinasyonu (kod hazır, bayrak KAPALI)
+
+- **Sonar durumu:** 15 Kasım Sonar düzeltmelerinden sonra kullanıcı pre-push (`SAFE TO COMMIT`) ve Sonar'ı çalıştırdı; Game kendi servisi açısından temiz geçti. Bu kayıttan sonraki GAME-26 kodu için Sonar yeniden taraması YAPILMADI (NOT VERIFIED).
+- **Kapsam:** Game koordinatör olarak iki aşamalı prepare/finalize protokolünü uyguladı (`GameIdentityCoordinator`, `AdminGameIdentityService`, migration V177: `game_identity_operations`, `game_identity_operation_participants`). Katılımcılar Library, Review, Community, Content; Game'in kendi 6 referans tablosu yerel sayılır. Performance katılımcısı iptal edildi.
+- **Varsayılan KAPALI:** `ltz.game.identity.coordination.enabled=false`. Kapalıyken eski koruma aynen sürer (gerçek reassign/split → 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`). Açmak ekip kararıdır; açmadan önce Event (`events.game_id`), LFP (`lfp_listings.game_id`) ve Recommendation referansları katılımcı DEĞİL olduğundan bu boşluk kabul edilmeli ya da kapatılmalıdır.
+- **Zamanlanmış işçi bayraktan bağımsız çalışır** (`worker=true`): takılı PREPARING operasyonları ABORTED yapar, bekleyen finalize çağrılarını yeniden dener. Kapalıyken yapılacak iş yoktur.
+- **Yerel yazıcı korumaları:** `DeveloperGrantService`, `DeveloperContentService`, `GameModuleService`, `GameFeedbackService` yazımdan önce `GameIdentityLocalGuard` ile aynı advisory kilidine bakar; hazırlık sürerken 409 verir.
+- **API:** `GameIdentityService.reassign/split` artık paket-içi (package-private); HTTP girişi yalnız `AdminGameIdentityService` üzerindendir.
+- **Doğrulama:** izole PostgreSQL üzerinde hedefli Game testleri (koordinasyon 21, katılımcı istemcisi 7, migration) geçti; tam `-Pci verify` sonucu için son rapor mesajına bakın. Gerçek Auth + Game + katılımcılar ortak kabulü ve DEV dağıtımı NOT VERIFIED.
+- **Dağıtım notu:** V177 yalnız yeni tablolar ekler; geri alma, Game imajını önceki etikete almak ve tabloları bırakmaktır (bayrak kapalıyken tablolar boştur).
+
+### GAME-26 DEV durumu (12 Aralık 2026)
+
+Sekiz servis DEV'e dağıtıldı; `GAME_IDENTITY_COORDINATION_ENABLED=true` yalnız DEV `.env.dev`'de. Kaynak varsayılanı `false`. Gerçek DEV kabulü 17/17 PASS; sahip incelemeleri bekliyor. Ayrıntı: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md` §8.

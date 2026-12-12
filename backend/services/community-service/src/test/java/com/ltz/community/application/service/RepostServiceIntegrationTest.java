@@ -40,6 +40,7 @@ import com.ltz.community.domain.exception.AlreadyRepostedException;
 import com.ltz.community.domain.exception.PostAccessDeniedException;
 import com.ltz.community.domain.exception.PostNotEditableException;
 import com.ltz.community.domain.exception.PostNotFoundException;
+import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.community.infrastructure.config.ClockConfig;
 import com.ltz.community.infrastructure.persistence.PostgreSqlIntegrationTest;
 import com.ltz.community.infrastructure.persistence.GameContentQuotaAdapter;
@@ -52,7 +53,8 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ EventTestConfig.class, RepostService.class, PostService.class, PostFeedService.class, PostAccess.class, PostViewAssembler.class,
-		PostMapper.class, ForumService.class, ForumMapper.class, ClockConfig.class, GameContentQuotaAdapter.class })
+		PostMapper.class, ForumService.class, ForumMapper.class, ClockConfig.class, GameContentQuotaAdapter.class,
+		GameLinkedWriter.class, GameIdentityGuard.class, GameIdentityOperationRepository.class })
 class RepostServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static final Instant NOW = Instant.parse("2026-10-21T10:00:00Z");

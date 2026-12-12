@@ -22,6 +22,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class HardwareReviewSearch {
+    private static final String RATING = "rating";
     private final EntityManager entityManager;
     public HardwareReviewSearch(EntityManager entityManager) { this.entityManager = entityManager; }
 
@@ -61,7 +62,7 @@ public class HardwareReviewSearch {
         var cb = entityManager.getCriteriaBuilder();
         var query = cb.createTupleQuery();
         var root = query.from(HardwareReview.class);
-        query.select(cb.tuple(cb.count(root.get("rating")), cb.avg(root.<BigDecimal>get("rating"))))
+        query.select(cb.tuple(cb.count(root.get(RATING)), cb.avg(root.<BigDecimal>get(RATING))))
                 .where(filter(root, cb, productId, viewer, decision));
         var result = entityManager.createQuery(query).getSingleResult();
         long count = ((Number) result.get(0)).longValue();
@@ -73,7 +74,7 @@ public class HardwareReviewSearch {
         var query = cb.createTupleQuery();
         var root = query.from(HardwareReview.class);
         var product = root.<UUID>get("productId");
-        query.select(cb.tuple(product, cb.count(root), cb.avg(root.<BigDecimal>get("rating"))))
+        query.select(cb.tuple(product, cb.count(root), cb.avg(root.<BigDecimal>get(RATING))))
                 .where(product.in(productIds), visibleTo(root, cb, viewer, decision)).groupBy(product);
         Map<UUID, CatalogReviewSummary> summaries = new HashMap<>();
         for (var row : entityManager.createQuery(query).getResultList()) {
