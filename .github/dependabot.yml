@@ -32,6 +32,9 @@ updates:
     ignore:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
+      # @types/node çalışma zamanının ana sürümünü izler (CI Node 24). Node yükseltilince bu kural ile birlikte güncellenir.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directories:
       - "/"

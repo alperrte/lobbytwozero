@@ -26,3 +26,10 @@
 - Sonar raporundaki (14 Kasım 21:57) 18 açık kod kokusu (11 ana kod, 7 test) kodda giderildi: tekrarlanan sabitler (`LibraryEntryRepository`, `LibrarySummaryOutboxRepository`, `AccountErasureSecurityConfiguration`), `Boolean` açma (`UserServiceLibraryVisibility`), method reference, testlerde statik `mock` içe aktarımı, `assertNotEquals`, döngüde regex ve lambdalarda tek fırlatan çağrı. Davranış değişmedi.
 - `UserServiceLibraryVisibility` karar yolu artık `ltz.library.user.decisions-path` ayarından gelir (varsayılan `/internal/v1/privacy/decisions`); ENV değişkeni eklenmedi, `application.properties` değişmedi.
 - Maven `services/library-service -Pci verify` (geçici PostgreSQL): 149/149 test, Checkstyle, PMD ve merkezi coverage kapısı PASS. Sonar yeniden taraması bu kayıtta yapılmadı (NOT VERIFIED).
+
+## 11 Aralık 2026 — GAME-26 katılımcı uçları (kod hazır, Game bayrağı KAPALI)
+
+- Library, Game'in kimlik koordinasyonuna katılımcıdır: `/internal/v1/game-identity/operations/{id}/prepare|finalize` ve `GET .../{id}` (migration V44, `game_identity_operations`). Sayılan ilişki `library_entries`; `game_snapshots` türetilmiş önbellektir ve COMMITTED kararında silinir.
+- Yazma engeli `LibraryEntryWriter` içindedir (oyun başına advisory kilidi, aynı transaction). Silme ve hesap silme engellenmez.
+- Çözücü işçi karar kaybolursa Game'den kararı sorar; karar doğrulanmadan engel KALKMAZ (PENDING, 404, Game erişilemez = engel sürer). Terminal kayıtlar (tombstone) otomatik silinmez.
+- Doğrulama: izole PostgreSQL ile `-Pci verify` PASS (169 test, Checkstyle/PMD yeni ihlal 0, kapsam kapısı). Game bayrağı kapalı olduğundan canlı akış yok; gerçek Auth + Game + katılımcılar ortak kabulü, Sonar ve DEV dağıtımı NOT VERIFIED.

@@ -59,7 +59,9 @@ public class SecurityConfig {
             PATHS.matcher(HttpMethod.GET, UserApiPaths.MEDIA + "/*"),
             // Açık profil misafire de açıktır (K5); token varsa yine doğrulanır, geçersiz token 401'dir.
             PATHS.matcher(HttpMethod.GET, UserApiPaths.PROFILES + "/*"),
-            PATHS.matcher(HttpMethod.GET, UserApiPaths.PROFILES + "/by-username/*"));
+            PATHS.matcher(HttpMethod.GET, UserApiPaths.PROFILES + "/by-username/*"),
+            // Toplu yazar kartı (ad + avatar) misafir için de temel karttır; tekli açık profilden fazlasını vermez.
+            PATHS.matcher(HttpMethod.POST, UserApiPaths.PROFILES_BATCH));
 
     /** Geçerli kullanıcı token'ı isteyen uçlar (tüm kayıtlı oyuncular; sahiplik kontrolü servis katmanındadır). */
     static final RequestMatcher AUTHENTICATED_ENDPOINTS = PATHS.matcher(UserApiPaths.BASE + "/**");

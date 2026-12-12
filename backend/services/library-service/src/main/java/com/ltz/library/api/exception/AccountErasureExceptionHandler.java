@@ -19,6 +19,12 @@ public class AccountErasureExceptionHandler extends org.springframework.web.serv
     public ProblemDetail catalogUnavailable() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Oyun doğrulama servisi geçici olarak kullanılamıyor.");
     }
+    /** GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında da kodlu döner. */
+    @ExceptionHandler(com.ltz.library.domain.exception.GameIdentityException.class)
+    public ProblemDetail gameIdentity(com.ltz.library.domain.exception.GameIdentityException error) {
+        return GameIdentityExceptionHandler.problem(error);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail forbidden() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Bu işlem için yetkiniz yok.");

@@ -34,13 +34,15 @@ import com.ltz.community.domain.exception.ForumSlugTakenException;
 import com.ltz.community.domain.exception.GameNotAvailableException;
 import com.ltz.community.domain.exception.InvalidPostQueryException;
 import com.ltz.community.domain.exception.ModeratorRequiredException;
+import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.community.infrastructure.config.ClockConfig;
 import com.ltz.community.infrastructure.persistence.PostgreSqlIntegrationTest;
 
 /** Forum yönetimi ve okumasını gerçek PostgreSQL üzerinde çalıştırır (COM-19). */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ForumService.class, ForumMapper.class, ClockConfig.class })
+@Import({ ForumService.class, ForumMapper.class, ClockConfig.class,
+		GameLinkedWriter.class, GameIdentityGuard.class, GameIdentityOperationRepository.class })
 class ForumServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static final UUID MODERATOR = UUID.randomUUID();

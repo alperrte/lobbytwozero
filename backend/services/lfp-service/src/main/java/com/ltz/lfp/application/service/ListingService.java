@@ -41,6 +41,7 @@ public class ListingService {
 
     private final ListingRepository listings;
     private final OwnerLock ownerLock;
+    private final GameIdentityGuard gameIdentityGuard;
     private final GameCatalogPort gameCatalog;
     private final ListingProperties properties;
     private final TransactionTemplate transactions;
@@ -54,6 +55,8 @@ public class ListingService {
         CatalogGame game = playableGame(command.gameId());
         return transactions.execute(status -> {
             ownerLock.acquire(ownerId);
+            // GAME-26: oyun kimlik düzeltmesi sürerken yeni ilan-oyun bağlantısı yazılamaz (kayıtla aynı transaction).
+            gameIdentityGuard.requireWritable(game.gameId());
             Instant now = now();
             enforceLimits(ownerId, now);
             Listing listing = Listing.open(ownerId, game.gameId(), game.title(), content, now, duration,

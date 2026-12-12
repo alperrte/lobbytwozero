@@ -17,6 +17,12 @@ public class AccountErasureExceptionHandler extends org.springframework.web.serv
         return problem;
     }
 
+    /** GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında da kodlu döner. */
+    @ExceptionHandler(com.ltz.review.domain.exception.GameIdentityException.class)
+    public ProblemDetail gameIdentity(com.ltz.review.domain.exception.GameIdentityException error) {
+        return GameIdentityExceptionHandler.problem(error);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail conflict() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Kayıt mevcut durumla çakışıyor.");

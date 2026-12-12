@@ -43,7 +43,8 @@ class RecommendationJwtContractTest {
 
     @Test
     void rawClaimsCannotOmitRequiredTimesOrIdentity() {
-        assertThatThrownBy(() -> RecommendationJwtValidators.requiredRawClaims(Map.of("sub", "user")))
+        Map<String, Object> claims = Map.of("sub", "user");
+        assertThatThrownBy(() -> RecommendationJwtValidators.requiredRawClaims(claims))
                 .isInstanceOf(BadJwtException.class);
         assertThat(RecommendationJwtValidators.canonicalUuid("bad")).isFalse();
         assertThat(RecommendationJwtValidators.canonicalUuid(null)).isFalse();
@@ -54,14 +55,18 @@ class RecommendationJwtContractTest {
         var valid = new RecommendationAuthProperties(URI.create("http://127.0.0.1:8080"), "ltz-auth", "ltz-api",
                 Duration.ofSeconds(3), Duration.ofSeconds(5));
         assertThat(valid.jwksUri().getPath()).isEqualTo("/api/v1/auth/.well-known/jwks.json");
+        var connectTimeout = Duration.ofSeconds(3);
+        var readTimeout = Duration.ofSeconds(5);
         for (String origin : List.of("file:///tmp/key", "https://example.test/path", "https://user@example.test", "https://example.test?q=x")) {
-            assertThatThrownBy(() -> new RecommendationAuthProperties(URI.create(origin), "ltz-auth", "ltz-api",
-                    Duration.ofSeconds(3), Duration.ofSeconds(5))).isInstanceOf(IllegalArgumentException.class);
+            var uri = URI.create(origin);
+            assertThatThrownBy(() -> new RecommendationAuthProperties(uri, "ltz-auth", "ltz-api",
+                    connectTimeout, readTimeout)).isInstanceOf(IllegalArgumentException.class);
         }
-        assertThatThrownBy(() -> new RecommendationAuthProperties(URI.create("https://example.test"), "", "ltz-api",
-                Duration.ofSeconds(3), Duration.ofSeconds(5))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RecommendationAuthProperties(URI.create("https://example.test"), "ltz-auth", "ltz-api",
-                Duration.ZERO, Duration.ofSeconds(5))).isInstanceOf(IllegalArgumentException.class);
+        var secureOrigin = URI.create("https://example.test");
+        assertThatThrownBy(() -> new RecommendationAuthProperties(secureOrigin, "", "ltz-api",
+                connectTimeout, readTimeout)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new RecommendationAuthProperties(secureOrigin, "ltz-auth", "ltz-api",
+                Duration.ZERO, readTimeout)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static Jwt.Builder user() {

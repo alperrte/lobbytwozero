@@ -52,8 +52,9 @@ class RecommendationExecutionServiceTest {
     @Test
     void unavailableAlgorithmRecordsFailureAndDoesNotInventFallback() {
         var alternative = new TestAlgorithm("rules-v1", List.of(), true);
-        assertThatThrownBy(() -> new RecommendationExecutionService(alternative, analytics)
-                .execute(RuleBasedRecommendationEngineTest.input(List.of(), 1)))
+        var service = new RecommendationExecutionService(alternative, analytics);
+        var input = RuleBasedRecommendationEngineTest.input(List.of(), 1);
+        assertThatThrownBy(() -> service.execute(input))
                 .isInstanceOf(RecommendationUnavailableException.class);
         assertThat(observations.getFirst().outcome()).isEqualTo(RecommendationOutcome.UNAVAILABLE);
     }
@@ -61,8 +62,9 @@ class RecommendationExecutionServiceTest {
     @Test
     void versionMismatchDoesNotExecuteOrRecordAnything() {
         var algorithm = new TestAlgorithm("rules-v1", List.of(), true);
-        assertThatThrownBy(() -> new RecommendationExecutionService(algorithm, analytics)
-                .execute(new Input("other-v2", List.of(), 1))).isInstanceOf(IllegalArgumentException.class);
+        var service = new RecommendationExecutionService(algorithm, analytics);
+        var mismatched = new Input("other-v2", List.of(), 1);
+        assertThatThrownBy(() -> service.execute(mismatched)).isInstanceOf(IllegalArgumentException.class);
         assertThat(observations).isEmpty();
     }
 

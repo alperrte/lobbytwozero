@@ -101,7 +101,7 @@ public class PlayerRecommendationService {
                 + kind.platformWeight * jaccard(platforms, viewer.platforms(), candidate.taste().platforms())
                 + kind.typeWeight * jaccard(types, viewer.playerTypes(), candidate.taste().playerTypes());
         // 0..100 ağırlık * 0..100 jaccard -> 1..10000; ortak tür varken skor hiçbir zaman 0 olmaz.
-        int bounded = (int) Math.max(1, Math.min(10000, score));
+        int bounded = Math.clamp(score, 1, 10000);
         return new Item(candidate.userId(), bounded, List.copyOf(genres), List.copyOf(platforms), List.copyOf(types));
     }
 

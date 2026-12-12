@@ -64,9 +64,10 @@ class MigrationArchitectureTest {
         expected.add("174");
         expected.add("175");
         expected.add("176");
+        expected.add("177");
         try (var paths = Files.list(CURRENT)) {
             var files = paths.filter(p -> p.toString().endsWith(".sql")).toList();
-            assertEquals(16, files.size());
+            assertEquals(17, files.size());
             var versions = new ArrayList<String>();
             for (Path file : files) {
                 String sql = Files.readString(file);
@@ -169,7 +170,8 @@ class MigrationArchitectureTest {
             for (Path file : files.filter(p -> p.toString().endsWith(".sql")).toList()) {
                 String fileName = file.getFileName().toString();
                 if (source.equals(CURRENT) && (fileName.startsWith("V171__") || fileName.startsWith("V172__") || fileName.startsWith("V173__")
-                        || fileName.startsWith("V174__") || fileName.startsWith("V175__") || fileName.startsWith("V176__"))) continue;
+                        || fileName.startsWith("V174__") || fileName.startsWith("V175__") || fileName.startsWith("V176__")
+                        || fileName.startsWith("V177__"))) continue;
                 Files.copy(file, destination.resolve(file.getFileName()));
             }
         }

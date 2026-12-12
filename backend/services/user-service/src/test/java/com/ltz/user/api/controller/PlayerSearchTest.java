@@ -173,8 +173,25 @@ class PlayerSearchTest extends IntegrationTestSupport {
         batch(viewer, tooMany).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         batch(viewer, List.of()).andExpect(status().isBadRequest());
         batch(viewer, tooMany.subList(0, 50)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
-        mockMvc.perform(post(UserApiPaths.PROFILES_BATCH).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post(UserApiPaths.PROFILES_BATCH).header(HttpHeaders.AUTHORIZATION, "Bearer gecersiz")
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"userIds\":[\"%s\"]}".formatted(UUID.randomUUID()))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void topluKartMisafireAcikGizlenenleriYineAtlar() throws Exception {
+        UUID shown = newUser();
+        UUID banned = newUser();
+        insertNamedProfile(shown, "m" + PublicProfileControllerTest.suffix(), "Misafir", "ACTIVE");
+        insertNamedProfile(banned, "n" + PublicProfileControllerTest.suffix(), "Yasakli", "BANNED");
+
+        mockMvc.perform(post(UserApiPaths.PROFILES_BATCH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[\"%s\",\"%s\"]}".formatted(banned, shown)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].userId").value(shown.toString()))
+                .andExpect(jsonPath("$.items[0].displayName").value("Misafir"));
     }
 
     private ResultActions search(UUID viewer, String q) throws Exception {

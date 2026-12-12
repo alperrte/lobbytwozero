@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.containing;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.snapshot;
 
 import com.ltz.recommendation.application.service.FixedRateLimiterConfiguration;
 import com.ltz.recommendation.infrastructure.persistence.DisposableDatabaseInitializer;
@@ -53,6 +55,8 @@ class RecommendationApiIntegrationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static HttpServer server;
     private static ProductionAuthSupport auth;
+    /** Bir kez üretilir: JWKS isteği 150 ms okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. */
+    private static String jwks;
     private static volatile boolean consent = true;
     private static volatile String fault = "";
     private static final List<String> requests = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -81,7 +85,10 @@ class RecommendationApiIntegrationTest {
     }
 
     @BeforeAll
-    static void startAuth() throws Exception { auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-auth-")); }
+    static void startAuth() throws Exception {
+        auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-auth-"));
+        jwks = auth.jwks();
+    }
 
     @AfterAll
     static void stop() throws Exception {
@@ -140,15 +147,15 @@ class RecommendationApiIntegrationTest {
         assertThat(run.path("items").get(0).path("reasonCode").asString()).isEqualTo("CATALOG_DISCOVERY");
         assertThat(run.path("items").get(0).path("matchedGenres").size()).isZero();
         assertThat(run.path("limitations").get(0).asString()).isEqualTo("BOUNDED_CATALOG_DISCOVERY_50");
-        assertThat(requests).contains("/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC");
-        assertThat(requests).noneMatch(path -> path.contains("/ratings/mine"));
+        assertThat(requests).contains("/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC")
+                .noneMatch(containing("/ratings/mine"));
         assertThat(request(get("/api/v1/recommendation/runs/" + run.path("runId").asString()), tokenA, 200))
                 .isEqualTo(run);
 
         var filtered = generate(tokenA, "{\"genre\":\"strategy\",\"platform\":\"linux\",\"size\":1}");
         assertThat(filtered.path("items").valueStream().map(item -> item.path("gameId").asString()))
                 .containsExactly(OTHER.toString());
-        assertThat(requests).anyMatch(path -> path.contains("genre=strategy&platform=linux"));
+        assertThat(snapshot(requests)).anyMatch(containing("genre=strategy&platform=linux"));
     }
 
     @Test
@@ -425,7 +432,7 @@ class RecommendationApiIntegrationTest {
     private static void source(HttpExchange exchange) throws java.io.IOException {
         try {
             String path = exchange.getRequestURI().getPath();
-            if (path.contains(".well-known")) { reply(exchange, 200, auth.jwks()); return; }
+            if (path.contains(".well-known")) { reply(exchange, 200, jwks); return; }
             requests.add(exchange.getRequestURI().toString());
             String bearer = exchange.getRequestHeaders().getFirst("Authorization");
             var jwt = bearer == null ? null : com.nimbusds.jwt.SignedJWT.parse(bearer.substring(7)).getJWTClaimsSet();

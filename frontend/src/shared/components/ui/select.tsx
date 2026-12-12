@@ -20,6 +20,11 @@ export type SelectOption = {
   value: string;
   label: string;
   disabled?: boolean;
+  /**
+   * İsteğe bağlı grup başlığı. Art arda gelen aynı gruptaki seçenekler listede başlıklı bir `role="group"` altında
+   * gösterilir; başlık seçilemez ve klavye gezinmesine girmez. Verilmezse liste eskisi gibi düz çizilir.
+   */
+  group?: string;
 };
 
 export type SelectProps = {
@@ -52,6 +57,17 @@ type Placement = { container: Element; left: number; top: number; width: number;
 const GUTTER = 8;
 const MAX_LIST_HEIGHT = 288;
 const TYPEAHEAD_RESET_MS = 600;
+
+/** Art arda aynı `group` değerini taşıyan seçenekleri tek koşuda toplar; grupsuz seçenekler kendi koşusundadır. */
+function groupRuns(options: readonly SelectOption[]): Array<{ group: string | undefined; indexes: number[] }> {
+  const runs: Array<{ group: string | undefined; indexes: number[] }> = [];
+  options.forEach((option, index) => {
+    const last = runs[runs.length - 1];
+    if (last && option.group !== undefined && last.group === option.group) last.indexes.push(index);
+    else runs.push({ group: option.group, indexes: [index] });
+  });
+  return runs;
+}
 
 /** Tetikleyici sınıfları; `MultiSelect` ile ortak tutulur ki iki bileşen aynı görünsün (LTZ oval yüzey). */
 export function selectTriggerClass(size: "sm" | "md"): string {
@@ -327,23 +343,38 @@ export function Select({
               }}
               className={selectListClass}
             >
-              {options.map((option, index) => (
-                <div
-                  key={option.value}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={index === selectedIndex}
-                  aria-disabled={option.disabled || undefined}
-                  data-value={option.value}
-                  data-active={index === active || undefined}
-                  onPointerMove={() => !option.disabled && active !== index && setActive(index)}
-                  onClick={() => choose(index)}
-                  className={cn("flex min-h-9 cursor-pointer items-center justify-between gap-3 px-2.5 py-1.5 text-sm transition-colors duration-100 data-[active]:bg-surface-elevated aria-selected:font-semibold aria-selected:text-brand-text aria-selected:shadow-[inset_2px_0_0_var(--ltz-primary)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 rounded-lg")}
-                >
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {index === selectedIndex ? <Icon name="check" className="size-4 shrink-0 text-primary" /> : null}
-                </div>
-              ))}
+              {groupRuns(options).flatMap((run) => {
+                const rows = run.indexes.map((index) => {
+                  const option = options[index];
+                  return (
+                    <div
+                      key={option.value}
+                      id={optionId(index)}
+                      role="option"
+                      aria-selected={index === selectedIndex}
+                      aria-disabled={option.disabled || undefined}
+                      data-value={option.value}
+                      data-active={index === active || undefined}
+                      onPointerMove={() => !option.disabled && active !== index && setActive(index)}
+                      onClick={() => choose(index)}
+                      className={cn("flex min-h-9 cursor-pointer items-center justify-between gap-3 px-2.5 py-1.5 text-sm transition-colors duration-100 data-[active]:bg-surface-elevated aria-selected:font-semibold aria-selected:text-brand-text aria-selected:shadow-[inset_2px_0_0_var(--ltz-primary)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 rounded-lg")}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                      {index === selectedIndex ? <Icon name="check" className="size-4 shrink-0 text-primary" /> : null}
+                    </div>
+                  );
+                });
+                if (run.group === undefined) return rows;
+                const headingId = `${autoId}-group-${run.indexes[0]}`;
+                return [
+                  <div key={headingId} role="group" aria-labelledby={headingId} className="mt-1 border-t border-border pt-1 first:mt-0 first:border-t-0 first:pt-0">
+                    <div id={headingId} role="presentation" className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-text-secondary">
+                      {run.group}
+                    </div>
+                    {rows}
+                  </div>
+                ];
+              })}
             </div>,
             placement.container
           )

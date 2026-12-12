@@ -37,9 +37,11 @@ public class EventManagementService {
 	private final GameCatalogPort gameCatalog;
 	private final TransactionOperations transactions;
 	private final Clock clock;
+	private final GameIdentityGuard gameIdentityGuard;
 
 	public EventManagementService(EventRepository eventRepository, EventAccess eventAccess, EventMapper eventMapper,
-			CurrentUserPort currentUser, GameCatalogPort gameCatalog, TransactionOperations transactions, Clock clock) {
+			CurrentUserPort currentUser, GameCatalogPort gameCatalog, TransactionOperations transactions, Clock clock,
+			GameIdentityGuard gameIdentityGuard) {
 		this.eventRepository = eventRepository;
 		this.eventAccess = eventAccess;
 		this.eventMapper = eventMapper;
@@ -47,11 +49,14 @@ public class EventManagementService {
 		this.gameCatalog = gameCatalog;
 		this.transactions = transactions;
 		this.clock = clock;
+		this.gameIdentityGuard = gameIdentityGuard;
 	}
 
 	/**
 	 * Yalnız başlamadan önce. Oyun bağlantısı değişiyorsa oluşturmadaki sözleşmeyle doğrulanır; bu dış çağrı
 	 * transaction dışındadır. Yanıttaki izleyici alanları organizatöre aittir (katılım yok, katılamaz).
+	 * Yeni bir oyuna bağlanıyorsa GAME-26 yazma engeli, oluşturmadaki gibi ({@link EventWriter}) kayıtla aynı transaction'da
+	 * denetlenir; oyun değişmiyor ya da kaldırılıyorsa yeni ilişki yazılmadığından engel yoktur.
 	 */
 	public EventResponse updateEvent(UUID eventId, UpdateEventRequest request) {
 		UUID userId = currentUser.requireUserId();
@@ -65,9 +70,13 @@ public class EventManagementService {
 			Event event = eventAccess.lockOwned(eventId, userId);
 			Instant now = Instant.now(clock);
 			requireNotStarted(event, now);
+			UUID previousGameId = event.getGameId();
 			event.revise(new Event.Options(request.gameId(), platformsOf(request.platforms()), request.capacity()),
 					request.title().strip(), request.description().strip(),
 					new Event.Period(request.startsAt(), request.endsAt()), now);
+			if (event.getGameId() != null && !Objects.equals(event.getGameId(), previousGameId)) {
+				gameIdentityGuard.requireWritable(event.getGameId());
+			}
 			return eventMapper.toResponse(eventRepository.saveAndFlush(event));
 		});
 	}

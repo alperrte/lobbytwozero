@@ -23,3 +23,7 @@ Performance Service, GAME-26 oyun dış kimlik düzeltme (REASSIGN/SPLIT) akış
 ## Recommendation etkisi
 
 Yok. Recommendation `gameId` saklamaz; Performance verisini yalnız okur.
+
+## Güncelleme — 2026-12-12 (Alper)
+
+PR #203 incelemesinde karar yeniden onaylandı: Performance GAME-26 katılımcısı olmayacak, bu kayıt geçerlidir. Taşınan oyunun Performance kayıtlarının eski oyun kimliğinde kalması paylaşılan DEV için bilinçli istisnadır ([ADR 0002](../../../decisions/0002-oyun-dis-kimlik-duzeltme.md)); production'da bayrak açılmadan önce yeniden değerlendirilir. Hamza'nın 12 Aralık'ta denediği "pasif katılımcı" eklemesi geri alındı.

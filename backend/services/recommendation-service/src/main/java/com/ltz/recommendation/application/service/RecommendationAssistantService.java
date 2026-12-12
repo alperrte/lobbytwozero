@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RecommendationAssistantService {
+    private static final String UNKNOWN = "UNKNOWN";
     private final AssistantEngine engine;
     private final HardwareAssessmentService hardware;
     private final PersonalizedRecommendationService consent;
@@ -25,9 +26,9 @@ public class RecommendationAssistantService {
 
     public Reply advise(Actor actor, AssistantQuery query) {
         List<String> missing = missing(query);
-        String minimum = "UNKNOWN";
-        String recommended = "UNKNOWN";
-        String compatibility = "UNKNOWN";
+        String minimum = UNKNOWN;
+        String recommended = UNKNOWN;
+        String compatibility = UNKNOWN;
         if ("HARDWARE".equals(query.topic()) && missing.isEmpty()) {
             var result = hardware.assess(actor, query.hardwareProfileId(), query.gameId(), query.platform(), null, null);
             minimum = result.minimum().overallStatus().name();

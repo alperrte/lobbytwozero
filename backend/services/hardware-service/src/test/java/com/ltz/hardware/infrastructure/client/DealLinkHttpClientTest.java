@@ -78,7 +78,7 @@ class DealLinkHttpClientTest {
             exchange.getResponseBody().flush();
             try {
                 stop.await(10, TimeUnit.SECONDS);
-            } catch (InterruptedException exception) {
+            } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
             }
             exchange.close();

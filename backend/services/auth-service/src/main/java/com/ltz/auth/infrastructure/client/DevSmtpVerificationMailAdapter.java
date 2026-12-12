@@ -74,6 +74,11 @@ public class DevSmtpVerificationMailAdapter implements VerificationCodeMailPort,
         smtp.put("mail.smtp.connectiontimeout", String.valueOf(properties.connectTimeout().toMillis()));
         smtp.put("mail.smtp.timeout", String.valueOf(properties.readTimeout().toMillis()));
         smtp.put("mail.smtp.writetimeout", String.valueOf(properties.readTimeout().toMillis()));
+        // Angus Mail aksi halde EHLO adı ve Message-ID için InetAddress.getCanonicalHostName() çağırır (ters DNS).
+        // DNS'i yanıtsız makinelerde her çağrı birkaç saniye bloke olur ve teslimi geciktirir; ayrıca makine adını sızdırır.
+        // Adlar doğrulanmış gönderen adresinden gelir, böylece hiçbir ağ sorgusu yapılmaz.
+        smtp.put("mail.smtp.localhost", properties.from().substring(properties.from().lastIndexOf('@') + 1));
+        smtp.put("mail.from", properties.from());
         this.from = properties.from();
     }
 

@@ -55,3 +55,10 @@
 - **Kullanım hakkı (CONT-16):** kaynak adı/bağlantısı/tarihi tutulur ve gösterilir; içerik kullanım hakkı denetimi bir politika/moderasyon konusudur, serviste otomatik denetim yoktur.
 - **Olay/outbox yok:** yayın, öne çıkarma ve silme olayları üretilmez (broker kararı bekliyor); notification-service entegrasyonu yok.
 - **Kendi içeriklerim (2026-11-30):** `GET /api/v1/content/me/contents`; yönetici için `scope=OFFICIAL`.
+
+## 11 Aralık 2026 — GAME-26 katılımcı uçları (Hamza tarafından eklendi; Nisa gözden geçirecek)
+
+- Content, Game'in kimlik koordinasyonuna katılımcıdır (prepare/finalize/durum, migration **V198**, kullanıcı onaylı numara; Content'in V110'u boştu, ancak kullanıcı V198'i seçti). Kullanıcının açık talimatıyla Hamza ekledi; servis sahibi Nisa'dır. Sayılan ilişki `contents.game_id` (tüm durumlar).
+- Yazma engeli `ContentMetadataService.linkGame` içindedir. Mevcut testler (`ContentMetadataServiceTest`, `AccountErasureIntegrationTest`, `ContentModerationIntegrationTest`, `ContentPublicationLifecycleIntegrationTest`) yeni bağımlılığa uyarlandı.
+- **Yeni ENV önerisi (onay bekliyor):** `AUTH_CONTENT_SERVICE_CLIENT_SECRET`. Content'in Auth'tan servis token almasını sağlar (`AuthServiceTokenClient`). Tanımsızsa çözücü pasif kalır ve engel kendiliğinden kalkmaz (fail-closed); engel yalnız Game'in finalize çağrısıyla kalkar. Gerçek değer repoya yazılmaz.
+- Doğrulama: izole PostgreSQL ile `-Pci verify` PASS (443 test). Gerçek Auth + Game + katılımcılar ortak kabulü, Sonar ve DEV dağıtımı NOT VERIFIED.

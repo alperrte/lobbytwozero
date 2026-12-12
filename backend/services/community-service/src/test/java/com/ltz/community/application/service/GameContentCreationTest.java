@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -81,7 +82,8 @@ class GameContentCreationTest {
 	void setUp() {
 		postService = new PostService(postRepository, postImageRepository, forumRepository,
 				new PostAccess(postRepository, forumRepository, blockPolicy), new PostMapper(), currentUser, gameCatalog,
-				gameContentQuota, Clock.fixed(NOW, ZoneOffset.UTC));
+				gameContentQuota, new GameLinkedWriter(postRepository, forumRepository, mock(GameIdentityGuard.class)),
+				Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
 	private static CreatePostRequest request(UUID gameId, UUID forumId, GameContentType type, String title) {

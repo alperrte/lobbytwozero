@@ -124,6 +124,11 @@ class ServiceClientConfigTest {
                 "library-service", Set.of("game-references:read", "game-identity:prepare", "game-identity:finalize",
                         "game-identity:read"))));
         assertAccepted("content-service", targets(Map.of("game-service", Set.of("game-identity:decision:read"))));
+        assertAccepted("event-service", targets(Map.of("game-service", Set.of("game-identity:decision:read"))));
+        assertAccepted("lfp-service", targets(Map.of("game-service", Set.of("game-identity:decision:read"))));
+        assertAccepted("game-service", targets(Map.of("event-service", game, "lfp-service", game)));
+        assertRejected("lfp-service", targets(Map.of("game-service", Set.of("game-identity:decision:read", "account:erase"))),
+                "targets.game-service");
         // Silme kapsamı hiçbir hedefte verilemez; bilinmeyen kimlik kapsamı açılmaz.
         assertRejected("content-service", targets(Map.of("game-service", Set.of("game-identity:decision:read", "account:erase"))),
                 "targets.game-service");

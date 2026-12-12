@@ -21,7 +21,7 @@ Amaç Event entegrasyonudur. Merge edildiğinde mevcut servisleri davranış de�
 | İptal (EVT-15) | `POST /events/{id}/cancel` | Hesap silmenin zaten ürettiği durumları üretir |
 | Katılımcılar (EVT-12) | `GET /events/{id}/participants` | Organizatör, kayıtlılar, `MODERATOR`, `ADMIN` |
 | Geçmiş (EVT-23) | `GET /me/participations` | Yalnız kendi kayıtları |
-| Oylama (EVT-20) | `…/poll`, `…/poll/vote` | `V118` tabloları; oy yalnız etkinlik sürerken, sonuç bitince |
+| Oylama (EVT-20) | `…/poll`, `…/poll/vote` | `V119` tabloları; oy yalnız etkinlik sürerken, sonuç bitince |
 
 Uygulama yorumları: güncelleme tam yerine koymadır; iptal edilen etkinliğin oylama sonucu gösterilmez; takvim en çok 62 gün ve 200 etkinlik; yeni uçların zaman kuralları anlık hesaplanır, yanıtlardaki `status` saklanan değerdir.
 
@@ -65,11 +65,11 @@ Hata düzeltmesi olmayan uyum değişikliği: silinen hesabın etkinlik başlı�
 
 Deneme kısayolları: ilk `ADMIN` rolü ve bir oyunun yetişkin işareti SQL ile verildi; HTTP ve `Secure` olmayan çerez; Docker imajı yerine jar; Recommendation adımında Auth token ömrü 60 sn.
 
-**Doğrulanmayanlar:** `pre-push full dev`; `V118`'in dev veritabanında çalışması; ortak/dağıtılmış ortam ve HTTPS; tarayıcı ekranları; yük.
+**Doğrulanmayanlar:** `pre-push full dev`; `V119`'un dev veritabanında çalışması; ortak/dağıtılmış ortam ve HTTPS; tarayıcı ekranları; yük.
 
 ## 5. Migration
 
-`V118__create_event_polls.sql`: yalnız üç oylama tablosu; var olan tablo ve veriye dokunmaz. 2026-12-11'de dev `event_db` salt okunur sorgulandı: şema `V117`, `V118` uygulanmamış. Merge sonrası event-service yeni koddan build edilince uygulanır; uygulandıktan sonra dosya değiştirilemez. Event aralığında `V119`–`V120` boş.
+`V119__create_event_polls.sql`: yalnız üç oylama tablosu; var olan tablo ve veriye dokunmaz. İlk adı `V118__create_event_polls.sql` idi; main'e GAME-26 için `V118__create_game_identity_operations.sql` girdiğinden 2026-12-12 main birleştirmesinde `V119` oldu (iki ayrı V118 Flyway açılışını bozardı). 2026-12-11'de dev `event_db` salt okunur sorgulandı: şema `V117`, oylama migration'ı uygulanmamış. Merge sonrası event-service yeni koddan build edilince uygulanır; uygulandıktan sonra dosya değiştirilemez. Event aralığında `V120` boş.
 
 ## 6. Bilinen eksiklikler (teslim kapsamında yeni geliştirme istenmiyor)
 

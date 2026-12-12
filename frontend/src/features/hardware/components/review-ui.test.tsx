@@ -89,7 +89,8 @@ describe("Değerlendirme formu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Evet, kaydet" }));
     await screen.findByText("kapandı");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.documentElement.style.overflow).toBe("");
+    // Kilit, dialog'un effect temizliğinde kalkar; React bunu DOM güncellemesinden sonra çalıştırabilir.
+    await waitFor(() => expect(document.documentElement.style.overflow).toBe(""));
   });
 
   it("düzenlemede mevcut puanla başlar ve sürümü gönderir", async () => {

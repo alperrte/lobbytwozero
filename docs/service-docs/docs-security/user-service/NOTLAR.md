@@ -84,7 +84,7 @@
 - **Bilinen sınır:** bağlama/kaldırma olayı profil yoksa profili `ACTIVE` açar (`UserRegistered` gibi). Hesap silindikten
   sonra gecikmiş bir olay profili yeniden oluşturabilir; Auth'un silinen hesabın bekleyen olaylarını sildiği (REQ-03) için
   pratikte beklenmez.
-- **NOT VERIFIED:** olay sözleşmesi (T4) Auth tarafından henüz kabul edilmedi ve uygulanmadı.
+- **NOT VERIFIED:** Auth olayı yayımlıyor (T4); gerçek token'la uçtan uca deneme yapılmadı.
 
 ## Öneri rızası (LIB-14, 2026-11-09)
 
@@ -105,4 +105,4 @@
 - **Uç:** `GET /internal/v1/users/{userId}/locale`, yalnız `svc:auth-service` servis token'ı (`preferences:locale:read`, `account_id` = yoldaki kullanıcı). Başka `sub`, kapsam ya da hesap `403`; tokensiz ve kullanıcı token'ı `401`. Desen hesap silme ucuyla aynıdır.
 - **En az veri:** yalnız `locale` döner; tema ve diğer tercihler dönmez. Dil ve yanıt loglanmaz, `no-store`.
 - **Varsayılan uydurulmaz:** tercih satırı yoksa `404` (Auth "dil bilinmiyor" sayar, iki dilli mail gider). "Seçmedi" ile "Türkçe seçti" ayırt edilebilir kalır.
-- **NOT VERIFIED:** Auth tarafında kapsamın tanımlanması ve gerçek Auth token'ıyla uçtan uca çağrı henüz yapılmadı.
+- **Auth tarafı:** kapsam tanımlı; DEV uçtan uca doğrulaması `docs/api.md` kaydına göre 2026-11-16'da yapıldı.

@@ -77,6 +77,7 @@ public class GameSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/game/games/*/modules/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/game/games/batch", RecommendationMetadataBatchController.PATH).permitAll()
                         .requestMatchers(HttpMethod.DELETE, com.ltz.game.api.controller.AccountErasureController.PATH).hasAuthority("SCOPE_account:erase")
+                        .requestMatchers(HttpMethod.GET, "/internal/v1/game-identity/operations/*/decision").hasAuthority("SCOPE_game-identity:decision:read")
                         .requestMatchers(ADMIN).hasRole("ADMIN")
                         .requestMatchers(MODERATION).hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers(DEVELOPER).hasRole("GAME_DEVELOPER")
