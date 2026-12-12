@@ -40,9 +40,7 @@ public class AuthDataEraser {
             "delete from email_verification_codes where account_id = ?",
             "delete from password_reset_tokens where account_id = ?",
             "delete from account_deletion_tokens where account_id = ?",
-            "delete from account_deletion_support_requests where account_id = ?",
-            // Teslim bekleyen bildirimler eski adresi (şifreli) taşır; kimlik silinince o da silinir.
-            "delete from auth_notification_outbox where account_id = ?");
+            "delete from account_deletion_support_requests where account_id = ?");
 
     /** Silme talebi onaylandığında çalışır: hesabın hâlâ kullanılabilir geçici kimlik doğrulama artıklarını yok eder. */
     private static final List<String> EPHEMERAL_STATEMENTS = List.of(LINK_FLOW_DELETE,
@@ -51,10 +49,15 @@ public class AuthDataEraser {
             "delete from email_verification_codes where account_id = ?",
             "delete from password_reset_tokens where account_id = ?");
 
+    private static final String PENDING_NOTIFICATION_DELETE =
+            "delete from auth_notification_outbox where account_id = ?";
+
     private final JdbcTemplate jdbc;
 
     public void erase(UUID accountId) {
         DELETE_STATEMENTS.forEach(statement -> jdbc.update(statement, accountId));
+        // Teslim bekleyen bildirimler eski adresi (şifreli) taşır; kimlik silinince onlar da silinir.
+        jdbc.update(PENDING_NOTIFICATION_DELETE, accountId);
     }
 
     /**
