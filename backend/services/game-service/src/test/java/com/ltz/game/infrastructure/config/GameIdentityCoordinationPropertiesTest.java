@@ -36,8 +36,9 @@ class GameIdentityCoordinationPropertiesTest {
                     "ltz.game.identity.coordination.participants", String.join(",", reduced));
             assertThrows(RuntimeException.class, () -> bind(source), "Eksik katılımcı: " + missing);
         }
-        assertThrows(RuntimeException.class, () -> bind(Map.of("ltz.game.identity.coordination.enabled", "true",
-                "ltz.game.identity.coordination.participants", "")));
+        Map<String, String> emptyParticipants = Map.of("ltz.game.identity.coordination.enabled", "true",
+                "ltz.game.identity.coordination.participants", "");
+        assertThrows(RuntimeException.class, () -> bind(emptyParticipants));
     }
 
     @Test void additionalParticipantsAreAllowedWhenRequiredOnesRemain() {
@@ -48,9 +49,12 @@ class GameIdentityCoordinationPropertiesTest {
     }
 
     @Test void invalidParticipantNamesAndBatchSizesAreRejected() {
-        assertThrows(RuntimeException.class, () -> bind(Map.of("ltz.game.identity.coordination.participants", "Library_Service")));
-        assertThrows(RuntimeException.class, () -> bind(Map.of("ltz.game.identity.coordination.batch-size", "0")));
-        assertThrows(RuntimeException.class, () -> bind(Map.of("ltz.game.identity.coordination.batch-size", "101")));
+        Map<String, String> badName = Map.of("ltz.game.identity.coordination.participants", "Library_Service");
+        Map<String, String> zeroBatch = Map.of("ltz.game.identity.coordination.batch-size", "0");
+        Map<String, String> hugeBatch = Map.of("ltz.game.identity.coordination.batch-size", "101");
+        assertThrows(RuntimeException.class, () -> bind(badName));
+        assertThrows(RuntimeException.class, () -> bind(zeroBatch));
+        assertThrows(RuntimeException.class, () -> bind(hugeBatch));
     }
 
     @Test void participantUrlsComeFromConfigurationAndFallBackToTheInternalServiceName() {

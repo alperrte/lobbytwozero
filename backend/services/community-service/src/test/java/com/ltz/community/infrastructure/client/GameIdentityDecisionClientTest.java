@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.ltz.community.application.port.ServiceTokenPort;
 import com.ltz.community.domain.exception.ServiceTokenUnavailableException;
-import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -13,6 +12,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -33,9 +34,9 @@ class GameIdentityDecisionClientTest {
 	@BeforeEach void setup() {
 		var builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
-		tokens = Mockito.mock(ServiceTokenPort.class);
-		Mockito.when(tokens.isConfigured()).thenReturn(true);
-		Mockito.when(tokens.tokenFor("game-service")).thenReturn("service-token");
+		tokens = mock(ServiceTokenPort.class);
+		when(tokens.isConfigured()).thenReturn(true);
+		when(tokens.tokenFor("game-service")).thenReturn("service-token");
 		client = new GameIdentityDecisionClient(builder, tokens, "http://game.test");
 	}
 
@@ -76,10 +77,10 @@ class GameIdentityDecisionClientTest {
 	}
 
 	@Test void withoutAServiceTokenNothingIsCalled() {
-		Mockito.when(tokens.isConfigured()).thenReturn(false); // Auth istemci secret'ı tanımsız
+		when(tokens.isConfigured()).thenReturn(false); // Auth istemci secret'ı tanımsız
 		assertTrue(client.decision(OPERATION).isEmpty());
-		Mockito.when(tokens.isConfigured()).thenReturn(true);
-		Mockito.when(tokens.tokenFor("game-service")).thenThrow(new ServiceTokenUnavailableException("yok"));
+		when(tokens.isConfigured()).thenReturn(true);
+		when(tokens.tokenFor("game-service")).thenThrow(new ServiceTokenUnavailableException("yok"));
 		assertTrue(client.decision(OPERATION).isEmpty());
 		server.verify(); // beklenen çağrı yok: hiçbir istek gitmedi
 	}

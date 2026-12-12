@@ -3,6 +3,10 @@ package com.ltz.game.infrastructure.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -19,7 +23,6 @@ import java.io.IOException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -44,8 +47,8 @@ class GameIdentityParticipantClientTest {
         var builder = RestClient.builder().baseUrl("http://participant.test");
         server = MockRestServiceServer.bindTo(builder).build();
         RestClient rest = builder.build();
-        tokens = Mockito.mock(ServiceTokenPort.class);
-        Mockito.when(tokens.tokenFor(PARTICIPANT)).thenReturn("service-token");
+        tokens = mock(ServiceTokenPort.class);
+        when(tokens.tokenFor(PARTICIPANT)).thenReturn("service-token");
         client = new GameIdentityParticipantClient(tokens, name -> rest);
     }
 
@@ -111,7 +114,7 @@ class GameIdentityParticipantClientTest {
             assertEquals(PrepareResult.FAILED, outcome.result());
             assertEquals("PARTICIPANT_AUTH_" + status.value(), outcome.error());
         }
-        Mockito.verify(tokens, Mockito.times(2)).invalidate(PARTICIPANT);
+        verify(tokens, times(2)).invalidate(PARTICIPANT);
         for (ResponseCreator response : new ResponseCreator[] {withStatus(HttpStatus.INTERNAL_SERVER_ERROR),
             withStatus(HttpStatus.SERVICE_UNAVAILABLE), withException(new IOException("down"))}) {
             expectPrepare(response);
@@ -124,7 +127,7 @@ class GameIdentityParticipantClientTest {
     }
 
     @Test void withoutAServiceTokenNothingIsSent() {
-        Mockito.when(tokens.tokenFor(PARTICIPANT)).thenThrow(new ServiceTokenUnavailableException("yok"));
+        when(tokens.tokenFor(PARTICIPANT)).thenThrow(new ServiceTokenUnavailableException("yok"));
         var outcome = client.prepare(PARTICIPANT, body);
         assertEquals(PrepareResult.FAILED, outcome.result());
         assertEquals("SERVICE_TOKEN_UNAVAILABLE", outcome.error());
@@ -154,6 +157,6 @@ class GameIdentityParticipantClientTest {
             server.expect(requestTo(FINALIZE_URL)).andRespond(response);
             assertFalse(client.finalizeDecision(PARTICIPANT, body, "ABORTED", 1));
         }
-        Mockito.verify(tokens, Mockito.times(2)).invalidate(PARTICIPANT);
+        verify(tokens, times(2)).invalidate(PARTICIPANT);
     }
 }

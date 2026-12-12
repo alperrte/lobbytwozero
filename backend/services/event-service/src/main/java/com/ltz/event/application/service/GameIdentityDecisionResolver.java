@@ -55,7 +55,7 @@ public class GameIdentityDecisionResolver {
 		try {
 			participant.finalizeOperation(open.operationId(), body, decision.state(), decision.decisionVersion());
 			return true;
-		} catch (GameIdentityException | org.springframework.dao.DataAccessException error) {
+		} catch (GameIdentityException | org.springframework.dao.DataAccessException _) {
 			LOG.warn("Game kimlik kararı uygulanamadı; engel korunuyor.");
 			return false;
 		}

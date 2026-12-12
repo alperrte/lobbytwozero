@@ -239,6 +239,8 @@ services:
       <<: *ltz-db-env
       DB_GAME_NAME: ${DB_GAME_NAME:?}
       AUTH_GAME_SERVICE_CLIENT_SECRET: ${AUTH_GAME_SERVICE_CLIENT_SECRET:-}
+      # GAME-26 oyun dış kimliği koordinasyonu; varsayılan KAPALI. Yalnız altı katılımcı ve Auth sırları hazırken açılır (docs/service-docs/docs-Game Service).
+      LTZ_GAME_IDENTITY_COORDINATION_ENABLED: ${GAME_IDENTITY_COORDINATION_ENABLED:-false}
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
       STEAM_CATALOG_ENABLED: ${STEAM_CATALOG_ENABLED:-false}
       GAME_CATALOG_SYNC_ENABLED: ${GAME_CATALOG_SYNC_ENABLED:-false}

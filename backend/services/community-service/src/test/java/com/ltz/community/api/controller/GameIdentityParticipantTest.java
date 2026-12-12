@@ -326,7 +326,7 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 					try {
 						newPost(source);
 						return true;
-					} catch (GameIdentityException blocked) {
+					} catch (GameIdentityException _) {
 						return false;
 					}
 				});

@@ -150,7 +150,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         ResultActions result;
         try {
             result = request.get();
-        } catch (Throwable escaped) {
+        } catch (Throwable _) {
             return;
         }
         result.andExpect(status().isInternalServerError());
@@ -368,8 +368,8 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
         // İç içe çağrı (aynı hedef oyun) hedefi açık olan operasyonla çakışır; dış çağrı yine de tamamlanır.
         fake.beforePrepare = name -> {
             if ("community-service".equals(name)) {
-                var error = assertThrows(GameIdentityCoordinationException.class, () -> coordinator.execute(
-                        new GameIdentityCoordinator.Command("REASSIGN", "STEAM", "92346", other, target, EVIDENCE, key(), ADMIN_ID)));
+                var nested = new GameIdentityCoordinator.Command("REASSIGN", "STEAM", "92346", other, target, EVIDENCE, key(), ADMIN_ID);
+                var error = assertThrows(GameIdentityCoordinationException.class, () -> coordinator.execute(nested));
                 statuses[0] = error.status();
                 assertEquals("GAME_IDENTITY_OPERATION_IN_PROGRESS", error.code());
             }

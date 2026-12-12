@@ -133,3 +133,7 @@ Kanıt: `logs/ltz-game-dev-check.log`, `logs/ltz-dev-runtime-health.json`.
 - **API:** `GameIdentityService.reassign/split` artık paket-içi (package-private); HTTP girişi yalnız `AdminGameIdentityService` üzerindendir.
 - **Doğrulama:** izole PostgreSQL üzerinde hedefli Game testleri (koordinasyon 21, katılımcı istemcisi 7, migration) geçti; tam `-Pci verify` sonucu için son rapor mesajına bakın. Gerçek Auth + Game + katılımcılar ortak kabulü ve DEV dağıtımı NOT VERIFIED.
 - **Dağıtım notu:** V177 yalnız yeni tablolar ekler; geri alma, Game imajını önceki etikete almak ve tabloları bırakmaktır (bayrak kapalıyken tablolar boştur).
+
+### GAME-26 DEV durumu (12 Aralık 2026)
+
+Sekiz servis DEV'e dağıtıldı; `GAME_IDENTITY_COORDINATION_ENABLED=true` yalnız DEV `.env.dev`'de. Kaynak varsayılanı `false`. Gerçek DEV kabulü 17/17 PASS; sahip incelemeleri bekliyor. Ayrıntı: `docs/service-docs/docs-Game Service/GAME-26-Final-Denetim-ve-Devir.md` §8.

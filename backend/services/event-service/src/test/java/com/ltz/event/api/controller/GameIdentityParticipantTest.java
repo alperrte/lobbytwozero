@@ -283,7 +283,8 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 		UUID operation = UUID.randomUUID();
 		prepare(operation, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
 		for (UUID blocked : List.of(SOURCE, TARGET)) {
-			var error = assertThrows(GameIdentityException.class, () -> writer.save(event(blocked)));
+			var candidate = event(blocked);
+			var error = assertThrows(GameIdentityException.class, () -> writer.save(candidate));
 			assertEquals(409, error.status());
 			assertEquals("GAME_IDENTITY_OPERATION_IN_PROGRESS", error.code());
 		}
@@ -321,7 +322,7 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 					try {
 						writer.save(event(source));
 						return true;
-					} catch (GameIdentityException blocked) {
+					} catch (GameIdentityException _) {
 						return false;
 					}
 				});
@@ -415,7 +416,8 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 		prepare(operation, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
 		// Süreç yeniden başladığında bellekte hiçbir şey yoktur; engel yalnız tablodan okunur.
 		assertTrue(blocked(SOURCE));
-		assertThrows(GameIdentityException.class, () -> writer.save(event(SOURCE)));
+		var sourceEvent = event(SOURCE);
+		assertThrows(GameIdentityException.class, () -> writer.save(sourceEvent));
 		assertEquals(0, resolver.resolveOpenOperations(), "Karar yoksa çözücü hiçbir şeyi kaldırmaz.");
 		assertTrue(blocked(SOURCE));
 	}

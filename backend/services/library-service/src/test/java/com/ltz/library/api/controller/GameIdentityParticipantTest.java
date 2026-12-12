@@ -268,7 +268,8 @@ class GameIdentityParticipantTest {
         UUID operation = UUID.randomUUID();
         prepare(operation, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
         for (UUID blocked : List.of(SOURCE, TARGET)) {
-            var error = assertThrows(GameIdentityException.class, () -> writer.write(UUID.randomUUID(), blocked, LibraryAction.COLLECT));
+            UUID stranger = UUID.randomUUID();
+            var error = assertThrows(GameIdentityException.class, () -> writer.write(stranger, blocked, LibraryAction.COLLECT));
             assertEquals(409, error.status());
             assertEquals("GAME_IDENTITY_OPERATION_IN_PROGRESS", error.code());
         }
@@ -303,7 +304,7 @@ class GameIdentityParticipantTest {
                     try {
                         writer.write(UUID.randomUUID(), source, LibraryAction.COLLECT);
                         return true;
-                    } catch (GameIdentityException blocked) {
+                    } catch (GameIdentityException _) {
                         return false;
                     }
                 });

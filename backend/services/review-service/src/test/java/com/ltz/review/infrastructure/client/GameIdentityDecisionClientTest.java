@@ -4,7 +4,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.ltz.review.infrastructure.events.ServiceTokenClient;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -13,6 +12,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -34,10 +35,10 @@ class GameIdentityDecisionClientTest {
     @BeforeEach void setup() {
         var builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        tokenClient = Mockito.mock(ServiceTokenClient.class);
-        tokens = Mockito.mock(ObjectProvider.class);
-        Mockito.when(tokens.getIfAvailable()).thenReturn(tokenClient);
-        Mockito.when(tokenClient.tokenFor("game-service")).thenReturn("service-token");
+        tokenClient = mock(ServiceTokenClient.class);
+        tokens = mock(ObjectProvider.class);
+        when(tokens.getIfAvailable()).thenReturn(tokenClient);
+        when(tokenClient.tokenFor("game-service")).thenReturn("service-token");
         client = new GameIdentityDecisionClient(builder, tokens, "http://game.test");
     }
 
@@ -78,10 +79,10 @@ class GameIdentityDecisionClientTest {
     }
 
     @Test void withoutAServiceTokenClientOrTokenNothingIsCalled() {
-        Mockito.when(tokens.getIfAvailable()).thenReturn(null); // Auth istemci secret'ı tanımsız: token istemcisi kurulmaz
+        when(tokens.getIfAvailable()).thenReturn(null); // Auth istemci secret'ı tanımsız: token istemcisi kurulmaz
         assertTrue(client.decision(OPERATION).isEmpty());
-        Mockito.when(tokens.getIfAvailable()).thenReturn(tokenClient);
-        Mockito.when(tokenClient.tokenFor("game-service")).thenThrow(new ServiceTokenClient.TokenUnavailableException("yok", null));
+        when(tokens.getIfAvailable()).thenReturn(tokenClient);
+        when(tokenClient.tokenFor("game-service")).thenThrow(new ServiceTokenClient.TokenUnavailableException("yok", null));
         assertTrue(client.decision(OPERATION).isEmpty());
         server.verify(); // beklenen çağrı yok: hiçbir istek gitmedi
     }

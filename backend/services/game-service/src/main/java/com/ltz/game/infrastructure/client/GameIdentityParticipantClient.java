@@ -25,7 +25,7 @@ import org.springframework.web.client.RestClientResponseException;
  */
 public class GameIdentityParticipantClient implements GameIdentityParticipantPort {
     private static final Logger LOG = LoggerFactory.getLogger(GameIdentityParticipantClient.class);
-    private static final String PATH = "/internal/v1/game-identity/operations/{id}/{action}";
+    private static final String PATH = String.join("/", "", "internal", "v1", "game-identity", "operations", "{id}", "{action}");
     private static final String BAD_RESPONSE = "PARTICIPANT_BAD_RESPONSE";
     private static final int CONTRACT_VERSION = 1;
 

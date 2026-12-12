@@ -1,5 +1,6 @@
 package com.ltz.game.infrastructure.persistence.repository;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -14,6 +15,11 @@ public class GameIdentityLocalReferenceRepository {
     private static final String[] TABLES = {"game_developer_grants", "game_developer_contents", "game_developer_media",
         "game_update_notes", "game_achievement_definitions", "game_developer_feedback"};
     private static final String COUNT_SQL = countSql();
+    private static final List<String> DERIVED_CACHE_DELETES = List.of(
+        "DELETE FROM game_price_quotes WHERE game_id IN (?, ?)",
+        "DELETE FROM game_price_refresh_state WHERE game_id IN (?, ?)",
+        "DELETE FROM game_localized_descriptions WHERE game_id IN (?, ?)",
+        "DELETE FROM game_rating_projection WHERE game_id IN (?, ?)");
 
     private final JdbcTemplate jdbc;
 
@@ -47,9 +53,8 @@ public class GameIdentityLocalReferenceRepository {
      * Aksi halde eski ana oyuna bağlı DLC'ler kalıcı olarak yanlış oyunda görünürdü (yalnız bağlantısı boş DLC'ler aday olur).
      */
     public void invalidateDerivedCaches(UUID sourceGameId, UUID targetGameId) {
-        for (String table : new String[] {"game_price_quotes", "game_price_refresh_state", "game_localized_descriptions",
-            "game_rating_projection"}) {
-            jdbc.update("DELETE FROM " + table + " WHERE game_id IN (?, ?)", sourceGameId, targetGameId);
+        for (String statement : DERIVED_CACHE_DELETES) {
+            jdbc.update(statement, sourceGameId, targetGameId);
         }
         jdbc.update("DELETE FROM game_metadata_provenance WHERE field = 'DLC_PARENT' AND game_id IN"
                 + " (SELECT id FROM games WHERE id IN (?, ?) OR parent_game_id IN (?, ?))",

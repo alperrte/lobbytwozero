@@ -46,11 +46,14 @@ public class GameIdentityOperationRepository {
                 (rs, _) -> map(rs), operationId).stream().findFirst();
     }
 
-    public void insert(UUID operationId, String kind, UUID sourceGameId, UUID targetGameId, String state, String rejectReason,
-            Integer decisionVersion, long sourceReferences, long targetReferences) {
+    public record Scope(String kind, UUID sourceGameId, UUID targetGameId) { }
+
+    public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
+            long sourceReferences, long targetReferences) {
         jdbc.update("INSERT INTO game_identity_operations (operation_id, kind, source_game_id, target_game_id, state, reject_reason,"
                 + " decision_version, source_references, target_references) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                operationId, kind, sourceGameId, targetGameId, state, rejectReason, decisionVersion, sourceReferences, targetReferences);
+                operationId, scope.kind(), scope.sourceGameId(), scope.targetGameId(), state, rejectReason, decisionVersion,
+                sourceReferences, targetReferences);
     }
 
     public void decide(UUID operationId, String state, int decisionVersion) {

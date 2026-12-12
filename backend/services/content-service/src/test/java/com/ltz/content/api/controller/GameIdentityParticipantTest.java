@@ -323,7 +323,7 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 					try {
 						metadata.linkGame(content, source);
 						return true;
-					} catch (GameIdentityException blocked) {
+					} catch (GameIdentityException _) {
 						return false;
 					}
 				});

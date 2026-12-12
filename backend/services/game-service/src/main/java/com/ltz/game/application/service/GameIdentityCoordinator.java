@@ -12,9 +12,9 @@ import com.ltz.game.infrastructure.persistence.repository.GameIdentityLocalRefer
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository.Operation;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository.Participant;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -79,18 +79,16 @@ public class GameIdentityCoordinator {
     private final GameIdentityService identity;
     private final GameIdentityParticipantPort participantsPort;
     private final TransactionTemplate transaction;
-    private final Clock clock;
 
     public GameIdentityCoordinator(GameIdentityCoordinationProperties properties, GameIdentityOperationRepository operations,
             GameIdentityLocalReferenceRepository localReferences, GameIdentityService identity,
-            GameIdentityParticipantPort participantsPort, TransactionTemplate transaction, Clock clock) {
+            GameIdentityParticipantPort participantsPort, TransactionTemplate transaction) {
         this.properties = properties;
         this.operations = operations;
         this.localReferences = localReferences;
         this.identity = identity;
         this.participantsPort = participantsPort;
         this.transaction = transaction;
-        this.clock = clock;
     }
 
     public boolean enabled() {
@@ -103,10 +101,7 @@ public class GameIdentityCoordinator {
             throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE);
         }
         Begin begin = startOperation(command);
-        Operation operation = begin == null ? null : begin.operation();
-        if (operation == null) {
-            throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE);
-        }
+        Operation operation = begin.operation();
         if (!begin.created()) {
             return GameIdentityOutcomes.replay(operation);
         }
@@ -148,7 +143,7 @@ public class GameIdentityCoordinator {
     /** Kilit zaman aşımı veya DB erişim hatasında hiçbir kayıt oluşmaz; çağıran güvenle yeniden deneyebilir (503). */
     private Begin startOperation(Command command) {
         try {
-            return transaction.execute(_ -> begin(command));
+            return Objects.requireNonNull(transaction.execute(_ -> begin(command)));
         } catch (TransientDataAccessException | DataAccessResourceFailureException | CannotCreateTransactionException error) {
             LOG.warn("GAME-26 operasyon başlatılamadı ({}); kayıt oluşmadı.", error.getClass().getSimpleName());
             throw new GameIdentityCoordinationException(503, GameIdentityCoordinationException.UNAVAILABLE, error);
@@ -253,7 +248,7 @@ public class GameIdentityCoordinator {
             transaction.executeWithoutResult(_ -> commitLocal(operation.operationId()));
         } catch (AbortDecision abort) {
             abort(operation.operationId(), abort.reason);
-        } catch (GameConflictException | ReferenceMappingConflictException | GameNotFoundException error) {
+        } catch (GameConflictException | ReferenceMappingConflictException | GameNotFoundException _) {
             abort(operation.operationId(), "MAPPING_CHANGED");
         } catch (DataAccessException | IllegalArgumentException error) {
             LOG.warn("GAME-26 yerel commit başarısız ({}); operasyon iptal ediliyor.", error.getClass().getSimpleName());

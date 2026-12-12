@@ -3,6 +3,7 @@ package com.ltz.game.infrastructure.config;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -37,6 +38,8 @@ public record GameIdentityCoordinationProperties(
         @DefaultValue("10") int batchSize,
         @DefaultValue("true") boolean worker) {
 
+    private static final Pattern PARTICIPANT_NAME = Pattern.compile("[a-z][a-z0-9-]{0,63}");
+
     /** Açık koordinasyonda listede bulunması zorunlu katılımcılar; ek katılımcılar eklenebilir, bunlar çıkarılamaz. */
     static final List<String> REQUIRED_PARTICIPANTS = List.of("library-service", "review-service", "community-service", "content-service",
             "event-service", "lfp-service");
@@ -52,7 +55,7 @@ public record GameIdentityCoordinationProperties(
             throw new IllegalArgumentException("Koordinasyon açıkken Library, Review, Community, Content, Event ve LFP katılımcıları zorunludur.");
         }
         for (String participant : participants) {
-            if (!participant.matches("[a-z][a-z0-9-]{0,63}")) {
+            if (!PARTICIPANT_NAME.matcher(participant).matches()) {
                 throw new IllegalArgumentException("Geçersiz katılımcı adı.");
             }
         }

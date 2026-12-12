@@ -2,7 +2,9 @@
 
 Sahip: Hamza. Bu tur, kullanıcının açık yetkisiyle GAME-26 kapsamındaki kalan tüm teknik işleri tamamlar: Event ve LFP katılımcı oldu, Auth 12 yönlü iletişime göre düzeltildi, Game koordinatörü altı zorunlu katılımcıya genişletildi, Community/Content yeniden incelendi, sekiz servislik gerçek ve tekrarlanabilir bir kabul koşucusu eklendi. Performance bilinçli olarak kapsam dışıdır (iptal). Hiçbir servisin ön yüz koduna dokunulmadı.
 
-Taban: HEAD `8d790b3f`. Bu belgedeki değişiklikler commit edilmemiştir. **Bayrak `ltz.game.identity.coordination.enabled` varsayılan `false` kalır.**
+Taban: HEAD `8d790b3f` (entegrasyon turu `e935783c` ile commit edildi). **Kaynak varsayılanı `ltz.game.identity.coordination.enabled=false` kalır.**
+
+> **Güncel durum (12 Aralık 2026): DEV'DE ETKİN, SAHİP İNCELEMELERİ BEKLİYOR — "FULLY ACCEPTED" DEĞİL.** Sekiz servis DEV'e dağıtıldı, bayrak yalnız DEV'de açıldı, gerçek Auth + Gateway üzerinden koordinasyon kabulü 17/17 PASS. Nisa (Community, Content, Event), Umut (LFP) ve Kerem (Auth) insan incelemeleri yapılmadı; bu nedenle nihai kabul verilmedi. Ayrıntı: §8.
 
 ## 1. Nihai mimari
 
@@ -62,7 +64,7 @@ Bilinen sınırlamalar: Süreç düzeyinde dosya-sistemi hataları (disk dolu vb
 | Library / Review / Community / Content `-Pci verify` | bkz. §4.1 |
 | `lint-ratchet check` (8 modül, `--base main`) | yeni ihlal 0 (Community taban 6) |
 | `node --test ops/dev.test.mjs` | 100/100 PASS |
-| Sonar, `pre-push`, tam `node pre-push/ci/backend.mjs` | **NOT RUN** — DEV DB ve `.env.dev` kullanırlar; kullanıcı onayı gerekir |
+| Sonar, `pre-push`, tam `node pre-push/ci/backend.mjs` | 12 Aralık'ta yalıtılmış sürücüyle koşuldu (geçici PostgreSQL; DEV DB ve `.env.dev` kullanılmadı) — sonuçlar §8.1 |
 | Gateway | değişmedi (dahili yollar yönlendirilmez); gerçek koşuda sınır doğrulandı |
 
 ### 4.1 Library / Review / Community / Content
@@ -80,10 +82,10 @@ Tek Maven çalıştırması, `-Pci`, yalnız bu tur için açılmış geçici Po
 | Compose/ENV şablonları (boş şablon, değer yok) | TAMAM; **DEV `.env.dev` değerleri kullanıcı tarafından üretilmeli** (`AUTH_EVENT_SERVICE_CLIENT_SECRET` yeni; `AUTH_CONTENT_SERVICE_CLIENT_SECRET` ve diğer katılımcı sırları dolu olmalı) |
 | Çok servisli gerçek kabul ve yükseltme | TAMAM (yalıtılmış ortam) |
 | Sahip incelemeleri: Nisa (Community V183, Content V198, Event V118), Umut (LFP V142), Kerem (Auth) | **BEKLİYOR** |
-| DEV'e dağıtım (yedek + rollback etiketi, `game-dev-deploy-procedure`) | **BEKLİYOR** (kullanıcı onayı) |
-| DEV'de katılımcı migration'larının uygulanması | **BEKLİYOR** |
-| Bayrağın DEV'de açılması | **BEKLİYOR** (ayrı onay; varsayılan `false`) |
-| Sonar/pre-push | NOT RUN (DEV kaynakları) |
+| DEV'e dağıtım (yedek + rollback etiketi) | **TAMAM** (12 Aralık 2026, §8.2) |
+| DEV'de katılımcı migration'larının uygulanması | **TAMAM** (Game 177, Library 44, Review 197, Community 183, Content 198, Event 118, LFP 142) |
+| Bayrağın DEV'de açılması | **TAMAM** (yalnız DEV `.env.dev`; kaynak varsayılanı `false`) |
+| Sonar/pre-push | Yalıtılmış koşu yapıldı, §8.1 |
 
 ### Etkinleştirme sırası (öneri)
 1. Altı katılımcıyı ve Game'i bayrak KAPALI iken dağıt; migration'lar uygulansın (Library V44, Review V197, Community V183, Content V198, Event V118, LFP V142, Game V177).
@@ -118,3 +120,44 @@ Tek Maven çalıştırması, `-Pci`, yalnız bu tur için açılmış geçici Po
 **Alper (Recommendation):** yalnız bilgi; aksiyon yok. **Performance:** dokunulmadı; taşınan oyunun performans kayıtları eski kimlikte kalır (bilinen, bilinçli risk).
 
 **Paylaşılan altyapı:** `docker-compose.yml`, `.env.example`, `ops/dev.mjs`, `ops/game26-integration.mjs`, `docs/*` güncellendi. `.env`/`.env.dev` okunmadı.
+
+## 8. Kalite kontrolleri, DEV dağıtımı ve etkinleştirme (12 Aralık 2026)
+
+### 8.1 Kalite kontrolleri
+
+Sonar, pre-push ve `backend.mjs` DEV DB'sine ve `.env.dev` kimlik bilgilerine bağlanabildiği için yalıtılmış sürücüyle koşuldu: tek kullanımlık PostgreSQL (`pre-push/ci/compose.test.yml`), DEV'e hiçbir yazma yok; sürücü bu işin sonunda DB'yi sildi.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Yalıtılmış `pre-push` "full" (18 modül) | Git/Secret, Backend Tests, Build, Coverage, Code Quality (yeni ihlal), Docker Configuration PASS — **SAFE TO COMMIT** |
+| `-Pci verify` (Sonar düzeltmeleri sonrası) | Game 856, Library 169, Review 258, Community 541, Content 443, Event 286, LFP 160 test PASS; Auth 698 PASS |
+| Sonar kalite kapısı | **FAILED, GAME-26 kaynaklı değil.** GAME-26 dosyalarındaki bulgu 81 → **0**. Kapıyı bozan kalanlar kapsam dışı: hardware S6218 ×3, performance S2077 ×2, review `RatingRepository` S2077/S2259 (GAME-26 diff'inde değil); ayrıca hardware, recommendation, performance, messaging, review'da ~80 yeni-kod smell'i. Toplam coverage %91,8 |
+| `node pre-push/ci/backend.mjs` | 17/18 modül test + coverage-policy PASS. **auth-service `MailpitEndToEndTest` 2–3/5 test zaman aşımı (15 sn)** — yalnız bu aracın sıkı ortamında ve tekrarlanabilir; aynı test yalıtılmış pre-push'ta, `-Pci verify` (698) ve Sonar koşularında geçti. GAME-26 Auth'ta yalnız servis istemci/kapsam özelliği ve testleri değiştirdi; e-posta teslim koduna dokunmadı. Kök neden bulunamadı. Araç Maven hatasında durduğu için merkezi coverage/lint-ratchet/bağımlılık taraması adımları bu araçta koşmadı; lint-ratchet ve coverage yalıtılmış pre-push'ta PASS. **Sahibi (Kerem) incelemelidir.** |
+| Recommendation testleri | İlk koşuda ADR 0003'teki onaylı taşınabilir Python (3.14.10) yoktu; SHA-256 doğrulanmış resmî paket gitignored `.cache/tools/python/` altına kuruldu, sonra 132 test PASS |
+
+Sonar düzeltmeleri (yalnız GAME-26 dosyaları): kullanılmayan `Clock` kaldırıldı, `GameIdentityService` iç `doReassign`/`doSplit` (S6809), `GameIdentityOperationRepository` SQL sabiti (S1192), katılımcı `PATH` (S1075), önceden derlenmiş `Pattern` (S9142), türetilmiş önbellek silmeleri statik 4 ifade (S2077); altı katılımcıda `insert(...)` parametreleri `Scope` kaydına indirildi (S107); testlerde statik Mockito import'ları, `assertThrows` içinden çağrı ayıklama, adsız `catch` değişkeni; LFP `GlobalExceptionHandler` Javadoc yeri (S8491).
+
+### 8.2 DEV dağıtımı
+
+- **Yedek:** sekiz DB (`auth, game, library, review, community, content, event, lfp`) `pg_dump -Fc`; ayrı bir geçici PostgreSQL'e geri yüklenip doğrulandı (satır sayıları DEV ile aynı: 6 hesap, 272 824 oyun, 1 kütüphane kaydı, 2 puan; Game Flyway 176). Yedek dosyaları yerel scratch dizinindedir, repoda yoktur.
+- **Rollback:** sekiz imaj `ltz/<servis>:dev-rollback-g26` etiketiyle saklandı.
+- **Sır:** `AUTH_EVENT_SERVICE_CLIENT_SECRET` `node ops/dev.mjs keys .env.dev` ile üretildi (yalnız boş olanı doldurur); Auth ve Event tarafında dolu ve eşleşiyor (yalnız boolean doğrulandı, değer yazdırılmadı).
+- **Sıra ve sonuç (bayrak KAPALI):** auth (healthy), game, library, review, community, content, event, lfp — hepsi yeni imajda ayakta, açılış loglarında ERROR yok. Flyway: Auth 69, Game 177, Library 44, Review 197, Community 183, Content 198, Event 118, LFP 142.
+- **Beraberinde gelen, GAME-26 dışı sahiplerin migration'ları:** imaj HEAD'den build edildiği için şunlar da uygulandı: Auth V68–V69 (Kerem), Content V108–V109 (Nisa), Event V111–V117 (Nisa), LFP V141 (Umut). Yıkıcı ifade taranıp çıkmadı. Sahipleri bilgilendirilmelidir.
+- **Bayrak kapalıyken doğrulama:** Auth servis-token matrisi **15/15 PASS** (12 yönlü çift + 3 olumsuz: library→review reddedilir, game→performance reddedilir, yanlış sır reddedilir). Gateway sağlık 200. Mevcut veri sayıları değişmedi (oyun sayısı Game'in kendi içe aktarmasıyla +101 arttı; bu işle ilgisiz).
+
+### 8.3 Etkinleştirme (yalnız DEV)
+
+- `docker-compose.yml` game-service ortamına `LTZ_GAME_IDENTITY_COORDINATION_ENABLED: ${GAME_IDENTITY_COORDINATION_ENABLED:-false}` eklendi (varsayılan `false`); `.env.example` boş/`false` şablonu aldı. DEV `.env.dev`'de `GAME_IDENTITY_COORDINATION_ENABLED=true` (tek satır). Kaynak `application.properties` varsayılanı `false`, production'a dokunulmadı.
+- Yalnız game-service yeniden oluşturuldu; konteynerde bayrak `true`.
+- **Gerçek DEV kabulü 17/17 PASS** (gerçek Auth + Gateway yönetici girişi; yalnız bu koşunun yarattığı iki sentetik INTERNAL oyun ve sentetik bir STEAM dış kimliği; mevcut kullanıcı verisine dokunulmadı): reassign 200 COMMITTED, altı katılımcının tamamı ACK (library, review, community, content, event, lfp), altı yerel DB'de COMMITTED, açık PREPARED engel kalmadı, aynı anahtar+gövde replay, aynı anahtar+farklı gövde 409, sentetik oyunlar arşivlendi (satırlar denetim FK'si nedeniyle kalır). Koşu sonrası tüm servis loglarında ERROR yok.
+- Geri alma: `.env.dev` bayrağını `false` yapıp game-service'i yeniden oluştur; gerekirse `dev-rollback-g26` imajları `--no-build` ile geri verilir; yedekler `pg_restore` ile.
+
+### 8.4 Nihai durum ve kalan engeller
+
+**Durum: DEV'de etkin ve DEV'de kabul edildi; GAME-26 "FULLY ACCEPTED" DEĞİLDİR.**
+
+1. **İnsan incelemeleri yapılmadı:** Nisa (Community V183, Content V198, Event V118 ve Event/Content'in ek migration'ları), Umut (LFP V142, V141), Kerem (Auth çiftleri, V68–V69). Onay verilmiş sayılmadı.
+2. **Auth `MailpitEndToEndTest`** `backend.mjs` sıkı ortamında kararsız; Kerem'in incelemesi gerekir.
+3. **Sonar kalite kapısı** GAME-26 dışındaki (hardware, performance, review `RatingRepository`) bulgular yüzünden FAILED; sahipleri çözmeli.
+4. Production etkinleştirmesi yapılmadı ve kapsam dışıdır.

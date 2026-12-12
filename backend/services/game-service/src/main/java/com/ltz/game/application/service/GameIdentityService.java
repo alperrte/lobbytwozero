@@ -44,8 +44,8 @@ public class GameIdentityService {
     @Transactional(propagation = Propagation.MANDATORY)
     UUID applyCoordinated(String kind, String provider, String externalId, UUID sourceGameId, UUID targetGameId,
             Verification verification) {
-        UUID result = "SPLIT".equals(kind) ? split(provider, externalId, sourceGameId, verification, targetGameId)
-                : reassign(provider, externalId, sourceGameId, targetGameId, verification);
+        UUID result = "SPLIT".equals(kind) ? doSplit(provider, externalId, sourceGameId, verification, targetGameId)
+                : doReassign(provider, externalId, sourceGameId, targetGameId, verification);
         localReferences.invalidateDerivedCaches(sourceGameId, targetGameId);
         return result;
     }
@@ -68,6 +68,10 @@ public class GameIdentityService {
 
     @Transactional
     UUID reassign(String provider, String externalId, UUID expectedGameId, UUID targetGameId, Verification verification) {
+        return doReassign(provider, externalId, expectedGameId, targetGameId, verification);
+    }
+
+    private UUID doReassign(String provider, String externalId, UUID expectedGameId, UUID targetGameId, Verification verification) {
         validate(provider,externalId,expectedGameId,verification);
         if (targetGameId==null) throw new IllegalArgumentException("Hedef oyun zorunlu.");
         var ref=lockedReference(provider,externalId);
@@ -82,12 +86,16 @@ public class GameIdentityService {
 
     @Transactional
     UUID split(String provider, String externalId, UUID expectedGameId, Verification verification) {
-        return split(provider,externalId,expectedGameId,verification,null);
+        return doSplit(provider,externalId,expectedGameId,verification,null);
     }
 
     /** {@code newGameId}: koordinatörün operasyon başında ayırdığı hedef UUID; null ise yeni UUID üretilir. */
     @Transactional
     UUID split(String provider, String externalId, UUID expectedGameId, Verification verification, UUID newGameId) {
+        return doSplit(provider, externalId, expectedGameId, verification, newGameId);
+    }
+
+    private UUID doSplit(String provider, String externalId, UUID expectedGameId, Verification verification, UUID newGameId) {
         validate(provider,externalId,expectedGameId,verification);
         var ref=lockedReference(provider,externalId);
         var source=ref.getGame();

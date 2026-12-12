@@ -2,6 +2,8 @@ package com.ltz.lfp.infrastructure.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -13,7 +15,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,8 +38,8 @@ class GameIdentityDecisionClientTest {
     void setup() {
         var builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        tokens = Mockito.mock(ServiceTokenPort.class);
-        Mockito.when(tokens.tokenFor("game-service")).thenReturn("service-token");
+        tokens = mock(ServiceTokenPort.class);
+        when(tokens.tokenFor("game-service")).thenReturn("service-token");
         client = new GameIdentityDecisionClient(builder, tokens, "http://game.test");
     }
 
@@ -82,7 +83,7 @@ class GameIdentityDecisionClientTest {
 
     @Test
     void withoutAServiceTokenNothingIsCalled() {
-        Mockito.when(tokens.tokenFor("game-service")).thenThrow(new ServiceTokenUnavailableException("yok"));
+        when(tokens.tokenFor("game-service")).thenThrow(new ServiceTokenUnavailableException("yok"));
         assertTrue(client.decision(OPERATION).isEmpty());
         server.verify(); // beklenen çağrı yok: hiçbir istek gitmedi
     }

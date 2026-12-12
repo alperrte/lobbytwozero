@@ -296,7 +296,7 @@ class GameIdentityParticipantTest {
                     try {
                         rating(source);
                         return true;
-                    } catch (GameIdentityException blocked) {
+                    } catch (GameIdentityException _) {
                         return false;
                     }
                 });

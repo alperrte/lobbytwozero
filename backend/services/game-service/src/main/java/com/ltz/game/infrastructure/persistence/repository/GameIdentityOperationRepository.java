@@ -21,6 +21,7 @@ import org.springframework.stereotype.Repository;
 public class GameIdentityOperationRepository {
     private static final String COLUMNS = "operation_id, idempotency_key, request_fingerprint, kind, provider, external_id,"
             + " source_game_id, target_game_id, actor_id, evidence, state, abort_reason, decision_version, fence, created_at, updated_at";
+    private static final String SELECT_OPERATION = "SELECT " + COLUMNS + " FROM game_identity_operations";
     private static final String PARTICIPANT_COLUMNS = "operation_id, participant, prepare_state, prepare_error, finalize_state,"
             + " finalize_attempts, next_attempt_at, last_error,"
             + " (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp()) AS due";
@@ -68,12 +69,12 @@ public class GameIdentityOperationRepository {
     }
 
     public Optional<Operation> find(UUID operationId) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE operation_id = ?",
+        return jdbc.query(SELECT_OPERATION + " WHERE operation_id = ?",
                 (rs, _) -> map(rs), operationId).stream().findFirst();
     }
 
     public Optional<Operation> findByKey(String idempotencyKey) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE idempotency_key = ?",
+        return jdbc.query(SELECT_OPERATION + " WHERE idempotency_key = ?",
                 (rs, _) -> map(rs), idempotencyKey).stream().findFirst();
     }
 
@@ -126,7 +127,7 @@ public class GameIdentityOperationRepository {
 
     /** Karar işlemi için satırı kilitler ve güncel halini verir. */
     public Optional<Operation> lockForDecision(UUID operationId) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE operation_id = ? FOR UPDATE",
+        return jdbc.query(SELECT_OPERATION + " WHERE operation_id = ? FOR UPDATE",
                 (rs, _) -> map(rs), operationId).stream().findFirst();
     }
 

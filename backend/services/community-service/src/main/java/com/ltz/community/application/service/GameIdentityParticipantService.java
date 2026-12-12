@@ -3,6 +3,7 @@ package com.ltz.community.application.service;
 import com.ltz.community.application.port.GameIdentityReferences;
 import com.ltz.community.domain.exception.GameIdentityException;
 import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository;
+import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository.Scope;
 import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository.Stored;
 import java.util.List;
 import java.util.Objects;
@@ -73,16 +74,20 @@ public class GameIdentityParticipantService {
 		operations.lockGameExclusive(first);
 		operations.lockGameExclusive(second);
 		if (operations.hasOpenOperation(body.sourceGameId(), body.targetGameId(), operationId)) {
-			operations.insert(operationId, body.kind(), body.sourceGameId(), body.targetGameId(), REJECTED,
+			operations.insert(operationId, scope(body), REJECTED,
 					GameIdentityException.IN_PROGRESS, null, 0, 0);
 			return new PrepareResult(REJECTED, GameIdentityException.IN_PROGRESS, 0, 0);
 		}
 		long source = references.count(body.sourceGameId());
 		long target = references.count(body.targetGameId());
 		boolean clear = source == 0 && target == 0;
-		operations.insert(operationId, body.kind(), body.sourceGameId(), body.targetGameId(), clear ? PREPARED : REJECTED,
+		operations.insert(operationId, scope(body), clear ? PREPARED : REJECTED,
 				clear ? null : GameIdentityException.REFERENCES_EXIST, null, source, target);
 		return new PrepareResult(clear ? PREPARED : REJECTED, clear ? null : GameIdentityException.REFERENCES_EXIST, source, target);
+	}
+
+	private static Scope scope(Body body) {
+	    return new Scope(body.kind(), body.sourceGameId(), body.targetGameId());
 	}
 
 	private static PrepareResult replay(Stored stored, Body body) {
@@ -112,7 +117,7 @@ public class GameIdentityParticipantService {
 	/** Hazırlama hiç ulaşmamış olabilir: iptal terminal kayıt bırakır ki gecikmiş hazırlama engel kuramasın. */
 	private FinalState tombstone(UUID operationId, Body body, String decision, int decisionVersion) {
 		if (!ABORTED.equals(decision)) throw new GameIdentityException(409, GameIdentityException.DECISION_CONFLICT);
-		operations.insert(operationId, body.kind(), body.sourceGameId(), body.targetGameId(), ABORTED, null, decisionVersion, 0, 0);
+		operations.insert(operationId, scope(body), ABORTED, null, decisionVersion, 0, 0);
 		return new FinalState(ABORTED);
 	}
 

@@ -36,15 +36,16 @@ class GameIdentityCoordinationMigrationTest {
             UUID target = UUID.randomUUID();
             UUID operation = UUID.randomUUID();
             insert(jdbc, operation, "key-0001", "REASSIGN", "100", source, target, "PREPARING");
-            assertThrows(DataAccessException.class, () -> insert(jdbc, UUID.randomUUID(), "key-0001", "REASSIGN", "101", source, target,
+            UUID attempt = UUID.randomUUID();
+            assertThrows(DataAccessException.class, () -> insert(jdbc, attempt, "key-0001", "REASSIGN", "101", source, target,
                     "PREPARING"), "idempotency anahtarı tekildir");
-            assertThrows(DataAccessException.class, () -> insert(jdbc, UUID.randomUUID(), "key-0002", "REASSIGN", "100", source, target,
+            assertThrows(DataAccessException.class, () -> insert(jdbc, attempt, "key-0002", "REASSIGN", "100", source, target,
                     "PREPARING"), "aynı dış kimlik için tek açık operasyon");
-            assertThrows(DataAccessException.class, () -> insert(jdbc, UUID.randomUUID(), "key-0003", "MERGE", "102", source, target,
+            assertThrows(DataAccessException.class, () -> insert(jdbc, attempt, "key-0003", "MERGE", "102", source, target,
                     "PREPARING"), "tür REASSIGN/SPLIT olmalı");
-            assertThrows(DataAccessException.class, () -> insert(jdbc, UUID.randomUUID(), "key-0004", "SPLIT", "103", source, source,
+            assertThrows(DataAccessException.class, () -> insert(jdbc, attempt, "key-0004", "SPLIT", "103", source, source,
                     "PREPARING"), "kaynak ve hedef farklı olmalı");
-            assertThrows(DataAccessException.class, () -> insert(jdbc, UUID.randomUUID(), "key-0005", "SPLIT", "104", source, target,
+            assertThrows(DataAccessException.class, () -> insert(jdbc, attempt, "key-0005", "SPLIT", "104", source, target,
                     "COMMITTED"), "karar sürümü olmadan terminal durum olmaz");
             assertThrows(DataAccessException.class, () -> jdbc.update("update game_identity_operations set state='ABORTED', decision_version=1,"
                     + " decided_at=now() where operation_id=?", operation), "iptal nedeni zorunlu");
@@ -53,12 +54,13 @@ class GameIdentityCoordinationMigrationTest {
             insert(jdbc, UUID.randomUUID(), "key-0006", "REASSIGN", "100", source, target, "PREPARING"); // önceki terminal oldu
 
             jdbc.update("insert into game_identity_operation_participants(operation_id,participant) values (?,'library-service')", operation);
+            UUID orphan = UUID.randomUUID();
             assertThrows(DataAccessException.class, () -> jdbc.update(
                     "insert into game_identity_operation_participants(operation_id,participant) values (?,'library-service')", operation));
             assertThrows(DataAccessException.class, () -> jdbc.update(
                     "insert into game_identity_operation_participants(operation_id,participant) values (?,'Bad Name')", operation));
             assertThrows(DataAccessException.class, () -> jdbc.update(
-                    "insert into game_identity_operation_participants(operation_id,participant) values (?,'x-service')", UUID.randomUUID()),
+                    "insert into game_identity_operation_participants(operation_id,participant) values (?,'x-service')", orphan),
                     "operasyonsuz katılımcı olmaz");
             assertThrows(DataAccessException.class, () -> jdbc.update("delete from game_identity_operations where operation_id=?", operation),
                     "katılımcı kaydı olan operasyon silinemez");
