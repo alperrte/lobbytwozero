@@ -11,7 +11,8 @@ class InboxPropertiesTest {
 
     @Test
     void birGundenKisaSaklamaSuresiReddedilir() {
-        assertThatThrownBy(() -> new InboxProperties(Duration.ofHours(23)))
+        Duration birGundenKisa = Duration.ofHours(23);
+        assertThatThrownBy(() -> new InboxProperties(birGundenKisa))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(new InboxProperties(Duration.ofDays(1)).retention()).isEqualTo(Duration.ofDays(1));
     }

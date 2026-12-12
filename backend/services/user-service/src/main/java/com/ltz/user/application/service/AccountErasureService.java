@@ -58,7 +58,7 @@ public class AccountErasureService {
             log.warn("Account erasure postponed: media storage unavailable, accountId={}", accountId);
             throw new UserException(UserErrorCode.ACCOUNT_ERASURE_PENDING);
         }
-        erased.record(accountId, clock.instant());
+        erased.markErased(accountId, clock.instant());
         int rows = profiles.deleteByUserId(accountId);
         int relations = social.deleteAllOf(accountId);
         int counterRows = counters.deleteFor(accountId);

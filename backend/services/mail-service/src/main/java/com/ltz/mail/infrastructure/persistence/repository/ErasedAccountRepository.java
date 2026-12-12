@@ -28,7 +28,7 @@ public class ErasedAccountRepository {
                 Boolean.class));
     }
 
-    public void record(UUID userId, Instant now) {
+    public void markErased(UUID userId, Instant now) {
         jdbc.update("INSERT INTO erased_accounts (user_id, erased_at) VALUES (:id, :now) ON CONFLICT (user_id) DO NOTHING",
                 Map.of("id", userId, "now", Timestamp.from(now)));
     }

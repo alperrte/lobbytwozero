@@ -119,7 +119,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         UUID account = newUser();
         CompletableFuture<Integer> request = transactions.execute(state -> {
             erasedAccounts.lock(account);
-            erasedAccounts.record(account, Instant.now());
+            erasedAccounts.markErased(account, Instant.now());
             CompletableFuture<Integer> pending = CompletableFuture.supplyAsync(() -> statusOfMe(account));
             waitUntilBlocked();
             assertThat(pending).isNotDone();

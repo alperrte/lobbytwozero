@@ -30,7 +30,7 @@ public class AccountErasureService {
     @Transactional
     public void erase(UUID accountId) {
         erased.lock(accountId);
-        erased.record(accountId, clock.instant());
+        erased.markErased(accountId, clock.instant());
         int removed = messages.deleteAllForUser(accountId);
         log.info("Account mail data erased accountId={} removedMessages={}", accountId, removed);
     }

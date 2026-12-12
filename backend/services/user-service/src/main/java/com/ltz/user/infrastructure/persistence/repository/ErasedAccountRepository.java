@@ -34,7 +34,7 @@ public class ErasedAccountRepository {
                 new MapSqlParameterSource("id", userId), Boolean.class));
     }
 
-    public void record(UUID userId, Instant erasedAt) {
+    public void markErased(UUID userId, Instant erasedAt) {
         jdbc.update("""
                 INSERT INTO erased_accounts (user_id, erased_at) VALUES (:id, :erasedAt)
                 ON CONFLICT (user_id) DO NOTHING""",
