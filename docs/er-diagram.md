@@ -257,19 +257,16 @@ erDiagram
 
 ```mermaid
 erDiagram
-  mail_templates ||--o{ mail_messages : renders
   mail_messages ||--o{ mail_delivery_attempts : tries
 
-  mail_templates {
-    uuid id PK
-    varchar code
-    varchar locale
-    int version
+  erased_accounts {
+    uuid user_id PK "REF"
+    timestamptz erased_at
   }
   mail_messages {
     uuid id PK
     varchar idempotency_key UK
-    varchar template_code
+    varchar type "şablon dosyası adı"
     varchar recipient_email
     uuid recipient_user_id "REF"
     varchar status "PENDING|PROCESSING|SENT|FAILED"

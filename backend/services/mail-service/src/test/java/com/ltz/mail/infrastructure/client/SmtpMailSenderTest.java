@@ -61,6 +61,15 @@ class SmtpMailSenderTest {
     }
 
     @Test
+    void makineAdiYerineGonderenAlanAdiKullanilir() {
+        sender(server.port()).send(mail("kullanici@example.test"));
+
+        assertThat(server.greetings()).containsExactly("EHLO ltz.local");
+        assertThat(server.sessions()).singleElement().satisfies(session -> assertThat(session.data())
+                .containsPattern("Message-ID: <[^\\n]*@ltz\\.local>"));
+    }
+
+    @Test
     void gecersizAliciKaliciHatadir() {
         assertThatThrownBy(() -> sender(server.port()).send(mail("bu bir adres degil")))
                 .isInstanceOfSatisfying(MailDeliveryException.class, e -> {
@@ -137,6 +146,7 @@ class SmtpMailSenderTest {
         private final ServerSocket socket;
         private final List<Session> sessions = new CopyOnWriteArrayList<>();
         private final Thread acceptor;
+        private final List<String> greetings = new CopyOnWriteArrayList<>();
         private volatile String recipientReply = "250 OK";
 
         FakeSmtpServer() throws IOException {
@@ -150,6 +160,10 @@ class SmtpMailSenderTest {
 
         List<Session> sessions() {
             return List.copyOf(sessions);
+        }
+
+        List<String> greetings() {
+            return List.copyOf(greetings);
         }
 
         void rejectRecipientWith(String reply) {
@@ -185,6 +199,7 @@ class SmtpMailSenderTest {
             while ((line = in.readLine()) != null) {
                 String command = line.toUpperCase(java.util.Locale.ROOT);
                 if (command.startsWith("EHLO") || command.startsWith("HELO")) {
+                    greetings.add(line);
                     out.write("250-fake\r\n250 AUTH PLAIN LOGIN\r\n");
                     out.flush();
                 } else if (command.startsWith("RCPT TO:")) {

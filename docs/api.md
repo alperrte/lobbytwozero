@@ -2163,7 +2163,7 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:<servis>` (Mail'in izin tablos
 Servis alıcının e-posta adresini **vermez**: Mail adresi gönderim anında Auth'tan (`GET /internal/v1/accounts/{id}/contact`) çözer ve kalıcı yazmaz. Bilgilendirme tek dillidir; içeriği çağıran yerelleştirir. Bilinmeyen alan `400`. `kind` yalnız rengi ve etiketi belirler (INFO pembe "BİLGİLENDİRME", SUCCESS yeşil, WARNING turuncu, DANGER kırmızı "ÖNEMLİ").
 
 #### Response — 202
-Gövde yok. `202` isteğin kalıcı kuyruğa yazıldığı anlamına gelir; e-postanın gittiği anlamına gelmez. Adresi olmayan, doğrulanmamış ya da etkin olmayan (`ACTIVE` dışı) hesaba, ve silinmiş hesaba mail **gönderilmez** (çağırana ayrıca bildirilmez).
+Gövde yok. `202` isteğin kabul edildiği anlamına gelir; e-postanın gittiği anlamına gelmez. Verisi silinmiş hesaba ait istek `202` döner ama kuyruğa **yazılmaz** (V89). Adresi olmayan, doğrulanmamış ya da etkin olmayan (`ACTIVE` dışı) hesaba, ve silinmiş hesaba mail **gönderilmez** (çağırana ayrıca bildirilmez).
 
 #### Hata Durumları
 - 400: Doğrulama (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); içerik kabul edilemez (`INVALID_CONTENT`: kontrol/yön değiştirme karakteri, boş ya da yalnız biri verilmiş düğme); bağlantı izinli değil ya da https değil (`INVALID_LINK`)
@@ -2201,7 +2201,7 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:auth-service`, `scope=account:
 - accountId: UUID, zorunlu
 
 #### Response — 204
-Gövde yok. İdempotenttir: hesaba ait kayıt olmasa da `204` döner. Hesabın kuyruktaki e-postaları ve gönderim geçmişi silinir.
+Gövde yok. İdempotenttir: hesaba ait kayıt olmasa da `204` döner. Hesabın kuyruktaki e-postaları ve gönderim geçmişi silinir; `erased_accounts` tablosuna yalnız hesap kimliği ve zaman yazılır, böylece sonradan gelen bilgilendirme istekleri kaydedilmez.
 
 #### Hata Durumları
 - 400: `accountId` UUID değil (`MALFORMED_REQUEST`)
