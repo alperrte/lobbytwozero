@@ -501,8 +501,8 @@
         "computers": "Bilgisayarlarım"
       },
       "logoutConfirm": {
-        "title": "Çıkış yapıyorsunuz",
-        "description": "Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?",
+        "title": "Çıkış yapıyorsun",
+        "description": "Hesabından çıkış yapıyorsun. Emin misin?",
         "confirm": "Evet, çıkış yap",
         "cancel": "Vazgeç"
       }
