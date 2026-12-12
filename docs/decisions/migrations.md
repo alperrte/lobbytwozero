@@ -19,7 +19,7 @@
 - V51–V60      → REVIEW-SERVICE
 
 ## KEREM
-- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`; sıradaki boş V70)
+- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
 - V71–V80      → USER-SERVICE
 - V81–V90      → MAIL-SERVICE
 

@@ -4,6 +4,10 @@ import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
+import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -45,8 +49,19 @@ public class RecordingMailPortConfiguration {
         private final Queue<AccountDeletionMail> deletions = new ConcurrentLinkedQueue<>();
         private final Queue<SecurityNotificationMail> notifications = new ConcurrentLinkedQueue<>();
 
+        private final Map<String, AtomicInteger> failures = new ConcurrentHashMap<>();
+
+        /** Bu adrese giden sonraki {@code times} güvenlik bildirimi teslim hatası verir. */
+        public void failNotifications(String email, int times) {
+            failures.put(email.toLowerCase(Locale.ROOT), new AtomicInteger(times));
+        }
+
         @Override
         public void sendSecurityNotification(SecurityNotificationMail mail) {
+            AtomicInteger remaining = failures.get(mail.recipientEmail().toLowerCase(Locale.ROOT));
+            if (remaining != null && remaining.getAndDecrement() > 0) {
+                throw new IllegalStateException("Simulated mail outage");
+            }
             notifications.add(mail);
         }
 

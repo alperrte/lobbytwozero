@@ -49,10 +49,15 @@ public class AuthDataEraser {
             "delete from email_verification_codes where account_id = ?",
             "delete from password_reset_tokens where account_id = ?");
 
+    private static final String PENDING_NOTIFICATION_DELETE =
+            "delete from auth_notification_outbox where account_id = ?";
+
     private final JdbcTemplate jdbc;
 
     public void erase(UUID accountId) {
         DELETE_STATEMENTS.forEach(statement -> jdbc.update(statement, accountId));
+        // Teslim bekleyen bildirimler eski adresi (şifreli) taşır; kimlik silinince onlar da silinir.
+        jdbc.update(PENDING_NOTIFICATION_DELETE, accountId);
     }
 
     /**

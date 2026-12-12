@@ -107,6 +107,7 @@ erDiagram
   accounts ||--o{ refresh_tokens : issues
   accounts ||--o{ account_status_history : tracks
   accounts ||--o{ security_events : logs
+  accounts ||--o{ auth_notification_outbox : "waits to notify"
 
   accounts {
     uuid id PK
@@ -167,6 +168,13 @@ erDiagram
     uuid id PK
     uuid account_id FK
     varchar type
+  }
+  auth_notification_outbox {
+    uuid id PK
+    uuid account_id FK
+    varchar notification_type
+    bytea recipient_ciphertext
+    timestamptz next_attempt_at
   }
 ```
 
