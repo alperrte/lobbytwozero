@@ -88,7 +88,8 @@ public class GameIdentityOperationRepository {
         try {
             jdbc.queryForObject(sql, String.class, key);
         } catch (UncategorizedSQLException error) {
-            if (error.getSQLException() != null && LOCK_NOT_AVAILABLE.equals(error.getSQLException().getSQLState())) {
+            SQLException cause = error.getSQLException();
+            if (cause != null && LOCK_NOT_AVAILABLE.equals(cause.getSQLState())) {
                 throw new CannotAcquireLockException("Advisory kilit zaman aşımına uğradı.", error);
             }
             throw error;
