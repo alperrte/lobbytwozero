@@ -38,7 +38,8 @@ yapılmasın.
 1. Game, kaynak/hedef UUID ve dış referans için kalıcı operasyon kimliği oluşturur;
    ilgili katalog kaydını yeni referans edinimine kapatır.
 2. Tüketici envanteri eksiksiz olmalıdır. 7 Kasım kaynak taramasındaki katılımcılar:
-   Library, Review, Community, Content ve Performance. Game kendi yerel ilişkilerini
+   Library, Review, Community, Content ve Performance (**Performance, 2026-12-11 kullanıcı kararıyla katılımcılıktan
+   çıkarıldı; bkz. "Bilinen kalan risk" ve "Açık karar"; Event ve LFP aynı gün eklendi**). Game kendi yerel ilişkilerini
    kontrol eder; Auth yalnız yetkilendirme sağlar. Diğer servisler kalıcı gameId
    ilişkisi eklediğinde envanter genişletilir; sahipler listeyi doğrulamalıdır.
    Eksik servis başarılı/boş kabul edilmez. Game geliştirici içeriği, başarım ve
@@ -104,3 +105,10 @@ Kararlar:
 6. **Özellik bayrağı:** varsayılan `false`; kapalıyken gerçek reassign/split 409 `FOREIGN_REFERENCE_SAFETY_UNVERIFIED`, durum/karar uçları ve kurtarma/teslim işçileri çalışır. Paylaşılan DEV etkinleştirmesi ayrı onay ister (aşağıdaki prosedür `GAME-26-Final-Denetim-ve-Devir.md` içindedir).
 
 Bilinen kalan risk: Performance kayıtları taşınan oyunun eski kimliğinde kalır (kullanıcı kararı, garanti dışı).
+
+**Açık karar (Performance sahibi: Alper).** `performance_sessions.game_id` (V22) ve `performance_experiences.game_id` (V25)
+kullanıcı verisidir ve deneyimler yayımlanır. Performance katılımcı olmadığından bu kayıtlar varken de reassign/split onaylanabilir;
+bu, yukarıdaki "eksik servis başarılı/boş kabul edilmez" ilkesinin **bilinçli bir istisnasıdır** ve "yalnız referanssız oyun taşınır"
+kuralını Performance verisi için karşılamaz. Bayrak (`ltz.game.identity.coordination.enabled`) paylaşılan DEV dışında etkinleştirilmeden
+önce şunlardan biri yapılmalıdır: (a) Performance katılımcı olarak eklenir ya da (b) bu istisna Alper tarafından açıkça onaylanır.
+Karar verildiğinde bu belge ve `GAME-26-Final-Denetim-ve-Devir.md` tutarlı hale getirilir.

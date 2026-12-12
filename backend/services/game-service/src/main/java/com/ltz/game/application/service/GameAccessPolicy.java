@@ -20,10 +20,18 @@ public class GameAccessPolicy {
     private final GameRepository games;
     private final GameDeveloperGrantRepository grants;
 
-    /** Mutasyonlar için oyun satırını kilitler; aynı oyunun içerik sınırları ardışık değerlendirilir. */
-    public Game requireDeveloper(Actor actor, UUID gameId, boolean forUpdate) {
+    /**
+     * Kilitsiz ön denetim: rol ve aktif oyun yetkisi. GAME-26 yazma engelinden ({@code GameIdentityLocalGuard}) ÖNCE çağrılır;
+     * böylece yetkisiz çağıran, oyunun kimlik operasyonu durumunu 409 ile öğrenemez ve paylaşımlı advisory kilit alamaz.
+     */
+    public void requireDeveloperGrant(Actor actor, UUID gameId) {
         if (!actor.has(ActorRole.GAME_DEVELOPER) || !grants.existsByGameIdAndDeveloperUserIdAndRevokedAtIsNull(gameId, actor.userId()))
             throw new AccessForbiddenException();
+    }
+
+    /** Mutasyonlar için oyun satırını kilitler; aynı oyunun içerik sınırları ardışık değerlendirilir. */
+    public Game requireDeveloper(Actor actor, UUID gameId, boolean forUpdate) {
+        requireDeveloperGrant(actor, gameId);
         var game = forUpdate ? games.lockGame(gameId) : games.findById(gameId);
         // Yetki iptali de aynı oyun kilidini alır. READ COMMITTED altında kilit
         // beklerken commit edilen iptali burada yeniden okuruz; kilit transaction

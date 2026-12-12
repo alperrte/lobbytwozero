@@ -89,12 +89,6 @@ public class GameIdentityService {
         return doSplit(provider,externalId,expectedGameId,verification,null);
     }
 
-    /** {@code newGameId}: koordinatörün operasyon başında ayırdığı hedef UUID; null ise yeni UUID üretilir. */
-    @Transactional
-    UUID split(String provider, String externalId, UUID expectedGameId, Verification verification, UUID newGameId) {
-        return doSplit(provider, externalId, expectedGameId, verification, newGameId);
-    }
-
     private UUID doSplit(String provider, String externalId, UUID expectedGameId, Verification verification, UUID newGameId) {
         validate(provider,externalId,expectedGameId,verification);
         var ref=lockedReference(provider,externalId);

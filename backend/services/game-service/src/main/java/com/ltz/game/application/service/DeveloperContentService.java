@@ -74,6 +74,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.Description putDescription(Actor actor, UUID gameId, String text, Long version) {
+        access.requireDeveloperGrant(actor, gameId); // yetki önce, kilitsiz: yetkisiz çağıran operasyon durumunu öğrenemez
         identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String description = RequestRules.text(text, 8000, "INVALID_DESCRIPTION");
@@ -97,6 +98,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.Media addMedia(Actor actor, UUID gameId, DeveloperMediaType type, String url, String altText) {
+        access.requireDeveloperGrant(actor, gameId); // yetki önce, kilitsiz: yetkisiz çağıran operasyon durumunu öğrenemez
         identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String validated = urls.validate(type, url);
@@ -129,6 +131,7 @@ public class DeveloperContentService {
 
     @Transactional
     public DeveloperContentManagementResponse.UpdateNote addNote(Actor actor, UUID gameId, String title, String body) {
+        access.requireDeveloperGrant(actor, gameId); // yetki önce, kilitsiz: yetkisiz çağıran operasyon durumunu öğrenemez
         identityGuard.requireWritable(gameId); // GAME-26
         access.requireDeveloper(actor, gameId, true);
         String validTitle = RequestRules.text(title, 120, INVALID_NOTE);

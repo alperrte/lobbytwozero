@@ -17,7 +17,7 @@
 - V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V177 kullanıldı, V178–V180 boş)
 - V41–V50      → LIBRARY-SERVICE (V41–V44 kullanıldı; V44 GAME-26 katılımcı kaydı, V45–V50 boş)
 - V51–V60      → REVIEW-SERVICE (V51–V60 dolu)
-- V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı)
+- V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`; sıradaki boş V70)
@@ -27,8 +27,8 @@
 ## NISA
 - V91–V100     → COMMUNITY-SERVICE
 - V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
-- V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; V110 boş)
-- V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı)
+- V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
+- V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
 - V111–V120    → EVENT-SERVICE (V111–V118 kullanıldı; V118 GAME-26 katılımcı kaydı, V119–V120 boş)
 
 ## UMUT
@@ -106,7 +106,7 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 
 - GAME-26 (dış kimlik REASSIGN/SPLIT koordinasyonu) beş serviste yeni, bağımsız tablolar ister. Hiçbiri mevcut tabloyu değiştirmez (yalnız yeni tablo ve yeni indeks; ALTER yok).
 - **Kullanıcı onayı (2026-12-11):** Review için **V197**, Content için **V198** numaraları kullanıcı tarafından açıkça seçildi ("Review V197, Content V198").
-  Review'un V51–V60 aralığı doludur (V60 sonuncu). Content'in V101–V110 aralığında V110 boştu; yine de kullanıcının açık kararıyla V198 kullanıldı. V199 ve sonrası için tahsis verilmedi.
+  Review'un V51–V60 aralığı doludur (V60 sonuncu). Content'in V101–V110 aralığında V110 dosya olarak boştur ama ertelenmiş bildirim işine (`outbox_events`) ayrılmıştır; kullanıcının açık kararıyla yine de V198 kullanıldı. V198 uygulandıktan sonra V110 eklenemez (Flyway `outOfOrder` kapalı); bildirim migration'ı için ekip onaylı daha yüksek numara gerekir. V199 ve sonrası için tahsis verilmedi. Review'da da aynı kural: sonraki migration V197'den büyük olmalıdır.
 - Kendi aralığındaki numaralarla yazılanlar: **Library V44** (`V44__create_game_identity_operations.sql`, Library aralığı V41–V50), **Community V183**
   (`V183__create_game_identity_operations.sql`, Community ek aralığı V181–V190), **Game V177** (`V177__create_game_identity_coordination.sql`, Game aralığı V171–V180).
 - Her katılımcıda tablo `game_identity_operations` (operasyon gövdesi, durum PREPARED/REJECTED/COMMITTED/ABORTED, karar sürümü, referans sayıları); Library'de ek `ix_library_entries_game`,

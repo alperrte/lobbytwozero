@@ -15,6 +15,7 @@ import com.ltz.game.application.port.Actor;
 import com.ltz.game.application.port.GameIdentityParticipantPort;
 import com.ltz.game.application.service.DeveloperGrantService;
 import com.ltz.game.application.service.GameIdentityCoordinator;
+import com.ltz.game.application.service.GameIdentityLocalGuard;
 import com.ltz.game.domain.enums.ActorRole;
 import com.ltz.game.domain.exception.GameIdentityCoordinationException;
 import com.ltz.game.infrastructure.persistence.repository.GameIdentityOperationRepository;
@@ -33,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * GAME-26 koordinatörü gerçek PostgreSQL, gerçek güvenlik zinciri ve gerçek yerel yazma engeliyle; yalnız katılımcı HTTP
@@ -99,6 +102,8 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
     @Autowired GameIdentityCoordinator coordinator;
     @Autowired GameIdentityOperationRepository operations;
     @Autowired DeveloperGrantService grants;
+    @Autowired GameIdentityLocalGuard localGuard;
+    @Autowired TransactionTemplate transaction;
 
     @BeforeEach void resetFake() { fake.reset(); }
 
@@ -491,6 +496,17 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
                 "{\"gameId\":\"" + source + "\",\"type\":\"GENERAL\",\"title\":\"Başlık\",\"body\":\"Geri bildirim metni\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GAME_IDENTITY_OPERATION_IN_PROGRESS"));
         assertEquals(0, count("game_developer_feedback"));
+        // Yetki, yazma engelinden önce denetlenir: yetkisiz geliştirici operasyon durumunu 409 ile öğrenemez (403).
+        send(post("/api/v1/game/developer/games/" + target + "/update-notes"), developer(), "{\"title\":\"Not\",\"body\":\"Metin\"}")
+                .andExpect(status().isForbidden());
+        send(post("/api/v1/game/developer/games/" + target + "/media"), developer(),
+                "{\"type\":\"IMAGE\",\"url\":\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/a.jpg\"}")
+                .andExpect(status().isForbidden());
+        send(put("/api/v1/game/developer/games/" + target + "/description"), developer(), "{\"description\":\"Açıklama\"}")
+                .andExpect(status().isForbidden());
+        // Yetkili geliştirici için engel 409 olarak sürer.
+        jdbc.update("insert into game_developer_grants(id,game_id,developer_user_id,granted_by,granted_at) values (?,?,?,?,now())",
+                UUID.randomUUID(), target, DEVELOPER_ID, ADMIN_ID);
         send(post("/api/v1/game/developer/games/" + target + "/update-notes"), developer(), "{\"title\":\"Not\",\"body\":\"Metin\"}")
                 .andExpect(status().isConflict());
         send(post("/api/v1/game/developer/games/" + target + "/media"), developer(),
@@ -498,6 +514,7 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
                 .andExpect(status().isConflict());
         send(put("/api/v1/game/developer/games/" + target + "/description"), developer(), "{\"description\":\"Açıklama\"}")
                 .andExpect(status().isConflict());
+        jdbc.update("delete from game_developer_grants where game_id = ?", target);
         // İlgisiz oyun serbest.
         UUID unrelated = targetGame();
         grants.grant(admin, unrelated, DEVELOPER_ID, "Geliştirici yetkisi gerekçesi");
@@ -520,6 +537,50 @@ class GameIdentityCoordinationTest extends AuthenticatedApiTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GAME_IDENTITY_OPERATION_IN_PROGRESS"));
         assertEquals(0, count("game_achievement_definitions"));
         assertEquals(0, count("game_developer_contents") + count("game_developer_media") + count("game_update_notes"));
+    }
+
+    @Test void guardLimitsOnlyTheAdvisoryLockAndLeavesLaterRowLocksUnbounded() {
+        UUID game = targetGame();
+        String before = transactionResult(() -> jdbc.queryForObject("select current_setting('lock_timeout')", String.class));
+        String inside = transactionResult(() -> {
+            operations.lockGameSharedBounded(game);
+            return jdbc.queryForObject("select current_setting('lock_timeout')", String.class);
+        });
+        assertEquals(before, inside);
+    }
+
+    @Test void guardMapsAnAdvisoryLockTimeoutToServiceUnavailableNotToAnInternalError() throws Exception {
+        UUID game = targetGame();
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try (ExecutorService holder = Executors.newSingleThreadExecutor()) {
+            try {
+                holder.submit(() -> transaction.executeWithoutResult(_ -> {
+                    operations.lockGameExclusive(game);
+                    held.countDown();
+                    await(release);
+                }));
+                assertTrue(held.await(10, TimeUnit.SECONDS));
+                var error = assertThrows(GameIdentityCoordinationException.class,
+                        () -> transaction.executeWithoutResult(_ -> localGuard.requireWritable(game)));
+                assertEquals(503, error.status());
+                assertEquals("GAME_IDENTITY_COORDINATION_UNAVAILABLE", error.code());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    private <T> T transactionResult(Supplier<T> work) {
+        return transaction.execute(_ -> work.get());
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(30, TimeUnit.SECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ---- karar sorgusu (katılımcı kurtarması) ----

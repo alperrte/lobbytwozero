@@ -30,4 +30,3 @@ CREATE INDEX ix_game_identity_operations_open_source ON game_identity_operations
 CREATE INDEX ix_game_identity_operations_open_target ON game_identity_operations (target_game_id) WHERE state = 'PREPARED';
 -- Game kararını sorgulayan kurtarma işçisi için.
 CREATE INDEX ix_game_identity_operations_open_age ON game_identity_operations (updated_at) WHERE state = 'PREPARED';
-

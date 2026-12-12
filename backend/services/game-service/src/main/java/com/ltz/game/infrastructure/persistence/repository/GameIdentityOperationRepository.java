@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class GameIdentityOperationRepository {
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
     private static final String COLUMNS = "operation_id, idempotency_key, request_fingerprint, kind, provider, external_id,"
             + " source_game_id, target_game_id, actor_id, evidence, state, abort_reason, decision_version, fence, created_at, updated_at";
     private static final String SELECT_OPERATION = "SELECT " + COLUMNS + " FROM game_identity_operations";
@@ -48,6 +51,25 @@ public class GameIdentityOperationRepository {
     /** Bu transaction'daki kilit beklemelerini sınırlar; HTTP açıkken süresiz kilit bekleyişi olmaz. */
     public void limitLockWait() {
         jdbc.queryForObject("SELECT set_config('lock_timeout', '2000ms', true)", String.class);
+    }
+
+    /**
+     * Yalnız oyunun paylaşımlı advisory kilidi için 2 sn sınır koyar ve alındıktan sonra önceki {@code lock_timeout} değerini geri
+     * yükler. Yazıcı transaction'ının sonraki satır kilitleri ({@code games.lockGame}) eskisi gibi bekler; sınır onlara sızmaz.
+     */
+    public void lockGameSharedBounded(UUID gameId) {
+        String previous = jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
+        limitLockWait();
+        try {
+            lockGameShared(gameId);
+        } catch (UncategorizedSQLException error) {
+            // Spring JDBC, PostgreSQL 55P03'ü (lock_not_available) sınıflandırmaz; çağıranın yakalayabilmesi için çevrilir.
+            if (error.getSQLException() != null && LOCK_NOT_AVAILABLE.equals(error.getSQLException().getSQLState())) {
+                throw new CannotAcquireLockException("Oyun advisory kilidi zaman aşımına uğradı.", error);
+            }
+            throw error;
+        }
+        jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class, previous);
     }
 
     public void lockGameExclusive(UUID gameId) {
