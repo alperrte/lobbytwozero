@@ -152,4 +152,24 @@ describe("Select", () => {
     fireEvent.click(box());
     expect(screen.getByTestId("dlg").contains(screen.getByRole("listbox"))).toBe(true);
   });
+  it("grup başlıkları seçilemez; klavye yalnız seçenekler arasında gezinir ve grupsuz seçenek en üstte kalır", () => {
+    const onChange = vi.fn();
+    const grouped: SelectOption[] = [
+      { value: "", label: "Tüm kategoriler" },
+      { value: "PC", label: "PC", group: "Platformlar" },
+      { value: "XBOX", label: "Xbox", group: "Platformlar" },
+      { value: "UPDATE", label: "Güncelleme", group: "Konular" }
+    ];
+    render(<Select aria-label="Soket" options={grouped} value="" onChange={onChange} />);
+    fireEvent.click(box());
+    const list = screen.getByRole("listbox");
+    expect(labels()).toEqual(["Tüm kategoriler", "PC", "Xbox", "Güncelleme"]);
+    const groups = within(list).getAllByRole("group");
+    expect(groups.map((group) => group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby") as string)?.textContent)).toEqual(["Platformlar", "Konular"]);
+    expect(within(groups[1]).getAllByRole("option").map((item) => item.textContent)).toEqual(["Güncelleme"]);
+    fireEvent.keyDown(box(), { key: "End" });
+    fireEvent.keyDown(box(), { key: "ArrowUp" });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("XBOX");
+  });
 });
