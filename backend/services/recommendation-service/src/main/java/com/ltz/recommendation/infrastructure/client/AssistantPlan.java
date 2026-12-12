@@ -20,11 +20,15 @@ final class AssistantPlan {
 
     static void validate(Input input, String status, String template, List<String> steps) {
         String expected = expected(input);
-        String expectedStatus = input.missingFields().isEmpty()
-                ? "HARDWARE".equals(input.topic()) ? "INSUFFICIENT_DATA" : "GUIDANCE" : "NEEDS_INPUT";
+        String expectedStatus = expectedStatus(input);
         if (!expected.equals(template) || !expectedStatus.equals(status) || !STEPS.get(expected).equals(steps)) {
             throw failure("ASSISTANT_INVALID_OUTPUT");
         }
+    }
+
+    private static String expectedStatus(Input input) {
+        if (!input.missingFields().isEmpty()) return "NEEDS_INPUT";
+        return "HARDWARE".equals(input.topic()) ? "INSUFFICIENT_DATA" : "GUIDANCE";
     }
 
     private static String expected(Input input) {

@@ -25,6 +25,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.ltz.lfp.api.controller.InternalApiPaths;
 import com.ltz.lfp.api.controller.LfpApiPaths;
+import com.ltz.lfp.infrastructure.security.GameIdentityCallerAuthorization;
 import com.ltz.lfp.infrastructure.security.RequestBodySizeLimitFilter;
 import com.ltz.lfp.infrastructure.security.TokenClaims;
 
@@ -83,6 +84,12 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(PATHS.matcher(HttpMethod.DELETE, InternalApiPaths.ACCOUNT_ERASURE))
                                 .hasAuthority(SCOPE_PREFIX + TokenClaims.ACCOUNT_ERASE_SCOPE)
+                        .requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.GAME_IDENTITY + "/*/prepare"))
+                                .access(GameIdentityCallerAuthorization.scope("game-identity:prepare"))
+                        .requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.GAME_IDENTITY + "/*/finalize"))
+                                .access(GameIdentityCallerAuthorization.scope("game-identity:finalize"))
+                        .requestMatchers(PATHS.matcher(HttpMethod.GET, InternalApiPaths.GAME_IDENTITY + "/*"))
+                                .access(GameIdentityCallerAuthorization.scope("game-identity:read"))
                         .requestMatchers(AUTHENTICATED_ENDPOINTS).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

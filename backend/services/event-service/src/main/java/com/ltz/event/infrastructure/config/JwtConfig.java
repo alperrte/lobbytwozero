@@ -88,6 +88,8 @@ public class JwtConfig {
 				commonRules(issuer, serviceAudience, clock, TokenClaims.SERVICE_TOKEN_TYPE));
 		rules.add(new JwtClaimValidator<String>(JwtClaimNames.SUB,
 				subject -> subject != null && subject.startsWith(TokenClaims.SERVICE_SUBJECT_PREFIX)));
+		// Servis token'ı yalnız bu servise düzenlenir; çoklu alıcılı token başka servisler için de geçerli olacağından reddedilir.
+		rules.add(new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, audience -> List.of(serviceAudience).equals(audience)));
 		rules.add(new JwtClaimValidator<Object>(JwtClaimNames.JTI, Objects::nonNull));
 		rules.add(maxLifetime(TokenClaims.SERVICE_TOKEN_MAX_LIFETIME, clock));
 		return new DelegatingOAuth2TokenValidator<>(rules);

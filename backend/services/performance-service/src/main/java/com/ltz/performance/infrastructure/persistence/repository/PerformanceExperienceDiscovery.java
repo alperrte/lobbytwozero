@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Yayımlanmış deneyimlerin keşif sorgusu. Yalnız PUBLISHED satırlar okunur; user_id ve hardware_profile_id
  * seçilmez (yalnız "benimki mi" bayrağı hesaplanır). Benzerlik sırası: aynı GPU > aynı CPU > aynı RAM, ardından
- * en yeni. SQL parçaları sabittir; kullanıcı girdisi yalnız bağlı parametredir.
+ * en yeni. SQL tamamen sabittir (isteğe bağlı filtreler `? IS NULL OR ...` ile); kullanıcı girdisi yalnız bağlı parametredir.
  */
 @Repository
 public class PerformanceExperienceDiscovery {
@@ -21,6 +21,9 @@ public class PerformanceExperienceDiscovery {
             boolean sameCpu, boolean sameGpu, boolean sameRam, boolean mine) { }
 
     public record Page(List<Row> items, long total) { }
+
+    /** Keşif filtreleri ve sayfalama; null filtre "hepsi" demektir. */
+    public record Query(UUID gameId, String resolution, String graphicsPreset, boolean similarOnly, int page, int size) { }
 
     private static final String SCORED = """
         SELECT s.* FROM (
@@ -32,43 +35,39 @@ public class PerformanceExperienceDiscovery {
                        (e.ram_gb IS NOT NULL AND e.ram_gb = ?::integer) AS same_ram,
                        (e.user_id = ?::uuid) AS mine
                 FROM performance_experiences e
-                WHERE e.status = 'PUBLISHED'%s) t) s
+                WHERE e.status = 'PUBLISHED'
+                  AND (?::uuid IS NULL OR e.game_id = ?::uuid)
+                  AND (?::text IS NULL OR e.resolution = ?::text)
+                  AND (?::text IS NULL OR e.graphics_preset = ?::text)) t) s
         WHERE (NOT ?::boolean OR s.score > 0)
         """;
+    private static final String COUNT = "SELECT count(*) FROM (" + SCORED + ") c";
+    private static final String PAGE =
+            "SELECT * FROM (" + SCORED + ") r ORDER BY score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?";
 
     private final JdbcTemplate jdbc;
 
     public PerformanceExperienceDiscovery(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     /** {@code gameId} null ise tüm oyunlar; {@code similarOnly} yalnız çağıranın sistemine benzerleri bırakır. */
-    public Page find(UUID viewerId, UUID gameId, String resolution, String graphicsPreset, HardwareSnapshot own,
-            boolean similarOnly, int page, int size) {
-        var filters = new StringBuilder();
+    public Page find(UUID viewerId, Query query, HardwareSnapshot own) {
         var args = new ArrayList<Object>();
         args.add(own == null ? null : own.cpuProductId());
         args.add(own == null ? null : own.gpuProductId());
         args.add(own == null ? null : own.ramGb());
         args.add(viewerId);
-        if (gameId != null) {
-            filters.append(" AND e.game_id = ?::uuid");
-            args.add(gameId);
-        }
-        if (resolution != null) {
-            filters.append(" AND e.resolution = ?");
-            args.add(resolution);
-        }
-        if (graphicsPreset != null) {
-            filters.append(" AND e.graphics_preset = ?");
-            args.add(graphicsPreset);
-        }
-        args.add(similarOnly);
-        var inner = SCORED.formatted(filters);
-        Long total = jdbc.queryForObject("SELECT count(*) FROM (" + inner + ") c", Long.class, args.toArray());
+        args.add(query.gameId());
+        args.add(query.gameId());
+        args.add(query.resolution());
+        args.add(query.resolution());
+        args.add(query.graphicsPreset());
+        args.add(query.graphicsPreset());
+        args.add(query.similarOnly());
+        Long total = jdbc.queryForObject(COUNT, Long.class, args.toArray());
         var pageArgs = new ArrayList<>(args);
-        pageArgs.add(size);
-        pageArgs.add((long) page * size);
-        var items = jdbc.query("SELECT * FROM (" + inner + ") r ORDER BY score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?",
-                (rs, _) -> new Row(
+        pageArgs.add(query.size());
+        pageArgs.add((long) query.page() * query.size());
+        var items = jdbc.query(PAGE, (rs, _) -> new Row(
                 rs.getObject("id", UUID.class), rs.getObject("game_id", UUID.class), rs.getString("game_title"),
                 rs.getString("cpu_name"), rs.getString("gpu_name"), (Integer) rs.getObject("ram_gb"),
                 rs.getString("resolution"), rs.getString("graphics_preset"), rs.getDouble("avg_fps"),

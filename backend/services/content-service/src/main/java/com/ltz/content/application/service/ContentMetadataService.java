@@ -52,12 +52,14 @@ public class ContentMetadataService {
 	private final ContentAuditRecorder audit;
 	private final TransactionOperations transactions;
 	private final CurrentUserPort currentUser;
+	private final GameIdentityGuard identityGuard;
 	private final Clock clock;
 
 	public ContentMetadataService(ContentRepository contentRepository, ContentCategoryRepository categoryRepository,
 			ContentCategoryAssignmentRepository assignmentRepository, ContentSourceRepository sourceRepository,
 			ContentAccess contentAccess, ContentViewAssembler viewAssembler, GameCatalogPort gameCatalog,
-			ContentAuditRecorder audit, TransactionOperations transactions, CurrentUserPort currentUser, Clock clock) {
+			ContentAuditRecorder audit, TransactionOperations transactions, CurrentUserPort currentUser,
+			GameIdentityGuard identityGuard, Clock clock) {
 		this.audit = audit;
 		this.transactions = transactions;
 		this.contentRepository = contentRepository;
@@ -68,6 +70,7 @@ public class ContentMetadataService {
 		this.viewAssembler = viewAssembler;
 		this.gameCatalog = gameCatalog;
 		this.currentUser = currentUser;
+		this.identityGuard = identityGuard;
 		this.clock = clock;
 	}
 
@@ -121,6 +124,7 @@ public class ContentMetadataService {
 			}
 			content.linkGame(gameId, Instant.now(clock));
 			transactions.executeWithoutResult(status -> {
+				identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
 				contentRepository.save(content);
 				audit.recordIfAudited(content, ContentAuditAction.GAME_LINK);
 			});

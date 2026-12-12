@@ -46,6 +46,8 @@ import com.ltz.event.AuthTestSupport;
 import com.ltz.event.api.controller.AccountErasureController;
 import com.ltz.event.api.controller.EventController;
 import com.ltz.event.application.service.AccountErasureService;
+import com.ltz.event.application.service.EventWriter;
+import com.ltz.event.application.service.GameIdentityGuard;
 import com.ltz.event.infrastructure.persistence.repository.EventParticipationRepository;
 import com.ltz.event.application.mapper.EventMapper;
 import com.ltz.event.application.service.EventService;
@@ -63,7 +65,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
  */
 @WebMvcTest(controllers = { EventController.class, AccountErasureController.class })
 @Import({ SecurityConfig.class, ProblemDetailSecurityHandler.class, SecurityContextCurrentUser.class,
-		EventService.class, AccountErasureService.class, EventMapper.class, ClockConfig.class })
+		EventService.class, EventWriter.class, AccountErasureService.class, EventMapper.class, ClockConfig.class })
 class EventEndpointSecurityTest {
 
 	private static final UUID USER_ID = UUID.fromString("0198a3c2-7b1e-7d44-9a55-3f1c2b4d5e66");
@@ -86,6 +88,9 @@ class EventEndpointSecurityTest {
 
 	@MockitoBean
 	private GameCatalogPort gameCatalog;
+
+	@MockitoBean
+	private GameIdentityGuard gameIdentityGuard;
 
 	/** Şimdiden bir gün sonra başlayıp üç saat süren geçerli bir istek gövdesi. */
 	private static String validBody() {

@@ -26,7 +26,7 @@ class PriceMarketDemandMigrationTest {
             var before = jdbc.queryForList(rows, String.class);
             assertNull(jdbc.queryForList("select to_regclass('public.game_price_market_demand')::text", String.class).getFirst());
 
-            assertEquals(1, Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate().migrationsExecuted, "yalnız V176");
+            assertEquals(1, Flyway.configure().dataSource(ds).locations("classpath:db/migration").target("176").load().migrate().migrationsExecuted, "yalnız V176");
 
             assertEquals(before, jdbc.queryForList(rows, String.class), "mevcut oyun satırları değişmez");
             assertEquals(0L, jdbc.queryForObject("select count(*) from game_price_market_demand", Long.class), "sayaç boş başlar");
@@ -38,7 +38,7 @@ class PriceMarketDemandMigrationTest {
             assertThrows(DataAccessException.class, () -> insert(jdbc, "US", "usd", day, 1), "para birimi büyük harf olmalı");
             assertThrows(DataAccessException.class, () -> insert(jdbc, "USA", "USD", day, 1), "ülke iki harf");
             assertThrows(DataAccessException.class, () -> insert(jdbc, "DE", "EUR", day, 0), "okuma sayısı pozitif");
-            assertEquals(0, Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate().migrationsExecuted, "ikinci çalıştırma işlem yapmaz");
+            assertEquals(0, Flyway.configure().dataSource(ds).locations("classpath:db/migration").target("176").load().migrate().migrationsExecuted, "ikinci çalıştırma işlem yapmaz");
         }
     }
 

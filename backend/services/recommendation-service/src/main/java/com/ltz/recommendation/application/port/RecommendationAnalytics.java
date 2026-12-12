@@ -5,19 +5,22 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public interface RecommendationAnalytics {
-    void record(Observation observation);
+    void observe(Observation observation);
 
     /** Yalnız sunucunun tamamladığı çalışmayı ölçer; kullanıcı/hedef/sinyal içermez. */
     record Observation(UUID runId, String algorithmVersion, Instant occurredAt,
             RecommendationOutcome outcome, int candidateCount, int resultCount, int totalScore) {
+        private static final Pattern ALGORITHM_VERSION = Pattern.compile("[a-z][a-z0-9-]{0,31}");
+
         public Observation {
             Objects.requireNonNull(runId, "runId");
             Objects.requireNonNull(occurredAt, "occurredAt");
             occurredAt = occurredAt.truncatedTo(ChronoUnit.MICROS);
             Objects.requireNonNull(outcome, "outcome");
-            if (algorithmVersion == null || !algorithmVersion.matches("[a-z][a-z0-9-]{0,31}")) {
+            if (algorithmVersion == null || !ALGORITHM_VERSION.matcher(algorithmVersion).matches()) {
                 throw new IllegalArgumentException("Invalid algorithm version");
             }
             if (candidateCount < 0 || candidateCount > 500 || resultCount < 0

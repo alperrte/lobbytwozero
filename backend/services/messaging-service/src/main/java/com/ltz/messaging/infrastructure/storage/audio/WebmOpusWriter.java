@@ -2,6 +2,7 @@ package com.ltz.messaging.infrastructure.storage.audio;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -147,27 +148,27 @@ public final class WebmOpusWriter {
     }
 
     /** Yazılmış küme ve mutlak zaman damgası (ms). */
-    private static final class Cluster {
-
-        private final long timestamp;
-        private final byte[] bytes;
-
-        private Cluster(long timestamp, byte[] bytes) {
-            this.timestamp = timestamp;
-            this.bytes = bytes;
-        }
-
-        long timestamp() {
-            return timestamp;
-        }
-
-        byte[] bytes() {
-            return bytes;
-        }
+    record Cluster(long timestamp, byte[] bytes) {
 
         static Cluster of(long timestamp, byte[] blocks) {
             return new Cluster(timestamp, Ebml.element(Ebml.CLUSTER, Ebml.unsigned(Ebml.TIMESTAMP, timestamp),
                     blocks));
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Cluster(long otherTimestamp, byte[] otherBytes) && timestamp == otherTimestamp
+                    && Arrays.equals(bytes, otherBytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Long.hashCode(timestamp) + Arrays.hashCode(bytes);
+        }
+
+        @Override
+        public String toString() {
+            return "Cluster[timestamp=" + timestamp + ", bytes=" + bytes.length + " bytes]";
         }
     }
 }

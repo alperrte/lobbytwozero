@@ -22,17 +22,21 @@ public class ReviewWriter {
     private final AccountWriteLock accounts;
     private final ReviewLikeRepository likes;
     private final UserSummaryOutbox outbox;
+    private final GameIdentityGuard identityGuard;
 
-    public ReviewWriter(ReviewRepository reviews, AccountWriteLock accounts, ReviewLikeRepository likes, UserSummaryOutbox outbox) {
+    public ReviewWriter(ReviewRepository reviews, AccountWriteLock accounts, ReviewLikeRepository likes, UserSummaryOutbox outbox,
+            GameIdentityGuard identityGuard) {
         this.reviews = reviews;
         this.accounts = accounts;
         this.likes = likes;
         this.outbox = outbox;
+        this.identityGuard = identityGuard;
     }
 
     @Transactional(timeout = 4)
     public ReviewResponse create(UUID userId, UUID gameId, String body) {
         accounts.requireWritable(userId);
+        identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
         if (reviews.existsByUserIdAndGameIdAndStatusNot(userId, gameId, DELETED))
             throw new ReviewException(409, "Bu oyun için zaten aktif incelemeniz var.");
         var review = reviews.saveAndFlush(new Review(userId, gameId, body, now()));

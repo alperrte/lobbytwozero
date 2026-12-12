@@ -98,8 +98,13 @@ public final class AuthTestSupport {
 	// ------------------------------------------------------------------ servis token'ı (svc+jwt): bu serviste kabul edilmemelidir
 
 	public static String serviceToken(String subject, String scope) {
+		return serviceToken(subject, scope, claims -> claims);
+	}
+
+	/** Servis token'ı; {@code change} ile audience, kapsam ve diğer alanlar bozulabilir (olumsuz senaryolar için). */
+	public static String serviceToken(String subject, String scope, UnaryOperator<JWTClaimsSet.Builder> change) {
 		Instant now = Instant.now();
-		JWTClaimsSet claims = new JWTClaimsSet.Builder()
+		JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
 				.issuer(ISSUER)
 				.audience(SERVICE_AUDIENCE)
 				.subject(subject)
@@ -107,9 +112,8 @@ public final class AuthTestSupport {
 				.issueTime(Date.from(now))
 				.notBeforeTime(Date.from(now))
 				.expirationTime(Date.from(now.plusSeconds(30)))
-				.claim("scope", scope)
-				.build();
-		return sign(SIGNING_KEY, SERVICE_TYPE, claims);
+				.claim("scope", scope);
+		return sign(SIGNING_KEY, SERVICE_TYPE, change.apply(claims).build());
 	}
 
 	// ------------------------------------------------------------------ imzalama

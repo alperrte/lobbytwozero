@@ -100,6 +100,23 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
             }
         }
 
+        private static long ramOf(JsonNode component) {
+            var capacity = component.path("specifications").path("capacityGb");
+            if (!capacity.isIntegralNumber() || capacity.asLong() <= 0) return 0;
+            var quantity = component.path("quantity");
+            long count = quantity.isIntegralNumber() && quantity.asLong() > 0 ? quantity.asLong() : 1;
+            return capacity.asLong() * count;
+        }
+
+        private static UUID readUuid(JsonNode node) {
+            if (node == null || !node.isString()) return null;
+            try {
+                return UUID.fromString(node.asString());
+            } catch (IllegalArgumentException _) {
+                return null;
+            }
+        }
+
         private Integer ramCapacity() {
             return ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
         }
@@ -111,7 +128,8 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
      */
     private String gpuDisplayName(String authorization, UUID gpuId, String model, String brand) {
         String chipset = gpuId == null ? null : catalogChipset(authorization, gpuId);
-        return displayName(brand == null ? "" : brand, chipset != null ? chipset : model == null ? "" : model);
+        String name = chipset != null ? chipset : model;
+        return displayName(brand == null ? "" : brand, name == null ? "" : name);
     }
 
     private String catalogChipset(String authorization, UUID productId) {
@@ -121,23 +139,6 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
             var text = mapper.readTree(reply.body()).path("source").path("typedSpecifications").path("chipset").path("text");
             return text.isString() ? trimToNull(text.asString()) : null;
         } catch (RestClientException | JacksonException | IllegalArgumentException | java.io.UncheckedIOException _) {
-            return null;
-        }
-    }
-
-    private static long ramOf(JsonNode component) {
-        var capacity = component.path("specifications").path("capacityGb");
-        if (!capacity.isIntegralNumber() || capacity.asLong() <= 0) return 0;
-        var quantity = component.path("quantity");
-        long count = quantity.isIntegralNumber() && quantity.asLong() > 0 ? quantity.asLong() : 1;
-        return capacity.asLong() * count;
-    }
-
-    private static UUID readUuid(JsonNode node) {
-        if (node == null || !node.isString()) return null;
-        try {
-            return UUID.fromString(node.asString());
-        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -153,7 +154,8 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
 
     private static String trimToNull(String value) {
         var trimmed = value == null ? "" : value.strip();
-        return trimmed.isEmpty() ? null : trimmed.length() > 200 ? trimmed.substring(0, 200) : trimmed;
+        if (trimmed.isEmpty()) return null;
+        return trimmed.length() > 200 ? trimmed.substring(0, 200) : trimmed;
     }
 
     private JsonNode findProfile(String authorization, UUID profileId) {

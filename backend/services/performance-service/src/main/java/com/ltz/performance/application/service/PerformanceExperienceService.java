@@ -34,6 +34,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Service
 public class PerformanceExperienceService {
+    /** Keşif filtreleri ve sayfalama; null filtre "hepsi" demektir. */
+    public record DiscoveryFilter(UUID gameId, UUID hardwareProfileId, String resolution, GraphicsPreset graphicsPreset,
+            boolean similarOnly, int page, int size) { }
+
     /** Hesap başına saklanan en çok deneyim; hesap silme fonksiyonuyla aynı turda temizlenir. */
     public static final int MAX_STORED_EXPERIENCES = 200;
     public static final int MAX_PAGE_SIZE = 50;
@@ -67,7 +71,7 @@ public class PerformanceExperienceService {
     }
 
     /** Yayından önce görünecek donanım özeti; hiçbir şey kaydedilmez. */
-    public ExperiencePreviewResponse preview(UUID userId, String authorization, UUID hardwareProfileId) {
+    public ExperiencePreviewResponse preview(String authorization, UUID hardwareProfileId) {
         var snapshot = ownedSnapshot(authorization, hardwareProfileId);
         return new ExperiencePreviewResponse(HardwareSummaryResponse.from(snapshot), !snapshot.isEmpty());
     }
@@ -96,8 +100,10 @@ public class PerformanceExperienceService {
                 if (experiences.countByUserId(userId) >= MAX_STORED_EXPERIENCES) {
                     throw new PerformanceConflictException(EXPERIENCE_LIMIT_REACHED);
                 }
-                var saved = experiences.saveAndFlush(PerformanceExperience.publish(userId, request.clientRequestId(),
-                        game.gameId(), game.title(), request.hardwareProfileId(), snapshot, values, clock.instant()));
+                var saved = experiences.saveAndFlush(PerformanceExperience.publish(
+                        new PerformanceExperience.Origin(userId, request.clientRequestId(), game.gameId(), game.title(),
+                                request.hardwareProfileId()),
+                        snapshot, values, clock.instant()));
                 return new PublishResult(MyExperienceResponse.from(saved), true);
             });
         } catch (DataIntegrityViolationException _) {
@@ -166,15 +172,19 @@ public class PerformanceExperienceService {
      * Bir oyunun yayımlanmış deneyimleri. {@code hardwareProfileId} verilirse çağıranın kendi bilgisayarına
      * benzerler öne alınır (katalog CPU/GPU kimliği, RAM miktarı); verilmezse benzerlik hesaplanmaz.
      */
-    public ExperiencePageResponse discover(UUID userId, String authorization, UUID gameId, UUID hardwareProfileId,
-            String resolution, GraphicsPreset graphicsPreset, boolean similarOnly, int page, int size) {
+    public ExperiencePageResponse discover(UUID userId, String authorization, DiscoveryFilter filter) {
+        int page = filter.page();
+        int size = filter.size();
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException("Invalid page");
-        if (similarOnly && hardwareProfileId == null) throw new IllegalArgumentException("similarOnly needs a computer");
-        var own = hardwareProfileId == null ? null : ownedSnapshot(authorization, hardwareProfileId);
+        if (filter.similarOnly() && filter.hardwareProfileId() == null) {
+            throw new IllegalArgumentException("similarOnly needs a computer");
+        }
+        var own = filter.hardwareProfileId() == null ? null : ownedSnapshot(authorization, filter.hardwareProfileId());
+        var query = new PerformanceExperienceDiscovery.Query(filter.gameId(), filter.resolution(),
+                filter.graphicsPreset() == null ? null : filter.graphicsPreset().name(), filter.similarOnly(), page, size);
         var result = transaction.execute(_ -> {
             guard.requireActive(userId);
-            return discovery.find(userId, gameId, resolution, graphicsPreset == null ? null : graphicsPreset.name(),
-                    own, similarOnly, page, size);
+            return discovery.find(userId, query, own);
         });
         long seen = (long) page * size + result.items().size();
         return new ExperiencePageResponse(result.items().stream().map(SharedExperienceResponse::from).toList(), page,

@@ -19,6 +19,7 @@ import tools.jackson.databind.JsonNode;
 
 @Component
 public class HttpPersonalizationSource implements PersonalizationSource {
+    private static final String ITEMS = "items";
     private final RecommendationHttpClient http;
     private final RecommendationServiceTokenClient tokens;
     private final String userUrl;
@@ -90,7 +91,7 @@ public class HttpPersonalizationSource implements PersonalizationSource {
     }
 
     private static List<UUID> discoveryIds(JsonNode reply) {
-        JsonNode items = reply.path("items");
+        JsonNode items = reply.path(ITEMS);
         if (!items.isArray() || items.size() > 50 || !reply.path("page").isIntegralNumber()
                 || reply.path("page").asInt(-1) != 0 || !reply.path("includeAdultApplied").isBoolean()
                 || reply.path("includeAdultApplied").asBoolean()) throw RecommendationHttpClient.unavailable();
@@ -116,13 +117,13 @@ public class HttpPersonalizationSource implements PersonalizationSource {
                     .queryParam("page", page).queryParam("size", 50).buildAndExpand(actor.accountId()).toUri();
             var reply = http.get(uri, bearer);
             total = validateLibraryPage(reply, page, total);
-            addLibraryExclusions(reply.path("items"), seen, excluded);
+            addLibraryExclusions(reply.path(ITEMS), seen, excluded);
         }
         return excluded;
     }
 
     static long validateLibraryPage(JsonNode reply, int page, long previousTotal) {
-        var items = reply.path("items");
+        var items = reply.path(ITEMS);
         long total = reply.path("totalElements").asLong(-1);
         if (!items.isArray() || !reply.path("totalElements").isIntegralNumber()
                 || !reply.path("page").isIntegralNumber() || !reply.path("size").isIntegralNumber()

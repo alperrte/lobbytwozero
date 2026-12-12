@@ -22,6 +22,7 @@ import com.ltz.community.domain.entity.Forum;
 import com.ltz.community.domain.enums.ForumStatus;
 import com.ltz.community.domain.exception.ForumSlugTakenException;
 import com.ltz.community.infrastructure.persistence.repository.ForumRepository;
+import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 
 /** Eşzamanlı aynı slug yarışı gibi gerçek veritabanında deterministik üretilemeyen dalları doğrular. */
 class ForumServiceTest {
@@ -31,7 +32,8 @@ class ForumServiceTest {
 	private final ForumRepository forumRepository = mock(ForumRepository.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ForumService service = new ForumService(forumRepository, mock(GameCatalogPort.class),
-			new ForumMapper(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+			new ForumMapper(), currentUser, new GameLinkedWriter(mock(PostRepository.class), forumRepository, mock(GameIdentityGuard.class)),
+			Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@Test
 	void uniqueConstraintRaceIsReportedAsSlugConflict() {
