@@ -56,6 +56,8 @@ class HardwareAssessmentApiIntegrationTest {
     private static HttpServer server;
     private static ExecutorService executor;
     private static ProductionAuthSupport auth;
+    /** Bir kez üretilir: JWKS isteği 200 ms okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. */
+    private static String jwks;
     @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
     private MockMvc mvc;
@@ -80,7 +82,10 @@ class HardwareAssessmentApiIntegrationTest {
     }
 
     @BeforeAll
-    static void auth() throws Exception { auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-hardware-auth-")); }
+    static void auth() throws Exception {
+        auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-hardware-auth-"));
+        jwks = auth.jwks();
+    }
     @AfterAll
     static void close() throws Exception {
         if (server != null) server.stop(0);
@@ -349,7 +354,7 @@ class HardwareAssessmentApiIntegrationTest {
     private static void handle(HttpExchange exchange) throws java.io.IOException {
         try {
             String path = exchange.getRequestURI().getPath();
-            if (path.contains(".well-known")) { reply(exchange, 200, auth.jwks()); return; }
+            if (path.contains(".well-known")) { reply(exchange, 200, jwks); return; }
             REQUESTS.add(exchange.getRequestURI().toString());
             if (path.equals("/api/v1/user/me/consents")) {
                 reply(exchange, 200, "{\"recommendation\":" + !mode.equals("no-consent") + "}");

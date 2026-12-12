@@ -55,6 +55,8 @@ class RecommendationApiIntegrationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static HttpServer server;
     private static ProductionAuthSupport auth;
+    /** Bir kez üretilir: JWKS isteği 150 ms okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. */
+    private static String jwks;
     private static volatile boolean consent = true;
     private static volatile String fault = "";
     private static final List<String> requests = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -83,7 +85,10 @@ class RecommendationApiIntegrationTest {
     }
 
     @BeforeAll
-    static void startAuth() throws Exception { auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-auth-")); }
+    static void startAuth() throws Exception {
+        auth = new ProductionAuthSupport(Files.createTempDirectory("recommendation-auth-"));
+        jwks = auth.jwks();
+    }
 
     @AfterAll
     static void stop() throws Exception {
@@ -427,7 +432,7 @@ class RecommendationApiIntegrationTest {
     private static void source(HttpExchange exchange) throws java.io.IOException {
         try {
             String path = exchange.getRequestURI().getPath();
-            if (path.contains(".well-known")) { reply(exchange, 200, auth.jwks()); return; }
+            if (path.contains(".well-known")) { reply(exchange, 200, jwks); return; }
             requests.add(exchange.getRequestURI().toString());
             String bearer = exchange.getRequestHeaders().getFirst("Authorization");
             var jwt = bearer == null ? null : com.nimbusds.jwt.SignedJWT.parse(bearer.substring(7)).getJWTClaimsSet();
