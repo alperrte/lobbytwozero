@@ -121,7 +121,9 @@ public class HardwareCompatibleGameService {
     }
 
     private static Item item(Match match, boolean noMinimum, boolean meets) {
-        String reason = meets ? "MINIMUM_CPU_GPU_RAM_PROVEN" : noMinimum ? "REQUIREMENTS_MISSING" : "MINIMUM_NOT_PROVEN";
+        String reason;
+        if (meets) reason = "MINIMUM_CPU_GPU_RAM_PROVEN";
+        else reason = noMinimum ? "REQUIREMENTS_MISSING" : "MINIMUM_NOT_PROVEN";
         return new Item(match.gameId(), match.affinity(), match.matchedGenres(), meets ? MEETS : "UNKNOWN", reason);
     }
 

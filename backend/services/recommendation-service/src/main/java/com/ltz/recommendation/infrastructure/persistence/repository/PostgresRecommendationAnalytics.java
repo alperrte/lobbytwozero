@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @EnableScheduling
 public class PostgresRecommendationAnalytics implements RecommendationAnalytics {
+    private static final Duration RETENTION = Duration.ofDays(30);
+
     private final RecommendationObservationRepository repository;
 
     public PostgresRecommendationAnalytics(RecommendationObservationRepository repository) {
@@ -21,9 +23,9 @@ public class PostgresRecommendationAnalytics implements RecommendationAnalytics 
 
     @Override
     @Transactional
-    public void record(Observation observation) {
+    public void observe(Observation observation) {
         Instant now = Instant.now();
-        if (observation.occurredAt().isBefore(now.minus(30, ChronoUnit.DAYS))
+        if (observation.occurredAt().isBefore(now.minus(RETENTION))
                 || observation.occurredAt().isAfter(now.plusSeconds(30))) {
             throw new IllegalArgumentException("Observation outside retention window");
         }
@@ -40,9 +42,9 @@ public class PostgresRecommendationAnalytics implements RecommendationAnalytics 
     @Transactional(readOnly = true)
     public RecommendationObservationRepository.Totals totals(Instant since, Instant until) {
         Instant now = Instant.now();
-        if (!since.isBefore(until) || since.isBefore(now.minus(30, ChronoUnit.DAYS))
+        if (!since.isBefore(until) || since.isBefore(now.minus(RETENTION))
                 || until.isAfter(now.plusSeconds(30))
-                || Duration.between(since, until).compareTo(Duration.ofDays(30)) > 0) {
+                || Duration.between(since, until).compareTo(RETENTION) > 0) {
             throw new IllegalArgumentException("Invalid analytics interval");
         }
         return repository.totals(since, until);
@@ -51,7 +53,7 @@ public class PostgresRecommendationAnalytics implements RecommendationAnalytics 
     @Scheduled(fixedDelay = 60000)
     @Transactional
     public void purgeExpired() {
-        repository.deleteExpiredBatch(Instant.now().minus(30, ChronoUnit.DAYS));
+        repository.deleteExpiredBatch(Instant.now().minus(RETENTION));
     }
 
     private static boolean same(RecommendationObservation existing, Observation observation) {

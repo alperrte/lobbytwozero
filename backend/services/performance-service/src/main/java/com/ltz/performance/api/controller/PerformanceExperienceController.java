@@ -43,8 +43,8 @@ public class PerformanceExperienceController {
     @Operation(summary = "PERF-22: Seçilen bilgisayarın yayında görünecek donanım özeti; kayıt yapmaz")
     public ResponseEntity<ExperiencePreviewResponse> preview(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestParam UUID hardwareProfileId) {
-        return PerformanceControllerSupport.privateResponse(
-                experiences.preview(actor.requireUserId(), authorization, hardwareProfileId));
+        actor.requireUserId(); // kimlik doğrulaması; önizleme kullanıcıya özgü veri saklamaz
+        return PerformanceControllerSupport.privateResponse(experiences.preview(authorization, hardwareProfileId));
     }
 
     @PostMapping
@@ -66,7 +66,8 @@ public class PerformanceExperienceController {
             @RequestParam(defaultValue = "false") boolean similarOnly,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return PerformanceControllerSupport.privateResponse(experiences.discover(actor.requireUserId(), authorization,
-                gameId, hardwareProfileId, resolution, graphicsPreset, similarOnly, page, size));
+                new PerformanceExperienceService.DiscoveryFilter(gameId, hardwareProfileId, resolution, graphicsPreset,
+                        similarOnly, page, size)));
     }
 
     @GetMapping("/mine")

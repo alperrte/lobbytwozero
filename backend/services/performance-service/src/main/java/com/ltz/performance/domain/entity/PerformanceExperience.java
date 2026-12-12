@@ -53,15 +53,17 @@ public class PerformanceExperience {
 
     protected PerformanceExperience() { }
 
-    public static PerformanceExperience publish(UUID userId, UUID clientRequestId, UUID gameId, String gameTitle,
-            UUID hardwareProfileId, HardwareSnapshot hardware, Values values, Instant now) {
+    /** Deneyimin kimliği: kim, hangi istekle, hangi oyun ve hangi bilgisayar profili için yayımlıyor. */
+    public record Origin(UUID userId, UUID clientRequestId, UUID gameId, String gameTitle, UUID hardwareProfileId) { }
+
+    public static PerformanceExperience publish(Origin origin, HardwareSnapshot hardware, Values values, Instant now) {
         var experience = new PerformanceExperience();
         experience.id = UUID.randomUUID();
-        experience.userId = Objects.requireNonNull(userId);
-        experience.clientRequestId = Objects.requireNonNull(clientRequestId);
-        experience.gameId = Objects.requireNonNull(gameId);
-        experience.gameTitle = Objects.requireNonNull(gameTitle);
-        experience.hardwareProfileId = Objects.requireNonNull(hardwareProfileId);
+        experience.userId = Objects.requireNonNull(origin.userId());
+        experience.clientRequestId = Objects.requireNonNull(origin.clientRequestId());
+        experience.gameId = Objects.requireNonNull(origin.gameId());
+        experience.gameTitle = Objects.requireNonNull(origin.gameTitle());
+        experience.hardwareProfileId = Objects.requireNonNull(origin.hardwareProfileId());
         experience.cpuProductId = hardware.cpuProductId();
         experience.cpuName = hardware.cpuName();
         experience.gpuProductId = hardware.gpuProductId();

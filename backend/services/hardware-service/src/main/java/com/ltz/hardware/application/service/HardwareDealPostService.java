@@ -57,9 +57,7 @@ public class HardwareDealPostService {
             throw new HardwareRateLimitException();
         }
         if (posts.existsActiveTitle(viewer, request.title().strip())) throw new HardwareConflictException();
-        var post = posts.saveAndFlush(new HardwareDealPost(viewer, request.category(), request.title(), request.body(),
-                request.sourceName(), request.sourceUrl(), request.oldPrice(), request.newPrice(),
-                request.currency(), request.endsAt()));
+        var post = posts.saveAndFlush(new HardwareDealPost(viewer, details(request)));
         jdbc.audit(viewer, "CREATE_POST", post.getId(), "USER_DEAL_POST_CREATED");
         return mapper.toResponse(post, viewer, null, null);
     }
@@ -93,8 +91,7 @@ public class HardwareDealPostService {
         writes.limit(viewer, peer, false);
         var post = posts.findOwnedForUpdate(id, viewer).orElseThrow(HardwareNotFoundException::new);
         post.requireVersion(request.postVersion());
-        post.update(request.category(), request.title(), request.body(), request.sourceName(), request.sourceUrl(),
-                request.oldPrice(), request.newPrice(), request.currency(), request.endsAt());
+        post.update(details(request));
         posts.flush();
         jdbc.audit(viewer, "UPDATE_POST", id, "USER_DEAL_POST_UPDATED");
         return withViewerState(post, viewer);
@@ -160,5 +157,15 @@ public class HardwareDealPostService {
     HardwareDealPost visiblePost(UUID id) {
         return posts.findByIdAndStatusNot(id, DealContentStatus.DELETED)
                 .filter(p -> p.getStatus() == DealContentStatus.VISIBLE).orElseThrow(HardwareNotFoundException::new);
+    }
+
+    private static HardwareDealPost.Details details(CreateDealPostRequest request) {
+        return new HardwareDealPost.Details(request.category(), request.title(), request.body(), request.sourceName(),
+                request.sourceUrl(), request.oldPrice(), request.newPrice(), request.currency(), request.endsAt());
+    }
+
+    private static HardwareDealPost.Details details(UpdateDealPostRequest request) {
+        return new HardwareDealPost.Details(request.category(), request.title(), request.body(), request.sourceName(),
+                request.sourceUrl(), request.oldPrice(), request.newPrice(), request.currency(), request.endsAt());
     }
 }

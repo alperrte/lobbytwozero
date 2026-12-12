@@ -55,7 +55,7 @@ public class DealLinkHttpClient implements DealLinkSource {
                 if (!DealLinkAddressPolicy.publicAddress(address)) return false;
             }
             return true;
-        } catch (UnknownHostException exception) {
+        } catch (UnknownHostException _) {
             return false;
         }
     }
@@ -68,11 +68,11 @@ public class DealLinkHttpClient implements DealLinkSource {
         try {
             var response = pending.get(total.toMillis(), TimeUnit.MILLISECONDS);
             return response.body().map(body -> new Page(body, contentType(response.headers().firstValue("Content-Type"))));
-        } catch (InterruptedException exception) {
+        } catch (InterruptedException _) {
             pending.cancel(true);
             Thread.currentThread().interrupt();
             return Optional.empty();
-        } catch (ExecutionException | TimeoutException exception) {
+        } catch (ExecutionException | TimeoutException _) {
             pending.cancel(true);
             return Optional.empty();
         }

@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.containing;
+import static com.ltz.recommendation.infrastructure.security.RequestPaths.snapshot;
 
 import com.ltz.recommendation.application.service.FixedRateLimiterConfiguration;
 import com.ltz.recommendation.infrastructure.persistence.DisposableDatabaseInitializer;
@@ -140,15 +142,15 @@ class RecommendationApiIntegrationTest {
         assertThat(run.path("items").get(0).path("reasonCode").asString()).isEqualTo("CATALOG_DISCOVERY");
         assertThat(run.path("items").get(0).path("matchedGenres").size()).isZero();
         assertThat(run.path("limitations").get(0).asString()).isEqualTo("BOUNDED_CATALOG_DISCOVERY_50");
-        assertThat(requests).contains("/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC");
-        assertThat(requests).noneMatch(path -> path.contains("/ratings/mine"));
+        assertThat(requests).contains("/api/v1/game/games?page=0&size=50&sort=POPULARITY&direction=DESC")
+                .noneMatch(containing("/ratings/mine"));
         assertThat(request(get("/api/v1/recommendation/runs/" + run.path("runId").asString()), tokenA, 200))
                 .isEqualTo(run);
 
         var filtered = generate(tokenA, "{\"genre\":\"strategy\",\"platform\":\"linux\",\"size\":1}");
         assertThat(filtered.path("items").valueStream().map(item -> item.path("gameId").asString()))
                 .containsExactly(OTHER.toString());
-        assertThat(requests).anyMatch(path -> path.contains("genre=strategy&platform=linux"));
+        assertThat(snapshot(requests)).anyMatch(containing("genre=strategy&platform=linux"));
     }
 
     @Test

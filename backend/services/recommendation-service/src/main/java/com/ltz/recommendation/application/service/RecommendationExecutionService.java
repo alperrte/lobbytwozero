@@ -35,11 +35,11 @@ public class RecommendationExecutionService {
             items = List.copyOf(algorithm.rank(input));
             validate(input, items);
         } catch (RecommendationUnavailableException exception) {
-            analytics.record(new Observation(runId, version, occurredAt, RecommendationOutcome.UNAVAILABLE,
+            analytics.observe(new Observation(runId, version, occurredAt, RecommendationOutcome.UNAVAILABLE,
                     input.candidates().size(), 0, 0));
             throw exception;
         }
-        analytics.record(new Observation(runId, version, occurredAt,
+        analytics.observe(new Observation(runId, version, occurredAt,
                 items.isEmpty() ? RecommendationOutcome.EMPTY : RecommendationOutcome.GENERATED,
                 input.candidates().size(), items.size(), items.stream().mapToInt(Item::score).sum()));
         return new Result(runId, version, occurredAt, items);

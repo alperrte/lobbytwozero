@@ -417,10 +417,18 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"consent\":true}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PUBLISHED"));
         assertThat(discover(viewer, "gameId=" + game).get("items").size()).isEqualTo(1);
+    }
+
+    @Test
+    void ownerDeleteIsPermanentAndRepeatedDeleteIsNotFound() throws Exception {
+        var rig = rig(UUID.randomUUID(), UUID.randomUUID());
+        UUID game = game("Hades");
+        String auth = bearer(rig.account());
+        String id = publish(rig, game, 201).get("id").asString();
         // Silme kalıcıdır; tekrarı 404.
         mvc.perform(delete(EXPERIENCES + "/" + id).header("Authorization", auth)).andExpect(status().isNoContent());
         mvc.perform(delete(EXPERIENCES + "/" + id).header("Authorization", auth)).andExpect(status().isNotFound());
-        assertThat(discover(viewer, "gameId=" + game).get("items").size()).isZero();
+        assertThat(discover(UUID.randomUUID(), "gameId=" + game).get("items").size()).isZero();
         assertThat(count(rig.account())).isZero();
     }
 

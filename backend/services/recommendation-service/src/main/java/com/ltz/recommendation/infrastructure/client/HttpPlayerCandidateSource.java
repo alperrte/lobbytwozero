@@ -46,28 +46,35 @@ public class HttpPlayerCandidateSource implements PlayerCandidateSource {
         Set<UUID> seen = new HashSet<>();
         String cursor = null;
         for (int page = 0; page < MAX_PAGES; page++) {
-            var uri = UriComponentsBuilder.fromUri(RecommendationHttpClient.origin(userUrl))
-                    .path("/internal/v1/accounts/{id}/recommendation-candidates")
-                    .queryParam("limit", PAGE_SIZE).queryParam("excludeFriends", excludeFriends);
-            if (genre != null) uri.queryParam("genre", genre);
-            if (platform != null) uri.queryParam("platform", platform);
-            if (cursor != null) uri.queryParam("cursor", cursor);
-            URI target = uri.buildAndExpand(actor.accountId()).encode().toUri();
+            URI target = pageUri(actor, excludeFriends, genre, platform, cursor);
             JsonNode reply = http.get(target, bearer);
-            JsonNode items = reply.path("candidates");
-            if (!items.isArray() || items.size() > PAGE_SIZE) throw RecommendationHttpClient.unavailable();
-            for (JsonNode item : items) {
-                UUID id = uuid(item.path("userId"));
-                // Kendisi veya tekrar eden aday, kaynağın sözleşme ihlalidir; sessizce düzeltilmez.
-                if (id.equals(actor.accountId()) || !seen.add(id)) throw RecommendationHttpClient.unavailable();
-                found.add(new Candidate(id, new Taste(strings(item.path("favoriteGenres")),
-                        strings(item.path("favoritePlatforms")), strings(item.path("playerTypes")))));
-            }
+            collect(reply.path("candidates"), actor, seen, found);
             JsonNode next = reply.path("nextCursor");
             if (next.isNull() || next.isMissingNode()) return new Scan(found, false);
             cursor = uuid(next).toString();
         }
         return new Scan(found, true);
+    }
+
+    private URI pageUri(Actor actor, boolean excludeFriends, String genre, String platform, String cursor) {
+        var uri = UriComponentsBuilder.fromUri(RecommendationHttpClient.origin(userUrl))
+                .path("/internal/v1/accounts/{id}/recommendation-candidates")
+                .queryParam("limit", PAGE_SIZE).queryParam("excludeFriends", excludeFriends);
+        if (genre != null) uri.queryParam("genre", genre);
+        if (platform != null) uri.queryParam("platform", platform);
+        if (cursor != null) uri.queryParam("cursor", cursor);
+        return uri.buildAndExpand(actor.accountId()).encode().toUri();
+    }
+
+    private static void collect(JsonNode items, Actor actor, Set<UUID> seen, List<Candidate> found) {
+        if (!items.isArray() || items.size() > PAGE_SIZE) throw RecommendationHttpClient.unavailable();
+        for (JsonNode item : items) {
+            UUID id = uuid(item.path("userId"));
+            // Kendisi veya tekrar eden aday, kaynağın sözleşme ihlalidir; sessizce düzeltilmez.
+            if (id.equals(actor.accountId()) || !seen.add(id)) throw RecommendationHttpClient.unavailable();
+            found.add(new Candidate(id, new Taste(strings(item.path("favoriteGenres")),
+                    strings(item.path("favoritePlatforms")), strings(item.path("playerTypes")))));
+        }
     }
 
     private static UUID uuid(JsonNode value) {

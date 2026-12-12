@@ -2,10 +2,12 @@ package com.ltz.recommendation.infrastructure.client;
 
 import com.ltz.recommendation.domain.exception.RecommendationRequestException;
 import com.ltz.recommendation.infrastructure.security.RecommendationAuthProperties;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -37,21 +39,27 @@ public class RecommendationHttpClient {
                     : org.springframework.http.HttpMethod.POST).uri(uri).accept(MediaType.APPLICATION_JSON);
             if (bearer != null) request.header(HttpHeaders.AUTHORIZATION, bearer);
             if (body != null) request.contentType(MediaType.APPLICATION_JSON).body(body);
-            return request.exchange((sent, response) -> {
-                int status = response.getStatusCode().value();
-                if (status == 404 && resourceLookup) throw new RecommendationRequestException(404, "SOURCE_NOT_FOUND");
-                if (status == 403) throw new RecommendationRequestException(403, "SOURCE_ACCESS_DENIED");
-                if (status != 200 || response.getHeaders().getContentType() == null
-                        || !MediaType.APPLICATION_JSON.isCompatibleWith(response.getHeaders().getContentType())) throw unavailable();
-                byte[] bytes = response.getBody().readNBytes(262145);
-                if (bytes.length > 262144) throw unavailable();
-                JsonNode reply = mapper.readTree(bytes);
-                if (reply == null || !reply.isObject()) throw unavailable();
-                return reply;
-            });
+            return request.exchange((sent, response) -> readReply(response, resourceLookup));
         } catch (RestClientException | tools.jackson.core.JacksonException _) {
             throw unavailable();
         }
+    }
+
+    private JsonNode readReply(ClientHttpResponse response, boolean resourceLookup) throws IOException {
+        requireJsonOk(response, resourceLookup);
+        byte[] bytes = response.getBody().readNBytes(262145);
+        if (bytes.length > 262144) throw unavailable();
+        JsonNode reply = mapper.readTree(bytes);
+        if (reply == null || !reply.isObject()) throw unavailable();
+        return reply;
+    }
+
+    private static void requireJsonOk(ClientHttpResponse response, boolean resourceLookup) throws IOException {
+        int status = response.getStatusCode().value();
+        if (status == 404 && resourceLookup) throw new RecommendationRequestException(404, "SOURCE_NOT_FOUND");
+        if (status == 403) throw new RecommendationRequestException(403, "SOURCE_ACCESS_DENIED");
+        MediaType type = response.getHeaders().getContentType();
+        if (status != 200 || type == null || !MediaType.APPLICATION_JSON.isCompatibleWith(type)) throw unavailable();
     }
 
     public static URI origin(String value) {

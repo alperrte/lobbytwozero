@@ -58,7 +58,7 @@ public class HttpPersonalRatingSource implements PersonalRatingSource {
         Map<String, Integer> result = new LinkedHashMap<>();
         sums.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             long averageHundredths = entry.getValue()[0] * 100 / entry.getValue()[1];
-            long value = Math.min(10000, Math.max(0, (averageHundredths - 500) * 10000 / 500));
+            long value = Math.clamp((averageHundredths - 500) * 10000 / 500, 0, 10000);
             if (value > 0) result.put(entry.getKey(), (int) value);
         });
         return Map.copyOf(result);

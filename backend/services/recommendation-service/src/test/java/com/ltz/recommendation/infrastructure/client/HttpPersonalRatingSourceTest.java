@@ -78,10 +78,13 @@ class HttpPersonalRatingSourceTest {
                 List.of(A, B, c));
         assertThat(genres).containsOnlyKeys(A);
         assertThat(genres.get(A)).containsExactly("RPG");
-        assertThatThrownBy(() -> HttpGameMetadataSource.readGenres(json("{\"items\":[" + ok + "],\"unavailable\":[]}"), List.of(A, B)))
+        var requested = List.of(A, B);
+        var missingReply = json("{\"items\":[" + ok + "],\"unavailable\":[]}");
+        assertThatThrownBy(() -> HttpGameMetadataSource.readGenres(missingReply, requested))
                 .isInstanceOf(RecommendationRequestException.class);
-        assertThatThrownBy(() -> HttpGameMetadataSource.readGenres(json("{\"items\":[" + ok + "],\"unavailable\":[\"" + A + "\"]}"),
-                List.of(A, B))).isInstanceOf(RecommendationRequestException.class);
+        var duplicateReply = json("{\"items\":[" + ok + "],\"unavailable\":[\"" + A + "\"]}");
+        assertThatThrownBy(() -> HttpGameMetadataSource.readGenres(duplicateReply, requested))
+                .isInstanceOf(RecommendationRequestException.class);
     }
 
     @Test

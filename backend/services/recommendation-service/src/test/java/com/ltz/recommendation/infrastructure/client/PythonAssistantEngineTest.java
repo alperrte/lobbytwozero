@@ -67,14 +67,16 @@ class PythonAssistantEngineTest {
     @Test
     void pythonRejectsUnknownContractAndUntrustedCodeInsteadOfExecutingIt() throws Exception {
         try (var engine = engine()) {
-            assertThatThrownBy(() -> engine.advise(new Input("wrong", "GAME", "SELECT_GAME", "tr", true,
-                    List.of(), "UNKNOWN", "UNKNOWN", "UNKNOWN"))).isInstanceOf(RecommendationRequestException.class);
+            var wrongContract = new Input("wrong", "GAME", "SELECT_GAME", "tr", true,
+                    List.of(), "UNKNOWN", "UNKNOWN", "UNKNOWN");
+            assertThatThrownBy(() -> engine.advise(wrongContract)).isInstanceOf(RecommendationRequestException.class);
             for (String payload : List.of("rpg; calc.exe", "$(whoami)", "__import__('os')", "https://example.invalid", "rpg\n")) {
                 assertThatThrownBy(() -> new AssistantQuery("assistant-v1", "GAME", "SELECT_GAME", "tr", payload, null, null, null))
                         .isInstanceOf(IllegalArgumentException.class);
             }
-            assertThatThrownBy(() -> engine.advise(new Input("assistant-v1", "GAME", "SELECT_GAME", "tr", true,
-                    List.of("GENRE", "GENRE"), "UNKNOWN", "UNKNOWN", "UNKNOWN"))).isInstanceOf(RecommendationRequestException.class);
+            var duplicateFields = new Input("assistant-v1", "GAME", "SELECT_GAME", "tr", true,
+                    List.of("GENRE", "GENRE"), "UNKNOWN", "UNKNOWN", "UNKNOWN");
+            assertThatThrownBy(() -> engine.advise(duplicateFields)).isInstanceOf(RecommendationRequestException.class);
         }
     }
 
@@ -102,7 +104,8 @@ class PythonAssistantEngineTest {
     void timeoutOutputLimitsAndExitFailuresAreBoundedAndDoNotLeakProcessOutput() {
         for (String script : List.of("import time; time.sleep(5)", "import sys; sys.stdout.write('x'*17000)",
                 "import sys; sys.stderr.write('x'*17000)", "import sys; sys.exit(3)", "import sys; sys.stderr.write('private-context')")) {
-            assertThatThrownBy(() -> runScript(script, "{}".getBytes(StandardCharsets.UTF_8), 200))
+            byte[] stdin = "{}".getBytes(StandardCharsets.UTF_8);
+            assertThatThrownBy(() -> runScript(script, stdin, 200))
                     .isInstanceOf(RecommendationRequestException.class).hasMessageNotContaining("private-context");
         }
         assertThatThrownBy(() -> runScript("pass", new byte[8193], 200))
@@ -128,13 +131,15 @@ class PythonAssistantEngineTest {
             var valid = JSON.valueToTree(engine.advise(input));
             assertThat(AssistantReplyReader.read(JSON.writeValueAsBytes(valid), input).template()).isEqualTo("GAME_SELECTION");
             for (String malformed : List.of("{broken", "[]", "null", valid + " {}")) {
-                assertThatThrownBy(() -> AssistantReplyReader.read(malformed.getBytes(StandardCharsets.UTF_8), input))
+                byte[] malformedBytes = malformed.getBytes(StandardCharsets.UTF_8);
+                assertThatThrownBy(() -> AssistantReplyReader.read(malformedBytes, input))
                         .isInstanceOf(RecommendationRequestException.class);
             }
             for (String field : List.of("contractVersion", "algorithmVersion", "topic", "intent", "locale", "status", "template", "message")) {
                 var changed = (tools.jackson.databind.node.ObjectNode) valid.deepCopy();
                 changed.put(field, "<invalid>");
-                assertThatThrownBy(() -> AssistantReplyReader.read(JSON.writeValueAsBytes(changed), input))
+                byte[] changedBytes = JSON.writeValueAsBytes(changed);
+                assertThatThrownBy(() -> AssistantReplyReader.read(changedBytes, input))
                         .isInstanceOf(RecommendationRequestException.class);
             }
             var extra = (tools.jackson.databind.node.ObjectNode) valid.deepCopy();

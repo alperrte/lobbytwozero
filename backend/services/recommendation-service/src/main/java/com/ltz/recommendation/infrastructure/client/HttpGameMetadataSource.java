@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 
 @Component
 public class HttpGameMetadataSource implements GameMetadataSource {
+    private static final String ITEMS = "items";
     private static final int MAX_IDS = 100;
     private final RecommendationHttpClient http;
     private final String gameUrl;
@@ -54,7 +55,7 @@ public class HttpGameMetadataSource implements GameMetadataSource {
 
     /** items/unavailable dizilerini ve toplam sayıyı doğrular. */
     private static void checkEnvelope(JsonNode reply, List<UUID> requested) {
-        JsonNode items = reply.path("items");
+        JsonNode items = reply.path(ITEMS);
         JsonNode unavailable = reply.path("unavailable");
         if (!items.isArray() || !unavailable.isArray() || items.size() + unavailable.size() != requested.size()) {
             throw RecommendationHttpClient.unavailable();
@@ -79,7 +80,7 @@ public class HttpGameMetadataSource implements GameMetadataSource {
         Set<UUID> asked = new HashSet<>(requested);
         Set<UUID> seen = new HashSet<>();
         Map<UUID, List<String>> result = new LinkedHashMap<>();
-        for (JsonNode item : reply.path("items")) {
+        for (JsonNode item : reply.path(ITEMS)) {
             UUID id = claim(item.path("gameId"), asked, seen);
             boolean hidden = bool(item.path("adult")) || !bool(item.path("visible"));
             List<String> codes = genreCodes(item.path("genres"));
@@ -102,7 +103,7 @@ public class HttpGameMetadataSource implements GameMetadataSource {
         Set<UUID> seen = new HashSet<>();
         Map<UUID, List<Requirement>> byGame = new LinkedHashMap<>();
         Set<UUID> hidden = new HashSet<>();
-        for (JsonNode item : reply.path("items")) {
+        for (JsonNode item : reply.path(ITEMS)) {
             UUID id = claim(item.path("gameId"), asked, seen);
             boolean skip = bool(item.path("adult")) || !bool(item.path("visible"));
             List<Requirement> parsed = GameRequirementReader.requirements(item.path("systemRequirements"), platform);
