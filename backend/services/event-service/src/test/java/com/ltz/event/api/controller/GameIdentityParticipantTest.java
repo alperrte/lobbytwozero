@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -305,6 +306,27 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 				.header("Authorization", "Bearer " + AuthTestSupport.userToken(ORGANIZER, "PLAYER")))
 				.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GAME_IDENTITY_OPERATION_IN_PROGRESS"));
 		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM events", Integer.class));
+	}
+
+	@Test
+	void updatingAnEventOntoABlockedGameIsRefusedWhileKeepingItsGameStaysPossible() throws Exception {
+		UUID free = UUID.randomUUID();
+		UUID eventId = writer.save(event(free)).getId();
+		prepare(UUID.randomUUID(), "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
+
+		updateGame(eventId, SOURCE).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("GAME_IDENTITY_OPERATION_IN_PROGRESS"));
+		assertEquals(free, jdbc.queryForObject("SELECT game_id FROM events WHERE id = ?", UUID.class, eventId));
+
+		updateGame(eventId, free).andExpect(status().isOk());
+		assertEquals(free, jdbc.queryForObject("SELECT game_id FROM events WHERE id = ?", UUID.class, eventId));
+	}
+
+	private ResultActions updateGame(UUID eventId, UUID gameId) throws Exception {
+		String body = "{\"title\":\"Bahar Turnuvası\",\"description\":\"Eleme usulü.\",\"gameId\":\"" + gameId
+				+ "\",\"startsAt\":\"" + future() + "\",\"endsAt\":\"" + future().plusSeconds(10_800) + "\"}";
+		return mvc.perform(put("/api/v1/event/events/" + eventId).contentType(MediaType.APPLICATION_JSON).content(body)
+				.header("Authorization", "Bearer " + AuthTestSupport.userToken(ORGANIZER, "PLAYER")));
 	}
 
 	@Test

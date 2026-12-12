@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -42,29 +44,70 @@ public interface EventParticipationRepository extends JpaRepository<EventPartici
 			""", nativeQuery = true)
 	int releaseSeat(@Param("eventId") UUID eventId, @Param("now") Instant now);
 
-	/** Hesap silme: düzenleyicisi bu hesap olan açık etkinliklerin geçerli katılımları etkinlik tarafından iptal edilir. */
+	/**
+	 * Hesap silme: düzenleyicisi bu hesap olan, bitmemiş açık etkinliklerin geçerli katılımları etkinlik tarafından iptal
+	 * edilir. Bitmiş etkinliklerin katılımları korunur (KD-3). Bitiş zamanına bakılır; saklanan durum bitince değişmez.
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """
 			update event_participations
 			set status = 'CANCELLED_BY_EVENT', cancelled_at = :now, updated_at = :now, version = version + 1
 			where status = 'ACTIVE'
-			  and event_id in (select id from events where organizer_id = :accountId and status in ('PLANNED', 'ACTIVE'))
+			  and event_id in (select id from events
+			                   where organizer_id = :accountId and status in ('PLANNED', 'ACTIVE') and ends_at > :now)
 			""", nativeQuery = true)
 	int cancelParticipationsOfOrganizerEvents(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
-	/** Hesap silme: düzenleyicisi bu hesap olan açık etkinlikleri iptal eder ve sayaçlarını sıfırlar. */
+	/** Hesap silme: düzenleyicisi bu hesap olan, bitmemiş açık etkinlikleri iptal eder ve sayaçlarını sıfırlar. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """
 			update events set status = 'CANCELLED', participant_count = 0, version = version + 1, updated_at = :now
-			where organizer_id = :accountId and status in ('PLANNED', 'ACTIVE')
+			where organizer_id = :accountId and status in ('PLANNED', 'ACTIVE') and ends_at > :now
 			""", nativeQuery = true)
 	int cancelOpenEventsOfOrganizer(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
-	/** Hesap silme: tüm etkinliklerde düzenleyici bağlantısı kaldırılır (KD-3). */
+	/**
+	 * Hesap silme (KD-3, KD-3a): hesabın tüm etkinliklerinde kullanıcının yazdığı başlık ve açıklama sabit metne döner,
+	 * düzenleyici bağlantısı kaldırılır. Auth silme rehberine göre onay, kişisel veri kalmadığı anlamına gelir. Tarihler,
+	 * durum, oyun, platformlar ve başkalarının katılımları korunur.
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
-	@Query(value = "update events set organizer_id = null, version = version + 1, updated_at = :now where organizer_id = :accountId",
-			nativeQuery = true)
+	@Query(value = """
+			update events set organizer_id = null, title = 'Silinmiş etkinlik',
+			  description = 'Bu etkinliğin düzenleyicisi hesabını sildi.', version = version + 1, updated_at = :now
+			where organizer_id = :accountId
+			""", nativeQuery = true)
 	int detachOrganizer(@Param("accountId") UUID accountId, @Param("now") Instant now);
+
+	boolean existsByEventIdAndUserIdAndStatus(UUID eventId, UUID userId, ParticipationStatus status);
+
+	/** EVT-12: etkinliğin geçerli katılımları, katılma sırasıyla. */
+	Page<EventParticipation> findByEventIdAndStatusInOrderByJoinedAtAscIdAsc(UUID eventId,
+			Collection<ParticipationStatus> statuses, Pageable pageable);
+
+	/**
+	 * EVT-23: kullanıcının katılım kayıtları, etkinlik başlangıcına göre yeniden eskiye. {@code state}: {@code ALL},
+	 * {@code UPCOMING} (iptal edilmemiş ve bitmemiş), {@code COMPLETED} (iptal edilmemiş ve bitmiş), {@code CANCELLED}.
+	 * "Bitmiş" bitiş zamanına göredir.
+	 */
+	@Query(value = """
+			select p from EventParticipation p join Event e on e.id = p.eventId
+			where p.userId = :userId
+			  and (:state = 'ALL'
+			    or (:state = 'CANCELLED' and e.status = com.ltz.event.domain.enums.EventStatus.CANCELLED)
+			    or (:state = 'UPCOMING' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt > :now)
+			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt <= :now))
+			order by e.startsAt desc, p.joinedAt desc, p.id desc
+			""", countQuery = """
+			select count(p) from EventParticipation p join Event e on e.id = p.eventId
+			where p.userId = :userId
+			  and (:state = 'ALL'
+			    or (:state = 'CANCELLED' and e.status = com.ltz.event.domain.enums.EventStatus.CANCELLED)
+			    or (:state = 'UPCOMING' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt > :now)
+			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt <= :now))
+			""")
+	Page<EventParticipation> history(@Param("userId") UUID userId, @Param("state") String state,
+			@Param("now") Instant now, Pageable pageable);
 
 	/** Hesap silme: kullanıcının geçerli katılımlarının tuttuğu kontenjan geri verilir (silmeden ÖNCE çağrılır). */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)

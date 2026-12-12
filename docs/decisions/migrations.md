@@ -29,7 +29,7 @@
 - V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
 - V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
 - V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
-- V111–V120    → EVENT-SERVICE (V111–V118 kullanıldı; V118 GAME-26 katılımcı kaydı, V119–V120 boş)
+- V111–V120    → EVENT-SERVICE (V111–V119 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 boş)
 
 ## UMUT
 - V121–V130    → SOCIAL-SERVICE

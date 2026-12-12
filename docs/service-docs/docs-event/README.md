@@ -2,6 +2,15 @@
 
 Event Service (Nisa) çalışma belgeleri. Kural belgelerinin (`docs/`) yerine geçmez; geliştirme sırasında alınan kararları, varsayımları ve servisler arası bağımlılıkları kayıt altına alır.
 
+## Güncel durum (2026-12-11)
+
+Önce bu ikisini okuyun; aşağıdaki görev belgeleri ve "Açık bağımlılıklar" tablosu tarihsel kayıttır.
+
+| Belge | Konu |
+| --- | --- |
+| [event-service/evt-entegrasyon-raporu-2026-12-01.md](event-service/evt-entegrasyon-raporu-2026-12-01.md) | Kapsam kararı, entegrasyonlar, düzeltmeler, doğrulama, bilinen eksiklikler |
+| [event-service/evt-arayuz-sozlesmesi.md](event-service/evt-arayuz-sozlesmesi.md) | Frontend için sözleşme notu |
+
 ## İçindekiler
 
 | Belge | Konu |
@@ -22,9 +31,9 @@ Başka serviste değişiklik gerekirse talep `docs-event/<servis-adı>/talep/req
 
 | Talep | Durum |
 | --- | --- |
-| [auth-service/talep/req-01.md](auth-service/talep/req-01.md) | AÇIK — pre-push Code Quality: `GoogleLoginService`, `SteamLoginService` `PreserveStackTrace` (2 ihlal) |
-| [game-service/talep/req-01.md](game-service/talep/req-01.md) | AÇIK — oyun adı arama sözleşmesinin sınırları (önek, yalnız ana oyun, eksiksiz sonuç için `gameId` süzme ucu önerisi); Auth değişikliği gerekmedi |
-| [hardware-service/talep/req-01.md](hardware-service/talep/req-01.md) | AÇIK — pre-push Code Quality: 8 ihlal (Icecat istemcisi, kaynak görünümü, medya depolama) |
+| [auth-service/talep/req-01.md](auth-service/talep/req-01.md) | KARŞILANDI (2026-12-01) |
+| [game-service/talep/req-01.md](game-service/talep/req-01.md) | KARŞILANMADI — bilinen eksiklik; teslimde yeni geliştirme beklenmiyor |
+| [hardware-service/talep/req-01.md](hardware-service/talep/req-01.md) | KARŞILANDI (2026-12-01) |
 
 ## Açık bağımlılıklar
 

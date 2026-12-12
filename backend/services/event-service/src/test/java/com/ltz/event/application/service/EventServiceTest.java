@@ -203,8 +203,8 @@ class EventServiceTest {
 		when(currentUser.requireUserId()).thenThrow(new AuthenticationRequiredException("Authentication is required."));
 
 		UUID eventId = UUID.randomUUID();
-		assertThatThrownBy(() -> eventService.getEvent(eventId))
-				.isInstanceOf(AuthenticationRequiredException.class);
+
+		assertThatThrownBy(() -> eventService.getEvent(eventId)).isInstanceOf(AuthenticationRequiredException.class);
 		verifyNoInteractions(eventRepository);
 	}
 

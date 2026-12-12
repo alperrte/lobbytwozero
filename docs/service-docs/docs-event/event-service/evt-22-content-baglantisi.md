@@ -1,5 +1,7 @@
 # EVT-22 — Content Service bağlantısı (content ayağı)
 
+> **2026-12-11:** Organizatör iptali (EVT-15) eklendi; "iptal eden tek akış hesap silme" ifadesi artık geçerli değildir. İptal edilen etkinliğin duyurusu yayında ve bağlı kalır (gerçek content-service ile denendi). content kodu değişmedi.
+
 > Tarih: 2026-11-30 · Sahip: Nisa · Karar: `docs/service-docs/docs-content/decisions/CONT-tamamlama-kararlari-2026-11-30.md` (karar 5)
 > **EVT-22 ve EVT-24 tamamlanmadı.** Bu belge yalnız content ile ilgili ayağı anlatır. **event-service kodu, migration'ı, yapılandırması ve API davranışı değişmedi.**
 

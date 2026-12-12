@@ -55,7 +55,7 @@ class RecommendationApiIntegrationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static HttpServer server;
     private static ProductionAuthSupport auth;
-    /** Bir kez üretilir: JWKS isteği 150 ms okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. */
+    /** Bir kez üretilir: JWKS isteği okuma zaman aşımı içinde yanıtlanmalı; soğuk reflection/JSON maliyeti 401'e yol açmasın. Zaman aşımı 1 sn: yüklü CI makinesinde bağlamın ilk (soğuk) JWKS çekimi 150 ms'yi aşıp geçerli token'ı 401'e düşürüyordu; "timeout" senaryosu bundan uzun (2 sn) bekler. */
     private static String jwks;
     private static volatile boolean consent = true;
     private static volatile String fault = "";
@@ -81,7 +81,7 @@ class RecommendationApiIntegrationTest {
         registry.add("LIBRARY_SERVICE_URL", () -> base);
         registry.add("REVIEW_SERVICE_URL", () -> base);
         registry.add("ltz.recommendation.client-secret", () -> "test-only-service-credential-not-real");
-        registry.add("ltz.recommendation.auth.read-timeout", () -> "150ms");
+        registry.add("ltz.recommendation.auth.read-timeout", () -> "1000ms");
     }
 
     @BeforeAll
@@ -524,7 +524,7 @@ class RecommendationApiIntegrationTest {
         String invalidBody = java.util.Map.of("malformed", "{broken", "empty-body", "", "array-body", "[]").get(fault);
         if (invalidBody != null) { reply(exchange, 200, invalidBody); return; }
         if (fault.equals("redirect")) { exchange.getResponseHeaders().add("Location", "/forbidden"); reply(exchange, 302, "{}"); return; }
-        if (fault.equals("timeout")) { new java.util.concurrent.CountDownLatch(1).await(400, java.util.concurrent.TimeUnit.MILLISECONDS); reply(exchange, 200, "{}"); return; }
+        if (fault.equals("timeout")) { new java.util.concurrent.CountDownLatch(1).await(2000, java.util.concurrent.TimeUnit.MILLISECONDS); reply(exchange, 200, "{}"); return; }
         boolean strategy = exchange.getRequestURI().getQuery().contains("genre=strategy");
         boolean allCatalog = exchange.getRequestURI().getQuery().endsWith("sort=POPULARITY&direction=DESC");
         String adult = fault.equals("unknown-adult") ? "null" : "false";

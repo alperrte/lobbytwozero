@@ -41,6 +41,16 @@ public class SecurityContextCurrentUser implements CurrentUserPort {
 		return roles != null && roles.stream().anyMatch(EventRoles.EVENT_CREATORS::contains);
 	}
 
+	@Override
+	public boolean isModeratorOrAdmin() {
+		JwtAuthenticationToken jwtAuthentication = authenticatedJwt();
+		if (jwtAuthentication == null) {
+			return false;
+		}
+		List<String> roles = jwtAuthentication.getToken().getClaimAsStringList(TokenClaims.ROLES);
+		return roles != null && roles.stream().anyMatch(EventRoles.MODERATION_ROLES::contains);
+	}
+
 	private static JwtAuthenticationToken authenticatedJwt() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication instanceof JwtAuthenticationToken jwtAuthentication && authentication.isAuthenticated()) {

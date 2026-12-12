@@ -14,6 +14,7 @@ import org.hibernate.annotations.UuidGenerator;
 import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.EventStatus;
 import com.ltz.event.domain.enums.EventType;
+import com.ltz.event.domain.exception.EventStateConflictException;
 import com.ltz.event.domain.exception.InvalidEventScheduleException;
 import com.ltz.event.domain.exception.InvalidEventScheduleException.Reason;
 
@@ -96,8 +97,8 @@ public class Event {
 	@Column(nullable = false, length = 32)
 	private EventStatus status;
 
-	/** Katılımcı sınırı (EVT-13); null = sınırsız. */
-	@Column(name = "capacity", updatable = false)
+	/** Katılımcı sınırı (EVT-13); null = sınırsız. Güncellemede (EVT-14) katılımcı sayısının altına inemez. */
+	@Column(name = "capacity")
 	private Integer capacity;
 
 	/**
@@ -190,6 +191,48 @@ public class Event {
 		event.createdAt = created;
 		event.updatedAt = created;
 		return event;
+	}
+
+	/**
+	 * Etkinliği günceller (EVT-14). Çağıran, satır kilitliyken sahipliği ve etkinliğin başlamadığını denetlemiş
+	 * olmalıdır. Oluşturma ile aynı zaman ve kontenjan kuralları uygulanır; tür, sahip ve durum değişmez. Kural
+	 * ihlalinde hiçbir alan değişmez.
+	 *
+	 * @throws EventStateConflictException yeni kontenjan mevcut katılımcı sayısının altındaysa
+	 */
+	public void revise(Options options, String newTitle, String newDescription, Period period, Instant now) {
+		if (options.capacity() != null && options.capacity() < participantCount) {
+			throw new EventStateConflictException(EventStateConflictException.Reason.CAPACITY_BELOW_PARTICIPANTS);
+		}
+		Event revised = schedule(organizerId, type, options, newTitle, newDescription, period, now);
+		gameId = revised.gameId;
+		platforms.clear();
+		platforms.addAll(revised.platforms);
+		capacity = revised.capacity;
+		title = revised.title;
+		description = revised.description;
+		startsAt = revised.startsAt;
+		endsAt = revised.endsAt;
+		updatedAt = revised.updatedAt;
+	}
+
+	/** Bitiş zamanı gelmiş mi. */
+	public boolean hasEndedAt(Instant now) {
+		return !endsAt.isAfter(now);
+	}
+
+	/**
+	 * Verilen andaki durum; yalnız yeni yönetim ve oylama kuralları için zamana göre türetilir. Saklanan ve yanıtlarda
+	 * dönen durum değiştirilmez (otomatik durum geçişleri, EVT-16, uygulanmadı).
+	 */
+	public EventStatus statusAt(Instant now) {
+		if (status == EventStatus.CANCELLED) {
+			return EventStatus.CANCELLED;
+		}
+		if (status == EventStatus.COMPLETED || hasEndedAt(now)) {
+			return EventStatus.COMPLETED;
+		}
+		return status == EventStatus.ACTIVE || !startsAt.isAfter(now) ? EventStatus.ACTIVE : EventStatus.PLANNED;
 	}
 
 	/** Kalan kontenjan; sınırsız etkinlikte null. */

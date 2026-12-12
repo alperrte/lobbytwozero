@@ -9,8 +9,9 @@ import java.util.Set;
  * (docs-event/event-service/evt-01-kararlar-ve-varsayimlar.md). Auth'ta {@code PLAYER} temel roldür ve geri alınamaz
  * ({@code BASE_ROLE_REQUIRED}); bu yüzden pratikte kimliği doğrulanmış her aktif hesap oluşturabilir.
  *
- * <p>Güncelleme/iptal (EVT-14, EVT-15) için "sahip veya yetkili kullanıcı" kuralı ayrıca karara bağlanacaktır; bu küme
- * onlar için kullanılmaz. Kural tek yerde tutulur; SecurityConfig ve {@link SecurityContextCurrentUser} buradan okur.
+ * <p>Güncelleme ve iptal (EVT-14, EVT-15) yalnız organizatöre aittir; yönetici/moderatör müdahalesi ortak Admin
+ * aşamasına bırakılmıştır. {@link #MODERATION_ROLES} yalnız katılımcı listesini okumak için kullanılır. Kural tek yerde
+ * tutulur; SecurityConfig ve {@link SecurityContextCurrentUser} buradan okur.
  */
 public final class EventRoles {
 
@@ -20,6 +21,9 @@ public final class EventRoles {
 
 	/** Etkinlik oluşturabilen roller; öneksiz. */
 	public static final Set<String> EVENT_CREATORS = Set.of(PLAYER, MODERATOR, ADMIN);
+
+	/** Başkasının etkinliğinin katılımcı listesini görebilen roller; öneksiz. */
+	public static final Set<String> MODERATION_ROLES = Set.of(MODERATOR, ADMIN);
 
 	private EventRoles() {
 	}

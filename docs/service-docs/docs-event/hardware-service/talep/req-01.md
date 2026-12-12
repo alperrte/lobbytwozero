@@ -1,6 +1,6 @@
 # req-01 — hardware-service: pre-push "Code Quality (new violations)" kırmızı (8 ihlal, 6 kural satırı)
 
-> Kimden: Event Service (Nisa) · Kime: hardware-service sahibi (Alper) · Tarih: 2026-11-09 · Durum: **AÇIK**
+> Kimden: Event Service (Nisa) · Kime: hardware-service sahibi (Alper) · Tarih: 2026-11-09 · Durum: **KARŞILANDI** (2026-12-01 `pre-push backend`: hardware-service yeni lint ihlali 0)
 > Bu talep yalnız bildirimdir; Event Service tarafında hardware-service kodu değiştirilmedi.
 
 ## Bulgu
