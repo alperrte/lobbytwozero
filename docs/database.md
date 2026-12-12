@@ -134,6 +134,9 @@ Gösterim: **PK** birincil anahtar, **FK** servis içi yabancı anahtar, **REF**
 - `user_media` (faz 1b ile kullanımda): `kind` (`AVATAR|COVER`), `storage_key` (rastgele 128 bit, tekil), `content_type`, `byte_size` (iki sürümün toplamı), `width`, `height` (büyük sürüm), `frame_count`, `status` (`CURRENT|PENDING_DELETE`). `user_id` FK **`ON DELETE CASCADE`**; kullanıcı başına her tür için tek `CURRENT` satır (kısmi tekil indeks). Dosyalar diskte (`user_media` volume'ü): `<anahtar>.<uzantı>` ve `<anahtar>-s.<uzantı>`. `PENDING_DELETE` satırları yükleme sayacı penceresi (1 saat) dolana kadar tutulur çünkü saatlik yükleme sınırı bu satırlardan hesaplanır.
 - `inbox_events`: `event_id` PK, `event_type`, `producer`, `processed_at`. Olay yükü ve hesap kimliği saklanmaz.
 - `outbox_events` bu serviste henüz yoktur: giden olay üreten bir tüketici talebi çıkınca eklenir.
+- `inbox_events` satırları §5'teki 30 günlük süre dolunca zamanlanmış işle silinir (`ltz.user.inbox.retention`, en az 1 gün).
+
+**Uygulanan (2026-12-12): `V77__create_erased_accounts.sql`** — `erased_accounts`: `user_id` PK (Auth REF, FK yok), `erased_at`. Verisi silinen hesabın profilinin, kalan token ömründeki istekler ya da gecikmiş olaylarla yeniden oluşmasını engeller. Kişisel veri tutmaz.
 
 **Uygulanan (2026-10-30, LTZ-KER-USER-04): `V73__create_user_preferences.sql`** — `user_preferences`: `user_id` PK/FK (`ON DELETE CASCADE`), `locale` (`tr|en`), `theme` (`LIGHT|DARK|SYSTEM`), `reduced_motion`, `compact_layout` (sınırlı arayüz tercihleri; taslaktaki `favorite_genres`/`platforms` profilde durur), `updated_at`, `version`. Satır yoksa varsayılanlar geçerlidir. Onboarding durumu ayrı tablo değil, `user_profiles.onboarding_completed_at` sütunudur.
 

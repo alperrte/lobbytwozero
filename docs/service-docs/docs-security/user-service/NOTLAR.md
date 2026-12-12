@@ -23,11 +23,14 @@
 
 ## Bilinen sınırlar / izlenecekler
 
-- **Silme sonrası yeniden oluşma:** `GET /me` profili yoksa oluşturur. Hesap silindikten sonra, token ömrü (en çok 60 sn +
-  30 sn tolerans) içinde gelen bir istek yalnız `userId` içeren boş bir satırı yeniden açabilir (kişisel veri yoktur).
-  Auth'un olay tablosu hesaba `ON DELETE CASCADE` bağlı olduğundan, silinen hesabın bekleyen olayları da silinir.
-- **`inbox_events` temizlenmiyor.** Satırlar küçüktür; saklama süresi kararı verilene kadar silinmez. Üretici yeniden
-  deneme penceresinden kısa bir süreyle silinmemelidir.
+- **Silinen hesap geri gelmez (V77):** silme işlemi `erased_accounts`'a yalnız hesap kimliği ve zamanı yazar. Kalan token
+  ömründeki istekler `404 PROFILE_NOT_FOUND` alır, gecikmiş olaylar kabul edilip etkisiz bırakılır. Profil açan her yol
+  `ProfileProvisioner`'dan geçmelidir (hesap başına advisory lock; silmeyle yarışı kapatır); doğrudan
+  `insertIfAbsent` çağırma.
+- **`erased_accounts` süresiz tutulur.** Satırda kişisel veri yoktur; temizleme kararı verilmedi.
+- **`inbox_events` 30 gün sonra temizlenir** (`ltz.user.inbox.retention`). Süre, üreticinin yeniden deneme penceresinden
+  kısa yapılmamalıdır.
+
 ## Gizlilik, açık profil ve arama (faz 2)
 
 - **Tek kural:** `PrivacyRules` (sahip/arkadaş/üye/misafir × `PUBLIC/FRIENDS/PRIVATE`). Açık profil, toplu kart, arama ve
@@ -43,7 +46,8 @@
 - **Yansıma gecikmesi:** engel/arkadaşlık olayla gelir; Social'daki değişiklik birkaç saniye gecikmeyle yansır. Açık profil
   engel tablosunu her zaman denetler (yansıma boşken engel yok sayılır, misafirle aynı görünüm).
 - **Arama:** yalnız `ACTIVE`, en çok 20 sonuç, önek; LIKE özel karakterleri kaçırılır; Türkçe `ı/I/İ/i` aynı sayılır.
-  Kullanıcı başına arama oran sınırı **yok** (giriş zorunlu ve sonuç 20 ile sınırlı); kötüye kullanım görülürse eklenmeli.
+  Kullanıcı başına arama oran sınırı vardır (`SearchRateLimiter`, varsayılan dakikada 30; bellekte tutulur, yani her örnek
+  kendi sayacını sayar).
 - **Bilinen sınır:** özet sayıları (Library/Review) için üretici olaylar henüz yok; bölümler `UNAVAILABLE` döner.
 
 ## Profil görselleri (faz 1b)
@@ -81,9 +85,7 @@
   (kimlik ve izin silinmiş), böylece gecikmiş eski bir "bağlandı" kaldırmayı geri alamaz.
 - **Tekillik:** aynı SteamID64 iki hesapta etkin olamaz (DB `UQ(provider, external_id)` + olay öncesi denetim); ihlal
   `400 INVALID_EVENT` olur ve Auth'ta görünür. Tekillik asıl olarak Auth'ta uygulanmalıdır.
-- **Bilinen sınır:** bağlama/kaldırma olayı profil yoksa profili `ACTIVE` açar (`UserRegistered` gibi). Hesap silindikten
-  sonra gecikmiş bir olay profili yeniden oluşturabilir; Auth'un silinen hesabın bekleyen olaylarını sildiği (REQ-03) için
-  pratikte beklenmez.
+- Bağlama/kaldırma olayı profil yoksa profili `ACTIVE` açar (`UserRegistered` gibi); verisi silinmiş hesapta açmaz.
 - **NOT VERIFIED:** Auth olayı yayımlıyor (T4); gerçek token'la uçtan uca deneme yapılmadı.
 
 ## Öneri rızası (LIB-14, 2026-11-09)

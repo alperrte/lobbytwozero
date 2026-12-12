@@ -107,6 +107,7 @@ public abstract class IntegrationTestSupport {
         // (temizleyici doğrudan çağrılarak sınanır).
         registry.add("ltz.user.media.root", MEDIA_ROOT::toString);
         registry.add("ltz.user.media.cleanup-enabled", () -> "false");
+        registry.add("ltz.user.inbox.cleanup-enabled", () -> "false");
     }
 
     /** Gerçek sunucudaki filtre sırası: gövde sınırı, ardından Spring Security zinciri. */

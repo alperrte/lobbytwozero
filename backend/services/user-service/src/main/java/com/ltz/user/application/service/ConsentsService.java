@@ -9,11 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.user.domain.entity.UserConsents;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
 import com.ltz.user.infrastructure.persistence.repository.UserConsentsRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class ConsentsService {
 
     private final UserConsentsRepository consents;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -48,7 +46,7 @@ public class ConsentsService {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
         if (current == null) {
-            profiles.insertIfAbsent(userId, AccountStatus.ACTIVE.name(), null, now);
+            provisioner.provisionOrReject(userId, now);
             current = UserConsents.newRow(userId, now);
             current.applyRecommendation(command.recommendation(), now);
             try {

@@ -18,14 +18,12 @@ import com.ltz.user.application.port.ImageInspectorPort.ProcessedImage;
 import com.ltz.user.application.port.MediaStorageException;
 import com.ltz.user.application.port.MediaStoragePort;
 import com.ltz.user.domain.entity.UserMedia;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.enums.MediaKind;
 import com.ltz.user.domain.enums.MediaStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
 import com.ltz.user.infrastructure.config.MediaProperties;
 import com.ltz.user.infrastructure.persistence.repository.UserMediaRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +50,7 @@ public class MediaService {
     private final ImageInspectorPort inspector;
     private final MediaStoragePort storage;
     private final UserMediaRepository media;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final ProfileService profileService;
     private final TransactionTemplate transactions;
     private final Clock clock;
@@ -94,7 +92,7 @@ public class MediaService {
     }
 
     private List<UserMedia> swap(UserMedia created, Instant now) {
-        profiles.insertIfAbsent(created.getUserId(), AccountStatus.ACTIVE.name(), null, now);
+        provisioner.provisionOrReject(created.getUserId(), now);
         List<UserMedia> current = media.findByUserIdAndKindAndStatus(created.getUserId(), created.getKind(),
                 MediaStatus.CURRENT);
         current.forEach(UserMedia::markPendingDelete);
