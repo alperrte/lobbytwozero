@@ -5,6 +5,8 @@
 **Servisler:** `auth-service`, `user-service`, `mail-service`  
 **Veritabanları:** `auth_db`, `user_db`, `mail_db`
 
+> **Kod durumu (2026-12-12):** Aşağıdaki kutular tamamlanma göstergesi değildir; güncel durum `docs/api.md` içindedir. Discord bağlama kapsam dışıdır (User K8) ve kullanıcı bağlı Steam/Google hesabını kaldıramaz (B10). Açık kalanlar çoğunlukla uçtan uca doğrulama, diğer servislerle entegrasyon ve production hazırlığıdır (SMTP sağlayıcısı).
+
 Bu belge, Kerem'e atanacak geliştirme görevlerini içerir. Her `AUTH-XX`, `USER-XX` ve `MAIL-XX` maddesi ayrı bir görev olarak takip edilebilir. Tüm servisler Java Spring Boot, PostgreSQL, Flyway, Maven, Docker ve üzerinde anlaşılan `api` / `application` / `domain` / `infrastructure` katmanlı yapısına uygun geliştirilecektir.
 
 ---

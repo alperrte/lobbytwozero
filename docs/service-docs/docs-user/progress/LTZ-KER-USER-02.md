@@ -1,7 +1,7 @@
 # LTZ-KER-USER-02 — Açık Profil, Alan Bazlı Gizlilik ve Oyuncu Arama
 
 Sorumlu: Kerem. Görevler: USER-05, USER-06, USER-11, USER-12, USER-13. Tarih: 2026-10-30.
-Durum: **User tarafı tamamlandı (yerel doğrulama).** Çağıran servisler ve Auth kapsamı PENDING (T3, T6, T7, T8).
+Durum: **User tarafı tamamlandı (yerel doğrulama).** Auth kapsamı hazır (T3 kapandı); çağıran servislerle uçtan uca PENDING (T6, T7, T8).
 
 ## Yapılanlar
 

@@ -1,7 +1,7 @@
 # LTZ-KER-USER-03 — Steam Hesap Bağlantısı
 
 Sorumlu: Kerem. Görevler: USER-07, USER-08. Tarih: 2026-10-30.
-Durum: **User tarafı kodu ve testleri tamamlandı (223 test yeşil).** Auth tarafı (bağlama/kaldırma ucu ve olaylar) bekliyor (T4, [auth-requests-05](../integration/auth/auth-service-talepleri/auth-requests-05.md)).
+Durum: **User tarafı kodu ve testleri tamamlandı (223 test yeşil).** Auth bağlama ucu ve `ExternalIdentityLinked` olayı hazır, kaldırma iptal (T4, [auth-requests-05](../integration/auth/auth-service-talepleri/auth-requests-05.md)); uçtan uca NOT VERIFIED.
 
 ## Yapılanlar
 
@@ -45,5 +45,5 @@ Durum: **User tarafı kodu ve testleri tamamlandı (223 test yeşil).** Auth tar
 
 ## Açık işler
 
-- T4: Auth'un bağlama/kaldırma ucu ve olayları; Steam ile kayıtlı mevcut hesaplar için yeniden yayın.
+- T4: bağlama ucu ve olayı hazır; açık kalan gerçek token'la uçtan uca deneme. Steam ile kayıtlı mevcut hesapların yeniden yayını doğrulanmadı.
 - Testler (yukarıdaki liste).
