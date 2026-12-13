@@ -10,6 +10,9 @@ updates:
       time: "07:00"
       timezone: Europe/Istanbul
     open-pull-requests-limit: 3
+    # Yeni sürüm 7 gün beklemeden önerilmez (ele geçirilmiş paket riski). Güvenlik güncellemeleri bu süreden etkilenmez.
+    cooldown:
+      default-days: 7
     groups:
       compatible-updates:
         patterns: ["*"]
@@ -23,6 +26,8 @@ updates:
       time: "07:00"
       timezone: Europe/Istanbul
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       compatible-updates:
         patterns: ["*"]
@@ -44,6 +49,8 @@ updates:
       time: "07:00"
       timezone: Europe/Istanbul
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       compatible-updates:
         patterns: ["*"]
@@ -59,6 +66,8 @@ updates:
       time: "07:00"
       timezone: Europe/Istanbul
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       compatible-updates:
         patterns: ["*"]
