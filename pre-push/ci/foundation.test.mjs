@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanSecrets } from './secrets.mjs';
-import { selectScope, gatePassed } from './changes.mjs';
+import { selectScope, gatePassed, sourceConsumers } from './changes.mjs';
+import { readModules, repositoryRoot } from '../../lib/quality-tools.mjs';
 import { verifyArchive, extractExecutable, tools } from './install-tool.mjs';
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 test('unknown, renamed/deleted, parent and automation paths choose broad scope; product docs avoid Maven', () => {
   const available = ['services/game-service', 'services/library-service', 'services/api-gateway'];
@@ -22,9 +25,33 @@ test('unknown, renamed/deleted, parent and automation paths choose broad scope; 
     'backend/services/game-service/src/main/java/com/ltz/game/infrastructure/security/Config.java', 'backend/services/game-service/src/main/resources/application.properties', 'backend/services/game-service/src/main/resources/db/migration/V1__fixture.sql']) {
     assert.deepEqual(select([file]).modules, ['services/game-service'], file);
   }
-  for (const file of ['backend/services/removed-service/pom.xml', 'backend/config/pmd.xml', 'backend/services/game-service/pom.xml', 'backend/services/game-service/src/main/java/com/ltz/game/api/GameController.java', 'backend/services/api-gateway/src/main/resources/application.properties']) {
+  for (const file of ['backend/services/removed-service/pom.xml', 'backend/config/pmd.xml', 'backend/services/game-service/pom.xml', 'backend/services/api-gateway/src/main/resources/application.properties']) {
     assert.deepEqual(select([file]).modules, available);
   }
+});
+test('a public api/ change stays in its module; no module depends on another through Maven', () => {
+  const available = ['services/game-service', 'services/library-service'];
+  assert.deepEqual(selectScope(['backend/services/game-service/src/main/java/com/ltz/game/api/GameController.java'], available).modules, ['services/game-service']);
+});
+test('a source that other modules compile in their contract tests also selects those modules', () => {
+  const available = readModules(repositoryRoot);
+  const auth = 'backend/services/auth-service/src/main/java/com/ltz/auth/';
+  const select = file => selectScope([auth + file], available).modules;
+  for (const module of ['auth', 'game', 'library', 'review']) assert.ok(select('infrastructure/security/TokenClaims.java').includes('services/' + module + '-service'), module);
+  assert.ok(select('domain/entity/Account.java').includes('services/hardware-service'));
+  assert.ok(select('application/port/AccountDataEraserPort.java').includes('services/library-service'));
+  assert.ok(!select('infrastructure/security/TokenClaims.java').includes('services/mail-service'));
+  assert.deepEqual(select('application/service/NotCompiledElsewhere.java'), ['services/auth-service']);
+  assert.deepEqual(sourceConsumers('services/auth-service', auth + 'domain/entity/Account.java', ['services/auth-service']), []);
+});
+test('reviews do not rerun LTZ CI; only a coverage policy review does', () => {
+  const read = name => fs.readFileSync(path.join(repositoryRoot, '.github/workflows', name), 'utf8').replace(/\r\n/g, '\n');
+  assert.doesNotMatch(read('ci.yml'), /pull_request_review/);
+  const approval = read('coverage-approval.yml');
+  assert.match(approval, /pull_request_review:\n {4}types: \[submitted, dismissed\]/);
+  assert.match(approval, /backend\/config\/coverage-policy\.json/);
+  assert.match(approval, /gh run rerun/);
+  assert.doesNotMatch(approval, /actions\/checkout/);
 });
 test('aggregate gate fails closed on failure/cancel/missing/unexpected skip, allows only inapplicable skip', () => {
   const scope = { backend: true, frontend: false, config: false, modules: ['services/game-service'] };
