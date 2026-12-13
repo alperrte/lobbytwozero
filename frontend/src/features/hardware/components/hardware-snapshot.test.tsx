@@ -7,7 +7,7 @@ import { HardwareSnapshot } from "./hardware-snapshot";
 
 const { profiles, profile, privacy } = vi.hoisted(() => ({ profiles: vi.fn(), profile: vi.fn(), privacy: vi.fn() }));
 vi.mock("../services/hardware-api", () => ({ hardwareApi: { profiles, profile, privacy } }));
-vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href={String("/profile/computers")}>{children}</a> }));
+vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 const first = { id: "first", name: "Manual computer", source: "MANUAL" };
 const second = { id: "second", name: "Laptop", source: "MANUAL" };
 const setup = () => render(<NextIntlClientProvider locale="tr" messages={tr}><HardwareSnapshot accountId="owner" /></NextIntlClientProvider>);
