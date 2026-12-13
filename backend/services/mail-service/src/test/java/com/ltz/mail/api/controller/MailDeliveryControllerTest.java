@@ -172,6 +172,22 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(1);
     }
 
+    /** Auth dili her denemede yeniden çözer; dil farkı aynı isteğin tekrarını çakışmaya çevirmemeli. */
+    @Test
+    void retryWithAnotherLocaleIsTheSameRequestAndKeepsTheFirstLocale() throws Exception {
+        UUID account = newAccount();
+        UUID key = UUID.randomUUID();
+        String body = verificationBody(key, account, EMAIL, "123456");
+
+        postJson(InternalApiPaths.VERIFICATION_CODES, bearer(account, MAIL_SEND_SCOPE),
+                body.replace("}", ",\"locale\":\"en\"}")).andExpect(status().isAccepted());
+        postJson(InternalApiPaths.VERIFICATION_CODES, bearer(account, MAIL_SEND_SCOPE), body)
+                .andExpect(status().isAccepted());
+
+        assertThat(messageCount()).isEqualTo(1);
+        assertThat(messageByKey(key)).containsEntry("locale", "en");
+    }
+
     @Test
     void sameKeyWithDifferentContentIsAConflict() throws Exception {
         UUID account = newAccount();

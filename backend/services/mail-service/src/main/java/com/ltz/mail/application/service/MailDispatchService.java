@@ -19,6 +19,7 @@ import com.ltz.mail.domain.entity.MailDeliveryAttempt;
 import com.ltz.mail.domain.entity.MailMessage;
 import com.ltz.mail.domain.enums.AttemptResult;
 import com.ltz.mail.domain.enums.MailLocale;
+import com.ltz.mail.domain.enums.MailStatus;
 import com.ltz.mail.infrastructure.config.WorkerProperties;
 import com.ltz.mail.infrastructure.persistence.repository.MailDeliveryAttemptRepository;
 import com.ltz.mail.infrastructure.persistence.repository.MailMessageRepository;
@@ -179,6 +180,10 @@ public class MailDispatchService {
             });
             log.info("Mail attempt recorded messageId={} attempt={} result={} status={}", message.getId(), attemptNo,
                     outcome.result(), message.getStatus());
+            if (message.getStatus() == MailStatus.FAILED) {
+                log.warn("Mail permanently failed messageId={} type={} error={}", message.getId(), message.getType(),
+                        message.getLastErrorCode());
+            }
         } catch (DataAccessException exception) {
             // Kayıt yeniden kiralandı (iyimser kilit) ya da hesap silindi; sonuç atılır, e-posta tekrar denenebilir.
             log.warn("Mail attempt result discarded messageId={} cause={}", message.getId(),

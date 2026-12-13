@@ -2600,6 +2600,8 @@
       "cancel": "Cancel"
     },
     "images": "Profile images",
+    "coverLabel": "Cover image",
+    "avatarLabel": "Profile photo",
     "changeCover": "Change cover",
     "changeAvatar": "Change photo",
     "remove": "Remove",

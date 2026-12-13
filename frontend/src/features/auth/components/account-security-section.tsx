@@ -30,9 +30,10 @@ function factorOf(value: string): { code: string } | { recoveryCode: string } | 
 /**
  * Hesap güvenliği: hesap düzeyi özeti ve Auth'un sunduğu kullanıcı işlemleri (2FA, Google/Steam bağlama, parola belirleme,
  * e-posta değiştirme, tüm oturumları kapatma). Hangi işlemin açık olduğunu `GET /me` belirler; yetki kararı sunucudadır.
- * Oturumları kapatan işlemlerden sonra kullanıcı yeniden girişe yönlendirilir.
+ * Oturumları kapatan işlemlerden sonra kullanıcı yeniden girişe yönlendirilir. 2FA açılıp kapanınca `onChanged` çağrılır;
+ * hesap türüne bağlı diğer bölümler kendini yeniler.
  */
-export function AccountSecuritySection() {
+export function AccountSecuritySection({ onChanged }: { onChanged?: () => void } = {}) {
   const t = useTranslations("AccountSettings.security");
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -81,7 +82,13 @@ export function AccountSecuritySection() {
   return (
     <div className="flex flex-col gap-8">
       <TierSummary me={me} />
-      <TwoFactorPanel me={me} onChanged={reload} />
+      <TwoFactorPanel
+        me={me}
+        onChanged={() => {
+          reload();
+          onChanged?.();
+        }}
+      />
       <LinkProvidersPanel me={me} />
       {me.passwordSet === false ? <PasswordSetPanel me={me} onClosed={() => setClosed(true)} /> : null}
       <EmailChangePanel me={me} onClosed={() => setClosed(true)} />

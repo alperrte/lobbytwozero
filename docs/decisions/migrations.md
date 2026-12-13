@@ -20,7 +20,7 @@
 - V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
 
 ## KEREM
-- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`; sıradaki boş V70)
+- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
 - V71–V80      → USER-SERVICE
 - V81–V90      → MAIL-SERVICE
 

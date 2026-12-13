@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.enums.LinkedProvider;
 import com.ltz.user.infrastructure.persistence.repository.LinkedAccountRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 class LinkedAccountEventHandler {
 
     private final LinkedAccountRepository accounts;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
 
     void linked(IncomingEvent event, Instant now) {
         UUID accountId = accountId(event);
@@ -40,7 +39,9 @@ class LinkedAccountEventHandler {
                 || accounts.existsByProviderAndExternalIdAndUserIdNot(provider.get(), subject, accountId)) {
             throw EventPayload.invalid();
         }
-        profiles.insertIfAbsent(accountId, AccountStatus.ACTIVE.name(), null, now);
+        if (!provisioner.provision(accountId, AccountStatus.ACTIVE, null, now)) {
+            return;
+        }
         accounts.upsertLinked(UUID.randomUUID(), accountId, provider.get().name(), subject, event.occurredAt());
     }
 
@@ -50,7 +51,9 @@ class LinkedAccountEventHandler {
         if (provider.isEmpty()) {
             return;
         }
-        profiles.insertIfAbsent(accountId, AccountStatus.ACTIVE.name(), null, now);
+        if (!provisioner.provision(accountId, AccountStatus.ACTIVE, null, now)) {
+            return;
+        }
         accounts.upsertUnlinked(UUID.randomUUID(), accountId, provider.get().name(), event.occurredAt());
     }
 

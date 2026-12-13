@@ -15,6 +15,7 @@ import com.ltz.mail.domain.enums.MailType;
 import com.ltz.mail.domain.exception.MailErrorCode;
 import com.ltz.mail.domain.exception.MailException;
 import com.ltz.mail.infrastructure.config.WorkerProperties;
+import com.ltz.mail.infrastructure.persistence.repository.ErasedAccountRepository;
 import com.ltz.mail.infrastructure.persistence.repository.MailMessageRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,10 @@ import lombok.extern.slf4j.Slf4j;
  * kesintisinde istek kaybolmaz. Kod/bağlantı şifreli yazılır, düz hâli hiçbir yerde tutulmaz ve loglanmaz.
  *
  * <p>Idempotency: aynı {@code idempotencyKey} + aynı içerik ikinci kez e-posta üretmez (sessizce kabul); aynı anahtar
- * farklı içerikle gelirse {@code 409}. İçerik karşılaştırması anahtarlı parmak iziyledir (düz özet değil).
+ * farklı içerikle gelirse {@code 409}. İçerik karşılaştırması anahtarlı parmak iziyledir (düz özet değil). Dil içeriğe
+ * dahil değildir: çağıran yeniden denemede dili farklı çözebilir, ilk kaydedilen dil geçerli kalır.
+ *
+ * <p>Verisi silinmiş hesaba geç ulaşan istek kabul edilir ({@code 202}) ama kaydedilmez; adres yeniden yazılmaz.
  */
 @Slf4j
 @Service
@@ -40,12 +44,18 @@ public class MailEnqueueService {
     private final PayloadCipherPort cipher;
     private final LinkPolicy linkPolicy;
     private final WorkerProperties worker;
+    private final ErasedAccountRepository erased;
     private final Clock clock;
 
     @Transactional
     public void enqueue(MailCommand command) {
         Instant now = clock.instant();
         validate(command, now);
+        erased.lock(command.accountId());
+        if (erased.isErased(command.accountId())) {
+            log.debug("Mail dropped for an erased account type={}", command.type());
+            return;
+        }
         String email = command.recipientEmail().strip();
         String fingerprint = cipher.fingerprint(canonical(command, email));
         UUID messageId = UUID.randomUUID();
@@ -92,7 +102,6 @@ public class MailEnqueueService {
         StringBuilder canonical = new StringBuilder();
         for (String part : new String[] {
                 type.name(), command.accountId().toString(), email,
-                command.locale() == null ? "" : command.locale().code(),
                 payload.code() == null ? "" : payload.code(),
                 payload.link() == null ? "" : payload.link(),
                 payload.validitySeconds() == null ? "" : payload.validitySeconds().toString(),

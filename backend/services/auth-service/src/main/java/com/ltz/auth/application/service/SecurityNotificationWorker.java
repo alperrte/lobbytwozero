@@ -1,0 +1,22 @@
+package com.ltz.auth.application.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+
+@Component
+@EnableScheduling
+@RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "ltz.auth.notifications", name = "worker-enabled", havingValue = "true",
+        matchIfMissing = true)
+public class SecurityNotificationWorker {
+
+    private final SecurityNotificationRelay relay;
+
+    @Scheduled(fixedDelayString = "${ltz.auth.notifications.poll-interval}")
+    void run() {
+        relay.processDue();
+    }
+}

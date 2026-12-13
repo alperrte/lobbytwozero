@@ -1,8 +1,8 @@
 package com.ltz.mail.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -230,5 +230,22 @@ class NoticeControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isNoContent());
 
         assertThat(messageCount()).isZero();
+    }
+
+    // ---------------------------------------------------------------- silinen hesap
+
+    @Test
+    void noticeForAnErasedAccountIsAcceptedButNeverStored() throws Exception {
+        UUID account = newAccount();
+        postNotice(UUID.randomUUID(), account, "Önce", "Silmeden önce").andExpect(status().isAccepted());
+
+        mockMvc.perform(delete(InternalApiPaths.ACCOUNT_ERASURE, account)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(account, ERASE_SCOPE)))
+                .andExpect(status().isNoContent());
+        postNotice(UUID.randomUUID(), account, "Sonra", "Silmeden sonra").andExpect(status().isAccepted());
+
+        assertThat(messageCount()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from erased_accounts where user_id = ?", Integer.class,
+                account)).isOne();
     }
 }

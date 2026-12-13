@@ -690,7 +690,7 @@ Authenticated (+ CSRF). Hesap kimliği yalnız token'dan alınır.
 - `confirm`: kod doğruysa adres değişir ve doğrulanmış sayılır; hesabın **tüm** oturumları iptal edilir, token sürümü artar, eski adrese gitmiş bekleyen parola sıfırlama bağlantıları geçersiz olur, cookie'ler silinir; yeni adresle yeniden giriş gerekir. Kod tek kullanımlıktır.
 - Parolasız (yalnız Google/Steam) hesap bu uçtan adres değiştiremez (`PASSWORD_REQUIRED`).
 - Yeni adres yalnız bekleyen kod satırında tutulur; süresi dolan kod (ve adres) temizlik işiyle, hesap silinirken silme akışıyla silinir.
-- Onaydan sonra **eski** adrese `EMAIL_CHANGED` güvenlik bildirimi gönderilir. **Açık (B12):** bildirim commit sonrası tek seferliktir; süreç o anda çökerse kaybolabilir.
+- Onaydan sonra **eski** adrese `EMAIL_CHANGED` güvenlik bildirimi gönderilir. Bildirim değişiklikle aynı işlemde kalıcı kuyruğa yazılır (aşağıdaki "güvenlik bildirimi teslimi" kaydı).
 
 #### Hata Durumları
 - 400: Doğrulama; yanlış parola (`CURRENT_PASSWORD_INVALID`); yanlış/eksik ikinci faktör (`INVALID_TWO_FACTOR_CODE`); kod yanlış/süresi dolmuş/deneme hakkı bitmiş veya adres bu arada başkasına geçmiş (`EMAIL_CHANGE_INVALID`, tek yanıt)
@@ -723,7 +723,7 @@ Tüketici servisler: Frontend
 Public (cookie okumaz; CSRF gerekmez). `reset` yetkisini gövdedeki tek kullanımlık token'dan alır.
 
 #### Davranış
-- `forgot` hesap varlığını sızdırmaz: bilinen/bilinmeyen/uygun olmayan (doğrulanmamış, askıda, parolasız) hesapta yanıt aynıdır; e-posta yalnız ACTIVE ve parolalı hesaba gider ve istek iş parçacığı dışında teslim edildiği için yanıt süresi teslimden bağımsızdır. Aynı e-posta için 15 dakikada 5 istek, hesap varlığından bağımsız sınırlıdır (`429`). Aynı hesap için 60 sn bekleme içindeki istek sessizce e-posta üretmez; yeni istek eski token'ı geçersiz kılar.
+- `forgot` hesap varlığını sızdırmaz: bilinen/bilinmeyen/uygun olmayan (doğrulanmamış, askıda, parolasız) hesapta yanıt aynıdır; e-posta yalnız ACTIVE ve parolalı hesaba gider ve istek iş parçacığı dışında teslim edildiği için yanıt süresi teslimden bağımsızdır. Ayrıca yanıt en az 500 ms sonra döner (`ltz.auth.password-reset.min-response-time`), böylece bilinen hesaptaki ek veritabanı yazımı süreden anlaşılmaz. Aynı e-posta için 15 dakikada 5 istek, hesap varlığından bağımsız sınırlıdır (`429`). Aynı hesap için 60 sn bekleme içindeki istek sessizce e-posta üretmez; yeni istek eski token'ı geçersiz kılar.
 - Token: 256 bit rastgele, 30 dk geçerli, tek kullanımlık, yalnız SHA-256 özeti saklanır. Bağlantı: `{FRONTEND_PUBLIC_URL}/auth/reset-password#token=<token>` (fragment sunucuya/Referer'a gitmez; frontend token'ı `reset` gövdesinde gönderir).
 - `reset` başarılıysa parola değişir, tüm oturumlar ve eski access token'lar iptal edilir. **Otomatik giriş yapılmaz, 2FA kapatılmaz** (giriş sonrası TOTP yine istenir).
 - Teslim edilemeyen token `DELIVERY_FAILED` ile geçersiz kılınır; yanıt gönderim iddia etmez.
@@ -794,7 +794,7 @@ Tüketici servisler: Frontend
 #### Endpoint
 - POST /api/v1/auth/account/deletion/request — yeniden doğrulama; yanıt `202 { "nextStep": "CONFIRM_BY_EMAIL" }`
 - POST /api/v1/auth/account/deletion/confirm — `{ "token": "…", "username": "…" }`; yanıt `202 { "nextStep": "DELETION_IN_PROGRESS" }`
-- POST /api/v1/auth/account/deletion/cancel — bekleme süresi içinde vazgeçme (aşağıda); yanıt `200 { "nextStep": "DELETION_CANCELLED" }`. Başarıda hesabın e-postasına `ACCOUNT_DELETION_CANCELLED` bildirimi gider (Mail V88; commit sonrası, en iyi çabayla)
+- POST /api/v1/auth/account/deletion/cancel — bekleme süresi içinde vazgeçme (aşağıda); yanıt `200 { "nextStep": "DELETION_CANCELLED" }`. Başarıda hesabın e-postasına `ACCOUNT_DELETION_CANCELLED` bildirimi gider (Mail V88; kalıcı kuyruktan teslim edilir)
 - **B ve C türü hesap** `request`/`confirm` ile kendi başına silemez: `403 DELETION_REQUIRES_SUPPORT`. Bunun yerine yöneticiye talep açar:
   - POST /api/v1/auth/account/deletion/support-request — `{ "message"?: "…" (≤500), "password"?, "code"? | "recoveryCode"? }`; `202` talep (`id, status, createdAt, decidedAt`). **Yeniden doğrulama ister** (silme isteğiyle aynı): parolalı hesapta `password`; parolasızda yakın zamanlı giriş (`recent-login-window`); TOTP açıksa `code` veya `recoveryCode`. **Parolasız hesap TOTP'siz talep açamaz** (`403 DELETION_REQUIRES_SECOND_FACTOR`): onaydan sonra vazgeçmenin tek yolu TOTP kodudur. Hesap başına tek bekleyen talep, ikinci istek aynısını döner. Reddedilen talepten sonra 24 saat yeni talep açılamaz (`429 DELETION_SUPPORT_COOLDOWN`). A türü `409 DELETION_SELF_SERVICE_AVAILABLE`, ADMIN `409 ADMIN_DELETION_FORBIDDEN`. Gövde isteğe bağlıdır.
   - GET /api/v1/auth/account/deletion/support-request — en son talep (`200`) ya da `204`.
@@ -1020,7 +1020,8 @@ UNIT + INTEGRATION (Auth tarafı; Admin tüketici testi yok). REQ-04-A hedef/hes
 
 - **Auth → her veri sahibi servis, hesap verisi silme (AUTH-16/17) — Auth tarafı IMPLEMENTED (2026-10-23):** `DELETE /internal/v1/accounts/{accountId}`, Yetkilendirme: Internal. Servis JWT'si (D4, `ServiceTokenIssuer`): başlık `typ=svc+jwt`, RS256 (JWKS); `iss=ltz-auth`, tek `aud=<servis>-service` (ör. `social-service`), `sub=svc:auth-service`, `scope=account:erase`, `account_id=<silinecek hesap>`, ömür 30 sn, `jti`. Hedef servis tümünü bağımsız doğrular; `sub` tam eşleşme ve `account_id` = yoldaki `{accountId}` zorunludur (aksi halde `403`); kullanıcı cookie'sine dayanmaz. İdempotent: `200`/`204` = veri silindi/anonimleştirildi (zaten yoksa da `204`); `202` dahil başka her yanıt başarısızlık sayılır ve tekrarlanır; yönlendirme izlenmez. Hedefler (16): `user, mail, game, library, review, social, messaging, lfp, community, content, event, hardware, recommendation, performance, admin, notification`. Auth'ta onay alan bir iç uç **yoktur**. Test Durumu: UNIT + INTEGRATION (gerçek HTTP).
 
-- **Auth → Mail, `WELCOME` bildirimi — IMPLEMENTED (2026-11-09, MAIL-AUTH-REQ-01):** mevcut `POST /internal/v1/mail/security-notifications` (`scope=mail:send`) ucuna `type=WELCOME`; `locale` User'dan okunabilirse eklenir (aşağıdaki MAIL-AUTH-REQ-02 kaydı), yoksa iki dilli. Tetik: e-posta doğrulaması başarıyla tamamlanınca (`EmailVerificationService`, Steam+e-posta dahil) ve Google ile yeni hesap ilk kez doğrulanmış e-postayla açılınca; **commit sonrası, en iyi çaba** (Mail hata verse doğrulama/kayıt başarılı kalır). Doğrulanmamış adrese gönderilmez. Tek seferlik: `idempotencyKey = UUID.nameUUIDFromBytes("WELCOME:" + accountId)`; tekrar doğrulama/bağlama ikinci mail üretmez. Mevcut hesaba Google/Steam bağlama `WELCOME` üretmez (hesap yeni değil; bağlamada `EXTERNAL_IDENTITY_LINKED` gider).
+- **Auth → Mail, `WELCOME` bildirimi — IMPLEMENTED (2026-11-09, MAIL-AUTH-REQ-01):** mevcut `POST /internal/v1/mail/security-notifications` (`scope=mail:send`) ucuna `type=WELCOME`; `locale` User'dan okunabilirse eklenir (aşağıdaki MAIL-AUTH-REQ-02 kaydı), yoksa iki dilli. Tetik: e-posta doğrulaması başarıyla tamamlanınca (`EmailVerificationService`, Steam+e-posta dahil) ve Google ile yeni hesap ilk kez doğrulanmış e-postayla açılınca; **kalıcı kuyruktan teslim** (aşağıdaki kayıt) (Mail hata verse doğrulama/kayıt başarılı kalır). Doğrulanmamış adrese gönderilmez. Tek seferlik: `idempotencyKey = UUID.nameUUIDFromBytes("WELCOME:" + accountId)`; tekrar doğrulama/bağlama ikinci mail üretmez. Mevcut hesaba Google/Steam bağlama `WELCOME` üretmez (hesap yeni değil; bağlamada `EXTERNAL_IDENTITY_LINKED` gider).
+- **Auth → Mail, güvenlik bildirimi teslimi (B12) — IMPLEMENTED (2026-12-12, V70):** tüm `security-notifications` türleri, değişikliği yapan işlemin içinde `auth_notification_outbox` tablosuna yazılır (alıcı adresi şifreli). İlk deneme commit sonrası hemen yapılır; `202` dışındaki sonuç ya da erişilememe halinde artan beklemeyle (10 sn → en çok 1 sa) yeniden denenir, teslim edilen satır silinir, 7 günde teslim edilemeyen satır silinir. Teslim en az bir kezdir; `idempotencyKey` yeniden denemelerde aynı kalır, Mail yinelenenleri bununla eler. Mail sözleşmesi değişmedi. **Test Durumu:** `SecurityNotificationRetryTest`, `SecurityNotificationTest`, `SecurityNotificationDeliveryFailureTest`.
 - **Auth → User, dil tercihi okuma + Mail'e `locale` — IMPLEMENTED (2026-11-10, MAIL-AUTH-REQ-02; Auth tarafı):** Auth, mail göndermeden hemen önce `GET /internal/v1/users/{userId}/locale` çağırır (`HttpUserLocaleClient`; adres `ltz.auth.deletion.service-urls.user`). Yetkilendirme: Internal; servis JWT'si `typ=svc+jwt`, `aud=user-service`, `sub=svc:auth-service`, `scope=preferences:locale:read`, `account_id=<userId>`, ömür 30 sn. Beklenen yanıt `{"locale":"tr"|"en"}`; başka her şey (404, 4xx/5xx, zaman aşımı, `de` gibi değer, ek alan) "dil bilinmiyor" sayılır ve `locale` Mail'e **hiç gönderilmez** (iki dilli mail). **En iyi çaba:** zaman aşımı en çok 2 sn, mail zaten commit sonrası ayrı iş parçacığında gittiği için kayıt/giriş akışı bloklanmaz. Yalnız başarılı değer hesap başına 60 sn önbelleğe alınır (hata/404 alınmaz; profil sonradan oluşabilir). Dil, adres ve yanıt gövdesi loglanmaz. `HttpMailServiceAdapter` dört Mail ucunun (`verification-codes`, `password-resets`, `account-deletions`, `security-notifications`) gövdesine `locale` ekler. **Yedek dil (arayüz dili, 2026-11-23):** kayıtlı tercih yoksa (kayıt anındaki doğrulama kodu, onboarding öncesi ilk giriş) Auth, isteğin `Accept-Language` başlığındaki ilk dil etiketini kullanır; frontend bu başlığa sitenin dilini (`<html lang>`: `tr`/`en`) yazar. Sıra: (1) User'daki kayıtlı tercih, (2) istek dili, (3) bilinmiyor → iki dilli mail. Başlık güvenilmez girdidir: en çok 128 karakter, ilk etiketin birincil alt etiketi tam eşleşmeyle `tr`/`en` doğrulanır, başka her değer sessizce yok sayılır; ham değer loglanmaz, hiçbir yere kalıcı yazılmaz ve User dil önbelleğine girmez. `Accept-Language` CORS'ta güvenli listededir (Gateway değişikliği gerekmez). Dil, mail kaydına istek iş parçacığında yakalanır (`RequestLocaleFilter`, dört dağıtıcı), teslim ayrı iş parçacığında olduğundan sonradan okunmaz. Yalnız profili olmayan hesap ve başlığı olmayan istek (iç çağrı, bazı tarayıcı yönlendirmeleri) iki dilli kalır. **User tarafı (`GET /internal/v1/users/{userId}/locale`) main'de mevcuttur (`InternalLocaleController`, 2026-11-16 doğrulandı);** uçtan uca DEV'de doğrulandı (2026-11-16, yalnız `AUTH_MAIL_ADAPTER=mail-service` ile): kayıtlı `en` tercihi ile parola sıfırlama maili yalnız İngilizce geldi, WELCOME Mail Service şablonundan gitti; `dev-smtp` adaptöründe bu zincir devre dışıdır. Test Durumu: UNIT (sahte User sunucusu) + DEV uçtan uca.
 - **Platform kapısı mekanizması — IMPLEMENTED (2026-11-09):** servis istemcisine `ltz.auth.service-clients.clients.<servis>.targets.mail-service=mail:notify` satırı eklenince `audience=mail-service` token'ı alır (`aud=mail-service`, `sub=svc:<servis>`, `account_id` yok); tanımsız istemci `403 SERVICE_AUDIENCE_FORBIDDEN`. Şu an üretimde hiçbir servise satır tanımlı değildir; `mail:send` Auth'a özel kalır.
 
@@ -1036,6 +1037,8 @@ Sorumlu: Kerem · Gateway: `/api/v1/user/**` · Görevler: USER-
 > Açık uçlar (2026-10-30, LTZ-KER-USER-02): `GET /api/v1/user/profiles/**` ve `GET /api/v1/user/media/*` misafire açıktır (token varsa doğrulanır); diğer tüm `/api/v1/user/**` uçları kimlik ister. Görünürlük kuralı tektir: "Gizlilik ayarlarım" kaydındaki tablo.
 >
 > Kimlik doğrulama (2026-10-30, LTZ-KER-USER-01 faz 1a): Kullanıcı uçları Auth'un RS256 imzasını JWKS ile, `typ=at+jwt`, `iss`, `aud` ⊇ `ltz-api`, UUID `sub` ve zorunlu `exp`/`nbf`/`iat` alanlarını doğrular; `iat` eksikse token reddedilir. İç uçlar (`/internal/**`) yalnız `typ=svc+jwt`, `aud=user-service` servis token'ı kabul eder; kullanıcı token'ı iç uçta, servis token'ı kullanıcı uçlarında geçmez. Mevcut `AUTH_SERVICE_URL`, `JWT_ISSUER`, `JWT_AUDIENCE` kullanılır, yeni ENV yoktur. Tanımsız her yol `denyAll`. Gerçek Auth token'ıyla uçtan uca doğrulama **NOT VERIFIED**.
+
+> Silinmiş hesap (V77): Hesap silme ucu çağrıldıktan sonra o hesap için profil **yeniden oluşturulmaz**. Token'ın kalan ömründe profil açan ya da yazan istekler (`GET`/`PATCH` profil, görsel yükleme, gizlilik, tercih ve rıza güncelleme, onboarding) `404 PROFILE_NOT_FOUND` alır.
 
 ### USER — Kendi profilimi getir (USER-01)
 
@@ -1075,6 +1078,7 @@ Yanıt e-posta, hesap durumu veya kimlik bilgisi içermez.
 
 #### Hata Durumları
 - 401: Token yok/geçersiz (imza, `iss`, `aud`, `typ`, süre, `iat`, UUID olmayan `sub`); servis token'ı
+- 404: `PROFILE_NOT_FOUND`: hesabın verisi silinmiş (profil yeniden oluşturulmaz)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -1260,7 +1264,7 @@ Internal. Gateway'e açık **değildir** (`/internal/**` route edilmez). Yalnız
 - accountId: UUID, zorunlu — silinecek hesap
 
 #### Response — 204
-Gövde yok. Önce hesabın **tüm** profil görseli dosyaları (güncel olanlar ve silinmeyi bekleyenler dahil) diskten silinir; sonra tek transaction'da profil satırı silinir (görsel üst veri satırları FK `ON DELETE CASCADE` ile gider). **İdempotenttir:** veri yoksa, ikinci çağrıda ya da bilinmeyen hesapta da `204`. Başka hesapların verisine dokunulmaz. `inbox_events` hesap kimliği taşımadığı için silinecek veri içermez.
+Gövde yok. Önce hesabın **tüm** profil görseli dosyaları (güncel olanlar ve silinmeyi bekleyenler dahil) diskten silinir; sonra tek transaction'da profil satırı silinir (görsel üst veri satırları FK `ON DELETE CASCADE` ile gider). **İdempotenttir:** veri yoksa, ikinci çağrıda ya da bilinmeyen hesapta da `204`. Başka hesapların verisine dokunulmaz. `inbox_events` hesap kimliği taşımadığı için silinecek veri içermez. Aynı transaction'da `erased_accounts` tablosuna yalnız hesap kimliği ve silinme zamanı yazılır; böylece kalan token ömründeki istekler ve gecikmiş olaylar profili geri getiremez.
 
 Dosyalar silinemezse (depo erişilemez) **hiçbir veri satırı silinmez** ve `503 ACCOUNT_ERASURE_PENDING` döner; Auth yeniden dener. Bu yüzden `204` her zaman "kişisel veri kalmadı" demektir.
 
@@ -1325,6 +1329,8 @@ Zarfta tanımsız alan reddedilir. Gövde en fazla 16 KB.
 }
 ```
 Olay `inbox_events` tablosunda `eventId` ile tekilleştirilir ve etkisiyle **aynı transaction'da** uygulanır: aynı `eventId` ikinci kez gelirse (eşzamanlı teslim dahil) `DUPLICATE` döner ve hiçbir şey değişmez. Geçersiz yük işlenmiş diye kaydedilmez, aynı olay düzeltilmiş yükle sonra işlenebilir. Olay yükü ve hesap kimliği tabloya yazılmaz.
+
+Verisi silinmiş hesaba ait olay `PROCESSED` döner (üretici yeniden denemez) ama hiçbir veri yazmaz. İşlenmiş `inbox_events` satırları 30 gün sonra temizlenir.
 
 #### Hata Durumları
 - 400: Zarf doğrulama hatası (`VALIDATION_FAILED`), üretici-olay uyuşmazlığı (`EVENT_PRODUCER_MISMATCH`), geçersiz yük ya da `accountId` ≠ `aggregateId` (`INVALID_EVENT`), desteklenmeyen sürüm, tanımsız zarf alanı
@@ -1987,6 +1993,8 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:auth-service`, `scope=mail:sen
 #### Response — 202
 Gövde yok. Aynı `idempotencyKey` + aynı içerik tekrar gelirse yine `202` döner ve ikinci e-posta kuyruğa alınmaz.
 
+Auth'un dört ucu için de (`verification-codes`, `password-resets`, `account-deletions`, `security-notifications`): `locale` "aynı içerik" karşılaştırmasına dahil değildir (yeniden denemede farklı gelirse ilk kaydedilen dil kullanılır). Mail verisi silinmiş hesaba ait istek `202` döner ama kaydedilmez.
+
 #### Hata Durumları
 - 400: Doğrulama (`VALIDATION_FAILED`, yalnız alan adı ve kural kodu döner; istek değeri geri yansıtılmaz); gövde okunamadı (`MALFORMED_REQUEST`)
 - 401: `Authorization: Bearer` başlığı var ama token geçersiz (`UNAUTHENTICATED`). Başlık hiç yoksa istek CSRF filtresinde `403` ile durur
@@ -2162,7 +2170,7 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:<servis>` (Mail'in izin tablos
 Servis alıcının e-posta adresini **vermez**: Mail adresi gönderim anında Auth'tan (`GET /internal/v1/accounts/{id}/contact`) çözer ve kalıcı yazmaz. Bilgilendirme tek dillidir; içeriği çağıran yerelleştirir. Bilinmeyen alan `400`. `kind` yalnız rengi ve etiketi belirler (INFO pembe "BİLGİLENDİRME", SUCCESS yeşil, WARNING turuncu, DANGER kırmızı "ÖNEMLİ").
 
 #### Response — 202
-Gövde yok. `202` isteğin kalıcı kuyruğa yazıldığı anlamına gelir; e-postanın gittiği anlamına gelmez. Adresi olmayan, doğrulanmamış ya da etkin olmayan (`ACTIVE` dışı) hesaba, ve silinmiş hesaba mail **gönderilmez** (çağırana ayrıca bildirilmez).
+Gövde yok. `202` isteğin kabul edildiği anlamına gelir; e-postanın gittiği anlamına gelmez. Verisi silinmiş hesaba ait istek `202` döner ama kuyruğa **yazılmaz** (V89). Adresi olmayan, doğrulanmamış ya da etkin olmayan (`ACTIVE` dışı) hesaba, ve silinmiş hesaba mail **gönderilmez** (çağırana ayrıca bildirilmez).
 
 #### Hata Durumları
 - 400: Doğrulama (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); içerik kabul edilemez (`INVALID_CONTENT`: kontrol/yön değiştirme karakteri, boş ya da yalnız biri verilmiş düğme); bağlantı izinli değil ya da https değil (`INVALID_LINK`)
@@ -2200,7 +2208,7 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:auth-service`, `scope=account:
 - accountId: UUID, zorunlu
 
 #### Response — 204
-Gövde yok. İdempotenttir: hesaba ait kayıt olmasa da `204` döner. Hesabın kuyruktaki e-postaları ve gönderim geçmişi silinir.
+Gövde yok. İdempotenttir: hesaba ait kayıt olmasa da `204` döner. Hesabın kuyruktaki e-postaları ve gönderim geçmişi silinir; `erased_accounts` tablosuna yalnız hesap kimliği ve zaman yazılır, böylece sonradan gelen bilgilendirme istekleri kaydedilmez.
 
 #### Hata Durumları
 - 400: `accountId` UUID değil (`MALFORMED_REQUEST`)

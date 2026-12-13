@@ -1,5 +1,6 @@
 package com.ltz.user.application.service;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,6 +12,7 @@ import com.ltz.user.application.port.MediaStoragePort;
 import com.ltz.user.domain.entity.UserMedia;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
+import com.ltz.user.infrastructure.persistence.repository.ErasedAccountRepository;
 import com.ltz.user.infrastructure.persistence.repository.ProfileCounterRepository;
 import com.ltz.user.infrastructure.persistence.repository.SocialProjectionRepository;
 import com.ltz.user.infrastructure.persistence.repository.UserMediaRepository;
@@ -21,7 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Auth'un hesap silme çağrısı (AUTH-16/17): hesaba ait tüm User verisini kalıcı olarak siler. İdempotenttir: veri
- * yoksa (ya da ikinci çağrıda) hiçbir şey silinmez ve işlem yine başarılıdır; Auth yalnız 2xx'i "silindi" sayar.
+ * yoksa (ya da ikinci çağrıda) hiçbir şey silinmez ve işlem yine başarılıdır; Auth yalnız 2xx'i "silindi" sayar. Silinen hesabın izi
+ * ({@code erased_accounts}) profilin yeniden açılmasını engeller.
  *
  * <p>Sıra: önce hesabın <b>tüm</b> görsel dosyaları (aktif ve silinmeyi bekleyenler dahil) silinir, sonra tek
  * transaction'da veri satırları: profil (görsel üst verisi ve gizlilik ayarları FK {@code ON DELETE CASCADE} ile gider),
@@ -39,9 +42,13 @@ public class AccountErasureService {
     private final SocialProjectionRepository social;
     private final ProfileCounterRepository counters;
     private final MediaStoragePort storage;
+    private final ErasedAccountRepository erased;
+    private final Clock clock;
 
     @Transactional
     public void erase(UUID accountId) {
+        // Kilit dosyalar listelenmeden alınır: eşzamanlı bir yükleme ya bu listede görünür ya da silme izine takılır.
+        erased.lock(accountId);
         List<UserMedia> files = media.findByUserId(accountId);
         try {
             for (UserMedia file : files) {
@@ -51,6 +58,7 @@ public class AccountErasureService {
             log.warn("Account erasure postponed: media storage unavailable, accountId={}", accountId);
             throw new UserException(UserErrorCode.ACCOUNT_ERASURE_PENDING);
         }
+        erased.markErased(accountId, clock.instant());
         int rows = profiles.deleteByUserId(accountId);
         int relations = social.deleteAllOf(accountId);
         int counterRows = counters.deleteFor(accountId);

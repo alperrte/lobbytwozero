@@ -13,7 +13,8 @@ import org.springframework.mock.env.MockEnvironment;
 class PasswordResetConfigTest {
 
     private static PasswordResetProperties properties(String linkBaseUrl) {
-        return new PasswordResetProperties(Duration.ofMinutes(30), Duration.ofSeconds(60), URI.create(linkBaseUrl));
+        return new PasswordResetProperties(Duration.ofMinutes(30), Duration.ofSeconds(60), URI.create(linkBaseUrl),
+                Duration.ZERO);
     }
 
     private static MockEnvironment profile(String name) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { AccountAgeSection, AccountDeletionSection, AccountSecuritySection, useRequireSession } from "@/features/auth";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -37,6 +38,8 @@ export function AccountSettings() {
   const consents = useRemote(enabled ? "consents" : null, getConsents);
   const steam = useRemote(enabled ? "steam" : null, getLinkedSteam);
   const active = useActiveSection(SECTION_IDS);
+  // Silme bölümü hesap türünü kendi okur; güvenlik ayarı değişince yeniden kurulur.
+  const [securityVersion, setSecurityVersion] = useState(0);
 
   if (!enabled) {
     return (
@@ -122,7 +125,7 @@ export function AccountSettings() {
           </SettingsCard>
 
           <SettingsCard id="security" icon="shield" title={t("security.title")}>
-            <AccountSecuritySection />
+            <AccountSecuritySection onChanged={() => setSecurityVersion((value) => value + 1)} />
           </SettingsCard>
 
           <SettingsCard id="age" icon="calendar" title={t("age.title")}>
@@ -130,7 +133,7 @@ export function AccountSettings() {
           </SettingsCard>
 
           <SettingsCard id="deletion" icon="trash" tone="danger" title={t("deletion.title")}>
-            <AccountDeletionSection />
+            <AccountDeletionSection key={securityVersion} />
           </SettingsCard>
         </div>
       </div>

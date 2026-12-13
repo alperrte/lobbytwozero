@@ -43,5 +43,7 @@ class AccountErasureStorageFailureTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).as("dosyalar silinemedi: veri satırı da silinmemeli").isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from user_media where user_id = ?", Integer.class, account))
                 .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from erased_accounts where user_id = ?", Integer.class, account))
+                .as("tamamlanmamış silme iz bırakmamalı").isZero();
     }
 }

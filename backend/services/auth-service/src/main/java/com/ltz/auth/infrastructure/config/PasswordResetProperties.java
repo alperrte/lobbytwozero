@@ -20,5 +20,6 @@ import jakarta.validation.constraints.NotNull;
 public record PasswordResetProperties(
         @NotNull @DurationMin(minutes = 5) @DurationMax(hours = 2) Duration tokenTtl,
         @NotNull @DurationMin(seconds = 1) Duration requestCooldown,
-        @NotNull URI linkBaseUrl) {
+        @NotNull URI linkBaseUrl,
+        @NotNull @DurationMin(millis = 0) @DurationMax(seconds = 2) Duration minResponseTime) {
 }

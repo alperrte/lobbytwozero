@@ -107,6 +107,7 @@ erDiagram
   accounts ||--o{ refresh_tokens : issues
   accounts ||--o{ account_status_history : tracks
   accounts ||--o{ security_events : logs
+  accounts ||--o{ auth_notification_outbox : "waits to notify"
 
   accounts {
     uuid id PK
@@ -168,11 +169,18 @@ erDiagram
     uuid account_id FK
     varchar type
   }
+  auth_notification_outbox {
+    uuid id PK
+    uuid account_id FK
+    varchar notification_type
+    bytea recipient_ciphertext
+    timestamptz next_attempt_at
+  }
 ```
 
 ## 3. user_db
 
-> Uygulanan (V71–V74): `user_profiles`, `user_media`, `inbox_events`, `privacy_settings`, `social_friendships`, `social_blocks`, `profile_counters`, `user_preferences` (V73: `locale`, `theme`, `reduced_motion`, `compact_layout`), `linked_accounts` (V74: yalnız Steam, token saklanmaz; aşağıdaki şema uygulanan hâldir), `user_consents` (V76: `user_id` PK/FK, `recommendation_granted`, `recommendation_changed_at`, `updated_at`, `version`; diyagramda gösterilmedi). Ayrıntı: [database.md §3.2](database.md).
+> Uygulanan (V71–V74): `user_profiles`, `user_media`, `inbox_events`, `privacy_settings`, `social_friendships`, `social_blocks`, `profile_counters`, `user_preferences` (V73: `locale`, `theme`, `reduced_motion`, `compact_layout`), `linked_accounts` (V74: yalnız Steam, token saklanmaz; aşağıdaki şema uygulanan hâldir), `user_consents` (V76: `user_id` PK/FK, `recommendation_granted`, `recommendation_changed_at`, `updated_at`, `version`; diyagramda gösterilmedi), `erased_accounts` (V77: `user_id` PK, `erased_at`; ilişkisiz, diyagramda gösterilmedi). Ayrıntı: [database.md §3.2](database.md).
 
 ```mermaid
 erDiagram
@@ -249,19 +257,16 @@ erDiagram
 
 ```mermaid
 erDiagram
-  mail_templates ||--o{ mail_messages : renders
   mail_messages ||--o{ mail_delivery_attempts : tries
 
-  mail_templates {
-    uuid id PK
-    varchar code
-    varchar locale
-    int version
+  erased_accounts {
+    uuid user_id PK "REF"
+    timestamptz erased_at
   }
   mail_messages {
     uuid id PK
     varchar idempotency_key UK
-    varchar template_code
+    varchar type "şablon dosyası adı"
     varchar recipient_email
     uuid recipient_user_id "REF"
     varchar status "PENDING|PROCESSING|SENT|FAILED"

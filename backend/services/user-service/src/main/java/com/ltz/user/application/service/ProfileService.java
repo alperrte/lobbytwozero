@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.user.application.mapper.ProfileMapper;
 import com.ltz.user.domain.entity.UserProfile;
 import com.ltz.user.domain.entity.UserProfile.ProfileChanges;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.enums.MediaStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
@@ -32,6 +31,7 @@ public class ProfileService {
     private final UserProfileRepository profiles;
     private final UserMediaRepository media;
     private final Clock clock;
+    private final ProfileProvisioner provisioner;
 
     /**
      * Profili döner; yoksa varsayılan değerlerle oluşturur. Profil normalde Auth'un {@code UserRegistered} olayıyla
@@ -66,7 +66,7 @@ public class ProfileService {
     UserProfile loadOrProvision(UUID userId) {
         return profiles.findById(userId).orElseGet(() -> {
             Instant now = clock.instant();
-            profiles.insertIfAbsent(userId, AccountStatus.ACTIVE.name(), null, now);
+            provisioner.provisionOrReject(userId, now);
             return profiles.findById(userId).orElseThrow();
         });
     }

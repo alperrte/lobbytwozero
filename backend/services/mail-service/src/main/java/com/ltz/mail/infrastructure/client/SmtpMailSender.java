@@ -57,8 +57,8 @@ public class SmtpMailSender implements MailSenderPort {
     private final byte[] logo;
 
     public SmtpMailSender(SmtpProperties properties) {
-        this.mailSender = buildSender(properties);
         this.from = parseFrom(properties.effectiveFromAddress());
+        this.mailSender = buildSender(properties, from.getAddress());
         this.logo = loadLogo();
         log.info("SMTP sender configured host={} port={} security={}", properties.effectiveHost(),
                 properties.effectivePort(), properties.effectiveSecurity());
@@ -127,7 +127,7 @@ public class SmtpMailSender implements MailSenderPort {
         return null;
     }
 
-    private static JavaMailSenderImpl buildSender(SmtpProperties properties) {
+    private static JavaMailSenderImpl buildSender(SmtpProperties properties, String fromAddress) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         SmtpSecurity security = properties.effectiveSecurity();
         sender.setHost(properties.effectiveHost());
@@ -140,6 +140,10 @@ public class SmtpMailSender implements MailSenderPort {
         }
         Properties smtp = sender.getJavaMailProperties();
         String prefix = security == SmtpSecurity.SSL ? "mail.smtps." : "mail.smtp.";
+        // Verilmezse Jakarta Mail selamlamada ve Message-ID'de makine adını (ve işletim sistemi kullanıcısını) kullanır:
+        // iç ad dışarı sızar ve ters DNS çözümlemesi gönderimi yavaşlatabilir.
+        smtp.put(prefix + "localhost", fromAddress.substring(fromAddress.lastIndexOf('@') + 1));
+        smtp.put("mail.from", fromAddress);
         smtp.put(prefix + "connectiontimeout", String.valueOf(properties.connectTimeout().toMillis()));
         smtp.put(prefix + "timeout", String.valueOf(properties.readTimeout().toMillis()));
         smtp.put(prefix + "writetimeout", String.valueOf(properties.writeTimeout().toMillis()));
