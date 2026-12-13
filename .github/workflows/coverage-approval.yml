@@ -1,0 +1,39 @@
+name: LTZ Coverage Approval
+# The coverage gate reads reviews only when a PR changes the coverage policy. For every other PR a review changes
+# nothing, so LTZ CI does not listen to reviews; this reruns it when an approval actually affects the result.
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+concurrency:
+  group: ltz-coverage-approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  rerun:
+    name: Rerun CI for coverage policy review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      # No checkout and no pull request code: only the GitHub API, with event values passed through env.
+      - name: Rerun LTZ CI when the coverage policy is part of the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if ! grep -qx 'backend/config/coverage-policy.json' <<<"$files"; then
+            echo 'Coverage policy unchanged; this review does not affect LTZ CI.'
+            exit 0
+          fi
+          run=$(gh run list --workflow ci.yml --commit "$HEAD_SHA" --event pull_request --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$run" ]; then echo 'No LTZ CI run for this head.'; exit 1; fi
+          gh run cancel "$run" || true
+          gh run watch "$run" > /dev/null || true
+          gh run rerun "$run"

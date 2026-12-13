@@ -184,14 +184,20 @@ Sabit **Quality Gate** sonucu secrets, Node ve hızlı kaynak kontrollerini her 
 Backend/front/config seçimi ayrı scope job'undan gelir. Sadece ürün Markdown/SVG değişikliğinde Maven/npm atlanabilir;
 bilinmeyen yol, otomasyon veya ortak config geniş kapsam seçer. Servis içi dar değişikliklerde yalnız ilgili Maven
 modülleri `-pl` ile seçilir. Parent, ortak kalite veya policy değişikliğinde tüm backend modülleri kapsanır.
-Gateway, servis POM'u, API/domain/application sözleşmesi, uygulama ayarı ve migration değişiklikleri de tüketici
-grafiği doğrulanmadığı için tüm backend'e genişler. Silinen/bilinmeyen servis güvenli geniş kapsam seçer.
+Gateway ve servis POM'u değişiklikleri tüm backend'e genişler; silinen/bilinmeyen servis de güvenli geniş kapsam seçer.
+Diğer servis içi değişiklikler (`api/` paketi dahil) yalnız kendi modülünü çalıştırır: servisler HTTP ile konuşur,
+bir modülün testi başka modülün koduna ancak onu kaynaktan derliyorsa bağlanır. Sözleşme testlerinin adıyla derlediği
+kaynaklar (ör. auth token sınıfları) değişince o modüller de seçilir (`changes.mjs` `sourceConsumers`). Test başka
+servisin kaynağını adlarını yazmadan (klasör tarayarak) okursa bu eşleşme kurulmaz; yazmayın.
 Rename/delete değişiklik listesine dahildir. Mevcut modüllerde Maven modülleri arası bağımlılık yoktur; yeni
 ortak modül eklendiğinde bağımlılık seçimi ve sentetik test DB listesi yeniden doğrulanmalıdır.
 
 Fork PR'larda pull_request kullanılır; pull_request_target, repository secret, privileged downstream veya self-hosted runner yoktur.
 GITHUB_TOKEN yalnız contents:read; checkout persist-credentials:false, Action'lar doğrulanmış tam SHA ile sabittir.
 Kullanıcı kaynaklı metin shell'e expression olarak gömülmez; SHA'lar env üzerinden ve format doğrulamasıyla kullanılır.
+Review göndermek LTZ CI'ı yeniden başlatmaz. Yalnız PR `backend/config/coverage-policy.json` değiştiriyorsa
+`coverage-approval.yml` aynı head'in CI koşusunu yeniden çalıştırır (fork PR'da owner elle yeniden çalıştırır).
+Bu iş akışı kod checkout etmez ve yalnız `actions: write` ile okuma yetkisi alır.
 PR başına concurrency eski koşuyu iptal eder; job'larda 3–25 dakika timeout vardır.
 Cache yalnız Maven/npm bağımlılıklarıdır; hedef çıktılar, ENV, token veya secret raporu cache/artifact'e girmez.
 Hiç artifact upload edilmez; retention depolama yükü yoktur. GitHub log retention ayarı owner kontrolündedir.
@@ -290,7 +296,7 @@ Resmî dil desteği, LTZ build'inin başarı kanıtı değildir.
 
 Amaç: herkes hızlı PR açabilsin, ama kod kalitesi **hiçbir zaman kötüleşmesin** ve eski borç **unutulmasın**.
 Maven'de Checkstyle ve PMD artık yalnız **raporlar** (`target/checkstyle-result.xml`, `target/pmd.xml`); build'i
-kırmaz. Kararı `pre-push/ci/lint-ratchet.mjs` verir ve CI'da `Backend Verify (<modül>)` içinde (her seçili modül ayrı matrix bacağı ve ayrı PostgreSQL, en fazla 4 paralel), yerelde `backend-check`/`full`
+kırmaz. Kararı `pre-push/ci/lint-ratchet.mjs` verir ve CI'da `Backend Verify (<modül>)` içinde (her seçili modül ayrı matrix bacağı ve ayrı PostgreSQL, en fazla 8 paralel), yerelde `backend-check`/`full`
 içinde çalışır. Kurallar (`backend/config/checkstyle.xml`, `pmd.xml`) **değişmedi**, yeni kod için gevşetme yoktur.
 
 - **Eski borç donuk:** Bugünkü ihlaller `backend/config/quality-baseline.json` içinde servis → dosya → kural bazında
@@ -309,9 +315,9 @@ içinde çalışır. Kurallar (`backend/config/checkstyle.xml`, `pmd.xml`) **de�
   tablosu çıkar. Yerelde tabloyu görmek için: `node pre-push/ci/lint-ratchet.mjs report`.
 - **Sıfır tolerans (borç temizleyenler için):** `mvn -f backend/pom.xml -pl services/<servis> validate verify -Pstrict-quality`
   ihlal varsa build'i kırar. Borç sıfırlanınca `update` ile baseline'daki servis bölümü boşalır.
-- **İzolasyon:** Kapsam seçimi daraltıldı. Yalnız başka servisin hissedebileceği değişiklikler tüm backend'i çalıştırır:
-  `api-gateway`, bir servisin `pom.xml`'i ve dışa açılan `api/` paketi. Servis içi kod, kendi yapılandırması ve kendi
-  migration'ları yalnız kendi modülünü çalıştırır. Tüm servisler çalışsa bile başkasının borcu baseline'ı aşmadığı
+- **İzolasyon:** Yalnız `api-gateway` ve bir servisin `pom.xml`'i tüm backend'i çalıştırır. Servis içi kod, `api/`
+  paketi, kendi yapılandırması ve kendi migration'ları kendi modülünü (ve o kaynağı testinde derleyen modülleri)
+  çalıştırır. Tüm servisler çalışsa bile başkasının borcu baseline'ı aşmadığı
   için PR'ı kırmızı yapmaz.
 - **Sınır:** PMD sonucu derleme classpath'ine hafifçe bağlıdır; Windows ve Linux arasında nadiren sayı farkı görürsen
   baseline'ı **CI'ın (Linux) sonucuna** göre güncelle ve nedenini PR'da yaz. Bu kapı güvenlik açığı (SAST) taraması değildir.
