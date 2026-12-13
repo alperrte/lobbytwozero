@@ -155,4 +155,3 @@ function CardsSkeleton() {
     </div>
   );
 }
-
