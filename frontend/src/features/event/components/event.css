@@ -1,0 +1,136 @@
+/*
+ * Event ekranlarının görsel imzası. Kesik köşeli panel Content ile aynı biçimdedir (LTZ ortak dili) ama özelliğin kendi
+ * sınıf adıyla tanımlanır; özellikler birbirinin CSS'ine bağlanmaz. Yalnız globals.css semantik tokenları kullanılır
+ * (maskelerde de: maske yalnız saydamlığı okur). Kurallar `components` katmanındadır: Tailwind yardımcı sınıfları her zaman kazanır.
+ */
+@layer components {
+  /* Sağ üst köşesi kesik panel; kesik kenarın çizgisi ::after ile çizilir. Açılır listeler ve odak halkaları kırpılmaz. */
+  .ltz-evt-cut {
+    --ltz-cut: 14px;
+    --ltz-cut-bleed: 4000px;
+    position: relative;
+    clip-path: polygon(
+      calc(-1 * var(--ltz-cut-bleed)) calc(-1 * var(--ltz-cut-bleed)),
+      100% calc(-1 * var(--ltz-cut-bleed)),
+      100% 0,
+      calc(100% - var(--ltz-cut)) 0,
+      100% var(--ltz-cut),
+      calc(100% + var(--ltz-cut-bleed)) var(--ltz-cut),
+      calc(100% + var(--ltz-cut-bleed)) calc(100% + var(--ltz-cut-bleed)),
+      calc(-1 * var(--ltz-cut-bleed)) calc(100% + var(--ltz-cut-bleed))
+    );
+  }
+
+  .ltz-evt-cut:focus-within,
+  .ltz-evt-cut:has([aria-expanded="true"]) {
+    z-index: 20;
+  }
+
+  .ltz-evt-cut::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--ltz-cut);
+    height: var(--ltz-cut);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom left,
+      transparent calc(50% - 1px),
+      var(--ltz-border) calc(50% - 0.5px),
+      var(--ltz-border) calc(50% + 0.5px),
+      transparent calc(50% + 1px)
+    );
+  }
+
+  /* Kesik köşe, içeriği kırpan sürüm (banner ve kapaklar): görsel köşeden taşmaz. */
+  .ltz-evt-clip {
+    --ltz-cut: 18px;
+    clip-path: polygon(0 0, calc(100% - var(--ltz-cut)) 0, 100% var(--ltz-cut), 100% 100%, 0 100%);
+  }
+
+  /*
+   * Arena: oyun bağlantısı olmayan etkinliğin sahne görseli ve Etkinlikler banner'ı. Spot ışıkları, kırmızı ışık şeritleri ve
+   * perspektif zemin ızgarası yalnız tokenlarla çizilir; iki temada da `stage` yüzeyi üzerinde durur.
+   */
+  .ltz-evt-arena {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--ltz-on-stage);
+    background-color: var(--ltz-stage);
+    background-image:
+      radial-gradient(55% 85% at 74% -12%, color-mix(in srgb, var(--ltz-primary) 34%, transparent), transparent 72%),
+      radial-gradient(40% 70% at 104% 104%, color-mix(in srgb, var(--ltz-secondary) 24%, transparent), transparent 72%),
+      radial-gradient(30% 60% at -6% 110%, color-mix(in srgb, var(--ltz-primary) 18%, transparent), transparent 70%),
+      linear-gradient(to top, color-mix(in srgb, var(--ltz-primary) 12%, transparent), transparent 42%);
+  }
+
+  .ltz-evt-arena-floor {
+    position: absolute;
+    inset: auto -30% -42% -30%;
+    height: 78%;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--ltz-stage-border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--ltz-stage-border) 1px, transparent 1px);
+    background-size: 44px 44px;
+    transform: perspective(360px) rotateX(64deg);
+    transform-origin: 50% 100%;
+    mask-image: linear-gradient(to top, var(--ltz-scene-ink) 0%, transparent 78%);
+    opacity: 0.7;
+  }
+
+  .ltz-evt-arena-beams {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      conic-gradient(
+        from 166deg at 74% -8%,
+        transparent 0deg,
+        color-mix(in srgb, var(--ltz-on-stage) 9%, transparent) 9deg,
+        transparent 17deg,
+        transparent 26deg,
+        color-mix(in srgb, var(--ltz-on-stage) 7%, transparent) 33deg,
+        transparent 40deg
+      ),
+      linear-gradient(118deg, transparent 0 58%, color-mix(in srgb, var(--ltz-primary) 70%, transparent) 58% 58.35%, transparent 58.35%),
+      linear-gradient(118deg, transparent 0 61%, color-mix(in srgb, var(--ltz-primary) 40%, transparent) 61% 61.2%, transparent 61.2%),
+      linear-gradient(62deg, transparent 0 90%, color-mix(in srgb, var(--ltz-primary) 60%, transparent) 90% 90.35%, transparent 90.35%);
+  }
+
+  /* Tür amblemi: sahnenin odak noktası. Işıma renkten bağımsız bir derinlik verir; anlamı yanındaki metin taşır. */
+  .ltz-evt-emblem {
+    color: var(--ltz-primary);
+    filter: drop-shadow(0 0 14px color-mix(in srgb, var(--ltz-primary) 55%, transparent));
+  }
+
+  /* Amblemin kaidesi: iki kademeli, kesik kenarlı podyum. */
+  .ltz-evt-podium {
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--ltz-on-stage) 16%, var(--ltz-stage)), var(--ltz-stage));
+    border-top: 2px solid var(--ltz-primary);
+    box-shadow: 0 -10px 30px -12px color-mix(in srgb, var(--ltz-primary) 70%, transparent);
+    clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+  }
+
+  /* Takvim: aylık görünümde bugünün hücresi. */
+  .ltz-evt-today {
+    box-shadow: inset 0 0 0 1px var(--ltz-primary);
+  }
+
+  /* Seçilebilir kart (tür ve oylama seçenekleri): seçili olan marka kırmızısı kenar ve sol şeritle ayrılır. */
+  .ltz-evt-choice {
+    position: relative;
+  }
+
+  .ltz-evt-choice:has(:checked)::before {
+    content: "";
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: 3px;
+    background: var(--ltz-primary);
+  }
+}

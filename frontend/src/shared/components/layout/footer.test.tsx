@@ -83,7 +83,7 @@ describe("Footer", () => {
     expect(names("Destek")).toEqual(["Hakkımızda", "SSS", "İletişim"]);
   });
 
-  it("henüz yayınlanmamış öğeler bağlantı değil düz metindir, sahte rota üretilmez", async () => {
+  it("ürün öğeleri gerçek rotalara bağlanır, sahte rota üretilmez", async () => {
     const footer = await renderFooter();
 
     expect(within(footer).getByRole("link", { name: "Donanımlar" })).toHaveAttribute("href", "/tr/donanimlar");
@@ -92,14 +92,10 @@ describe("Footer", () => {
     expect(within(discover).getByRole("link", { name: "Haberler" })).toHaveAttribute("href", "/tr/haberler");
     for (const group of ["Topluluk"]) {
       const nav = within(footer).getByRole("navigation", { name: group });
-      // Gerçek rotası olan Topluluk ve Takım Bul bağlantıdır; Etkinlikler düz metin kalır.
-      expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/tr/topluluk", "/tr/takim-bul"]);
+      // Topluluk, Takım Bul ve Etkinlikler gerçek rotalarına bağlanır.
+      expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/tr/topluluk", "/tr/takim-bul", "/tr/etkinlikler"]);
     }
     expect(within(footer).getByRole("link", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
-    for (const name of ["Etkinlikler"]) {
-      expect(within(footer).queryByRole("link", { name })).toBeNull();
-      expect(within(footer).getByText(name).closest("a")).toBeNull();
-    }
   });
 
   it("gerçek destek sayfalarına bağlanır; Ana Sayfa ve Ayarlar tekrarlanmaz", async () => {

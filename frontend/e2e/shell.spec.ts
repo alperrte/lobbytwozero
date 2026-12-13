@@ -16,19 +16,20 @@ for (const width of widths) {
   });
 }
 
-test("gezinme yalnız gerçek rotaya bağlanır, hazır olmayanlar 'Yakında' işaretlidir", async ({
+test("gezinme yalnız gerçek rotaya bağlanır; tüm öğeler yayında olduğundan 'Yakında' görünmez", async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
 
   const nav = page.getByRole("navigation", { name: "Ana gezinme" });
-  await expect(nav.getByRole("link")).toHaveCount(13);
+  await expect(nav.getByRole("link")).toHaveCount(14);
   await expect(nav.getByRole("link", { name: "Performans", exact: true })).toHaveAttribute("href", "/tr/performans");
   await expect(nav.getByRole("link", { name: "İncelemeler", exact: true })).toHaveAttribute("href", "/tr/incelemeler");
   await expect(nav.getByRole("link", { name: "Haberler", exact: true })).toHaveAttribute("href", "/tr/haberler");
+  await expect(nav.getByRole("link", { name: "Etkinlikler", exact: true })).toHaveAttribute("href", "/tr/etkinlikler");
   await expect(nav.locator('a[href="#"]')).toHaveCount(0);
-  await expect(nav.getByText("Yakında", { exact: true })).toHaveCount(1);
+  await expect(nav.getByText("Yakında", { exact: true })).toHaveCount(0);
   await expect(nav).not.toContainText("Profil");
   await expect(nav).toContainText("Kampanyalar");
 });

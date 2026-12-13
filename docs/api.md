@@ -10162,7 +10162,7 @@ Sorumlu: Nisa · Gateway: `/api/v1/event/**` · Görevler: EVT-
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: oluşturma formu `/events/new`)
 
 > İstek, yanıt ve kurallar başlangıç sözleşmesiyle aynıdır.
 
@@ -10247,7 +10247,7 @@ UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok), Recommendation (REC-15, liste ucu); **content-service** (resmî duyuruyu etkinliğe bağlarken, çağıran yöneticinin kendi token'ıyla; yalnız `id`, `status`, `endsAt` okunur, `404` "etkinlik yok" sayılır. Bu alanların adı ve anlamı kırıcı biçimde değiştirilirse content etkilenir)
+Tüketici servisler: Frontend (`features/event`: detay `/events/[eventId]` ve düzenleme formu `/events/[eventId]/edit`), Recommendation (REC-15, liste ucu); **content-service** (resmî duyuruyu etkinliğe bağlarken, çağıran yöneticinin kendi token'ıyla; yalnız `id`, `status`, `endsAt` okunur, `404` "etkinlik yok" sayılır. Bu alanların adı ve anlamı kırıcı biçimde değiştirilirse content etkilenir)
 
 > Yanıt alanları başlangıç sözleşmesiyle aynıdır. `status` zaman geçince kendiliğinden değişmez (EVT-16 uygulanmadı). Content bu uçtan yalnız `id`, `status`, `endsAt` okur.
 
@@ -10311,7 +10311,7 @@ UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek content-service ile. 
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: etkinlik listesi `/events`)
 
 > Sözleşme başlangıçtakiyle aynıdır. Recommendation (REC-15) bu ucu değiştirilmeden kullanır.
 
@@ -10384,7 +10384,7 @@ UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek recommendation-servic
 
 Durum: IMPLEMENTED (KISMEN KARŞILANDI — Game arama sınırları sürüyor)
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: liste araması `/events?q=`)
 
 > Arama sözleşmesi başlangıçtakiyle aynıdır (KD-5/B). Sınırlar: yalnız önek, yalnız ana oyun, en çok 1000 eşleşme. Ayrıca yetişkin oyuna bağlı etkinlik oyun adıyla bulunamaz: Event aramayı token'sız yapar ve Game bu aramada yetişkin oyunları gizler; toplu doğrulama ise bağlamaya izin verir. Bu sınırlar teslimde bilinen eksikliktir ([req-01](service-docs/docs-event/game-service/talep/req-01.md)).
 
@@ -10430,7 +10430,7 @@ UNIT + SLICE + gerçek PostgreSQL + yalıtılmış gerçek game-service ile. Do�
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: liste ve takvim filtreleri)
 
 > Platform etkinliğin kendi alanıdır (KD-6/A; sözlük KD-6a).
 
@@ -10475,7 +10475,7 @@ UNIT + SLICE + gerçek PostgreSQL. Doğrulama ve sonuçlar: [entegrasyon raporu]
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: oluşturma/düzenleme formundaki oyun seçici)
 
 > Bağlantı oluşturmada kurulur; organizatör başlamadan önce güncellemeyle (EVT-14) değiştirebilir ya da kaldırabilir.
 
@@ -10504,7 +10504,7 @@ UNIT + gerçek PostgreSQL + yalıtılmış gerçek game-service ile. Doğrulama 
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: detaydaki Katıl düğmesi)
 
 > Katılma kuralları başlangıçtakiyle aynıdır (süren etkinliğe katılınabilir; ayrılan yeniden katılabilir). Ceza (EVT-10/11) yoktur. Eklenen tek şey `409` yanıtında `reason` ile aynı değeri taşıyan `code` alanıdır.
 
@@ -10553,7 +10553,7 @@ UNIT + SLICE + gerçek PostgreSQL (eşzamanlı kapasite; silme, iptal ve güncel
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: detaydaki "Kaydımı iptal et" (onaylı))
 
 > Yalnız kullanıcının **kendi** katılımını iptal eder; yasak/ceza yoktur. Süren etkinlikten ayrılınabilir. **Hata düzeltmesi:** bitmiş etkinlikten artık ayrılınamaz.
 
@@ -10631,7 +10631,7 @@ SLICE + gerçek PostgreSQL (bitmiş etkinlik, anonimleştirme, eşzamanlı katı
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: takvim `/events/calendar`)
 
 #### Endpoint
 GET /api/v1/event/events/calendar
@@ -10661,7 +10661,7 @@ SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuç
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: düzenleme formu `/events/[eventId]/edit`)
 
 > Katılımcılara değişiklik bildirimi henüz gitmez (ortak Notification aşaması).
 
@@ -10697,7 +10697,7 @@ SLICE + gerçek PostgreSQL (eşzamanlı katılımla kapasite dahil) + yalıtılm
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok); durum değişikliğini mevcut detay ve liste uçları gösterir
+Tüketici servisler: Frontend (`features/event`: detaydaki düzenleyici "Etkinliği iptal et" (onaylı)); durum değişikliğini mevcut detay ve liste uçları gösterir
 
 > Yönetici/moderatör iptali ortak Admin aşamasındadır. Katılımcılara bildirim henüz gitmez.
 
@@ -10728,7 +10728,7 @@ SLICE + gerçek PostgreSQL (eşzamanlı katılma ve ayrılmayla) + yalıtılmı�
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: detaydaki katılımcı bölümü)
 
 #### Endpoint
 GET /api/v1/event/events/{eventId}/participants
@@ -10755,7 +10755,7 @@ SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis (kimlikler User toplu
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: katılımlarım `/events/mine`)
 
 #### Endpoint
 GET /api/v1/event/me/participations
@@ -10783,7 +10783,7 @@ SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuç
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (henüz yok)
+Tüketici servisler: Frontend (`features/event`: detaydaki oylama bölümü (oluşturma, oy verme, sonuç))
 
 #### Endpoint
 - GET /api/v1/event/events/{eventId}/poll

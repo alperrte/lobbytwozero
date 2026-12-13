@@ -706,6 +706,10 @@
     "newsAnnouncements": {
       "title": "Official Announcements",
       "description": "Platform, event and campaign announcements from the LTZ team."
+    },
+    "events": {
+      "title": "Events",
+      "description": "Tournaments, game nights, community events and polls."
     }
   },
   "Footer": {
@@ -5566,6 +5570,483 @@
       "closedAt": "Closed: {time}",
       "expiryNote": "Expired listings are removed from the active list automatically.",
       "truncated": "Only the latest 200 listings are shown."
+    }
+  },
+  "Event": {
+    "meta": {
+      "home": {
+        "title": "Events",
+        "description": "Ongoing and upcoming tournaments, game nights, community events and polls."
+      },
+      "calendar": {
+        "title": "Event calendar",
+        "description": "See events in a monthly calendar."
+      },
+      "mine": {
+        "title": "My registrations",
+        "description": "Events you registered for and your registration history."
+      },
+      "create": {
+        "title": "Create event",
+        "description": "Create a new tournament, game night, community event or poll."
+      },
+      "edit": {
+        "title": "Edit event",
+        "description": "Update an event that has not started yet."
+      },
+      "detail": {
+        "title": "Event",
+        "description": "Event details, registration and participants."
+      }
+    },
+    "nav": {
+      "label": "Event sections",
+      "events": "Events",
+      "calendar": "Calendar",
+      "mine": "My registrations"
+    },
+    "actions": {
+      "create": "Create event"
+    },
+    "type": {
+      "TOURNAMENT": "Tournament",
+      "GAME_NIGHT": "Game night",
+      "COMMUNITY": "Community",
+      "POLL": "Poll",
+      "OTHER": "Other"
+    },
+    "platform": {
+      "PC": "PC",
+      "PLAYSTATION": "PlayStation",
+      "XBOX": "Xbox",
+      "NINTENDO_SWITCH": "Nintendo Switch",
+      "MOBILE": "Mobile",
+      "VR": "VR"
+    },
+    "phase": {
+      "upcoming": "Upcoming",
+      "ongoing": "Ongoing",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "registration": {
+      "current": "Registered",
+      "past": "Was registered"
+    },
+    "capacity": {
+      "count": "{count} / {capacity} participants",
+      "countUnlimited": "{count, plural, =0 {No participants yet} one {# participant} other {# participants}} · unlimited",
+      "full": "Full",
+      "remaining": "{count, plural, one {# spot left} other {# spots left}}",
+      "meter": "Capacity filled"
+    },
+    "person": {
+      "deleted": "Deleted user",
+      "unknown": "Unknown user",
+      "loading": "Loading…"
+    },
+    "state": {
+      "loading": "Loading events…",
+      "signInTitle": "Sign in to see events",
+      "signInDescription": "You need to sign in to see, join and create events.",
+      "signIn": "Sign in",
+      "errorTitle": "Events could not be loaded",
+      "retry": "Try again",
+      "loadingMore": "Loading…",
+      "loadMore": "Show more",
+      "eventErrorTitle": "The event could not be loaded"
+    },
+    "errors": {
+      "network": "The server could not be reached. Check your connection and try again.",
+      "validation": "The submitted information is invalid. Check the fields.",
+      "unauthorized": "Your session has ended. Sign in again.",
+      "forbidden": "You are not allowed to do this.",
+      "forbiddenManage": "Only the organizer can change this event.",
+      "forbiddenParticipants": "Only the organizer and registered players can see the participant list.",
+      "notFound": "Event not found.",
+      "pollNotFound": "This event has no poll.",
+      "notJoined": "You have no active registration for this event.",
+      "conflict": "The event changed in the meantime. Refresh the page and try again.",
+      "gameUnavailable": "The selected game is not available right now. Choose another game or remove it.",
+      "unprocessable": "The request could not be processed.",
+      "rateLimited": "Too many requests.",
+      "unavailable": "The service is not responding right now. Try again shortly.",
+      "notSupported": "This action is not available on the server right now.",
+      "server": "An unexpected error occurred. Try again shortly.",
+      "retryAfterMinutes": "Try again in {minutes} minutes.",
+      "retryAfterSeconds": "Try again in {seconds} seconds.",
+      "ALREADY_JOINED": "You are already registered for this event.",
+      "EVENT_NOT_OPEN": "The event is closed for registration.",
+      "EVENT_FULL": "The event is full.",
+      "ORGANIZER_CANNOT_JOIN": "Organizers cannot register for their own event.",
+      "EVENT_ALREADY_STARTED": "The event has started and can no longer be edited.",
+      "EVENT_ENDED": "The event has ended.",
+      "EVENT_CANCELLED": "The event was cancelled.",
+      "CAPACITY_BELOW_PARTICIPANTS": "Capacity cannot be lower than the number of registered participants.",
+      "GAME_IDENTITY_OPERATION_IN_PROGRESS": "A catalog correction is in progress for this game. Try again shortly.",
+      "GAME_IDENTITY_COORDINATION_UNAVAILABLE": "The game cannot be verified right now. Try again shortly.",
+      "GAME_SEARCH_TOO_BROAD": "The search matched too many games. Use a more specific word.",
+      "CALENDAR_TOO_BUSY": "There are too many events in this range. Narrow it with filters.",
+      "NOT_A_POLL_EVENT": "Polls only exist on poll events.",
+      "POLL_LOCKED": "The poll cannot be changed after the first vote.",
+      "VOTING_NOT_OPEN": "Voting is only open while the event is ongoing.",
+      "POLL_OPTIONS_NOT_UNIQUE": "Options must be different from each other.",
+      "INVALID_POLL_OPTION": "The selected option is not part of this poll. Refresh the page."
+    },
+    "game": {
+      "loading": "Loading game…",
+      "selected": "Selected game",
+      "clear": "Clear {label}",
+      "placeholder": "Search games",
+      "results": "Game results",
+      "searching": "Searching…",
+      "failed": "Games cannot be searched right now.",
+      "none": "No matching games."
+    },
+    "filters": {
+      "label": "Event search and filters",
+      "search": "Search events",
+      "searchPlaceholder": "Event name or game",
+      "type": "Event type",
+      "allTypes": "All types",
+      "platform": "Platform",
+      "allPlatforms": "All platforms",
+      "game": "Game",
+      "dateRange": "Date range",
+      "from": "Start date",
+      "to": "End date",
+      "clear": "Clear filters",
+      "date": "Date",
+      "preset": {
+        "ALL": "Any date",
+        "TODAY": "Today",
+        "WEEK": "This week",
+        "MONTH": "This month",
+        "CUSTOM": "Pick a date range"
+      }
+    },
+    "datePicker": {
+      "placeholder": "yyyy-mm-dd",
+      "open": "Open calendar",
+      "dialog": "Choose a date",
+      "today": "Today",
+      "clear": "Clear",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "month": "Month",
+      "year": "Year",
+      "invalid": "Enter a valid date (e.g. {example}).",
+      "hour": "Hour",
+      "minute": "Minute",
+      "time": "time",
+      "timeDialog": "choose hour and minute",
+      "done": "Done",
+      "needDate": "Pick a date first to choose the time.",
+      "afterStart": "Starts {time}"
+    },
+    "card": {
+      "when": "Time",
+      "organizer": "Organizer",
+      "game": "Game",
+      "platforms": "Platforms",
+      "gameUnknown": "No game info",
+      "gameLoading": "Loading game…",
+      "endsAt": "Ends {time}",
+      "capacityValue": "{count} / {capacity}",
+      "participants": "Participants",
+      "participantsUnlimited": "No limit",
+      "full": "Full",
+      "yours": "Your event",
+      "details": "Details",
+      "joined": "You signed up for the event.",
+      "previewBadge": "Preview"
+    },
+    "home": {
+      "title": "Events",
+      "description": "Tournaments, game nights, community events and polls.",
+      "emptyFilteredTitle": "No events match these filters",
+      "emptyFilteredDescription": "Loosen or clear the filters.",
+      "clearFilters": "Clear filters",
+      "emptyTitle": "No upcoming events",
+      "emptyDescription": "There are no ongoing or planned events right now.",
+      "createFirst": "Create the first event",
+      "resultCount": "{count, plural, one {# event} other {# events}}",
+      "ongoing": "Happening now",
+      "upcoming": "Upcoming",
+      "heroDescription": "Join tournaments, sign up for game nights and meet your community in the same lobby.",
+      "sectionCount": "{count, plural, one {# event} other {# events}}"
+    },
+    "calendar": {
+      "title": "Event calendar",
+      "description": "Ongoing and upcoming events, by month or by week.",
+      "today": "Today",
+      "previous": "Previous month",
+      "thisMonth": "This month",
+      "next": "Next month",
+      "tooBusyTitle": "Too many events this month",
+      "tooBusyDescription": "The calendar can show at most 200 events. Narrow it with a type, platform or game filter.",
+      "gridCaption": "Event calendar for {month}",
+      "dayButton": "{day}, {count, plural, =0 {no events} one {# event} other {# events}}",
+      "more": "+{count} more",
+      "continues": "cont.",
+      "ongoing": "(ongoing)",
+      "registered": "(registered)",
+      "legendOngoing": "Ongoing",
+      "legendRegistered": "Registered",
+      "timezone": "Times are in the {zone} time zone.",
+      "dayEmpty": "No events on {day}",
+      "emptyTitle": "No events this month",
+      "emptyDescription": "Go to another month or change the filters.",
+      "noneThisMonth": "No events on this month's days; there are events in the neighbouring weeks.",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "viewLabel": "Calendar view",
+      "view": {
+        "month": "Month",
+        "week": "Week"
+      },
+      "emptyWeekTitle": "No events this week",
+      "panelLabel": "Selected event and agenda",
+      "weekEvents": "This week's events",
+      "monthEvents": "This month's events",
+      "dayEmptyShort": "No events on this day.",
+      "weekCaption": "Weekly event calendar, {range}",
+      "clearSelection": "Clear selection",
+      "panelHint": "Select an event for details.",
+      "multiDay": "Multi-day",
+      "continuesUntil": "Until {time}",
+      "nextDay": "next day"
+    },
+    "poll": {
+      "loading": "Loading poll…",
+      "title": "Poll",
+      "none": "The organizer has not added a poll yet.",
+      "noneClosed": "This event had no poll.",
+      "edit": "Edit poll",
+      "totalVotes": "{count, plural, =0 {No votes} one {# vote in total} other {# votes in total}}",
+      "yourVote": "Your vote",
+      "resultLine": "{votes} votes · {percent}%",
+      "opensAtStart": "Voting opens when the event starts.",
+      "cancelledNoResults": "Results are not shown because the event was cancelled.",
+      "resultsPending": "Results are being prepared. Refresh the page.",
+      "resultsAfterEnd": "Results appear when the event ends. Until then you can change your vote.",
+      "voted": "Your vote was saved.",
+      "voting": "Saving…",
+      "vote": "Vote",
+      "changeVote": "Change my vote",
+      "lockNote": "The question and options cannot be changed after the first vote.",
+      "question": "Question",
+      "options": "Options",
+      "optionLabel": "Option {number}",
+      "removeOption": "Remove option {number}",
+      "addOption": "Add option",
+      "saving": "Saving…",
+      "save": "Save poll",
+      "cancelEdit": "Cancel",
+      "issue": {
+        "questionRequired": "Write a question.",
+        "questionTooLong": "The question can be at most {question} characters.",
+        "questionInvalid": "The question cannot contain line breaks or control characters.",
+        "optionsTooFew": "Write at least two options.",
+        "optionTooLong": "Each option can be at most {option} characters.",
+        "optionInvalid": "Options cannot contain control characters.",
+        "optionsNotUnique": "Options must be different from each other."
+      },
+      "errorTitle": "The poll could not be loaded",
+      "statusResults": "Results",
+      "statusOpen": "Voting open",
+      "statusSoon": "Opens with the event",
+      "statusClosed": "Voting closed",
+      "leading": "Leading",
+      "votes": "{count, plural, =0 {No votes} one {# vote} other {# votes}}",
+      "resultMeter": "Vote share for {option}"
+    },
+    "participants": {
+      "title": "Participants",
+      "titleCount": "Participants ({count})",
+      "restricted": "Only the organizer and registered players can see the participant list.",
+      "loading": "Loading participants…",
+      "empty": "No registered participants yet.",
+      "joinedAt": "Registered on {date}",
+      "errorTitle": "Participants could not be loaded",
+      "showAll": "Show all",
+      "showLess": "Back to avatars",
+      "more": "{count} more participants"
+    },
+    "detail": {
+      "notFoundTitle": "Event not found",
+      "notFoundDescription": "The event may have been removed or the link may be wrong.",
+      "back": "Events",
+      "when": "Time",
+      "until": "to",
+      "game": "Game",
+      "gameLoading": "Loading game…",
+      "gameUnknown": "No game info",
+      "platforms": "Platforms",
+      "about": "About this event",
+      "sidebar": "Registration and organizer",
+      "organizer": "Organizer",
+      "you": "You",
+      "notice": {
+        "joined": "You registered for the event.",
+        "left": "Your registration was cancelled.",
+        "cancelled": "The event was cancelled.",
+        "saved": "Changes saved.",
+        "created": "Event created."
+      },
+      "breadcrumb": "Breadcrumb",
+      "noGame": "No game selected",
+      "noPlatforms": "No platform specified",
+      "info": {
+        "when": "Date and time",
+        "participants": "Participants",
+        "status": "Status",
+        "zone": "{zone} time"
+      }
+    },
+    "participation": {
+      "title": "Registration",
+      "join": "Join",
+      "joining": "Registering…",
+      "registered": "You are registered for this event.",
+      "registeredPast": "You were registered for this event.",
+      "organizerNote": "You are the organizer of this event.",
+      "closed": "The event is closed for registration.",
+      "closedFull": "The event is full.",
+      "closedEnded": "The event has ended.",
+      "closedCancelled": "The event was cancelled.",
+      "leave": "Cancel my registration",
+      "leaveTitle": "Cancel your registration?",
+      "leaveDescription": "You will be removed from the participant list. You can register again if there is room.",
+      "leaveConfirm": "Cancel my registration",
+      "leaving": "Cancelling…",
+      "keep": "Keep it"
+    },
+    "manage": {
+      "edit": "Edit event",
+      "editClosed": "Started events cannot be edited.",
+      "cancel": "Cancel event",
+      "cancelTitle": "Cancel this event?",
+      "cancelDescription": "This cannot be undone. {count, plural, =0 {There are no registered participants.} one {# participant's registration will be cancelled.} other {# participants' registrations will be cancelled.}} Participants are not notified.",
+      "cancelConfirm": "Cancel event",
+      "cancelling": "Cancelling…",
+      "keep": "Keep event",
+      "title": "Manage event"
+    },
+    "form": {
+      "counter": "{count}/{max}",
+      "createTitle": "Create event",
+      "editTitle": "Edit event",
+      "editDescription": "Saving replaces all details with what is in this form.",
+      "forbiddenTitle": "You are not allowed to do this",
+      "forbiddenCreate": "Your account is not allowed to create events.",
+      "forbiddenEdit": "Only the organizer can change this event.",
+      "notFoundTitle": "Event not found",
+      "backToEvents": "Back to events",
+      "backToEvent": "Back to event",
+      "lockedTitle": "This event cannot be edited",
+      "locked": {
+        "upcoming": "The event can be edited.",
+        "ongoing": "The event has started; started events cannot be edited.",
+        "ended": "The event has ended.",
+        "cancelled": "The event was cancelled."
+      },
+      "basics": "Basics",
+      "type": "Type",
+      "typeLocked": "The type cannot be changed after creation.",
+      "pollHint": "You add the question and options on the event page after creating it.",
+      "title": "Title",
+      "description": "Description",
+      "schedule": "Time",
+      "timezone": "Times are in the {zone} time zone.",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "details": "Platform and capacity",
+      "replaceNote": "A game, platform or capacity you leave empty is removed from the event.",
+      "game": "Game (optional)",
+      "platforms": "Platforms (optional)",
+      "platformsNone": "No platform selected",
+      "capacity": "Capacity (optional)",
+      "capacityPlaceholder": "Unlimited",
+      "capacityHint": "Leave empty for unlimited. At most 100,000.",
+      "capacityHintEdit": "{count, plural, =0 {No registered participants yet.} one {# participant is registered; capacity cannot be lower.} other {# participants are registered; capacity cannot be lower.}}",
+      "saving": "Saving…",
+      "submitCreate": "Create event",
+      "submitEdit": "Save changes",
+      "cancel": "Cancel",
+      "issue": {
+        "typeRequired": "Choose a type.",
+        "titleRequired": "Write a title.",
+        "titleTooLong": "The title can be at most {max} characters.",
+        "titleInvalid": "The title cannot contain line breaks or control characters.",
+        "descriptionRequired": "Write a description.",
+        "descriptionTooLong": "The description can be at most {max} characters.",
+        "descriptionInvalid": "The description cannot contain control characters.",
+        "startRequired": "Choose a start date and time.",
+        "startPast": "The start must be in the future.",
+        "endRequired": "Choose an end date and time.",
+        "endBeforeStart": "The end must be after the start.",
+        "capacityInvalid": "Capacity must be a whole number between 1 and {max}.",
+        "capacityBelowParticipants": "Capacity cannot be lower than the {count} registered participants.",
+        "server": "The server did not accept this field. Check the value."
+      },
+      "createDescription": "Set up your event in a few steps; the preview on the right shows the card players will see.",
+      "typeSection": "Event type",
+      "typeHint": {
+        "TOURNAMENT": "Competitive matches and brackets",
+        "GAME_NIGHT": "Meet up to play together",
+        "COMMUNITY": "Chats, meetups and community business",
+        "POLL": "Ask the community and collect votes",
+        "OTHER": "Anything that fits no other category"
+      },
+      "titlePlaceholder": "For example: Friday night co-op",
+      "descriptionPlaceholder": "Rules, requirements and what participants should know",
+      "preview": "Preview",
+      "previewNote": "This is how it looks in the event list.",
+      "previewTitle": "Event title",
+      "previewNoDate": "No date and time selected",
+      "endMoved": "The end time was moved to {time} so it comes after the start.",
+      "endNoSlot": "No time is left on this day after the start. Move the end date forward."
+    },
+    "mine": {
+      "title": "My registrations",
+      "description": "Events you registered for. A registration does not mean you actually took part.",
+      "filterLabel": "Registration state",
+      "browse": "Browse events",
+      "state": {
+        "UPCOMING": "Upcoming",
+        "COMPLETED": "Past",
+        "CANCELLED": "Cancelled events",
+        "ALL": "All"
+      },
+      "empty": {
+        "UPCOMING": "You have no upcoming registrations",
+        "COMPLETED": "You have no past registrations",
+        "CANCELLED": "You have no registrations for cancelled events",
+        "ALL": "You have not registered for an event yet"
+      },
+      "record": {
+        "current": "Registered on {date}",
+        "left": "You cancelled your registration on {date}",
+        "eventCancelled": "The event was cancelled; your registration dropped"
+      },
+      "errorTitle": "Your registrations could not be loaded",
+      "leftNotice": "Your registration was cancelled.",
+      "tableCaption": "Your registrations",
+      "column": {
+        "event": "Event",
+        "date": "Date",
+        "game": "Game",
+        "record": "Registration",
+        "status": "Event status"
+      },
+      "status": {
+        "active": "Registered",
+        "activePast": "You were registered",
+        "left": "You cancelled",
+        "eventCancelled": "Registration dropped"
+      }
     }
   }
 }

@@ -36,7 +36,8 @@ export type PageId =
   | "forYouFriends"
   | "forYouPlayers"
   | "forYouEvents"
-  | "forYouHistory";
+  | "forYouHistory"
+  | "events";
 
 /** Footer sütunları: platform, destek ve alt satırdaki yasal bağlantılar. */
 export type PageSection = "platform" | "support" | "legal";
@@ -60,6 +61,8 @@ export const pages: readonly PageEntry[] = [
   { id: "forYouPlayers", href: "/for-you/players", indexable: false, follow: false, keywords: ["benzer oyuncular", "similar players"] },
   { id: "forYouEvents", href: "/for-you/events", indexable: false, follow: false, keywords: ["etkinlik önerisi", "event suggestions"] },
   { id: "forYouHistory", href: "/for-you/history", indexable: false, follow: false, keywords: ["öneri geçmişi", "recommendation history"] },
+  // Event uçlarının tamamı oturum ister (misafir 401): indekslenmez, sitemap dışıdır; yalnız global aramada bulunur.
+  { id: "events", href: "/events", indexable: false, follow: false, keywords: ["etkinlik", "etkinlikler", "events", "turnuva", "tournament", "oyun gecesi", "game night", "takvim", "calendar"] },
   { id: "performanceDashboard", href: "/performance/dashboard", indexable: false, keywords: ["performans paneli", "dashboard", "grafik", "rapor"] },
   { id: "performance", href: "/performance", indexable: false, keywords: ["performance", "performans", "fps", "cihaz"] },
   { id: "library", href: "/library", indexable: false, keywords: ["kütüphane", "library", "koleksiyon"] },
