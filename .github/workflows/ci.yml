@@ -211,6 +211,10 @@ jobs:
         working-directory: frontend
       - run: npm run test
         working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
       - run: node pre-push/ci/install-tool.mjs trivy
       - name: Scan frontend lockfile dependencies
         run: node pre-push/ci/dependencies.mjs frontend
@@ -219,17 +223,23 @@ jobs:
     needs: scope
     if: needs.scope.outputs.config == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           package-manager-cache: false
       - run: node pre-push/ci/install-tool.mjs trivy
       - run: node pre-push/ci/formats.mjs trivy
+      - name: Build changed service images
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node pre-push/ci/image-build.mjs "$BASE_SHA" "$HEAD_SHA"
   quality-gate:
     name: Quality Gate
     if: always()

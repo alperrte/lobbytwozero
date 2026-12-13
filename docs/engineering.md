@@ -161,7 +161,8 @@ Rapor tazeliği, en az bir test/modül, atlanmamış test ve coverage mevcudiyet
 hassas altyapıdır. CODEOWNERS'a birincil/yedek atanması ve bağımsız required review owner checklist'ine dahildir;
 bilinmeyen sahip atanmamıştır. Approval event'lerinde CI yeniden değerlendirilir; GitHub enforcement NOT VERIFIED.
 
-Trivy image taraması HIGH/CRITICAL eşiklerini korur. `images.mjs` her image için `LTZ_IMAGE_RESULT:` protokolüyle
+Trivy image taraması HIGH/CRITICAL eşiklerini korur; bulgu yalnız yayına çıkan (Dockerfile'ın son aşaması) image'da
+koşuyu düşürür, derleme aşaması image'ındaki bulgu uyarı olarak yazılır, tarama hatası her zaman düşürür. `images.mjs` her image için `LTZ_IMAGE_RESULT:` protokolüyle
 yalnız image, status, sayılar ve VulnerabilityID/Severity/PkgName/InstalledVersion/FixedVersion alanlarını iletir.
 Wrapper bunları yeniden allowlist ile doğrular ve repository DIŞINDA koşunun `trivy-images.safe.json` dosyasına yazar.
 Target path, description, title, excerpt, ham stdout/stderr veya credential kopyalanmaz. Kayıtlar kırpılmaz;
@@ -203,6 +204,8 @@ Cache yalnız Maven/npm bağımlılıklarıdır; hedef çıktılar, ENV, token v
 Hiç artifact upload edilmez; retention depolama yükü yoktur. GitHub log retention ayarı owner kontrolündedir.
 Hosted runner, dependency kurulumu ve taramalar için ağ gerekir; bu makinede erişim engeli görüldü.
 Kesin süre/kazanç ölçülmedi.
+Frontend işi üretim derlemesini (`next build`) de çalıştırır. Değişen Dockerfile'lar (`.dockerignore` değişince her
+Dockerfile çeşidi) Config Security işinde derlenir (`pre-push/ci/image-build.mjs`); image yayımlanmaz.
 
 ```powershell
 node pre-push/ci/node-tests.mjs
