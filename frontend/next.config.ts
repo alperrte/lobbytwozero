@@ -13,6 +13,8 @@ assertSafeApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL, isProduction);
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Next, AGENTS.md dosyasına yapay zekâ araçları için yükseltme talimatı yazmasın; sürümleri Dependabot izliyor.
+  experimental: { agentUpgrade: false },
   // Güvenlik başlıkları (docs/SECURITY.md §11): frame-ancestors, nosniff, Referrer-Policy, Permissions-Policy, HSTS (üretim).
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isProduction) }];

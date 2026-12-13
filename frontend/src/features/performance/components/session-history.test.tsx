@@ -8,7 +8,7 @@ import { SessionHistory } from "./session-history";
 
 const { sessions, series, report } = vi.hoisted(() => ({ sessions: vi.fn(), series: vi.fn(), report: vi.fn() }));
 vi.mock("../services/performance-api", () => ({ performanceApi: { sessions, series, report } }));
-vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href={String("/profile/computers")}>{children}</a> }));
+vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 const session: PerformanceSession = { id: "session-one", gameId: "game", gameTitle: "Saved Game", hardwareProfileId: null, deviceLinkId: null, source: "MANUAL", status: "COMPLETED", startedAt: "2026-01-01T10:00:00Z", endedAt: "2026-01-01T11:00:00Z", durationSeconds: 3600, sampleCount: 2 };
 const setup = () => render(<NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul"><SessionHistory accountId="owner" /></NextIntlClientProvider>);
 

@@ -7,7 +7,7 @@ import { PerformancePrivacy } from "./performance-privacy";
 
 const { consent, setConsent } = vi.hoisted(() => ({ consent: vi.fn(), setConsent: vi.fn() }));
 vi.mock("../services/performance-api", () => ({ performanceApi: { consent, setConsent } }));
-vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href={String("/profile/settings")}>{children}</a> }));
+vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 const setup = () => render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><PerformancePrivacy accountId="owner" onDataChanged={vi.fn()} /></NextIntlClientProvider>);
 describe("Performance privacy", () => {
   beforeEach(() => { vi.clearAllMocks(); consent.mockResolvedValue({ granted: false, grantedAt: null, revokedAt: null }); setConsent.mockResolvedValue({ granted: true, grantedAt: "2026-01-01T10:00:00Z", revokedAt: null }); });

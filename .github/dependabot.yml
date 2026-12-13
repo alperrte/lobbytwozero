@@ -27,7 +27,7 @@ updates:
       compatible-updates:
         patterns: ["*"]
         update-types: [minor, patch]
-    # eslint 10: eslint-config-next 16.4.6'nın içindeki eslint-plugin-import, jsx-a11y ve react peer aralıkları eslint 10'u
+    # eslint 10: eslint-config-next 16.5.0'nın içindeki eslint-plugin-import, jsx-a11y ve react peer aralıkları eslint 10'u
     # desteklemiyor (npm "invalid" der). Lint geçse de kurallar sessizce bozulabilir; eslint-config-next destek verince kaldırılır.
     ignore:
       - dependency-name: "eslint"
