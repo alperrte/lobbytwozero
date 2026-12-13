@@ -26,6 +26,10 @@ public interface AuthNotificationRepository extends JpaRepository<AuthNotificati
     @Query("select n from AuthNotification n where n.id = :id and n.nextAttemptAt <= :now")
     Optional<AuthNotification> findDueById(UUID id, Instant now);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from AuthNotification n where n.id = :id")
+    Optional<AuthNotification> findByIdForUpdate(UUID id);
+
     @Modifying(flushAutomatically = true)
     @Query("delete from AuthNotification n where n.createdAt < :cutoff")
     int deleteCreatedBefore(Instant cutoff);

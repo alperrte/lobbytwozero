@@ -1993,6 +1993,8 @@ Internal. `svc+jwt`, `aud=mail-service`, `sub=svc:auth-service`, `scope=mail:sen
 #### Response — 202
 Gövde yok. Aynı `idempotencyKey` + aynı içerik tekrar gelirse yine `202` döner ve ikinci e-posta kuyruğa alınmaz.
 
+Auth'un dört ucu için de (`verification-codes`, `password-resets`, `account-deletions`, `security-notifications`): `locale` "aynı içerik" karşılaştırmasına dahil değildir (yeniden denemede farklı gelirse ilk kaydedilen dil kullanılır). Mail verisi silinmiş hesaba ait istek `202` döner ama kaydedilmez.
+
 #### Hata Durumları
 - 400: Doğrulama (`VALIDATION_FAILED`, yalnız alan adı ve kural kodu döner; istek değeri geri yansıtılmaz); gövde okunamadı (`MALFORMED_REQUEST`)
 - 401: `Authorization: Bearer` başlığı var ama token geçersiz (`UNAUTHENTICATED`). Başlık hiç yoksa istek CSRF filtresinde `403` ile durur

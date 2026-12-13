@@ -113,6 +113,29 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         assertThat(pending(account)).isZero();
     }
 
+    @Test
+    void kirasiDolanEskiDenemeninHatasiYeniKirayiEzmez() throws Exception {
+        UUID account = newActive();
+        String email = emailOf(account);
+        mailPort.failNotifications(email, ALWAYS);
+        suspend(account);
+        await().atMost(TIMEOUT).until(() -> "IllegalStateException".equals(lastError(account)));
+        // Gönderim sürerken kira dolup satırı başka bir kopya almış gibi davranılır.
+        mailPort.duringNextNotification(email, () -> jdbc.update("update auth_notification_outbox set "
+                + "attempts = attempts + 1, last_error = 'NEWER' where account_id = ?", account));
+        jdbc.update("update auth_notification_outbox set next_attempt_at = now() - interval '1 second' "
+                + "where account_id = ?", account);
+
+        relay.processDue();
+
+        assertThat(lastError(account)).isEqualTo("NEWER");
+    }
+
+    private String lastError(UUID account) {
+        return jdbc.queryForObject("select last_error from auth_notification_outbox where account_id = ?", String.class,
+                account);
+    }
+
     private void suspend(UUID account) throws Exception {
         administration.changeStatus(newActive(), account, AccountStatus.SUSPENDED, "test");
     }

@@ -95,7 +95,9 @@ public class SecurityNotificationRelay {
 
     private void recordFailure(AuthNotification claimed, String errorCode) {
         String code = errorCode.substring(0, Math.min(errorCode.length(), 64));
-        transactionTemplate.executeWithoutResult(status -> repository.findById(claimed.getId())
+        // Kira dolup satırı başka bir deneme aldıysa (deneme sayısı değiştiyse) onun kirası ezilmez.
+        transactionTemplate.executeWithoutResult(status -> repository.findByIdForUpdate(claimed.getId())
+                .filter(notification -> notification.getAttempts() == claimed.getAttempts())
                 .ifPresent(notification -> {
                     notification.fail(clock.instant(), code, properties.initialBackoff(), properties.maxBackoff());
                     log.warn("Security notification not delivered type={} attempts={} cause={}",

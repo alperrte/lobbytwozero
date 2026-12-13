@@ -51,6 +51,13 @@ public class RecordingMailPortConfiguration {
 
         private final Map<String, AtomicInteger> failures = new ConcurrentHashMap<>();
 
+        private final Map<String, Runnable> hooks = new ConcurrentHashMap<>();
+
+        /** Bu adrese giden sonraki güvenlik bildirimi gönderilirken {@code action} bir kez çalışır. */
+        public void duringNextNotification(String email, Runnable action) {
+            hooks.put(email.toLowerCase(Locale.ROOT), action);
+        }
+
         /** Bu adrese giden sonraki {@code times} güvenlik bildirimi teslim hatası verir. */
         public void failNotifications(String email, int times) {
             failures.put(email.toLowerCase(Locale.ROOT), new AtomicInteger(times));
@@ -58,6 +65,10 @@ public class RecordingMailPortConfiguration {
 
         @Override
         public void sendSecurityNotification(SecurityNotificationMail mail) {
+            Runnable hook = hooks.remove(mail.recipientEmail().toLowerCase(Locale.ROOT));
+            if (hook != null) {
+                hook.run();
+            }
             AtomicInteger remaining = failures.get(mail.recipientEmail().toLowerCase(Locale.ROOT));
             if (remaining != null && remaining.getAndDecrement() > 0) {
                 throw new IllegalStateException("Simulated mail outage");

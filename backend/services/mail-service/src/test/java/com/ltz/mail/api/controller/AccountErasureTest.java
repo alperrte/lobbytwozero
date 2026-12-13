@@ -2,12 +2,14 @@ package com.ltz.mail.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 
 import com.ltz.mail.IntegrationTestSupport;
 
@@ -45,6 +47,21 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("select count(*) from mail_messages where recipient_user_id = ?",
                 Integer.class, other)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from mail_delivery_attempts", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void authMailArrivingAfterErasureIsAcceptedButNotStored() throws Exception {
+        UUID account = newAccount();
+        mockMvc.perform(delete(PATH, account).header(HttpHeaders.AUTHORIZATION, bearer(account, ERASE_SCOPE)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post(InternalApiPaths.SECURITY_NOTIFICATIONS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(account, MAIL_SEND_SCOPE))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(notificationBody(UUID.randomUUID(), account, "kerem@example.com", "PASSWORD_CHANGED")))
+                .andExpect(status().isAccepted());
+
+        assertThat(messageCount()).isZero();
     }
 
     @Test
