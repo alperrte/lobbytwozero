@@ -48,6 +48,7 @@ describe("footerGroups", () => {
         else if (entry.id === "news") expect(entry.href).toBe("/news");
         else if (entry.id === "forYou") expect(entry.href).toBe("/for-you");
         else if (entry.id === "findTeam") expect(entry.href).toBe("/find-team");
+        else if (entry.id === "events") expect(entry.href).toBe("/events");
         else expect(entry.href).toBeUndefined();
       }
     }

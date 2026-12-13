@@ -83,7 +83,7 @@ export const navigationGroups: readonly NavGroup[] = [
         href: "/messages"
       },
       { id: "findTeam", labelKey: "findTeam", icon: "usersRound", service: "lfp-service", href: "/find-team" },
-      { id: "events", labelKey: "events", icon: "calendar", service: "event-service" }
+      { id: "events", labelKey: "events", icon: "calendar", service: "event-service", href: "/events" }
     ]
   },
   {

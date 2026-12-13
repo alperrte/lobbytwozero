@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import en from "@/shared/lib/i18n/messages/en.json";
 import { AppShell } from "./app-shell";
+import { NavItem } from "./nav-item";
 
 const location = vi.hoisted(() => ({ pathname: "/tr" }));
 
@@ -104,12 +105,12 @@ describe("AppShell", () => {
     expect(column.contains(screen.getByRole("contentinfo"))).toBe(false);
   });
 
-  it("yalnız gerçek rotayı bağlantı yapar; hazır olmayanlar 'Yakında' ile işaretlenir", () => {
+  it("yalnız gerçek rotayı bağlantı yapar; tüm öğeler yayında olduğundan 'Yakında' görünmez", () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
     const links = nav.querySelectorAll("a");
-    expect(links).toHaveLength(13);
+    expect(links).toHaveLength(14);
     expect(links[1]).toHaveAttribute("href", "/tr/oyunlar");
     expect(within(nav).getByRole("link", { name: "İncelemeler" })).toHaveAttribute("href", "/tr/incelemeler");
     expect(within(nav).queryByRole("button", { name: "İncelemeler — Yakında" })).not.toBeInTheDocument();
@@ -121,6 +122,7 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Performans" })).toHaveAttribute("href", "/tr/performans");
     expect(within(nav).getByRole("link", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
     expect(within(nav).getByRole("link", { name: "Haberler" })).toHaveAttribute("href", "/tr/haberler");
+    expect(within(nav).getByRole("link", { name: "Etkinlikler" })).toHaveAttribute("href", "/tr/etkinlikler");
     expect(links[0]).toHaveAttribute("href", "/tr");
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(nav.querySelectorAll('a[href="#"]')).toHaveLength(0);
@@ -130,8 +132,8 @@ describe("AppShell", () => {
     expect(nav).not.toHaveTextContent("Profil");
     expect(nav).not.toHaveTextContent("Bilgisayarlarım");
     expect(nav).toHaveTextContent("Kampanyalar");
-    // Haberler, İncelemeler, Sana Özel, Mesajlar, Takım Bul ve Performans dahil on üç bağlantı açıktır; yalnız Etkinlikler henüz hazır değildir.
-    expect(screen.getAllByText("Yakında")).toHaveLength(1);
+    // Etkinlikler dahil on dört bağlantı açıktır; hazır olmayan öğe kalmadı.
+    expect(screen.queryAllByText("Yakında")).toHaveLength(0);
   });
 
   it("14 öğeyi üç grupta, belirlenen sırayla sunar", () => {
@@ -183,21 +185,38 @@ describe("AppShell", () => {
     expect(library).not.toHaveTextContent(locale === "tr" ? "Yakında" : "Soon");
   });
 
-  it("'Yakında' öğeleri tıklanamaz: bağlantı değil, aria-disabled düğmedir", () => {
+  it("Etkinlikler gerçek rotaya bağlanır ve alt sayfalarda aktif kalır", () => {
+    location.pathname = "/tr/etkinlikler/takvim";
     renderShell();
-    const events = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
-    expect(events).toHaveAttribute("aria-disabled", "true");
-    expect(events.closest("a")).toBeNull();
-    // Haberler dahil on üç bağlantı açıktır; yalnız Etkinlikler pasiftir.
-    expect(
-      screen.getAllByRole("button", { name: /— Yakında$/ })
-    ).toHaveLength(1);
+    const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
+    const events = within(nav).getByRole("link", { name: "Etkinlikler" });
+    expect(events).toHaveAttribute("href", "/tr/etkinlikler");
+    expect(events).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: /— Yakında$/ })).toBeNull();
+  });
+
+  // "Yakında" davranışı NavItem'ın sözleşmesidir; yapılandırmada bekleyen öğe kalmadığı için doğrudan bileşenle sınanır.
+  function renderPendingItem() {
+    return render(
+      <NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul">
+        <ul>
+          <NavItem item={{ id: "pending", labelKey: "events", icon: "calendar" }} pathname="/" onNavigate={() => {}} />
+        </ul>
+      </NextIntlClientProvider>
+    );
+  }
+
+  it("'Yakında' öğeleri tıklanamaz: bağlantı değil, aria-disabled düğmedir", () => {
+    renderPendingItem();
+    const pending = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
+    expect(pending).toHaveAttribute("aria-disabled", "true");
+    expect(pending.closest("a")).toBeNull();
   });
 
   it("'Yakında' öğesine odaklanınca tooltip çıkar, Escape ile kapanır", () => {
-    renderShell();
-    const events = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
-    fireEvent.focus(events);
+    renderPendingItem();
+    const pending = screen.getByRole("button", { name: "Etkinlikler — Yakında" });
+    fireEvent.focus(pending);
     const tooltip = document.body.querySelector("span[aria-hidden='true'].fixed");
     expect(tooltip).toHaveTextContent("Etkinlikler — Yakında");
 

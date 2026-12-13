@@ -706,6 +706,10 @@
     "newsAnnouncements": {
       "title": "Resmî Duyurular",
       "description": "LTZ ekibinin platform, etkinlik ve kampanya duyuruları."
+    },
+    "events": {
+      "title": "Etkinlikler",
+      "description": "Turnuvalar, oyun geceleri, topluluk etkinlikleri ve oylamalar."
     }
   },
   "Footer": {
@@ -5568,6 +5572,483 @@
       "closedAt": "Kapatıldı: {time}",
       "expiryNote": "Süresi dolan ilanlar aktif listeden otomatik kaldırılır.",
       "truncated": "Yalnız son 200 ilan gösteriliyor."
+    }
+  },
+  "Event": {
+    "meta": {
+      "home": {
+        "title": "Etkinlikler",
+        "description": "Süren ve yaklaşan turnuvalar, oyun geceleri, topluluk etkinlikleri ve oylamalar."
+      },
+      "calendar": {
+        "title": "Etkinlik takvimi",
+        "description": "Etkinlikleri aylık takvimde gör."
+      },
+      "mine": {
+        "title": "Katılımlarım",
+        "description": "Kayıt olduğun etkinlikler ve katılım geçmişin."
+      },
+      "create": {
+        "title": "Etkinlik oluştur",
+        "description": "Yeni bir turnuva, oyun gecesi, topluluk etkinliği ya da oylama oluştur."
+      },
+      "edit": {
+        "title": "Etkinliği düzenle",
+        "description": "Başlamamış etkinliğinin bilgilerini güncelle."
+      },
+      "detail": {
+        "title": "Etkinlik",
+        "description": "Etkinlik bilgileri, katılım ve katılımcılar."
+      }
+    },
+    "nav": {
+      "label": "Etkinlik bölümleri",
+      "events": "Etkinlikler",
+      "calendar": "Takvim",
+      "mine": "Katılımlarım"
+    },
+    "actions": {
+      "create": "Etkinlik oluştur"
+    },
+    "type": {
+      "TOURNAMENT": "Turnuva",
+      "GAME_NIGHT": "Oyun gecesi",
+      "COMMUNITY": "Topluluk",
+      "POLL": "Oylama",
+      "OTHER": "Diğer"
+    },
+    "platform": {
+      "PC": "PC",
+      "PLAYSTATION": "PlayStation",
+      "XBOX": "Xbox",
+      "NINTENDO_SWITCH": "Nintendo Switch",
+      "MOBILE": "Mobil",
+      "VR": "VR"
+    },
+    "phase": {
+      "upcoming": "Yaklaşıyor",
+      "ongoing": "Sürüyor",
+      "ended": "Bitti",
+      "cancelled": "İptal edildi"
+    },
+    "registration": {
+      "current": "Kayıtlısın",
+      "past": "Kayıtlıydın"
+    },
+    "capacity": {
+      "count": "{count} / {capacity} katılımcı",
+      "countUnlimited": "{count, plural, =0 {Henüz katılımcı yok} other {# katılımcı}} · sınırsız",
+      "full": "Kontenjan doldu",
+      "remaining": "{count, plural, other {# yer kaldı}}",
+      "meter": "Kontenjan doluluğu"
+    },
+    "person": {
+      "deleted": "Silinmiş kullanıcı",
+      "unknown": "Bilinmeyen kullanıcı",
+      "loading": "Yükleniyor…"
+    },
+    "state": {
+      "loading": "Etkinlikler yükleniyor…",
+      "signInTitle": "Etkinlikler için giriş yap",
+      "signInDescription": "Etkinlikleri görmek, katılmak ve oluşturmak için oturum açman gerekir.",
+      "signIn": "Giriş yap",
+      "errorTitle": "Etkinlikler yüklenemedi",
+      "retry": "Yeniden dene",
+      "loadingMore": "Yükleniyor…",
+      "loadMore": "Daha fazla göster",
+      "eventErrorTitle": "Etkinlik yüklenemedi"
+    },
+    "errors": {
+      "network": "Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.",
+      "validation": "Gönderilen bilgiler geçersiz. Alanları kontrol et.",
+      "unauthorized": "Oturumun sona erdi. Yeniden giriş yap.",
+      "forbidden": "Bu işlem için yetkin yok.",
+      "forbiddenManage": "Bu etkinliği yalnız düzenleyicisi değiştirebilir.",
+      "forbiddenParticipants": "Katılımcı listesini yalnız düzenleyici ve kayıtlı oyuncular görebilir.",
+      "notFound": "Etkinlik bulunamadı.",
+      "pollNotFound": "Bu etkinlikte oylama yok.",
+      "notJoined": "Bu etkinlikte geçerli bir kaydın yok.",
+      "conflict": "Etkinlik bu arada değişti. Sayfayı yenileyip yeniden dene.",
+      "gameUnavailable": "Seçilen oyun şu an kullanılamıyor. Başka bir oyun seç ya da oyunu kaldır.",
+      "unprocessable": "İstek işlenemedi.",
+      "rateLimited": "Çok fazla istek gönderildi.",
+      "unavailable": "Servis şu an yanıt vermiyor. Biraz sonra yeniden dene.",
+      "notSupported": "Bu işlem şu an sunucuda kullanılamıyor.",
+      "server": "Beklenmeyen bir hata oluştu. Biraz sonra yeniden dene.",
+      "retryAfterMinutes": "{minutes} dakika sonra yeniden dene.",
+      "retryAfterSeconds": "{seconds} saniye sonra yeniden dene.",
+      "ALREADY_JOINED": "Bu etkinliğe zaten kayıtlısın.",
+      "EVENT_NOT_OPEN": "Etkinlik katılıma kapalı.",
+      "EVENT_FULL": "Kontenjan doldu.",
+      "ORGANIZER_CANNOT_JOIN": "Düzenleyici kendi etkinliğine katılımcı olarak kaydolamaz.",
+      "EVENT_ALREADY_STARTED": "Etkinlik başladı; artık düzenlenemez.",
+      "EVENT_ENDED": "Etkinlik bitti.",
+      "EVENT_CANCELLED": "Etkinlik iptal edildi.",
+      "CAPACITY_BELOW_PARTICIPANTS": "Kapasite, kayıtlı katılımcı sayısından az olamaz.",
+      "GAME_IDENTITY_OPERATION_IN_PROGRESS": "Bu oyun için bir katalog düzeltmesi sürüyor. Biraz sonra yeniden dene.",
+      "GAME_IDENTITY_COORDINATION_UNAVAILABLE": "Oyun bilgisi şu an doğrulanamıyor. Biraz sonra yeniden dene.",
+      "GAME_SEARCH_TOO_BROAD": "Arama çok fazla oyunla eşleşti. Daha belirgin bir sözcük yaz.",
+      "CALENDAR_TOO_BUSY": "Bu aralıkta çok fazla etkinlik var. Filtrelerle daralt.",
+      "NOT_A_POLL_EVENT": "Oylama yalnız oylama türündeki etkinliklerde yapılır.",
+      "POLL_LOCKED": "İlk oy verildikten sonra oylama değiştirilemez.",
+      "VOTING_NOT_OPEN": "Oylama yalnız etkinlik sürerken açıktır.",
+      "POLL_OPTIONS_NOT_UNIQUE": "Seçenekler birbirinden farklı olmalı.",
+      "INVALID_POLL_OPTION": "Seçilen seçenek bu oylamada yok. Sayfayı yenile."
+    },
+    "game": {
+      "loading": "Oyun yükleniyor…",
+      "selected": "Seçili oyun",
+      "clear": "{label} seçimini kaldır",
+      "placeholder": "Oyun ara",
+      "results": "Oyun sonuçları",
+      "searching": "Aranıyor…",
+      "failed": "Oyunlar şu an aranamıyor.",
+      "none": "Eşleşen oyun yok."
+    },
+    "filters": {
+      "label": "Etkinlik arama ve filtreleri",
+      "search": "Etkinlik ara",
+      "searchPlaceholder": "Etkinlik adı ya da oyun",
+      "type": "Etkinlik türü",
+      "allTypes": "Tüm türler",
+      "platform": "Platform",
+      "allPlatforms": "Tüm platformlar",
+      "game": "Oyun",
+      "dateRange": "Tarih aralığı",
+      "from": "Başlangıç tarihi",
+      "to": "Bitiş tarihi",
+      "clear": "Filtreleri temizle",
+      "date": "Tarih",
+      "preset": {
+        "ALL": "Tüm tarihler",
+        "TODAY": "Bugün",
+        "WEEK": "Bu hafta",
+        "MONTH": "Bu ay",
+        "CUSTOM": "Tarih aralığı seç"
+      }
+    },
+    "datePicker": {
+      "placeholder": "gg.aa.yyyy",
+      "open": "Takvimi aç",
+      "dialog": "Tarih seç",
+      "today": "Bugün",
+      "clear": "Temizle",
+      "prevMonth": "Önceki ay",
+      "nextMonth": "Sonraki ay",
+      "month": "Ay",
+      "year": "Yıl",
+      "invalid": "Geçerli bir tarih girin (örn. {example}).",
+      "hour": "Saat",
+      "minute": "Dakika",
+      "time": "saat",
+      "timeDialog": "saat ve dakika seç",
+      "done": "Tamam",
+      "needDate": "Saati seçmek için önce tarihi seç.",
+      "afterStart": "Başlangıç {time}"
+    },
+    "card": {
+      "when": "Zaman",
+      "organizer": "Düzenleyen",
+      "game": "Oyun",
+      "platforms": "Platformlar",
+      "gameUnknown": "Oyun bilgisi yok",
+      "gameLoading": "Oyun yükleniyor…",
+      "endsAt": "Bitiş {time}",
+      "capacityValue": "{count} / {capacity}",
+      "participants": "Katılımcı",
+      "participantsUnlimited": "Sınırsız",
+      "full": "Kontenjan doldu",
+      "yours": "Senin etkinliğin",
+      "details": "Detaylar",
+      "joined": "Etkinliğe kaydoldun.",
+      "previewBadge": "Önizleme"
+    },
+    "home": {
+      "title": "Etkinlikler",
+      "description": "Turnuvalar, oyun geceleri, topluluk etkinlikleri ve oylamalar.",
+      "emptyFilteredTitle": "Filtrelere uyan etkinlik yok",
+      "emptyFilteredDescription": "Filtreleri gevşet ya da temizle.",
+      "clearFilters": "Filtreleri temizle",
+      "emptyTitle": "Yaklaşan etkinlik yok",
+      "emptyDescription": "Şu an süren ya da planlanmış bir etkinlik bulunmuyor.",
+      "createFirst": "İlk etkinliği oluştur",
+      "resultCount": "{count, plural, other {# etkinlik}}",
+      "ongoing": "Şimdi sürüyor",
+      "upcoming": "Yaklaşan",
+      "heroDescription": "Turnuvalara katıl, oyun gecelerine kaydol, topluluğunla aynı lobide buluş.",
+      "sectionCount": "{count, plural, other {# etkinlik}}"
+    },
+    "calendar": {
+      "title": "Etkinlik takvimi",
+      "description": "Süren ve yaklaşan etkinlikler, aylık ve haftalık görünümde.",
+      "today": "Bugün",
+      "previous": "Önceki ay",
+      "thisMonth": "Bu ay",
+      "next": "Sonraki ay",
+      "tooBusyTitle": "Bu ayda çok fazla etkinlik var",
+      "tooBusyDescription": "Takvim en çok 200 etkinlik gösterebilir. Tür, platform ya da oyun filtresiyle daralt.",
+      "gridCaption": "{month} etkinlik takvimi",
+      "dayButton": "{day}, {count, plural, =0 {etkinlik yok} other {# etkinlik}}",
+      "more": "+{count} daha",
+      "continues": "devam",
+      "ongoing": "(sürüyor)",
+      "registered": "(kayıtlısın)",
+      "legendOngoing": "Sürüyor",
+      "legendRegistered": "Kayıtlısın",
+      "timezone": "Saatler {zone} saat dilimindedir.",
+      "dayEmpty": "{day} için etkinlik yok",
+      "emptyTitle": "Bu ay etkinlik yok",
+      "emptyDescription": "Başka bir aya geç ya da filtreleri değiştir.",
+      "noneThisMonth": "Bu ayın günlerinde etkinlik yok; komşu haftalarda etkinlik var.",
+      "previousWeek": "Önceki hafta",
+      "nextWeek": "Sonraki hafta",
+      "thisWeek": "Bu hafta",
+      "viewLabel": "Takvim görünümü",
+      "view": {
+        "month": "Ay",
+        "week": "Hafta"
+      },
+      "emptyWeekTitle": "Bu hafta etkinlik yok",
+      "panelLabel": "Seçili etkinlik ve ajanda",
+      "weekEvents": "Bu haftanın etkinlikleri",
+      "monthEvents": "Bu ayın etkinlikleri",
+      "dayEmptyShort": "Bu gün için etkinlik yok.",
+      "weekCaption": "{range} haftalık etkinlik takvimi",
+      "clearSelection": "Seçimi kaldır",
+      "panelHint": "Ayrıntı için bir etkinlik seç.",
+      "multiDay": "Çok günlü",
+      "continuesUntil": "{time} saatine kadar",
+      "nextDay": "ertesi gün"
+    },
+    "poll": {
+      "loading": "Oylama yükleniyor…",
+      "title": "Oylama",
+      "none": "Düzenleyici henüz oylama eklemedi.",
+      "noneClosed": "Bu etkinlikte oylama yapılmadı.",
+      "edit": "Oylamayı düzenle",
+      "totalVotes": "{count, plural, =0 {Oy kullanılmadı} other {Toplam # oy}}",
+      "yourVote": "Senin seçimin",
+      "resultLine": "{votes} oy · %{percent}",
+      "opensAtStart": "Oylama etkinlik başlayınca açılır.",
+      "cancelledNoResults": "Etkinlik iptal edildiği için sonuç gösterilmez.",
+      "resultsPending": "Sonuçlar hazırlanıyor. Sayfayı yenile.",
+      "resultsAfterEnd": "Sonuçlar etkinlik bitince görünür. O zamana kadar seçimini değiştirebilirsin.",
+      "voted": "Oy verdin.",
+      "voting": "Kaydediliyor…",
+      "vote": "Oy ver",
+      "changeVote": "Seçimimi değiştir",
+      "lockNote": "İlk oy verildikten sonra soru ve seçenekler değiştirilemez.",
+      "question": "Soru",
+      "options": "Seçenekler",
+      "optionLabel": "{number}. seçenek",
+      "removeOption": "{number}. seçeneği kaldır",
+      "addOption": "Seçenek ekle",
+      "saving": "Kaydediliyor…",
+      "save": "Oylamayı kaydet",
+      "cancelEdit": "Vazgeç",
+      "issue": {
+        "questionRequired": "Soru yaz.",
+        "questionTooLong": "Soru en çok {question} karakter olabilir.",
+        "questionInvalid": "Soru satır sonu ya da kontrol karakteri içeremez.",
+        "optionsTooFew": "En az iki seçenek yaz.",
+        "optionTooLong": "Her seçenek en çok {option} karakter olabilir.",
+        "optionInvalid": "Seçenekler kontrol karakteri içeremez.",
+        "optionsNotUnique": "Seçenekler birbirinden farklı olmalı."
+      },
+      "errorTitle": "Oylama yüklenemedi",
+      "statusResults": "Sonuçlar",
+      "statusOpen": "Oylama açık",
+      "statusSoon": "Etkinlikle açılır",
+      "statusClosed": "Oylama kapalı",
+      "leading": "Önde",
+      "votes": "{count, plural, =0 {Oy yok} other {# oy}}",
+      "resultMeter": "{option} oy oranı"
+    },
+    "participants": {
+      "title": "Katılımcılar",
+      "titleCount": "Katılımcılar ({count})",
+      "restricted": "Katılımcı listesini yalnız düzenleyici ve kayıtlı oyuncular görebilir.",
+      "loading": "Katılımcılar yükleniyor…",
+      "empty": "Henüz kayıtlı katılımcı yok.",
+      "joinedAt": "{date} tarihinde kaydoldu",
+      "errorTitle": "Katılımcılar yüklenemedi",
+      "showAll": "Tümünü gör",
+      "showLess": "Avatarlara dön",
+      "more": "{count} katılımcı daha"
+    },
+    "detail": {
+      "notFoundTitle": "Etkinlik bulunamadı",
+      "notFoundDescription": "Etkinlik kaldırılmış ya da bağlantı hatalı olabilir.",
+      "back": "Etkinlikler",
+      "when": "Zaman",
+      "until": "ile",
+      "game": "Oyun",
+      "gameLoading": "Oyun yükleniyor…",
+      "gameUnknown": "Oyun bilgisi yok",
+      "platforms": "Platformlar",
+      "about": "Etkinlik hakkında",
+      "sidebar": "Katılım ve düzenleyici",
+      "organizer": "Düzenleyen",
+      "you": "Sen",
+      "notice": {
+        "joined": "Etkinliğe kaydoldun.",
+        "left": "Kaydın iptal edildi.",
+        "cancelled": "Etkinlik iptal edildi.",
+        "saved": "Değişiklikler kaydedildi.",
+        "created": "Etkinlik oluşturuldu."
+      },
+      "breadcrumb": "Konum",
+      "noGame": "Oyun seçilmedi",
+      "noPlatforms": "Platform belirtilmedi",
+      "info": {
+        "when": "Tarih ve saat",
+        "participants": "Katılımcılar",
+        "status": "Durum",
+        "zone": "{zone} saati"
+      }
+    },
+    "participation": {
+      "title": "Katılım",
+      "join": "Katıl",
+      "joining": "Kaydediliyor…",
+      "registered": "Bu etkinliğe kayıtlısın.",
+      "registeredPast": "Bu etkinliğe kayıtlıydın.",
+      "organizerNote": "Bu etkinliğin düzenleyicisisin.",
+      "closed": "Etkinlik katılıma kapalı.",
+      "closedFull": "Kontenjan doldu.",
+      "closedEnded": "Etkinlik bitti.",
+      "closedCancelled": "Etkinlik iptal edildi.",
+      "leave": "Kaydımı iptal et",
+      "leaveTitle": "Kaydın iptal edilsin mi?",
+      "leaveDescription": "Katılımcı listesinden çıkarsın. Kontenjan uygunsa yeniden kaydolabilirsin.",
+      "leaveConfirm": "Kaydımı iptal et",
+      "leaving": "İptal ediliyor…",
+      "keep": "Vazgeç"
+    },
+    "manage": {
+      "edit": "Etkinliği düzenle",
+      "editClosed": "Başlamış etkinlik düzenlenemez.",
+      "cancel": "Etkinliği iptal et",
+      "cancelTitle": "Etkinlik iptal edilsin mi?",
+      "cancelDescription": "Bu işlem geri alınamaz. {count, plural, =0 {Kayıtlı katılımcı yok.} other {# katılımcının kaydı iptal edilir.}} Katılımcılara bildirim gönderilmez.",
+      "cancelConfirm": "Etkinliği iptal et",
+      "cancelling": "İptal ediliyor…",
+      "keep": "Vazgeç",
+      "title": "Etkinlik yönetimi"
+    },
+    "form": {
+      "counter": "{count}/{max}",
+      "createTitle": "Etkinlik oluştur",
+      "editTitle": "Etkinliği düzenle",
+      "editDescription": "Kaydettiğinde tüm bilgiler bu formdakilerle değiştirilir.",
+      "forbiddenTitle": "Bu işlem için yetkin yok",
+      "forbiddenCreate": "Hesabının etkinlik oluşturma yetkisi yok.",
+      "forbiddenEdit": "Bu etkinliği yalnız düzenleyicisi değiştirebilir.",
+      "notFoundTitle": "Etkinlik bulunamadı",
+      "backToEvents": "Etkinliklere dön",
+      "backToEvent": "Etkinliğe dön",
+      "lockedTitle": "Bu etkinlik düzenlenemez",
+      "locked": {
+        "upcoming": "Etkinlik düzenlenebilir.",
+        "ongoing": "Etkinlik başladı; başlamış etkinlik düzenlenemez.",
+        "ended": "Etkinlik bitti.",
+        "cancelled": "Etkinlik iptal edildi."
+      },
+      "basics": "Temel bilgiler",
+      "type": "Tür",
+      "typeLocked": "Tür oluşturulduktan sonra değiştirilemez.",
+      "pollHint": "Soru ve seçenekleri etkinliği oluşturduktan sonra detay sayfasından eklersin.",
+      "title": "Başlık",
+      "description": "Açıklama",
+      "schedule": "Zaman",
+      "timezone": "Saatler {zone} saat dilimine göredir.",
+      "startsAt": "Başlangıç",
+      "endsAt": "Bitiş",
+      "details": "Platform ve kontenjan",
+      "replaceNote": "Boş bıraktığın oyun, platform ve kontenjan etkinlikten kaldırılır.",
+      "game": "Oyun (isteğe bağlı)",
+      "platforms": "Platformlar (isteğe bağlı)",
+      "platformsNone": "Platform seçilmedi",
+      "capacity": "Kontenjan (isteğe bağlı)",
+      "capacityPlaceholder": "Sınırsız",
+      "capacityHint": "Boş bırakırsan sınırsız olur. En çok 100.000.",
+      "capacityHintEdit": "{count, plural, =0 {Henüz kayıtlı katılımcı yok.} other {Şu an # kayıtlı katılımcı var; kontenjan bundan az olamaz.}}",
+      "saving": "Kaydediliyor…",
+      "submitCreate": "Etkinliği oluştur",
+      "submitEdit": "Değişiklikleri kaydet",
+      "cancel": "Vazgeç",
+      "issue": {
+        "typeRequired": "Bir tür seç.",
+        "titleRequired": "Başlık yaz.",
+        "titleTooLong": "Başlık en çok {max} karakter olabilir.",
+        "titleInvalid": "Başlık satır sonu ya da kontrol karakteri içeremez.",
+        "descriptionRequired": "Açıklama yaz.",
+        "descriptionTooLong": "Açıklama en çok {max} karakter olabilir.",
+        "descriptionInvalid": "Açıklama kontrol karakteri içeremez.",
+        "startRequired": "Başlangıç tarihini ve saatini seç.",
+        "startPast": "Başlangıç ileri bir zaman olmalı.",
+        "endRequired": "Bitiş tarihini ve saatini seç.",
+        "endBeforeStart": "Bitiş, başlangıçtan sonra olmalı.",
+        "capacityInvalid": "Kontenjan 1 ile {max} arasında bir tam sayı olmalı.",
+        "capacityBelowParticipants": "Kontenjan, kayıtlı {count} katılımcıdan az olamaz.",
+        "server": "Sunucu bu alanı kabul etmedi. Değeri kontrol et."
+      },
+      "createDescription": "Etkinliğini birkaç adımda kur; sağdaki önizleme oyuncuların göreceği kartı gösterir.",
+      "typeSection": "Etkinlik türü",
+      "typeHint": {
+        "TOURNAMENT": "Rekabetçi maçlar ve eleme",
+        "GAME_NIGHT": "Birlikte oynamak için buluşma",
+        "COMMUNITY": "Sohbet, buluşma ve topluluk işleri",
+        "POLL": "Topluluğa soru sor, oyları topla",
+        "OTHER": "Diğer kategorilere uymayan etkinlik"
+      },
+      "titlePlaceholder": "Örneğin: Cuma gecesi co-op",
+      "descriptionPlaceholder": "Kurallar, gereksinimler ve katılımcıların bilmesi gerekenler",
+      "preview": "Önizleme",
+      "previewNote": "Etkinlik listesinde böyle görünür.",
+      "previewTitle": "Etkinlik başlığı",
+      "previewNoDate": "Tarih ve saat seçilmedi",
+      "endMoved": "Bitiş saati başlangıçtan sonra olacak şekilde {time} olarak güncellendi.",
+      "endNoSlot": "Bu gün içinde başlangıçtan sonra seçilebilecek saat kalmadı. Bitiş tarihini ileri al."
+    },
+    "mine": {
+      "title": "Katılımlarım",
+      "description": "Kayıt olduğun etkinlikler. Kayıt, etkinliğe fiilen katıldığın anlamına gelmez.",
+      "filterLabel": "Katılım durumu",
+      "browse": "Etkinliklere göz at",
+      "state": {
+        "UPCOMING": "Yaklaşan",
+        "COMPLETED": "Geçmiş",
+        "CANCELLED": "İptal edilen etkinlikler",
+        "ALL": "Tümü"
+      },
+      "empty": {
+        "UPCOMING": "Yaklaşan bir kaydın yok",
+        "COMPLETED": "Geçmiş bir kaydın yok",
+        "CANCELLED": "İptal edilmiş bir etkinlikte kaydın yok",
+        "ALL": "Henüz bir etkinliğe kaydolmadın"
+      },
+      "record": {
+        "current": "{date} tarihinde kaydoldun",
+        "left": "Kaydını {date} tarihinde iptal ettin",
+        "eventCancelled": "Etkinlik iptal edildi; kaydın düştü"
+      },
+      "errorTitle": "Katılımların yüklenemedi",
+      "leftNotice": "Kaydın iptal edildi.",
+      "tableCaption": "Katılım kayıtların",
+      "column": {
+        "event": "Etkinlik",
+        "date": "Tarih",
+        "game": "Oyun",
+        "record": "Kayıt",
+        "status": "Etkinlik durumu"
+      },
+      "status": {
+        "active": "Kayıtlısın",
+        "activePast": "Kayıtlıydın",
+        "left": "Kaydını iptal ettin",
+        "eventCancelled": "Kayıt düştü"
+      }
     }
   }
 }
