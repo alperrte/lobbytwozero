@@ -5402,6 +5402,11 @@
         "tomorrow": "Tomorrow",
         "week": "Next 7 days"
       },
+      "hours": "Time of day",
+      "hourFrom": "From hour",
+      "hourTo": "To hour",
+      "hourAny": "Any",
+      "hourNextDay": "The range runs past midnight.",
       "mic": "Microphone",
       "micAny": "Any",
       "micRequired": "Required",

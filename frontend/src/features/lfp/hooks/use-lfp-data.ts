@@ -12,7 +12,7 @@ import type { GameVisual, Listing, ListingFilters, ListingStatus, Owner } from "
 
 const PAGE_SIZE = 12;
 
-type PagedState = { key: string; items: Listing[]; nextCursor: string | null; error?: unknown; loadingMore: boolean; moreError?: unknown };
+type PagedState = { key: string; items: Listing[]; nextCursor: string | null; total?: number; error?: unknown; loadingMore: boolean; moreError?: unknown };
 
 /**
  * Aktif ilan araması (LFP-10, LFP-11). Süzgeç değişince baştan okunur; "daha fazla" imleçle devam eder. Sunucu engelli sahiplerin
@@ -27,7 +27,7 @@ export function useListingSearch(filters: ListingFilters) {
   useEffect(() => {
     const controller = new AbortController();
     lfpApi.search(JSON.parse(key) as ListingFilters, { limit: PAGE_SIZE }, controller.signal).then(
-      (page) => setState({ key: requestKey, items: page.items, nextCursor: page.nextCursor, loadingMore: false }),
+      (page) => setState({ key: requestKey, items: page.items, nextCursor: page.nextCursor, total: page.total ?? undefined, loadingMore: false }),
       (error: unknown) => {
         if (!controller.signal.aborted) setState({ key: requestKey, items: [], nextCursor: null, error, loadingMore: false });
       }
@@ -56,6 +56,7 @@ export function useListingSearch(filters: ListingFilters) {
     items: current?.items ?? [],
     loading: current === null,
     error: current?.error,
+    total: current?.total,
     hasMore: Boolean(current?.nextCursor),
     loadingMore: current?.loadingMore ?? false,
     moreError: current?.moreError,
@@ -63,7 +64,11 @@ export function useListingSearch(filters: ListingFilters) {
     reload: () => setRetry((value) => value + 1),
     /** Kapatılan ya da iletişimde "artık açık değil" çıkan ilanı listeden düşürür. */
     remove: (listingId: string) =>
-      setState((previous) => (previous ? { ...previous, items: previous.items.filter((item) => item.id !== listingId) } : previous))
+      setState((previous) => {
+        if (!previous?.items.some((item) => item.id === listingId)) return previous;
+        const total = previous.total === undefined ? undefined : previous.total - 1;
+        return { ...previous, items: previous.items.filter((item) => item.id !== listingId), total };
+      })
   };
 }
 

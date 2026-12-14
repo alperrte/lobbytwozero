@@ -191,6 +191,13 @@ const text = (value: string | null, max: number) => {
 };
 
 /** Adres parametrelerinden süzgeç okur; geçersiz değer sessizce atlanır (sunucuya bozuk süzgeç gitmez). */
+/** Saat süzgeci yalnız iki geçerli ve farklı saatle anlamlıdır; aksi hâlde yok sayılır. */
+function hourRange(from: string | null, to: string | null): Pick<ListingFilters, "hourFrom" | "hourTo"> {
+  const valid = (value: string | null) => value !== null && /^([01]?\d|2[0-3])$/.test(value);
+  if (!valid(from) || !valid(to) || Number(from) === Number(to)) return {};
+  return { hourFrom: Number(from), hourTo: Number(to) };
+}
+
 export function filtersFromParams(params: URLSearchParams): ListingFilters {
   const platform = params.get("platform");
   const when = params.get("when");
@@ -203,7 +210,8 @@ export function filtersFromParams(params: URLSearchParams): ListingFilters {
     skillLevel: text(params.get("skill"), LIMITS.skillLevel),
     role: text(params.get("role"), LIMITS.role),
     micRequired: mic === "required" ? true : mic === "optional" ? false : undefined,
-    when: (WHEN_PRESETS as readonly string[]).includes(when ?? "") ? (when as WhenPreset) : undefined
+    when: (WHEN_PRESETS as readonly string[]).includes(when ?? "") ? (when as WhenPreset) : undefined,
+    ...hourRange(params.get("hourFrom"), params.get("hourTo"))
   };
 }
 
@@ -216,9 +224,14 @@ export function filtersToQuery(filters: ListingFilters): Record<string, string> 
   if (filters.role) query.role = filters.role;
   if (filters.micRequired !== undefined) query.mic = filters.micRequired ? "required" : "optional";
   if (filters.when) query.when = filters.when;
+  if (filters.hourFrom !== undefined && filters.hourTo !== undefined) {
+    query.hourFrom = String(filters.hourFrom);
+    query.hourTo = String(filters.hourTo);
+  }
   return query;
 }
 
 export function activeFilterCount(filters: ListingFilters): number {
-  return Object.values(filtersToQuery(filters)).length - (filters.q ? 1 : 0);
+  // Saat aralığı adreste iki anahtardır ama tek süzgeçtir.
+  return Object.values(filtersToQuery(filters)).length - (filters.q ? 1 : 0) - (filters.hourFrom !== undefined && filters.hourTo !== undefined ? 1 : 0);
 }

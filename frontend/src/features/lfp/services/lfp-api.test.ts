@@ -40,6 +40,14 @@ describe("lfpApi uç eşlemesi (docs/api.md → LFP)", () => {
     expect(url.searchParams.has("when")).toBe(false);
   });
 
+  it("saat aralığı kullanıcının saat dilimiyle gönderilir", async () => {
+    await lfpApi.search({ hourFrom: 22, hourTo: 2 });
+    const url = new URL(`http://x${lfpRequest.mock.calls[0][0]}`);
+    expect(url.searchParams.get("hourFrom")).toBe("22");
+    expect(url.searchParams.get("hourTo")).toBe("2");
+    expect(url.searchParams.get("timeZone")).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+
   it("ilanlarım, detay, oluştur, güncelle, kapat ve iletişim", async () => {
     await lfpApi.mine({ status: "OPEN", limit: 50 });
     await lfpApi.get(L);

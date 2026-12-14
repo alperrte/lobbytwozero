@@ -179,7 +179,8 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
     ownerId: meId,
     gameId: form.gameId || "preview",
     gameTitle: form.gameTitle || t("form.previewGame"),
-    platform: (form.platform || "PC") as Platform,
+    // Seçilmeden boş kalır; kart platform etiketini çizmez.
+    platform: form.platform as Platform,
     skillLevel: form.skillLevel.trim() || null,
     roles: form.roles.length ? form.roles : [t("form.previewRole")],
     playersNeeded: form.playersNeeded,

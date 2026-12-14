@@ -1,6 +1,7 @@
 package com.ltz.lfp.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -108,6 +109,24 @@ public final class ListingSpecifications {
                 predicates.add(cb.lessThanOrEqualTo(start, to));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    /**
+     * Planlanan başlangıcın {@code zone} dilimindeki saati {@code fromHour:00} ile {@code toHour:00} (dahil) arasında
+     * olan ilanlar, hangi gün olursa olsun. {@code fromHour > toHour} ise aralık gece yarısını aşar. Oyun zamanı
+     * belirtilmemiş ilan eşleşmez.
+     */
+    public static Specification<Listing> startsBetweenHours(int fromHour, int toHour, String zone) {
+        return (root, query, cb) -> {
+            Expression<LocalDateTime> local = cb.function("timezone", LocalDateTime.class, cb.literal(zone),
+                    root.get("playTimeStart"));
+            Expression<Integer> minuteOfDay = cb.sum(
+                    cb.prod(cb.function("date_part", Integer.class, cb.literal("hour"), local), 60),
+                    cb.function("date_part", Integer.class, cb.literal("minute"), local));
+            Predicate notBefore = cb.greaterThanOrEqualTo(minuteOfDay, fromHour * 60);
+            Predicate notAfter = cb.lessThanOrEqualTo(minuteOfDay, toHour * 60);
+            return fromHour < toHour ? cb.and(notBefore, notAfter) : cb.or(notBefore, notAfter);
         };
     }
 

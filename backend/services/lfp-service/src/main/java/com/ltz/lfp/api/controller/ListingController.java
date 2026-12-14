@@ -64,9 +64,13 @@ public class ListingController {
                                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant playTo,
                                       @RequestParam(required = false) Boolean micRequired,
                                       @RequestParam(required = false) String q,
+                                      @RequestParam(required = false) Integer hourFrom,
+                                      @RequestParam(required = false) Integer hourTo,
+                                      @RequestParam(required = false) String timeZone,
                                       @RequestParam(required = false) Integer limit,
                                       @RequestParam(required = false) String cursor) {
-        ListingSearch search = new ListingSearch(gameId, platform, skillLevel, role, playFrom, playTo, micRequired, q);
+        ListingSearch search = new ListingSearch(gameId, platform, skillLevel, role, playFrom, playTo, micRequired, q,
+                hourFrom, hourTo, timeZone);
         return ListingPageResponse.from(listingQueries.search(AuthenticatedUser.id(jwt), search, limit, cursor));
     }
 

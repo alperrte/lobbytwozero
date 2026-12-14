@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -163,6 +165,55 @@ class ListingSearchTest extends IntegrationTestSupport {
     }
 
     @Test
+    void saatSuzgeciHerGunKullanicininSaatDiliminde() throws Exception {
+        UUID gameId = games.addGame("Night Shift");
+        UUID evening = openListing(newUser(), lasting(gameId, localTime(1, 21, 30)));
+        UUID nextEvening = openListing(newUser(), lasting(gameId, localTime(2, 20, 0)));
+        UUID night = openListing(newUser(), lasting(gameId, localTime(2, 1, 0)));
+        openListing(newUser(), lasting(gameId, localTime(1, 15, 0)));
+        openListing(newUser(), listingBody(gameId));
+        String base = "?gameId=" + gameId + "&timeZone=Europe/Istanbul";
+
+        assertThat(ids(base + "&hourFrom=20&hourTo=23"))
+                .containsExactlyInAnyOrder(evening.toString(), nextEvening.toString());
+        assertThat(ids(base + "&hourFrom=22&hourTo=2")).containsExactly(night.toString());
+        assertThat(ids(base + "&hourFrom=21&hourTo=1"))
+                .containsExactlyInAnyOrder(evening.toString(), night.toString());
+    }
+
+    @Test
+    void saatSuzgeciEksikYaDaGecersizseReddedilir() throws Exception {
+        UUID viewer = newUser();
+        for (String query : List.of(
+                "?hourFrom=20&timeZone=Europe/Istanbul",
+                "?hourTo=20&timeZone=Europe/Istanbul",
+                "?hourFrom=20&hourTo=20&timeZone=Europe/Istanbul",
+                "?hourFrom=-1&hourTo=5&timeZone=Europe/Istanbul",
+                "?hourFrom=1&hourTo=24&timeZone=Europe/Istanbul",
+                "?hourFrom=1&hourTo=5",
+                "?hourFrom=1&hourTo=5&timeZone=Mars/Olympus",
+                "?hourFrom=1&hourTo=5&timeZone=%2B03:00")) {
+            search(viewer, query).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+        }
+    }
+
+    @Test
+    void toplamYalnizIlkSayfadaVeSayfaBoyutundanBagimsiz() throws Exception {
+        UUID gameId = games.addGame("Deep Rock Galactic");
+        for (int i = 0; i < 3; i++) {
+            openListing(newUser(), listingBody(gameId));
+        }
+
+        String first = search(newUser(), "?gameId=" + gameId + "&limit=2")
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.total").value(3))
+                .andReturn().getResponse().getContentAsString();
+        search(newUser(), "?gameId=" + gameId + "&limit=2&cursor=" + JsonPath.read(first, "$.nextCursor"))
+                .andExpect(jsonPath("$.total").doesNotExist());
+    }
+
+    @Test
     void metinAramasiOyunAdindaVeAciklamadaJokerKarakterlerKacislanir() throws Exception {
         UUID gameId = games.addGame("Hollow Knight Silksong");
         Map<String, Object> discount = listingBody(gameId);
@@ -240,6 +291,24 @@ class ListingSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("LISTING_NOT_FOUND"));
         mockMvc.perform(get(LfpApiPaths.LISTINGS + "/not-a-uuid").header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isBadRequest());
+    }
+
+    private List<String> ids(String query) throws Exception {
+        String body = search(newUser(), query).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.items[*].id");
+    }
+
+    /** Birkaç gün sonraki oyun zamanı için ilan süresi uzatılır. */
+    private static Map<String, Object> lasting(UUID gameId, Instant start) {
+        Map<String, Object> body = timed(gameId, start);
+        body.put("durationHours", 96);
+        return body;
+    }
+
+    private static Instant localTime(int daysAhead, int hour, int minute) {
+        ZoneId zone = ZoneId.of("Europe/Istanbul");
+        return LocalDate.now(zone).plusDays(daysAhead).atTime(hour, minute).atZone(zone).toInstant();
     }
 
     private org.springframework.test.web.servlet.ResultActions mine(UUID owner, String query) throws Exception {

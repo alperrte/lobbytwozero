@@ -38,6 +38,7 @@ class ListingPrivacyContactTest extends IntegrationTestSupport {
 
         search(viewer, "?gameId=" + gameId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(visible.toString()));
         // Engelle ilgisi olmayan kullanıcı hepsini görür.
         search(newUser(), "?gameId=" + gameId).andExpect(jsonPath("$.items.length()").value(3));

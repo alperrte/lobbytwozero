@@ -5402,6 +5402,11 @@
         "tomorrow": "Yarın",
         "week": "Önümüzdeki 7 gün"
       },
+      "hours": "Saat aralığı",
+      "hourFrom": "Başlangıç saati",
+      "hourTo": "Bitiş saati",
+      "hourAny": "Fark etmez",
+      "hourNextDay": "Aralık ertesi güne geçiyor.",
       "mic": "Mikrofon",
       "micAny": "Fark etmez",
       "micRequired": "Gerekli",

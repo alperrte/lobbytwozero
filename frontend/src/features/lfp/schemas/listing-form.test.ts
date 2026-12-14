@@ -116,6 +116,17 @@ describe("süzgeç ↔ adres", () => {
     });
   });
 
+  it("saat aralığını yalnız iki geçerli ve farklı saatle okur, tek süzgeç sayar", () => {
+    const filters = filtersFromParams(new URLSearchParams({ hourFrom: "22", hourTo: "2" }));
+    expect(filters).toMatchObject({ hourFrom: 22, hourTo: 2 });
+    expect(filtersToQuery(filters)).toEqual({ hourFrom: "22", hourTo: "2" });
+    expect(activeFilterCount(filters)).toBe(1);
+    for (const [hourFrom, hourTo] of [["22", "22"], ["24", "2"], ["2", "-1"], ["a", "3"]]) {
+      expect(filtersFromParams(new URLSearchParams({ hourFrom, hourTo })).hourFrom).toBeUndefined();
+    }
+    expect(filtersFromParams(new URLSearchParams({ hourFrom: "22" })).hourFrom).toBeUndefined();
+  });
+
   it("geri yazar ve aramayı süzgeç sayısına katmaz", () => {
     const filters = { q: "x", platform: "PC" as const, micRequired: false };
     expect(filtersToQuery(filters)).toEqual({ q: "x", platform: "PC", mic: "optional" });

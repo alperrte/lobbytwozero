@@ -7233,6 +7233,8 @@ Tüm süzgeçler opsiyoneldir ve birlikte (VE) uygulanır; arama bu serviste yap
 - skillLevel: string (en çok 50) — seviye metninde geçen ifade (büyük/küçük harf duyarsız). Seviyesi **belirtilmemiş** ilanlar da eşleşir (LFP-11 "seviye (belirtilmişse)": seviye beklentisi olmayan ilan her seviyeye açıktır)
 - role: string (en çok 30) — ilanın rollerinden biriyle tam eşleşme (büyük/küçük harf duyarsız)
 - playFrom / playTo: ISO-8601 (`Z` ile, ör. `2026-11-14T18:00:00Z`) — planlanan başlangıç bu aralıkta; oyun zamanı belirtilmemiş ilan zaman süzgecinde eşleşmez. `playFrom > playTo` `400 INVALID_FILTER`
+- hourFrom / hourTo: tam sayı 0-23 — her gün için geçerli saat aralığı: planlanan başlangıcın `timeZone` dilimindeki saati `hourFrom:00` ile `hourTo:00` (dahil) arasında olan ilanlar. `hourFrom > hourTo` ise aralık gece yarısını aşar (ör. 22-2). İkisi birlikte verilmeli ve farklı olmalıdır; aksi `400 INVALID_FILTER`. Oyun zamanı belirtilmemiş ilan eşleşmez
+- timeZone: IANA bölge adı (ör. `Europe/Istanbul`) — saat aralığı verilince zorunlu; bilinmeyen ad ya da ofset (`+03:00`) `400 INVALID_FILTER`. Saat aralığı yoksa yok sayılır
 - micRequired: boolean
 - q: string (en çok 100) — oyun adında ya da açıklamada geçen ifade (büyük/küçük harf duyarsız; `%` ve `_` joker değil, düz karakterdir)
 - limit, cursor: sayfalama (ortak kurallar)
@@ -7240,7 +7242,7 @@ Tüm süzgeçler opsiyoneldir ve birlikte (VE) uygulanır; arama bu serviste yap
 Metin süzgeçlerinde kontrol karakteri ya da sınırı aşan uzunluk `400 INVALID_FILTER`; boş metin süzgeci yok sayılır.
 
 #### Response — 200
-`{ "items": [Listing], "nextCursor": "string veya null" }` — yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. İsteyenle arasında engel olan sahiplerin ilanları atlanır (LFP-17); sayfayı doldurmak için en çok 3 parti okunur, bu yüzden sayfa `limit`'ten kısa olabilir — `nextCursor` doluysa devamı vardır (boş sayfa + dolu imleç de geçerlidir). İmleç son incelenen ilandır; tekrar ya da atlama olmaz.
+`{ "items": [Listing], "nextCursor": "string veya null", "total": "tam sayı veya null" }` — `total`, süzgeçlere uyan ve isteyene görünen (engelli sahipler düşülmüş) tüm ilanların sayısıdır; yalnız ilk sayfada (`cursor` yokken) dolar. `items` yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. İsteyenle arasında engel olan sahiplerin ilanları atlanır (LFP-17); sayfayı doldurmak için en çok 3 parti okunur, bu yüzden sayfa `limit`'ten kısa olabilir — `nextCursor` doluysa devamı vardır (boş sayfa + dolu imleç de geçerlidir). İmleç son incelenen ilandır; tekrar ya da atlama olmaz.
 
 #### Hata Durumları
 - 400: `INVALID_FILTER`, `INVALID_PAGE_SIZE`, `INVALID_CURSOR`, biçimsiz parametre (`MALFORMED_REQUEST`)
@@ -7253,7 +7255,7 @@ Frontend:
 API Gateway üzerinden /api/v1/lfp/listings
 
 Diğer mikroservisler:
-social-service `POST /internal/v1/blocks/check` (sayfa/parti başına tek çağrı, en çok 50 sahip; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
+social-service `POST /internal/v1/blocks/check` (ilk sayfada süzgece uyan tüm sahipler 100'lük gruplarla bir kez sorulur, sonraki sayfalarda parti başına tek çağrı; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
 
 #### Test Durumu
 UNIT + INTEGRATION — `ListingSearchTest` (sıra, durumlar, sayfalama, her süzgeç ve birleşimi, joker kaçışı, geçersiz parametreler), `ListingExpiryTest`, `ListingPrivacyContactTest` (iki yönlü engel, sayfa doldurma, tek çağrı, fail-closed). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
