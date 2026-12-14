@@ -105,11 +105,12 @@ public class UserMedia {
 
     private String extension() {
         return switch (contentType) {
-            case "image/png" -> "png";
+            case PNG -> "png";
             case GIF -> "gif";
             default -> "jpg";
         };
     }
 
     private static final String GIF = "image/gif";
+    private static final String PNG = "image/png";
 }

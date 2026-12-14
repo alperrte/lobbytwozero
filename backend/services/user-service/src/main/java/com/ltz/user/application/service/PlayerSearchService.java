@@ -55,6 +55,7 @@ public class PlayerSearchService {
         if (ids.isEmpty()) {
             return List.of();
         }
+        // Engeller ve profiller toplu okunur; kimlik başına ayrı sorgu yoktur.
         Set<UUID> blocked = viewer.<Set<UUID>>map(id -> new HashSet<>(social.blockedAmong(id, ids))).orElseGet(Set::of);
         Map<UUID, UserProfile> found = profiles.findAllById(ids).stream()
                 .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));

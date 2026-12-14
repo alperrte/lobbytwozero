@@ -56,6 +56,7 @@ public class ConsentsService {
             }
             return ConsentsView.of(current);
         }
+        // Değer aynıysa sürüm ve rıza zamanı değişmez.
         if (current.applyRecommendation(command.recommendation(), now)) {
             consents.flush();
         }

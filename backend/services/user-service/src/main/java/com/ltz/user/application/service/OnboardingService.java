@@ -49,6 +49,7 @@ public class OnboardingService {
         if (profile.isOnboardingCompleted()) {
             return view(profile);
         }
+        // Buraya yalnız ilk tamamlama gelir; iyimser kilit eski ekrandan gelen seçimi reddeder.
         if (profile.getVersion() != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
@@ -61,6 +62,7 @@ public class OnboardingService {
         String locale = command.locale() == null ? null : PreferencesService.normalizeLocale(command.locale());
 
         Instant now = clock.instant();
+        // Yalnız listeler yazılır; görünen ad, biyografi ve ülke bu akışta değişmez.
         profile.update(new ProfileChanges(false, null, false, null, false, null, playerTypes, genres, platforms), now);
         profile.completeOnboarding(now);
         writePreferences(userId, locale, command.theme(), now);

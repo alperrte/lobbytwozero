@@ -26,7 +26,7 @@ final class ProfileText {
     static final int LIST_MAX = 10;
     static final int SEARCH_MIN = 2;
 
-    private static final Pattern CODE = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,47}$");
+    static final Pattern CODE = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,47}$");
     private static final Pattern SPACE_RUN = Pattern.compile(" {2,}");
     private static final Set<String> COUNTRIES = Set.of(Locale.getISOCountries());
 
@@ -130,6 +130,7 @@ final class ProfileText {
         if (length < SEARCH_MIN || length > DISPLAY_NAME_MAX) {
             throw new UserException(UserErrorCode.INVALID_SEARCH_QUERY);
         }
+        // Kullanıcının yazdığı % ve _ joker sayılmaz; yalnız sondaki % eklenir.
         return normalized.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
@@ -138,6 +139,7 @@ final class ProfileText {
         if (raw == null) {
             return null;
         }
+        // NFC: aynı görünen metin tek biçimde saklanır ve aranır.
         String text = Normalizer.normalize(raw, Normalizer.Form.NFC);
         if (allowNewline) {
             text = text.replace("\r\n", "\n").replace('\r', '\n');

@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+/** Zamanlayıcıyı ve yapılandırma sınıflarını açar; zaman tek bir UTC saatinden okunur (testte değiştirilebilir). */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties({

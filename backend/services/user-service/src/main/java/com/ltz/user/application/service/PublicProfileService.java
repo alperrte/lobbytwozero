@@ -3,7 +3,6 @@ package com.ltz.user.application.service;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,8 +47,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PublicProfileService {
 
-    private static final Pattern USERNAME = Pattern.compile("^\\w{3,20}$");
-
     private final UserProfileRepository profiles;
     private final UserMediaRepository media;
     private final PrivacySettingsRepository settings;
@@ -65,13 +62,15 @@ public class PublicProfileService {
 
     @Transactional(readOnly = true)
     public PublicProfileView byUsername(String username, Optional<UUID> viewer) {
-        if (username == null || !USERNAME.matcher(username).matches()) {
+        // Biçime uymayan ad için veritabanına gidilmez.
+        if (username == null || !UserProfile.USERNAME_FORMAT.matcher(username).matches()) {
             throw notFound();
         }
         return view(profiles.findByUsernameNormalized(UserProfile.normalize(username)), viewer);
     }
 
     private PublicProfileView view(Optional<UserProfile> found, Optional<UUID> viewer) {
+        // Görünür olmayan hesap, hiç olmayan profille aynı 404 yanıtını alır.
         UserProfile profile = found.filter(UserProfile::isPubliclyVisible).orElseThrow(PublicProfileService::notFound);
         UUID ownerId = profile.getUserId();
         ViewerRelation relation = relation(viewer, ownerId);

@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.user.domain.entity.UserProfile;
 
+/** Profil sorguları: tekil erişim, arama ve öneri adayları. */
 public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> {
 
     /**
