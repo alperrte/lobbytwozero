@@ -4,6 +4,7 @@ import type {
   FriendRequestView,
   FriendView,
   InviteCode,
+  Relationship,
   PageQuery,
   SocialCount,
   SocialCounts,
@@ -110,6 +111,10 @@ export async function getCounts(signal?: AbortSignal): Promise<SocialCounts> {
     source.listBlocks(query, signal)
   ]);
   return { friends: count(friends), incoming: count(incoming), outgoing: count(outgoing), blocked: count(blocked) };
+}
+
+export function getRelationship(userId: UserId, signal?: AbortSignal): Promise<Relationship> {
+  return source.getRelationship(userId, signal);
 }
 
 export function getInviteCode(signal?: AbortSignal): Promise<InviteCode> {

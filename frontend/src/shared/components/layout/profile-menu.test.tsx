@@ -98,6 +98,7 @@ describe("ProfileMenu oturum katmanı", () => {
     expect(screen.queryByRole("menuitem", { name: /Profil bilgisi/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Profilim" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Arkadaşlar" })).toHaveAttribute("href", "/tr/arkadaslar");
     expect(screen.getByRole("menuitem", { name: "Hesap ayarları" })).toBeInTheDocument();
     fireEvent.click(item);
 

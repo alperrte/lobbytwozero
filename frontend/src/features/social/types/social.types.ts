@@ -66,6 +66,15 @@ export type SocialProfile = {
   avatarSeed: string;
 };
 
+export type RelationshipStatus = "SELF" | "FRIEND" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "BLOCKED" | "NONE";
+
+/** Token sahibinin bir hesapla ilişkisi; `requestId` yalnız bekleyen istek varsa dolu. */
+export type Relationship = {
+  userId: UserId;
+  status: RelationshipStatus;
+  requestId: string | null;
+};
+
 /** Kart ve satırların gösterdiği görünüm: kimlik + profil. */
 export type SocialPerson = {
   profile: SocialProfile;

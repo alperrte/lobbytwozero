@@ -110,11 +110,11 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
     const links = nav.querySelectorAll("a");
-    expect(links).toHaveLength(14);
+    expect(links).toHaveLength(13);
     expect(links[1]).toHaveAttribute("href", "/tr/oyunlar");
     expect(within(nav).getByRole("link", { name: "İncelemeler" })).toHaveAttribute("href", "/tr/incelemeler");
     expect(within(nav).queryByRole("button", { name: "İncelemeler — Yakında" })).not.toBeInTheDocument();
-    expect(nav.querySelector('a[href="/tr/arkadaslar"]')).not.toBeNull();
+    expect(nav.querySelector('a[href="/tr/arkadaslar"]')).toBeNull();
     expect(within(nav).getByRole("link", { name: "Mesajlar" })).toHaveAttribute("href", "/tr/mesajlar");
     expect(within(nav).getByRole("link", { name: "Takım Bul" })).toHaveAttribute("href", "/tr/takim-bul");
     expect(within(nav).getByRole("link", { name: "Kütüphanem" })).toHaveAttribute("href", "/tr/kutuphane");
@@ -136,7 +136,7 @@ describe("AppShell", () => {
     expect(screen.queryAllByText("Yakında")).toHaveLength(0);
   });
 
-  it("14 öğeyi üç grupta, belirlenen sırayla sunar", () => {
+  it("13 öğeyi üç grupta, belirlenen sırayla sunar", () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
@@ -144,7 +144,7 @@ describe("AppShell", () => {
     expect(groups).toHaveLength(3);
     expect(
       groups.map((list) => within(list).getAllByRole("listitem").length)
-    ).toEqual([6, 5, 3]);
+    ).toEqual([6, 4, 3]);
     expect(nav).toHaveTextContent(/Genel/i);
     expect(nav).toHaveTextContent(/Sosyal/i);
     expect(nav).toHaveTextContent(/Donanım & Performans/i);
@@ -160,7 +160,6 @@ describe("AppShell", () => {
       "Haberler",
       "Sana Özel",
       "Topluluk",
-      "Arkadaşlar",
       "Mesajlar",
       "Takım Bul",
       "Etkinlikler",

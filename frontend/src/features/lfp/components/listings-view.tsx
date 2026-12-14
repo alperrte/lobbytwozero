@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Pager } from "@/shared/components/ui/pager";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { ModalDialog } from "@/shared/components/ui/modal-dialog";
@@ -16,7 +17,6 @@ import { lfpErrorKey } from "../services/lfp-errors";
 import type { Listing, ListingFilters } from "../types/lfp.types";
 import { ListingCard } from "./listing-card";
 import { ListingDetail } from "./listing-detail";
-import { ListingPager } from "./listing-pager";
 import { ListingFiltersPanel } from "./listing-filters";
 import { LfpSessionGate, LfpShell } from "./listing-parts";
 
@@ -199,7 +199,7 @@ function ListingsScreen({ meId }: Readonly<{ meId: string }>) {
             </ul>
           )}
 
-          {!search.loading && !search.error && search.total > 0 ? <ListingPager page={Math.min(page, pageCount)} pageCount={pageCount} onChange={goToPage} /> : null}
+          {!search.loading && !search.error && search.total > 0 ? <Pager page={Math.min(page, pageCount)} pageCount={pageCount} onChange={goToPage} /> : null}
         </section>
       </div>
       {detail ? (

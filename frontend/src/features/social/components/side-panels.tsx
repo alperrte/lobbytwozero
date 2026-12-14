@@ -1,79 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
-import { useIncomingRequests } from "../hooks/use-social-data";
-import { AddByCodeForm } from "./add-by-code-form";
-import { AddByNameForm } from "./add-by-name-form";
-import { InviteCodeCard } from "./invite-code-card";
 import { PanelCard } from "./panel-card";
-import { RequestList } from "./request-list";
 
-const PREVIEW_COUNT = 3;
-
-/** Arkadaşlar sayfasının yan paneli: bekleyen ilk üç istek ve "Tümünü Gör". İstek yoksa panel hiç gösterilmez. */
-export function IncomingRequestsPanel() {
-  const t = useTranslations("Social");
-  const incoming = useIncomingRequests(PREVIEW_COUNT);
-  if (incoming.loading || incoming.error || incoming.items.length === 0) {
-    return null;
-  }
-  return (
-    <PanelCard
-      id="social-incoming-preview"
-      icon="userPlus"
-      title={t("requests.incomingTitle")}
-      aside={
-        <Link
-          href="/friends/requests"
-          className="inline-flex items-center gap-1 rounded-control text-sm font-semibold text-brand-text underline-offset-4 hover:underline"
-        >
-          {t("requests.seeAll")}
-          <Icon name="arrowRight" className="size-4 rtl:rotate-180" />
-        </Link>
-      }
-    >
-      <RequestList
-        views={incoming.items.slice(0, PREVIEW_COUNT)}
-        direction="incoming"
-        layout="compact"
-        label={t("requests.incomingListLabel")}
-      />
-    </PanelCard>
-  );
-}
-
-/** Davet kodu kartı + kodla ekleme formu (Arkadaşlar sayfasında aynı kartta, taslaktaki gibi). */
-export function InviteAndAddPanel() {
-  return (
-    <div className="space-y-5">
-      <InviteCodeCard />
-      <section className="rounded-panel border border-border bg-surface p-4 sm:p-5">
-        <AddByCodeForm heading="h2" />
-        <div className="mt-4 border-t border-border pt-4">
-          <AddByNameForm />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-/** İstek sayfalarının "Arkadaş Ekle" kartı. */
-export function AddFriendPanel() {
-  const t = useTranslations("Social.addByCode");
-  return (
-    <PanelCard icon="userPlus" title={t("panelTitle")}>
-      <AddByCodeForm />
-      <div className="mt-4 border-t border-border pt-4">
-        <AddByNameForm />
-      </div>
-    </PanelCard>
-  );
-}
-
-const settingsLinkClass =
-  "mt-2 inline-flex items-center gap-1 rounded-control text-sm font-semibold text-brand-text underline-offset-4 hover:underline";
+const settingsLinkClass = buttonClass("secondary", "md", "mt-3 w-full");
 
 /** Sosyal gizlilik ayarları user-service'e aittir; hesap ayarları sayfasına yönlendirir. */
 export function PrivacyCard() {
