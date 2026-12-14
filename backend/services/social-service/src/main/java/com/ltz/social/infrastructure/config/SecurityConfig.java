@@ -85,6 +85,9 @@ public class SecurityConfig {
                                 .hasAuthority(SCOPE_PREFIX + TokenClaims.ACCOUNT_ERASE_SCOPE)
                         .requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.BLOCKS_CHECK))
                                 .hasAuthority(SCOPE_PREFIX + TokenClaims.BLOCKS_CHECK_SCOPE)
+                        // Arkadaş sorgusu aynı ilişki kapsamıyla; çağıran denetimi (yalnız messaging) denetleyicidedir.
+                        .requestMatchers(PATHS.matcher(HttpMethod.POST, InternalApiPaths.FRIENDS_CHECK))
+                                .hasAuthority(SCOPE_PREFIX + TokenClaims.BLOCKS_CHECK_SCOPE)
                         .requestMatchers(AUTHENTICATED_ENDPOINTS).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

@@ -5975,9 +5975,44 @@ Not: Silme, "silinen hesaba sonradan istek gönderilmesi" ihtimalini ortadan kal
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; `AccountErasureTest` 17 test, `sub` tam eşleşme ve `account_id` denetimi dahil). Gerçek Auth servis token'ıyla uçtan uca: **PASS** (2026-11-09, `docs-social/TASK-06.md`).
 
+### SOCIAL — Arkadaş sorgusu (iç uç)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: messaging-service
+
+#### Endpoint
+POST /internal/v1/friends/check (Gateway'e kapalı)
+
+#### Yetkilendirme
+Auth servis token'ı: `aud=social-service`, `scope=blocks:check` (ilişki sorgusu kapsamı), `sub=svc:messaging-service`. Başka servis 403 alır.
+
+#### Request Body
+```json
+{ "userId": "UUID", "otherUserIds": ["UUID"] }
+```
+`otherUserIds`: 1–100.
+
+#### Response
+**200**
+```json
+{ "friendIds": ["UUID"] }
+```
+
+#### Hata Durumları
+
+- 400: Geçersiz gövde
+- 401 / 403: Token yok, kapsam ya da çağıran uygun değil
+
+#### Bağlantı
+Diğer mikroservisler: `POST {SOCIAL_SERVICE_URL}/internal/v1/friends/check`
+
+#### Test Durumu
+INTEGRATION (`FriendsCheckTest`).
+
 ### SOCIAL — Giden olay sözleşmeleri (SOC-13, teslim kısmen)
 
-Durum: IN PROGRESS (olaylar outbox'a yazılıyor; `UserBlocked`/`UserUnblocked` community'ye teslim edilebilir, diğer türlerin hedefi yok)
+Durum: IMPLEMENTED (engel → community ve user, arkadaşlık değişikliği → user, istek ve kabul → notification; relay varsayılan kapalı)
 Sorumlu: Umut
 Tüketici servisler: notification-service, recommendation-service, community-service, user-service (messaging ve lfp olay tüketmez; engeli `blocks/check` ile senkron sorar)
 
@@ -5997,11 +6032,11 @@ Red ve iptal olay üretmez (reddedilen kişiye bildirim gitmez). Engellenen kull
 
 Teslim durumu:
 - **`UserBlocked`, `UserUnblocked` → community-service ve user-service; `FriendshipChanged` → user-service:** Gerçek adaptör `FanOutEventPublisher` (`ltz.social.outbox.adapter=services`, varsayılan; `community` yalnız community'ye iletir). Olay, türünü işleyen her hedefe Auth'tan `POST /internal/v1/service-tokens` ile (`clientId: "social-service"`, `audience: "<hedef>"`) alınan 60 sn'lik token'la `POST {COMMUNITY_SERVICE_URL|USER_SERVICE_URL}/internal/events` ucuna iletilir (`scope=events:ingest`, `sub=svc:social-service`). Hedeflerden biri alamazsa olay teslim edilmemiş sayılır ve tamamı yeniden denenir; alıcılar `eventId` ile tekilleştirdiğinden önceden alan hedef olayı ikinci kez uygulamaz. Gizli anahtar `AUTH_SOCIAL_SERVICE_CLIENT_SECRET` ortam değişkeninden gelir; boşsa relay hiç olay denemez ve deneme hakkı yanmaz. 2xx dışındaki her yanıt (3xx dahil) teslim sayılmaz ve olay üstel geri çekilmeyle yeniden denenir.
-- **`FriendRequestSent`, `FriendRequestAccepted`:** Auth'ta social → notification çifti **tanımlı değil** ve notification-service alıcı ucu yok. Relay yalnız alıcısı olan türleri alır; bu iki tür deneme hakkı yakmadan `PENDING` bekler. Hedef tanımlanınca `FanOutEventPublisher`'a bir hedef eklenir.
+- **`FriendRequestSent`, `FriendRequestAccepted` → notification-service:** `NotificationEventPublisher` (`services` adaptöründe), `POST {NOTIFICATION_SERVICE_URL}/internal/events`, token `audience: "notification-service"`, `scope=events:ingest`. Relay kapalıyken `PENDING` bekler.
 - **Saklama:** `SENT` kayıtlar ile 7 günden eski iki bildirim olayı silinir (`ltz.social.outbox.retention=P7D`, 10 dk'da bir). Engel ve arkadaşlık olayları teslim edilene kadar silinmez.
 - Relay (`ltz.social.outbox.relay-enabled`, ENV `SOCIAL_OUTBOX_RELAY_ENABLED`) varsayılan **kapalı**. community ve user alıcı uçları gerçek token'la doğrulandı (2026-11-09); varsayılanın açılması ekip kararıdır (yerel dev'de `.env.dev` ile açılır). Relay mantığı (üstel geri çekilme, en fazla 10 deneme sonrası `FAILED`, `SKIP LOCKED` ile çift teslim önleme) testlidir.
 
-Not: Social bu olayları üretir; `notification-service` tarafında tüketici uç eklenmesi sahibine bildirilmelidir (notification-service ortak/sahipsizdir). Messaging bu olaylara ihtiyaç duymaz (LTZ-UMT-MSG-08 kararı, `docs-messaging/TASK-08.md` §3).
+Not: Messaging bu olaylara ihtiyaç duymaz (LTZ-UMT-MSG-08 kararı, `docs-messaging/TASK-08.md` §3).
 
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; social-service 238 test PASS; `FanOutEventPublisherTest`, `UserEventPublisherTest`, `CommunityEventPublisherTest` ve `AuthServiceTokenClientTest` giden çağrıyı MockRestServiceServer ile doğrular). Community ve user-service ile gerçek Auth token'ıyla canlı teslim: **PASS** (2026-11-09; `user_db.social_friendships/social_blocks` ve `community_db.user_blocks` güncellendi, outbox `SENT`, `docs-social/TASK-06.md`).
@@ -7371,6 +7406,44 @@ Diğer mikroservisler:
 
 #### Test Durumu
 INTEGRATION (gerçek PostgreSQL; `PresenceTest`).
+
+### MESSAGING — Arkadaşların çevrimiçi durumu
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend (Arkadaşlar ekranı, 30 sn'de bir)
+
+#### Endpoint
+GET /api/v1/messaging/presence?userIds={uuid,uuid,...}
+
+#### Yetkilendirme
+Authenticated
+
+#### Query Parameters
+- userIds: UUID listesi, zorunlu, 1–50
+
+#### Response
+**200**
+```json
+{ "online": ["UUID"] }
+```
+Sorulanlardan hem **arkadaş** olan hem son 75 sn içinde görülen kişiler. Arkadaş olmayanlar listede yer almaz (durumları sızmaz). Arkadaşlık social-service'ten sorulur (`POST /internal/v1/friends/check`). Bilgi bellekte, örnek başınadır.
+
+#### Hata Durumları
+
+- 400: Liste boş ya da 50'den uzun
+- 401: Kimlik yok/geçersiz
+- 503: Arkadaşlık öğrenilemedi (`PRESENCE_UNAVAILABLE`); arayüz durum yazmaz
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/presence
+
+Diğer mikroservisler:
+social-service `POST /internal/v1/friends/check`
+
+#### Test Durumu
+UNIT + INTEGRATION (`FriendPresenceTest`, `SocialFriendCheckClientTest`); gerçek yığında iki oturumla PASS.
 
 ### MESSAGING — Gerçek zamanlı mesaj akışı (MSG-09, MSG-11)
 
@@ -15908,10 +15981,13 @@ POST /internal/events (Gateway'e kapalı)
 Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
 
 #### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1, `producer=messaging-service` (bkz. MESSAGING → Giden olay sözleşmeleri).
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`). Yükler için bkz. MESSAGING ve SOCIAL → Giden olay sözleşmeleri.
 
 #### Response — 204
-`eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda sohbet başına okunmamış tek bildirim.
+`eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
+- `FriendRequestSent`: alıcıya `FRIEND_REQUEST`.
+- `FriendRequestAccepted`: isteği gönderene `FRIEND_REQUEST_ACCEPTED`; alıcıdaki okunmamış istek bildirimi okunmuş olur.
+- Bildirim listesinde bu iki türde `subjectId` karşı hesabın kimliğidir, `conversationType` `null` döner.
 
 #### Hata Durumları
 - 400: `INVALID_EVENT`, `VALIDATION_FAILED`
@@ -15919,7 +15995,7 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1, `producer=mess
 - 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
 
 #### Bağlantı
-Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community ve social olayları **henüz desteklenmiyor** (422).
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community, content ve event olayları **henüz desteklenmiyor** (422).
 
 #### Test Durumu
 INTEGRATION PASS

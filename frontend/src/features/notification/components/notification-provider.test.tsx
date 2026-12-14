@@ -83,6 +83,23 @@ describe("NotificationProvider", () => {
     expect(screen.getByRole("button", { name: "Bildirimler" })).toBeInTheDocument();
   });
 
+  it("arkadaşlık isteği ve kabulü kendi metniyle gösterilir ve ilgili sayfaya götürür", async () => {
+    api.list.mockResolvedValue({
+      items: [
+        record({ id: "n2", type: "FRIEND_REQUEST", subjectId: "u-deniz", conversationType: undefined, count: 1 }),
+        record({ id: "n3", type: "FRIEND_REQUEST_ACCEPTED", subjectId: "u-deniz", conversationType: undefined, count: 1, read: true })
+      ]
+    });
+    renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /Deniz sana arkadaşlık isteği gönderdi/ }));
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/arkadaslar/istekler");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Bildirimler" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Deniz arkadaşlık isteğini kabul etti/ }));
+    expect(push.mock.calls[1]?.[0]).toBe("/tr/arkadaslar");
+  });
+
   it("grup bildirimi ve tekil mesaj ayrı metinle gösterilir; tümü okundu yapılır", async () => {
     api.list.mockResolvedValue({ items: [record({ conversationType: "GROUP", count: 1 })] });
     renderBell();

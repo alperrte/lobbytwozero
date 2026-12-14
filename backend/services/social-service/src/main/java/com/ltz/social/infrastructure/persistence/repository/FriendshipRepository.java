@@ -1,6 +1,7 @@
 package com.ltz.social.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +38,13 @@ public interface FriendshipRepository extends JpaRepository<Friendship, Friendsh
                      (case when f.id.userLowId = :userId then f.id.userHighId else f.id.userLowId end) desc""")
     List<Friendship> findPageAfter(@Param("userId") UUID userId, @Param("createdAt") Instant createdAt,
             @Param("friendId") UUID friendId, Limit limit);
+
+    /** Verilen kişilerden arkadaş olanlar. */
+    @Query("""
+            select case when f.id.userLowId = :userId then f.id.userHighId else f.id.userLowId end from Friendship f
+            where (f.id.userLowId = :userId and f.id.userHighId in :others)
+               or (f.id.userHighId = :userId and f.id.userLowId in :others)""")
+    List<UUID> findFriendIdsAmong(@Param("userId") UUID userId, @Param("others") Collection<UUID> others);
 
     /** Hesap silme: kullanıcının dahil olduğu tüm arkadaşlıklar. */
     @Modifying

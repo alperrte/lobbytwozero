@@ -46,7 +46,7 @@ class FanOutEventPublisherTest {
         ObjectMapper objectMapper = JsonMapper.builder().build();
         ServiceClientProperties properties = new ServiceClientProperties("http://auth-service:8080",
                 "/internal/v1/service-tokens", "social-service", "secret", "http://community-service:8080",
-                "http://user-service:8080");
+                "http://user-service:8080", "http://notification-service:8080");
         publisher = new FanOutEventPublisher(List.of(
                 new CommunityEventPublisher(builder, tokens, objectMapper, properties),
                 new UserEventPublisher(builder, tokens, objectMapper, properties)));

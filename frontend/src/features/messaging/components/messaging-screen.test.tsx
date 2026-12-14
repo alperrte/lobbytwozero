@@ -11,6 +11,7 @@ const api = {
   presence: vi.fn(),
   typing: vi.fn(),
   renameGroup: vi.fn(),
+  addMembers: vi.fn(),
   listConversations: vi.fn(),
   getConversation: vi.fn(),
   openDirect: vi.fn(),
@@ -56,6 +57,9 @@ vi.mock("@/features/auth", () => ({
 }));
 
 vi.mock("@/features/social", () => ({
+  searchPeople: vi.fn(async () => [
+    { profile: { userId: "u-can", username: "cany", displayName: "Can", avatarPath: null, avatarSeed: "u-can" } }
+  ]),
   fetchProfileCards: async (ids: readonly string[]) =>
     new Map(
       ids
@@ -249,9 +253,35 @@ describe("MessagingScreen", () => {
     const dialog = screen.getByRole("dialog", { name: "Grup oluştur" });
     expect(within(dialog).queryByRole("tab")).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Grup adı" }), { target: { value: "Yeni Takım" } });
-    fireEvent.click(await within(dialog).findByRole("checkbox", { name: "Ece" }));
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Ece kişisini gruba ekle" }));
+    fireEvent.change(within(dialog).getByRole("searchbox"), { target: { value: "can" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ara" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Can kişisini gruba ekle" }));
+    // Aramadan seçilen de, listeden seçilen de korunur; seçim geri alınabilir.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Can kişisini seçimden çıkar" }));
+    expect(within(dialog).getByRole("button", { name: "Can kişisini gruba ekle" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Grubu Kur" }));
     await waitFor(() => expect(api.createGroup).toHaveBeenCalledWith("Yeni Takım", [OTHER]));
+  });
+
+  it("grup formu boş gönderilince iki hata birlikte görünür ve düzeltildikçe kalkar", async () => {
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: "Grup Oluştur" }));
+    const dialog = screen.getByRole("dialog", { name: "Grup oluştur" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Grubu Kur" }));
+
+    const name = within(dialog).getByRole("textbox", { name: "Grup adı" });
+    expect(name).toHaveAccessibleDescription(/Grup adı boş olamaz\./);
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByText("En az bir üye seç.")).toBeInTheDocument();
+    expect(api.createGroup).not.toHaveBeenCalled();
+
+    fireEvent.change(name, { target: { value: "Ekip" } });
+    expect(within(dialog).queryByText("Grup adı boş olamaz.")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("4/100")).toBeInTheDocument();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Ece kişisini gruba ekle" }));
+    expect(within(dialog).queryByText("En az bir üye seç.")).not.toBeInTheDocument();
   });
 
   it("açık sohbet geçmişi çizer, okundu işaretler ve okunmamışı sıfırlar", async () => {
@@ -616,6 +646,29 @@ describe("MessagingScreen", () => {
     api.getConversation.mockResolvedValue(conversation({ id: GROUP_ID, type: "GROUP", title: "Öğlen Takımı", myRole: "OWNER" }));
     await act(async () => void stream?.onEvent({ type: "conversation", data: { conversationId: GROUP_ID } }));
     expect(await screen.findByRole("region", { name: "Öğlen Takımı" })).toBeInTheDocument();
+  });
+
+  it("üye ekleme penceresinde arkadaşlar listelenir, adla aranır ve tek tıkla eklenir", async () => {
+    search = new URLSearchParams({ c: GROUP_ID });
+    const group = conversation({ id: GROUP_ID, type: "GROUP", title: "Gece Takımı", myRole: "OWNER" });
+    api.getConversation.mockResolvedValue(group);
+    api.addMembers.mockResolvedValue({
+      ...group,
+      members: [...group.members, { userId: OTHER, role: "MEMBER", joinedAt: "2026-11-20T09:00:00.000Z" }]
+    });
+    renderScreen();
+    const region = await screen.findByRole("region", { name: "Gece Takımı" });
+    fireEvent.click(within(region).getByRole("button", { name: "Sohbet ayrıntıları" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Üye Ekle" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Üye Ekle" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Ece kişisini gruba ekle" }));
+    await waitFor(() => expect(api.addMembers).toHaveBeenCalledWith(GROUP_ID, [OTHER]));
+    await waitFor(() => expect(within(dialog).getAllByText("Grupta")).toHaveLength(2));
+
+    fireEvent.change(within(dialog).getByRole("searchbox"), { target: { value: "can" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ara" }));
+    expect(await within(dialog).findByRole("button", { name: "Can kişisini gruba ekle" })).toBeInTheDocument();
   });
 
   it("sıradan üye grup adını değiştiremez", async () => {

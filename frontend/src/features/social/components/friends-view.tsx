@@ -6,6 +6,7 @@ import { FriendSuggestions } from "@/features/recommendation";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
+import { useFriendPresence } from "../hooks/use-friend-presence";
 import { SOCIAL_FETCH_SIZE, useNumberedPages } from "../hooks/use-numbered-pages";
 import type { PagedList } from "../hooks/use-paged-social-list";
 import { useFriends } from "../hooks/use-social-data";
@@ -47,7 +48,13 @@ function FriendsList() {
   const [query, setQuery] = useState("");
   const [action, setAction] = useState<PersonAction | null>(null);
 
-  const shown = friends.items.filter((view) => matches(view, query.trim(), locale));
+  // Durum tüm arkadaşlar için sorulur: başka sayfadaki çevrimiçi arkadaş da listenin başına gelebilsin.
+  const online = useFriendPresence(friends.items.map((view) => view.friend.friendId));
+  const isOnline = (view: FriendView) => Number(online?.has(view.friend.friendId) ?? false);
+  // Sıralama kararlıdır: her grup kendi içinde sunucunun sırasını korur.
+  const shown = friends.items
+    .filter((view) => matches(view, query.trim(), locale))
+    .sort((a, b) => isOnline(b) - isOnline(a));
   const paging = useNumberedPages(friends, shown);
   // Arama istemcidedir (serviste arama ucu yoktur); liste sonuna kadar yüklendiği için tüm arkadaşlarda çalışır.
 
@@ -69,6 +76,7 @@ function FriendsList() {
       <FriendsResults
         friends={friends}
         shown={paging.visible}
+        online={online}
         locked={action !== null}
         onIntent={(intent, view) => setAction({ kind: intent, person: view })}
       />
@@ -84,11 +92,13 @@ function FriendsList() {
 function FriendsResults({
   friends,
   shown,
+  online,
   locked,
   onIntent
 }: Readonly<{
   friends: PagedList<FriendView>;
   shown: readonly FriendView[];
+  online: ReadonlySet<string> | null;
   locked: boolean;
   onIntent: (intent: FriendIntent, view: FriendView) => void;
 }>) {
@@ -123,7 +133,7 @@ function FriendsResults({
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-4">
       {shown.map((view) => (
         <li key={view.friend.friendId} className="flex">
-          <FriendCard view={view} onIntent={onIntent} disabled={locked} />
+          <FriendCard view={view} online={online?.has(view.friend.friendId)} onIntent={onIntent} disabled={locked} />
         </li>
       ))}
     </ul>

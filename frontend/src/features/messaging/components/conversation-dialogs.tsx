@@ -1,52 +1,38 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/utils/cn";
 import { Avatar } from "@/shared/components/ui/avatar";
 import { buttonClass } from "@/shared/components/ui/button-styles";
-import { Checkbox } from "@/shared/components/ui/checkbox";
+import { Icon } from "@/shared/components/ui/icons";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { ModalDialog } from "@/shared/components/ui/modal-dialog";
-import { SearchField } from "@/shared/components/ui/search-field";
 import { ovalControlClass } from "@/shared/components/ui/styles";
+import { AddMembersDialog } from "./add-members-dialog";
+import { PeoplePicker } from "./people-picker";
 import { ProfileLink } from "./profile-link";
-import { useFriendIds } from "../hooks/use-friends";
 import { useMessaging } from "../hooks/use-messaging";
-import { usePeople, type PersonView } from "../hooks/use-people";
+import { usePeople } from "../hooks/use-people";
 import { MAX_GROUP_TITLE, validateGroupTitle } from "../schemas/message-body";
 import { messagingErrorKey } from "../services/messaging-errors";
 import type { Conversation, ConversationId, MemberRole, UserId } from "../types/messaging.types";
 
 const MAX_GROUP_MEMBERS = 100;
 
-function usePersonFilter(ids: UserId[], person: (id: UserId) => PersonView, query: string) {
-  return useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return ids;
-    return ids.filter((id) => {
-      const view = person(id);
-      return view.name.toLocaleLowerCase().includes(needle) || (view.handle ?? "").toLocaleLowerCase().includes(needle);
-    });
-  }, [ids, person, query]);
-}
-
 /**
- * Grup kurma (MSG-02): başlık + arkadaşlardan üyeler. Birebir sohbet listeden arkadaşa tıklanarak açılır. Engel varsa sunucu
+ * Grup kurma (MSG-02): başlık + üyeler (arkadaşlar ya da adla arama). Birebir sohbet listeden arkadaşa tıklanarak açılır. Engel varsa sunucu
  * `403` döner; neden ve yön söylenmez.
  */
 export function NewGroupDialog({ onClose, onOpened }: Readonly<{ onClose: () => void; onOpened: (conversationId: ConversationId) => void }>) {
   const t = useTranslations("Messaging");
   const { createGroup } = useMessaging();
-  const friends = useFriendIds(true);
-  const person = usePeople(friends.ids);
-  const [query, setQuery] = useState("");
-  const visible = usePersonFilter(friends.ids, person, query);
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<UserId[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [titleIssue, setTitleIssue] = useState<string | null>(null);
+  const [membersMissing, setMembersMissing] = useState(false);
   const titleId = useId();
 
   async function run(task: () => Promise<Conversation>) {
@@ -62,15 +48,11 @@ export function NewGroupDialog({ onClose, onOpened }: Readonly<{ onClose: () => 
   }
 
   function submitGroup() {
+    // İki alan birlikte denetlenir: kullanıcı eksikleri tek seferde görür.
     const issue = validateGroupTitle(title);
-    if (issue) {
-      setTitleIssue(t(`group.titleIssue.${issue}`, { max: MAX_GROUP_TITLE }));
-      return;
-    }
-    if (selected.length === 0) {
-      setError(t("group.pickMembers"));
-      return;
-    }
+    setTitleIssue(issue ? t(`group.titleIssue.${issue}`, { max: MAX_GROUP_TITLE }) : null);
+    setMembersMissing(selected.length === 0);
+    if (issue || selected.length === 0) return;
     void run(() => createGroup(title.trim(), selected));
   }
 
@@ -85,6 +67,7 @@ export function NewGroupDialog({ onClose, onOpened }: Readonly<{ onClose: () => 
             value={title}
             maxLength={MAX_GROUP_TITLE}
             aria-invalid={titleIssue ? true : undefined}
+            required
             aria-describedby={titleIssue ? `${titleId}-issue` : undefined}
             onChange={(event) => {
               setTitle(event.target.value);
@@ -92,40 +75,49 @@ export function NewGroupDialog({ onClose, onOpened }: Readonly<{ onClose: () => 
             }}
             className="h-10 w-full rounded-xl border border-transparent bg-surface-elevated px-3.5 text-sm hover:border-control-border focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-invalid:border-primary"
           />
-          {titleIssue ? (
-            <p id={`${titleId}-issue`} className="text-xs text-brand-text">
+          <div className="flex justify-between gap-3 text-xs">
+            <p id={`${titleId}-issue`} role="alert" className="text-brand-text">
               {titleIssue}
             </p>
-          ) : null}
+            <span className="shrink-0 text-text-secondary">{`${[...title].length}/${MAX_GROUP_TITLE}`}</span>
+          </div>
       </div>
 
-      <SearchField label={t("new.searchFriends")} showLabel maxLength={64} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <PeoplePicker
+        action={(person) =>
+          selected.includes(person.userId) ? (
+            <button
+              type="button"
+              onClick={() => setSelected((current) => current.filter((id) => id !== person.userId))}
+              aria-label={t("group.removeSelected", { name: person.name })}
+              className={buttonClass("ghost", "sm", "h-8 shrink-0 px-2.5 text-xs text-success")}
+            >
+              <Icon name="check" className="size-4" />
+              {t("group.added")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected((current) => [...current, person.userId]);
+                setMembersMissing(false);
+              }}
+              disabled={selected.length >= MAX_GROUP_MEMBERS - 1}
+              aria-label={t("group.addNamed", { name: person.name })}
+              className={buttonClass("primary", "sm", "h-8 shrink-0 px-2.5 text-xs")}
+            >
+              <Icon name="userPlus" className="size-4" />
+              {t("group.addOne")}
+            </button>
+          )
+        }
+      />
 
-      <div className="max-h-72 overflow-y-auto pe-1">
-        {friends.loading ? (
-          <p role="status" className="py-6 text-center text-sm text-text-secondary">{t("states.loading")}</p>
-        ) : friends.error ? (
-          <p role="alert" className="py-6 text-center text-sm text-brand-text">{t("new.friendsFailed")}</p>
-        ) : visible.length === 0 ? (
-          <p className="py-6 text-center text-sm text-text-secondary">{query ? t("new.noMatch") : t("new.noFriends")}</p>
-        ) : (
-          <fieldset className="space-y-1">
-            <legend className="sr-only">{t("group.members")}</legend>
-            {visible.map((id) => (
-              <Checkbox
-                key={id}
-                className="rounded-panel px-2 py-2 hover:bg-surface-elevated"
-                label={person(id).name}
-                checked={selected.includes(id)}
-                disabled={!selected.includes(id) && selected.length >= MAX_GROUP_MEMBERS - 1}
-                onChange={(event) =>
-                  setSelected((current) => (event.target.checked ? [...current, id] : current.filter((item) => item !== id)))
-                }
-              />
-            ))}
-          </fieldset>
-        )}
-      </div>
+      {membersMissing ? (
+        <p role="alert" className="text-xs text-brand-text">
+          {t("group.pickMembers")}
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="text-sm text-brand-text">
@@ -157,9 +149,7 @@ export function GroupMembers({ conversationId, onLeft }: Readonly<{ conversation
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [toAdd, setToAdd] = useState<UserId[]>([]);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const friends = useFriendIds(adding);
   const [newTitle, setNewTitle] = useState<string | null>(null);
 
   useEffect(() => {
@@ -171,9 +161,8 @@ export function GroupMembers({ conversationId, onLeft }: Readonly<{ conversation
   }, [api, conversationId]);
 
   const memberIds = conversation?.members.map((member) => member.userId) ?? [];
-  const person = usePeople([...memberIds, ...friends.ids]);
+  const person = usePeople(memberIds);
   const myRole = conversation?.myRole ?? "MEMBER";
-  const candidates = friends.ids.filter((id) => !memberIds.includes(id));
 
   async function mutate(key: string, task: () => Promise<Conversation | void>) {
     setBusy(key);
@@ -308,58 +297,32 @@ export function GroupMembers({ conversationId, onLeft }: Readonly<{ conversation
             </ul>
 
             {myRole !== "MEMBER" ? (
-              adding ? (
-                <div className="space-y-2 rounded-panel border border-border p-3">
-                  <p className="text-sm font-semibold">{t("group.addTitle")}</p>
-                  {friends.loading ? (
-                    <p role="status" className="text-sm text-text-secondary">{t("states.loading")}</p>
-                  ) : candidates.length === 0 ? (
-                    <p className="text-sm text-text-secondary">{t("group.noCandidates")}</p>
-                  ) : (
-                    <fieldset className="max-h-48 space-y-1 overflow-y-auto">
-                      <legend className="sr-only">{t("group.addTitle")}</legend>
-                      {candidates.map((id) => (
-                        <Checkbox
-                          key={id}
-                          label={person(id).name}
-                          checked={toAdd.includes(id)}
-                          disabled={!toAdd.includes(id) && memberIds.length + toAdd.length >= MAX_GROUP_MEMBERS}
-                          onChange={(event) =>
-                            setToAdd((current) => (event.target.checked ? [...current, id] : current.filter((item) => item !== id)))
-                          }
-                        />
-                      ))}
-                    </fieldset>
-                  )}
-                  <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setAdding(false)} className={buttonClass("ghost", "sm")}>
-                      {t("dialog.cancel")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={toAdd.length === 0 || busy !== null}
-                      onClick={() =>
-                        void mutate("add", async () => {
-                          const result = await api.addMembers(conversationId, toAdd);
-                          setToAdd([]);
-                          setAdding(false);
-                          return result;
-                        })
-                      }
-                      className={buttonClass("primary", "sm")}
-                    >
-                      {t("group.addSubmit", { count: toAdd.length })}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => setAdding(true)} className={buttonClass("secondary", "sm", "self-start")}>
-                  {t("group.add")}
-                </button>
-              )
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setAdding(true);
+                }}
+                className={buttonClass("secondary", "sm", "self-start")}
+              >
+                {t("group.add")}
+              </button>
+            ) : null}
+            {adding ? (
+              <AddMembersDialog
+                memberIds={memberIds}
+                full={memberIds.length >= MAX_GROUP_MEMBERS}
+                busy={busy !== null}
+                error={error}
+                onAdd={(userId) => void mutate("add", () => api.addMembers(conversationId, [userId]))}
+                onClose={() => {
+                  setError(null);
+                  setAdding(false);
+                }}
+              />
             ) : null}
 
-            {error ? (
+            {error && !adding ? (
               <p role="alert" className="text-sm text-brand-text">
                 {error}
               </p>

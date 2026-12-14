@@ -1,5 +1,7 @@
 package com.ltz.notification.api.controller;
 
+import java.util.Set;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.notification.api.dto.request.InboundEventRequest;
+import com.ltz.notification.application.service.FriendEventHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
@@ -29,7 +32,12 @@ public class InternalEventController {
     private static final String MESSAGE_SENT = "MessageSent";
     private static final String MESSAGING = "messaging-service";
 
+    private static final String SOCIAL = "social-service";
+    private static final Set<String> FRIEND_EVENTS =
+            Set.of(FriendEventHandler.REQUEST_SENT, FriendEventHandler.REQUEST_ACCEPTED);
+
     private final MessageSentEventHandler messageSent;
+    private final FriendEventHandler friendEvents;
 
     @PostMapping("/internal/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -37,10 +45,14 @@ public class InternalEventController {
         if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {
             throw new AccessDeniedException("The service token does not belong to the declared producer");
         }
-        if (!MESSAGE_SENT.equals(event.eventType()) || event.eventVersion() != 1
-                || !MESSAGING.equals(event.producer())) {
+        if (event.eventVersion() == 1 && MESSAGING.equals(event.producer())
+                && MESSAGE_SENT.equals(event.eventType())) {
+            messageSent.handle(event.eventId(), event.aggregateId(), event.payload());
+        } else if (event.eventVersion() == 1 && SOCIAL.equals(event.producer())
+                && FRIEND_EVENTS.contains(event.eventType())) {
+            friendEvents.handle(event.eventId(), event.eventType(), event.payload());
+        } else {
             throw new NotificationException(NotificationErrorCode.UNSUPPORTED_EVENT);
         }
-        messageSent.handle(event.eventId(), event.aggregateId(), event.payload());
     }
 }

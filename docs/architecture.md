@@ -244,8 +244,8 @@ Bir servisteki değişikliğin diğer servisleri **sonradan** etkilemesi gerekti
 | `GameCatalogChanged` | game | library, review, recommendation | Arşivleme/birleştirme (LIB-17) |
 | `LibraryEntryChanged` | library | recommendation, user | Öneri girdisi, profil sayacı |
 | `ReviewChanged` | review | game (popülerlik), recommendation, user | Puan özeti, öneri |
-| `FriendRequestSent` | social | notification | Alıcıya "arkadaşlık isteği" bildirimi (SOC-13; outbox'a yazılıyor, teslim bekliyor) |
-| `FriendRequestAccepted` | social | notification | İsteği gönderene "kabul edildi" bildirimi (SOC-13; outbox'a yazılıyor, teslim bekliyor) |
+| `FriendRequestSent` | social | notification | Alıcıya "arkadaşlık isteği" bildirimi (SOC-13; outbox + relay ile teslim) |
+| `FriendRequestAccepted` | social | notification | İsteği gönderene "kabul edildi" bildirimi (SOC-13; outbox + relay ile teslim) |
 | `FriendshipChanged` | social | recommendation, user, notification | Arkadaş önerisi, profil yansıması (`change`: ADDED/REMOVED; SOC-13). Messaging tüketmez (sohbet için arkadaşlık şartı yok) |
 | `UserBlocked` / `UserUnblocked` | social | community, user, notification (messaging ve lfp engeli `blocks/check` ile senkron sorar) | Engelleme etkisi (SOC-09/10; outbox'a yazılıyor, teslim bekliyor). Engellenen kullanıcıya bildirim gitmez; notification bu olayla engellenenden bildirim üretmeyi durdurur |
 | `MessageSent` | messaging | notification | Mesaj bildirimi; yük içerik/önizleme taşımaz, `recipientIds` taşır (MSG-16; outbox + relay ile teslim, 7 gün saklama; notification-service sohbet başına okunmamış tek bildirim üretir) |

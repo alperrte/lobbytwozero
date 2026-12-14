@@ -11,6 +11,7 @@ public final class MessagingApiPaths {
     public static final String CONVERSATION_TITLE = CONVERSATION + "/title";
     public static final String PRESENCE = CONVERSATION + "/presence";
     public static final String TYPING = CONVERSATION + "/typing";
+    public static final String FRIEND_PRESENCE = BASE + "/presence";
     public static final String MEMBERS = CONVERSATION + "/members";
     public static final String MEMBER = MEMBERS + "/{userId}";
     public static final String MEMBER_ROLE = MEMBER + "/role";

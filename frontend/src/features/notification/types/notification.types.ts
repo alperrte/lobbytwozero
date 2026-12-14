@@ -1,10 +1,11 @@
 /** notification-service yanıtı (`docs/api.md` → `## NOTIFICATION`). */
 export type NotificationRecord = {
   id: string;
-  type: "MESSAGE";
-  /** `MESSAGE` için sohbet kimliği. */
+  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED";
+  /** `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın kimliği. */
   subjectId: string;
-  conversationType: "DIRECT" | "GROUP";
+  /** Yalnız `MESSAGE` bildirimlerinde doludur. */
+  conversationType?: "DIRECT" | "GROUP";
   actorId: string;
   /** Okunmadan biriken mesaj sayısı. */
   count: number;

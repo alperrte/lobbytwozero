@@ -35,6 +35,13 @@
 | Gerçek yığın, iki tarayıcı oturumu | Bildirim zili, engelle / engeli kaldır, grup adı, çevrimiçi, "yazıyor…" (birebir ve grup): PASS |
 | SonarQube | ÇALIŞTIRILMADI |
 
+## 3.1 Sonradan eklenenler (ilk commit'ten sonra)
+
+- Arkadaşlık isteği ve kabul bildirimleri (SOC-13): `notification-service` V152, `social-service` `NotificationEventPublisher`, `auth-service` `social-service` → `notification-service` `events:ingest` izni.
+- "Üye Ekle" ve "Grup oluştur" pencereleri: ortak kişi listesi, adla arama, grup formunda alan hataları.
+- Arkadaşlar ekranında çevrimiçi / çevrimdışı (yalnız arkadaşlara; `GET /api/v1/messaging/presence`, social `POST /internal/v1/friends/check`); çevrimiçi arkadaşlar listenin başında.
+- Bunlardan sonra `pre-push` henüz koşulmadı. Servis `verify`: social 260, messaging 461 test PASS; arayüz 2410 test PASS.
+
 ## 4. Açık noktalar
 
 1. Çevrimiçi durumu bellekte ve örnek başınadır; birden çok `messaging-service` örneğinde eksik görünebilir.

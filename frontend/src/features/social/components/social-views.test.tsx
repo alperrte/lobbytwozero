@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within, renderHook } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { ApiHttpError } from "@/shared/lib/api/client";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { resetSocialMock, socialMockApi } from "../services/social-mock-store";
 import { BlockedView } from "./blocked-view";
+import { useFriendPresence } from "../hooks/use-friend-presence";
 import { FriendsView } from "./friends-view";
 import { ProfileSocialActions } from "./profile-social-actions";
 import { RequestsView, SentRequestsView } from "./requests-view";
@@ -14,6 +15,8 @@ import { RequestsView, SentRequestsView } from "./requests-view";
 // çağrısı yapmaması için boş bileşenle değiştirilir.
 vi.mock("@/features/recommendation", () => ({ FriendSuggestions: () => null }));
 vi.mock("@/features/auth", () => ({ useSession: () => ({ me: { accountId: "00000000-0000-4000-8000-000000000001" } }) }));
+const friendPresence = vi.fn();
+vi.mock("../services/presence-api", () => ({ friendPresence: (ids: readonly string[]) => friendPresence(ids) }));
 vi.mock("../services/social-api", async () => ({
   socialApi: (await import("../services/social-mock-store")).socialMockApi
 }));
@@ -52,6 +55,7 @@ function tab(name: RegExp) {
 }
 
 beforeEach(() => {
+  friendPresence.mockReset().mockResolvedValue({ online: [] });
   resetSocialMock({ latencyMs: 0 });
 });
 
@@ -298,5 +302,42 @@ describe("Oyuncu profilindeki sosyal düğmeler", () => {
     show("50", "Engelli");
     expect(await screen.findByRole("button", { name: "Engeli Kaldır" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Engelli için diğer işlemler" })).not.toBeInTheDocument();
+  });
+});
+
+describe("arkadaşların çevrimiçi durumu", () => {
+  it("çevrimiçi olan ve olmayan arkadaş kartında yazar", async () => {
+    friendPresence.mockImplementation(async (ids: readonly string[]) => ({ online: ids.slice(0, 1) }));
+    renderView(<FriendsView />);
+
+    expect(await screen.findAllByText("Çevrimiçi")).toHaveLength(1);
+    expect(screen.getAllByText("Çevrimdışı").length).toBeGreaterThan(0);
+  });
+
+  it("durum öğrenilemezse çevrimdışı denmez", async () => {
+    friendPresence.mockRejectedValue(new Error("down"));
+    renderView(<FriendsView />);
+
+    await waitFor(() => expect(friendPresence).toHaveBeenCalled());
+    expect(screen.queryByText("Çevrimiçi")).not.toBeInTheDocument();
+    expect(screen.queryByText("Çevrimdışı")).not.toBeInTheDocument();
+  });
+
+  it("çevrimiçi arkadaş başka sayfadayken de listenin başına gelir", async () => {
+    // Sorgulanan son kimlik: tüm arkadaşlar sorulursa 24. arkadaş, yani 2. sayfadaki biri.
+    friendPresence.mockImplementation(async (ids: readonly string[]) => ({ online: ids.slice(-1) }));
+    renderView(<FriendsView />);
+
+    await waitFor(() => expect(friendPresence).toHaveBeenLastCalledWith(expect.objectContaining({ length: 24 })));
+    await waitFor(() => expect(within(screen.getAllByRole("article")[0]).getByText("Çevrimiçi")).toBeInTheDocument());
+  });
+
+  it("50'den çok arkadaşta durum parça parça sorulur", async () => {
+    const ids = Array.from({ length: 120 }, (_, index) => `id-${index}`);
+    friendPresence.mockImplementation(async (part: readonly string[]) => ({ online: part.slice(0, 1) }));
+    const { result } = renderHook(() => useFriendPresence(ids));
+
+    await waitFor(() => expect(result.current).toEqual(new Set(["id-0", "id-50", "id-100"])));
+    expect(friendPresence.mock.calls.map(([part]) => part.length)).toEqual([50, 50, 20]);
   });
 });

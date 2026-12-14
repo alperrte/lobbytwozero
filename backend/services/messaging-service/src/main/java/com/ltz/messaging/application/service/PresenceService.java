@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 import com.ltz.messaging.application.port.BlockCheckPort;
 import com.ltz.messaging.application.port.BlockCheckUnavailableException;
+import com.ltz.messaging.application.port.FriendCheckPort;
+import com.ltz.messaging.application.port.FriendCheckUnavailableException;
 import com.ltz.messaging.application.port.MessageStreamPort;
 import com.ltz.messaging.domain.entity.ConversationMember;
 import com.ltz.messaging.domain.exception.MessagingErrorCode;
@@ -22,7 +24,7 @@ import com.ltz.messaging.infrastructure.persistence.repository.ConversationMembe
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Çevrimiçi durumu ve "yazıyor" sinyali. İkisi de yalnız sohbetin aktif üyelerine görünür; iki kişi arasında herhangi
+ * Çevrimiçi durumu ve "yazıyor" sinyali. Sohbette aktif üyelere, arkadaş listesinde arkadaşlara görünür; iki kişi arasında herhangi
  * yönde engel varsa birbirlerini görmezler. Engel durumu öğrenilemezse hiçbir şey gösterilmez (fail-closed, hata
  * üretmeden: bunlar yardımcı bilgidir). Network çağrısı sırasında DB transaction'ı açık tutulmaz.
  */
@@ -36,13 +38,15 @@ public class PresenceService {
     private final ConversationAccessPolicy access;
     private final ConversationMemberRepository members;
     private final BlockCheckPort blocks;
+    private final FriendCheckPort friends;
     private final PresenceTracker tracker;
     private final MessageStreamPort streams;
     private final FixedWindowRateLimiter typingLimiter;
 
     public PresenceService(ConversationAccessPolicy access, ConversationMemberRepository members,
                            BlockCheckPort blocks, PresenceTracker tracker, MessageStreamPort streams,
-                           JdbcTemplate jdbc, Clock clock) {
+                           JdbcTemplate jdbc, Clock clock, FriendCheckPort friends) {
+        this.friends = friends;
         this.access = access;
         this.members = members;
         this.blocks = blocks;
@@ -56,6 +60,24 @@ public class PresenceService {
         tracker.seen(viewer);
         List<UUID> online = otherMembers(viewer, conversationId).stream().filter(tracker::isOnline).toList();
         return visibleTo(viewer, online);
+    }
+
+    /** Sorulanlardan şu an çevrimiçi olan arkadaşlar. Arkadaşlık öğrenilemezse "çevrimdışı" denmez, hata döner. */
+    public List<UUID> onlineFriends(UUID viewer, List<UUID> userIds) {
+        tracker.seen(viewer);
+        List<UUID> online = userIds.stream()
+                .distinct()
+                .filter(other -> !other.equals(viewer) && tracker.isOnline(other))
+                .toList();
+        if (online.isEmpty()) {
+            return online;
+        }
+        try {
+            Set<UUID> known = friends.friendsAmong(viewer, online);
+            return online.stream().filter(known::contains).toList();
+        } catch (FriendCheckUnavailableException exception) {
+            throw new MessagingException(MessagingErrorCode.PRESENCE_UNAVAILABLE, exception);
+        }
     }
 
     public void typing(UUID actor, UUID conversationId) {

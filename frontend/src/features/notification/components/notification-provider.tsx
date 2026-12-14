@@ -94,20 +94,26 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   }, [items, names]);
 
   const titleOf = useCallback(
-    (item: NotificationRecord) =>
-      t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", {
-        name: names.get(item.actorId) || t("someone"),
-        count: item.count
-      }),
+    (item: NotificationRecord) => {
+      const values = { name: names.get(item.actorId) || t("someone"), count: item.count };
+      if (item.type === "FRIEND_REQUEST") return t("friendRequest", values);
+      if (item.type === "FRIEND_REQUEST_ACCEPTED") return t("friendRequestAccepted", values);
+      return t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", values);
+    },
     [names, t]
   );
 
-  const openConversation = useCallback(
-    (conversationId: string) => router.push({ pathname: "/messages", query: { c: conversationId } }),
+  /** Bildirimin ait olduğu sayfayı açar. */
+  const openTarget = useCallback(
+    (item: NotificationRecord) => {
+      if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
+      else if (item.type === "FRIEND_REQUEST_ACCEPTED") router.push("/friends");
+      else router.push({ pathname: "/messages", query: { c: item.subjectId } });
+    },
     [router]
   );
 
-  // Uyarı yalnız sonradan gelen mesaj içindir: ilk yüklemedeki okunmamışlar ses çıkarmaz.
+  // Uyarı yalnız sonradan gelen bildirim içindir: ilk yüklemedeki okunmamışlar ses çıkarmaz.
   const alerted = useRef<{ owner: string; counts: Map<string, number> } | null>(null);
   useEffect(() => {
     if (!loaded || loaded.owner !== meId || loaded.items.some((item) => !names.has(item.actorId))) return;
@@ -123,8 +129,8 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     );
     if (fresh.length === 0) return;
     playChime();
-    for (const item of fresh) showBrowserNotification(titleOf(item), () => openConversation(item.subjectId));
-  }, [loaded, meId, names, titleOf, openConversation]);
+    for (const item of fresh) showBrowserNotification(titleOf(item), () => openTarget(item));
+  }, [loaded, meId, names, titleOf, openTarget]);
 
   const value = useMemo<ShellNotifications>(() => {
     const now = new Date();
@@ -142,7 +148,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
           markLocally((item) => item.id === id);
           notificationApi.markRead(id).catch(ignore);
         }
-        openConversation(chosen.subjectId);
+        openTarget(chosen);
       },
       opened: askPermission,
       readAll: () => {
@@ -150,7 +156,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
         notificationApi.markAllRead().catch(ignore);
       }
     };
-  }, [items, titleOf, openConversation, format, markLocally]);
+  }, [items, titleOf, openTarget, format, markLocally]);
 
   return <ShellNotificationsContext.Provider value={value}>{children}</ShellNotificationsContext.Provider>;
 }

@@ -18,6 +18,7 @@ public final class TokenClaims {
     public static final String ACCOUNT_ERASE_SCOPE = "account:erase";
     /** Engel sorgusu (messaging, lfp → social) için servis token'ı kapsamı. */
     public static final String BLOCKS_CHECK_SCOPE = "blocks:check";
+    public static final String FRIENDS_CHECK_SUBJECT = "svc:messaging-service";
     /** Hesap silmeyi yalnız Auth başlatır: silme token'ının {@code sub} değeri tam bu olmalıdır. */
     public static final String AUTH_SERVICE_SUBJECT = "svc:auth-service";
     /** Engel sorgusunu yalnız bu iki servis çağırabilir. */

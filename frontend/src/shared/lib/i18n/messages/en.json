@@ -4134,7 +4134,9 @@
       "moreActions": "More actions for {name}",
       "viewProfile": "View Profile",
       "removeFriend": "Remove Friend",
-      "block": "Block"
+      "block": "Block",
+      "online": "Online",
+      "offline": "Offline"
     },
     "requests": {
       "incomingTitle": "Incoming Requests",
@@ -5294,9 +5296,7 @@
     },
     "new": {
       "title": "Create group",
-      "searchFriends": "Search friends",
       "friendsFailed": "Friends list couldn't be loaded.",
-      "noMatch": "No matching friends.",
       "noFriends": "You have no friends yet. You can add friends on the Friends page."
     },
     "group": {
@@ -5322,9 +5322,7 @@
       "demote": "Remove admin",
       "remove": "Remove",
       "removeNamed": "Remove {name} from the group",
-      "addTitle": "Add members",
       "noCandidates": "No friends left to add.",
-      "addSubmit": "Add {count}",
       "add": "Add Members",
       "leave": "Leave Group",
       "leaveTitle": "Leave this group?",
@@ -5333,7 +5331,20 @@
       "leaveConfirm": "Leave",
       "rename": "Rename group",
       "name": "Group name",
-      "save": "Save"
+      "save": "Save",
+      "searchLabel": "Search players",
+      "searchPlaceholder": "Name or username",
+      "search": "Search",
+      "tooShort": "Type at least 2 characters.",
+      "searchFailed": "Search failed. Try again.",
+      "noResults": "No matching players.",
+      "addList": "Players you can add",
+      "inGroup": "In group",
+      "addNamed": "Add {name} to the group",
+      "addOne": "Add",
+      "full": "The group reached its member limit.",
+      "added": "Added",
+      "removeSelected": "Remove {name} from selection"
     },
     "thread": {
       "back": "Back to chats",
@@ -6144,6 +6155,8 @@
   "Notifications": {
     "directMessage": "{count, plural, one {{name} sent you a message} other {{name} sent you # messages}}",
     "groupMessage": "{count, plural, one {{name} sent a message in a group} other {# new messages in a group, the latest from {name}}}",
-    "someone": "Someone"
+    "someone": "Someone",
+    "friendRequest": "{name} sent you a friend request",
+    "friendRequestAccepted": "{name} accepted your friend request"
   }
 }

@@ -4134,7 +4134,9 @@
       "moreActions": "{name} için diğer işlemler",
       "viewProfile": "Profili Gör",
       "removeFriend": "Arkadaşlıktan Çıkar",
-      "block": "Engelle"
+      "block": "Engelle",
+      "online": "Çevrimiçi",
+      "offline": "Çevrimdışı"
     },
     "requests": {
       "incomingTitle": "Gelen İstekler",
@@ -5294,9 +5296,7 @@
     },
     "new": {
       "title": "Grup oluştur",
-      "searchFriends": "Arkadaş ara",
       "friendsFailed": "Arkadaş listesi yüklenemedi.",
-      "noMatch": "Eşleşen arkadaş yok.",
       "noFriends": "Henüz arkadaşın yok. Arkadaşlar sayfasından arkadaş ekleyebilirsin."
     },
     "group": {
@@ -5322,9 +5322,7 @@
       "demote": "Yöneticiliği al",
       "remove": "Çıkar",
       "removeNamed": "{name} kişisini gruptan çıkar",
-      "addTitle": "Üye ekle",
       "noCandidates": "Eklenebilecek arkadaşın yok.",
-      "addSubmit": "{count} kişiyi ekle",
       "add": "Üye Ekle",
       "leave": "Gruptan Ayrıl",
       "leaveTitle": "Gruptan ayrılmak istiyor musun?",
@@ -5333,7 +5331,20 @@
       "leaveConfirm": "Ayrıl",
       "rename": "Grup adını değiştir",
       "name": "Grup adı",
-      "save": "Kaydet"
+      "save": "Kaydet",
+      "searchLabel": "Oyuncu ara",
+      "searchPlaceholder": "Ad ya da kullanıcı adı",
+      "search": "Ara",
+      "tooShort": "En az 2 karakter yaz.",
+      "searchFailed": "Arama yapılamadı. Tekrar dene.",
+      "noResults": "Eşleşen oyuncu yok.",
+      "addList": "Eklenebilecek oyuncular",
+      "inGroup": "Grupta",
+      "addNamed": "{name} kişisini gruba ekle",
+      "addOne": "Ekle",
+      "full": "Grup üye sınırına ulaştı.",
+      "added": "Eklendi",
+      "removeSelected": "{name} kişisini seçimden çıkar"
     },
     "thread": {
       "back": "Sohbet listesine dön",
@@ -6144,6 +6155,8 @@
   "Notifications": {
     "directMessage": "{count, plural, one {{name} sana mesaj gönderdi} other {{name} sana # mesaj gönderdi}}",
     "groupMessage": "{count, plural, one {{name} bir grupta mesaj gönderdi} other {Bir grupta # yeni mesaj, sonuncusu {name}}}",
-    "someone": "Bir kullanıcı"
+    "someone": "Bir kullanıcı",
+    "friendRequest": "{name} sana arkadaşlık isteği gönderdi",
+    "friendRequestAccepted": "{name} arkadaşlık isteğini kabul etti"
   }
 }

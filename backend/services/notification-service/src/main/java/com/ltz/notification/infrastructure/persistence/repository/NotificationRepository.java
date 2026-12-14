@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -63,23 +64,51 @@ public class NotificationRepository {
     /** Sohbet için okunmamış satır varsa sayacı artırır, yoksa yeni satır açar; silinmiş alıcı atlanır. */
     public void addMessage(UUID recipientId, UUID conversationId, String conversationType, UUID actorId, UUID eventId,
                            Instant now) {
+        add(recipientId, "MESSAGE", "notification.message",
+                "jsonb_build_object('conversationType', cast(:conversationType as text), 'count', 1)",
+                "CONVERSATION", conversationId, actorId, eventId, now,
+                Map.of("conversationType", conversationType));
+    }
+
+    /** Arkadaşlık bildirimi; hedef karşı tarafın hesabıdır. */
+    public void addFriend(UUID recipientId, boolean accepted, UUID actorId, UUID eventId, Instant now) {
+        add(recipientId, accepted ? "FRIEND_REQUEST_ACCEPTED" : "FRIEND_REQUEST",
+                accepted ? "notification.friendRequestAccepted" : "notification.friendRequest",
+                "jsonb_build_object('count', 1)", "USER", actorId, actorId, eventId, now, Map.of());
+    }
+
+    /** {@code params} yalnız bu sınıftaki sabit SQL parçalarıdır; değerler her zaman bağlanır. */
+    private void add(UUID recipientId, String type, String titleKey, String params, String targetType, UUID targetId,
+                     UUID actorId, UUID eventId, Instant now, Map<String, ?> extra) {
         jdbc.sql("insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
                         + "source_event_id, actor_id, created_at, updated_at) "
-                        + "select :id, :recipient, 'MESSAGE', 'notification.message', "
-                        + "jsonb_build_object('conversationType', cast(:conversationType as text), 'count', 1), "
-                        + "'CONVERSATION', :target, :event, :actor, :now, :now "
+                        + "select :id, :recipient, :type, :titleKey, " + params + ", :targetType, :target, :event, "
+                        + ":actor, :now, :now "
                         + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
                         + "on conflict (user_id, type, target_id) where read_at is null "
                         + "do update set params = jsonb_set(notifications.params, '{count}', "
                         + "to_jsonb((notifications.params ->> 'count')::int + 1)), actor_id = excluded.actor_id, "
                         + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
+                .params(extra)
                 .param("id", UUID.randomUUID())
                 .param("recipient", recipientId)
-                .param("target", conversationId)
-                .param("conversationType", conversationType)
+                .param("type", type)
+                .param("titleKey", titleKey)
+                .param("targetType", targetType)
+                .param("target", targetId)
                 .param("actor", actorId)
                 .param("event", eventId)
                 .param("now", utc(now))
+                .update();
+    }
+
+    /** Kabul edilen isteğin "istek geldi" bildirimi okunmuş sayılır. */
+    public void markFriendRequestRead(UUID recipientId, UUID senderId, Instant now) {
+        jdbc.sql("update notifications set read_at = :now where user_id = :recipient and type = 'FRIEND_REQUEST' "
+                        + "and target_id = :sender and read_at is null")
+                .param("now", utc(now))
+                .param("recipient", recipientId)
+                .param("sender", senderId)
                 .update();
     }
 
