@@ -14,6 +14,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** Sistem rolü (ör. PLAYER). Satırlar migration ile eklenir, uygulama bunları oluşturmaz ya da değiştirmez. */
 @Entity
 @Table(name = "roles")
 @Getter

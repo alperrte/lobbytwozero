@@ -46,6 +46,7 @@ public class AttemptThrottle {
     }
 
     public void reserveAttempt(Instant now, Duration window, int maxFailures, Duration lockDuration) {
+        // Kilidi bitmiş ya da penceresi dolmuş sayaç baştan başlar.
         if (lockedUntil != null || !now.isBefore(windowStartedAt.plus(window))) {
             reset(now);
         }

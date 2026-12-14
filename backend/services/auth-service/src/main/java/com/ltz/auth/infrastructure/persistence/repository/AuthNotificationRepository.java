@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 
+/** Gönderilmeyi bekleyen güvenlik bildirimi e-postaları (outbox). */
 public interface AuthNotificationRepository extends JpaRepository<AuthNotification, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

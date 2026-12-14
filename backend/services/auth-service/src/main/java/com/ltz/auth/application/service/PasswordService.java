@@ -39,7 +39,6 @@ public class PasswordService {
 
     static final String CHANGE_THROTTLE_DOMAIN = "PASSWORD_CHANGE";
     static final String RESET_REQUEST_THROTTLE_DOMAIN = "PASSWORD_RESET_REQUEST";
-    private static final String TOKEN_FRAGMENT = "#token=";
 
     private final AccountRepository accountRepository;
     private final AuthSessionRepository sessionRepository;
@@ -105,6 +104,7 @@ public class PasswordService {
         awaitMinimumResponseTime(startedAt);
     }
 
+    /** E-postadaki token ile yeni parola. Token tek kullanımlıktır; başarıda bütün oturumlar ve cihazlar kapanır. */
     public void resetPassword(String rawToken, String newPassword) {
         String tokenHash = secureTokens.sha256Hex(rawToken);
         // Çöp token için maliyetli parola hash'i hesaplanmaz.
@@ -144,6 +144,7 @@ public class PasswordService {
         return true;
     }
 
+    // Hesap varsa iş daha uzun sürer; yanıt en az bu süre bekletilerek fark gizlenir.
     private void awaitMinimumResponseTime(long startedAt) {
         Duration remaining = properties.minResponseTime().minusNanos(System.nanoTime() - startedAt);
         try {
@@ -176,7 +177,7 @@ public class PasswordService {
                 now.plus(properties.tokenTtl())));
         securityEventRecorder.recordEvent(SecurityEventType.PASSWORD_RESET_REQUESTED, account.getId());
         return Optional.of(new PasswordResetMail(saved.getId(), account.getId(), account.getEmail(),
-                properties.linkBaseUrl() + TOKEN_FRAGMENT + rawToken, properties.tokenTtl()));
+                properties.linkBaseUrl() + MailLinks.TOKEN_FRAGMENT + rawToken, properties.tokenTtl()));
     }
 
     private AuthException invalidToken() {

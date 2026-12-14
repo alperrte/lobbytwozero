@@ -55,6 +55,7 @@ public class TotpCodes {
             Mac mac = Mac.getInstance(HMAC_ALGORITHM); // NOSONAR java:S4790
             mac.init(new SecretKeySpec(secret, HMAC_ALGORITHM));
             byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(step).array());
+            // RFC 4226 "dynamic truncation": özetin son 4 biti, okunacak 4 baytın başlangıcını seçer.
             int offset = hash[hash.length - 1] & OFFSET_MASK;
             int binary = (ByteBuffer.wrap(hash, offset, Integer.BYTES).getInt() & SIGN_MASK) % MODULUS;
             return String.format(Locale.ROOT, CODE_FORMAT, binary);
@@ -68,6 +69,7 @@ public class TotpCodes {
         long current = stepAt(now);
         byte[] candidate = code.getBytes(StandardCharsets.US_ASCII);
         OptionalLong match = OptionalLong.empty();
+        // Eşleşme bulunsa da döngü kesilmez: yanıt süresi hangi adımın tuttuğunu belli etmez.
         for (long step = current - allowedSkewSteps; step <= current + allowedSkewSteps; step++) {
             if (MessageDigest.isEqual(codeAt(secret, step).getBytes(StandardCharsets.US_ASCII), candidate)) {
                 match = OptionalLong.of(step);
@@ -82,6 +84,7 @@ public class TotpCodes {
                 + "&algorithm=" + OTPAUTH_ALGORITHM + "&digits=" + DIGITS + "&period=" + TIME_STEP.toSeconds();
     }
 
+    /** Authenticator uygulamalarının beklediği gösterim (RFC 4648 Base32, dolgusuz). */
     public String base32(byte[] data) {
         StringBuilder encoded = new StringBuilder();
         int buffer = 0;

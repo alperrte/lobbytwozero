@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import com.ltz.auth.domain.entity.DeviceCredential;
 import com.ltz.auth.domain.enums.DeviceRevokeReason;
 
+/** Hesaba bağlı cihaz kimlik bilgileri. "Kullanılabilir" = ACTIVE ve süresi dolmamış. */
 public interface DeviceCredentialRepository extends JpaRepository<DeviceCredential, UUID> {
 
     Optional<DeviceCredential> findByIdAndAccountId(UUID id, UUID accountId);

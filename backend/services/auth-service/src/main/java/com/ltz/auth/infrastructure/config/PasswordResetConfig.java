@@ -9,11 +9,9 @@ import org.springframework.core.env.Environment;
 @EnableConfigurationProperties(PasswordResetProperties.class)
 public class PasswordResetConfig {
 
-    private static final String PROD_PROFILE = "prod";
-    private static final String HTTPS = "https";
-
     PasswordResetConfig(PasswordResetProperties properties, Environment environment) {
-        if (environment.matchesProfiles(PROD_PROFILE) && !HTTPS.equalsIgnoreCase(properties.linkBaseUrl().getScheme())) {
+        boolean prod = environment.matchesProfiles(SecurityProfiles.PROD);
+        if (prod && !SecurityProfiles.HTTPS.equalsIgnoreCase(properties.linkBaseUrl().getScheme())) {
             throw new IllegalStateException("ltz.auth.password-reset.link-base-url must use https in the 'prod' profile");
         }
     }

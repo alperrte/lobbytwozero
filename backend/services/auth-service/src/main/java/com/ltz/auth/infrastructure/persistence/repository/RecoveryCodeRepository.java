@@ -12,6 +12,7 @@ import com.ltz.auth.domain.entity.RecoveryCode;
 
 import jakarta.persistence.LockModeType;
 
+/** 2FA kurtarma kodları (hash olarak); her kod bir kez kullanılır. */
 public interface RecoveryCodeRepository extends JpaRepository<RecoveryCode, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

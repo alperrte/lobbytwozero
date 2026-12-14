@@ -3,9 +3,11 @@ package com.ltz.auth.domain.exception;
 import java.time.Duration;
 import java.util.Optional;
 
+/** İş kuralı hatası. HTTP durumunu ve istemciye dönen kodu {@link AuthErrorCode} belirler. */
 public class AuthException extends RuntimeException {
 
     private final AuthErrorCode errorCode;
+    // Yalnız hız sınırında dolu olur; yanıtta Retry-After başlığına dönüşür.
     private final Duration retryAfter;
 
     public AuthException(AuthErrorCode errorCode) {

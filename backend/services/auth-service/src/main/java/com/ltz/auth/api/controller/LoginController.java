@@ -24,6 +24,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Giriş uçları. Parola doğruysa üç sonuç vardır: oturum açılır, ikinci faktör istenir ya da zorunlu 2FA kurulumu
+ * istenir. Son ikisinde oturum yoktur; istemci tek kullanımlık challenge kimliğiyle devam eder.
+ */
 @RestController
 @RequiredArgsConstructor
 public class LoginController {
@@ -33,6 +37,7 @@ public class LoginController {
     private final SessionCookies sessionCookies;
     private final Clock clock;
 
+    /** İlk adım: kimlik (e-posta ya da kullanıcı adı) ve parola. Çerezler yalnız oturum açılırsa yazılır. */
     @PostMapping(AuthApiPaths.LOGIN)
     public SessionStatusResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         LoginResult result = loginService.login(request.identifier(), request.password());
@@ -62,6 +67,7 @@ public class LoginController {
                 result.session().accessTokenExpiresAt(), result.recoveryCodes());
     }
 
+    /** İkinci adım: TOTP kodu ya da tek kullanımlık kurtarma kodu. */
     @PostMapping(AuthApiPaths.LOGIN_TWO_FACTOR)
     public SessionStatusResponse completeTwoFactor(@Valid @RequestBody TwoFactorLoginRequest request,
                                                    HttpServletResponse response) {
@@ -69,6 +75,7 @@ public class LoginController {
                 response);
     }
 
+    // Token'lar yanıt gövdesine değil HttpOnly çerezlere yazılır; JavaScript okuyamaz.
     private SessionStatusResponse establish(IssuedSession session, HttpServletResponse response) {
         sessionCookies.write(response, session, clock.instant());
         return SessionStatusResponse.authenticated(session.accessTokenExpiresAt());

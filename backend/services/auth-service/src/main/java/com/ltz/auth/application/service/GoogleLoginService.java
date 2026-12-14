@@ -10,7 +10,6 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -56,7 +55,6 @@ import lombok.RequiredArgsConstructor;
 public class GoogleLoginService {
 
     private static final String SCOPE = "openid email";
-    private static final String UNIQUE_USERNAME = "uq_accounts_username_normalized";
 
     private final OAuthProperties properties;
     private final OAuthFlowService flowService;
@@ -188,7 +186,8 @@ public class GoogleLoginService {
                     throw new AuthException(AuthErrorCode.ACCOUNT_LINK_REQUIRED);
                 }
                 var role = roleRepository.findByCode(RoleCode.PLAYER)
-                        .orElseThrow(() -> new IllegalStateException("Initial role seed is missing: " + RoleCode.PLAYER));
+                        .orElseThrow(() -> new IllegalStateException(
+                                RegistrationService.missingRoleSeed(RoleCode.PLAYER)));
                 Account account = accountRepository.saveAndFlush(
                         Account.registerVerifiedExternal(registration.getEmail(), username, role, now));
                 identityRepository.saveAndFlush(ExternalIdentity.link(account.getId(), ExternalProvider.GOOGLE,
@@ -201,21 +200,13 @@ public class GoogleLoginService {
                 return account.getId();
             });
         } catch (DataIntegrityViolationException exception) {
-            if (UNIQUE_USERNAME.equalsIgnoreCase(violatedConstraint(exception))) {
+            if (RegistrationService.USERNAME_UNIQUE_CONSTRAINT
+                    .equalsIgnoreCase(RegistrationService.violatedConstraint(exception))) {
                 throw new UsernameAlreadyTakenException(RedactedCause.of(exception));
             }
             // E-posta ya da Google kimliği eşzamanlı olarak alındı: birleştirme yok, kullanıcı mevcut hesapla girmeli.
             throw new AuthException(AuthErrorCode.ACCOUNT_LINK_REQUIRED, RedactedCause.of(exception));
         }
-    }
-
-    private static String violatedConstraint(DataIntegrityViolationException exception) {
-        for (Throwable current = exception; current != null; current = current.getCause()) {
-            if (current instanceof ConstraintViolationException violation) {
-                return violation.getConstraintName();
-            }
-        }
-        return null;
     }
 
     private AuthException failed() {

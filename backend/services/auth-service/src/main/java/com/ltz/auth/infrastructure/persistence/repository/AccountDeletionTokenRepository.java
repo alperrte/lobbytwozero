@@ -14,6 +14,7 @@ import com.ltz.auth.domain.enums.CodeInvalidationReason;
 
 import jakarta.persistence.LockModeType;
 
+/** Silme onayı e-postasındaki tek kullanımlık token'lar; veritabanında yalnız hash'i tutulur. */
 public interface AccountDeletionTokenRepository extends JpaRepository<AccountDeletionToken, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -26,6 +27,7 @@ public interface AccountDeletionTokenRepository extends JpaRepository<AccountDel
 
     Optional<AccountDeletionToken> findFirstByAccountIdOrderByCreatedAtDesc(UUID accountId);
 
+    /** Hesabın bekleyen token'larını tek sorguda geçersiz kılar; yeni e-posta eskisini kapatır. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update AccountDeletionToken t set t.invalidatedAt = :now, t.invalidationReason = :reason
