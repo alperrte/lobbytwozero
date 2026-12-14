@@ -36,7 +36,7 @@ export function ListingCard({ listing, owner, game, mine, contacting, contactErr
   return (
     <article
       aria-labelledby={titleId}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-panel border border-border bg-surface transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none"
+      className="group flex w-full min-w-0 flex-col overflow-hidden rounded-panel border border-border bg-surface transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none"
     >
       <GameCover url={game.coverUrl} title={game.title} className="h-28 w-full sm:h-32">
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-transparent" />
@@ -56,7 +56,7 @@ export function ListingCard({ listing, owner, game, mine, contacting, contactErr
           {listing.gameTitle}
         </h3>
         <ul aria-label={t("card.details")} className="flex flex-wrap gap-1.5">
-          <li className="max-w-full"><Chip icon="desktop">{platform(listing.platform)}</Chip></li>
+          {listing.platform ? <li className="max-w-full"><Chip icon="desktop">{platform(listing.platform)}</Chip></li> : null}
           <li className="max-w-full">
             <Chip icon="chart" muted={!listing.skillLevel}>{listing.skillLevel ?? t("card.anyLevel")}</Chip>
           </li>

@@ -29,7 +29,8 @@ export type Listing = {
   version: number;
 };
 
-export type ListingPage = { items: Listing[]; nextCursor: string | null };
+/** `total` yalnız aramanın ilk sayfasında doludur. */
+export type ListingPage = { items: Listing[]; nextCursor: string | null; total?: number | null };
 
 /** Oluşturma gövdesi; güncellemede `gameId` ve `durationHours` gönderilmez, `version` eklenir. */
 export type ListingInput = {
@@ -57,6 +58,9 @@ export type ListingFilters = {
   micRequired?: boolean;
   /** Zaman süzgeci ön ayarı; istekte `playFrom`/`playTo` aralığına çevrilir. */
   when?: WhenPreset;
+  /** Her gün geçerli saat aralığı (0-23), ikisi birlikte; `hourFrom > hourTo` ise gece yarısını aşar. */
+  hourFrom?: number;
+  hourTo?: number;
 };
 
 export const WHEN_PRESETS = ["today", "tomorrow", "week"] as const;

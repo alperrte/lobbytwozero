@@ -98,7 +98,7 @@ function ListingsScreen({ meId }: Readonly<{ meId: string }>) {
         <section aria-labelledby="lfp-results-title" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="lfp-results-title" className="me-auto font-display text-lg font-semibold">
-              {search.loading ? t("active.loadingCount") : t("active.count", { count: search.items.length, more: search.hasMore ? "more" : "exact" })}
+              {search.loading ? t("active.loadingCount") : t("active.count", { count: search.total ?? search.items.length, more: search.total === undefined && search.hasMore ? "more" : "exact" })}
             </h2>
             <SearchField
               className="flex-1 basis-64 sm:max-w-sm"

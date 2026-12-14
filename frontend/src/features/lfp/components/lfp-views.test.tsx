@@ -106,6 +106,18 @@ describe("ListingsView", () => {
     expect(screen.getByRole("heading", { name: "2 aktif ilan" })).toBeInTheDocument();
   });
 
+  it("sunucunun verdiği toplamı gösterir; saat aralığı iki saat seçilince uygulanır", async () => {
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: "c", total: 40 });
+    renderView(<ListingsView />);
+    expect(await screen.findByRole("heading", { name: "40 aktif ilan" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "Başlangıç saati" }));
+    fireEvent.click(screen.getByRole("option", { name: "22:00" }));
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("combobox", { name: "Bitiş saati" }));
+    fireEvent.click(screen.getByRole("option", { name: "02:00" }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?hourFrom=22&hourTo=2", { scroll: false });
+  });
+
   it("adres çubuğundaki süzgeçleri istekte kullanır; süzgeç değişince adresi günceller", async () => {
     search = new URLSearchParams({ platform: "XBOX", mic: "required", q: "ranked" });
     api.search.mockResolvedValue({ items: [], nextCursor: null });
@@ -164,6 +176,14 @@ describe("CreateListingView", () => {
     expect(screen.getByText("En az bir rol ekle.")).toBeInTheDocument();
     expect(screen.getByText("Açıklama yaz.")).toBeInTheDocument();
     expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it("platform seçilmeden önizleme platform göstermez", () => {
+    renderView(<CreateListingView />);
+    const preview = screen.getByRole("complementary", { name: "İlan Önizlemesi" });
+    expect(within(preview).queryByText("PC")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "PC" }));
+    expect(within(preview).getByText("PC")).toBeInTheDocument();
   });
 
   it("doldurulan formu sunucu sözleşmesindeki gövdeyle gönderir ve ilanlarıma döner", async () => {

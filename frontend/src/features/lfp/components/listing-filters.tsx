@@ -21,6 +21,8 @@ type ListingFiltersProps = {
 };
 
 const ANY = "";
+const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour));
+const hourLabel = (hour: string) => `${hour.padStart(2, "0")}:00`;
 const DEBOUNCE_MS = 400;
 
 /** Metin süzgeci: yazdıkça değil, kısa bir duraksamadan sonra uygulanır (web-rules §7.1 debounce). */
@@ -51,6 +53,43 @@ function TextFilter({ label, value, max, placeholder, onCommit }: Readonly<{ lab
         className={cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary")}
       />
     </div>
+  );
+}
+
+/** Saat aralığı: iki saat de seçilince uygulanır, biri boşaltılınca süzgeç kalkar. Bitiş küçükse ertesi güne geçer. */
+function HourRange({ from, to, onCommit }: Readonly<{ from?: number; to?: number; onCommit: (from?: number, to?: number) => void }>) {
+  const t = useTranslations("Lfp.filters");
+  const id = useId();
+  const applied = from === undefined || to === undefined ? [ANY, ANY] : [String(from), String(to)];
+  const appliedKey = applied.join("-");
+  const [draft, setDraft] = useState(applied);
+  const [shownFor, setShownFor] = useState(appliedKey);
+  if (shownFor !== appliedKey) {
+    setShownFor(appliedKey);
+    setDraft(applied);
+  }
+  const pick = (index: 0 | 1, value: string) => {
+    const next = index === 0 ? [value, draft[1]] : [draft[0], value];
+    if (next[0] !== ANY && next[1] !== ANY) {
+      setDraft(next);
+      onCommit(Number(next[0]), Number(next[1]));
+    } else if (appliedKey === "-") {
+      setDraft(next);
+    } else {
+      setDraft([ANY, ANY]);
+      onCommit();
+    }
+  };
+  const options = (other: string) => [{ value: ANY, label: t("hourAny") }, ...HOURS.filter((hour) => hour !== other).map((hour) => ({ value: hour, label: hourLabel(hour) }))];
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{t("hours")}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <Select id={`${id}-from`} aria-label={t("hourFrom")} value={draft[0]} onChange={(value) => pick(0, value)} options={options(draft[1])} />
+        <Select id={`${id}-to`} aria-label={t("hourTo")} value={draft[1]} onChange={(value) => pick(1, value)} options={options(draft[0])} />
+      </div>
+      {from !== undefined && to !== undefined && from > to ? <p className="text-xs text-text-secondary">{t("hourNextDay")}</p> : null}
+    </fieldset>
   );
 }
 
@@ -113,6 +152,8 @@ export function ListingFiltersPanel({ filters, gameTitle, onChange }: ListingFil
           options={[{ value: ANY, label: t("anyTime") }, ...WHEN_PRESETS.map((value) => ({ value, label: t(`whenOptions.${value}`) }))]}
         />
       </div>
+
+      <HourRange from={filters.hourFrom} to={filters.hourTo} onCommit={(hourFrom, hourTo) => set({ hourFrom, hourTo })} />
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={ids.mic} className="text-sm font-medium">{t("mic")}</label>

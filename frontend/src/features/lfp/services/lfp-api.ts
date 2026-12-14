@@ -44,7 +44,14 @@ export const lfpApi = {
   search(filters: ListingFilters, page: { limit?: number; cursor?: string | null } = {}, signal?: AbortSignal) {
     const { when, ...rest } = filters;
     return lfpRequest<ListingPage>(
-      withQuery(BASE, { ...rest, ...playWindow(when), limit: page.limit, cursor: page.cursor ?? undefined }),
+      withQuery(BASE, {
+        ...rest,
+        ...playWindow(when),
+        // Saatler kullanıcının saat diliminde seçilir; sunucu hangi dilim olduğunu bilmelidir.
+        timeZone: rest.hourFrom === undefined ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone,
+        limit: page.limit,
+        cursor: page.cursor ?? undefined
+      }),
       { signal }
     );
   },

@@ -11,7 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.lfp.domain.entity.Listing;
 
-public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing> {
+public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing>,
+        ListingOwnerCounts {
 
     /** Sahibin hâlâ geçerli açık ilanları; süresi geçmiş ama henüz işaretlenmemiş ilan sayılmaz. */
     @Query("select count(l) from Listing l where l.ownerId = :ownerId "
