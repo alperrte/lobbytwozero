@@ -357,10 +357,11 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
 
     @Test
     void izinListesindeOlmayanHedefReddedilirAuthKapsamiSizmaz() throws Exception {
-        // social yalnız community'ye yazabilir.
+        // social'ın olay yazabildiği hedefler arasında notification vardır (SOC-13); listede olmayan hedef reddedilir.
         tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "notification-service")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope").value("events:ingest"));
+        tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "game-service")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SERVICE_AUDIENCE_FORBIDDEN"));
-        tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "game-service").andExpect(status().isForbidden());
         // Auth'un iç kapsamları yalnız admin-service'te; hedefli istemciler Auth için token alamaz (audience verilmese de).
         tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "auth-service").andExpect(status().isForbidden());
         tokenRequest("social-service", SOCIAL_CLIENT_SECRET, null).andExpect(status().isForbidden());
