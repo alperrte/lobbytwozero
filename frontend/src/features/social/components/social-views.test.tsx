@@ -17,7 +17,10 @@ vi.mock("../services/social-api", async () => ({
 }));
 vi.mock("../services/user-profiles", async () => {
   const { mockProfileCards } = await import("../services/social-mock-data");
-  return { fetchProfileCards: async (ids: readonly string[]) => mockProfileCards(ids) };
+  return {
+    fetchProfileCards: async (ids: readonly string[]) => mockProfileCards(ids),
+    searchProfileCards: async () => [...mockProfileCards(["00000000-0000-4000-8000-000000000060"]).values()]
+  };
 });
 
 vi.mock("next/navigation", () => ({
@@ -53,7 +56,7 @@ describe("Arkadaşlar sayfası", () => {
     expect(screen.getByText("12 / 24 arkadaş gösteriliyor")).toBeInTheDocument();
   });
 
-  it("arama ve durum süzgeci yüklenen listeyi daraltır", async () => {
+  it("arama yüklenen listeyi daraltır", async () => {
     renderView(<FriendsView />);
     await screen.findByRole("heading", { name: "Deniz", level: 3 });
 
@@ -61,15 +64,9 @@ describe("Arkadaşlar sayfası", () => {
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Mert", level: 3 })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "Arkadaşlarında ara" }), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /Oyunda/ }));
-    expect(screen.getByRole("button", { name: /Oyunda/ })).toHaveAttribute("aria-pressed", "true");
-    for (const card of screen.getAllByRole("article")) {
-      expect(within(card).getByText("Oyunda")).toBeInTheDocument();
-    }
   });
 
-  it("yüklenmemiş arkadaş varken arama/süzgeç sonucunun eksik olabileceğini söyler", async () => {
+  it("yüklenmemiş arkadaş varken arama sonucunun eksik olabileceğini söyler", async () => {
     renderView(<FriendsView />);
     await screen.findByRole("heading", { name: "Deniz", level: 3 });
     const note = /yalnız şu ana kadar yüklenen 12 arkadaşına uygulanıyor/;
@@ -81,8 +78,6 @@ describe("Arkadaşlar sayfası", () => {
 
     fireEvent.change(search, { target: { value: "" } });
     expect(screen.queryByText(note)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Çevrimiçi/ }));
-    expect(screen.getByText(note)).toBeInTheDocument();
   });
 
   it("yeni davet kodu üretimi iptalden sonra düşerse geçersiz kodu ekranda bırakmaz", async () => {
@@ -102,11 +97,21 @@ describe("Arkadaşlar sayfası", () => {
     create.mockRestore();
   });
 
+  it("kullanıcı adıyla arayıp istek gönderir", async () => {
+    renderView(<FriendsView />);
+    await screen.findByRole("heading", { name: "Deniz", level: 3 });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Kullanıcı adı ya da görünen ad" }), { target: { value: "sarp" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ara" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sarp kullanıcısına istek gönder" }));
+    expect(await screen.findByText(/Arkadaşlık isteği gönderildi/)).toBeInTheDocument();
+    await waitFor(() => expect(tab(/Gönderilenler\s*3/)).toBeInTheDocument());
+  });
+
   it("menüden arkadaşlıktan çıkarma onay ister, sonra kartı kaldırır ve duyurur", async () => {
     renderView(<FriendsView />);
     fireEvent.click(await screen.findByRole("button", { name: "Deniz için diğer işlemler" }));
     const menu = screen.getByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: /Profili Gör/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByRole("menuitem", { name: "Profili Gör" }).getAttribute("href")).toMatch(/^\/tr\/oyuncular\/[0-9a-f-]{36}$/);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Arkadaşlıktan Çıkar" }));
 
     const dialog = screen.getByRole("dialog", { name: "Arkadaşlıktan çıkarılsın mı?" });
@@ -214,16 +219,9 @@ describe("Engellenenler sayfası", () => {
     expect(await screen.findByText("Engellenen oyuncu #00000050 kullanıcısının engeli kaldırıldı.")).toBeInTheDocument();
   });
 
-  it("ad gelmediği için arama sunmaz; önizleme verisi göstermediği için rozet taşımaz", async () => {
+  it("ad gelmediği için arama sunmaz", async () => {
     renderView(<BlockedView />);
     await screen.findByRole("button", { name: "Engeli kaldır: Engellenen oyuncu #00000050" });
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(screen.queryByText("Önizleme verisi")).not.toBeInTheDocument();
-  });
-
-  it("önizleme rozeti önizleme verisi gösteren sayfalarda kalır", async () => {
-    renderView(<FriendsView />);
-    await screen.findByRole("heading", { name: "Deniz", level: 3 });
-    expect(screen.getAllByText("Önizleme verisi").length).toBeGreaterThan(0);
   });
 });

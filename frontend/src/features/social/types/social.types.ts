@@ -4,10 +4,8 @@
  * İki ayrı grup vardır:
  * 1. **API sözleşmesi** (`Friend`, `FriendRequest`, `Block`, `InviteCode`, `CursorPage`): social-service yanıtlarıyla birebir
  *    aynıdır (`docs/api.md` SOCIAL). Kimlikler UUID, zamanlar ISO-8601 (UTC) metindir.
- * 2. **Görünüm zenginleştirmesi** (`SocialProfile`, `Presence`, `GameActivity`): social-service bu bilgileri TUTMAZ.
+ * 2. **Görünüm zenginleştirmesi** (`SocialProfile`): social-service bu bilgileri TUTMAZ.
  *    Ad, kullanıcı adı ve avatar user-service toplu profil kartından (`POST /api/v1/user/profiles/batch`) gelir.
- *    Çevrimiçi/oyunda durumu, oynanan oyun ve ortak arkadaş sayısının henüz kaynağı yoktur; önizleme verisiyle
- *    doldurulur (`services/social-preview.ts`).
  */
 
 export type UserId = string;
@@ -66,41 +64,11 @@ export type SocialProfile = {
   avatarPath: string | null;
   /** Avatar fotoğrafı yoksa çizilecek simgenin tohumu. */
   avatarSeed: string;
-  /** Ortak arkadaş sayısı; kaynağı yoktur (önizleme verisi). */
-  mutualFriends: number;
 };
 
-export type PresenceStatus = "online" | "inGame" | "offline";
-
-/** Oyundaki etkinlik türü; metni çeviri dosyasından gelir (`Social.activity.*`). */
-export type ActivityKind = "ranked" | "competitive" | "story" | "exploring" | "coop" | "casual";
-
-export type GameVisual = {
-  /** Vurgu tonu: yalnız marka renkleri. */
-  tone: "primary" | "secondary" | "accent";
-  /** Kapak yer tutucusundaki geometrik desen. */
-  glyph: "chevron" | "ring" | "diamond" | "bolt" | "grid";
-};
-
-export type GameActivity = {
-  gameId: string;
-  title: string;
-  activity: ActivityKind;
-  visual: GameVisual;
-};
-
-export type Presence = {
-  status: PresenceStatus;
-  /** Şu an oynanan ya da en son oynanan oyun. */
-  game: GameActivity | null;
-  /** Çevrimdışıysa son görülme zamanı (ISO-8601). */
-  lastSeenAt: string | null;
-};
-
-/** Kart ve satırların gösterdiği birleşik görünüm: kimlik + profil + durum. */
+/** Kart ve satırların gösterdiği görünüm: kimlik + profil. */
 export type SocialPerson = {
   profile: SocialProfile;
-  presence: Presence;
 };
 
 export type FriendView = SocialPerson & { friend: Friend };

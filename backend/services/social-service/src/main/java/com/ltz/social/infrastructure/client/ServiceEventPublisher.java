@@ -56,6 +56,11 @@ public class ServiceEventPublisher implements SocialEventPublisher {
         return eventTypes.contains(eventType);
     }
 
+    @Override
+    public Set<String> deliverableEventTypes() {
+        return eventTypes;
+    }
+
     /** Gizli anahtar yoksa hiçbir olay denenmez; deneme hakkı yanmaz. */
     @Override
     public boolean isReady() {

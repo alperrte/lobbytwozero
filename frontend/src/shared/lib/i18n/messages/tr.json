@@ -4111,10 +4111,6 @@
       "blockedSubtitle": "Sosyal deneyiminin kontrolü sende.",
       "addFriend": "Arkadaş Ekle"
     },
-    "preview": {
-      "badge": "Önizleme verisi",
-      "description": "Durum, oynanan oyun ve ortak arkadaş bilgileri henüz örnek veridir; arkadaşlık, istek, engel ve davet kodu kayıtların gerçektir."
-    },
     "tabs": {
       "label": "Arkadaşlık bölümleri",
       "friends": "Arkadaşlar",
@@ -4126,10 +4122,6 @@
       "listLabel": "Arkadaş listesi",
       "searchLabel": "Arkadaşlarında ara",
       "searchPlaceholder": "Arkadaşlarında ara…",
-      "filterLabel": "Duruma göre süz",
-      "filterAll": "Tümü",
-      "filterOnline": "Çevrimiçi",
-      "filterInGame": "Oyunda",
       "showing": "{shown} / {total} arkadaş gösteriliyor",
       "loadMore": "Daha fazla yükle",
       "loadingMore": "Yükleniyor…",
@@ -4137,36 +4129,15 @@
       "emptyBody": "Davet kodunu paylaş ya da bir arkadaşının kodunu girerek ilk isteğini gönder.",
       "noMatchTitle": "Eşleşen arkadaş yok",
       "noMatchBody": "Aramayı ya da filtreyi değiştirmeyi dene.",
-      "partialResults": "Arama ve süzgeç yalnız şu ana kadar yüklenen {loaded} arkadaşına uygulanıyor. Aşağıdan daha fazlasını yükleyerek kapsamı genişletebilirsin."
-    },
-    "presence": {
-      "online": "Çevrimiçi",
-      "inGame": "Oyunda",
-      "offline": "Çevrimdışı",
-      "lastSeen": "Son görülme: {time}"
-    },
-    "activity": {
-      "ranked": "Dereceli oynuyor",
-      "competitive": "Rekabetçi oynuyor",
-      "story": "Hikâye modunda",
-      "exploring": "Keşfe çıkmış",
-      "coop": "Arkadaşıyla oynuyor",
-      "casual": "Gündelik oynuyor"
-    },
-    "game": {
-      "playing": "Bu oyunu oynuyor",
-      "lastPlayed": "En son oynadığı",
-      "none": "Şu an bir oyunda değil"
+      "partialResults": "Arama yalnız şu ana kadar yüklenen {loaded} arkadaşına uygulanıyor. Aşağıdan daha fazlasını yükleyerek kapsamı genişletebilirsin."
     },
     "card": {
       "message": "Mesaj Gönder",
       "messageNamed": "{name} ile mesajlaş",
       "moreActions": "{name} için diğer işlemler",
       "viewProfile": "Profili Gör",
-      "soon": "Yakında",
       "removeFriend": "Arkadaşlıktan Çıkar",
-      "block": "Engelle",
-      "mutual": "{count, plural, =0 {Ortak arkadaş yok} other {# ortak arkadaş}}"
+      "block": "Engelle"
     },
     "requests": {
       "incomingTitle": "Gelen İstekler",
@@ -4206,7 +4177,7 @@
       "lfpTitle": "İlan etkileşimlerinde engel kuralları uygulanır",
       "lfpBody": "Oyun arkadaşı ilanlarında da engel kuralları geçerlidir.",
       "privacyTitle": "Profil gizlilik ayarları",
-      "privacyBody": "Kimlerin sana ulaşabileceğini daha ayrıntılı yönetebileceksin."
+      "privacyBody": "Arkadaş listeni kimlerin görebileceğini hesap ayarlarından belirleyebilirsin."
     },
     "invite": {
       "title": "Davet Kodun",
@@ -4242,8 +4213,8 @@
     },
     "privacy": {
       "title": "Sosyal gizlilik ayarları",
-      "body": "Kimlerin sana istek gönderebileceğini ve profilini görebileceğini yönet.",
-      "soon": "Yakında"
+      "body": "Arkadaş listeni, kütüphaneni ve donanımını kimlerin görebileceğini yönet.",
+      "open": "Ayarlara git"
     },
     "dialogs": {
       "close": "Kapat",
@@ -4301,6 +4272,17 @@
     "person": {
       "unknownPlayer": "Bilinmeyen oyuncu",
       "blockedPlayer": "Engellenen oyuncu"
+    },
+    "addByName": {
+      "title": "Kullanıcı adıyla ekle",
+      "label": "Kullanıcı adı ya da görünen ad",
+      "placeholder": "Oyuncu ara…",
+      "submit": "Ara",
+      "tooShort": "En az 2 karakter yaz.",
+      "empty": "Eşleşen oyuncu yok.",
+      "results": "Arama sonuçları",
+      "send": "İstek Gönder",
+      "sendNamed": "{name} kullanıcısına istek gönder"
     }
   },
   "Performance": {

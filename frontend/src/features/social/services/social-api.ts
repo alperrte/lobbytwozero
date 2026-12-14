@@ -67,6 +67,10 @@ export const socialApi = {
     });
   },
 
+  sendRequest(receiverId: UserId) {
+    return socialRequest<FriendRequest>(`${BASE}/friend-requests`, { method: "POST", body: { receiverId } });
+  },
+
   listBlocks(query?: PageQuery, signal?: AbortSignal) {
     return socialRequest<CursorPage<Block>>(page("/blocks", query), { signal });
   },

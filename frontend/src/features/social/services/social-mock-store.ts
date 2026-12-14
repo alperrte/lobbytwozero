@@ -173,6 +173,33 @@ function answer(request: FriendRequest, status: FriendRequest["status"]): Friend
   return answered;
 }
 
+function createRequest(receiverId: UserId): FriendRequest {
+  if (receiverId === MOCK_ME) {
+    fail(400, "CANNOT_REQUEST_SELF");
+  }
+  if (isBlockedByMe(receiverId)) {
+    fail(409, "USER_BLOCKED");
+  }
+  if (state.friends.some((friend) => friend.friendId === receiverId)) {
+    fail(409, "ALREADY_FRIENDS");
+  }
+  const pending = pendingBetween(receiverId);
+  if (pending) {
+    fail(409, pending.senderId === MOCK_ME ? "FRIEND_REQUEST_ALREADY_PENDING" : "INCOMING_FRIEND_REQUEST_PENDING");
+  }
+  state.sequence += 1;
+  const request: FriendRequest = {
+    id: `req-out-${state.sequence}`,
+    senderId: MOCK_ME,
+    receiverId,
+    status: "PENDING",
+    createdAt: new Date().toISOString(),
+    respondedAt: null
+  };
+  state.requests = [...state.requests, request];
+  return request;
+}
+
 export const socialMockApi: SocialSource = {
   listFriends(query?: PageQuery, signal?: AbortSignal) {
     return respond(() => paginate(newest(state.friends, (friend) => friend.since), query), signal);
@@ -230,33 +257,13 @@ export const socialMockApi: SocialSource = {
       if (!receiverId) {
         fail(404, "INVITE_CODE_NOT_FOUND");
       }
-      if (receiverId === MOCK_ME) {
-        fail(400, "CANNOT_REQUEST_SELF");
-      }
-      if (isBlockedByMe(receiverId)) {
-        fail(409, "USER_BLOCKED");
-      }
-      if (state.friends.some((friend) => friend.friendId === receiverId)) {
-        fail(409, "ALREADY_FRIENDS");
-      }
-      const pending = pendingBetween(receiverId);
-      if (pending) {
-        fail(409, pending.senderId === MOCK_ME ? "FRIEND_REQUEST_ALREADY_PENDING" : "INCOMING_FRIEND_REQUEST_PENDING");
-      }
-      state.sequence += 1;
-      const request: FriendRequest = {
-        id: `req-out-${state.sequence}`,
-        senderId: MOCK_ME,
-        receiverId,
-        status: "PENDING",
-        createdAt: new Date().toISOString(),
-        respondedAt: null
-      };
-      state.requests = [...state.requests, request];
-      return request;
+      return createRequest(receiverId);
     });
   },
 
+  sendRequest(receiverId: UserId) {
+    return respond(() => createRequest(receiverId));
+  },
   listBlocks(query?: PageQuery, signal?: AbortSignal) {
     return respond(() => paginate(newest(state.blocks, (block) => block.createdAt), query), signal);
   },

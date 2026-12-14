@@ -10,8 +10,6 @@ import { Link } from "@/shared/lib/i18n/navigation";
 import { focusFirstMenuItem, onMenuKeyDown, usePopover } from "@/shared/hooks/use-popover";
 import { cn } from "@/shared/utils/cn";
 import type { FriendView } from "../types/social.types";
-import { GameBackdrop, GameLine } from "./game-cover";
-import { PresenceLabel } from "./presence-label";
 import { usePerson } from "./use-person";
 
 export type FriendIntent = "remove" | "block";
@@ -23,13 +21,13 @@ type FriendCardProps = {
 };
 
 /**
- * Arkadaş kartı: avatar, ad, kullanıcı adı, durum, oynadığı oyun ve işlemler.
- * "Mesaj Gönder" mesajlar sayfasında bu kişiyle birebir sohbeti açar (varsa mevcut sohbet). "Profili Gör" ekranı yayınlanana
- * kadar pasiftir ve nedenini söyler (kırık bağlantı yok).
+ * Arkadaş kartı: avatar, ad, kullanıcı adı ve işlemler.
+ * "Mesaj Gönder" mesajlar sayfasında bu kişiyle birebir sohbeti açar (varsa mevcut sohbet). "Profili Gör" herkese açık
+ * oyuncu profiline gider.
  */
 export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps) {
   const t = useTranslations("Social");
-  const { profile, presence } = view;
+  const { profile } = view;
   const person = usePerson()(profile);
   const nameId = useId();
 
@@ -38,11 +36,6 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
       aria-labelledby={nameId}
       className="group @container relative flex min-w-0 flex-1 flex-col gap-4 rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none sm:p-5"
     >
-      {presence.game ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-panel">
-          <GameBackdrop visual={presence.game.visual} />
-        </div>
-      ) : null}
       <div className="relative flex min-w-0 items-center gap-4">
         <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="lg" ring />
         <div className="min-w-0">
@@ -50,13 +43,9 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
             {person.name}
           </h3>
           {person.handle ? <p className="truncate text-sm text-text-secondary">{person.handle}</p> : null}
-          <PresenceLabel presence={presence} className="mt-1" />
         </div>
       </div>
-      <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-border/70 pt-4">
-        <div className="min-w-0 flex-1">
-          <GameLine game={presence.game} lastPlayed={presence.status === "offline"} />
-        </div>
+      <div className="relative mt-auto flex items-center justify-end gap-3 border-t border-border/70 pt-4">
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href={{ pathname: "/messages", query: { to: profile.userId } }}
@@ -67,6 +56,7 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
             <span className="@max-[25rem]:sr-only">{t("card.message")}</span>
           </Link>
           <FriendActionsMenu
+            userId={profile.userId}
             name={person.name}
             disabled={disabled}
             onSelect={(intent) => onIntent(intent, view)}
@@ -78,10 +68,12 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
 }
 
 function FriendActionsMenu({
+  userId,
   name,
   disabled,
   onSelect
 }: {
+  userId: string;
   name: string;
   disabled: boolean;
   onSelect: (intent: FriendIntent) => void;
@@ -126,13 +118,10 @@ function FriendActionsMenu({
           className="absolute end-0 top-full z-30 mt-2 w-56 rounded-panel border border-border bg-surface p-1.5 shadow-popover animate-pop-in"
         >
           <li role="none">
-            <button type="button" role="menuitem" aria-disabled="true" className={menuItemClass}>
+            <Link href={{ pathname: "/players/[userId]", params: { userId } }} role="menuitem" className={menuItemClass}>
               <Icon name="user" className="size-4" />
-              <span className="flex-1">{t("viewProfile")}</span>
-              <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[0.6875rem] font-semibold text-text-secondary">
-                {t("soon")}
-              </span>
-            </button>
+              {t("viewProfile")}
+            </Link>
           </li>
           <li role="none">
             <button

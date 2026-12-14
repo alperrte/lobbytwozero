@@ -5,6 +5,7 @@ import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useIncomingRequests } from "../hooks/use-social-data";
 import { AddByCodeForm } from "./add-by-code-form";
+import { AddByNameForm } from "./add-by-name-form";
 import { InviteCodeCard } from "./invite-code-card";
 import { PanelCard } from "./panel-card";
 import { RequestList } from "./request-list";
@@ -50,6 +51,9 @@ export function InviteAndAddPanel() {
       <InviteCodeCard />
       <section className="rounded-panel border border-border bg-surface p-4 sm:p-5">
         <AddByCodeForm heading="h2" />
+        <div className="mt-4 border-t border-border pt-4">
+          <AddByNameForm />
+        </div>
       </section>
     </div>
   );
@@ -61,25 +65,29 @@ export function AddFriendPanel() {
   return (
     <PanelCard icon="userPlus" title={t("panelTitle")}>
       <AddByCodeForm />
+      <div className="mt-4 border-t border-border pt-4">
+        <AddByNameForm />
+      </div>
     </PanelCard>
   );
 }
 
-/** Sosyal gizlilik ayarları user-service'e aittir; o ekran yayınlanana kadar pasif ve "Yakında" işaretlidir. */
+const settingsLinkClass =
+  "mt-2 inline-flex items-center gap-1 rounded-control text-sm font-semibold text-brand-text underline-offset-4 hover:underline";
+
+/** Sosyal gizlilik ayarları user-service'e aittir; hesap ayarları sayfasına yönlendirir. */
 export function PrivacyCard() {
   const t = useTranslations("Social.privacy");
   return (
-    <section className="flex items-start gap-4 rounded-panel border border-dashed border-border bg-surface p-4 sm:p-5"
-    >
+    <section className="flex items-start gap-4 rounded-panel border border-border bg-surface p-4 sm:p-5">
       <Icon name="shield" className="mt-0.5 size-6 shrink-0 text-text-secondary" />
       <div className="min-w-0 flex-1">
-        <h2 className="flex flex-wrap items-center gap-2 font-display text-base font-semibold text-text-primary">
-          {t("title")}
-          <span className="rounded-full bg-surface-elevated px-2 py-0.5 font-sans text-[0.6875rem] font-semibold text-text-secondary">
-            {t("soon")}
-          </span>
-        </h2>
+        <h2 className="font-display text-base font-semibold text-text-primary">{t("title")}</h2>
         <p className="mt-1 text-sm text-text-secondary">{t("body")}</p>
+        <Link href="/profile/settings" className={settingsLinkClass}>
+          {t("open")}
+          <Icon name="arrowRight" className="size-4 rtl:rotate-180" />
+        </Link>
       </div>
     </section>
   );
@@ -112,13 +120,12 @@ export function BlockingInfoPanel() {
       <div className="mt-4 flex items-start gap-3 border-t border-border pt-4">
         <Icon name="settings" className="mt-0.5 size-5 shrink-0 text-text-secondary" />
         <div>
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-text-primary">
-            {t("privacyTitle")}
-            <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[0.6875rem] font-semibold text-text-secondary">
-              {privacy("soon")}
-            </span>
-          </p>
+          <p className="text-sm font-semibold text-text-primary">{t("privacyTitle")}</p>
           <p className="mt-0.5 text-sm text-text-secondary">{t("privacyBody")}</p>
+          <Link href="/profile/settings" className={settingsLinkClass}>
+            {privacy("open")}
+            <Icon name="arrowRight" className="size-4 rtl:rotate-180" />
+          </Link>
         </div>
       </div>
     </PanelCard>
