@@ -73,6 +73,7 @@ public class NoticeEnqueueService {
         MailLocale locale = command.locale() == null ? MailLocale.TR : command.locale();
         String fingerprint = cipher.fingerprint(canonical(caller, command, locale));
 
+        // Tekrar kontrolü hız sınırından önce: aynı isteğin yeniden denenmesi kotadan düşmez.
         if (isRepeat(command.idempotencyKey(), fingerprint)) {
             return;
         }
@@ -116,6 +117,7 @@ public class NoticeEnqueueService {
     }
 
     private void validate(NoticeContent content) {
+        // Düğme yazısı ve adresi ya birlikte gelir ya hiç gelmez.
         boolean hasLabel = content.actionLabel() != null && !content.actionLabel().isBlank();
         boolean hasLink = content.actionLink() != null && !content.actionLink().isBlank();
         if (hasLabel != hasLink

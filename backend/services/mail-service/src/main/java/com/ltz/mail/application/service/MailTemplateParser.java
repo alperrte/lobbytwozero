@@ -40,6 +40,7 @@ final class MailTemplateParser {
         if (line.isEmpty() || line.startsWith("#")) {
             return;
         }
+        // İlk iki nokta ayırıcıdır; değerin içinde de iki nokta olabilir.
         int colon = line.indexOf(':');
         if (colon <= 0) {
             throw failure(name, index, "expected 'key: value'");
@@ -50,6 +51,7 @@ final class MailTemplateParser {
             throw failure(name, index, "empty value for '" + key + "'");
         }
         requireKnownVariables(name, index, value);
+        // Başlık anahtarı değilse içerik bloğudur; dosyadaki sıra e-postadaki sıradır.
         if (!draft.setHeader(key, value)) {
             draft.blocks.add(block(name, index, key, value));
         }

@@ -20,6 +20,7 @@ public class MailDispatchWorker {
             initialDelayString = "${ltz.mail.worker.poll-interval:PT5S}")
     void run() {
         try {
+            // Varsayılan 5 saniyede bir kuyrukta gönderilecek kayıt aranır.
             int processed = dispatch.dispatchDue();
             if (processed > 0) {
                 log.debug("Mail dispatch round finished processed={}", processed);
