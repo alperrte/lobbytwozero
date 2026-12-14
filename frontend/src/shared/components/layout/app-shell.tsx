@@ -6,11 +6,12 @@ import { usePathname } from "@/shared/lib/i18n/navigation";
 import { ThemeTransitionLayer } from "@/shared/components/theme-transition/theme-transition-layer";
 import { Navbar } from "./navbar";
 import { PageContainer } from "./page-container";
-import { Sidebar } from "./sidebar";
+import { Sidebar, type NavBadges } from "./sidebar";
 
 type AppShellProps = {
   children: ReactNode;
   footer: ReactNode;
+  navBadges?: NavBadges;
 };
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -23,7 +24,7 @@ const DESKTOP_QUERY = "(min-width: 1024px)";
  * Arama navbar'a gömülüdür; Ayarlar ayrı bir sayfadır (diyalog yok). İçerik, navbar ile aynı
  * yan boşluklara hizalıdır ve ortalanmış dar bir sütuna sıkıştırılmaz.
  */
-export function AppShell({ children, footer }: AppShellProps) {
+export function AppShell({ children, footer, navBadges }: AppShellProps) {
   const t = useTranslations("Shell");
   const pathname = usePathname();
   // Drawer hangi rotada açıldıysa o rotada açık sayılır; rota değişince kendiliğinden kapanır.
@@ -98,6 +99,7 @@ export function AppShell({ children, footer }: AppShellProps) {
             onClose={() => closeMenu(true)}
             onNavigate={() => closeMenu(false)}
             closeButtonRef={closeButtonRef}
+            navBadges={navBadges}
           />
 
           <div

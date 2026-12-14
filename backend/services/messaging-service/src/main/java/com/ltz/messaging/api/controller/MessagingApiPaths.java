@@ -25,6 +25,7 @@ public final class MessagingApiPaths {
     public static final String GIF_SEARCH = GIFS + "/search";
     public static final String GIF_TRENDING = GIFS + "/trending";
     public static final String STREAM = BASE + "/stream";
+    public static final String UNREAD_COUNT = BASE + "/unread-count";
 
     private MessagingApiPaths() {
     }

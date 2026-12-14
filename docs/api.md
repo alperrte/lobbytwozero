@@ -6329,6 +6329,27 @@ Diğer mikroservisler:
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; messaging-service 411 test PASS)
 
+### MESSAGING — Toplam okunmamış sayısı
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici: web (kenar menüsündeki "Mesajlar" rozeti, MSG-13)
+
+#### Endpoint
+GET /api/v1/messaging/unread-count
+
+#### Yetkilendirme
+Authenticated (yalnız token sahibinin aktif üyesi olduğu sohbetler sayılır)
+
+#### Response — 200
+```json
+{ "unreadCount": 3 }
+```
+Sayım kuralları sohbet listesindeki `unreadCount` ile aynıdır; toplam **100'de durur** (`100` = "100 ya da daha fazla").
+
+#### Hatalar
+- 401 `UNAUTHENTICATED`
+
 ### MESSAGING — Sohbet listesi (MSG-08, MSG-13, MSG-11)
 
 Durum: IMPLEMENTED

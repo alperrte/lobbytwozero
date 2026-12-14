@@ -334,6 +334,10 @@ public abstract class IntegrationTestSupport {
                 .header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    protected ResultActions unreadTotal(UUID user) throws Exception {
+        return mockMvc.perform(get(MessagingApiPaths.UNREAD_COUNT).header(HttpHeaders.AUTHORIZATION, bearer(user)));
+    }
+
     protected ResultActions markRead(UUID user, UUID conversationId, long seq) throws Exception {
         return mockMvc.perform(post(MessagingApiPaths.READ, conversationId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(user))

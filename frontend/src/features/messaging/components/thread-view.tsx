@@ -140,6 +140,12 @@ export function ThreadView({ conversationId, onBack, onLeft }: ThreadViewProps) 
     }
   }
 
+  // Görsel/GIF yüklenmeden yer kaplamaz; yüklenince içerik uzar. Alttaki kullanıcı en altta kalmalı.
+  function onMediaLoad() {
+    const element = scrollRef.current;
+    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight;
+  }
+
   const scrollToBottom = useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -214,6 +220,7 @@ export function ThreadView({ conversationId, onBack, onLeft }: ThreadViewProps) 
         ref={scrollRef}
         data-thread-scroll
         onScroll={onScroll}
+        onLoadCapture={onMediaLoad}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background/40 py-3 [scrollbar-width:thin]"
       >
         {!thread || thread.status === "loading" ? (

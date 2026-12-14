@@ -52,6 +52,11 @@ export const messagingApi = {
     );
   },
 
+  /** Tüm sohbetlerdeki okunmamış toplamı; `100` "100 ya da daha fazla" demektir. */
+  unreadTotal(signal?: AbortSignal) {
+    return messagingRequest<{ unreadCount: number }>(`${BASE}/unread-count`, { signal });
+  },
+
   getConversation(conversationId: ConversationId, signal?: AbortSignal) {
     return messagingRequest<Conversation>(`${BASE}${conversation(conversationId)}`, { signal });
   },

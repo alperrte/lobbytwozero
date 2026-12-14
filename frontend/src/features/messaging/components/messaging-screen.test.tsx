@@ -133,6 +133,42 @@ describe("MessagingScreen", () => {
     await waitFor(() => expect(screen.queryByText("99+")).not.toBeInTheDocument());
   });
 
+  it("görsel sonradan yüklenince alttaki kullanıcı en altta kalır", async () => {
+    openDirect();
+    const photo = message({
+      seq: 3,
+      type: "IMAGE",
+      body: null,
+      attachment: {
+        id: "a1",
+        url: `/api/v1/messaging/conversations/${DIRECT_ID}/attachments/${ME}`,
+        mimeType: "image/png",
+        sizeBytes: 10,
+        width: 320,
+        height: 200,
+        frameCount: null,
+        durationMs: null,
+        waveform: null
+      }
+    });
+    api.history.mockResolvedValue({ items: [photo, lastFromPeer], hasMore: false });
+    renderScreen();
+    const image = await within(await thread()).findByRole("img", { name: "Gönderilen görsel" });
+    const scroller = image.closest<HTMLElement>("[data-thread-scroll]")!;
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 990 });
+    scroller.scrollTop = 400;
+
+    fireEvent.load(image);
+
+    expect(scroller.scrollTop).toBe(990);
+
+    fireEvent.click(within(await thread()).getByRole("button", { name: "Görseli büyüt" }));
+    const viewer = screen.getByRole("dialog", { name: "Görsel görüntüleyici" });
+    expect(within(viewer).getByRole("img", { name: "Gönderilen görsel" })).toBeInTheDocument();
+    fireEvent.click(within(viewer).getByRole("button", { name: "Kapat" }));
+    expect(screen.queryByRole("dialog", { name: "Görsel görüntüleyici" })).not.toBeInTheDocument();
+  });
+
   it("gönderim iyimserdir; başarısızsa aynı clientMessageId ile tekrar denenir", async () => {
     openDirect();
     api.send.mockRejectedValueOnce(new TypeError("ağ"));

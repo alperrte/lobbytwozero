@@ -39,6 +39,11 @@ public class ConversationListService {
     private final MessageProperties properties;
 
     @Transactional(readOnly = true)
+    public long unreadTotal(UUID userId) {
+        return members.countUnreadTotal(userId);
+    }
+
+    @Transactional(readOnly = true)
     public ConversationPageView list(UUID userId, Integer limit, String cursor) {
         int size = PageSizes.resolve(limit, properties.defaultConversationPageSize(),
                 properties.maxConversationPageSize());
