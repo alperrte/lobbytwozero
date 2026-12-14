@@ -107,6 +107,13 @@ class FanOutEventPublisherTest {
     }
 
     @Test
+    void teslimEdilebilirTurlerHedeflerinBirlesimidirBildirimTurleriDisarida() {
+        assertThat(publisher.deliverableEventTypes())
+                .contains("UserBlocked", "UserUnblocked", "FriendshipChanged")
+                .doesNotContain("FriendRequestSent", "FriendRequestAccepted");
+    }
+
+    @Test
     void hazirlikTumHedeflerinHazirOlmasinaBagli() {
         assertThat(publisher.isReady()).isTrue();
         tokens.configured = false;

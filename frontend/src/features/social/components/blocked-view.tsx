@@ -26,7 +26,6 @@ export function BlockedView() {
       figures={1}
       title={t("hero.blockedTitle")}
       subtitle={t("hero.blockedSubtitle")}
-      preview={false}
       asideLabel={t("howBlocking.title")}
       aside={<BlockingInfoPanel />}
     >

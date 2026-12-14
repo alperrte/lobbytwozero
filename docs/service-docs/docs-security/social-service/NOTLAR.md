@@ -27,3 +27,7 @@
   (varsayılan PT15M) ile yavaş kurtarma katmanında yeniden denenir (olay kimliği sabit, User tekilleştirir; migration gerekmedi).
   DEV'de relay ve aktarım `.env.example` ile açıktır (`SOCIAL_OUTBOX_RELAY_ENABLED`, `SOCIAL_PROJECTION_BACKFILL_ENABLED`).
   Kalıcı kesintide `FAILED` satırlar kesinti bitene kadar birikir ve 15 dk'da bir denenir; izleme yine önerilir.
+
+## Outbox hedefsiz olaylar ve saklama
+
+- Relay yalnız alıcısı olan olay türlerini alır; diğerleri `PENDING` bekler. `SENT` kayıtlar ve bildirim olayları 7 gün sonra silinir.

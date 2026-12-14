@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -32,9 +33,9 @@ public class OutboxEventStore {
 
     /** Zamanı gelmiş olayları kilitler, kira süresi kadar öteler ve teslim zarfı olarak döner. */
     @Transactional
-    public List<EventEnvelope> claimDue() {
+    public List<EventEnvelope> claimDue(Set<String> eventTypes) {
         Instant now = now();
-        List<OutboxEvent> due = outbox.lockDue(now, properties.batchSize());
+        List<OutboxEvent> due = outbox.lockDue(now, eventTypes, properties.batchSize());
         due.forEach(event -> event.lease(now, properties.lease()));
         return due.stream().map(OutboxEventStore::toEnvelope).toList();
     }

@@ -7,14 +7,13 @@ import { Icon } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { useSocialMutations } from "../hooks/use-social-mutations";
 import type { FriendRequestView } from "../types/social.types";
-import { GameCover } from "./game-cover";
 import { useAnnounce } from "./social-announcer";
 import { usePerson } from "./use-person";
 
 type RequestListProps = {
   views: readonly FriendRequestView[];
   direction: "incoming" | "outgoing";
-  /** `compact`: yan panel (ortak arkadaş sayısı, küçük düğmeler); `full`: sekme listesi (oyun ve zaman). */
+  /** `compact`: yan panel (küçük düğmeler); `full`: sekme listesi (zaman). */
   layout?: "full" | "compact";
   label: string;
 };
@@ -71,7 +70,7 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
   const t = useTranslations("Social");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
-  const { profile, presence, request } = view;
+  const { profile, request } = view;
   const person = usePerson()(profile);
   const name = person.name;
   const compact = layout === "compact";
@@ -125,10 +124,6 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-text-primary">{name}</p>
           {person.handle ? <p className="truncate text-xs text-text-secondary">{person.handle}</p> : null}
-          <p className="mt-0.5 flex items-center gap-1 text-xs whitespace-nowrap text-text-secondary">
-            <Icon name="users" className="size-3.5" />
-            {t("card.mutual", { count: profile.mutualFriends })}
-          </p>
         </div>
         {actions}
       </div>
@@ -137,7 +132,7 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
 
   return (
     <div className="@container rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/35 motion-reduce:transition-none">
-      <div className="flex flex-col gap-4 @[40rem]:grid @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] @[40rem]:items-center @[40rem]:gap-5">
+      <div className="flex flex-col gap-4 @[40rem]:grid @[40rem]:grid-cols-[minmax(0,1fr)_auto] @[40rem]:items-center @[40rem]:gap-5">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="md" ring />
           <div className="min-w-0">
@@ -148,19 +143,6 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
             </p>
           </div>
         </div>
-        {presence.game ? (
-          <div className="flex min-w-0 items-center gap-3">
-            <GameCover visual={presence.game.visual} className="h-12 w-20" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-text-primary">{presence.game.title}</p>
-              <p className="truncate text-xs text-text-secondary">
-                {presence.status === "offline" ? t("game.lastPlayed") : t("game.playing")}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-text-secondary">{t("game.none")}</p>
-        )}
         {actions}
       </div>
     </div>

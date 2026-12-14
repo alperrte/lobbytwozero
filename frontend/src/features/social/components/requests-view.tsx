@@ -5,7 +5,6 @@ import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useIncomingRequests, useOutgoingRequests } from "../hooks/use-social-data";
 import type { PagedList } from "../hooks/use-paged-social-list";
-import { SOCIAL_PREVIEW_DATA } from "../services/social-service";
 import type { FriendRequestView } from "../types/social.types";
 import { EmptyState, ErrorState, ListSkeleton, LoadMore } from "./list-states";
 import { RequestList } from "./request-list";
@@ -36,7 +35,6 @@ export function RequestsView() {
       icon="users"
       title={t("hero.requestsTitle")}
       subtitle={t("hero.requestsSubtitle")}
-      preview={SOCIAL_PREVIEW_DATA}
       asideLabel={t("addByCode.panelTitle")}
       aside={<RequestsAside />}
     >
@@ -83,7 +81,6 @@ export function SentRequestsView() {
       icon="send"
       title={t("hero.sentTitle")}
       subtitle={t("hero.sentSubtitle")}
-      preview={SOCIAL_PREVIEW_DATA}
       asideLabel={t("addByCode.panelTitle")}
       aside={<RequestsAside />}
     >

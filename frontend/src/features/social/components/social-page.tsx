@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
 import type { IconName } from "@/shared/components/ui/icons";
 import { useSocialCounts } from "../hooks/use-social-data";
 import { SocialAnnouncerProvider } from "./social-announcer";
@@ -15,8 +14,6 @@ type SocialPageProps = {
   subtitle: string;
   figures?: 1 | 2;
   heroAction?: ReactNode;
-  /** Örnek veri uyarısı gösterilsin mi (`SOCIAL_PREVIEW_DATA`). */
-  preview: boolean;
   /** Sağ sütun (masaüstü) / ana içeriğin altı (mobil). */
   aside: ReactNode;
   asideLabel: string;
@@ -34,12 +31,10 @@ export function SocialPage({
   subtitle,
   figures,
   heroAction,
-  preview,
   aside,
   asideLabel,
   children
 }: SocialPageProps) {
-  const t = useTranslations("Social.preview");
   const counts = useSocialCounts();
   return (
     <SocialAnnouncerProvider>
@@ -50,7 +45,6 @@ export function SocialPage({
           subtitle={subtitle}
           figures={figures}
           action={heroAction}
-          preview={preview ? { badge: t("badge"), description: t("description") } : undefined}
         />
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="min-w-0 space-y-4">

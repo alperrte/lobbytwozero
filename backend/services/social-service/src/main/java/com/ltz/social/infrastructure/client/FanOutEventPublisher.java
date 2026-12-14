@@ -1,6 +1,8 @@
 package com.ltz.social.infrastructure.client;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.ltz.social.application.port.EventDeliveryException;
 import com.ltz.social.application.port.EventEnvelope;
@@ -25,6 +27,13 @@ public class FanOutEventPublisher implements SocialEventPublisher {
     @Override
     public boolean isReady() {
         return targets.stream().allMatch(ServiceEventPublisher::isReady);
+    }
+
+    @Override
+    public Set<String> deliverableEventTypes() {
+        return targets.stream()
+                .flatMap(target -> target.deliverableEventTypes().stream())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

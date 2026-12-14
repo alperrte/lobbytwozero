@@ -4111,10 +4111,6 @@
       "blockedSubtitle": "You stay in control of your social experience.",
       "addFriend": "Add Friend"
     },
-    "preview": {
-      "badge": "Preview data",
-      "description": "Status, current game and mutual friend details are still sample data; your friends, requests, blocks and invite code are real."
-    },
     "tabs": {
       "label": "Friend sections",
       "friends": "Friends",
@@ -4126,10 +4122,6 @@
       "listLabel": "Friend list",
       "searchLabel": "Search your friends",
       "searchPlaceholder": "Search your friends…",
-      "filterLabel": "Filter by status",
-      "filterAll": "All",
-      "filterOnline": "Online",
-      "filterInGame": "In game",
       "showing": "Showing {shown} of {total} friends",
       "loadMore": "Load more",
       "loadingMore": "Loading…",
@@ -4137,36 +4129,15 @@
       "emptyBody": "Share your invite code or enter a friend's code to send your first request.",
       "noMatchTitle": "No matching friends",
       "noMatchBody": "Try a different search or filter.",
-      "partialResults": "Search and filters only cover the {loaded} friends loaded so far. Load more below to widen them."
-    },
-    "presence": {
-      "online": "Online",
-      "inGame": "In game",
-      "offline": "Offline",
-      "lastSeen": "Last seen {time}"
-    },
-    "activity": {
-      "ranked": "Playing ranked",
-      "competitive": "Playing competitive",
-      "story": "In story mode",
-      "exploring": "Out exploring",
-      "coop": "Playing co-op",
-      "casual": "Playing casually"
-    },
-    "game": {
-      "playing": "Playing this game",
-      "lastPlayed": "Last played",
-      "none": "Not in a game right now"
+      "partialResults": "Search applies only to the {loaded} friends loaded so far. Load more below to widen it."
     },
     "card": {
       "message": "Send Message",
       "messageNamed": "Message {name}",
       "moreActions": "More actions for {name}",
       "viewProfile": "View Profile",
-      "soon": "Soon",
       "removeFriend": "Remove Friend",
-      "block": "Block",
-      "mutual": "{count, plural, =0 {No mutual friends} one {# mutual friend} other {# mutual friends}}"
+      "block": "Block"
     },
     "requests": {
       "incomingTitle": "Incoming Requests",
@@ -4206,7 +4177,7 @@
       "lfpTitle": "Block rules apply to listings",
       "lfpBody": "Block rules also apply to looking-for-party listings.",
       "privacyTitle": "Profile privacy settings",
-      "privacyBody": "You'll be able to control in more detail who can reach you."
+      "privacyBody": "You can choose who sees your friends list in your account settings."
     },
     "invite": {
       "title": "Your Invite Code",
@@ -4242,8 +4213,8 @@
     },
     "privacy": {
       "title": "Social privacy settings",
-      "body": "Control who can send you requests and see your profile.",
-      "soon": "Soon"
+      "body": "Choose who can see your friends list, library and hardware.",
+      "open": "Open settings"
     },
     "dialogs": {
       "close": "Close",
@@ -4301,6 +4272,17 @@
     "person": {
       "unknownPlayer": "Unknown player",
       "blockedPlayer": "Blocked player"
+    },
+    "addByName": {
+      "title": "Add by username",
+      "label": "Username or display name",
+      "placeholder": "Search players…",
+      "submit": "Search",
+      "tooShort": "Type at least 2 characters.",
+      "empty": "No matching players.",
+      "results": "Search results",
+      "send": "Send Request",
+      "sendNamed": "Send a request to {name}"
     }
   },
   "Performance": {
