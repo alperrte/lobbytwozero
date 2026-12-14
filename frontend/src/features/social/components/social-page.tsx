@@ -1,18 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { IconName } from "@/shared/components/ui/icons";
 import { useSocialCounts } from "../hooks/use-social-data";
 import { SocialAnnouncerProvider } from "./social-announcer";
-import { SocialHero } from "./social-hero";
 import { SocialTabs, type SocialSection } from "./social-tabs";
 
 type SocialPageProps = {
   section: SocialSection;
-  icon: IconName;
   title: string;
-  subtitle: string;
-  figures?: 1 | 2;
   heroAction?: ReactNode;
   /** Sağ sütun (masaüstü) / ana içeriğin altı (mobil). */
   aside: ReactNode;
@@ -21,15 +16,12 @@ type SocialPageProps = {
 };
 
 /**
- * Dört sosyal sayfanın ortak iskeleti: başlık kartı (tam genişlik), altında iki sütun.
+ * Dört sosyal sayfanın ortak iskeleti: görünmez başlık, altında iki sütun.
  * Sol: sekmeler + sayfa içeriği; sağ: yardımcı paneller. `lg` altında sağ sütun içeriğin altına iner (yatay taşma yok).
  */
 export function SocialPage({
   section,
-  icon,
   title,
-  subtitle,
-  figures,
   heroAction,
   aside,
   asideLabel,
@@ -38,16 +30,11 @@ export function SocialPage({
   const counts = useSocialCounts();
   return (
     <SocialAnnouncerProvider>
-      <div className="space-y-5">
-        <SocialHero
-          icon={icon}
-          title={title}
-          subtitle={subtitle}
-          figures={figures}
-          action={heroAction}
-        />
+      <div className="ltz-rounded space-y-5">
+        <h1 className="sr-only">{title}</h1>
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="min-w-0 space-y-4">
+            {heroAction ? <div className="flex justify-end max-sm:*:w-full">{heroAction}</div> : null}
             <SocialTabs active={section} counts={counts.data} />
             {children}
           </div>

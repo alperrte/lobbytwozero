@@ -121,14 +121,13 @@ class ListingPrivacyContactTest extends IntegrationTestSupport {
     }
 
     @Test
-    void engelliIlanlarAtlanincaSayfaSonrakiPartidenDoldurulurTekrarYok() throws Exception {
+    void engelliIlanlarSayfaHesabindanDuserSayfalarTamDolar() throws Exception {
         UUID gameId = games.addGame("Fill Page");
         UUID viewer = newUser();
         List<String> visible = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             visible.add(0, openListing(newUser(), listingBody(gameId)).toString());
         }
-        // En yeni üç ilanın sahibi engelli: ilk parti (limit 2) tamamen engelli ilanlardan oluşur.
         for (int i = 0; i < 3; i++) {
             UUID blockedOwner = newUser();
             openListing(blockedOwner, listingBody(gameId));
@@ -136,16 +135,13 @@ class ListingPrivacyContactTest extends IntegrationTestSupport {
         }
 
         List<String> seen = new ArrayList<>();
-        String cursor = null;
-        int pages = 0;
-        do {
-            String query = "?gameId=" + gameId + "&limit=2" + (cursor == null ? "" : "&cursor=" + cursor);
-            String body = search(viewer, query).andExpect(status().isOk()).andReturn().getResponse()
-                    .getContentAsString();
+        for (int page = 1; page <= 2; page++) {
+            String body = search(viewer, "?gameId=" + gameId + "&limit=2&page=" + page)
+                    .andExpect(jsonPath("$.items.length()").value(2))
+                    .andExpect(jsonPath("$.total").value(4))
+                    .andReturn().getResponse().getContentAsString();
             seen.addAll(JsonPath.<List<String>>read(body, "$.items[*].id"));
-            cursor = JsonPath.read(body, "$.nextCursor");
-            pages++;
-        } while (cursor != null && pages < 10);
+        }
 
         assertThat(seen).containsExactlyElementsOf(visible);
     }

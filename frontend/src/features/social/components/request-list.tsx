@@ -120,7 +120,7 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
   if (compact) {
     return (
       <div className="flex items-center gap-3 rounded-panel border border-border bg-surface-elevated/50 p-3">
-        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="sm" ring />
+        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="sm" ring />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-text-primary">{name}</p>
           {person.handle ? <p className="truncate text-xs text-text-secondary">{person.handle}</p> : null}
@@ -134,7 +134,7 @@ function RequestRow({ view, direction, layout, pending, locked, onAct }: RowProp
     <div className="@container rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/35 motion-reduce:transition-none">
       <div className="flex flex-col gap-4 @[40rem]:grid @[40rem]:grid-cols-[minmax(0,1fr)_auto] @[40rem]:items-center @[40rem]:gap-5">
         <div className="flex min-w-0 items-center gap-4">
-          <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="md" ring />
+          <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="md" ring />
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-semibold text-text-primary">{name}</p>
             {person.handle ? <p className="truncate text-sm text-text-secondary">{person.handle}</p> : null}

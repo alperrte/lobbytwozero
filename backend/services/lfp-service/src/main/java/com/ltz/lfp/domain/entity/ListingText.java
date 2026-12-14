@@ -16,6 +16,7 @@ import com.ltz.lfp.domain.exception.LfpException;
  */
 public final class ListingText {
 
+    public static final int MIN_DESCRIPTION = 10;
     public static final int MAX_DESCRIPTION = 1000;
     public static final int MAX_SKILL_LEVEL = 50;
     public static final int MAX_ROLE = 30;
@@ -27,13 +28,14 @@ public final class ListingText {
     private ListingText() {
     }
 
-    /** LFP-09: zorunlu, 1–1000 karakter; Windows satır sonları {@code \n}'e çevrilir. */
+    /** LFP-09: zorunlu, 10–1000 karakter, küfürsüz; Windows satır sonları {@code \n}'e çevrilir. */
     public static String description(String raw) {
         String value = raw == null ? "" : raw.replace("\r\n", "\n").strip();
-        if (!lengthBetween(value, MAX_DESCRIPTION) || hasControl(value, true)) {
+        if (value.codePointCount(0, value.length()) < MIN_DESCRIPTION || !lengthBetween(value, MAX_DESCRIPTION)
+                || hasControl(value, true)) {
             throw new LfpException(LfpErrorCode.INVALID_DESCRIPTION);
         }
-        return value;
+        return clean(value);
     }
 
     /** LFP-04: isteğe bağlı; boş ya da yalnız boşluksa {@code null} (belirtilmedi). */
@@ -45,7 +47,7 @@ public final class ListingText {
         if (!lengthBetween(value, MAX_SKILL_LEVEL) || hasControl(value, false)) {
             throw new LfpException(LfpErrorCode.INVALID_SKILL_LEVEL);
         }
-        return value;
+        return clean(value);
     }
 
     /**
@@ -63,7 +65,7 @@ public final class ListingText {
             if (!lengthBetween(value, MAX_ROLE) || hasControl(value, false)) {
                 throw new LfpException(LfpErrorCode.INVALID_ROLES);
             }
-            if (seen.add(value.toLowerCase(Locale.ROOT))) {
+            if (seen.add(clean(value).toLowerCase(Locale.ROOT))) {
                 roles.add(value);
             }
         }
@@ -91,6 +93,13 @@ public final class ListingText {
         }
         if (value.codePointCount(0, value.length()) > MAX_GAME_TITLE) {
             value = value.substring(0, value.offsetByCodePoints(0, MAX_GAME_TITLE)).strip();
+        }
+        return value;
+    }
+
+    private static String clean(String value) {
+        if (Profanity.containedIn(value)) {
+            throw new LfpException(LfpErrorCode.INAPPROPRIATE_LANGUAGE);
         }
         return value;
     }

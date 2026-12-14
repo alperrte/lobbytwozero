@@ -7,6 +7,8 @@ type AvatarProps = {
   seed: string;
   /** Kullanıcının yüklediği fotoğraf (https). Verilirse portre yerine o gösterilir. */
   imageUrl?: string | null;
+  /** Verilirse fotoğrafı olmayan kişi portre yerine profil sayfasındaki gibi adının ilk harfiyle gösterilir. */
+  name?: string;
   size?: AvatarSize;
   /** Kırmızı marka halkası (kart ve satırlarda). */
   ring?: boolean;
@@ -17,6 +19,12 @@ const sizeClass: Record<AvatarSize, string> = {
   sm: "size-10",
   md: "size-14",
   lg: "size-20"
+};
+
+const initialClass: Record<AvatarSize, string> = {
+  sm: "text-base",
+  md: "text-xl",
+  lg: "text-3xl"
 };
 
 const tones = ["fill-primary", "fill-secondary", "fill-accent"] as const;
@@ -92,7 +100,7 @@ function Gear({ gear, tone }: { gear: Gear; tone: string }) {
  * şapka veya maske; marka tonlarından biri). Renkler yalnız tokenlardan gelir, Light/Dark'ta kendiliğinden uyar.
  * Ad her zaman yanında metin olarak yazıldığından görsel dekoratiftir (`alt=""` / `aria-hidden`).
  */
-export function Avatar({ seed, imageUrl, size = "md", ring = false, className }: AvatarProps) {
+export function Avatar({ seed, imageUrl, name, size = "md", ring = false, className }: AvatarProps) {
   const portrait = portraitFor(seed);
   const frame = cn(
     "relative inline-flex shrink-0 overflow-hidden rounded-full bg-surface-elevated",
@@ -107,6 +115,15 @@ export function Avatar({ seed, imageUrl, size = "md", ring = false, className }:
         {/* Kullanıcı fotoğrafı dış kaynaklı olabilir; boyutu küçük ve sabit olduğundan next/image gerekmez. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={imageUrl} alt="" className="size-full object-cover" loading="lazy" decoding="async" />
+      </span>
+    );
+  }
+
+  const initial = Array.from(name?.trim() ?? "")[0]?.toLocaleUpperCase();
+  if (initial) {
+    return (
+      <span className={cn(frame, "items-center justify-center bg-gradient-to-br from-primary/25 to-surface-elevated")}>
+        <span aria-hidden="true" className={cn("font-display font-semibold text-text-primary", initialClass[size])}>{initial}</span>
       </span>
     );
   }

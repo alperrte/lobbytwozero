@@ -3,6 +3,7 @@ package com.ltz.lfp.infrastructure.persistence.repository;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -114,20 +115,31 @@ public final class ListingSpecifications {
 
     /**
      * Planlanan başlangıcın {@code zone} dilimindeki saati {@code fromHour:00} ile {@code toHour:00} (dahil) arasında
-     * olan ilanlar, hangi gün olursa olsun. {@code fromHour > toHour} ise aralık gece yarısını aşar. Oyun zamanı
-     * belirtilmemiş ilan eşleşmez.
+     * olan ilanlar, hangi gün olursa olsun. Sınırlardan biri {@code null} ise o yönde sınır gün başı ya da sonudur.
+     * {@code fromHour > toHour} ise aralık gece yarısını aşar. Oyun zamanı belirtilmemiş ilan eşleşmez.
      */
-    public static Specification<Listing> startsBetweenHours(int fromHour, int toHour, String zone) {
+    public static Specification<Listing> startsBetweenHours(Integer fromHour, Integer toHour, String zone) {
         return (root, query, cb) -> {
             Expression<LocalDateTime> local = cb.function("timezone", LocalDateTime.class, cb.literal(zone),
                     root.get("playTimeStart"));
             Expression<Integer> minuteOfDay = cb.sum(
                     cb.prod(cb.function("date_part", Integer.class, cb.literal("hour"), local), 60),
                     cb.function("date_part", Integer.class, cb.literal("minute"), local));
-            Predicate notBefore = cb.greaterThanOrEqualTo(minuteOfDay, fromHour * 60);
-            Predicate notAfter = cb.lessThanOrEqualTo(minuteOfDay, toHour * 60);
+            Predicate notBefore = fromHour == null ? null : cb.greaterThanOrEqualTo(minuteOfDay, fromHour * 60);
+            Predicate notAfter = toHour == null ? null : cb.lessThanOrEqualTo(minuteOfDay, toHour * 60);
+            if (notBefore == null) {
+                return notAfter;
+            }
+            if (notAfter == null) {
+                return notBefore;
+            }
             return fromHour < toHour ? cb.and(notBefore, notAfter) : cb.or(notBefore, notAfter);
         };
+    }
+
+    /** Verilen sahiplerin ilanları hariç; liste boş olmamalıdır. */
+    public static Specification<Listing> ownerNotIn(Collection<UUID> ownerIds) {
+        return (root, query, cb) -> cb.not(root.get("ownerId").in(ownerIds));
     }
 
     /** Oyun adında ya da açıklamada geçen ifade. */

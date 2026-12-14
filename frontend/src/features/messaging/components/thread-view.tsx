@@ -199,7 +199,7 @@ export function ThreadView({ conversationId, onBack, onLeft }: ThreadViewProps) 
             <Icon name="users" className="size-5" />
           </span>
         ) : (
-          <Avatar seed={peerId ?? conversationId} imageUrl={peer?.avatarUrl} size="sm" />
+          <Avatar seed={peerId ?? conversationId} imageUrl={peer?.avatarUrl} name={peer?.name} size="sm" />
         )}
         <div className="min-w-0 flex-1">
           <h2 id="messaging-thread-title" className="truncate font-display text-lg font-semibold text-text-primary">
@@ -325,6 +325,7 @@ export function ThreadView({ conversationId, onBack, onLeft }: ThreadViewProps) 
       {notFound ? null : (
         <Composer
           conversationId={conversationId}
+          peerId={type === "DIRECT" ? peerId : null}
           replyTo={replyTo}
           replyAuthor={replyTo ? (replyTo.senderId === state.meId ? { ...person(replyTo.senderId), name: t("list.you") } : person(replyTo.senderId)) : null}
           onCancelReply={() => setReplyTo(null)}

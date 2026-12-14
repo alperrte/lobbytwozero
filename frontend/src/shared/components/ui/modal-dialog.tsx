@@ -16,6 +16,8 @@ export type ModalDialogProps = {
   /** Pencere çerçevesine yerleşen süs katmanı (ör. `CardSnake`). */
   frame?: ReactNode;
   children: ReactNode;
+  /** `lg`: detay gibi geniş içerik. */
+  size?: "md" | "lg";
   /** Kapat düğmesinin erişilebilir adı. */
   closeLabel: string;
 };
@@ -24,7 +26,7 @@ export type ModalDialogProps = {
  * Formlu/içerikli modal pencere (`ConfirmDialog`un içerik alan kardeşi). Yerel `<dialog>` modalıdır: odak içeride kalır, kapanınca
  * önceki öğeye döner, sayfa kaydırması kilitlenir. İçerik çağıran tarafındır; pencere hiçbir çeviri alanına bağlı değildir.
  */
-export function ModalDialog({ title, description, onClose, dismissible = true, frame, children, closeLabel }: ModalDialogProps) {
+export function ModalDialog({ title, description, onClose, dismissible = true, frame, children, closeLabel, size = "md" }: ModalDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -56,7 +58,7 @@ export function ModalDialog({ title, description, onClose, dismissible = true, f
       onClick={(event) => {
         if (event.target === event.currentTarget && dismissible) closeHandler.current();
       }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-visible rounded-[22px] border border-border bg-surface p-0 text-text-primary shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-[2px]"
+      className={`fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${size === "lg" ? "max-w-2xl" : "max-w-lg"} overflow-visible rounded-[22px] border border-border bg-surface p-0 text-text-primary shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-[2px]`}
     >
       {frame}
       <div className="relative flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-6">

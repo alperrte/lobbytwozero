@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -34,11 +35,10 @@ import com.ltz.lfp.infrastructure.persistence.repository.ListingSpecifications;
 @Service
 public class ListingQueryService {
 
-    /** Engellenen sahipler atlandığında sayfayı doldurmak için en fazla bu kadar parti okunur. */
-    static final int MAX_FILL_ROUNDS = 3;
-
     /** social-service tek engel sorgusunda en çok bu kadar kullanıcı kabul eder. */
     private static final int BLOCK_CHECK_BATCH = 100;
+
+    private static final int MAX_PAGE = 10_000;
 
     private final ListingRepository listings;
     private final ListingProperties properties;
@@ -57,53 +57,51 @@ public class ListingQueryService {
     }
 
     /**
-     * LFP-10/11/17: aktif ilanlar, isteğe bağlı süzgeçlerle; engelli sahiplerin ilanları atlanır. Sayfa bu yüzden
-     * {@code limit}'ten kısa olabilir; {@code nextCursor} doluysa devamı vardır.
+     * LFP-10/11/17: aktif ilanlar, isteğe bağlı süzgeçlerle, numaralı sayfalar. Engelli sahipler sorgunun dışında
+     * bırakılır; son sayfa dışında her sayfa {@code limit} kadar ilan taşır ve {@code total} görünen ilan sayısıdır.
+     *
+     * @param page 1'den başlar; verilmezse ilk sayfa. Son sayfadan sonrası boştur
      */
-    public ListingPageView search(UUID viewerId, ListingSearch search, Integer limit, String cursor) {
+    public ListingPageView search(UUID viewerId, ListingSearch search, Integer limit, Integer page) {
         ListingSearch filters = search.normalized();
         int size = pageSize(limit);
-        KeysetCursor after = cursor == null ? null : KeysetCursor.decode(cursor);
+        int number = pageNumber(page);
         Instant now = now();
         List<Specification<Listing>> base = new ArrayList<>();
         base.add(ListingSpecifications.openAt(now));
         addFilters(base, filters);
 
-        // Toplam yalnız ilk sayfada sayılır; burada sorulan sahipler sayfa doldurulurken yeniden sorulmaz.
-        Set<UUID> checked = new HashSet<>();
-        Set<UUID> blocked = new HashSet<>();
-        Long total = after == null ? count(viewerId, base, checked, blocked) : null;
-
-        List<ListingView> items = new ArrayList<>();
-        boolean more = true;
-        for (int round = 0; round < MAX_FILL_ROUNDS && more && items.size() < size; round++) {
-            Batch batch = fetch(base, after, size, now);
-            check(viewerId, batch.items().stream().map(ListingView::ownerId).toList(), checked, blocked);
-            Fill fill = fill(items, batch.items(), blocked, size);
-            after = fill.last() == null ? after : fill.last();
-            more = batch.hasMore() || fill.leftOver();
-        }
-        return new ListingPageView(items, more && after != null ? after.encode() : null, total);
-    }
-
-    /** Süzgece uyan ilanların, engelli sahiplerinkiler düşülmüş sayısı. */
-    private long count(UUID viewerId, List<Specification<Listing>> base, Set<UUID> checked, Set<UUID> blocked) {
         Map<UUID, Long> perOwner = readOnly.execute(status ->
                 listings.countByOwner(ListingSpecifications.allOf(base)));
-        check(viewerId, perOwner.keySet(), checked, blocked);
-        return perOwner.entrySet().stream()
+        Set<UUID> blocked = blockedAmong(viewerId, perOwner.keySet());
+        long total = perOwner.entrySet().stream()
                 .filter(entry -> !blocked.contains(entry.getKey()))
                 .mapToLong(Map.Entry::getValue)
                 .sum();
+        if (!blocked.isEmpty()) {
+            base.add(ListingSpecifications.ownerNotIn(blocked));
+        }
+        List<ListingView> items = readOnly.execute(status -> listings.findBy(ListingSpecifications.allOf(base),
+                        query -> query.page(PageRequest.of(number - 1, size, ListingSpecifications.NEWEST_FIRST)))
+                .stream().map(listing -> ListingMapper.toView(listing, now)).toList());
+
+        // Sayım ile okuma arasında ilan açan sahip de engel denetiminden geçer.
+        List<UUID> late = items.stream().map(ListingView::ownerId).filter(owner -> !perOwner.containsKey(owner))
+                .toList();
+        Set<UUID> blockedLate = blockedAmong(viewerId, late);
+        return new ListingPageView(items.stream().filter(item -> !blockedLate.contains(item.ownerId())).toList(),
+                null, total);
     }
 
-    /** Daha önce sorulmamış sahipleri social-service'e sorar; engelli olanları {@code blocked}'a ekler. */
-    private void check(UUID viewerId, Collection<UUID> owners, Set<UUID> checked, Set<UUID> blocked) {
-        List<UUID> unknown = owners.stream().distinct().filter(checked::add).toList();
-        for (int start = 0; start < unknown.size(); start += BLOCK_CHECK_BATCH) {
+    /** social-service tek sorguda sınırlı sayıda kullanıcı kabul eder; liste gruplara bölünür. */
+    private Set<UUID> blockedAmong(UUID viewerId, Collection<UUID> owners) {
+        List<UUID> distinct = owners.stream().distinct().toList();
+        Set<UUID> blocked = new HashSet<>();
+        for (int start = 0; start < distinct.size(); start += BLOCK_CHECK_BATCH) {
             blocked.addAll(blockGuard.blockedOwners(viewerId,
-                    unknown.subList(start, Math.min(start + BLOCK_CHECK_BATCH, unknown.size()))));
+                    distinct.subList(start, Math.min(start + BLOCK_CHECK_BATCH, distinct.size()))));
         }
+        return blocked;
     }
 
     /** Sahibin tüm ilanları (açık, kapalı, süresi dolmuş); isteğe bağlı okuma anındaki duruma göre süzgeç. */
@@ -173,27 +171,6 @@ public class ListingQueryService {
         });
     }
 
-    /**
-     * Partideki ilanları sırayla inceler, engelli olmayanları sayfaya ekler; sayfa dolunca durur.
-     *
-     * @return son incelenen ilanın imleci ve partide incelenmemiş ilan kalıp kalmadığı
-     */
-    private static Fill fill(List<ListingView> page, List<ListingView> candidates, Set<UUID> blocked, int size) {
-        KeysetCursor last = null;
-        int examined = 0;
-        for (ListingView candidate : candidates) {
-            if (page.size() >= size) {
-                break;
-            }
-            examined++;
-            last = new KeysetCursor(candidate.createdAt(), candidate.id());
-            if (!blocked.contains(candidate.ownerId())) {
-                page.add(candidate);
-            }
-        }
-        return new Fill(last, examined < candidates.size());
-    }
-
     private static void addFilters(List<Specification<Listing>> specifications, ListingSearch filters) {
         if (filters.gameId() != null) {
             specifications.add(ListingSpecifications.gameIs(filters.gameId()));
@@ -213,7 +190,7 @@ public class ListingQueryService {
         if (filters.playFrom() != null || filters.playTo() != null) {
             specifications.add(ListingSpecifications.playTimeBetween(filters.playFrom(), filters.playTo()));
         }
-        if (filters.hourFrom() != null) {
+        if (filters.hourFrom() != null || filters.hourTo() != null) {
             specifications.add(ListingSpecifications.startsBetweenHours(filters.hourFrom(), filters.hourTo(),
                     filters.timeZone()));
         }
@@ -233,6 +210,17 @@ public class ListingQueryService {
         return requested;
     }
 
+    /** Verilmezse ilk sayfa; aralık dışı 400 {@code INVALID_FILTER}. */
+    private static int pageNumber(Integer requested) {
+        if (requested == null) {
+            return 1;
+        }
+        if (requested < 1 || requested > MAX_PAGE) {
+            throw new LfpException(LfpErrorCode.INVALID_FILTER);
+        }
+        return requested;
+    }
+
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
@@ -240,6 +228,4 @@ public class ListingQueryService {
     private record Batch(List<ListingView> items, boolean hasMore) {
     }
 
-    private record Fill(KeysetCursor last, boolean leftOver) {
-    }
 }

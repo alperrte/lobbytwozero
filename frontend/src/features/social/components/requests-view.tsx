@@ -32,9 +32,7 @@ export function RequestsView() {
   return (
     <SocialPage
       section="incoming"
-      icon="users"
       title={t("hero.requestsTitle")}
-      subtitle={t("hero.requestsSubtitle")}
       asideLabel={t("addByCode.panelTitle")}
       aside={<RequestsAside />}
     >
@@ -78,9 +76,7 @@ export function SentRequestsView() {
   return (
     <SocialPage
       section="sent"
-      icon="send"
       title={t("hero.sentTitle")}
-      subtitle={t("hero.sentSubtitle")}
       asideLabel={t("addByCode.panelTitle")}
       aside={<RequestsAside />}
     >
