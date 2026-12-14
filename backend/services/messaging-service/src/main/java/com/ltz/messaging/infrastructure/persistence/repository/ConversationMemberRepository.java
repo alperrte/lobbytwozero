@@ -85,4 +85,20 @@ public interface ConversationMemberRepository extends JpaRepository<Conversation
             nativeQuery = true)
     List<Object[]> countUnread(@Param("userId") UUID userId,
                                @Param("conversationIds") Collection<UUID> conversationIds);
+
+    /**
+     * Kullanıcının tüm aktif sohbetlerindeki okunmamış mesaj toplamı; kurallar {@link #countUnread} ile aynıdır. Sayım
+     * toplamda {@link #UNREAD_COUNT_CAP}'te durur.
+     */
+    @Query(value = """
+            select count(*) from (
+                select 1 from conversation_members m
+                join messages msg on msg.conversation_id = m.conversation_id
+                    and msg.seq > m.last_read_seq and msg.seq >= m.visible_from_seq
+                where m.user_id = :userId and m.left_at is null and msg.sender_id <> :userId
+                  and not exists (select 1 from message_hidden_for_users h
+                                  where h.user_id = :userId and h.message_id = msg.id)
+                limit 100) unread""",
+            nativeQuery = true)
+    long countUnreadTotal(@Param("userId") UUID userId);
 }

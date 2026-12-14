@@ -29,6 +29,7 @@ import type {
   UserId
 } from "../types/messaging.types";
 import { initialMessagingState, latestSeq, messagingReducer, type MessagingState } from "./messaging-reducer";
+import { announceUnreadChanged } from "./use-unread-total";
 
 /**
  * Mesajlaşma ekranının veri katmanı (component → hook → service). Tek bir canlı akış açar, sohbet listesini ve açık sohbetleri
@@ -246,12 +247,21 @@ export function MessagingProvider({
     lastMarked.current.set(conversationId, activeSeq);
     const timer = setTimeout(() => {
       api.markRead(conversationId, activeSeq).then(
-        (marker) => dispatch({ type: "markedRead", conversationId, unreadCount: marker.unreadCount }),
+        (marker) => {
+          dispatch({ type: "markedRead", conversationId, unreadCount: marker.unreadCount });
+          announceUnreadChanged();
+        },
         () => lastMarked.current.delete(conversationId)
       );
     }, 250);
     return () => clearTimeout(timer);
   }, [api, state.activeId, activeSeq, visible]);
+
+  // Yeni mesaj gelince kenar menüsü rozeti yoklamayı beklemeden yenilensin.
+  const unreadSum = state.conversations.reduce((sum, item) => sum + item.unreadCount, 0);
+  useEffect(() => {
+    if (unreadSum > 0) announceUnreadChanged();
+  }, [unreadSum]);
 
   const submit = useCallback(
     (conversationId: ConversationId, clientMessageId: string, input: SendMessageInput) => {

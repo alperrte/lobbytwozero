@@ -18,6 +18,7 @@ import com.ltz.messaging.api.dto.request.CreateGroupConversationRequest;
 import com.ltz.messaging.api.dto.request.OpenDirectConversationRequest;
 import com.ltz.messaging.api.dto.response.ConversationPageResponse;
 import com.ltz.messaging.api.dto.response.ConversationResponse;
+import com.ltz.messaging.api.dto.response.UnreadCountResponse;
 import com.ltz.messaging.application.service.ConversationListService;
 import com.ltz.messaging.application.service.ConversationService;
 import com.ltz.messaging.application.service.DirectConversationResult;
@@ -42,6 +43,12 @@ public class ConversationController {
                                          @RequestParam(required = false) Integer limit,
                                          @RequestParam(required = false) String cursor) {
         return ConversationPageResponse.from(conversationList.list(AuthenticatedUser.id(jwt), limit, cursor));
+    }
+
+    /** Kenar menüsü rozeti için toplam okunmamış sayısı (MSG-13). */
+    @GetMapping(MessagingApiPaths.UNREAD_COUNT)
+    public UnreadCountResponse unreadCount(@AuthenticationPrincipal Jwt jwt) {
+        return new UnreadCountResponse(conversationList.unreadTotal(AuthenticatedUser.id(jwt)));
     }
 
     /** Yeni sohbette 201, iki kullanıcı arasında zaten varsa 200 ve aynı sohbet. */

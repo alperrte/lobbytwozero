@@ -3,3 +3,4 @@
  * Ekran oturum kapısının arkasındadır: oturum doğrulanmadan mesajlaşma isteği atılmaz, misafir girişe yönlenir.
  */
 export { MessagingScreen } from "./components/messaging-screen";
+export { MessagesNavBadge } from "./components/messages-nav-badge";

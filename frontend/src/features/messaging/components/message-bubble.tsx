@@ -11,6 +11,7 @@ import type { PersonView } from "../hooks/use-people";
 import type { DeleteScope, Message, ThreadMessage } from "../types/messaging.types";
 import { QUICK_REACTIONS } from "./emoji-picker";
 import { isSafeGifUrl } from "./gif-picker";
+import { ImageViewer } from "./image-viewer";
 import { DeliveryStatus, typeLabel } from "./message-parts";
 
 export type BubbleActions = {
@@ -168,6 +169,7 @@ function ReplyQuote({ message, author, mine, onJump }: { message: Message; autho
 
 function BubbleContent({ message }: { message: ThreadMessage }) {
   const t = useTranslations("Messaging");
+  const [viewing, setViewing] = useState<string | null>(null);
   if (message.deleted) {
     return (
       <p className="flex items-center gap-1.5 italic text-text-secondary">
@@ -182,12 +184,12 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
       if (!src) return null;
       const { width, height } = message.attachment;
       return (
-        <a
-          href={message.local ? undefined : src}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          disabled={Boolean(message.local)}
+          onClick={() => setViewing(src)}
           aria-label={t("bubble.openImage")}
-          className="-mx-1 -mt-0.5 mb-1 block overflow-hidden rounded-panel focus-visible:outline-2 focus-visible:outline-focus"
+          className="-mx-1 -mt-0.5 mb-1 block cursor-zoom-in overflow-hidden rounded-panel focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- yetkili ek (no-store), Next görsel optimizasyonundan geçemez */}
           <img
@@ -198,7 +200,7 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
             loading="lazy"
             className={cn("max-h-80 w-auto max-w-full object-contain", message.local && "opacity-70")}
           />
-        </a>
+        </button>
       );
     }
     if (message.type === "GIF" && message.gif && isSafeGifUrl(message.gif.url)) {
@@ -231,6 +233,7 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
   return (
     <>
       {media}
+      {viewing ? <ImageViewer src={viewing} onClose={() => setViewing(null)} /> : null}
       {message.body ? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p> : null}
     </>
   );

@@ -16,7 +16,11 @@ type SidebarProps = {
   onClose: () => void;
   onNavigate: () => void;
   closeButtonRef: React.Ref<HTMLButtonElement>;
+  navBadges?: NavBadges;
 };
+
+/** Menü öğesi kimliği (`navigation.ts`) → o öğenin rozeti. */
+export type NavBadges = Readonly<Record<string, React.ReactNode>>;
 
 /**
  * Yüzen oyun gezinme rayı. Üç bölgeden oluşur: sabit logo alanı, yalnız kendisi kayan menü
@@ -33,7 +37,8 @@ export function Sidebar({
   open,
   onClose,
   onNavigate,
-  closeButtonRef
+  closeButtonRef,
+  navBadges
 }: SidebarProps) {
   const t = useTranslations("Shell");
   const nav = useTranslations("Navigation");
@@ -102,6 +107,7 @@ export function Sidebar({
                       item={item}
                       pathname={pathname}
                       onNavigate={onNavigate}
+                      badge={navBadges?.[item.id]}
                     />
                   ))}
                 </ul>
