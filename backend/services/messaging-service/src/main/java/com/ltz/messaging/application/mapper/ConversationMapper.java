@@ -7,7 +7,6 @@ import com.ltz.messaging.application.service.ConversationView;
 import com.ltz.messaging.application.service.MemberView;
 import com.ltz.messaging.domain.entity.Conversation;
 import com.ltz.messaging.domain.entity.ConversationMember;
-import com.ltz.messaging.domain.enums.MemberRole;
 
 /** Entity → görünüm dönüşümü; entity API'ye dönmez. */
 public final class ConversationMapper {
@@ -21,15 +20,14 @@ public final class ConversationMapper {
      */
     public static ConversationView toView(Conversation conversation, List<ConversationMember> activeMembers,
                                           UUID viewer) {
-        MemberRole myRole = activeMembers.stream()
+        ConversationMember own = activeMembers.stream()
                 .filter(member -> member.getUserId().equals(viewer))
-                .map(ConversationMember::getRole)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("The viewer is not an active member."));
         List<MemberView> members = activeMembers.stream()
                 .map(member -> new MemberView(member.getUserId(), member.getRole(), member.getJoinedAt()))
                 .toList();
         return new ConversationView(conversation.getId(), conversation.getType(), conversation.getTitle(),
-                conversation.getCreatedBy(), conversation.getCreatedAt(), myRole, members);
+                conversation.getCreatedBy(), conversation.getCreatedAt(), own.getRole(), members, own.isMuted());
     }
 }

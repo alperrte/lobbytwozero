@@ -118,6 +118,12 @@ public class Conversation {
         return lastMessageSeq + 1;
     }
 
+    /** {@code newTitle} doğrulanmış ve kırpılmış gelir; etkinlik sırası değişmez. */
+    public void rename(String newTitle) {
+        requireGroup();
+        title = newTitle;
+    }
+
     public void requireGroup() {
         if (!isGroup()) {
             throw new MessagingException(MessagingErrorCode.GROUP_CONVERSATION_REQUIRED);

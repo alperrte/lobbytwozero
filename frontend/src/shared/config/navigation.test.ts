@@ -30,7 +30,7 @@ describe("navigationGroups", () => {
       navigationGroups.map((group) => group.items.map((item) => item.labelKey))
     ).toEqual([
       ["home", "games", "library", "reviews", "news", "forYou"],
-      ["community", "messages", "findTeam", "events"],
+      ["community", "findTeam", "events"],
       ["hardware", "campaigns", "performance"]
     ]);
     expect(primaryNavigation).toHaveLength(13);
@@ -79,7 +79,7 @@ describe("navigationGroups", () => {
 describe("primaryNavigation", () => {
   it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Sana Özel, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
     const available = primaryNavigation.filter(isNavItemAvailable);
-    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "forYou", "community", "messages", "findTeam", "events", "hardware", "campaigns", "performance"]);
+    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "forYou", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
     expect(available.find((item) => item.id === "library")?.href).toBe("/library");
     expect(available.find((item) => item.id === "reviews")?.href).toBe("/reviews");
     expect(available.find((item) => item.id === "news")?.href).toBe("/news");

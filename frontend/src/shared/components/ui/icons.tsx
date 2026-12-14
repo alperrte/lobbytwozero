@@ -41,6 +41,7 @@ const paths = {
       <path d="m15.5 15.5 5.5 5.5" />
     </>
   ),
+  bellOff: <path d="M9 4.5A6 6 0 0 1 18 10c0 3 .7 5 1.5 6M17 17H4.5C5.5 16 6 13.5 6 10c0-.7.1-1.3.3-1.9M10 20a2 2 0 0 0 4 0M4 4l16 16" />,
   bell: (
     <>
       <path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z" />
@@ -150,6 +151,7 @@ const paths = {
       <path d="M16 11h6" />
     </>
   ),
+  mic: <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />,
   send: <path d="M21 3 3 10.5l7 3 3 7.5zM10 13.5 21 3" />,
   ban: (
     <>
@@ -202,6 +204,7 @@ const paths = {
   gif: <path d="M3 6h18v12H3zM10 10H8v4h2v-1.5M13 10v4M18 10h-2.5v4M15.5 12H17.5" />,
   arrowLeft: <path d="M20 12H4M10 6l-6 6 6 6" />,
   checkDouble: <path d="m2.5 12.5 5 5L17 8M12 16.5l1 1L22 8" />,
+  pause: <path d="M8 5v14M16 5v14" />,
   play: <path d="M7 5v14l12-7z" />,
   // Takım Bul (features/lfp)
   pencil: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,

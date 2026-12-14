@@ -18,12 +18,14 @@ import org.springframework.web.client.RestClient;
 
 import com.ltz.messaging.application.port.BlockCheckPort;
 import com.ltz.messaging.application.port.EventPublisherPort;
+import com.ltz.messaging.application.port.FriendCheckPort;
 import com.ltz.messaging.application.port.GifProviderPort;
 import com.ltz.messaging.application.port.ServiceTokenPort;
 import com.ltz.messaging.infrastructure.client.AuthServiceTokenClient;
 import com.ltz.messaging.infrastructure.client.GiphyGifClient;
 import com.ltz.messaging.infrastructure.client.NotificationEventPublisher;
 import com.ltz.messaging.infrastructure.client.SocialBlockCheckClient;
+import com.ltz.messaging.infrastructure.client.SocialFriendCheckClient;
 import com.ltz.messaging.infrastructure.client.UnavailableEventPublisher;
 import com.ltz.messaging.infrastructure.messaging.realtime.PostgresStreamRelay;
 import com.ltz.messaging.infrastructure.messaging.realtime.SseMessageHub;
@@ -71,9 +73,16 @@ public class MessagingApplicationConfig {
         return new SocialBlockCheckClient(builder, serviceTokens, properties);
     }
 
+    /** Çevrimiçi durumunun yalnız arkadaşlara gösterilmesi için social-service'e sorulur. */
+    @Bean
+    FriendCheckPort socialFriendCheckClient(RestClient.Builder builder, ServiceTokenPort serviceTokens,
+                                            ServiceClientProperties properties) {
+        return new SocialFriendCheckClient(builder, serviceTokens, properties);
+    }
+
     /**
      * Outbox teslim hedefi (MSG-16). {@code notification}: notification-service {@code POST /internal/events}; diğer her
-     * değer (varsayılan {@code unavailable}) teslim denemez, olaylar saklama süresince outbox'ta bekler.
+     * değer ({@code unavailable}) teslim denemez, olaylar saklama süresince outbox'ta bekler.
      */
     @Bean
     EventPublisherPort eventPublisher(RestClient.Builder builder, ServiceTokenPort serviceTokens,

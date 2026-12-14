@@ -482,7 +482,9 @@
       "labelWithCount": "Bildirimler, {count} okunmamış",
       "title": "Bildirimler",
       "emptyTitle": "Henüz bildirim yok",
-      "emptyBody": "Bildirim servisi bağlandığında yeni bildirimlerin burada görünecek."
+      "emptyBody": "Yeni bildirimlerin burada görünecek.",
+      "unreadOnly": "Yalnız okunmamış",
+      "readAll": "Tümünü okundu yap"
     },
     "profile": {
       "label": "Profil menüsü",
@@ -4132,7 +4134,9 @@
       "moreActions": "{name} için diğer işlemler",
       "viewProfile": "Profili Gör",
       "removeFriend": "Arkadaşlıktan Çıkar",
-      "block": "Engelle"
+      "block": "Engelle",
+      "online": "Çevrimiçi",
+      "offline": "Çevrimdışı"
     },
     "requests": {
       "incomingTitle": "Gelen İstekler",
@@ -5078,7 +5082,8 @@
     },
     "person": {
       "deletedAccount": "Silinmiş hesap",
-      "unknown": "Oyuncu"
+      "unknown": "Oyuncu",
+      "openProfile": "{name} profilini aç"
     },
     "snippet": {
       "deleted": "Bu mesaj silindi",
@@ -5101,19 +5106,23 @@
     },
     "list": {
       "title": "Mesajlar",
-      "new": "Yeni Sohbet",
       "search": "Sohbetlerde ara",
-      "searchPlaceholder": "Kişi ya da grup ara",
+      "searchPlaceholder": "İsim veya kullanıcı adı ara",
       "untitled": "Sohbet",
       "noMatchTitle": "Eşleşen sohbet yok",
-      "noMatchBody": "Farklı bir ad deneyin.",
+      "noMatchBody": "Farklı bir isim ya da kullanıcı adı dene.",
       "emptyTitle": "Henüz sohbetin yok",
-      "emptyBody": "Bir arkadaşınla birebir sohbet başlat ya da takımın için grup kur.",
+      "emptyBody": "Arkadaş ekleyince burada görünür; takımın için grup da kurabilirsin.",
       "loadMore": "Daha fazla sohbet",
       "you": "Sen",
       "members": "{count} üye",
       "noMessages": "Henüz mesaj yok",
-      "unread": "{count} okunmamış mesaj"
+      "unread": "{count} okunmamış mesaj",
+      "newGroup": "Grup Oluştur",
+      "friends": "Arkadaşların",
+      "pin": "{name} sohbetini sabitle",
+      "unpin": "{name} sohbetinin sabitini kaldır",
+      "muted": "Sessizde"
     },
     "states": {
       "loading": "Yükleniyor…",
@@ -5159,9 +5168,14 @@
       "timeout": "Sunucu zamanında yanıt vermedi.",
       "network": "Bağlantı kurulamadı. İnternetini kontrol et.",
       "generic": "Bir şeyler ters gitti. Tekrar dene.",
-      "unsupportedImage": "Yalnız PNG, JPEG ve GIF gönderebilirsin.",
+      "unsupportedImage": "Yalnız PNG, JPEG, GIF ve WebP gönderebilirsin.",
       "imageTooLargeClient": "Görsel 1 MB sınırının altına küçültülemedi.",
-      "invalidImageClient": "Görsel okunamadı."
+      "invalidImageClient": "Görsel okunamadı.",
+      "pinLimit": "En fazla 3 sohbet sabitleyebilirsin.",
+      "micDenied": "Mikrofona erişilemedi. Tarayıcının mikrofon iznini kontrol et.",
+      "voiceTooShort": "Kayıt çok kısa.",
+      "invalidAudio": "Ses kaydı gönderilemedi.",
+      "voiceSilent": "Mikrofondan ses gelmedi. Mikrofonun açık ve doğru aygıtın seçili olduğunu kontrol et."
     },
     "emoji": {
       "groups": "Emoji grupları",
@@ -5201,7 +5215,13 @@
         "tooLong": "Mesaj en fazla 4000 karakter olabilir.",
         "invalidCharacters": "Mesajda desteklenmeyen karakter var."
       },
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "record": "Sesli mesaj kaydet",
+      "recording": "Kaydediliyor",
+      "recordReady": "Kayıt hazır",
+      "discardRecording": "Kaydı sil",
+      "sendRecording": "Sesli mesajı gönder",
+      "sendingRecording": "Gönderiliyor…"
     },
     "bubble": {
       "label": "{name}, {time}",
@@ -5218,7 +5238,11 @@
       "imageAlt": "Gönderilen görsel",
       "gifAlt": "GIF",
       "voice": "Sesli mesaj, {seconds} saniye",
-      "voiceDuration": "{minutes}:{seconds}"
+      "pinned": "Sabitlenmiş",
+      "play": "Oynat",
+      "pause": "Duraklat",
+      "seek": "Kayıtta ileri sar",
+      "playFailed": "Çalınamadı"
     },
     "menu": {
       "open": "{name} mesajı için işlemler",
@@ -5232,7 +5256,9 @@
       "info": "Mesaj bilgisi",
       "reactions": "Tepkileri gör",
       "deleteForMe": "Benden sil",
-      "deleteForEveryone": "Herkesten sil"
+      "deleteForEveryone": "Herkesten sil",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi kaldır"
     },
     "delete": {
       "meTitle": "Mesaj senden silinsin mi?",
@@ -5269,15 +5295,9 @@
       "nobody": "Henüz okuyan yok."
     },
     "new": {
-      "title": "Yeni sohbet",
-      "mode": "Sohbet türü",
-      "direct": "Birebir",
-      "group": "Grup",
-      "searchFriends": "Arkadaş ara",
+      "title": "Grup oluştur",
       "friendsFailed": "Arkadaş listesi yüklenemedi.",
-      "noMatch": "Eşleşen arkadaş yok.",
-      "noFriends": "Henüz arkadaşın yok. Arkadaşlar sayfasından arkadaş ekleyebilirsin.",
-      "start": "Sohbet et"
+      "noFriends": "Henüz arkadaşın yok. Arkadaşlar sayfasından arkadaş ekleyebilirsin."
     },
     "group": {
       "titleLabel": "Grup adı",
@@ -5302,15 +5322,29 @@
       "demote": "Yöneticiliği al",
       "remove": "Çıkar",
       "removeNamed": "{name} kişisini gruptan çıkar",
-      "addTitle": "Üye ekle",
       "noCandidates": "Eklenebilecek arkadaşın yok.",
-      "addSubmit": "{count} kişiyi ekle",
       "add": "Üye Ekle",
       "leave": "Gruptan Ayrıl",
       "leaveTitle": "Gruptan ayrılmak istiyor musun?",
       "leaveBody": "Ayrıldıktan sonra bu grubun mesajlarını göremezsin.",
       "leaveOwnerBody": "Kurucusu olduğun gruptan ayrılırsan kuruculuk en eski yöneticiye, yönetici yoksa en eski üyeye geçer. Mesajları artık göremezsin.",
-      "leaveConfirm": "Ayrıl"
+      "leaveConfirm": "Ayrıl",
+      "rename": "Grup adını değiştir",
+      "name": "Grup adı",
+      "save": "Kaydet",
+      "searchLabel": "Oyuncu ara",
+      "searchPlaceholder": "Ad ya da kullanıcı adı",
+      "search": "Ara",
+      "tooShort": "En az 2 karakter yaz.",
+      "searchFailed": "Arama yapılamadı. Tekrar dene.",
+      "noResults": "Eşleşen oyuncu yok.",
+      "addList": "Eklenebilecek oyuncular",
+      "inGroup": "Grupta",
+      "addNamed": "{name} kişisini gruba ekle",
+      "addOne": "Ekle",
+      "full": "Grup üye sınırına ulaştı.",
+      "added": "Eklendi",
+      "removeSelected": "{name} kişisini seçimden çıkar"
     },
     "thread": {
       "back": "Sohbet listesine dön",
@@ -5324,7 +5358,60 @@
       "newMessages": "{count, plural, one {# yeni mesaj} other {# yeni mesaj}}",
       "replyNotLoaded": "Yanıtlanan mesaj daha eski; görmek için yukarı kaydır.",
       "pickTitle": "Bir sohbet seç",
-      "pickBody": "Soldaki listeden bir sohbet aç ya da yeni bir sohbet başlat."
+      "pickBody": "Soldaki listeden bir sohbet ya da arkadaş seç.",
+      "pinNotLoaded": "Sabit mesaj daha eski; görmek için yukarı kaydır.",
+      "pinned": "Mesaj sabitlendi",
+      "unpinned": "Sabitleme kaldırıldı",
+      "youPinned": "Bir mesaj sabitledin",
+      "someonePinned": "{name} bir mesaj sabitledi",
+      "online": "Çevrimiçi",
+      "onlineCount": "{count} çevrimiçi",
+      "typing": "yazıyor…",
+      "someoneTyping": "{name} yazıyor…",
+      "severalTyping": "Birkaç kişi yazıyor…"
+    },
+    "pins": {
+      "title": "Sabit mesajlar",
+      "unpin": "Sabitlemeyi kaldır"
+    },
+    "details": {
+      "open": "Sohbet ayrıntıları",
+      "title": "Ayrıntılar",
+      "mute": "Sessize al",
+      "unmute": "Sesi aç",
+      "mutedHint": "Bu sohbet bildirim göndermez ve okunmamış sayısına eklenmez.",
+      "search": "Sohbette ara",
+      "noResults": "Sonuç bulunamadı.",
+      "pins": "Sabit mesajlar",
+      "noPins": "Sabit mesaj yok.",
+      "media": "Medya",
+      "more": "Daha fazla",
+      "delete": "Sohbeti sil",
+      "deleteTitle": "Sohbet silinsin mi?",
+      "deleteBody": "Sohbet ve mesajlar yalnız senden silinir; diğerleri görmeye devam eder. Yeni mesaj gelirse sohbet geri döner.",
+      "deleteConfirm": "Sil",
+      "photos": "Fotoğraflar",
+      "gifs": "GIF",
+      "voices": "Sesler",
+      "noPhotos": "Henüz fotoğraf yok.",
+      "noGifs": "Henüz GIF yok.",
+      "noVoices": "Henüz sesli mesaj yok.",
+      "back": "Sohbete dön",
+      "block": "Engelle",
+      "unblock": "Engeli kaldır",
+      "blockTitle": "{name} engellensin mi?",
+      "blockBody": "Birbirinize mesaj gönderemezsiniz ve arkadaşlığınız sona erer. Engeli istediğin zaman kaldırabilirsin.",
+      "unblockTitle": "{name} engeli kaldırılsın mı?",
+      "unblockBody": "Yeniden mesajlaşabilirsiniz. Arkadaşlık kendiliğinden geri gelmez.",
+      "blockDone": "{name} engellendi",
+      "unblockDone": "{name} engeli kaldırıldı",
+      "blockFailed": "İşlem yapılamadı. Biraz sonra tekrar dene."
+    },
+    "window": {
+      "minimize": "Sohbeti küçült",
+      "close": "Sohbeti kapat",
+      "openNamed": "{name} sohbetini aç, {count} okunmamış",
+      "closeNamed": "{name} sohbetini kapat"
     }
   },
   "Pager": {
@@ -6064,5 +6151,12 @@
         "eventCancelled": "Kayıt düştü"
       }
     }
+  },
+  "Notifications": {
+    "directMessage": "{count, plural, one {{name} sana mesaj gönderdi} other {{name} sana # mesaj gönderdi}}",
+    "groupMessage": "{count, plural, one {{name} bir grupta mesaj gönderdi} other {Bir grupta # yeni mesaj, sonuncusu {name}}}",
+    "someone": "Bir kullanıcı",
+    "friendRequest": "{name} sana arkadaşlık isteği gönderdi",
+    "friendRequestAccepted": "{name} arkadaşlık isteğini kabul etti"
   }
 }

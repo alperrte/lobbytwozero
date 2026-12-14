@@ -20,6 +20,7 @@ import com.ltz.social.infrastructure.client.CommunityEventPublisher;
 import com.ltz.social.infrastructure.client.FanOutEventPublisher;
 import com.ltz.social.infrastructure.client.UnavailableEventPublisher;
 import com.ltz.social.infrastructure.client.UnavailableFriendsVisibility;
+import com.ltz.social.infrastructure.client.NotificationEventPublisher;
 import com.ltz.social.infrastructure.client.UserEventPublisher;
 import com.ltz.social.infrastructure.client.UserPrivacyClient;
 import com.ltz.social.infrastructure.persistence.repository.FriendshipRepository;
@@ -71,16 +72,17 @@ public class SocialApplicationConfig {
     }
 
     /**
-     * Olayları türüne göre tüm tüketicilere iletir: engel olayları community ve user'a, arkadaşlık değişikliği user'a
-     * (Auth: social-service → community-service ve user-service, events:ingest).
+     * Olayları türüne göre tüm tüketicilere iletir: engel olayları community ve user'a, arkadaşlık değişikliği user'a,
+     * arkadaşlık isteği ve kabulü notification'a (Auth: social-service → her hedef için events:ingest).
      */
     @Bean
     @ConditionalOnProperty(name = "ltz.social.outbox.adapter", havingValue = "services")
     SocialEventPublisher serviceEventPublisher(RestClient.Builder builder, ServiceTokenPort serviceTokens,
                                                ObjectMapper objectMapper, ServiceClientProperties properties) {
-        return new FanOutEventPublisher(List.of(
-                new CommunityEventPublisher(builder, serviceTokens, objectMapper, properties),
-                new UserEventPublisher(builder, serviceTokens, objectMapper, properties)));
+        var community = new CommunityEventPublisher(builder, serviceTokens, objectMapper, properties);
+        var user = new UserEventPublisher(builder, serviceTokens, objectMapper, properties);
+        var notification = new NotificationEventPublisher(builder, serviceTokens, objectMapper, properties);
+        return new FanOutEventPublisher(List.of(community, user, notification));
     }
 
     /**

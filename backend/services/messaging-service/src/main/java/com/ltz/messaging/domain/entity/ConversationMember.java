@@ -50,6 +50,18 @@ public class ConversationMember {
     @Column(name = "last_read_seq", nullable = false)
     private long lastReadSeq;
 
+    /** Üyenin kendi listesinde sohbeti başa sabitlediği an; sabit değilse boş. */
+    @Column(name = "pinned_at")
+    private Instant pinnedAt;
+
+    /** Üyenin sohbeti sessize aldığı an; sessiz değilse boş. */
+    @Column(name = "muted_at")
+    private Instant mutedAt;
+
+    /** Üyenin sohbeti en son kendi listesinden sildiği an; hiç silmediyse boş. */
+    @Column(name = "cleared_at")
+    private Instant clearedAt;
+
     /** @param visibleFromSeq sohbetin şu anki {@link Conversation#nextMessageSeq()} değeri */
     public static ConversationMember join(UUID conversationId, UUID userId, MemberRole role, Instant now,
                                           long visibleFromSeq) {
@@ -78,6 +90,9 @@ public class ConversationMember {
         joinedAt = now;
         leftAt = null;
         removedBy = null;
+        pinnedAt = null;
+        mutedAt = null;
+        clearedAt = null;
         visibleFromSeq = visibleFrom;
         lastReadSeq = Math.max(lastReadSeq, visibleFrom - 1);
     }
@@ -92,13 +107,56 @@ public class ConversationMember {
         lastReadSeq = Math.max(lastReadSeq, seq);
     }
 
+    public boolean isPinned() {
+        return pinnedAt != null;
+    }
+
+    /** Sohbeti üyenin listesinde başa sabitler; zaten sabitse ilk sabitlenme anı kalır. */
+    public void pin(Instant now) {
+        if (pinnedAt == null) {
+            pinnedAt = now;
+        }
+    }
+
+    public void unpin() {
+        pinnedAt = null;
+    }
+
+    public boolean isMuted() {
+        return mutedAt != null;
+    }
+
+    public void mute(Instant now) {
+        if (mutedAt == null) {
+            mutedAt = now;
+        }
+    }
+
+    public void unmute() {
+        mutedAt = null;
+    }
+
+    /**
+     * Sohbeti yalnız bu üye için siler: şimdiye kadarki mesajlar (medya ve sabitler dahil) ona görünmez olur, yeni mesaj
+     * gelene kadar sohbet listesinde yer almaz. Okuma işaretçisi değişmez; karşı tarafa "Okundu" üretilmez.
+     *
+     * @param nextSeq sohbetin şu anki {@link Conversation#nextMessageSeq()} değeri
+     */
+    public void clear(long nextSeq, Instant now) {
+        visibleFromSeq = nextSeq;
+        clearedAt = now;
+        pinnedAt = null;
+    }
+
     public void leave(Instant now) {
         leftAt = now;
+        pinnedAt = null;
     }
 
     public void removeBy(UUID actor, Instant now) {
         leftAt = now;
         removedBy = actor;
+        pinnedAt = null;
     }
 
     public void changeRole(MemberRole newRole) {

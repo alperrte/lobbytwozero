@@ -7,6 +7,7 @@ import {
   type Message,
   type MessageId,
   type MessagePage,
+  type PinMark,
   type ReactionSummary,
   type StreamEvent,
   type ThreadMessage,
@@ -44,6 +45,10 @@ export type MessagingState = {
   /** Liste sunucudan yeniden okunmalı (bilinmeyen sohbetten mesaj geldi ya da son mesaj kalktı). */
   listStale: boolean;
   threads: Record<ConversationId, ThreadState>;
+  /** Açılmış sohbetlerin sabit mesajları, en son sabitlenen önce. */
+  pins: Record<ConversationId, Message[]>;
+  /** Sabit mesajları kimin, ne zaman sabitlediği (sohbetteki bilgi satırı). */
+  pinMarks: Record<ConversationId, PinMark[]>;
   /** Ekranda açık ve görünür sohbet (okunmamış sayımı için). */
   activeId: ConversationId | null;
 };
@@ -72,6 +77,9 @@ export type MessagingAction =
   | { type: "reactionChanged"; conversationId: ConversationId; messageId: MessageId; reactions: ReactionSummary }
   | { type: "hiddenLocally"; conversationId: ConversationId; messageId: MessageId }
   | { type: "deletedLocally"; conversationId: ConversationId; messageId: MessageId }
+  | { type: "pinsLoaded"; conversationId: ConversationId; messages: Message[]; marks: PinMark[] }
+  | { type: "conversationPinned"; conversationId: ConversationId; pinned: boolean }
+  | { type: "conversationMuted"; conversationId: ConversationId; muted: boolean }
   | { type: "stream"; event: StreamEvent };
 
 export function initialMessagingState(meId: UserId): MessagingState {
@@ -82,13 +90,17 @@ export function initialMessagingState(meId: UserId): MessagingState {
     listStatus: "loading",
     listStale: false,
     threads: {},
+    pins: {},
+    pinMarks: {},
     activeId: null
   };
 }
 
 const EMPTY_REACTIONS: ReactionSummary = { summary: [], mine: null };
 
+/** Sabitlenenler başta, sonra son etkinliğe göre. */
 function byActivity(a: ConversationSummary, b: ConversationSummary): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
   const diff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
   if (diff !== 0) return diff;
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
@@ -174,7 +186,9 @@ function summaryFrom(conversation: Conversation, meId: UserId): ConversationSumm
     myRole: conversation.myRole,
     lastActivityAt: conversation.createdAt,
     lastMessage: null,
-    unreadCount: 0
+    unreadCount: 0,
+    pinned: false,
+    muted: conversation.muted
   };
 }
 
@@ -238,11 +252,23 @@ function applyStream(state: MessagingState, event: StreamEvent): MessagingState 
     }
     case "message_hidden":
       return applyHidden(state, event.data.conversationId, event.data.messageId);
+    case "pins":
+    case "conversation":
+    case "typing":
+      // Güncel bilgi sağlayıcıda sunucudan yeniden çekilir.
+      return state;
   }
 }
 
+/** Silinen ya da gizlenen mesaj sabitlerden de düşer. */
+function dropPin(state: MessagingState, conversationId: ConversationId, messageId: MessageId): MessagingState {
+  const pinned = state.pins[conversationId];
+  if (!pinned?.some((message) => message.id === messageId)) return state;
+  return { ...state, pins: { ...state.pins, [conversationId]: pinned.filter((message) => message.id !== messageId) } };
+}
+
 function applyDeleted(state: MessagingState, conversationId: ConversationId, messageId: MessageId): MessagingState {
-  const next = updateThread(state, conversationId, (thread) => ({
+  const next = updateThread(dropPin(state, conversationId, messageId), conversationId, (thread) => ({
     ...thread,
     messages: thread.messages.map((message) => {
       if (message.id === messageId) return wipe(message);
@@ -273,7 +299,7 @@ function applyReactions(
 }
 
 function applyHidden(state: MessagingState, conversationId: ConversationId, messageId: MessageId): MessagingState {
-  let next = updateThread(state, conversationId, (thread) => ({
+  let next = updateThread(dropPin(state, conversationId, messageId), conversationId, (thread) => ({
     ...thread,
     messages: thread.messages.filter((message) => message.id !== messageId)
   }));
@@ -445,6 +471,18 @@ export function messagingReducer(state: MessagingState, action: MessagingAction)
       return applyHidden(state, action.conversationId, action.messageId);
     case "deletedLocally":
       return applyDeleted(state, action.conversationId, action.messageId);
+    case "pinsLoaded":
+      return {
+        ...state,
+        pins: { ...state.pins, [action.conversationId]: action.messages },
+        pinMarks: { ...state.pinMarks, [action.conversationId]: action.marks }
+      };
+    case "conversationPinned": {
+      const next = updateSummary(state, action.conversationId, (summary) => ({ ...summary, pinned: action.pinned }));
+      return { ...next, conversations: [...next.conversations].sort(byActivity) };
+    }
+    case "conversationMuted":
+      return updateSummary(state, action.conversationId, (summary) => ({ ...summary, muted: action.muted }));
     case "stream":
       return applyStream(state, action.event);
   }

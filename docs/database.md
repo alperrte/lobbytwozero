@@ -320,7 +320,7 @@ Game Service GAME-04/05/15 LTZ puan projeksiyonu (aktif V172, 2026-11-05; V171�
 | `message_hidden_for_users` | user_id REF, message_id FK (ON DELETE CASCADE), hidden_at | **V135 ile uygulandı** (MSG-25 benden sil). PK (user_id, message_id) (geçmiş, son mesaj ve okunmamış sorgularındaki `not exists`); ix (message_id) (olay alıcıları, cascade). Satır yalnız kullanıcının eylemiyle oluşur; idempotent `on conflict do nothing` |
 | `rate_limit_windows` | user_id REF, bucket, window_start, hits | **V137 ile uygulandı** (LTZ-UMT-MSG-07). Kullanıcı başına dakikalık oran sayacı (GIF arama `gif-search`, tepki `reaction`); PK (user_id, bucket, window_start), CHECK hits ≥ 1, ix (bucket, window_start) temizlik için. Tek atomik `insert … on conflict do update … where hits < sınır returning`; tüm örnekler ortak sınır. Eski pencereler dakikada bir silinir; hesap silmede kullanıcının satırları silinir |
 | `stream_relay_events` | id (bigserial), created_at, payload (text) | **V137 ile uygulandı** (LTZ-UMT-MSG-07, ADR 0001). Canlı akış olaylarının örnekler arası aktarımı: alıcı başına JSON yükleri tek satırda, kimlik `pg_notify('ltz_messaging_stream', id)` ile duyurulur. ix (created_at); 5 dakikadan eski kayıtlar dakikada bir silinir. Akış kapatma bildirimi satır yazmaz |
-| `outbox_events` | §2.4 — **V132 ile uygulandı** (olay: `MessageSent`; bkz. `docs/api.md` → MESSAGING → Giden olay sözleşmeleri). **V138 (LTZ-UMT-MSG-08):** ix (occurred_at) — saklama temizliği. Relay `FOR UPDATE SKIP LOCKED` ile alır, `attempts`/`next_attempt_at`/`sent_at` kullanılır (`SENT`, 10. denemede `FAILED`); teslim hedefi (notification) yokken adaptör `unavailable`, olaylar `PENDING` bekler. 7 günden eski olaylar durumdan bağımsız silinir | `inbox_events` Messaging bir olay tüketmediği için yok (Social olayları yerine engel `blocks/check` ile senkron sorulur) |
+| `outbox_events` | §2.4 — **V132 ile uygulandı** (olay: `MessageSent`; bkz. `docs/api.md` → MESSAGING → Giden olay sözleşmeleri). **V138 (LTZ-UMT-MSG-08):** ix (occurred_at) — saklama temizliği. Relay `FOR UPDATE SKIP LOCKED` ile alır, `attempts`/`next_attempt_at`/`sent_at` kullanılır (`SENT`, 10. denemede `FAILED`); teslim hedefi notification-service (adaptör `notification`, varsayılan). 7 günden eski olaylar durumdan bağımsız silinir | `inbox_events` Messaging bir olay tüketmediği için yok (Social olayları yerine engel `blocks/check` ile senkron sorulur) |
 
 ### 3.9 lfp_db — lfp-service (Umut)
 
@@ -666,11 +666,12 @@ testler gerçek PostgreSQL constraint/FK'larını ve Hibernate validate'ı ayrı
 
 | Tablo | Önemli sütunlar | Kısıtlar / not |
 | --- | --- | --- |
-| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, read_at, created_at | UQ (user_id, source_event_id) — tekrar bildirim yok; ix (user_id, read_at, created_at desc) |
+| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, actor_id REF, read_at, created_at, updated_at | **V151 ile uygulandı** (V152: arkadaşlık türleri ve `USER` hedefi). UQ (user_id, source_event_id) — tekrar bildirim yok; kısmi UQ (user_id, type, target_id) `read_at IS NULL` — hedef başına okunmamış tek satır (`params.count` artar); ix (user_id, read_at, created_at desc), (user_id, updated_at desc, id desc). `actor_id` hesap silme içindir. Saklama 30 gün |
 | `notification_preferences` | user_id REF, type, channel (IN_APP, EMAIL), enabled | PK (user_id, type, channel) |
 | `announcements` | id, title_tr, title_en, body_tr, body_en, audience, published_at, expires_at, created_by REF | FR-NOT duyurular |
 | `announcement_reads` | announcement_id FK, user_id REF, read_at | PK (announcement_id, user_id) |
-| `inbox_events` | §2.4 | |
+| `inbox_events` | §2.4 | V151 ile uygulandı; 30 gün sonra silinir |
+| `erased_accounts` | user_id PK REF, erased_at | V151; silinen hesaba gecikmiş olayla veri yazılmaz |
 
 ## 4. İndeks ve sorgu kuralları
 

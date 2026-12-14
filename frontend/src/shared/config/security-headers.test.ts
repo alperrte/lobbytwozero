@@ -25,7 +25,7 @@ describe("securityHeaders", () => {
     expect(value(headers, "X-Content-Type-Options")).toBe("nosniff");
     expect(value(headers, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(value(headers, "Permissions-Policy")).toContain("camera=()");
-    expect(value(headers, "Permissions-Policy")).toContain("microphone=()");
+    expect(value(headers, "Permissions-Policy")).toContain("microphone=(self)");
   });
 
   it("HSTS yalnız üretimde gönderilir; includeSubDomains ve preload içermez", () => {

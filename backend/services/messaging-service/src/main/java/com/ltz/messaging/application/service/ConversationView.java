@@ -9,5 +9,5 @@ import com.ltz.messaging.domain.enums.MemberRole;
 
 /** Sohbet ve aktif üyeleri, isteyen üyenin gözünden ({@code myRole}). */
 public record ConversationView(UUID id, ConversationType type, String title, UUID createdBy, Instant createdAt,
-                               MemberRole myRole, List<MemberView> members) {
+                               MemberRole myRole, List<MemberView> members, boolean muted) {
 }

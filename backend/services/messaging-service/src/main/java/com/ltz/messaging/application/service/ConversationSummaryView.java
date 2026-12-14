@@ -12,5 +12,5 @@ import com.ltz.messaging.domain.enums.MemberRole;
  */
 public record ConversationSummaryView(UUID id, ConversationType type, String title, UUID peerUserId, long memberCount,
                                       MemberRole myRole, Instant lastActivityAt, MessageView lastMessage,
-                                      long unreadCount) {
+                                      long unreadCount, boolean pinned, boolean muted) {
 }

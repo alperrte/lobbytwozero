@@ -6,6 +6,7 @@ import { Avatar } from "@/shared/components/ui/avatar";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
+import { cn } from "@/shared/utils/cn";
 import type { FriendView } from "../types/social.types";
 import { ProfileNameLink } from "./profile-name-link";
 import { PersonActionsMenu, type FriendIntent } from "./person-actions-menu";
@@ -16,6 +17,8 @@ export type { FriendIntent };
 type FriendCardProps = {
   view: FriendView;
   disabled?: boolean;
+  /** Bilinmiyorsa verilmez; durum yazılmaz. */
+  online?: boolean;
   onIntent: (intent: FriendIntent, view: FriendView) => void;
 };
 
@@ -24,7 +27,7 @@ type FriendCardProps = {
  * "Mesaj Gönder" mesajlar sayfasında bu kişiyle birebir sohbeti açar (varsa mevcut sohbet). "Profili Gör" herkese açık
  * oyuncu profiline gider.
  */
-export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps) {
+export function FriendCard({ view, disabled = false, online, onIntent }: FriendCardProps) {
   const t = useTranslations("Social");
   const { profile } = view;
   const person = usePerson()(profile);
@@ -44,6 +47,12 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
           </ProfileNameLink>
         </h3>
         {person.handle ? <p className="truncate text-xs text-text-secondary">{person.handle}</p> : null}
+        {online === undefined ? null : (
+          <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-text-secondary">
+            <span aria-hidden="true" className={cn("size-2 rounded-full", online ? "bg-success" : "bg-control-border")} />
+            {online ? t("card.online") : t("card.offline")}
+          </p>
+        )}
       </div>
       <div className="relative mt-auto w-full pt-1">
         <Link

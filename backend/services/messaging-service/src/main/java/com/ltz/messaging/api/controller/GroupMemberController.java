@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.messaging.api.dto.request.AddMembersRequest;
+import com.ltz.messaging.api.dto.request.RenameGroupRequest;
 import com.ltz.messaging.api.dto.request.ChangeMemberRoleRequest;
 import com.ltz.messaging.api.dto.response.ConversationResponse;
 import com.ltz.messaging.application.service.GroupMembershipService;
@@ -30,6 +31,13 @@ import lombok.RequiredArgsConstructor;
 public class GroupMemberController {
 
     private final GroupMembershipService memberships;
+
+    @PutMapping(MessagingApiPaths.CONVERSATION_TITLE)
+    public ConversationResponse rename(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
+                                       @Valid @RequestBody RenameGroupRequest request) {
+        return ConversationResponse.from(
+                memberships.rename(AuthenticatedUser.id(jwt), conversationId, request.title()));
+    }
 
     @PostMapping(MessagingApiPaths.MEMBERS)
     public ConversationResponse addMembers(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,

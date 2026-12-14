@@ -19,6 +19,7 @@ import com.ltz.messaging.api.dto.request.OpenDirectConversationRequest;
 import com.ltz.messaging.api.dto.response.ConversationPageResponse;
 import com.ltz.messaging.api.dto.response.ConversationResponse;
 import com.ltz.messaging.api.dto.response.UnreadCountResponse;
+import com.ltz.messaging.application.service.PresenceTracker;
 import com.ltz.messaging.application.service.ConversationListService;
 import com.ltz.messaging.application.service.ConversationService;
 import com.ltz.messaging.application.service.DirectConversationResult;
@@ -34,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ConversationController {
 
+    private final PresenceTracker presenceTracker;
     private final ConversationService conversations;
     private final ConversationListService conversationList;
 
@@ -48,7 +50,10 @@ public class ConversationController {
     /** Kenar menüsü rozeti için toplam okunmamış sayısı (MSG-13). */
     @GetMapping(MessagingApiPaths.UNREAD_COUNT)
     public UnreadCountResponse unreadCount(@AuthenticationPrincipal Jwt jwt) {
-        return new UnreadCountResponse(conversationList.unreadTotal(AuthenticatedUser.id(jwt)));
+        UUID userId = AuthenticatedUser.id(jwt);
+        // Rozet her sayfada bu ucu yoklar: kullanıcı siteyi kullanıyor (çevrimiçi).
+        presenceTracker.seen(userId);
+        return new UnreadCountResponse(conversationList.unreadTotal(userId));
     }
 
     /** Yeni sohbette 201, iki kullanıcı arasında zaten varsa 200 ve aynı sohbet. */
