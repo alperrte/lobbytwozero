@@ -79,10 +79,10 @@ public class SocialApplicationConfig {
     @ConditionalOnProperty(name = "ltz.social.outbox.adapter", havingValue = "services")
     SocialEventPublisher serviceEventPublisher(RestClient.Builder builder, ServiceTokenPort serviceTokens,
                                                ObjectMapper objectMapper, ServiceClientProperties properties) {
-        return new FanOutEventPublisher(List.of(
-                new CommunityEventPublisher(builder, serviceTokens, objectMapper, properties),
-                new UserEventPublisher(builder, serviceTokens, objectMapper, properties),
-                new NotificationEventPublisher(builder, serviceTokens, objectMapper, properties)));
+        var community = new CommunityEventPublisher(builder, serviceTokens, objectMapper, properties);
+        var user = new UserEventPublisher(builder, serviceTokens, objectMapper, properties);
+        var notification = new NotificationEventPublisher(builder, serviceTokens, objectMapper, properties);
+        return new FanOutEventPublisher(List.of(community, user, notification));
     }
 
     /**
