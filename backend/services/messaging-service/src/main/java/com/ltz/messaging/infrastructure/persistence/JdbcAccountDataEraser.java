@@ -79,9 +79,11 @@ public class JdbcAccountDataEraser implements AccountDataEraserPort {
                 update messages set body = null, gif_provider = null, gif_id = null, gif_url = null,
                     gif_preview_url = null, gif_width = null, gif_height = null,
                     deleted_at = coalesce(deleted_at, :now), deleted_by = :anonymous,
+                    pinned_at = null, pinned_by = null,
                     sender_id = :anonymous, client_message_id = id::text
                 where sender_id = :account""", params);
         jdbc.update("update messages set deleted_by = :anonymous where deleted_by = :account", params);
+        jdbc.update("update messages set pinned_by = :anonymous where pinned_by = :account", params);
         jdbc.update("delete from message_hidden_for_users where user_id = :account", params);
         jdbc.update("delete from message_read_ranges where user_id = :account", params);
         jdbc.update("delete from rate_limit_windows where user_id = :account", params);

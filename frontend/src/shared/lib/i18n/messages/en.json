@@ -482,7 +482,9 @@
       "labelWithCount": "Notifications, {count} unread",
       "title": "Notifications",
       "emptyTitle": "No notifications yet",
-      "emptyBody": "New notifications will appear here once the notification service is connected."
+      "emptyBody": "Your new notifications will appear here.",
+      "unreadOnly": "Unread only",
+      "readAll": "Mark all as read"
     },
     "profile": {
       "label": "Profile menu",
@@ -5078,7 +5080,8 @@
     },
     "person": {
       "deletedAccount": "Deleted account",
-      "unknown": "Player"
+      "unknown": "Player",
+      "openProfile": "Open {name} profile"
     },
     "snippet": {
       "deleted": "This message was deleted",
@@ -5101,19 +5104,23 @@
     },
     "list": {
       "title": "Messages",
-      "new": "New Chat",
       "search": "Search chats",
-      "searchPlaceholder": "Search people or groups",
+      "searchPlaceholder": "Search by name or username",
       "untitled": "Chat",
       "noMatchTitle": "No matching chats",
-      "noMatchBody": "Try a different name.",
+      "noMatchBody": "Try a different name or username.",
       "emptyTitle": "No chats yet",
-      "emptyBody": "Start a direct chat with a friend or create a group for your team.",
+      "emptyBody": "Friends you add show up here; you can also create a group for your team.",
       "loadMore": "More chats",
       "you": "You",
       "members": "{count} members",
       "noMessages": "No messages yet",
-      "unread": "{count} unread messages"
+      "unread": "{count} unread messages",
+      "newGroup": "New Group",
+      "friends": "Your friends",
+      "pin": "Pin chat with {name}",
+      "unpin": "Unpin chat with {name}",
+      "muted": "Muted"
     },
     "states": {
       "loading": "Loading…",
@@ -5159,9 +5166,14 @@
       "timeout": "The server didn't respond in time.",
       "network": "Couldn't connect. Check your internet connection.",
       "generic": "Something went wrong. Try again.",
-      "unsupportedImage": "You can only send PNG, JPEG and GIF images.",
+      "unsupportedImage": "You can only send PNG, JPEG, GIF and WebP images.",
       "imageTooLargeClient": "The image couldn't be reduced below 1 MB.",
-      "invalidImageClient": "The image couldn't be read."
+      "invalidImageClient": "The image couldn't be read.",
+      "pinLimit": "You can pin at most 3 chats.",
+      "micDenied": "Couldn't access the microphone. Check your browser's microphone permission.",
+      "voiceTooShort": "The recording is too short.",
+      "invalidAudio": "The recording couldn't be sent.",
+      "voiceSilent": "No sound came from the microphone. Check that it's on and the right device is selected."
     },
     "emoji": {
       "groups": "Emoji groups",
@@ -5201,7 +5213,13 @@
         "tooLong": "A message can be at most 4000 characters.",
         "invalidCharacters": "The message contains unsupported characters."
       },
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "record": "Record voice message",
+      "recording": "Recording",
+      "recordReady": "Recording ready",
+      "discardRecording": "Delete recording",
+      "sendRecording": "Send voice message",
+      "sendingRecording": "Sending…"
     },
     "bubble": {
       "label": "{name}, {time}",
@@ -5218,7 +5236,11 @@
       "imageAlt": "Sent image",
       "gifAlt": "GIF",
       "voice": "Voice message, {seconds} seconds",
-      "voiceDuration": "{minutes}:{seconds}"
+      "pinned": "Pinned",
+      "play": "Play",
+      "pause": "Pause",
+      "seek": "Seek in recording",
+      "playFailed": "Can't play"
     },
     "menu": {
       "open": "Actions for {name}'s message",
@@ -5232,7 +5254,9 @@
       "info": "Message info",
       "reactions": "See reactions",
       "deleteForMe": "Delete for me",
-      "deleteForEveryone": "Delete for everyone"
+      "deleteForEveryone": "Delete for everyone",
+      "pin": "Pin",
+      "unpin": "Unpin"
     },
     "delete": {
       "meTitle": "Delete this message for you?",
@@ -5269,15 +5293,11 @@
       "nobody": "No one has read it yet."
     },
     "new": {
-      "title": "New chat",
-      "mode": "Chat type",
-      "direct": "Direct",
-      "group": "Group",
+      "title": "Create group",
       "searchFriends": "Search friends",
       "friendsFailed": "Friends list couldn't be loaded.",
       "noMatch": "No matching friends.",
-      "noFriends": "You have no friends yet. You can add friends on the Friends page.",
-      "start": "Chat"
+      "noFriends": "You have no friends yet. You can add friends on the Friends page."
     },
     "group": {
       "titleLabel": "Group name",
@@ -5310,7 +5330,10 @@
       "leaveTitle": "Leave this group?",
       "leaveBody": "After leaving you won't see this group's messages.",
       "leaveOwnerBody": "If you leave a group you founded, ownership passes to the longest-standing admin, or the longest-standing member if there is no admin. You won't see its messages anymore.",
-      "leaveConfirm": "Leave"
+      "leaveConfirm": "Leave",
+      "rename": "Rename group",
+      "name": "Group name",
+      "save": "Save"
     },
     "thread": {
       "back": "Back to chats",
@@ -5324,7 +5347,60 @@
       "newMessages": "{count, plural, one {# new message} other {# new messages}}",
       "replyNotLoaded": "The replied message is older; scroll up to see it.",
       "pickTitle": "Pick a chat",
-      "pickBody": "Open a chat from the list or start a new one."
+      "pickBody": "Pick a chat or a friend from the list.",
+      "pinNotLoaded": "The pinned message is older; scroll up to see it.",
+      "pinned": "Message pinned",
+      "unpinned": "Message unpinned",
+      "youPinned": "You pinned a message",
+      "someonePinned": "{name} pinned a message",
+      "online": "Online",
+      "onlineCount": "{count} online",
+      "typing": "typing…",
+      "someoneTyping": "{name} is typing…",
+      "severalTyping": "Several people are typing…"
+    },
+    "pins": {
+      "title": "Pinned messages",
+      "unpin": "Unpin"
+    },
+    "details": {
+      "open": "Conversation details",
+      "title": "Details",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "mutedHint": "This conversation sends no notifications and is not counted as unread.",
+      "search": "Search in conversation",
+      "noResults": "No results.",
+      "pins": "Pinned messages",
+      "noPins": "No pinned messages.",
+      "media": "Media",
+      "more": "Show more",
+      "delete": "Delete conversation",
+      "deleteTitle": "Delete this conversation?",
+      "deleteBody": "The conversation and its messages are removed only for you; others keep them. It comes back if a new message arrives.",
+      "deleteConfirm": "Delete",
+      "photos": "Photos",
+      "gifs": "GIFs",
+      "voices": "Voice",
+      "noPhotos": "No photos yet.",
+      "noGifs": "No GIFs yet.",
+      "noVoices": "No voice messages yet.",
+      "back": "Back to chat",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockTitle": "Block {name}?",
+      "blockBody": "You will not be able to message each other and your friendship ends. You can unblock at any time.",
+      "unblockTitle": "Unblock {name}?",
+      "unblockBody": "You can message each other again. The friendship is not restored automatically.",
+      "blockDone": "{name} is blocked",
+      "unblockDone": "{name} is unblocked",
+      "blockFailed": "That did not work. Try again shortly."
+    },
+    "window": {
+      "minimize": "Minimize chat",
+      "close": "Close chat",
+      "openNamed": "Open chat with {name}, {count} unread",
+      "closeNamed": "Close chat with {name}"
     }
   },
   "Pager": {
@@ -6064,5 +6140,10 @@
         "eventCancelled": "Registration dropped"
       }
     }
+  },
+  "Notifications": {
+    "directMessage": "{count, plural, one {{name} sent you a message} other {{name} sent you # messages}}",
+    "groupMessage": "{count, plural, one {{name} sent a message in a group} other {# new messages in a group, the latest from {name}}}",
+    "someone": "Someone"
   }
 }

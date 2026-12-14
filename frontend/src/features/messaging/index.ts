@@ -4,3 +4,4 @@
  */
 export { MessagingScreen } from "./components/messaging-screen";
 export { MessagesNavBadge } from "./components/messages-nav-badge";
+export { MessagesDock } from "./components/messages-dock";

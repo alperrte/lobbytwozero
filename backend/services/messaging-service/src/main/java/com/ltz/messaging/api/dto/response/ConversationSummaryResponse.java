@@ -9,11 +9,13 @@ import com.ltz.messaging.domain.enums.MemberRole;
 
 public record ConversationSummaryResponse(UUID id, ConversationType type, String title, UUID peerUserId,
                                           long memberCount, MemberRole myRole, Instant lastActivityAt,
-                                          MessageResponse lastMessage, long unreadCount) {
+                                          MessageResponse lastMessage, long unreadCount,
+                                          boolean pinned, boolean muted) {
 
     public static ConversationSummaryResponse from(ConversationSummaryView view) {
         return new ConversationSummaryResponse(view.id(), view.type(), view.title(), view.peerUserId(),
                 view.memberCount(), view.myRole(), view.lastActivityAt(),
-                view.lastMessage() == null ? null : MessageResponse.from(view.lastMessage()), view.unreadCount());
+                view.lastMessage() == null ? null : MessageResponse.from(view.lastMessage()), view.unreadCount(),
+                view.pinned(), view.muted());
     }
 }

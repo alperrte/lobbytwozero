@@ -21,6 +21,7 @@ import com.ltz.messaging.application.port.EventEnvelope;
 import com.ltz.messaging.application.port.EventPublisherPort;
 import com.ltz.messaging.application.service.OutboxEventStore;
 import com.ltz.messaging.application.service.OutboxRelay;
+import com.ltz.messaging.infrastructure.client.NotificationEventPublisher;
 import com.ltz.messaging.infrastructure.client.UnavailableEventPublisher;
 
 /**
@@ -75,11 +76,12 @@ class OutboxRelayTest extends IntegrationTestSupport {
     }
 
     @Test
-    void varsayilanHedefYokOlaylarBekler() {
+    void varsayilanHedefBildirimServisiAnahtarYokkenOlaylarBekler() {
         UUID id = insertEvent(Instant.now());
 
-        assertThat(configuredPublisher).isInstanceOf(UnavailableEventPublisher.class);
+        assertThat(configuredPublisher).isInstanceOf(NotificationEventPublisher.class);
         assertThat(new OutboxRelay(store, configuredPublisher).deliverDue()).isZero();
+        assertThat(new OutboxRelay(store, new UnavailableEventPublisher()).deliverDue()).isZero();
 
         assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("attempts", 0);
     }

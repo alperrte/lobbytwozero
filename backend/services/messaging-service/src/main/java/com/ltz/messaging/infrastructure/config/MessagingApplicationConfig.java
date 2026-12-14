@@ -73,7 +73,7 @@ public class MessagingApplicationConfig {
 
     /**
      * Outbox teslim hedefi (MSG-16). {@code notification}: notification-service {@code POST /internal/events}; diğer her
-     * değer (varsayılan {@code unavailable}) teslim denemez, olaylar saklama süresince outbox'ta bekler.
+     * değer ({@code unavailable}) teslim denemez, olaylar saklama süresince outbox'ta bekler.
      */
     @Bean
     EventPublisherPort eventPublisher(RestClient.Builder builder, ServiceTokenPort serviceTokens,

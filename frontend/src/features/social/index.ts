@@ -11,5 +11,6 @@ export { ProfileSocialActions } from "./components/profile-social-actions";
 export { fetchProfileCards } from "./services/user-profiles";
 export type { ProfileCard } from "./services/user-profiles";
 export { socialApi } from "./services/social-api";
+export { getRelationship } from "./services/social-service";
 
 // Takım Bul (features/lfp) için: sosyal sayfalarla aynı başlık kartı.

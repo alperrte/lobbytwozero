@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Sohbet listesi (MSG-08) ve sohbet başına okunmamış sayısı (MSG-13). Yalnız kullanıcının aktif üyesi olduğu sohbetler,
- * son etkinlikten eskiye, keyset sayfalamayla listelenir. Bir sayfa sabit sayıda sorguyla kurulur (N+1 yok): sohbetler,
+ * son etkinlikten eskiye, keyset sayfalamayla listelenir; sabitlenenler ilk sayfanın başında ayrıca döner. Bir sayfa sabit sayıda sorguyla kurulur (N+1 yok): sohbetler,
  * üyelikler, son mesajlar, okunmamış sayıları, üye sayıları, birebir karşı taraflar ve (son mesajı kullanıcıya ait
  * sohbetler için) okundu durumunun aktif üyeleri; son mesajı görsel olan sohbetlerin görsel bilgisi de tek sorguyla
  * eklenir (MSG-17).
@@ -55,7 +56,11 @@ public class ConversationListService {
             ActivityCursor after = ActivityCursor.decode(cursor);
             rows = conversations.findPageOfAfter(userId, after.activityAt(), after.id(), fetch);
         }
-        List<Conversation> page = rows.stream().limit(size).toList();
+        List<Conversation> unpinned = rows.stream().limit(size).toList();
+        // Sabit sohbetler yalnız ilk sayfanın başında döner; imleç sabit olmayanlar üzerinde ilerler.
+        List<Conversation> page = cursor == null
+                ? Stream.concat(conversations.findPinnedOf(userId).stream(), unpinned.stream()).toList()
+                : unpinned;
         if (page.isEmpty()) {
             return new ConversationPageView(List.of(), null);
         }
@@ -96,10 +101,12 @@ public class ConversationListService {
                         conversation.getTitle(), peers.get(conversation.getId()),
                         memberCounts.getOrDefault(conversation.getId(), 0L),
                         memberships.get(conversation.getId()).getRole(), conversation.getLastActivityAt(),
-                        visibleLasts.get(conversation.getId()), unread.getOrDefault(conversation.getId(), 0L)))
+                        visibleLasts.get(conversation.getId()), unread.getOrDefault(conversation.getId(), 0L),
+                        memberships.get(conversation.getId()).isPinned(),
+                        memberships.get(conversation.getId()).isMuted()))
                 .toList();
         String nextCursor = rows.size() > size
-                ? new ActivityCursor(page.getLast().getLastActivityAt(), page.getLast().getId()).encode()
+                ? new ActivityCursor(unpinned.getLast().getLastActivityAt(), unpinned.getLast().getId()).encode()
                 : null;
         return new ConversationPageView(items, nextCursor);
     }

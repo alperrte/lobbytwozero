@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import {
@@ -12,18 +12,26 @@ import type { ShellNotification } from "@/shared/hooks/use-shell-notifications";
 import { cn } from "@/shared/utils/cn";
 
 type NotificationMenuProps = {
-  /** Gerçek bildirimler. notification-service bağlanana kadar boş gelir; sahte kayıt gösterilmez. */
+  /** Gerçek bildirimler; kayıt yoksa dürüst boş durum gösterilir, sahte kayıt üretilmez. */
   notifications: readonly ShellNotification[];
+  onSelect?: (id: string) => void;
+  onReadAll?: () => void;
+  onOpen?: () => void;
 };
+
+const headerButtonClass =
+  "whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-text-secondary hover:bg-surface-elevated hover:text-text-primary aria-pressed:bg-surface-elevated aria-pressed:text-text-primary";
 
 /**
  * Bildirim zili ve paneli. Boş durum dürüsttür: sayaç ve liste yalnız gerçek veri varsa çizilir.
  */
-export function NotificationMenu({ notifications }: NotificationMenuProps) {
+export function NotificationMenu({ notifications, onSelect, onReadAll, onOpen }: NotificationMenuProps) {
   const t = useTranslations("Navbar.notifications");
   const panelId = useId();
   const { open, setOpen, rootRef, triggerRef } = usePopover();
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const unread = notifications.filter((item) => !item.read).length;
+  const shown = unreadOnly ? notifications.filter((item) => !item.read) : notifications;
 
   return (
     <div ref={rootRef} className="sm:relative">
@@ -33,7 +41,10 @@ export function NotificationMenu({ notifications }: NotificationMenuProps) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={unread > 0 ? t("labelWithCount", { count: unread }) : t("label")}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
         className={cn(iconButtonClass, "relative")}
       >
         <Icon name="bell" />
@@ -50,12 +61,27 @@ export function NotificationMenu({ notifications }: NotificationMenuProps) {
         <section
           id={panelId}
           aria-label={t("title")}
-          className={cn(popoverPanelClass, "p-0 sm:w-80")}
+          className={cn(popoverPanelClass, "p-0 sm:w-96")}
         >
-          <h2 className="border-b border-border px-4 py-3 font-display text-sm font-semibold">
-            {t("title")}
-          </h2>
-          {notifications.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-2">
+            <h2 className="me-auto py-1 font-display text-sm font-semibold">{t("title")}</h2>
+            {notifications.length > 0 ? (
+              <button
+                type="button"
+                aria-pressed={unreadOnly}
+                onClick={() => setUnreadOnly(!unreadOnly)}
+                className={headerButtonClass}
+              >
+                {t("unreadOnly")}
+              </button>
+            ) : null}
+            {unread > 0 && onReadAll ? (
+              <button type="button" onClick={onReadAll} className={headerButtonClass}>
+                {t("readAll")}
+              </button>
+            ) : null}
+          </div>
+          {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
               <span className="flex size-10 items-center justify-center rounded-full bg-surface-elevated text-text-secondary">
                 <Icon name="bell" />
@@ -65,12 +91,29 @@ export function NotificationMenu({ notifications }: NotificationMenuProps) {
             </div>
           ) : (
             <ul className="max-h-80 divide-y divide-border overflow-y-auto">
-              {notifications.map((item) => (
-                <li key={item.id} className="px-4 py-3">
-                  <p className="text-sm font-medium">{item.title}</p>
-                  {item.body ? (
-                    <p className="text-sm text-text-secondary">{item.body}</p>
-                  ) : null}
+              {shown.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      onSelect?.(item.id);
+                    }}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-surface-elevated focus-visible:bg-surface-elevated"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-primary")}
+                    />
+                    <span className="min-w-0">
+                      <span className={cn("block break-words text-sm", item.read ? "text-text-secondary" : "font-medium")}>
+                        {item.title}
+                      </span>
+                      {item.body ? (
+                        <span className="block text-xs text-text-secondary">{item.body}</span>
+                      ) : null}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

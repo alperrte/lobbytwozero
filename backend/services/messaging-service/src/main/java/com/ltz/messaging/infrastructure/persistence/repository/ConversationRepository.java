@@ -24,16 +24,28 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
 
     Optional<Conversation> findByDirectKey(String directKey);
 
-    /** Kullanıcının aktif üyesi olduğu sohbetler, son etkinlikten eskiye (ilk sayfa). */
+    /** Kullanıcının sabitlediği sohbetler, son etkinlikten eskiye. */
     @Query("""
             select c from Conversation c, ConversationMember m
             where m.id.conversationId = c.id and m.id.userId = :userId and m.leftAt is null
+              and m.pinnedAt is not null
+            order by c.lastActivityAt desc, c.id desc""")
+    List<Conversation> findPinnedOf(@Param("userId") UUID userId);
+
+    /** Kullanıcının aktif üyesi olduğu, sabitlemediği sohbetler, son etkinlikten eskiye (ilk sayfa). */
+    @Query("""
+            select c from Conversation c, ConversationMember m
+            where m.id.conversationId = c.id and m.id.userId = :userId and m.leftAt is null
+              and m.pinnedAt is null
+              and (m.clearedAt is null or c.lastMessageSeq >= m.visibleFromSeq)
             order by c.lastActivityAt desc, c.id desc""")
     List<Conversation> findFirstPageOf(@Param("userId") UUID userId, Limit limit);
 
     @Query("""
             select c from Conversation c, ConversationMember m
             where m.id.conversationId = c.id and m.id.userId = :userId and m.leftAt is null
+              and m.pinnedAt is null
+              and (m.clearedAt is null or c.lastMessageSeq >= m.visibleFromSeq)
               and (c.lastActivityAt < :activityAt or (c.lastActivityAt = :activityAt and c.id < :id))
             order by c.lastActivityAt desc, c.id desc""")
     List<Conversation> findPageOfAfter(@Param("userId") UUID userId, @Param("activityAt") Instant activityAt,

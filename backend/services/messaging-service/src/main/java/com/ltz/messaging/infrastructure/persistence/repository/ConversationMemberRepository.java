@@ -95,10 +95,16 @@ public interface ConversationMemberRepository extends JpaRepository<Conversation
                 select 1 from conversation_members m
                 join messages msg on msg.conversation_id = m.conversation_id
                     and msg.seq > m.last_read_seq and msg.seq >= m.visible_from_seq
-                where m.user_id = :userId and m.left_at is null and msg.sender_id <> :userId
+                where m.user_id = :userId and m.left_at is null and m.muted_at is null and msg.sender_id <> :userId
                   and not exists (select 1 from message_hidden_for_users h
                                   where h.user_id = :userId and h.message_id = msg.id)
                 limit 100) unread""",
             nativeQuery = true)
     long countUnreadTotal(@Param("userId") UUID userId);
+
+    /** Kullanıcının aktif üyeliklerinde sabit sohbet sayısı. */
+    @Query("""
+            select count(m) from ConversationMember m
+            where m.id.userId = :userId and m.leftAt is null and m.pinnedAt is not null""")
+    long countPinned(@Param("userId") UUID userId);
 }

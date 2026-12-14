@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.ltz.messaging.domain.entity.Message;
+import com.ltz.messaging.domain.enums.MessageType;
 
 import jakarta.persistence.LockModeType;
 
@@ -22,6 +23,13 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     /** Mesaj yalnız verilen sohbetteyse döner (başka sohbetin mesajı bulunmaz). */
     Optional<Message> findByIdAndConversationId(UUID id, UUID conversationId);
+
+    /** Sohbetin sabit mesajları, en eski sabitlenen önce. */
+    @Query("""
+            select m from Message m
+            where m.conversationId = :conversationId and m.pinnedAt is not null
+            order by m.pinnedAt, m.seq""")
+    List<Message> findPinned(@Param("conversationId") UUID conversationId);
 
     /** Herkesten silme (MSG-26): satır kilidiyle; eşzamanlı tepki ve iletme silmeyi bekler. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -97,6 +105,28 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             where m.conversationId = :conversationId and m.senderId = :senderId and m.seq <= :upTo""")
     Optional<Long> findOwnMaxSeqUpTo(@Param("conversationId") UUID conversationId, @Param("senderId") UUID senderId,
                                      @Param("upTo") long upTo);
+
+    /** Medya galerisi: {@code viewer}'ın görebildiği, silinmemiş görsel, GIF ve sesli mesajlar, yeniden eskiye. */
+    @Query("""
+            select m from Message m
+            where m.conversationId = :conversationId and m.seq < :beforeSeq and m.seq >= :fromSeq
+              and m.type in :types and m.deletedAt is null
+              and not exists (select 1 from HiddenMessage h where h.id.userId = :viewer and h.id.messageId = m.id)
+            order by m.seq desc""")
+    List<Message> findMedia(@Param("conversationId") UUID conversationId, @Param("beforeSeq") long beforeSeq,
+                            @Param("fromSeq") long fromSeq, @Param("viewer") UUID viewer,
+                            @Param("types") Collection<MessageType> types, Limit limit);
+
+    /** Sohbette arama: metni (ya da görsel/GIF açıklaması) kalıba uyan görünür mesajlar, yeniden eskiye. */
+    @Query("""
+            select m from Message m
+            where m.conversationId = :conversationId and m.seq < :beforeSeq and m.seq >= :fromSeq
+              and m.deletedAt is null and lower(m.body) like lower(:pattern) escape '!'
+              and not exists (select 1 from HiddenMessage h where h.id.userId = :viewer and h.id.messageId = m.id)
+            order by m.seq desc""")
+    List<Message> searchBody(@Param("conversationId") UUID conversationId, @Param("beforeSeq") long beforeSeq,
+                             @Param("fromSeq") long fromSeq, @Param("viewer") UUID viewer,
+                             @Param("pattern") String pattern, Limit limit);
 
     /** Kullanıcı başına gönderim oranı sınırı. */
     long countBySenderIdAndCreatedAtAfter(UUID senderId, Instant since);

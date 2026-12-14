@@ -1,0 +1,46 @@
+package com.ltz.notification.api.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ltz.notification.api.dto.request.InboundEventRequest;
+import com.ltz.notification.application.service.MessageSentEventHandler;
+import com.ltz.notification.domain.exception.NotificationErrorCode;
+import com.ltz.notification.domain.exception.NotificationException;
+import com.ltz.notification.infrastructure.security.TokenClaims;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Servisler arası olay girişi (Gateway'e açık değil). Token'ın çağıranı zarftaki {@code producer} ile aynı olmalıdır.
+ * Desteklenmeyen olay 422 döner: kabul edilmiş sayılmaz, üreticide kalır.
+ */
+@RestController
+@RequiredArgsConstructor
+public class InternalEventController {
+
+    private static final String MESSAGE_SENT = "MessageSent";
+    private static final String MESSAGING = "messaging-service";
+
+    private final MessageSentEventHandler messageSent;
+
+    @PostMapping("/internal/events")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void receive(@Valid @RequestBody InboundEventRequest event, @AuthenticationPrincipal Jwt token) {
+        if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {
+            throw new AccessDeniedException("The service token does not belong to the declared producer");
+        }
+        if (!MESSAGE_SENT.equals(event.eventType()) || event.eventVersion() != 1
+                || !MESSAGING.equals(event.producer())) {
+            throw new NotificationException(NotificationErrorCode.UNSUPPORTED_EVENT);
+        }
+        messageSent.handle(event.eventId(), event.aggregateId(), event.payload());
+    }
+}

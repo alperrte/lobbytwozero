@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
-import { navigationGroups, settingsNavigation } from "@/shared/config/navigation";
+import { messagesNavigation, navigationGroups, settingsNavigation } from "@/shared/config/navigation";
 import { useSidebarCollapsed } from "@/shared/hooks/use-sidebar-collapsed";
 import { Link, usePathname } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -24,7 +24,7 @@ export type NavBadges = Readonly<Record<string, React.ReactNode>>;
 
 /**
  * Yüzen oyun gezinme rayı. Üç bölgeden oluşur: sabit logo alanı, yalnız kendisi kayan menü
- * (Genel, Sosyal, Donanım & Performans) ve sabit alt kontroller (Ayarlar, daralt/genişlet).
+ * (Genel, Sosyal, Donanım & Performans) ve sabit alt kontroller (Mesajlar, Ayarlar, daralt/genişlet).
  *
  * - Masaüstünde (lg+) kenarlardan ayrık, yuvarlatılmış bir panel olarak sayfayla birlikte sabit kalır;
  *   dış `aside` yalnız yer ayırır (panel genişliği + boşluk), böylece içerik genişliğe uyum sağlar.
@@ -119,6 +119,12 @@ export function Sidebar({
         {/* 3) Sabit alt kontroller */}
         <div className="shrink-0 border-t border-border/70 p-3 lg:in-data-[sidebar=collapsed]:px-2">
           <ul className="space-y-0.5">
+            <NavItem
+              item={messagesNavigation}
+              pathname={pathname}
+              onNavigate={onNavigate}
+              badge={navBadges?.[messagesNavigation.id]}
+            />
             <NavItem
               item={settingsNavigation}
               pathname={pathname}
