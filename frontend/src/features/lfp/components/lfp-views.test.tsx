@@ -144,7 +144,8 @@ describe("ListingsView", () => {
     const dialog = screen.getByRole("dialog", { hidden: true, name: "İlan detayı" });
     expect(within(dialog).getByText("Akşam ranked için iki oyuncu.")).not.toHaveClass("line-clamp-2");
     expect(within(dialog).getByText("İlan bitişi")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { hidden: true, name: "Deniz ile mesajlaş" })).toBeInTheDocument();
+    // Sahip adı kartlardan sonra yüklenir; yavaş ortamda (CI) beklenmeli.
+    expect(await within(dialog).findByRole("button", { hidden: true, name: "Deniz ile mesajlaş" })).toBeInTheDocument();
   });
 
   it("Mesaj Gönder: iletişim izni alınır ve mesajlar sayfasına gidilir; engelde neden gösterilir", async () => {

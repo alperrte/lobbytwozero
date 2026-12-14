@@ -7,7 +7,7 @@
 | İşlev | Durum | Not |
 | --- | --- | --- |
 | Saat süzgeci (`hourFrom`, `hourTo`, `timeZone`) | DONE | "Saatten" ve "Saate" ayrı alanlar, biri boş kalabilir; gece yarısını aşabilir; ilanın **başlangıç** saatine bakar |
-| Arama yanıtında `total` | DONE | Yalnız ilk sayfada; engelli sahiplerin ilanları sayılmaz |
+| Arama yanıtında `total` | DONE | Her sayfada döner; engelli sahiplerin ilanları sayılmaz |
 | İlan önizlemesi ve mobil kart düzeltmeleri | DONE | Seçilmemiş platform gösterilmez; kart tam genişlik |
 | Üstteki görselli başlık kutusunun kaldırılması | DONE | Takım Bul ve Arkadaşlar sayfaları; eylem düğmesi sekmelerin yanında, başlık ekran okuyucu için korunur |
 | İlanlarım'da tekrar eden sayaç kutuları | DONE | Durum sekmeleri kaldı |
