@@ -58,6 +58,7 @@ public class AccountAdministrationService {
     private final SecurityNotificationDispatcher notifier;
     private final Clock clock;
 
+    /** Yönetici ekranı için hesap özeti. */
     @Transactional(readOnly = true)
     public AccountAdminView get(UUID accountId) {
         Account account = accountRepository.findWithRolesById(accountId)
@@ -80,6 +81,7 @@ public class AccountAdministrationService {
         applyStatusChange(actorId, accountId, target, reason, suspendedUntil);
     }
 
+    // Satır kilitlenir: iki yönetici aynı anda işlem yaparsa geçiş kuralı ikisi için de güncel duruma göre denetlenir.
     private void applyStatusChange(UUID actorId, UUID accountId, AccountStatus target, String reason,
                                    Instant suspendedUntil) {
         forbidSelfModification(actorId, accountId);
@@ -125,6 +127,7 @@ public class AccountAdministrationService {
         };
     }
 
+    /** Yalnız aktif hesaba rol verilir; zorunlu 2FA isteyen rol için 2FA önceden kurulu olmalıdır. */
     @Transactional
     public void grantRole(UUID actorId, UUID accountId, RoleCode role, String reason) {
         forbidSelfModification(actorId, accountId);
@@ -145,6 +148,7 @@ public class AccountAdministrationService {
         securityEventRecorder.recordEvent(SecurityEventType.ACCOUNT_ROLE_GRANTED, accountId);
     }
 
+    /** Rol geri alır. PLAYER temel roldür, geri alınamaz. */
     @Transactional
     public void revokeRole(UUID actorId, UUID accountId, RoleCode role, String reason) {
         forbidSelfModification(actorId, accountId);
@@ -161,6 +165,7 @@ public class AccountAdministrationService {
         securityEventRecorder.recordEvent(SecurityEventType.ACCOUNT_ROLE_REVOKED, accountId);
     }
 
+    // Access token rolleri içinde taşır; oturumlar kapatılmazsa eski yetki token süresi bitene kadar yaşar.
     private void finishRoleChange(UUID actorId, UUID accountId, RoleCode role, RoleAction action, String reason,
                                   Instant now) {
         roleHistoryRepository.save(AccountRoleHistory.of(accountId, role, action, reason, actorId, now));

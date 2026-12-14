@@ -11,6 +11,7 @@ import com.ltz.auth.domain.entity.AccountAgeVerification;
 
 import jakarta.persistence.LockModeType;
 
+/** 18 yaş doğrulama kayıtları. */
 public interface AccountAgeVerificationRepository extends JpaRepository<AccountAgeVerification, UUID> {
 
     /** Access token üretimi: geri alınmamış doğrulama var mı (tek PK sorgusu). */

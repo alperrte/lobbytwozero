@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import com.ltz.auth.domain.entity.OAuthLinkFlow;
 import com.ltz.auth.domain.enums.ExternalProvider;
 
+/** Girişli hesaba Google/Steam bağlama akışlarının {@code state} kayıtları; girişten ayrı tutulur. */
 public interface OAuthLinkFlowRepository extends JpaRepository<OAuthLinkFlow, String> {
 
     /** Atomik tüketim: eşzamanlı iki callback'ten yalnız biri 1 döndürür. */

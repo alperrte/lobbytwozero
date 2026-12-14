@@ -24,6 +24,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Parola uçları: girişliyken değiştirme, parolasız (Google/Steam) hesaba ilk parolayı koyma ve girişsiz sıfırlama.
+ * Girişli uçlarda hesap kimliği istemciden değil token'ın {@code sub} alanından alınır (başkasının parolası değişmez).
+ */
 @RestController
 @RequiredArgsConstructor
 public class PasswordController {
@@ -60,6 +64,7 @@ public class PasswordController {
         sessionCookies.clear(response);
     }
 
+    /** Girişsiz sıfırlama isteği; hesap bulunsun bulunmasın aynı yanıt döner. */
     @PostMapping(AuthApiPaths.PASSWORD_FORGOT)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public PasswordResetPendingResponse forgot(@Valid @RequestBody ForgotPasswordRequest request) {

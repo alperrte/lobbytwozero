@@ -14,9 +14,9 @@ import lombok.RequiredArgsConstructor;
  * Silinenler: harici kimlikler, TOTP sırrı, kurtarma kodları, MFA challenge'ları, oturumlar ve refresh token'lar
  * (CASCADE), doğrulama/sıfırlama/silme token'ları ve hesabın Steam kimliğine bağlı bekleyen kayıt/kanıt token'ları.
  * <p>
- * Bilerek SAKLANANLAR (hukuki yükümlülük ve denetim): güvenlik olayları (docs/database.md: 1 yıl), durum ve rol
- * geçmişi ile yönetici kimlikleri, silme talebi/görev kayıtları, anonimleştirilmiş hesap iskeleti (diğer servislerin
- * REF bütünlüğü için). Hesap satırının e-posta, kullanıcı adı ve parolası {@code Account#anonymize} ile silinir.
+ * Bu sınıfın dokunmadıkları: güvenlik olayları, durum ve rol geçmişi, silme talebi/görev kayıtları ve hesap satırı.
+ * Hesap satırının e-posta, kullanıcı adı ve parolası {@code Account#anonymizeIdentity} ile anonimleştirilir; kalan
+ * kayıtlar bütün servisler silmeyi onaylayınca {@code AccountDeletionCoordinator} tarafından kaldırılır.
  */
 @Repository
 @RequiredArgsConstructor

@@ -13,6 +13,7 @@ import com.ltz.auth.domain.enums.VerificationPurpose;
 
 import jakarta.persistence.LockModeType;
 
+/** E-posta doğrulama kodları; aynı hesap ve amaç için en çok bir aktif kod bulunur. */
 public interface EmailVerificationCodeRepository extends JpaRepository<EmailVerificationCode, UUID> {
 
     /** Satır kilidi: eşzamanlı iki doğrulamadan yalnız biri kodu tüketebilir. */

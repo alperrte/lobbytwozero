@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import com.ltz.auth.domain.entity.SecurityEvent;
 
+/** Güvenlik denetim kayıtları. */
 public interface SecurityEventRepository extends JpaRepository<SecurityEvent, UUID> {
 
     /** Silme tamamlanınca hesabın tüm güvenlik olayları silinir (silinen kullanıcının kaydı tutulmaz). */

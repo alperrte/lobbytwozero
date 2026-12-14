@@ -28,6 +28,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** Kullanıcı hesabı. Durum ve güvenlik alanları yalnız buradaki metotlarla değişir (setter yoktur). */
 @Entity
 @Table(name = "accounts")
 @Getter
@@ -113,6 +114,7 @@ public class Account {
     @Column(name = "token_version", nullable = false)
     private long tokenVersion;
 
+    // İyimser kilit: aynı satıra eşzamanlı yazmada ikinci işlem hata alır.
     @Version
     private long version;
 
@@ -130,6 +132,7 @@ public class Account {
     )
     private Set<Role> roles = new HashSet<>();
 
+    /** E-posta doğrulaması bekleyen, parolalı yeni hesap. */
     public static Account registerPending(String email, String username, String passwordHash,
                                           Role initialRole, Instant now) {
         Account account = new Account();

@@ -67,10 +67,12 @@ public class TwoFactorService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** Yalnız ilk kodu doğrulanmış (ACTIVE) kurulum sayılır. */
     public boolean isEnabled(UUID accountId) {
         return credentialRepository.existsByAccountIdAndStatus(accountId, TotpStatus.ACTIVE);
     }
 
+    /** Hesabın rollerinden biri 2FA'yı zorunlu kılıyor mu. */
     public boolean isRequiredFor(Set<RoleCode> roles) {
         return !Collections.disjoint(roles, properties.requiredRoles());
     }
@@ -131,6 +133,7 @@ public class TwoFactorService {
         return new EnrollmentResult(session, recoveryCodes);
     }
 
+    /** 2FA açık hesapta parola doğrulandıktan sonra oturum yerine tek kullanımlık challenge verir. */
     @Transactional
     public LoginResult issueChallenge(UUID accountId, AuthMethod firstFactor) {
         Instant now = clock.instant();
@@ -283,6 +286,7 @@ public class TwoFactorService {
         return sessionService.start(challenge.getAccountId(), List.of(challenge.getFirstFactor(), method.get()));
     }
 
+    // Kod verilmişse yalnız TOTP denenir; kurtarma kodu ancak TOTP kodu gönderilmediğinde kullanılır.
     private Optional<AuthMethod> verifySecondFactor(UUID accountId, String code, String recoveryCode, Instant now) {
         if (code != null) {
             return useTotpCode(accountId, code, now) ? Optional.of(AuthMethod.OTP) : Optional.empty();

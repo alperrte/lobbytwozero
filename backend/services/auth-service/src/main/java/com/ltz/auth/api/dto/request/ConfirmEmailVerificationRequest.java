@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** E-posta doğrulama isteği. {@code toString} maskelenir: kod, parola ve kanıt loglara düşmez. */
 public record ConfirmEmailVerificationRequest(
         @NotBlank @Email @Size(max = Account.EMAIL_MAX_LENGTH) String email,
         @NotNull @Pattern(regexp = EmailVerificationCode.CODE_PATTERN) String code,

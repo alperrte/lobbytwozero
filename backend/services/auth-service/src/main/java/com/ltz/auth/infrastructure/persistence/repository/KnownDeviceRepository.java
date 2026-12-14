@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import com.ltz.auth.domain.entity.KnownDevice;
 
+/** Daha önce giriş yapılmış cihazlar; yeni cihazdan girişte bildirim göndermek için kullanılır. */
 public interface KnownDeviceRepository extends JpaRepository<KnownDevice, UUID> {
 
     long countByAccountId(UUID accountId);

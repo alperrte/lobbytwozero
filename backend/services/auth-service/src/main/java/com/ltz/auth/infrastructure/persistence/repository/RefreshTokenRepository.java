@@ -11,6 +11,7 @@ import com.ltz.auth.domain.entity.RefreshToken;
 
 import jakarta.persistence.LockModeType;
 
+/** Refresh token'lar (hash olarak). Kullanılmış token'lar da tutulur ki tekrar kullanım fark edilsin. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
     /** Satır kilidi: aynı token ile eşzamanlı iki yenilemeden yalnız biri döndürme yapar. */

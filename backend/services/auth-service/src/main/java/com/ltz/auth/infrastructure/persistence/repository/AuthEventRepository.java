@@ -16,6 +16,7 @@ import com.ltz.auth.domain.entity.AuthEvent;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+/** Diğer servislere gönderilecek hesap olayları (outbox). */
 public interface AuthEventRepository extends JpaRepository<AuthEvent, UUID> {
 
     /** SKIP LOCKED (-2): eşzamanlı işlemciler aynı olayı almaz, birbirini beklemez. */

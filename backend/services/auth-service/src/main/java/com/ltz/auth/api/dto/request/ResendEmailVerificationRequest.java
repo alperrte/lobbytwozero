@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/** Doğrulama kodunu yeniden gönderme isteği. */
 public record ResendEmailVerificationRequest(
         @NotBlank @Email @Size(max = Account.EMAIL_MAX_LENGTH) String email) {
 
