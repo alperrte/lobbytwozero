@@ -11,6 +11,7 @@ import com.ltz.auth.domain.entity.AccountDeletionRequest;
 
 import jakarta.persistence.LockModeType;
 
+/** Hesap silme talepleri (hesap başına bir kayıt). */
 public interface AccountDeletionRequestRepository extends JpaRepository<AccountDeletionRequest, UUID> {
 
     Optional<AccountDeletionRequest> findByAccountId(UUID accountId);

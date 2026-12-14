@@ -27,7 +27,8 @@ import lombok.extern.slf4j.Slf4j;
  * ({@code erased_accounts}) profilin yeniden açılmasını engeller.
  *
  * <p>Sıra: önce hesabın <b>tüm</b> görsel dosyaları (aktif ve silinmeyi bekleyenler dahil) silinir, sonra tek
- * transaction'da veri satırları: profil (görsel üst verisi ve gizlilik ayarları FK {@code ON DELETE CASCADE} ile gider),
+ * transaction'da veri satırları: profil (görsel üst verisi, gizlilik ayarları, tercihler, rızalar ve bağlı hesaplar FK
+ * {@code ON DELETE CASCADE} ile gider),
  * hesabın taraf olduğu Social yansıması (arkadaşlık/engel, iki yönde) ve profil özeti sayaçları. Dosya silinemezse
  * {@code 503 ACCOUNT_ERASURE_PENDING} döner ve hiçbir veri satırı silinmez; Auth yeniden dener. Bu yüzden {@code 204},
  * "kişisel veri kalmadı" demektir. {@code inbox_events} hesap kimliği taşımadığından silinecek bir şey içermez.

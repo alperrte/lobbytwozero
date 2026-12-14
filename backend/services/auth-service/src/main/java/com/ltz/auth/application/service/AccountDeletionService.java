@@ -47,7 +47,8 @@ import lombok.RequiredArgsConstructor;
  *   <li><b>Onay:</b> token + kullanıcı adını yazma (açık onay). Hesap DELETION_REQUESTED olur, tüm oturumlar iptal
  *       edilir ve her veri sahibi servis için bir silme görevi açılır (koordinasyon: {@link AccountDeletionCoordinator}).</li>
  * </ol>
- * Hesap bu aşamada fiilen silinmez; tüm servisler silmeyi onaylayınca anonimleştirilir.
+ * Hesap bu aşamada fiilen silinmez: bekleme süresi bitince kimlik anonimleştirilir, tüm servisler silmeyi onaylayınca
+ * Auth'taki kayıtlar tamamen silinir.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,7 +56,6 @@ public class AccountDeletionService {
 
     static final String THROTTLE_DOMAIN = "ACCOUNT_DELETION";
     static final String CANCEL_THROTTLE_DOMAIN = "ACCOUNT_DELETION_CANCEL";
-    private static final String TOKEN_FRAGMENT = "#token=";
 
     private final AccountRepository accountRepository;
     private final AuthSessionRepository sessionRepository;
@@ -80,6 +80,7 @@ public class AccountDeletionService {
     /** {@link #initDummyPasswordHash()} ile açılışta üretilir. */
     private String dummyPasswordHash;
 
+    /** Adım 1: hız sınırı, yeniden doğrulama, ardından onay bağlantısı e-postası (gönderim işlem kapandıktan sonra). */
     public void requestDeletion(UUID accountId, UUID sessionId, String password, String code, String recoveryCode) {
         String throttleKey = hasher.hash(THROTTLE_DOMAIN, accountId.toString());
         attemptThrottle.reserve(throttleKey);
@@ -105,6 +106,7 @@ public class AccountDeletionService {
         attemptThrottle.clear(throttleKey);
     }
 
+    /** Adım 2: e-postadaki token ve yazılan kullanıcı adı birlikte doğruysa silme başlar. */
     public void confirmDeletion(UUID accountId, String rawToken, String username) {
         String tokenHash = secureTokens.sha256Hex(rawToken);
         boolean confirmed = Boolean.TRUE.equals(transactionTemplate.execute(
@@ -252,7 +254,7 @@ public class AccountDeletionService {
                 secureTokens.sha256Hex(rawToken), now, now.plus(properties.tokenTtl())));
         securityEventRecorder.recordEvent(SecurityEventType.ACCOUNT_DELETION_REQUESTED, accountId);
         return Optional.of(new AccountDeletionMail(saved.getId(), accountId, email,
-                properties.linkBaseUrl() + TOKEN_FRAGMENT + rawToken, properties.tokenTtl()));
+                properties.linkBaseUrl() + MailLinks.TOKEN_FRAGMENT + rawToken, properties.tokenTtl()));
     }
 
     /** Tek işlemde: token tüketimi, durum geçişi, talep + görevler, oturum iptali. Token oturumun hesabına bağlıdır. */

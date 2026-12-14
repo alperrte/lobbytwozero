@@ -50,6 +50,7 @@ public class PreferencesService {
         Instant now = clock.instant();
         UserPreferences current = preferences.findById(userId).orElse(null);
         long version = current == null ? 0 : current.getVersion();
+        // İyimser kilit: istemci eski bir sürümün üzerine yazamaz.
         if (version != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
@@ -60,6 +61,7 @@ public class PreferencesService {
             try {
                 preferences.saveAndFlush(current);
             } catch (DataIntegrityViolationException _) {
+                // İki "ilk kayıt" yarışırsa birincil anahtar ikincisini reddeder.
                 throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
             }
             return PreferencesView.of(current);

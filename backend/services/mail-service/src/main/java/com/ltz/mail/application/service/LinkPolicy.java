@@ -48,6 +48,7 @@ public class LinkPolicy {
         }
         String scheme = uri.getScheme();
         String host = uri.getHost();
+        // "https://ltz.com@kotu.site" gibi aldatıcı adresler kullanıcı bilgisi kontrolüyle elenir.
         if (scheme == null || host == null || uri.getRawUserInfo() != null) {
             return false;
         }

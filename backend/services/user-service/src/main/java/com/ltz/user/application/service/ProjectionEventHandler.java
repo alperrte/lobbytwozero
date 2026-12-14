@@ -18,6 +18,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class ProjectionEventHandler {
 
+    private static final String ADDED = "ADDED";
+    private static final String REMOVED = "REMOVED";
+
     private final SocialProjectionRepository social;
     private final ProfileCounterRepository counters;
     private final ProfileProvisioner provisioner;
@@ -27,13 +30,13 @@ class ProjectionEventHandler {
         UUID low = EventPayload.uuid(event.payload(), "userLowId");
         UUID high = EventPayload.uuid(event.payload(), "userHighId");
         String change = EventPayload.text(event.payload(), "change");
-        if (low.equals(high) || !("ADDED".equals(change) || "REMOVED".equals(change))) {
+        if (low.equals(high) || !(ADDED.equals(change) || REMOVED.equals(change))) {
             throw EventPayload.invalid();
         }
         if (!bothActive(low, high)) {
             return;
         }
-        social.upsertFriendship(low, high, "ADDED".equals(change), event.occurredAt());
+        social.upsertFriendship(low, high, ADDED.equals(change), event.occurredAt());
     }
 
     /** {@code UserBlocked} / {@code UserUnblocked {blockerId, blockedId}} (social-service, SOC-09/10). */

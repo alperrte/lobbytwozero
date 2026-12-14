@@ -59,11 +59,13 @@ public class MediaService {
     /** Görseli doğrular, kaydeder ve güncel profili döner. */
     public ProfileView replace(UUID userId, MediaKind kind, byte[] content, String declaredContentType) {
         Instant now = clock.instant();
+        // Sınır, pahalı görsel işlemeden önce denetlenir.
         requireWithinUploadLimit(userId, now);
         ProcessedImage image = inspector.process(kind, content, declaredContentType);
         UserMedia created = UserMedia.create(userId, kind, new UserMedia.Upload(newKey(), image.contentType(),
                 size(image), image.width(), image.height(), image.frameCount()), now);
 
+        // Önce dosyalar, sonra veritabanı satırı: satır hiçbir zaman olmayan bir dosyayı göstermez.
         List<String> written = writeFiles(created, image);
         List<UserMedia> replaced;
         try {
@@ -76,6 +78,7 @@ public class MediaService {
             deleteQuietly(written);
             throw exception;
         }
+        // Eski dosyalar ancak yeni kayıt commit edildikten sonra silinir.
         deleteFiles(replaced);
         return profileService.getOrProvision(userId);
     }
@@ -104,6 +107,7 @@ public class MediaService {
     }
 
     private void requireWithinUploadLimit(UUID userId, Instant now) {
+        // Yaklaşık sınır: aynı anda gelen istekler sayacı birlikte okuyup birkaç fazla geçebilir.
         if (media.countUploadsSince(userId, now.minus(UPLOAD_WINDOW)) >= properties.uploadLimitPerHour()) {
             throw new UserException(UserErrorCode.MEDIA_RATE_LIMITED);
         }
@@ -151,6 +155,7 @@ public class MediaService {
     }
 
     private static String newKey() {
+        // 128 bit rastgele ad: adres tahmin edilemez ve kullanıcının dosya adı hiç kullanılmaz.
         byte[] bytes = new byte[KEY_BYTES];
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);

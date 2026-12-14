@@ -22,6 +22,7 @@ final class Placeholders {
     static String apply(String template, Map<String, String> values, boolean escapeHtml) {
         Matcher matcher = PLACEHOLDER.matcher(template);
         StringBuilder result = new StringBuilder();
+        // Her {{ad}} sırayla değeriyle değiştirilir.
         while (matcher.find()) {
             String value = values.get(matcher.group(1));
             if (value == null) {

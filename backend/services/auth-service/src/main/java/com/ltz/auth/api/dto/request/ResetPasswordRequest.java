@@ -7,11 +7,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/** E-postadaki tek kullanımlık token ile yeni parola. Token ve parolalar {@code toString} çıktısında maskelenir. */
 public record ResetPasswordRequest(
         @NotBlank @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String token,
         @NotNull @Size(min = Account.PASSWORD_MIN_LENGTH, max = Account.PASSWORD_MAX_LENGTH) String newPassword,
         @NotNull @Size(max = Account.PASSWORD_MAX_LENGTH) String newPasswordConfirmation) {
 
+    // Boş parola @NotNull ile ayrıca raporlanır; burada yalnız iki alanın eşitliği denetlenir.
     @AssertTrue
     public boolean isNewPasswordConfirmed() {
         return newPassword == null || newPassword.equals(newPasswordConfirmation);

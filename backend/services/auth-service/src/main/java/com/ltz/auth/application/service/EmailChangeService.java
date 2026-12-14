@@ -72,6 +72,7 @@ public class EmailChangeService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** Adım 1: yeniden doğrulama, ardından YENİ adrese tek kullanımlık kod. Adres doğrulanana kadar değişmez. */
     public void requestChange(UUID accountId, String newEmail, String password, String code, String recoveryCode) {
         String throttleKey = codeHasher.hash(THROTTLE_DOMAIN, accountId.toString());
         attemptThrottle.reserve(throttleKey);

@@ -14,6 +14,7 @@ import com.ltz.auth.domain.enums.DeletionSupportStatus;
 
 import jakarta.persistence.LockModeType;
 
+/** Yönetici onayı bekleyen silme destek talepleri. */
 public interface DeletionSupportRequestRepository extends JpaRepository<DeletionSupportRequest, UUID> {
 
     Optional<DeletionSupportRequest> findFirstByAccountIdAndStatus(UUID accountId, DeletionSupportStatus status);

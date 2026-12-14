@@ -41,6 +41,7 @@ public class UserStatusService {
     @Transactional(readOnly = true)
     public List<Status> lookup(List<UUID> userIds) {
         Set<UUID> ordered = new LinkedHashSet<>(userIds);
+        // Sorgudan dönmeyen (profili yok ya da ACTIVE değil) herkes UNAVAILABLE sayılır.
         Set<UUID> active = new HashSet<>(profiles.findActiveIds(ordered));
         return ordered.stream().map(id -> new Status(id, active.contains(id))).toList();
     }

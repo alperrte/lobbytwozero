@@ -12,6 +12,7 @@ import com.ltz.auth.domain.enums.TotpStatus;
 
 import jakarta.persistence.LockModeType;
 
+/** Hesabın TOTP (doğrulayıcı uygulama) anahtarı. */
 public interface TotpCredentialRepository extends JpaRepository<TotpCredential, UUID> {
 
     /** Satır kilidi: aynı zaman adımının kodu eşzamanlı iki istekte iki kez kabul edilmez. */

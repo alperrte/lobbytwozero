@@ -139,6 +139,7 @@ public class SecurityConfig {
 
     private static final RequestMatcher BEARER_HEADER = request -> request.getHeader(HttpHeaders.AUTHORIZATION) != null;
 
+    // Sıra: CSRF, çerezden Bearer'a çeviri, token doğrulama, yetki kuralları. Listede olmayan istek reddedilir.
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             ProblemDetailSecurityHandler problemDetailSecurityHandler,
@@ -197,6 +198,7 @@ public class SecurityConfig {
         return new ProblemDetailSecurityHandler(exceptionResolver);
     }
 
+    // Bu filtreler güvenlik zincirinden önce çalışır; DEFAULT_FILTER_ORDER'dan çıkarılan sayı büyüdükçe daha önce.
     @Bean
     FilterRegistrationBean<RequestIdFilter> requestIdFilter() {
         FilterRegistrationBean<RequestIdFilter> registration = new FilterRegistrationBean<>(new RequestIdFilter());

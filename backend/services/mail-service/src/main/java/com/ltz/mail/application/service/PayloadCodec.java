@@ -28,6 +28,7 @@ final class PayloadCodec {
     static byte[] encode(MailPayload payload) {
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(bytes)) {
+            // Olmayan alanlar boş metin, -1 veya Long.MIN_VALUE olarak yazılır; decode bunları null yapar.
             out.writeByte(FORMAT_VERSION);
             out.writeUTF(payload.code() == null ? "" : payload.code());
             out.writeUTF(payload.link() == null ? "" : payload.link());
@@ -60,6 +61,7 @@ final class PayloadCodec {
             String link = in.readUTF();
             int validity = in.readInt();
             long occurred = in.readLong();
+            // Sürüm 1 kayıtlarında bilgilendirme alanı yoktur, okunmaya çalışılmaz.
             NoticeContent notice = version == FORMAT_VERSION && in.readBoolean() ? readNotice(in) : null;
             return new MailPayload(
                     code.isEmpty() ? null : code,

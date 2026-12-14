@@ -29,6 +29,7 @@ public class AccountErasureService {
 
     @Transactional
     public void erase(UUID accountId) {
+        // Sıra önemli: kilitle, silindi olarak işaretle, sonra kayıtları sil. Geç gelen istek yeniden yazamaz.
         erased.lock(accountId);
         erased.markErased(accountId, clock.instant());
         int removed = messages.deleteAllForUser(accountId);

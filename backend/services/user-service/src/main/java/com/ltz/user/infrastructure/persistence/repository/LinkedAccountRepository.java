@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.user.domain.entity.LinkedAccount;
 import com.ltz.user.domain.enums.LinkedProvider;
 
+/**
+ * Bağlı dış hesaplar. Bağlantının kendisi yalnız Auth olaylarıyla yazılır ve sırası bozuk olaya karşı zaman damgasıyla
+ * korunur; kullanıcı yalnız profilde gösterme iznini değiştirir.
+ */
 public interface LinkedAccountRepository extends JpaRepository<LinkedAccount, UUID> {
 
     Optional<LinkedAccount> findByUserIdAndProvider(UUID userId, LinkedProvider provider);

@@ -3,7 +3,6 @@ package com.ltz.user.application.service;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,6 @@ public class RecommendationCandidateService {
     public static final int MAX_LIMIT = 50;
 
     private static final UUID NIL = new UUID(0L, 0L);
-    private static final Pattern CODE = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,47}$");
 
     private final UserProfileRepository profiles;
     private final UserConsentsRepository consents;
@@ -60,6 +58,7 @@ public class RecommendationCandidateService {
         if (!socialProperties.projectionEnabled() || !eligibleViewer(viewer)) {
             return CandidatePage.empty();
         }
+        // Bir fazlası istenir: sonraki sayfa olup olmadığı ayrı bir sayım sorgusu olmadan anlaşılır.
         List<UserProfile> found = profiles.recommendationCandidates(
                 viewer, cursor == null ? NIL : cursor, genreCode, platformCode, excludeFriends, pageSize + 1);
         boolean more = found.size() > pageSize;
@@ -91,7 +90,7 @@ public class RecommendationCandidateService {
             return "";
         }
         String code = raw.strip().toLowerCase(Locale.ROOT);
-        if (!CODE.matcher(code).matches()) {
+        if (!ProfileText.CODE.matcher(code).matches()) {
             throw new UserException(UserErrorCode.INVALID_CANDIDATE_QUERY);
         }
         return code;

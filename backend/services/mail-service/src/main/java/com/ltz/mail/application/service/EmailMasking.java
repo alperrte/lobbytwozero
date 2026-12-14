@@ -12,6 +12,7 @@ final class EmailMasking {
     }
 
     static String mask(String email) {
+        // Adres beklenen biçimde değilse hiçbir parçası gösterilmez.
         int at = email.lastIndexOf('@');
         if (at <= 0 || at == email.length() - 1) {
             return MASK;
