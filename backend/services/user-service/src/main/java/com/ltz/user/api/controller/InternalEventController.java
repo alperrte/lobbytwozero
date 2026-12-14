@@ -28,6 +28,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class InternalEventController {
 
+    private static final String AUTH_PRODUCER = "auth-service";
+
     private final EventIngestService events;
 
     @PostMapping(InternalApiPaths.EVENTS)
@@ -43,7 +45,7 @@ public class InternalEventController {
         // Token'daki çağıran, zarfta yazan üreticiyle aynı olmalıdır.
         boolean callerMatchesProducer =
                 (TokenClaims.SERVICE_SUBJECT_PREFIX + request.producer()).equals(token.getSubject());
-        boolean accountBound = !EventIngestService.AUTH_PRODUCER.equals(request.producer())
+        boolean accountBound = !AUTH_PRODUCER.equals(request.producer())
                 || request.aggregateId().toString().equals(token.getClaimAsString(TokenClaims.ACCOUNT_ID));
         if (!callerMatchesProducer || !accountBound) {
             throw new AccessDeniedException("Service token is not valid for this event");

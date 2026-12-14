@@ -23,7 +23,7 @@ enum EventType {
 
     /** Üretici adları; enum sabitlerinden önce başvurulabilmesi için ayrı bir sınıfta. */
     private static final class Producers {
-        static final String AUTH = EventIngestService.AUTH_PRODUCER;
+        static final String AUTH = "auth-service";
         static final String SOCIAL = "social-service";
 
         private Producers() {

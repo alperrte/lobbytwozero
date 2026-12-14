@@ -30,8 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class EventIngestService {
 
-    /** Auth Service'in olay zarfında kullandığı üretici adı. */
-    public static final String AUTH_PRODUCER = "auth-service";
+    static final String AUTH_PRODUCER = "auth-service";
     private static final int SUPPORTED_VERSION = 1;
 
     private final InboxEventRepository inbox;

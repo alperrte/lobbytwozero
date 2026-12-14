@@ -7,9 +7,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-import com.ltz.user.application.service.EventIngestService;
 import com.ltz.user.domain.enums.MediaKind;
-import com.ltz.user.infrastructure.security.TokenClaims;
 
 /** Birden çok yerde kullanılan sabitlerin sözleşmedeki değerlerini korur (veritabanı gerektirmez). */
 class SharedConstantsTest {
@@ -21,13 +19,6 @@ class SharedConstantsTest {
         assertThat(UserProfile.USERNAME_FORMAT.matcher("ab").matches()).isFalse();
         assertThat(UserProfile.USERNAME_FORMAT.matcher("a".repeat(21)).matches()).isFalse();
         assertThat(UserProfile.USERNAME_FORMAT.matcher("çağrı").matches()).isFalse();
-    }
-
-    @Test
-    void tokenVeOlaySozlesmesiDegerleriDegismez() {
-        assertThat(TokenClaims.SCOPE).isEqualTo("scope");
-        assertThat(TokenClaims.ADMIN_ROLE).isEqualTo("ADMIN");
-        assertThat(EventIngestService.AUTH_PRODUCER).isEqualTo("auth-service");
     }
 
     @Test

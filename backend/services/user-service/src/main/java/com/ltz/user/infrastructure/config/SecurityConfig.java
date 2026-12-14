@@ -107,7 +107,7 @@ public class SecurityConfig {
                                 .hasAuthority(SCOPE_PREFIX + TokenClaims.LOCALE_READ_SCOPE)
                         // Yönetim paneli araması: askıdaki/yasaklı hesapları da gösterdiği için yalnız ADMIN (MODERATOR değil).
                         .requestMatchers(PATHS.matcher(HttpMethod.GET, UserApiPaths.ADMIN_PROFILES_SEARCH))
-                                .hasRole(TokenClaims.ADMIN_ROLE)
+                                .hasRole("ADMIN")
                         .requestMatchers(AUTHENTICATED_ENDPOINTS).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
@@ -168,7 +168,7 @@ public class SecurityConfig {
     /** Servis token'ı: {@code scope} değeri {@code SCOPE_} önekiyle yetkiye çevrilir (ör. SCOPE_account:erase). */
     private static JwtAuthenticationConverter scopeConverter() {
         JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
-        scopes.setAuthoritiesClaimName(TokenClaims.SCOPE);
+        scopes.setAuthoritiesClaimName("scope");
         scopes.setAuthorityPrefix(SCOPE_PREFIX);
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(scopes);
