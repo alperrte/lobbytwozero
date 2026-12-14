@@ -168,6 +168,8 @@ public class MailDispatchService {
 
     private void recordOutcome(MailMessage message, Outcome outcome, Instant now) {
         // Sonuca göre kaydın durumu değişir, ayrıca her deneme geçmiş tablosuna yazılır.
+        // SMTP gönderimi ile bu kayıt tek işlem olamaz: arada çökülürse kira dolunca mail yeniden gönderilir
+        // (en az bir kez teslim).
         int attemptNo = message.getAttempts();
         switch (outcome.result()) {
             case SENT -> message.markSent(now);

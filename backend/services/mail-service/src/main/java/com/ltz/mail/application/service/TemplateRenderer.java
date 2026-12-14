@@ -108,7 +108,8 @@ public class TemplateRenderer {
             throw MailDeliveryException.permanent(TEMPLATE_ERROR, null);
         }
         MailTexts copy = texts.get(locale);
-        StringBuilder html = new StringBuilder(MailBlocks.eyebrow(notice.kind().color(), copy.noticeLabels().get(notice.kind())))
+        StringBuilder html = new StringBuilder(
+                MailBlocks.eyebrow(notice.kind().color(), copy.noticeLabels().get(notice.kind())))
                 .append(MailBlocks.heading(notice.title()))
                 .append(MailBlocks.paragraphs(notice.message()));
         List<String> text = new ArrayList<>(List.of(notice.title(), notice.message()));
