@@ -44,6 +44,7 @@ public class ProfileProvisioner {
 
     /** Hesabı kilitler ve silinmemiş olduğunu söyler; profil dışı yansıma yazmadan önce çağrılır. */
     boolean isActiveIdentity(UUID userId) {
+        // Önce kilit, sonra kontrol: süren bir hesap silme ile profil açma iç içe geçemez.
         erased.lock(userId);
         return !erased.isErased(userId);
     }

@@ -45,6 +45,7 @@ public class ProfileService {
 
     @Transactional
     public ProfileView update(UUID userId, UpdateProfileCommand command) {
+        // Girdi, veritabanına dokunmadan önce doğrulanır.
         ProfileChanges changes = validate(command);
         UserProfile profile = loadOrProvision(userId);
         if (profile.getVersion() != command.expectedVersion()) {

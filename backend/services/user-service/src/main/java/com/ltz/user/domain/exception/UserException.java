@@ -1,5 +1,6 @@
 package com.ltz.user.domain.exception;
 
+/** Beklenen iş hatası; HTTP durumu ve istemciye dönen metin {@link UserErrorCode} içindedir. */
 public class UserException extends RuntimeException {
 
     private final UserErrorCode errorCode;

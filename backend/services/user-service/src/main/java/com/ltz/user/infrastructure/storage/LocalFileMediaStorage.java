@@ -84,6 +84,7 @@ public class LocalFileMediaStorage implements MediaStoragePort {
             throw new IllegalArgumentException("Invalid media file name");
         }
         Path path = root.resolve(fileName.substring(0, SHARD_LENGTH)).resolve(fileName).normalize();
+        // İkinci savunma katmanı: çözülen yol kök klasörün dışına çıkamaz.
         if (!path.startsWith(root)) {
             throw new IllegalArgumentException("Invalid media file name");
         }

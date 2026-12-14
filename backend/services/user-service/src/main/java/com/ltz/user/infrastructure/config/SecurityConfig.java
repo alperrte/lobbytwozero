@@ -33,14 +33,14 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * Fail-closed güvenlik zinciri: yalnız sağlık ucu herkese açıktır; User uçları geçerli kullanıcı token'ı
- * ({@code at+jwt}), iç uçlar ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey
- * reddedilir. Hangi token türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez.
- * Kimlik yalnız {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı çerezi →
- * Bearer çevirisi ve CSRF/Origin denetimi Gateway'de yapılır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §6.1), bu yüzden
- * bu zincirde CSRF filtresi gereksizdir. 401/403 yanıtları @RestControllerAdvice'a devredilir; ProblemDetail döner.
- *
- * <p>Faz 2'de herkese açık profil okuma (misafir) uçları eklenecek; onlar da burada açıkça listelenecektir.
+ * Fail-closed güvenlik zinciri: kimliksiz yalnız sağlık ucu, profil görselleri, açık profil ve toplu profil kartı
+ * okunabilir ({@link #PUBLIC_ENDPOINTS}). Diğer User uçları geçerli kullanıcı token'ı ({@code at+jwt}), iç uçlar
+ * ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey reddedilir. Hangi token
+ * türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez.
+ * Kimlik yalnız {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı
+ * çerezi → Bearer çevirisi ve CSRF/Origin denetimi Gateway'de yapılır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §6.1),
+ * bu yüzden bu zincirde CSRF filtresi gereksizdir. 401/403 yanıtları @RestControllerAdvice'a devredilir;
+ * ProblemDetail döner.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
@@ -90,6 +90,7 @@ public class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // Sıra önemlidir: özel kurallar, genel /api/v1/user/** kuralından önce yazılır.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(PATHS.matcher(HttpMethod.DELETE, InternalApiPaths.ACCOUNT_ERASURE))
@@ -106,10 +107,11 @@ public class SecurityConfig {
                                 .hasAuthority(SCOPE_PREFIX + TokenClaims.LOCALE_READ_SCOPE)
                         // Yönetim paneli araması: askıdaki/yasaklı hesapları da gösterdiği için yalnız ADMIN (MODERATOR değil).
                         .requestMatchers(PATHS.matcher(HttpMethod.GET, UserApiPaths.ADMIN_PROFILES_SEARCH))
-                                .hasRole("ADMIN")
+                                .hasRole(TokenClaims.ADMIN_ROLE)
                         .requestMatchers(AUTHENTICATED_ENDPOINTS).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
+                        // Token doğrulayıcı yola göre seçilir: iç uçta servis token'ı, diğerlerinde kullanıcı token'ı.
                         .authenticationManagerResolver(
                                 request -> INTERNAL_ENDPOINTS.matches(request) ? serviceTokens : userTokens)
                         .authenticationEntryPoint(unauthenticated)
@@ -166,7 +168,7 @@ public class SecurityConfig {
     /** Servis token'ı: {@code scope} değeri {@code SCOPE_} önekiyle yetkiye çevrilir (ör. SCOPE_account:erase). */
     private static JwtAuthenticationConverter scopeConverter() {
         JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
-        scopes.setAuthoritiesClaimName("scope");
+        scopes.setAuthoritiesClaimName(TokenClaims.SCOPE);
         scopes.setAuthorityPrefix(SCOPE_PREFIX);
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(scopes);

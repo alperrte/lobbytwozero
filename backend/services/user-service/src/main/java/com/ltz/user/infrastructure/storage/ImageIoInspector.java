@@ -56,6 +56,7 @@ public class ImageIoInspector implements ImageInspectorPort {
     @Override
     public ProcessedImage process(MediaKind kind, byte[] content, String declaredContentType) {
         String detected = detect(content);
+        // Gerçek biçim içerikten okunur; bildirilen Content-Type ona uymuyorsa reddedilir.
         if (detected == null || !detected.equals(normalize(declaredContentType))) {
             throw new UserException(UserErrorCode.INVALID_IMAGE);
         }

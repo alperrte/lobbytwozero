@@ -38,9 +38,11 @@ public class SearchRateLimiter {
     public void acquire(UUID userId) {
         long now = clock.millis();
         long start = now - (now % WINDOW_MILLIS);
+        // Harita sınırsız büyümesin diye eski pencereler temizlenir.
         if (windows.size() > PURGE_THRESHOLD) {
             windows.entrySet().removeIf(entry -> entry.getValue().start() != start);
         }
+        // merge atomiktir: aynı kullanıcının eşzamanlı istekleri sayacı şaşırtmaz.
         Window window = windows.merge(userId, new Window(start, 1),
                 (old, fresh) -> old.start() == start ? new Window(start, old.count() + 1) : fresh);
         if (window.count() > perMinute) {

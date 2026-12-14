@@ -36,6 +36,12 @@ public final class TokenClaims {
     /** Rol listesi, öneksiz ad ({@code PLAYER}, {@code ADMIN} ...). */
     public static final String ROLES = "roles";
 
+    /** Servis token'ında kapsamı taşıyan alan. */
+    public static final String SCOPE = "scope";
+
+    /** Yönetim uçlarına erişebilen rol. */
+    public static final String ADMIN_ROLE = "ADMIN";
+
     private TokenClaims() {
     }
 }

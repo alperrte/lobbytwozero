@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,9 +30,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class EventIngestService {
 
-    static final String AUTH_PRODUCER = "auth-service";
+    /** Auth Service'in olay zarfında kullandığı üretici adı. */
+    public static final String AUTH_PRODUCER = "auth-service";
     private static final int SUPPORTED_VERSION = 1;
-    private static final Pattern USERNAME = Pattern.compile("^\\w{3,20}$");
 
     private final InboxEventRepository inbox;
     private final UserProfileRepository profiles;
@@ -48,6 +47,7 @@ public class EventIngestService {
         if (type.isEmpty()) {
             return EventOutcome.IGNORED;
         }
+        // Bir servis yalnız kendi olay türünü gönderebilir.
         if (!type.get().producer().equals(event.producer())) {
             throw new UserException(UserErrorCode.EVENT_PRODUCER_MISMATCH);
         }
@@ -55,6 +55,7 @@ public class EventIngestService {
             throw new UserException(UserErrorCode.INVALID_EVENT);
         }
         Instant now = clock.instant();
+        // Olay birden çok kez teslim edilebilir; yalnız ilk kez görülen eventId uygulanır.
         if (inbox.recordIfNew(event.eventId(), event.eventType(), event.producer(), now) == 0) {
             return EventOutcome.DUPLICATE;
         }
@@ -66,6 +67,7 @@ public class EventIngestService {
         switch (type) {
             case USER_REGISTERED -> applyUserRegistered(event, now);
             case ACCOUNT_STATUS_CHANGED -> applyAccountStatusChanged(event, now);
+            // E-posta User'da tutulmaz: olay doğrulanıp kaydedilir, profil değişmez.
             case ACCOUNT_EMAIL_CHANGED -> requireAccountId(event);
             case EXTERNAL_IDENTITY_LINKED -> linkedAccounts.linked(event, now);
             case EXTERNAL_IDENTITY_UNLINKED -> linkedAccounts.unlinked(event, now);
@@ -81,9 +83,10 @@ public class EventIngestService {
     private void applyUserRegistered(IncomingEvent event, Instant now) {
         UUID accountId = requireAccountId(event);
         String username = text(event.payload(), "username");
-        if (!USERNAME.matcher(username).matches()) {
+        if (!UserProfile.USERNAME_FORMAT.matcher(username).matches()) {
             throw new UserException(UserErrorCode.INVALID_EVENT);
         }
+        // Hesap silinmişse geç gelen olay profili geri açmaz.
         if (!provisioner.provision(accountId, AccountStatus.ACTIVE, null, now)) {
             return;
         }

@@ -85,6 +85,7 @@ public class MediaController {
                     .contentLength(file.contentLength())
                     .cacheControl(IMMUTABLE)
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                    // Tarayıcı türü tahmin etmesin ve içerik betik çalıştıramasın.
                     .header("X-Content-Type-Options", "nosniff")
                     .header("Content-Security-Policy", "default-src 'none'; sandbox")
                     .body(file);

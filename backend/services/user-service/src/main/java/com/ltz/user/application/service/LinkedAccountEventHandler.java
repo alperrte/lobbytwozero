@@ -35,6 +35,7 @@ class LinkedAccountEventHandler {
             return;
         }
         String subject = EventPayload.text(event.payload(), "providerSubject");
+        // Biçimi bozuk ya da başka bir hesapta etkin olan dış kimlik kabul edilmez.
         if (!provider.get().isValidSubject(subject)
                 || accounts.existsByProviderAndExternalIdAndUserIdNot(provider.get(), subject, accountId)) {
             throw EventPayload.invalid();
