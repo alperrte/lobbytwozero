@@ -28,7 +28,7 @@ public class FriendsCheckController {
     @PostMapping(InternalApiPaths.FRIENDS_CHECK)
     public FriendsCheckResponse check(@Valid @RequestBody FriendsCheckRequest request,
                                       @AuthenticationPrincipal Jwt token) {
-        if (!TokenClaims.FRIENDS_CHECK_SUBJECT.equals(token.getSubject())) {
+        if (!TokenClaims.FRIENDS_CHECK_SUBJECTS.contains(token.getSubject())) {
             throw new AccessDeniedException("Service token is not allowed to query friendships");
         }
         List<UUID> friends = friendCheck.friendsAmong(request.userId(), request.otherUserIds());
