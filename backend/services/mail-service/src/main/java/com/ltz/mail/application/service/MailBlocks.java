@@ -52,6 +52,7 @@ final class MailBlocks {
         return html.toString();
     }
 
+    // E-posta istemcileri modern CSS'i güvenilir desteklemez; bu yüzden düzen tablo ve satır içi stille kurulur.
     static String codeBox(String label, String code) {
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 20px 0\">"
                 + "<tr><td class=\"box\" align=\"center\" style=\"padding:20px 16px;" + BOX + "border-radius:12px\">"

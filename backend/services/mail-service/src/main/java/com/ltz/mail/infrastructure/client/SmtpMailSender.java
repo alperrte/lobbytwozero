@@ -86,6 +86,7 @@ public class SmtpMailSender implements MailSenderPort {
             helper.setFrom(from);
             helper.setTo(new InternetAddress(mail.to(), true));
             helper.setSubject(mail.subject());
+            // Aynı e-posta hem düz metin hem HTML gider; logo ek olarak gömülür.
             helper.setText(mail.text(), mail.html());
             helper.addInline(LOGO_CONTENT_ID, new ByteArrayResource(logo), "image/png");
             message.addHeader("Auto-Submitted", "auto-generated");
@@ -113,6 +114,7 @@ public class SmtpMailSender implements MailSenderPort {
      * neden zincirinde sunucunun 4xx/5xx yanıt kodu aranır. Yalnız sayı alınır, metin atılır.
      */
     private static Integer replyCode(MailSendException exception) {
+        // Sunucunun 4xx (geçici) ya da 5xx (kalıcı) kodu neden zincirinin içinde aranır.
         List<Throwable> roots = new ArrayList<>(Arrays.asList(exception.getMessageExceptions()));
         roots.add(exception);
         for (Throwable root : roots) {

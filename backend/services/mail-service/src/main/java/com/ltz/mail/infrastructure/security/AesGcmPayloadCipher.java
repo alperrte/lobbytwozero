@@ -41,6 +41,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
     private final SecureRandom random = new SecureRandom();
 
     public AesGcmPayloadCipher(CryptoProperties properties) {
+        // Tek ana anahtardan iki anahtar: biri şifreleme, biri parmak izi için. Ana dizi sonra sıfırlanır.
         byte[] master = decodeKey(properties.payloadKey());
         this.encryptionKey = new SecretKeySpec(master, "AES");
         this.fingerprintKey = new SecretKeySpec(hmac(new SecretKeySpec(master, HMAC), FINGERPRINT_DOMAIN), HMAC);
@@ -54,6 +55,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
 
     @Override
     public byte[] encrypt(UUID messageId, byte[] plain) {
+        // Çıktı biçimi: önce 12 bayt IV, ardından şifreli veri ve doğrulama etiketi.
         byte[] iv = new byte[IV_BYTES];
         random.nextBytes(iv);
         try {
@@ -69,6 +71,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
 
     @Override
     public byte[] decrypt(UUID messageId, short keyVersion, byte[] encrypted) {
+        // Bilinmeyen anahtar sürümü veya eksik veri hiç çözülmeye çalışılmaz.
         if (keyVersion != KEY_VERSION || encrypted == null || encrypted.length <= IV_BYTES) {
             throw new PayloadCipherException("Payload cannot be decrypted");
         }

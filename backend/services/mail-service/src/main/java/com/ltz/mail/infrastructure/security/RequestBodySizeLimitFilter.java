@@ -35,6 +35,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        // 1. kontrol: bildirilen boyut büyükse gövde hiç okunmaz. 2. kontrol: okurken sayılır.
         if (request.getContentLengthLong() > limit) {
             resolver.resolveException(request, response, null, new ContentTooLargeException(null));
             return;
