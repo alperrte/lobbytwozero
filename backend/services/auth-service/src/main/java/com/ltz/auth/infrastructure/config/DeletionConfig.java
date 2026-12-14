@@ -17,14 +17,16 @@ import org.springframework.core.env.Environment;
 @EnableConfigurationProperties(DeletionProperties.class)
 public class DeletionConfig {
 
-    private static final Set<String> SERVICE_URL_SCHEMES = Set.of("http", SecurityProfiles.HTTPS);
+    private static final String PROD_PROFILE = "prod";
+    private static final String HTTPS = "https";
+    private static final Set<String> SERVICE_URL_SCHEMES = Set.of("http", HTTPS);
 
     DeletionConfig(DeletionProperties properties, Environment environment) {
         if (properties.maxBackoff().compareTo(properties.initialBackoff()) < 0) {
             throw new IllegalStateException("ltz.auth.deletion.max-backoff must not be shorter than initial-backoff");
         }
-        boolean prod = environment.matchesProfiles(SecurityProfiles.PROD);
-        if (prod && !SecurityProfiles.HTTPS.equalsIgnoreCase(properties.linkBaseUrl().getScheme())) {
+        boolean prod = environment.matchesProfiles(PROD_PROFILE);
+        if (prod && !HTTPS.equalsIgnoreCase(properties.linkBaseUrl().getScheme())) {
             throw new IllegalStateException("ltz.auth.deletion.link-base-url must use https in the 'prod' profile");
         }
         for (String target : properties.targets()) {
@@ -44,7 +46,7 @@ public class DeletionConfig {
         if (!isOrigin(url)) {
             throw new IllegalStateException(property + " must be an http(s) origin without path, credentials or query");
         }
-        if (prod && !SecurityProfiles.HTTPS.equalsIgnoreCase(url.getScheme())) {
+        if (prod && !HTTPS.equalsIgnoreCase(url.getScheme())) {
             throw new IllegalStateException(property + " must use https in the 'prod' profile");
         }
     }

@@ -16,10 +16,11 @@ import org.springframework.core.env.Environment;
 public class MailDeliveryConfig {
 
     static final String DEV_PROFILE = "dev";
+    static final String PROD_PROFILE = "prod";
 
     MailDeliveryConfig(MailDeliveryProperties properties, Environment environment) {
         MailAdapter adapter = properties.adapter();
-        boolean prod = environment.matchesProfiles(SecurityProfiles.PROD);
+        boolean prod = environment.matchesProfiles(PROD_PROFILE);
         if (adapter == MailAdapter.DEV_SMTP && (prod || !environment.matchesProfiles(DEV_PROFILE))) {
             throw new IllegalStateException(
                     "ltz.auth.mail.adapter=dev-smtp is only allowed with the 'dev' profile and never with 'prod'");

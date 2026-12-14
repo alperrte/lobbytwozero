@@ -15,13 +15,15 @@ import org.springframework.core.env.Environment;
 @EnableConfigurationProperties(EventProperties.class)
 public class EventConfig {
 
+    private static final String PROD_PROFILE = "prod";
+    private static final String HTTPS = "https";
     private static final Pattern TARGET = Pattern.compile("^[a-z0-9][a-z0-9-]{0,31}$");
 
     EventConfig(EventProperties properties, DeletionProperties deletion, Environment environment) {
         if (properties.maxBackoff().compareTo(properties.initialBackoff()) < 0) {
             throw new IllegalStateException("ltz.auth.events.max-backoff must not be shorter than initial-backoff");
         }
-        boolean prod = environment.matchesProfiles(SecurityProfiles.PROD);
+        boolean prod = environment.matchesProfiles(PROD_PROFILE);
         for (String target : properties.targets()) {
             requireTarget(target, deletion.serviceUrls().get(target), prod);
         }
@@ -35,7 +37,7 @@ public class EventConfig {
         if (url == null) {
             throw new IllegalStateException(property + " is required for every event target");
         }
-        if (prod && !SecurityProfiles.HTTPS.equalsIgnoreCase(url.getScheme())) {
+        if (prod && !HTTPS.equalsIgnoreCase(url.getScheme())) {
             throw new IllegalStateException(property + " must use https in the 'prod' profile");
         }
     }

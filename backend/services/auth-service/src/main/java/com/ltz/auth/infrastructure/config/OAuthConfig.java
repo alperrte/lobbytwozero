@@ -26,6 +26,9 @@ import jakarta.annotation.PreDestroy;
 @EnableConfigurationProperties(OAuthProperties.class)
 public class OAuthConfig {
 
+    static final String PROD_PROFILE = "prod";
+    private static final String HTTPS = "https";
+
     private HttpClient httpClient;
 
     OAuthConfig(OAuthProperties properties, Environment environment) {
@@ -35,7 +38,7 @@ public class OAuthConfig {
         if (idSet != secretSet) {
             throw new IllegalStateException("ltz.auth.oauth.google client id and client secret must be set together");
         }
-        if (environment.matchesProfiles(SecurityProfiles.PROD)) {
+        if (environment.matchesProfiles(PROD_PROFILE)) {
             requireHttps(properties.publicBaseUrl().getScheme(), "public-base-url");
             requireHttps(properties.frontendRedirectUrl().getScheme(), "frontend-redirect-url");
             requireHttps(properties.steam().openIdEndpoint().getScheme(), "steam.open-id-endpoint");
@@ -77,7 +80,7 @@ public class OAuthConfig {
     }
 
     private static void requireHttps(String scheme, String property) {
-        if (!SecurityProfiles.HTTPS.equalsIgnoreCase(scheme)) {
+        if (!HTTPS.equalsIgnoreCase(scheme)) {
             throw new IllegalStateException("ltz.auth.oauth." + property + " must use https in the 'prod' profile");
         }
     }

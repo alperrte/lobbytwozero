@@ -9,9 +9,7 @@ import org.springframework.core.env.Environment;
 public final class SecurityProfiles {
 
     private static final String RELAXED = "dev | test";
-    // Yapılandırma denetimlerinin ortak sabitleri: profil adı ve zorunlu adres şeması tek yerde tutulur.
-    static final String PROD = "prod";
-    static final String HTTPS = "https";
+    private static final String PROD = "prod";
 
     private SecurityProfiles() {
     }
