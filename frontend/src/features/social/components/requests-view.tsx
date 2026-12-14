@@ -2,39 +2,26 @@
 
 import { useTranslations } from "next-intl";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
-import { Link } from "@/shared/lib/i18n/navigation";
 import { useIncomingRequests, useOutgoingRequests } from "../hooks/use-social-data";
+import { SOCIAL_FETCH_SIZE, useNumberedPages } from "../hooks/use-numbered-pages";
 import type { PagedList } from "../hooks/use-paged-social-list";
 import type { FriendRequestView } from "../types/social.types";
-import { EmptyState, ErrorState, ListSkeleton, LoadMore } from "./list-states";
+import { EmptyState, ErrorState, ListSkeleton } from "./list-states";
 import { RequestList } from "./request-list";
-import { AddFriendPanel, PrivacyCard } from "./side-panels";
-import { InviteCodeCard } from "./invite-code-card";
+import { PrivacyCard } from "./side-panels";
 import { SocialPage } from "./social-page";
+import { SocialPager } from "./social-pager";
 
-const SENT_PREVIEW = 3;
-
-function RequestsAside() {
-  return (
-    <>
-      <AddFriendPanel />
-      <InviteCodeCard />
-      <PrivacyCard />
-    </>
-  );
-}
-
-/** Gelen İstekler sekmesi: tam liste + altında gönderilen isteklerin kısa özeti (taslaktaki gibi). */
+/** Gelen İstekler sekmesi. */
 export function RequestsView() {
   const t = useTranslations("Social");
-  const incoming = useIncomingRequests();
-  const outgoing = useOutgoingRequests(SENT_PREVIEW);
+  const incoming = useIncomingRequests(SOCIAL_FETCH_SIZE);
   return (
     <SocialPage
       section="incoming"
       title={t("hero.requestsTitle")}
-      asideLabel={t("addByCode.panelTitle")}
-      aside={<RequestsAside />}
+      asideLabel={t("privacy.title")}
+      aside={<PrivacyCard />}
     >
       <RequestSection
         icon="userPlus"
@@ -45,26 +32,6 @@ export function RequestsView() {
         emptyTitle={t("requests.incomingEmptyTitle")}
         emptyBody={t("requests.incomingEmptyBody")}
       />
-      {!outgoing.loading && !outgoing.error && outgoing.items.length > 0 ? (
-        <section aria-labelledby="social-sent-preview" className="space-y-3 rounded-panel border border-border bg-surface/60 p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-3 px-1">
-            <h2 id="social-sent-preview" className="flex items-center gap-2.5 font-display text-xl font-semibold">
-              <Icon name="send" className="size-5 text-brand-text" />
-              {t("requests.sentTitle")}
-            </h2>
-            {outgoing.hasMore ? (
-              <Link
-                href="/friends/sent"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text underline-offset-4 hover:underline"
-              >
-                {t("requests.seeAll")}
-                <Icon name="arrowRight" className="size-4 rtl:rotate-180" />
-              </Link>
-            ) : null}
-          </div>
-          <RequestList views={outgoing.items} direction="outgoing" label={t("requests.sentListLabel")} />
-        </section>
-      ) : null}
     </SocialPage>
   );
 }
@@ -72,13 +39,13 @@ export function RequestsView() {
 /** Gönderilenler sekmesi: yanıt bekleyen tüm istekler, iptal edilebilir. */
 export function SentRequestsView() {
   const t = useTranslations("Social");
-  const outgoing = useOutgoingRequests();
+  const outgoing = useOutgoingRequests(SOCIAL_FETCH_SIZE);
   return (
     <SocialPage
       section="sent"
       title={t("hero.sentTitle")}
-      asideLabel={t("addByCode.panelTitle")}
-      aside={<RequestsAside />}
+      asideLabel={t("privacy.title")}
+      aside={<PrivacyCard />}
     >
       <RequestSection
         icon="send"
@@ -106,6 +73,7 @@ type RequestSectionProps = {
 function RequestSection({ icon, title, list, direction, listLabel, emptyTitle, emptyBody }: RequestSectionProps) {
   const t = useTranslations("Social");
   const headingId = `social-${direction}-title`;
+  const paging = useNumberedPages(list, list.items);
   return (
     <section aria-labelledby={headingId} className="space-y-3 rounded-panel border border-border bg-surface/60 p-3 sm:p-4">
       <h2 id={headingId} className="flex items-center gap-2.5 px-1 font-display text-xl font-semibold">
@@ -126,15 +94,8 @@ function RequestSection({ icon, title, list, direction, listLabel, emptyTitle, e
         <EmptyState icon={icon} title={emptyTitle} body={emptyBody} />
       ) : (
         <>
-          <RequestList views={list.items} direction={direction} label={listLabel} />
-          {list.hasMore ? (
-            <LoadMore
-              label={t("requests.loadMore")}
-              loading={list.loadingMore}
-              failed={Boolean(list.loadMoreError)}
-              onLoad={list.loadMore}
-            />
-          ) : null}
+          <RequestList views={paging.visible} direction={direction} label={listLabel} />
+          <SocialPager list={list} count={paging.count} page={paging.page} pageCount={paging.pageCount} onChange={paging.setPage} retryLabel={t("requests.loadMore")} />
         </>
       )}
     </section>

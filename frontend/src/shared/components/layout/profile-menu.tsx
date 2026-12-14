@@ -18,6 +18,7 @@ import { useShellSession, type ShellUser } from "@/shared/hooks/use-shell-user";
 import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
+import type { AppPathname } from "@/shared/lib/i18n/routing";
 import { cn } from "@/shared/utils/cn";
 
 type ProfileMenuProps = {
@@ -25,9 +26,10 @@ type ProfileMenuProps = {
   user: ShellUser | null;
 };
 
-const items: ReadonlyArray<{ id: string; icon: IconName }> = [
-  { id: "profile", icon: "user" },
-  { id: "account", icon: "settings" }
+const items: ReadonlyArray<{ id: "profile" | "friends" | "account"; icon: IconName; href: AppPathname }> = [
+  { id: "profile", icon: "user", href: "/profile" },
+  { id: "friends", icon: "userCheck", href: "/friends" },
+  { id: "account", icon: "settings", href: "/profile/settings" }
 ];
 
 /** Ad ve soyaddan en çok iki baş harf ("Ada Lovelace" → "AL"). */
@@ -186,11 +188,11 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
             <span className="flex-1">{t("items.computers")}</span>
           </Link>
 
-          {items.map(({ id, icon }) =>
+          {items.map(({ id, icon, href }) =>
             user ? (
               <Link
                 key={id}
-                href={id === "profile" ? "/profile" : "/profile/settings"}
+                href={href}
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className={menuItemClass}

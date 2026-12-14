@@ -7,6 +7,7 @@ import type {
   FriendRequest,
   InviteCode,
   PageQuery,
+  Relationship,
   UserId
 } from "../types/social.types";
 import {
@@ -203,6 +204,20 @@ function createRequest(receiverId: UserId): FriendRequest {
 export const socialMockApi: SocialSource = {
   listFriends(query?: PageQuery, signal?: AbortSignal) {
     return respond(() => paginate(newest(state.friends, (friend) => friend.since), query), signal);
+  },
+
+  getRelationship(userId: UserId, signal?: AbortSignal) {
+    return respond((): Relationship => {
+      const found = (status: Relationship["status"], requestId: string | null = null): Relationship => ({ userId, status, requestId });
+      if (userId === MOCK_ME) return found("SELF");
+      if (state.blocks.some((block) => block.blockedUserId === userId)) return found("BLOCKED");
+      if (state.friends.some((friend) => friend.friendId === userId)) return found("FRIEND");
+      const request = state.requests.find(
+        (item) => item.status === "PENDING" && (item.senderId === userId || item.receiverId === userId)
+      );
+      if (!request) return found("NONE");
+      return found(request.senderId === MOCK_ME ? "REQUEST_SENT" : "REQUEST_RECEIVED", request.id);
+    }, signal);
   },
 
   removeFriend(friendId: UserId) {

@@ -33,6 +33,14 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequest, UU
                    or (r.senderId = :second and r.receiverId = :first))""")
     List<FriendRequest> findPendingBetweenForUpdate(@Param("first") UUID first, @Param("second") UUID second);
 
+    /** İki kullanıcı arasındaki (yönden bağımsız) bekleyen istek; yalnız okuma (kilitsiz). */
+    @Query("""
+            select r from FriendRequest r
+            where r.status = com.ltz.social.domain.enums.FriendRequestStatus.PENDING
+              and ((r.senderId = :first and r.receiverId = :second)
+                   or (r.senderId = :second and r.receiverId = :first))""")
+    List<FriendRequest> findPendingBetween(@Param("first") UUID first, @Param("second") UUID second);
+
     /** Hesap silme: kullanıcının gönderdiği ve aldığı tüm istekler (her durumda). */
     @Modifying
     @Query("delete from FriendRequest r where r.senderId = :accountId or r.receiverId = :accountId")

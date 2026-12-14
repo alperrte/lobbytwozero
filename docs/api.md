@@ -5442,6 +5442,49 @@ Diğer mikroservisler:
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL ile; social-service 218 test PASS)
 
+### SOCIAL — Bir kullanıcıyla ilişki durumu
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+```text
+GET /api/v1/social/relationships/{userId}
+```
+
+#### Yetkilendirme
+Authenticated (yalnız token sahibinin ilişkisi döner; başkaları arasındaki ilişki sorulamaz)
+
+#### Path Parameters
+- userId: UUID
+
+#### Response — 200
+```json
+{
+  "userId": "UUID",
+  "status": "SELF | FRIEND | REQUEST_SENT | REQUEST_RECEIVED | BLOCKED | NONE",
+  "requestId": "UUID veya null"
+}
+```
+`requestId` yalnız bekleyen istek varsa doludur. `BLOCKED` yalnız token sahibinin koyduğu engelde döner; karşı tarafın
+engeli sızdırılmaz (`NONE` görünür). Kullanıcının varlığı doğrulanmaz: bilinmeyen kimlik `NONE` döner.
+
+#### Hata Durumları
+- 400: `userId` UUID değil
+- 401: Kimlik yok/geçersiz
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/social/relationships/{userId} (oyuncu profili sayfası)
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (gerçek PostgreSQL; RelationshipControllerTest 5 test PASS)
+
 ### SOCIAL — Arkadaş listesi (SOC-07)
 
 Durum: IMPLEMENTED

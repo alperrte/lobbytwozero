@@ -52,6 +52,8 @@ export function ModalDialog({ title, description, onClose, dismissible = true, f
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
+        // İç içe açılan pencerenin (ör. onay) iptali buraya da kabarır; yalnız kendi iptalimiz kapatır.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (dismissible) closeHandler.current();
       }}

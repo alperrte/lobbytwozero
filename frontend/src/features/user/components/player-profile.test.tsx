@@ -7,6 +7,8 @@ import type { PublicProfile } from "../types/players.types";
 
 const session = { value: { status: "guest" } as unknown };
 vi.mock("@/features/auth", () => ({ useSession: () => session.value, useRequireSession: () => session.value }));
+// Sosyal düğmeler kendi testlerinde (features/social) doğrulanır.
+vi.mock("@/features/social", () => ({ ProfileSocialActions: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/tr/oyuncular/x",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),

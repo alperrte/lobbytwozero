@@ -6,8 +6,8 @@ import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 
 /** Ortada sayfalama: Önceki, yazılabilir sayfa numarası ve Sonraki. Gidilecek sayfa yoksa düğme kapalıdır. */
-export function ListingPager({ page, pageCount, onChange }: Readonly<{ page: number; pageCount: number; onChange: (page: number) => void }>) {
-  const t = useTranslations("Lfp.pager");
+export function Pager({ page, pageCount, onChange }: Readonly<{ page: number; pageCount: number; onChange: (page: number) => void }>) {
+  const t = useTranslations("Pager");
   const [draft, setDraft] = useState(String(page));
   const [shownFor, setShownFor] = useState(page);
   if (shownFor !== page) {

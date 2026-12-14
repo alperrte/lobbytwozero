@@ -6,15 +6,15 @@ import { FriendSuggestions } from "@/features/recommendation";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
+import { SOCIAL_FETCH_SIZE, useNumberedPages } from "../hooks/use-numbered-pages";
 import type { PagedList } from "../hooks/use-paged-social-list";
-import { useFriends, useSocialCounts } from "../hooks/use-social-data";
+import { useFriends } from "../hooks/use-social-data";
 import type { FriendView } from "../types/social.types";
-import { ADD_BY_CODE_INPUT_ID } from "./add-by-code-form";
 import { FriendCard, type FriendIntent } from "./friend-card";
-import { EmptyState, ErrorState, ListSkeleton, LoadMore } from "./list-states";
+import { EmptyState, ErrorState, ListSkeleton } from "./list-states";
 import { PersonActionDialog, type PersonAction } from "./person-action-dialog";
-import { IncomingRequestsPanel, InviteAndAddPanel } from "./side-panels";
-import { SocialPage } from "./social-page";
+import { SocialPage, useOpenAddFriend } from "./social-page";
+import { SocialPager } from "./social-pager";
 
 function matches(view: FriendView, query: string, locale: string): boolean {
   if (!query) {
@@ -26,35 +26,14 @@ function matches(view: FriendView, query: string, locale: string): boolean {
   );
 }
 
-/** Hero'daki "Arkadaş Ekle": kodla ekleme alanına kaydırır ve odaklar (ayrı bir pencere açmaz). */
-function focusAddByCode() {
-  const input = document.getElementById(ADD_BY_CODE_INPUT_ID);
-  if (input instanceof HTMLInputElement) {
-    input.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    input.focus({ preventScroll: true });
-  }
-}
-
 export function FriendsView() {
   const t = useTranslations("Social");
   return (
     <SocialPage
       section="friends"
       title={t("hero.friendsTitle")}
-      heroAction={
-        <button type="button" onClick={focusAddByCode} className={buttonClass("primary", "md", "h-11 px-5 text-base")}>
-          <Icon name="userPlus" className="size-5" />
-          {t("hero.addFriend")}
-        </button>
-      }
-      asideLabel={t("hero.addFriend")}
-      aside={
-        <>
-          <IncomingRequestsPanel />
-          <InviteAndAddPanel />
-          <FriendSuggestions compact />
-        </>
-      }
+      asideLabel={t("friends.asideLabel")}
+      aside={<FriendSuggestions compact />}
     >
       <FriendsList />
     </SocialPage>
@@ -64,17 +43,13 @@ export function FriendsView() {
 function FriendsList() {
   const t = useTranslations("Social");
   const locale = useLocale();
-  const friends = useFriends();
-  const counts = useSocialCounts();
+  const friends = useFriends(SOCIAL_FETCH_SIZE);
   const [query, setQuery] = useState("");
   const [action, setAction] = useState<PersonAction | null>(null);
 
   const shown = friends.items.filter((view) => matches(view, query.trim(), locale));
-  // Arama istemcide, yalnız yüklenmiş sayfalarda çalışır (serviste arama ucu yoktur); eksik kalan varsa söylenir.
-  const partial = query.trim() !== "" && friends.hasMore && !friends.loading;
-  const friendsCount = counts.data?.friends;
-  const overflow = friendsCount?.more ? "+" : "";
-  const total = friendsCount ? `${friendsCount.count}${overflow}` : String(friends.items.length);
+  const paging = useNumberedPages(friends, shown);
+  // Arama istemcidedir (serviste arama ucu yoktur); liste sonuna kadar yüklendiği için tüm arkadaşlarda çalışır.
 
   return (
     <section aria-label={t("friends.listLabel")} className="space-y-4">
@@ -84,39 +59,21 @@ function FriendsList() {
           placeholder={t("friends.searchPlaceholder")}
           value={query}
           maxLength={64}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            paging.setPage(1);
+          }}
         />
       </div>
 
-      {partial ? (
-        <output className="flex items-start gap-2 px-1 text-sm text-text-secondary">
-          <Icon name="info" className="mt-0.5 size-4 shrink-0" />
-          {t("friends.partialResults", { loaded: friends.items.length })}
-        </output>
-      ) : null}
-
       <FriendsResults
         friends={friends}
-        shown={shown}
+        shown={paging.visible}
         locked={action !== null}
         onIntent={(intent, view) => setAction({ kind: intent, person: view })}
       />
 
-      {!friends.loading && friends.items.length > 0 ? (
-        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-sm text-text-secondary" aria-live="polite">
-            {t("friends.showing", { shown: shown.length, total })}
-          </p>
-          {friends.hasMore ? (
-            <LoadMore
-              label={t("friends.loadMore")}
-              loading={friends.loadingMore}
-              failed={Boolean(friends.loadMoreError)}
-              onLoad={friends.loadMore}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <SocialPager list={friends} count={paging.count} page={paging.page} pageCount={paging.pageCount} onChange={paging.setPage} retryLabel={t("friends.loadMore")} />
 
       <PersonActionDialog action={action} onClose={() => setAction(null)} />
     </section>
@@ -136,6 +93,7 @@ function FriendsResults({
   onIntent: (intent: FriendIntent, view: FriendView) => void;
 }>) {
   const t = useTranslations("Social");
+  const openAddFriend = useOpenAddFriend();
   if (friends.loading) {
     return <ListSkeleton variant="cards" count={4} />;
   }
@@ -149,7 +107,7 @@ function FriendsResults({
         title={t("friends.emptyTitle")}
         body={t("friends.emptyBody")}
         action={
-          <button type="button" onClick={focusAddByCode} className={buttonClass("primary")}>
+          <button type="button" onClick={openAddFriend} className={buttonClass("primary")}>
             <Icon name="userPlus" className="size-4" />
             {t("hero.addFriend")}
           </button>
@@ -161,8 +119,8 @@ function FriendsResults({
     return <EmptyState icon="search" title={t("friends.noMatchTitle")} body={t("friends.noMatchBody")} />;
   }
   return (
-    // Sütun sayısı ekran değil liste genişliğine bağlıdır: kart 18rem'den daralırsa ad kesilir.
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
+    // Sütun sayısı ekran değil liste genişliğine bağlıdır (geniş ekranda satıra 4 kart).
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-4">
       {shown.map((view) => (
         <li key={view.friend.friendId} className="flex">
           <FriendCard view={view} onIntent={onIntent} disabled={locked} />

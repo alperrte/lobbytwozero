@@ -324,9 +324,9 @@
   --ltz-radius-panel: 1rem;
 }
 
-/* Aynı sayfalarda tıklanabilir her öğe el imleci gösterir (tarayıcı varsayılanı düğmede ok imlecidir). */
+/* Uygulamanın her yerinde tıklanabilir öğe el imleci gösterir (tarayıcı varsayılanı düğmede ok imlecidir). */
 @layer base {
-  .ltz-rounded :is(button, summary, [role="button"], [role="tab"], label:has(> input:is([type="radio"], [type="checkbox"]))):not(:disabled, [aria-disabled="true"]) {
+  :is(button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], label:has(> input:is([type="radio"], [type="checkbox"]))):not(:disabled, [aria-disabled="true"]) {
     cursor: pointer;
   }
 }

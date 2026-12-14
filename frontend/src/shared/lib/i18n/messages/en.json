@@ -434,7 +434,6 @@
     "news": "News",
     "forYou": "For You",
     "community": "Community",
-    "friends": "Friends",
     "messages": "Messages",
     "findTeam": "Find a Team",
     "events": "Events",
@@ -496,6 +495,7 @@
       "items": {
         "info": "Profile info",
         "profile": "My profile",
+        "friends": "Friends",
         "account": "Account settings",
         "logout": "Log out",
         "computers": "My computers"
@@ -4116,16 +4116,15 @@
     },
     "friends": {
       "listLabel": "Friend list",
+      "asideLabel": "Friend suggestions",
       "searchLabel": "Search your friends",
       "searchPlaceholder": "Search your friends…",
-      "showing": "Showing {shown} of {total} friends",
       "loadMore": "Load more",
       "loadingMore": "Loading…",
       "emptyTitle": "No friends yet",
       "emptyBody": "Share your invite code or enter a friend's code to send your first request.",
       "noMatchTitle": "No matching friends",
-      "noMatchBody": "Try a different search or filter.",
-      "partialResults": "Search applies only to the {loaded} friends loaded so far. Load more below to widen it."
+      "noMatchBody": "Try a different search or filter."
     },
     "card": {
       "message": "Send Message",
@@ -4270,6 +4269,8 @@
       "blockedPlayer": "Blocked player"
     },
     "addByName": {
+      "sent": "Sent",
+      "alreadyFriend": "Friend",
       "title": "Add by username",
       "label": "Username or display name",
       "placeholder": "Search players…",
@@ -5326,6 +5327,12 @@
       "pickBody": "Open a chat from the list or start a new one."
     }
   },
+  "Pager": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page number"
+  },
   "Lfp": {
     "meta": {
       "active": "Find Team",
@@ -5579,12 +5586,6 @@
       "loading": "Searching…",
       "empty": "No game starts with that name.",
       "error": "Could not load games."
-    },
-    "pager": {
-      "label": "Pages",
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page number"
     }
   },
   "Event": {

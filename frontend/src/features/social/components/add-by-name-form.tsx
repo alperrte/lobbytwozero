@@ -2,15 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
+import { useSession } from "@/features/auth";
 import { Avatar } from "@/shared/components/ui/avatar";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
+import { useFriends, useOutgoingRequests } from "../hooks/use-social-data";
 import { useSocialMutations } from "../hooks/use-social-mutations";
 import { socialErrorKey, type SocialErrorKey } from "../services/social-errors";
 import { searchPeople } from "../services/social-service";
 import type { SocialPerson } from "../types/social.types";
 import { useAnnounce, useClearAnnouncement } from "./social-announcer";
+import { ProfileNameLink } from "./profile-name-link";
 import { usePerson } from "./use-person";
 
 /** user-service arama kuralı: 2-32 karakter. */
@@ -24,6 +27,11 @@ export function AddByNameForm() {
   const clearAnnouncement = useClearAnnouncement();
   const mutations = useSocialMutations();
   const describe = usePerson();
+  const myId = useSession().me?.accountId;
+  const friends = useFriends(50);
+  const friendIds = new Set(friends.items.map((view) => view.profile.userId));
+  const outgoing = useOutgoingRequests(50);
+  const requestedIds = new Set(outgoing.items.map((view) => view.profile.userId));
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SocialPerson[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -61,6 +69,9 @@ export function AddByNameForm() {
     }
   }
 
+  // Aramada kendi hesabın da döner; kendine istek gönderilemez.
+  const found = results?.filter((person) => person.profile.userId !== myId);
+
   return (
     <div>
       <h3 className="mb-2 text-sm font-medium text-text-primary">{t("addByName.title")}</h3>
@@ -86,28 +97,37 @@ export function AddByNameForm() {
           {error === "queryTooShort" ? t("addByName.tooShort") : t(`errors.${error}`)}
         </p>
       ) : null}
-      {results?.length === 0 ? <output className="mt-2 block text-sm text-text-secondary">{t("addByName.empty")}</output> : null}
-      {results?.length ? (
+      {found?.length === 0 ? <output className="mt-2 block text-sm text-text-secondary">{t("addByName.empty")}</output> : null}
+      {found?.length ? (
         <ul aria-label={t("addByName.results")} className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-          {results.map((person) => {
+          {found.map((person) => {
             const { name, handle, avatarUrl } = describe(person.profile);
             return (
               <li key={person.profile.userId} className="flex items-center gap-3 rounded-panel border border-border bg-surface-elevated/50 p-2.5">
                 <Avatar seed={person.profile.avatarSeed} imageUrl={avatarUrl} name={name} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-text-primary">{name}</p>
+                  <p className="truncate text-sm font-semibold text-text-primary"><ProfileNameLink userId={person.profile.userId}>{name}</ProfileNameLink></p>
                   {handle ? <p className="truncate text-xs text-text-secondary">{handle}</p> : null}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => send(person)}
-                  disabled={mutations.busy}
-                  aria-label={t("addByName.sendNamed", { name })}
-                  className={buttonClass("primary", "sm", "h-8 shrink-0 px-2.5 text-xs")}
-                >
-                  <Icon name="userPlus" className="size-4" />
-                  {t("addByName.send")}
-                </button>
+                {friendIds.has(person.profile.userId) ? (
+                  <span className="shrink-0 text-xs font-semibold text-text-secondary">{t("addByName.alreadyFriend")}</span>
+                ) : requestedIds.has(person.profile.userId) ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-success">
+                    <Icon name="check" className="size-4" />
+                    {t("addByName.sent")}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => send(person)}
+                    disabled={mutations.busy}
+                    aria-label={t("addByName.sendNamed", { name })}
+                    className={buttonClass("primary", "sm", "h-8 shrink-0 px-2.5 text-xs")}
+                  >
+                    <Icon name="userPlus" className="size-4" />
+                    {t("addByName.send")}
+                  </button>
+                )}
               </li>
             );
           })}

@@ -434,7 +434,6 @@
     "news": "Haberler",
     "forYou": "Sana Özel",
     "community": "Topluluk",
-    "friends": "Arkadaşlar",
     "messages": "Mesajlar",
     "findTeam": "Takım Bul",
     "events": "Etkinlikler",
@@ -496,6 +495,7 @@
       "items": {
         "info": "Profil bilgisi",
         "profile": "Profilim",
+        "friends": "Arkadaşlar",
         "account": "Hesap ayarları",
         "logout": "Çıkış yap",
         "computers": "Bilgisayarlarım"
@@ -4116,16 +4116,15 @@
     },
     "friends": {
       "listLabel": "Arkadaş listesi",
+      "asideLabel": "Arkadaş önerileri",
       "searchLabel": "Arkadaşlarında ara",
       "searchPlaceholder": "Arkadaşlarında ara…",
-      "showing": "{shown} / {total} arkadaş gösteriliyor",
       "loadMore": "Daha fazla yükle",
       "loadingMore": "Yükleniyor…",
       "emptyTitle": "Henüz arkadaşın yok",
       "emptyBody": "Davet kodunu paylaş ya da bir arkadaşının kodunu girerek ilk isteğini gönder.",
       "noMatchTitle": "Eşleşen arkadaş yok",
-      "noMatchBody": "Aramayı ya da filtreyi değiştirmeyi dene.",
-      "partialResults": "Arama yalnız şu ana kadar yüklenen {loaded} arkadaşına uygulanıyor. Aşağıdan daha fazlasını yükleyerek kapsamı genişletebilirsin."
+      "noMatchBody": "Aramayı ya da filtreyi değiştirmeyi dene."
     },
     "card": {
       "message": "Mesaj Gönder",
@@ -4270,6 +4269,8 @@
       "blockedPlayer": "Engellenen oyuncu"
     },
     "addByName": {
+      "sent": "Gönderildi",
+      "alreadyFriend": "Arkadaşın",
       "title": "Kullanıcı adıyla ekle",
       "label": "Kullanıcı adı ya da görünen ad",
       "placeholder": "Oyuncu ara…",
@@ -5326,6 +5327,12 @@
       "pickBody": "Soldaki listeden bir sohbet aç ya da yeni bir sohbet başlat."
     }
   },
+  "Pager": {
+    "label": "Sayfalar",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "page": "Sayfa numarası"
+  },
   "Lfp": {
     "meta": {
       "active": "Takım Bul",
@@ -5579,12 +5586,6 @@
       "loading": "Aranıyor…",
       "empty": "Bu adla başlayan oyun yok.",
       "error": "Oyunlar getirilemedi."
-    },
-    "pager": {
-      "label": "Sayfalar",
-      "previous": "Önceki",
-      "next": "Sonraki",
-      "page": "Sayfa numarası"
     }
   },
   "Event": {
