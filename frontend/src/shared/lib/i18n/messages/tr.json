@@ -4102,13 +4102,9 @@
     },
     "hero": {
       "friendsTitle": "Arkadaşlarım",
-      "friendsSubtitle": "Ekibin burada. Bir sonraki oyuna birlikte girin.",
       "requestsTitle": "Arkadaşlık İstekleri",
-      "requestsSubtitle": "Yeni bağlantıları yönet, ekibini büyüt.",
       "sentTitle": "Gönderilen İstekler",
-      "sentSubtitle": "Yanıt bekleyen davetlerini takip et.",
       "blockedTitle": "Engellenen Kullanıcılar",
-      "blockedSubtitle": "Sosyal deneyiminin kontrolü sende.",
       "addFriend": "Arkadaş Ekle"
     },
     "tabs": {
@@ -5369,6 +5365,7 @@
       "EXPIRED": "Süresi Dolmuş"
     },
     "card": {
+      "contactDraft": "{game} ilanın için yazıyorum.",
       "player": "Oyuncu",
       "anyTime": "Zaman belirtilmedi",
       "details": "İlan bilgileri",
@@ -5378,54 +5375,63 @@
       "micOptional": "Mikrofon isteğe bağlı",
       "expires": "Bitiş: {time}"
     },
+    "view": {
+      "label": "Görünüm",
+      "grid": "Izgara",
+      "list": "Liste"
+    },
+    "detail": {
+      "players": "Aranan",
+      "playTime": "Oyun zamanı",
+      "mic": "Mikrofon",
+      "expires": "İlan bitişi"
+    },
     "filters": {
+      "more": "Daha fazla filtre",
+      "less": "Daha az filtre",
       "title": "Filtreler",
       "clear": "Temizle",
-      "show": "Göster",
-      "hide": "Gizle",
       "game": "Oyun",
-      "allGames": "Tüm oyunlar",
+      "allGames": "Oyun ara",
       "selectedGame": "Seçili oyun",
-      "clearGame": "Oyun süzgecini kaldır",
-      "pickGame": "Oyun seç",
+      "clearGame": "Oyun filtresini kaldır",
       "close": "Kapat",
       "platform": "Platform",
       "all": "Tümü",
       "skill": "Seviye",
-      "skillPlaceholder": "Ör. Altın, Elmas",
+      "skillPlaceholder": "Tüm seviyeler",
       "role": "Rol",
-      "rolePlaceholder": "Ör. Destek, Nişancı",
+      "rolePlaceholder": "Tüm roller",
       "when": "Oyun zamanı",
-      "anyTime": "Tüm tarihler",
+      "anyTime": "Tüm zamanlar",
       "whenOptions": {
         "today": "Bugün",
         "tomorrow": "Yarın",
-        "week": "Önümüzdeki 7 gün"
+        "week": "Önümüzdeki 7 gün",
+        "month": "Bu ay"
       },
-      "hours": "Saat aralığı",
-      "hourFrom": "Başlangıç saati",
-      "hourTo": "Bitiş saati",
-      "hourAny": "Fark etmez",
-      "hourNextDay": "Aralık ertesi güne geçiyor.",
+      "hourAny": "Tüm saatler",
       "mic": "Mikrofon",
-      "micAny": "Fark etmez",
+      "micAny": "Tümü",
       "micRequired": "Gerekli",
-      "micOptional": "Gerekmeyen"
+      "micOptional": "Gerekmeyen",
+      "pickDay": "Takvimden gün seç…",
+      "hourFrom": "Saatten",
+      "hourTo": "Saate"
     },
     "active": {
       "title": "Oyun Arkadaşı Bul",
-      "subtitle": "Oyununu seç. Ekibini bul. Lobiye katıl.",
       "loadingCount": "İlanlar yükleniyor",
-      "count": "{more, select, more {{count}+ aktif ilan} other {{count} aktif ilan}}",
+      "count": "{count} aktif ilan",
       "search": "İlanlarda ara",
-      "searchPlaceholder": "Oyun adı ya da açıklamada ara",
+      "searchPlaceholder": "Açıklamada ara",
       "emptyTitle": "Şu an açık ilan yok",
       "emptyBody": "İlk ilanı sen aç; aradığın oyuncular seni bulsun.",
       "noMatchTitle": "Eşleşen ilan yok",
-      "noMatchBody": "Süzgeçleri gevşet ya da farklı bir arama dene.",
-      "loadMore": "Daha fazla ilan"
+      "noMatchBody": "Filtreleri gevşet ya da farklı bir arama dene."
     },
     "errors": {
+      "inappropriate": "Açıklama, seviye ya da rolde uygunsuz bir ifade var. Düzeltip tekrar dene.",
       "listingNotFound": "İlan bulunamadı ya da artık görüntülenemiyor.",
       "notOwner": "Bu ilan sana ait değil.",
       "notOpen": "İlan kapatılmış ya da süresi dolmuş.",
@@ -5437,7 +5443,7 @@
       "catalogUnavailable": "Oyun kataloğuna şu an ulaşılamıyor. Biraz sonra tekrar dene.",
       "blockCheckUnavailable": "Gizlilik denetimi şu an yapılamıyor. Biraz sonra tekrar dene.",
       "cannotContactSelf": "Kendi ilanına mesaj gönderemezsin.",
-      "invalidFilter": "Süzgeç değerlerinden biri geçersiz.",
+      "invalidFilter": "Filtre değerlerinden biri geçersiz.",
       "invalidPlayTime": "Oyun zamanı geçersiz.",
       "playTimeAfterExpiry": "Oyun, ilan bitmeden başlamalı.",
       "invalidField": "Bazı alanlar geçersiz. İşaretli alanları kontrol et.",
@@ -5451,7 +5457,6 @@
       "generic": "Bir şeyler ters gitti. Tekrar dene."
     },
     "form": {
-      "breadcrumb": "Konum",
       "createTitle": "İlan Oluştur",
       "createSubtitle": "Aradığın ekibi birkaç adımda bir araya getir.",
       "editTitle": "İlanı Düzenle",
@@ -5464,7 +5469,6 @@
         "description": "İlan Açıklaması"
       },
       "game": "Oyun",
-      "pickGame": "Oyun seç",
       "changeGame": "Değiştir",
       "gameLocked": "Oyunu değiştirmek için yeni ilan aç.",
       "platform": "Platform",
@@ -5508,6 +5512,7 @@
         "rolesRequired": "En az bir rol ekle.",
         "playersRange": "Oyuncu sayısı 1 ile 50 arasında olmalı.",
         "descriptionRequired": "Açıklama yaz.",
+        "descriptionTooShort": "Açıklama en az 10 karakter olmalı.",
         "descriptionTooLong": "Açıklama en fazla {max} karakter olabilir.",
         "endNeedsStart": "Bitiş için önce başlangıç seç.",
         "startInPast": "Başlangıç geçmişte olamaz.",
@@ -5525,17 +5530,25 @@
       "previewGame": "Oyun seçilmedi",
       "previewRole": "Rol",
       "previewDescription": "Açıklaman burada görünecek.",
-      "you": "Sen"
+      "you": "Sen",
+      "picker": {
+        "placeholder": "gg.aa.yyyy",
+        "open": "{field}: takvimi aç",
+        "dialog": "Tarih seç",
+        "today": "Bugün",
+        "clear": "Temizle",
+        "prevMonth": "Önceki ay",
+        "nextMonth": "Sonraki ay",
+        "month": "Ay",
+        "year": "Yıl",
+        "invalid": "Geçerli bir tarih yaz (ör. {example}).",
+        "hour": "{field}: saat",
+        "minute": "{field}: dakika"
+      },
+      "back": "Geri"
     },
     "mine": {
       "title": "İlanlarım",
-      "subtitle": "İlanlarını güncelle, arayışını tamamladığında kapat.",
-      "summary": "İlan durumları",
-      "countLabel": {
-        "OPEN": "aktif ilan",
-        "CLOSED": "kapalı ilan",
-        "EXPIRED": "süresi dolmuş ilan"
-      },
       "filter": "Duruma göre süz",
       "all": "Tümü",
       "emptyTitle": "Henüz ilanın yok",
@@ -5558,8 +5571,20 @@
       "closed": "{game} ilanı kapatıldı.",
       "detailTitle": "İlan detayı",
       "closedAt": "Kapatıldı: {time}",
-      "expiryNote": "Süresi dolan ilanlar aktif listeden otomatik kaldırılır.",
       "truncated": "Yalnız son 200 ilan gösteriliyor."
+    },
+    "gameSearch": {
+      "placeholder": "Oyun adı yaz",
+      "short": "En az 2 harf yaz.",
+      "loading": "Aranıyor…",
+      "empty": "Bu adla başlayan oyun yok.",
+      "error": "Oyunlar getirilemedi."
+    },
+    "pager": {
+      "label": "Sayfalar",
+      "previous": "Önceki",
+      "next": "Sonraki",
+      "page": "Sayfa numarası"
     }
   },
   "Event": {

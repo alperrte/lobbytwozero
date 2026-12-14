@@ -20,6 +20,7 @@ export type LfpErrorKey =
   | "invalidPlayTime"
   | "playTimeAfterExpiry"
   | "invalidField"
+  | "inappropriate"
   | "messagingNotAllowed"
   | "unauthenticated"
   | "forbidden"
@@ -45,6 +46,7 @@ const byCode: Readonly<Record<string, LfpErrorKey>> = {
   INVALID_PLAY_TIME: "invalidPlayTime",
   PLAY_TIME_AFTER_EXPIRY: "playTimeAfterExpiry",
   INVALID_DESCRIPTION: "invalidField",
+  INAPPROPRIATE_LANGUAGE: "inappropriate",
   INVALID_SKILL_LEVEL: "invalidField",
   INVALID_ROLES: "invalidField",
   INVALID_DURATION: "invalidField",

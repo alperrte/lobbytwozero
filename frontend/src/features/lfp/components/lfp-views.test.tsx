@@ -11,34 +11,22 @@ const OWNER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const GAME = "22222222-2222-4222-8222-222222222222";
 
 const api = { search: vi.fn(), mine: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), close: vi.fn(), contact: vi.fn() };
+const searchGames = vi.fn(async () => ({ items: [{ game: { gameId: GAME, title: "Rift Protocol" } }] }));
 vi.mock("../services/lfp-api", () => ({
   lfpApi: api,
+  searchGames: (...args: []) => searchGames(...args),
   fetchGameCards: vi.fn(async () => ({ items: [] }))
 }));
 
 vi.mock("@/features/auth", () => ({ useRequireSession: () => ({ status: "authenticated", me: { accountId: ME } }) }));
 vi.mock("@/features/social", () => ({
   fetchProfileCards: async (ids: readonly string[]) =>
-    new Map(ids.filter((id) => id === OWNER).map((id) => [id, { userId: id, username: "deniz", displayName: "Deniz", avatarPath: null }])),
-  SocialHero: ({ title, action }: { title: string; action?: ReactNode }) => (
-    <header>
-      <h1>{title}</h1>
-      {action}
-    </header>
-  )
+    new Map(ids.filter((id) => id === OWNER).map((id) => [id, { userId: id, username: "deniz", displayName: "Deniz", avatarPath: null }]))
 }));
 vi.mock("@/features/game/components/game-cover", () => ({
   coverOf: () => null,
   GameCover: ({ children }: { children?: ReactNode }) => <div data-testid="cover">{children}</div>
 }));
-vi.mock("@/features/game/components/game-picker", () => ({
-  GamePicker: ({ onPick }: { onPick: (game: { gameId: string; title: string }) => void }) => (
-    <button type="button" onClick={() => onPick({ gameId: GAME, title: "Rift Protocol" })}>
-      Test oyununu seç
-    </button>
-  )
-}));
-
 let search = new URLSearchParams();
 const replace = vi.fn();
 const push = vi.fn();
@@ -91,13 +79,19 @@ beforeEach(() => {
   push.mockReset();
 });
 
+async function pickGame() {
+  fireEvent.change(screen.getByRole("combobox", { name: "Oyun" }), { target: { value: "Rift" } });
+  fireEvent.click(await screen.findByRole("option", { name: "Rift Protocol" }));
+}
+
 describe("ListingsView", () => {
   it("açık ilanları kart olarak listeler: sahip, oyun, etiketler, mikrofon ve süre", async () => {
     api.search.mockResolvedValue({ items: [listing(), listing({ id: "33333333-3333-4333-8333-333333333333", ownerId: ME, gameTitle: "Ashen Crown", skillLevel: "Altın" })], nextCursor: null });
     renderView(<ListingsView />);
     const card = (await screen.findByRole("heading", { name: "Rift Protocol", level: 3 })).closest("article")!;
     expect(await within(card).findByText(/^Deniz/)).toHaveTextContent("Deniz@deniz");
-    expect(within(card).getByText("Seviye belirtilmedi")).toBeInTheDocument();
+    expect(within(card).queryByText("Seviye belirtilmedi")).not.toBeInTheDocument();
+    expect(within(card).getByText("Destek")).toBeInTheDocument();
     expect(within(card).getByText("Mikrofon gerekli")).toBeInTheDocument();
     expect(within(card).getByText("2 oyuncu aranıyor")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Deniz ile mesajlaş" })).toBeInTheDocument();
@@ -106,16 +100,15 @@ describe("ListingsView", () => {
     expect(screen.getByRole("heading", { name: "2 aktif ilan" })).toBeInTheDocument();
   });
 
-  it("sunucunun verdiği toplamı gösterir; saat aralığı iki saat seçilince uygulanır", async () => {
-    api.search.mockResolvedValue({ items: [listing()], nextCursor: "c", total: 40 });
+  it("sunucunun verdiği toplamı gösterir; saat sınırlarından biri tek başına uygulanır", async () => {
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: null, total: 40 });
     renderView(<ListingsView />);
     expect(await screen.findByRole("heading", { name: "40 aktif ilan" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("combobox", { name: "Başlangıç saati" }));
-    fireEvent.click(screen.getByRole("option", { name: "22:00" }));
-    expect(replace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("combobox", { name: "Bitiş saati" }));
-    fireEvent.click(screen.getByRole("option", { name: "02:00" }));
-    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?hourFrom=22&hourTo=2", { scroll: false });
+    expect(screen.queryByRole("combobox", { name: "Saatten" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Daha fazla filtre" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Saatten" }));
+    fireEvent.click(screen.getByRole("option", { name: "20:00" }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?hourFrom=20", { scroll: false });
   });
 
   it("adres çubuğundaki süzgeçleri istekte kullanır; süzgeç değişince adresi günceller", async () => {
@@ -123,12 +116,35 @@ describe("ListingsView", () => {
     api.search.mockResolvedValue({ items: [], nextCursor: null });
     renderView(<ListingsView />);
     await screen.findByText("Eşleşen ilan yok");
-    expect(api.search).toHaveBeenCalledWith({ q: "ranked", platform: "XBOX", micRequired: true, gameId: undefined, skillLevel: undefined, role: undefined, when: undefined }, { limit: 12 }, expect.anything());
+    expect(api.search).toHaveBeenCalledWith({ q: "ranked", platform: "XBOX", micRequired: true, gameId: undefined, skillLevel: undefined, role: undefined, when: undefined }, { limit: 12, page: 1 }, expect.anything());
     fireEvent.click(screen.getByRole("combobox", { name: "Platform" }));
     fireEvent.click(screen.getByRole("option", { name: "PC" }));
     expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?q=ranked&platform=PC&mic=required", { scroll: false });
     fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
     expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?q=ranked", { scroll: false });
+  });
+
+  it("sağ üstteki Izgara/Liste seçimi adres çubuğunda tutulur ve süzgeç değişince korunur", async () => {
+    search = new URLSearchParams({ view: "list" });
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: null, total: 1 });
+    renderView(<ListingsView />);
+    const toggle = await screen.findByRole("group", { name: "Görünüm" });
+    expect(within(toggle).getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("combobox", { name: "Platform" }));
+    fireEvent.click(screen.getByRole("option", { name: "PC" }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?platform=PC&view=list", { scroll: false });
+    fireEvent.click(within(toggle).getByRole("button", { name: "Izgara" }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul", { scroll: false });
+  });
+
+  it("karta tıklayınca detay açılır: açıklamanın tamamı ve mesaj düğmesi", async () => {
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: null, total: 1 });
+    renderView(<ListingsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rift Protocol" }));
+    const dialog = screen.getByRole("dialog", { hidden: true, name: "İlan detayı" });
+    expect(within(dialog).getByText("Akşam ranked için iki oyuncu.")).not.toHaveClass("line-clamp-2");
+    expect(within(dialog).getByText("İlan bitişi")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { hidden: true, name: "Deniz ile mesajlaş" })).toBeInTheDocument();
   });
 
   it("Mesaj Gönder: iletişim izni alınır ve mesajlar sayfasına gidilir; engelde neden gösterilir", async () => {
@@ -138,6 +154,7 @@ describe("ListingsView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Deniz ile mesajlaş" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/tr/mesajlar?to=${OWNER}`));
     expect(api.contact).toHaveBeenCalledWith(listing().id);
+    expect(sessionStorage.getItem(`ltz.message-draft.${OWNER}`)).toBe("Rift Protocol ilanın için yazıyorum.");
 
     // Yönlendirme sürerken düğme "açılıyor" durumunda kalır; hata durumu ayrı bir açılışta denenir.
     cleanup();
@@ -147,15 +164,27 @@ describe("ListingsView", () => {
     expect(await screen.findByText("İlan kapatılmış ya da süresi dolmuş.")).toBeInTheDocument();
   });
 
-  it("devamı varsa daha fazla ilan imleçle yüklenir; hata yeniden denenebilir", async () => {
-    api.search
-      .mockResolvedValueOnce({ items: [listing()], nextCursor: "c1" })
-      .mockResolvedValueOnce({ items: [listing({ id: "44444444-4444-4444-8444-444444444444", gameTitle: "Iron Tide" })], nextCursor: null });
+  it("sayfalar arasında Önceki, Sonraki ve sayfa numarasıyla gezilir; uçlarda düğme kapalıdır", async () => {
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: null, total: 25 });
     renderView(<ListingsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Daha fazla ilan" }));
-    expect(await screen.findByRole("heading", { name: "Iron Tide", level: 3 })).toBeInTheDocument();
-    expect(api.search.mock.calls[1][1]).toEqual({ limit: 12, cursor: "c1" });
-    expect(screen.queryByRole("button", { name: "Daha fazla ilan" })).not.toBeInTheDocument();
+    const pager = await screen.findByRole("navigation", { name: "Sayfalar" });
+    expect(api.search).toHaveBeenLastCalledWith(expect.anything(), { limit: 12, page: 1 }, expect.anything());
+    expect(within(pager).getByRole("button", { name: "Önceki" })).toBeDisabled();
+    fireEvent.click(within(pager).getByRole("button", { name: "Sonraki" }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?page=2", { scroll: true });
+    const number = within(pager).getByRole("textbox", { name: "Sayfa numarası" });
+    fireEvent.change(number, { target: { value: "99" } });
+    fireEvent.blur(number);
+    expect(replace).toHaveBeenLastCalledWith("/tr/takim-bul?page=3", { scroll: true });
+  });
+
+  it("son sayfada Sonraki kapalıdır", async () => {
+    search = new URLSearchParams({ page: "3" });
+    api.search.mockResolvedValue({ items: [listing()], nextCursor: null, total: 25 });
+    renderView(<ListingsView />);
+    const pager = await screen.findByRole("navigation", { name: "Sayfalar" });
+    expect(within(pager).getByRole("button", { name: "Sonraki" })).toBeDisabled();
+    expect(within(pager).getByRole("button", { name: "Önceki" })).toBeEnabled();
   });
 
   it("liste okunamazsa neden ve tekrar dene gösterir", async () => {
@@ -189,8 +218,7 @@ describe("CreateListingView", () => {
   it("doldurulan formu sunucu sözleşmesindeki gövdeyle gönderir ve ilanlarıma döner", async () => {
     api.create.mockResolvedValue(listing({ ownerId: ME }));
     renderView(<CreateListingView />);
-    fireEvent.click(screen.getByRole("button", { name: "Oyun seç" }));
-    fireEvent.click(screen.getByRole("button", { name: "Test oyununu seç" }));
+    await pickGame();
     fireEvent.click(screen.getByRole("radio", { name: "PlayStation" }));
     const roles = screen.getByRole("textbox", { name: /Rol/ });
     fireEvent.change(roles, { target: { value: "Destek" } });
@@ -215,15 +243,39 @@ describe("CreateListingView", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/tr/takim-bul/ilanlarim"));
   });
 
+  it("oyuncu sayısı silinip boş bırakılabilir", () => {
+    renderView(<CreateListingView />);
+    const players = screen.getByRole("spinbutton", { name: /oyuncu/i });
+    fireEvent.change(players, { target: { value: "" } });
+    expect(players).toHaveValue(null);
+    fireEvent.change(players, { target: { value: "4" } });
+    expect(players).toHaveValue(4);
+  });
+
+  it("oyunu değiştirmekten vazgeçince seçili oyun geri gelir", async () => {
+    renderView(<CreateListingView />);
+    await pickGame();
+    fireEvent.click(screen.getByRole("button", { name: "Değiştir" }));
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Oyun" }), { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Değiştir" })).toBeInTheDocument();
+  });
+
+  it("tek harfte oyun aranmaz", () => {
+    searchGames.mockClear();
+    renderView(<CreateListingView />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Oyun" }), { target: { value: "r" } });
+    expect(screen.getByRole("status")).toHaveTextContent("En az 2 harf yaz.");
+    expect(searchGames).not.toHaveBeenCalled();
+  });
+
   it("sunucu hatasını gösterir (açık ilan sınırı)", async () => {
     api.create.mockRejectedValue(new ApiHttpError(409, { code: "OPEN_LISTING_LIMIT" }));
     renderView(<CreateListingView />);
-    fireEvent.click(screen.getByRole("button", { name: "Oyun seç" }));
-    fireEvent.click(screen.getByRole("button", { name: "Test oyununu seç" }));
+    await pickGame();
     fireEvent.click(screen.getByRole("radio", { name: "PC" }));
     const roles = screen.getByRole("textbox", { name: /Rol/ });
     fireEvent.change(roles, { target: { value: "Nişancı" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "İlan açıklaması" }), { target: { value: "x" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "İlan açıklaması" }), { target: { value: "Sakin bir ekip arıyorum" } });
     fireEvent.click(screen.getByRole("button", { name: /İlanı Yayınla/ }));
     expect(await screen.findByText("Aynı anda en fazla 5 açık ilanın olabilir. Önce birini kapat.")).toBeInTheDocument();
     // Yazılıp eklenmemiş rol de gönderime katılır.

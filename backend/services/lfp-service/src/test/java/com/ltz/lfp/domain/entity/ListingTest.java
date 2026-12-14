@@ -78,7 +78,7 @@ class ListingTest {
         Instant later = NOW.plusSeconds(600);
 
         listing.update(ListingContent.of(Platform.XBOX, "Gold", List.of("Tank", "Healer"), 4, null, null, true,
-                "Yeni"), later, WINDOW);
+                "Yeni açıklama metni"), later, WINDOW);
 
         assertThat(listing.getPlatform()).isEqualTo(Platform.XBOX);
         assertThat(listing.getRoles()).containsExactly("Tank", "Healer");
@@ -140,6 +140,6 @@ class ListingTest {
     }
 
     private static ListingContent content(Instant start, Instant end) {
-        return ListingContent.of(Platform.PC, null, List.of("Support"), 2, start, end, false, "Açıklama");
+        return ListingContent.of(Platform.PC, null, List.of("Support"), 2, start, end, false, "Sakin bir ekip arıyorum");
     }
 }

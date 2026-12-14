@@ -7141,7 +7141,7 @@ Ortak kurallar (aşağıdaki tüm LFP uçları için; görevler LTZ-UMT-LFP-01 (
     "playTimeStart": "ISO-8601 (UTC) veya null",
     "playTimeEnd": "ISO-8601 (UTC) veya null",
     "micRequired": "boolean",
-    "description": "string (1–1000, düz metin; satır sonu korunur)",
+    "description": "string (10–1000, düz metin; satır sonu korunur)",
     "status": "OPEN | CLOSED | EXPIRED",
     "expiresAt": "ISO-8601 (UTC)",
     "createdAt": "ISO-8601 (UTC)",
@@ -7178,7 +7178,7 @@ Authenticated (sahip = token sahibi)
   "playTimeStart": "ISO-8601, opsiyonel — planlanan başlangıç (LFP-07)",
   "playTimeEnd": "ISO-8601, opsiyonel — yalnız başlangıçla birlikte (LFP-07)",
   "micRequired": "boolean, zorunlu (LFP-08)",
-  "description": "string, zorunlu, 1–1000 (LFP-09)",
+  "description": "string, zorunlu, 10–1000 (LFP-09)",
   "durationHours": "int, opsiyonel, 1–168; verilmezse 24 (LFP-15)"
 }
 ```
@@ -7195,7 +7195,7 @@ Kurallar:
 `Listing` (`status: OPEN`, `closedAt: null`). `Location: /api/v1/lfp/listings/{id}`.
 
 #### Hata Durumları
-- 400: Eksik/biçimsiz alan, bilinmeyen alan ya da platform (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); `INVALID_DESCRIPTION`, `INVALID_SKILL_LEVEL`, `INVALID_ROLES`, `INVALID_DURATION`, `INVALID_PLAY_TIME`, `PLAY_TIME_AFTER_EXPIRY`
+- 400: Eksik/biçimsiz alan, bilinmeyen alan ya da platform (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); `INVALID_DESCRIPTION` (10 karakterden kısa ya da 1000'den uzun), `INAPPROPRIATE_LANGUAGE` (açıklama, seviye ya da rolde küfür; kelime bazlı liste, eksiksiz değildir; 14.12.2026), `INVALID_SKILL_LEVEL`, `INVALID_ROLES`, `INVALID_DURATION`, `INVALID_PLAY_TIME`, `PLAY_TIME_AFTER_EXPIRY`
 - 401: Kimlik yok/geçersiz (`UNAUTHENTICATED`)
 - 409: Açık ilan sınırı (`OPEN_LISTING_LIMIT`)
 - 413: İstek gövdesi 8 KB'yi aşıyor (`PAYLOAD_TOO_LARGE`)
@@ -7233,16 +7233,19 @@ Tüm süzgeçler opsiyoneldir ve birlikte (VE) uygulanır; arama bu serviste yap
 - skillLevel: string (en çok 50) — seviye metninde geçen ifade (büyük/küçük harf duyarsız). Seviyesi **belirtilmemiş** ilanlar da eşleşir (LFP-11 "seviye (belirtilmişse)": seviye beklentisi olmayan ilan her seviyeye açıktır)
 - role: string (en çok 30) — ilanın rollerinden biriyle tam eşleşme (büyük/küçük harf duyarsız)
 - playFrom / playTo: ISO-8601 (`Z` ile, ör. `2026-11-14T18:00:00Z`) — planlanan başlangıç bu aralıkta; oyun zamanı belirtilmemiş ilan zaman süzgecinde eşleşmez. `playFrom > playTo` `400 INVALID_FILTER`
-- hourFrom / hourTo: tam sayı 0-23 — her gün için geçerli saat aralığı: planlanan başlangıcın `timeZone` dilimindeki saati `hourFrom:00` ile `hourTo:00` (dahil) arasında olan ilanlar. `hourFrom > hourTo` ise aralık gece yarısını aşar (ör. 22-2). İkisi birlikte verilmeli ve farklı olmalıdır; aksi `400 INVALID_FILTER`. Oyun zamanı belirtilmemiş ilan eşleşmez
-- timeZone: IANA bölge adı (ör. `Europe/Istanbul`) — saat aralığı verilince zorunlu; bilinmeyen ad ya da ofset (`+03:00`) `400 INVALID_FILTER`. Saat aralığı yoksa yok sayılır
+- hourFrom / hourTo: tam sayı 0-23 — her gün için geçerli saat sınırları: planlanan başlangıcın `timeZone` dilimindeki saati `hourFrom:00` ve sonrası, `hourTo:00` (dahil) ve öncesi. Biri tek başına verilebilir; ikisi de verilip `hourFrom > hourTo` ise aralık gece yarısını aşar (ör. 22-2). İkisi aynıysa `400 INVALID_FILTER`. Oyun zamanı belirtilmemiş ilan eşleşmez
+- timeZone: IANA bölge adı (ör. `Europe/Istanbul`) — saat sınırı verilince zorunlu; bilinmeyen ad ya da ofset (`+03:00`) `400 INVALID_FILTER`. Saat sınırı yoksa yok sayılır
 - micRequired: boolean
 - q: string (en çok 100) — oyun adında ya da açıklamada geçen ifade (büyük/küçük harf duyarsız; `%` ve `_` joker değil, düz karakterdir)
-- limit, cursor: sayfalama (ortak kurallar)
+- limit: sayfa boyutu (ortak kurallar)
+- page: tam sayı, 1-10000, varsayılan 1 — numaralı sayfa; aralık dışı `400 INVALID_FILTER`
 
 Metin süzgeçlerinde kontrol karakteri ya da sınırı aşan uzunluk `400 INVALID_FILTER`; boş metin süzgeci yok sayılır.
 
 #### Response — 200
-`{ "items": [Listing], "nextCursor": "string veya null", "total": "tam sayı veya null" }` — `total`, süzgeçlere uyan ve isteyene görünen (engelli sahipler düşülmüş) tüm ilanların sayısıdır; yalnız ilk sayfada (`cursor` yokken) dolar. `items` yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. İsteyenle arasında engel olan sahiplerin ilanları atlanır (LFP-17); sayfayı doldurmak için en çok 3 parti okunur, bu yüzden sayfa `limit`'ten kısa olabilir — `nextCursor` doluysa devamı vardır (boş sayfa + dolu imleç de geçerlidir). İmleç son incelenen ilandır; tekrar ya da atlama olmaz.
+`{ "items": [Listing], "nextCursor": null, "total": tam sayı }` — `items` yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. `total`, süzgeçlere uyan ve isteyene görünen ilanların sayısıdır; sayfa sayısı `ceil(total / limit)` ile bulunur. İsteyenle arasında engel olan sahiplerin ilanları sorgunun dışında bırakılır (LFP-17), bu yüzden son sayfa dışında her sayfa `limit` kadar ilan taşır. Son sayfadan sonrası boş `items` döner.
+
+> 2026-12-14: `cursor` parametresi aramadan kaldırıldı, yerine `page` geldi. Tek tüketici Frontend'dir ve aynı değişiklikte güncellendi.
 
 #### Hata Durumları
 - 400: `INVALID_FILTER`, `INVALID_PAGE_SIZE`, `INVALID_CURSOR`, biçimsiz parametre (`MALFORMED_REQUEST`)
@@ -7255,10 +7258,10 @@ Frontend:
 API Gateway üzerinden /api/v1/lfp/listings
 
 Diğer mikroservisler:
-social-service `POST /internal/v1/blocks/check` (ilk sayfada süzgece uyan tüm sahipler 100'lük gruplarla bir kez sorulur, sonraki sayfalarda parti başına tek çağrı; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
+social-service `POST /internal/v1/blocks/check` (her istekte süzgece uyan tüm sahipler 100'lük gruplarla sorulur; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
 
 #### Test Durumu
-UNIT + INTEGRATION — `ListingSearchTest` (sıra, durumlar, sayfalama, her süzgeç ve birleşimi, joker kaçışı, geçersiz parametreler), `ListingExpiryTest`, `ListingPrivacyContactTest` (iki yönlü engel, sayfa doldurma, tek çağrı, fail-closed). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
+UNIT + INTEGRATION — `ListingSearchTest` (sıra, durumlar, sayfalama, her süzgeç ve birleşimi, joker kaçışı, geçersiz parametreler), `ListingExpiryTest`, `ListingPrivacyContactTest` (iki yönlü engel, engellilerin sayfa hesabından düşmesi, tek çağrı, fail-closed). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
 
 ### LFP — Kendi ilanlarım
 
@@ -7355,7 +7358,7 @@ Tam değiştirme: değiştirilebilen alanların hepsi gönderilir. Alan kurallar
   "playTimeStart": "ISO-8601, opsiyonel",
   "playTimeEnd": "ISO-8601, opsiyonel",
   "micRequired": "boolean, zorunlu",
-  "description": "string, zorunlu, 1–1000",
+  "description": "string, zorunlu, 10–1000",
   "version": "long, zorunlu — son okunan ilandaki değer"
 }
 ```

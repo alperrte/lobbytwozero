@@ -40,8 +40,9 @@ describe("validateForm (sunucu kuralının aynası)", () => {
   it("açıklama karakter (code point) ile sayılır; satır sonu serbest, kontrol karakteri değil", () => {
     expect(validateForm(valid({ description: "🎮".repeat(1000) }), { mode: "create", now: NOW })).toEqual({});
     expect(validateForm(valid({ description: "a".repeat(1001) }), { mode: "create", now: NOW }).description).toBe("descriptionTooLong");
-    expect(validateForm(valid({ description: "satır\nsatır" }), { mode: "create", now: NOW })).toEqual({});
-    expect(validateForm(valid({ description: "a\u0007b" }), { mode: "create", now: NOW }).description).toBe("invalidCharacters");
+    expect(validateForm(valid({ description: "birinci satır\nikinci satır" }), { mode: "create", now: NOW })).toEqual({});
+    expect(validateForm(valid({ description: "uzun bir a\u0007b metni" }), { mode: "create", now: NOW }).description).toBe("invalidCharacters");
+    expect(validateForm(valid({ description: "  kısa  " }), { mode: "create", now: NOW }).description).toBe("descriptionTooShort");
   });
 
   it("oyun zamanı: geçmişte olamaz, ilan bitmeden başlar, bitiş sonra ve en çok 24 saat", () => {
@@ -116,15 +117,19 @@ describe("süzgeç ↔ adres", () => {
     });
   });
 
-  it("saat aralığını yalnız iki geçerli ve farklı saatle okur, tek süzgeç sayar", () => {
+  it("saat sınırlarını ayrı ayrı okur; geçersiz ve aynı saatleri atlar, iki sınırı tek süzgeç sayar", () => {
     const filters = filtersFromParams(new URLSearchParams({ hourFrom: "22", hourTo: "2" }));
     expect(filters).toMatchObject({ hourFrom: 22, hourTo: 2 });
     expect(filtersToQuery(filters)).toEqual({ hourFrom: "22", hourTo: "2" });
     expect(activeFilterCount(filters)).toBe(1);
-    for (const [hourFrom, hourTo] of [["22", "22"], ["24", "2"], ["2", "-1"], ["a", "3"]]) {
-      expect(filtersFromParams(new URLSearchParams({ hourFrom, hourTo })).hourFrom).toBeUndefined();
-    }
-    expect(filtersFromParams(new URLSearchParams({ hourFrom: "22" })).hourFrom).toBeUndefined();
+    expect(filtersToQuery(filtersFromParams(new URLSearchParams({ hourFrom: "20" })))).toEqual({ hourFrom: "20" });
+    expect(filtersToQuery(filtersFromParams(new URLSearchParams({ hourFrom: "24", hourTo: "5" })))).toEqual({ hourTo: "5" });
+    expect(filtersToQuery(filtersFromParams(new URLSearchParams({ hourFrom: "22", hourTo: "22" })))).toEqual({});
+  });
+
+  it("takvimden seçilen günü okur, olmayan günü atlar", () => {
+    expect(filtersFromParams(new URLSearchParams({ when: "2026-12-03" })).when).toBe("2026-12-03");
+    expect(filtersFromParams(new URLSearchParams({ when: "2026-02-31" })).when).toBeUndefined();
   });
 
   it("geri yazar ve aramayı süzgeç sayısına katmaz", () => {

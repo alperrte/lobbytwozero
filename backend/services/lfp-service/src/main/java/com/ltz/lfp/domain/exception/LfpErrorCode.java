@@ -2,7 +2,8 @@ package com.ltz.lfp.domain.exception;
 
 /** LFP API'nin istemciye dönen hata sözleşmesi (HTTP durumu + kod + güvenli açıklama). */
 public enum LfpErrorCode {
-    INVALID_DESCRIPTION(400, "The description must contain 1 to 1000 visible characters."),
+    INVALID_DESCRIPTION(400, "The description must contain 10 to 1000 visible characters."),
+    INAPPROPRIATE_LANGUAGE(400, "The listing text contains inappropriate language."),
     INVALID_SKILL_LEVEL(400, "The skill level must contain 1 to 50 visible characters on a single line."),
     INVALID_ROLES(400, "Between 1 and 5 distinct roles of 1 to 30 characters each are required."),
     INVALID_DURATION(400, "The listing duration is out of the allowed range."),

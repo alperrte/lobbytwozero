@@ -24,10 +24,10 @@ const calls = () => lfpRequest.mock.calls.map(([path, options]) => `${options?.m
 
 describe("lfpApi uç eşlemesi (docs/api.md → LFP)", () => {
   it("arama süzgeçlerini ve sayfalamayı sorguya yazar; boş süzgeç gönderilmez", async () => {
-    await lfpApi.search({ q: "ranked %", gameId: G, platform: "PC", skillLevel: "Altın", role: "Destek", micRequired: false }, { limit: 12, cursor: "c+/=" });
+    await lfpApi.search({ q: "ranked %", gameId: G, platform: "PC", skillLevel: "Altın", role: "Destek", micRequired: false }, { limit: 6, page: 2 });
     await lfpApi.search({});
     expect(calls()).toEqual([
-      `GET /api/v1/lfp/listings?q=ranked+%25&gameId=${G}&platform=PC&skillLevel=Alt%C4%B1n&role=Destek&micRequired=false&limit=12&cursor=c%2B%2F%3D`,
+      `GET /api/v1/lfp/listings?q=ranked+%25&gameId=${G}&platform=PC&skillLevel=Alt%C4%B1n&role=Destek&micRequired=false&limit=6&page=2`,
       "GET /api/v1/lfp/listings"
     ]);
   });
@@ -91,6 +91,11 @@ describe("playWindow", () => {
     expect(new Date(tomorrow.playTo!).getDate()).toBe(25);
     const week = playWindow("week", now);
     expect(new Date(week.playTo!).getDate()).toBe(30);
+    const month = playWindow("month", now);
+    expect(new Date(month.playTo!).getMonth()).toBe(11);
+    const picked = playWindow("2026-12-03", now);
+    expect(new Date(picked.playFrom!)).toEqual(new Date(2026, 11, 3, 0, 0));
+    expect(new Date(picked.playTo!).getDate()).toBe(3);
     expect(playWindow(undefined, now)).toEqual({});
   });
 });

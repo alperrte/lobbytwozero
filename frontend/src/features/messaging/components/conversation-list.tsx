@@ -183,7 +183,7 @@ function ConversationRow({
           <Icon name="users" className="size-5" />
         </span>
       ) : (
-        <Avatar seed={summary.peerUserId ?? summary.id} imageUrl={peer?.avatarUrl} size="sm" />
+        <Avatar seed={summary.peerUserId ?? summary.id} imageUrl={peer?.avatarUrl} name={peer?.name} size="sm" />
       )}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">

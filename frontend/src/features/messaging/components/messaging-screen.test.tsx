@@ -115,6 +115,14 @@ describe("MessagingScreen", () => {
     expect(screen.getByText("Bir sohbet seç")).toBeInTheDocument();
   });
 
+  it("hazır mesajla gelinen birebir sohbette kutu o metinle açılır ve metin bir kez kullanılır", async () => {
+    sessionStorage.setItem(`ltz.message-draft.${PEER}`, "Rift Protocol ilanın için yazıyorum.");
+    openDirect();
+    renderScreen();
+    expect(await within(await thread()).findByDisplayValue("Rift Protocol ilanın için yazıyorum.")).toBeInTheDocument();
+    expect(sessionStorage.getItem(`ltz.message-draft.${PEER}`)).toBeNull();
+  });
+
   it("sohbet seçimi adres çubuğuna yazılır; arama listeyi süzer", async () => {
     renderScreen();
     fireEvent.click(await screen.findByRole("button", { name: /Gece Takımı/ }));

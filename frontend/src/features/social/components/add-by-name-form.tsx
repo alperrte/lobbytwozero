@@ -93,7 +93,7 @@ export function AddByNameForm() {
             const { name, handle, avatarUrl } = describe(person.profile);
             return (
               <li key={person.profile.userId} className="flex items-center gap-3 rounded-panel border border-border bg-surface-elevated/50 p-2.5">
-                <Avatar seed={person.profile.avatarSeed} imageUrl={avatarUrl} size="sm" />
+                <Avatar seed={person.profile.avatarSeed} imageUrl={avatarUrl} name={name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-text-primary">{name}</p>
                   {handle ? <p className="truncate text-xs text-text-secondary">{handle}</p> : null}

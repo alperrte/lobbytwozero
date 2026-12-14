@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
+import { takeMessageDraft } from "@/shared/lib/messaging/draft";
 import { Icon } from "@/shared/components/ui/icons";
 import { iconButtonClass } from "@/shared/components/ui/styles";
 import { usePopover } from "@/shared/hooks/use-popover";
@@ -25,6 +26,8 @@ type Upload =
 
 type ComposerProps = {
   conversationId: ConversationId;
+  /** Birebir sohbette karşı taraf; grupta yoktur. */
+  peerId?: string | null;
   replyTo: Message | null;
   replyAuthor: PersonView | null;
   onCancelReply: () => void;
@@ -37,7 +40,7 @@ type ComposerProps = {
  * gönderilmez). Görsel seçilince istemcide küçültülür (≤1600 px, ≤1 MB) ve hemen yüklenir; ilerleme ve iptal gösterilir
  * (web-rules §7.2). Yüklenen görsel isteğe bağlı açıklamayla gönderilir; GIF seçilince doğrudan gönderilir.
  */
-export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, onSent }: ComposerProps) {
+export function Composer({ conversationId, peerId, replyTo, replyAuthor, onCancelReply, onSent }: ComposerProps) {
   const t = useTranslations("Messaging");
   const { api, send } = useMessaging();
   const snippet = useMessageSnippet();
@@ -59,6 +62,19 @@ export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, 
     setIssue(null);
     setUpload(null);
   }
+
+  // Başka ekrandan hazır metinle gelindiyse (ör. ilan kartı) kutu onunla açılır; yazılmış metin ezilmez.
+  useEffect(() => {
+    if (!peerId) return;
+    // Zamanlayıcı: sohbet değişimindeki sıfırlamadan sonra uygulanır; erken sökülürse metin depoda kalır.
+    const timer = setTimeout(() => {
+      const draft = takeMessageDraft(peerId);
+      if (!draft) return;
+      setBody((current) => current || draft);
+      textareaRef.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [conversationId, peerId]);
 
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus();

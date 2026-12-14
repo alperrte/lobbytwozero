@@ -142,7 +142,7 @@ export function NewConversationDialog({ onClose, onOpened }: Readonly<{ onClose:
                     onClick={() => void run(() => openDirect(id))}
                     className="flex w-full items-center gap-3 rounded-panel px-2 py-2 text-start hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
                   >
-                    <Avatar seed={id} imageUrl={view.avatarUrl} size="sm" />
+                    <Avatar seed={id} imageUrl={view.avatarUrl} name={view.name} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{view.name}</span>
                       {view.handle ? <span className="block truncate text-xs text-text-secondary">{view.handle}</span> : null}
@@ -280,7 +280,7 @@ export function GroupInfoDialog({
                 const self = member.userId === state.meId;
                 return (
                   <li key={member.userId} className="flex flex-wrap items-center gap-3 rounded-panel px-2 py-2 hover:bg-surface-elevated">
-                    <Avatar seed={member.userId} imageUrl={view.avatarUrl} size="sm" />
+                    <Avatar seed={member.userId} imageUrl={view.avatarUrl} name={view.name} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{self ? t("group.youMember", { name: view.name }) : view.name}</span>
                       <span className="block text-xs text-text-secondary">{t(`group.role.${member.role}`)}</span>

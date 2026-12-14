@@ -30,27 +30,27 @@ function withQuery(path: string, query: Record<string, string | number | boolean
 /** Zaman ön ayarını kullanıcının yerel gününe göre UTC aralığına çevirir (sunucu `Z` ile ISO ister). */
 export function playWindow(preset: ListingFilters["when"], now = new Date()): { playFrom?: string; playTo?: string } {
   if (!preset) return {};
-  const start = new Date(now);
+  const picked = /^(\d{4})-(\d{2})-(\d{2})$/.exec(preset);
+  const start = picked ? new Date(Number(picked[1]), Number(picked[2]) - 1, Number(picked[3])) : new Date(now);
   start.setHours(0, 0, 0, 0);
-  const days = preset === "week" ? 7 : 1;
   if (preset === "tomorrow") start.setDate(start.getDate() + 1);
-  const from = preset === "today" || preset === "week" ? now : start;
+  const from = preset === "tomorrow" || picked ? start : now;
   const end = new Date(start);
-  end.setDate(end.getDate() + days);
+  end.setDate(end.getDate() + (preset === "week" ? 7 : preset === "month" ? 30 : 1));
   return { playFrom: from.toISOString(), playTo: new Date(end.getTime() - 1000).toISOString() };
 }
 
 export const lfpApi = {
-  search(filters: ListingFilters, page: { limit?: number; cursor?: string | null } = {}, signal?: AbortSignal) {
+  search(filters: ListingFilters, page: { limit?: number; page?: number } = {}, signal?: AbortSignal) {
     const { when, ...rest } = filters;
     return lfpRequest<ListingPage>(
       withQuery(BASE, {
         ...rest,
         ...playWindow(when),
         // Saatler kullanıcının saat diliminde seçilir; sunucu hangi dilim olduğunu bilmelidir.
-        timeZone: rest.hourFrom === undefined ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timeZone: rest.hourFrom === undefined && rest.hourTo === undefined ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone,
         limit: page.limit,
-        cursor: page.cursor ?? undefined
+        page: page.page
       }),
       { signal }
     );
@@ -100,6 +100,12 @@ export function fetchGameCards(gameIds: readonly string[], signal?: AbortSignal)
     body: JSON.stringify({ gameIds: ids }),
     signal
   });
+}
+
+/** Oyun adının başından eşleşen ilk 8 oyun (game-service herkese açık katalog; tüm katalog hiç çekilmez). */
+export function searchGames(query: string, signal?: AbortSignal): Promise<{ items: { game: GameCard }[] }> {
+  const params = new URLSearchParams({ q: query, size: "8", sort: "TITLE", direction: "ASC" });
+  return apiRequest<{ items: { game: GameCard }[] }>(`/api/v1/game/games?${params.toString()}`, { signal });
 }
 
 export type LfpSource = typeof lfpApi;

@@ -4102,13 +4102,9 @@
     },
     "hero": {
       "friendsTitle": "My Friends",
-      "friendsSubtitle": "Your squad is here. Jump into the next match together.",
       "requestsTitle": "Friend Requests",
-      "requestsSubtitle": "Manage new connections and grow your squad.",
       "sentTitle": "Sent Requests",
-      "sentSubtitle": "Keep track of invites waiting for an answer.",
       "blockedTitle": "Blocked Users",
-      "blockedSubtitle": "You stay in control of your social experience.",
       "addFriend": "Add Friend"
     },
     "tabs": {
@@ -5369,6 +5365,7 @@
       "EXPIRED": "Expired"
     },
     "card": {
+      "contactDraft": "I'm writing about your {game} listing.",
       "player": "Player",
       "anyTime": "No time set",
       "details": "Listing details",
@@ -5378,54 +5375,63 @@
       "micOptional": "Mic optional",
       "expires": "Ends: {time}"
     },
+    "view": {
+      "label": "View",
+      "grid": "Grid",
+      "list": "List"
+    },
+    "detail": {
+      "players": "Looking for",
+      "playTime": "Play time",
+      "mic": "Microphone",
+      "expires": "Listing ends"
+    },
     "filters": {
+      "more": "More filters",
+      "less": "Fewer filters",
       "title": "Filters",
       "clear": "Clear",
-      "show": "Show",
-      "hide": "Hide",
       "game": "Game",
-      "allGames": "All games",
+      "allGames": "Search games",
       "selectedGame": "Selected game",
       "clearGame": "Remove game filter",
-      "pickGame": "Pick a game",
       "close": "Close",
       "platform": "Platform",
       "all": "All",
       "skill": "Level",
-      "skillPlaceholder": "e.g. Gold, Diamond",
+      "skillPlaceholder": "All levels",
       "role": "Role",
-      "rolePlaceholder": "e.g. Support, Sniper",
+      "rolePlaceholder": "All roles",
       "when": "Play time",
-      "anyTime": "Any date",
+      "anyTime": "Any time",
       "whenOptions": {
         "today": "Today",
         "tomorrow": "Tomorrow",
-        "week": "Next 7 days"
+        "week": "Next 7 days",
+        "month": "This month"
       },
-      "hours": "Time of day",
-      "hourFrom": "From hour",
-      "hourTo": "To hour",
-      "hourAny": "Any",
-      "hourNextDay": "The range runs past midnight.",
+      "hourAny": "All hours",
       "mic": "Microphone",
-      "micAny": "Any",
+      "micAny": "All",
       "micRequired": "Required",
-      "micOptional": "Not required"
+      "micOptional": "Not required",
+      "pickDay": "Pick a day…",
+      "hourFrom": "From hour",
+      "hourTo": "To hour"
     },
     "active": {
       "title": "Find a Teammate",
-      "subtitle": "Pick your game. Find your squad. Join the lobby.",
       "loadingCount": "Loading listings",
-      "count": "{more, select, more {{count}+ active listings} other {{count} active listings}}",
+      "count": "{count, plural, one {# active listing} other {# active listings}}",
       "search": "Search listings",
-      "searchPlaceholder": "Search game name or description",
+      "searchPlaceholder": "Search descriptions",
       "emptyTitle": "No open listings right now",
       "emptyBody": "Open the first listing and let players find you.",
       "noMatchTitle": "No matching listings",
-      "noMatchBody": "Loosen the filters or try a different search.",
-      "loadMore": "More listings"
+      "noMatchBody": "Loosen the filters or try a different search."
     },
     "errors": {
+      "inappropriate": "The description, level or role contains inappropriate language. Please fix it and try again.",
       "listingNotFound": "Listing not found or no longer visible.",
       "notOwner": "This listing isn't yours.",
       "notOpen": "The listing is closed or expired.",
@@ -5451,7 +5457,6 @@
       "generic": "Something went wrong. Try again."
     },
     "form": {
-      "breadcrumb": "Location",
       "createTitle": "Create Listing",
       "createSubtitle": "Bring the squad you're looking for together in a few steps.",
       "editTitle": "Edit Listing",
@@ -5464,7 +5469,6 @@
         "description": "Listing Description"
       },
       "game": "Game",
-      "pickGame": "Pick a game",
       "changeGame": "Change",
       "gameLocked": "To change the game, open a new listing.",
       "platform": "Platform",
@@ -5508,6 +5512,7 @@
         "rolesRequired": "Add at least one role.",
         "playersRange": "Players needed must be between 1 and 50.",
         "descriptionRequired": "Write a description.",
+        "descriptionTooShort": "The description must be at least 10 characters.",
         "descriptionTooLong": "Description can be at most {max} characters.",
         "endNeedsStart": "Pick a start before the end.",
         "startInPast": "The start can't be in the past.",
@@ -5525,17 +5530,25 @@
       "previewGame": "No game selected",
       "previewRole": "Role",
       "previewDescription": "Your description will appear here.",
-      "you": "You"
+      "you": "You",
+      "picker": {
+        "placeholder": "mm/dd/yyyy",
+        "open": "{field}: open calendar",
+        "dialog": "Pick a date",
+        "today": "Today",
+        "clear": "Clear",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "month": "Month",
+        "year": "Year",
+        "invalid": "Enter a valid date (e.g. {example}).",
+        "hour": "{field}: hour",
+        "minute": "{field}: minute"
+      },
+      "back": "Back"
     },
     "mine": {
       "title": "My Listings",
-      "subtitle": "Update your listings and close them when you've found your team.",
-      "summary": "Listing statuses",
-      "countLabel": {
-        "OPEN": "active",
-        "CLOSED": "closed",
-        "EXPIRED": "expired"
-      },
       "filter": "Filter by status",
       "all": "All",
       "emptyTitle": "You have no listings yet",
@@ -5558,8 +5571,20 @@
       "closed": "The {game} listing was closed.",
       "detailTitle": "Listing details",
       "closedAt": "Closed: {time}",
-      "expiryNote": "Expired listings are removed from the active list automatically.",
       "truncated": "Only the latest 200 listings are shown."
+    },
+    "gameSearch": {
+      "placeholder": "Type a game name",
+      "short": "Type at least 2 letters.",
+      "loading": "Searching…",
+      "empty": "No game starts with that name.",
+      "error": "Could not load games."
+    },
+    "pager": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page number"
     }
   },
   "Event": {

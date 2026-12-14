@@ -68,10 +68,10 @@ public class ListingController {
                                       @RequestParam(required = false) Integer hourTo,
                                       @RequestParam(required = false) String timeZone,
                                       @RequestParam(required = false) Integer limit,
-                                      @RequestParam(required = false) String cursor) {
+                                      @RequestParam(required = false) Integer page) {
         ListingSearch search = new ListingSearch(gameId, platform, skillLevel, role, playFrom, playTo, micRequired, q,
                 hourFrom, hourTo, timeZone);
-        return ListingPageResponse.from(listingQueries.search(AuthenticatedUser.id(jwt), search, limit, cursor));
+        return ListingPageResponse.from(listingQueries.search(AuthenticatedUser.id(jwt), search, limit, page));
     }
 
     /** Sahibin kendi ilanları (tüm durumlar); {@code status} okuma anındaki duruma göre süzer. */

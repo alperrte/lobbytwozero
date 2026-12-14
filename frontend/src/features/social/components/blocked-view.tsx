@@ -22,10 +22,7 @@ export function BlockedView() {
   return (
     <SocialPage
       section="blocked"
-      icon="shield"
-      figures={1}
       title={t("hero.blockedTitle")}
-      subtitle={t("hero.blockedSubtitle")}
       asideLabel={t("howBlocking.title")}
       aside={<BlockingInfoPanel />}
     >
@@ -58,7 +55,7 @@ function BlockedList() {
                 key={view.block.blockedUserId}
                 className="flex flex-wrap items-center gap-4 rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/35 motion-reduce:transition-none"
               >
-                <Avatar seed={view.profile.avatarSeed} imageUrl={person.avatarUrl} size="lg" ring />
+                <Avatar seed={view.profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="lg" ring />
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate font-display text-xl font-semibold text-text-primary">{person.name}</p>
                   {person.handle ? <p className="truncate text-sm text-text-secondary">{person.handle}</p> : null}

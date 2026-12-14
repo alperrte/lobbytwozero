@@ -40,9 +40,7 @@ export function FriendsView() {
   return (
     <SocialPage
       section="friends"
-      icon="users"
       title={t("hero.friendsTitle")}
-      subtitle={t("hero.friendsSubtitle")}
       heroAction={
         <button type="button" onClick={focusAddByCode} className={buttonClass("primary", "md", "h-11 px-5 text-base")}>
           <Icon name="userPlus" className="size-5" />

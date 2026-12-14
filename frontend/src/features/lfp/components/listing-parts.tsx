@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
-import { SocialHero } from "@/features/social";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -32,28 +31,16 @@ const tabs: ReadonlyArray<{ id: Section; href: AppPathname; icon: IconName }> = 
   { id: "mine", href: "/find-team/mine", icon: "fileText" }
 ];
 
-/** Takım Bul iskeleti: sosyal sayfalarla aynı başlık kartı, "İlan Oluştur" eylemi ve iki bölüm sekmesi. */
+/** Takım Bul iskeleti: iki bölüm sekmesi ve aynı satırda "İlan Oluştur" eylemi. */
 export function LfpShell({
   section,
   title,
-  subtitle,
-  aside,
   children
-}: Readonly<{ section: Section; title: string; subtitle: string; aside?: ReactNode; children: ReactNode }>) {
+}: Readonly<{ section: Section; title: string; children: ReactNode }>) {
   const t = useTranslations("Lfp");
   return (
-    <div className="space-y-5">
-      <SocialHero
-        icon="usersRound"
-        title={title}
-        subtitle={subtitle}
-        action={
-          <Link href="/find-team/new" className={buttonClass("primary", "md", "h-11 px-5")}>
-            <Icon name="userPlus" className="size-4" />
-            {t("actions.create")}
-          </Link>
-        }
-      />
+    <div className="ltz-rounded space-y-5">
+      <h1 className="sr-only">{title}</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label={t("tabs.label")}>
           <ul className="flex gap-2">
@@ -79,7 +66,10 @@ export function LfpShell({
             })}
           </ul>
         </nav>
-        {aside}
+        <Link href="/find-team/new" className={buttonClass("primary", "md", "h-11 px-5")}>
+          <Icon name="userPlus" className="size-4" />
+          {t("actions.create")}
+        </Link>
       </div>
       {children}
     </div>

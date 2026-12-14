@@ -37,7 +37,7 @@ export function FriendCard({ view, disabled = false, onIntent }: FriendCardProps
       className="group @container relative flex min-w-0 flex-1 flex-col gap-4 rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none sm:p-5"
     >
       <div className="relative flex min-w-0 items-center gap-4">
-        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="lg" ring />
+        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="lg" ring />
         <div className="min-w-0">
           <h3 id={nameId} className="truncate font-display text-xl font-semibold text-text-primary">
             {person.name}

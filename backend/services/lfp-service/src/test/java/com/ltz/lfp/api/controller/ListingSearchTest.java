@@ -51,39 +51,37 @@ class ListingSearchTest extends IntegrationTestSupport {
     }
 
     @Test
-    void sayfalamaImlecleIlerlerTekrarVeAtlamaYok() throws Exception {
+    void numaraliSayfalarEnYenidenBaslarTekrarVeAtlamaYok() throws Exception {
         UUID gameId = games.addGame("Phasmophobia");
         List<String> created = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             created.add(0, openListing(newUser(), listingBody(gameId)).toString());
         }
+        String base = "?gameId=" + gameId + "&limit=2";
 
-        List<String> seen = new ArrayList<>();
-        String cursor = null;
-        int pages = 0;
-        do {
-            String query = "?gameId=" + gameId + "&limit=2" + (cursor == null ? "" : "&cursor=" + cursor);
-            String body = search(newUser(), query).andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString();
-            seen.addAll(JsonPath.<List<String>>read(body, "$.items[*].id"));
-            cursor = JsonPath.read(body, "$.nextCursor");
-            pages++;
-        } while (cursor != null && pages < 10);
+        List<String> seen = new ArrayList<>(ids(base));
+        seen.addAll(ids(base + "&page=2"));
+        seen.addAll(ids(base + "&page=3"));
 
-        assertThat(pages).isEqualTo(3);
         assertThat(seen).containsExactlyElementsOf(created);
+        search(newUser(), base + "&page=4").andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.total").value(5));
     }
 
     @Test
-    void sayfaBoyutuVeImlecDogrulanir() throws Exception {
+    void sayfaBoyutuVeNumarasiDogrulanir() throws Exception {
         UUID viewer = newUser();
         search(viewer, "?limit=0").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PAGE_SIZE"));
         search(viewer, "?limit=51").andExpect(status().isBadRequest());
         search(viewer, "?limit=50").andExpect(status().isOk());
-        search(viewer, "?cursor=bozuk!!").andExpect(status().isBadRequest())
+        search(viewer, "?page=0").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+        search(viewer, "?page=10001").andExpect(status().isBadRequest());
+        search(viewer, "?page=iki").andExpect(status().isBadRequest());
+        mine(viewer, "?cursor=bozuk!!").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
-        search(viewer, "?cursor=" + "A".repeat(200)).andExpect(status().isBadRequest());
+        mine(viewer, "?cursor=" + "A".repeat(200)).andExpect(status().isBadRequest());
     }
 
     // ---------------------------------------------------------------- LFP-11 süzgeçler
@@ -182,11 +180,21 @@ class ListingSearchTest extends IntegrationTestSupport {
     }
 
     @Test
+    void tekSaatVerilinceOSaattenSonrasiYaDaOSaateKadar() throws Exception {
+        UUID gameId = games.addGame("Open Ended");
+        UUID noon = openListing(newUser(), lasting(gameId, localTime(1, 12, 0)));
+        UUID late = openListing(newUser(), lasting(gameId, localTime(1, 22, 0)));
+        String base = "?gameId=" + gameId + "&timeZone=Europe/Istanbul";
+
+        assertThat(ids(base + "&hourFrom=20")).containsExactly(late.toString());
+        assertThat(ids(base + "&hourTo=20")).containsExactly(noon.toString());
+    }
+
+    @Test
     void saatSuzgeciEksikYaDaGecersizseReddedilir() throws Exception {
         UUID viewer = newUser();
         for (String query : List.of(
-                "?hourFrom=20&timeZone=Europe/Istanbul",
-                "?hourTo=20&timeZone=Europe/Istanbul",
+                "?hourFrom=20",
                 "?hourFrom=20&hourTo=20&timeZone=Europe/Istanbul",
                 "?hourFrom=-1&hourTo=5&timeZone=Europe/Istanbul",
                 "?hourFrom=1&hourTo=24&timeZone=Europe/Istanbul",
@@ -196,21 +204,6 @@ class ListingSearchTest extends IntegrationTestSupport {
             search(viewer, query).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
         }
-    }
-
-    @Test
-    void toplamYalnizIlkSayfadaVeSayfaBoyutundanBagimsiz() throws Exception {
-        UUID gameId = games.addGame("Deep Rock Galactic");
-        for (int i = 0; i < 3; i++) {
-            openListing(newUser(), listingBody(gameId));
-        }
-
-        String first = search(newUser(), "?gameId=" + gameId + "&limit=2")
-                .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.total").value(3))
-                .andReturn().getResponse().getContentAsString();
-        search(newUser(), "?gameId=" + gameId + "&limit=2&cursor=" + JsonPath.read(first, "$.nextCursor"))
-                .andExpect(jsonPath("$.total").doesNotExist());
     }
 
     @Test
