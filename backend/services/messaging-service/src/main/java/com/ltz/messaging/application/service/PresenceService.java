@@ -24,9 +24,9 @@ import com.ltz.messaging.infrastructure.persistence.repository.ConversationMembe
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Çevrimiçi durumu ve "yazıyor" sinyali. Sohbette aktif üyelere, arkadaş listesinde arkadaşlara görünür; iki kişi arasında herhangi
- * yönde engel varsa birbirlerini görmezler. Engel durumu öğrenilemezse hiçbir şey gösterilmez (fail-closed, hata
- * üretmeden: bunlar yardımcı bilgidir). Network çağrısı sırasında DB transaction'ı açık tutulmaz.
+ * Çevrimiçi durumu ve "yazıyor" sinyali. Sohbette aktif üyelere, arkadaş listesinde arkadaşlara görünür; iki kişi
+ * arasında herhangi yönde engel varsa birbirlerini görmezler. Engel durumu öğrenilemezse hiçbir şey gösterilmez
+ * (fail-closed, hata üretmeden: bunlar yardımcı bilgidir). Network çağrısı sırasında DB transaction'ı açık tutulmaz.
  */
 @Slf4j
 @Service
@@ -80,6 +80,7 @@ public class PresenceService {
         }
     }
 
+    /** "Yazıyor" sinyalini engel olmayan diğer üyelere iletir; sık gönderilirse reddedilir. */
     public void typing(UUID actor, UUID conversationId) {
         List<UUID> others = otherMembers(actor, conversationId);
         if (!typingLimiter.tryAcquire(actor)) {
@@ -107,6 +108,7 @@ public class PresenceService {
                 .toList();
     }
 
+    /** Aralarında engel olmayanlar; engel sorgulanamıyorsa hiç kimse (durum sızdırılmaz). */
     private List<UUID> visibleTo(UUID userId, List<UUID> others) {
         if (others.isEmpty()) {
             return others;

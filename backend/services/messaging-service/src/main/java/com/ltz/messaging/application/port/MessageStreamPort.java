@@ -43,10 +43,9 @@ public interface MessageStreamPort {
     void publish(Map<UUID, MessageView> perRecipient);
 
     /**
-     * Mesaj değişikliği olayını ({@link #DELETED_EVENT}, {@link #REACTION_EVENT}, {@link #HIDDEN_EVENT},
-     * {@link #PINS_EVENT}) alıcıların açık
-     * akışlarına iletir. Olay {@code id} taşımaz; kaçıran istemci yeniden bağlanınca açık sohbetin son sayfasını yeniden
-     * çeker (ADR 0001).
+     * Mesaj değişikliği olayını ({@link #DELETED_EVENT}, {@link #REACTION_EVENT}, {@link #HIDDEN_EVENT}, {@link
+     * #PINS_EVENT}) alıcıların açık akışlarına iletir. Olay {@code id} taşımaz; kaçıran istemci yeniden bağlanınca açık
+     * sohbetin son sayfasını yeniden çeker (ADR 0001).
      */
     void publishEvent(String eventName, Map<UUID, ?> payloadByRecipient);
 

@@ -13,6 +13,7 @@ import com.ltz.social.domain.entity.InviteCode;
 
 import jakarta.persistence.LockModeType;
 
+/** {@code friend_invite_codes} tablosu: davet kodları. */
 public interface InviteCodeRepository extends JpaRepository<InviteCode, UUID> {
 
     /** Kullanıcının etkin (iptal edilmemiş) kodu; süresi dolmuş olsa da iptal edilene kadar etkin sayılır. */

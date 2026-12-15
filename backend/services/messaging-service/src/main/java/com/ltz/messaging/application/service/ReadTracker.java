@@ -40,9 +40,9 @@ public class ReadTracker {
     /**
      * Üyenin işaretçisini {@code targetSeq}'e ilerletir. Üye satırı önce kilitlenip yeniden okunur: eşzamanlı okumalar
      * sıraya girer ve aralığın başı güncel işaretçiden alınır, böylece aralıklar çakışmaz ve boşluk bırakmaz. Kilit
-     * PostgreSQL'de {@code FOR NO KEY UPDATE}'dir; {@code FOR UPDATE} olsaydı {@code message_read_ranges} yabancı anahtar
-     * eklemesinin aldığı {@code KEY SHARE} ile çakışıp kilitlenmeye yol açardı. Kilitli {@code refresh} şarttır;
-     * gönderim yolunda üye daha önce kilitsiz yüklenmiştir. Çağıranın transaction'ına katılır.
+     * PostgreSQL'de {@code FOR NO KEY UPDATE}'dir; {@code FOR UPDATE} olsaydı {@code message_read_ranges} yabancı
+     * anahtar eklemesinin aldığı {@code KEY SHARE} ile çakışıp kilitlenmeye yol açardı. Kilitli {@code refresh}
+     * şarttır; gönderim yolunda üye daha önce kilitsiz yüklenmiştir. Çağıranın transaction'ına katılır.
      *
      * @param targetSeq sohbetin son mesajını aşmamalıdır (çağıran sınırlar)
      * @return işaretçi ilerlediyse yazılan aralık; ilerlemediyse ya da üye bu arada ayrıldıysa boş

@@ -25,12 +25,14 @@ public class PinController {
     private final ConversationPinService conversationPins;
     private final MessagePinService messagePins;
 
+    /** Sohbeti listenin başına sabitler (yalnız kendin için). */
     @PutMapping(MessagingApiPaths.CONVERSATION_PIN)
     public ResponseEntity<Void> pinConversation(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         conversationPins.pin(AuthenticatedUser.id(jwt), conversationId);
         return ResponseEntity.noContent().build();
     }
 
+    /** Sohbet sabitini kaldırır. */
     @DeleteMapping(MessagingApiPaths.CONVERSATION_PIN)
     public ResponseEntity<Void> unpinConversation(@AuthenticationPrincipal Jwt jwt,
                                                   @PathVariable UUID conversationId) {
@@ -38,11 +40,13 @@ public class PinController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Sohbette sabitlenmiş mesajlar. */
     @GetMapping(MessagingApiPaths.PINNED_MESSAGES)
     public PinnedMessagesResponse pinnedMessages(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         return PinnedMessagesResponse.from(messagePins.list(AuthenticatedUser.id(jwt), conversationId));
     }
 
+    /** Mesajı sohbette sabitler (tüm üyeler görür). */
     @PutMapping(MessagingApiPaths.MESSAGE_PIN)
     public ResponseEntity<Void> pinMessage(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                            @PathVariable UUID messageId) {
@@ -50,6 +54,7 @@ public class PinController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Mesaj sabitini kaldırır. */
     @DeleteMapping(MessagingApiPaths.MESSAGE_PIN)
     public ResponseEntity<Void> unpinMessage(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                              @PathVariable UUID messageId) {

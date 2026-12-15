@@ -137,8 +137,8 @@ public class ConversationMember {
     }
 
     /**
-     * Sohbeti yalnız bu üye için siler: şimdiye kadarki mesajlar (medya ve sabitler dahil) ona görünmez olur, yeni mesaj
-     * gelene kadar sohbet listesinde yer almaz. Okuma işaretçisi değişmez; karşı tarafa "Okundu" üretilmez.
+     * Sohbeti yalnız bu üye için siler: şimdiye kadarki mesajlar (medya ve sabitler dahil) ona görünmez olur, yeni
+     * mesaj gelene kadar sohbet listesinde yer almaz. Okuma işaretçisi değişmez; karşı tarafa "Okundu" üretilmez.
      *
      * @param nextSeq sohbetin şu anki {@link Conversation#nextMessageSeq()} değeri
      */

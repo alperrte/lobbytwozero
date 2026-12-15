@@ -31,6 +31,7 @@ public class ConversationPinService {
     private final ConversationPinLock lock;
     private final Clock clock;
 
+    /** Sohbeti sabitler; sabit sohbet sayısı sınırlıdır. */
     @Transactional
     public void pin(UUID user, UUID conversationId) {
         lock.acquire(user);
@@ -44,6 +45,7 @@ public class ConversationPinService {
         member.pin(Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
     }
 
+    /** Sabiti kaldırır. */
     @Transactional
     public void unpin(UUID user, UUID conversationId) {
         access.requireMember(conversationId, user).unpin();

@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.social.domain.entity.Friendship;
 import com.ltz.social.domain.entity.FriendshipId;
 
+/** {@code friendships} tablosu. Her çift tek satırdır; sorgular iki sütuna da bakar. */
 public interface FriendshipRepository extends JpaRepository<Friendship, FriendshipId> {
 
     /**
@@ -27,6 +28,7 @@ public interface FriendshipRepository extends JpaRepository<Friendship, Friendsh
                      (case when f.id.userLowId = :userId then f.id.userHighId else f.id.userLowId end) desc""")
     List<Friendship> findFirstPage(@Param("userId") UUID userId, Limit limit);
 
+    /** Sonraki sayfa: imleçteki arkadaşlıktan eskiler. */
     @Query("""
             select f from Friendship f
             where (f.id.userLowId = :userId or f.id.userHighId = :userId)

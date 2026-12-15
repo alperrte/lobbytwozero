@@ -15,6 +15,7 @@ public class AccountErasureDispatcher {
 
     private final MessageStreamPort streams;
 
+    /** Silme kalıcı olduktan sonra kullanıcının açık canlı akışlarını kapatır. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onErased(AccountErased event) {
         streams.closeStreams(event.accountId());

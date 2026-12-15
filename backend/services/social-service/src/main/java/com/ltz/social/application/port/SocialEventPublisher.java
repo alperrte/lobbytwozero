@@ -4,8 +4,8 @@ import java.util.Set;
 
 /**
  * Outbox'taki olayı tüketici servise iletir. Teslim edilemezse {@link EventDeliveryException} fırlatır; relay
- * olayı üstel geri çekilmeyle yeniden dener. Gerçek uygulama {@code CommunityEventPublisher}'dır
- * ({@code ltz.social.outbox.adapter=community}); adaptör seçilmedikçe {@code UnavailableEventPublisher} kullanılır.
+ * olayı üstel geri çekilmeyle yeniden dener. Hangi uygulamanın kullanılacağını {@code ltz.social.outbox.adapter}
+ * seçer: {@code community}, {@code services} (tüm tüketiciler) ya da varsayılan {@code UnavailableEventPublisher}.
  */
 public interface SocialEventPublisher {
 
@@ -13,6 +13,7 @@ public interface SocialEventPublisher {
     Set<String> ALL_EVENT_TYPES = Set.of("FriendRequestSent", "FriendRequestAccepted", "FriendshipChanged",
             "UserBlocked", "UserUnblocked");
 
+    /** Teslim edemezse {@link EventDeliveryException} fırlatır. */
     void publish(EventEnvelope envelope);
 
     /**
@@ -24,8 +25,8 @@ public interface SocialEventPublisher {
     }
 
     /**
-     * Bu yayıncının alıcısı olan olay türleri. Relay yalnız bunları alır; alıcısı olmayan olay (ör. notification-service
-     * hazır olana kadar arkadaşlık isteği olayları) deneme hakkı yakmadan outbox'ta bekler.
+     * Bu yayıncının alıcısı olan olay türleri. Relay yalnız bunları alır; alıcısı olmayan olay deneme hakkı
+     * yakmadan outbox'ta bekler.
      */
     default Set<String> deliverableEventTypes() {
         return ALL_EVENT_TYPES;

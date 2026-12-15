@@ -6,9 +6,9 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * Giden servis çağrıları: Auth'tan servis token'ı almak, community, user ve notification servislerine olay iletmek, user-service'ten
- * gizlilik kararı okumak. Adresler ortak ENV
- * değerlerinden gelir; gizli anahtar yalnız ortam değişkeninden ({@code AUTH_SOCIAL_SERVICE_CLIENT_SECRET}) gelir,
+ * Giden servis çağrıları: Auth'tan servis token'ı almak, community, user ve notification servislerine olay
+ * iletmek, user-service'ten gizlilik kararı okumak. Adresler ortak ENV değerlerinden gelir; gizli anahtar yalnız ortam
+ * değişkeninden ({@code AUTH_SOCIAL_SERVICE_CLIENT_SECRET}) gelir,
  * repoya yazılmaz. Gizli anahtar boşsa istemci kapalıdır ve giden olay denenmez.
  */
 @Validated

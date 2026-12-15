@@ -17,6 +17,7 @@ import com.ltz.messaging.domain.enums.MessageType;
 
 import jakarta.persistence.LockModeType;
 
+/** Mesajlar. Sıra ({@code seq}) her sohbette 1'den artar. */
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Optional<Message> findBySenderIdAndClientMessageId(UUID senderId, String clientMessageId);

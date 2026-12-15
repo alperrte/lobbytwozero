@@ -33,6 +33,7 @@ public class GifService {
     private final GifSearchRateLimiter rateLimiter;
     private final GifProperties properties;
 
+    /** Sorguyu ve dili denetler, kullanıcı kotasını düşer, sağlayıcıda arar. */
     public GifPage search(UUID userId, String query, Integer limit, Integer offset, String language) {
         String text = query == null ? "" : query.strip();
         if (text.isEmpty() || text.codePointCount(0, text.length()) > properties.maxQueryLength()
@@ -54,6 +55,7 @@ public class GifService {
     }
 
     public GifPage trending(UUID userId, Integer limit, Integer offset) {
+        /** Popüler GIF'ler; arama kotasını paylaşır. */
         int size = pageSize(limit);
         int start = offset(offset);
         requireQuota(userId);
@@ -65,7 +67,8 @@ public class GifService {
     }
 
     /**
-     * Gönderilecek GIF'i platformdan çözer; adresler istemciden alınmaz. Ağ çağrısıdır: transaction dışında çağrılmalıdır.
+     * Gönderilecek GIF'i platformdan çözer; adresler istemciden alınmaz. Ağ çağrısıdır: transaction dışında
+     * çağrılmalıdır.
      *
      * @throws MessagingException 422 {@code GIF_NOT_AVAILABLE}, 503 {@code GIF_PROVIDER_UNAVAILABLE}
      */

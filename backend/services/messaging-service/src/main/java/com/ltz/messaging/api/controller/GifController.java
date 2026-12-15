@@ -20,6 +20,7 @@ public class GifController {
 
     private final GifService gifs;
 
+    /** GIF araması. */
     @GetMapping(MessagingApiPaths.GIF_SEARCH)
     public ResponseEntity<GifSearchResponse> search(@AuthenticationPrincipal Jwt jwt,
                                                     @RequestParam(name = "q", required = false) String query,
@@ -30,6 +31,7 @@ public class GifController {
                 .body(GifSearchResponse.from(gifs.search(AuthenticatedUser.id(jwt), query, limit, offset, language)));
     }
 
+    /** Popüler GIF'ler. */
     @GetMapping(MessagingApiPaths.GIF_TRENDING)
     public ResponseEntity<GifSearchResponse> trending(@AuthenticationPrincipal Jwt jwt,
                                                       @RequestParam(required = false) Integer limit,

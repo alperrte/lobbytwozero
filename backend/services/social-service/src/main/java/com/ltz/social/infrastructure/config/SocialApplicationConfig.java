@@ -28,6 +28,10 @@ import com.ltz.social.infrastructure.persistence.repository.UserBlockRepository;
 
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Ayar sınıflarını açar ve dış bağlantıların hangi uygulamayla kurulacağını seçer. Varsayılan seçimler "kapalı"
+ * adaptörlerdir: ayar verilmeden hiçbir servise çağrı yapılmaz.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties({
@@ -41,6 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 })
 public class SocialApplicationConfig {
 
+    /** Zaman tek yerden gelir; testler sabit saat verebilir. */
     @Bean
     Clock clock() {
         return Clock.systemUTC();
@@ -98,7 +103,8 @@ public class SocialApplicationConfig {
 
     /**
      * Geçmiş arkadaşlık ve engelleri user-service yansımasına bir kez aktarır (varsayılan KAPALI; User'da
-     * {@code projection-enabled} açılmadan önce çalıştırılır). Açılışta bir kez koşar, sonucu loglar, uygulamayı durdurmaz.
+     * {@code projection-enabled} açılmadan önce çalıştırılır). Açılışta bir kez koşar, sonucu loglar, uygulamayı
+     * durdurmaz.
      */
     @Bean
     @ConditionalOnProperty(name = "ltz.social.projection-backfill.enabled", havingValue = "true")

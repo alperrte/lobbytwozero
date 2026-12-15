@@ -31,10 +31,10 @@ import com.ltz.social.infrastructure.security.TokenClaims;
 import jakarta.servlet.DispatcherType;
 
 /**
- * Fail-closed güvenlik zinciri: yalnız sağlık ucu herkese açıktır; Social uçları geçerli kullanıcı token'ı
- * ({@code at+jwt}), iç uçlar ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey
- * reddedilir. Hangi token türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez.
- * Kimlik yalnız {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı çerezi →
+ * Fail-closed güvenlik zinciri: yalnız sağlık ucu herkese açıktır; Social uçları geçerli kullanıcı token'ı ({@code
+ * at+jwt}), iç uçlar ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey
+ * reddedilir. Hangi token türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez. Kimlik
+ * yalnız {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı çerezi →
  * Bearer çevirisi ve CSRF/Origin denetimi Gateway'de yapılır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §6.1), bu yüzden
  * bu zincirde CSRF filtresi gereksizdir. 401/403 yanıtları @RestControllerAdvice'a devredilir; ProblemDetail döner.
  */
@@ -58,6 +58,7 @@ public class SecurityConfig {
     /** Servisler arası uçlar: yalnız servis token'ı kabul edilir. */
     static final RequestMatcher INTERNAL_ENDPOINTS = PATHS.matcher(InternalApiPaths.BASE + "/**");
 
+    /** Hangi yolun hangi token ve kapsamla açıldığı buradadır; yeni uç eklerken kural da eklenir (yoksa reddedilir). */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Qualifier("userTokenDecoder") JwtDecoder userTokenDecoder,
@@ -101,6 +102,7 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** Gövde sınırı güvenlik zincirinden önce çalışır. */
     @Bean
     FilterRegistrationBean<RequestBodySizeLimitFilter> requestBodySizeLimitFilter(
             RequestLimitProperties properties,
@@ -111,6 +113,7 @@ public class SecurityConfig {
         return registration;
     }
 
+    /** Verilen doğrulayıcı ve yetki çeviriciyle kimlik doğrulayıcı kurar. */
     private static AuthenticationManager jwtManager(JwtDecoder decoder, JwtAuthenticationConverter converter) {
         JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);

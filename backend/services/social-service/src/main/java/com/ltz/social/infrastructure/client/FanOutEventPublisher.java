@@ -10,10 +10,10 @@ import com.ltz.social.application.port.SocialEventPublisher;
 
 /**
  * Bir olayı türünü işleyen her hedefe sırayla iletir ({@code ltz.social.outbox.adapter=services}): engel olayları
- * community ve user'a, arkadaşlık değişikliği yalnız user'a gider. Hedeflerden biri bile alamazsa olay teslim edilmemiş
- * sayılır ve relay tamamını yeniden dener; alıcılar {@code eventId} ile tekilleştirdiğinden (community inbox, user
- * {@code DUPLICATE}) önceden alan hedef olayı ikinci kez uygulamaz. Hiçbir hedefin işlemediği tür (ör. bildirim
- * olayları) {@link EventDeliveryException} ile outbox'ta bekler.
+ * community ve user'a, arkadaşlık değişikliği user'a, istek gönderme ve kabulü notification'a gider. Hedeflerden
+ * biri bile alamazsa olay teslim edilmemiş sayılır ve relay tamamını yeniden dener; alıcılar {@code eventId} ile
+ * tekilleştirdiğinden önceden alan hedef olayı ikinci kez uygulamaz. Hiçbir hedefin işlemediği tür
+ * {@link EventDeliveryException} ile outbox'ta bekler.
  */
 public class FanOutEventPublisher implements SocialEventPublisher {
 

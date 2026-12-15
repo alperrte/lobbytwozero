@@ -17,8 +17,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * messaging-service ve lfp-service → Social engel sorgusu (iç uç, kullanıcıya açık değil). Yalnız Auth'un imzaladığı,
- * {@code scope=blocks:check} taşıyan servis token'ı kabul edilir; çağıran ({@code sub}) bu iki servisten biri olmalıdır.
- * Kapsam aynı olsa bile başka bir servis kimliği {@code 403} alır.
+ * {@code scope=blocks:check} taşıyan servis token'ı kabul edilir; çağıran ({@code sub}) bu iki servisten biri
+ * olmalıdır. Kapsam aynı olsa bile başka bir servis kimliği {@code 403} alır.
  */
 @RestController
 @RequiredArgsConstructor
@@ -26,8 +26,10 @@ public class BlocksCheckController {
 
     private final BlockCheckService blockCheck;
 
+    /** Verilen kullanıcıların her biri için "arada engel var mı" yanıtını döner. */
     @PostMapping(InternalApiPaths.BLOCKS_CHECK)
-    public BlocksCheckResponse check(@Valid @RequestBody BlocksCheckRequest request, @AuthenticationPrincipal Jwt token) {
+    public BlocksCheckResponse check(@Valid @RequestBody BlocksCheckRequest request,
+                                     @AuthenticationPrincipal Jwt token) {
         if (!TokenClaims.BLOCKS_CHECK_SUBJECTS.contains(token.getSubject())) {
             throw new AccessDeniedException("Service token is not allowed to query blocks");
         }

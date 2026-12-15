@@ -17,6 +17,7 @@ public class AttachmentCleanupJob {
 
     private final AttachmentService attachments;
 
+    /** Mesaja bağlanmadan süresi dolan yüklemeleri siler. */
     @Scheduled(initialDelayString = "${ltz.messaging.attachments.cleanup-interval}",
             fixedDelayString = "${ltz.messaging.attachments.cleanup-interval}")
     public void run() {

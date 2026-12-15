@@ -7,6 +7,7 @@ import com.ltz.messaging.application.service.ConversationSummaryView;
 import com.ltz.messaging.domain.enums.ConversationType;
 import com.ltz.messaging.domain.enums.MemberRole;
 
+/** Sohbet listesinde tek satır. */
 public record ConversationSummaryResponse(UUID id, ConversationType type, String title, UUID peerUserId,
                                           long memberCount, MemberRole myRole, Instant lastActivityAt,
                                           MessageResponse lastMessage, long unreadCount,

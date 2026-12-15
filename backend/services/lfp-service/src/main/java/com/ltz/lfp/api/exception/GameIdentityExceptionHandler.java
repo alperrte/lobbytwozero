@@ -13,13 +13,17 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** GAME-26 iç uçlarının ProblemDetail hataları (kod: {@code code}). Genel işleyicinin Exception yakalayıcısından önce çalışır. */
+/**
+ * GAME-26 iç uçlarının ProblemDetail hataları (kod: {@code code}). Genel işleyicinin Exception yakalayıcısından önce
+ * çalışır.
+ */
 @RestControllerAdvice(assignableTypes = GameIdentityController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GameIdentityExceptionHandler {
     @ExceptionHandler(GameIdentityException.class)
     public ProblemDetail identity(GameIdentityException error) { return problem(error); }
 
+    /** Bozuk gövde ya da yol parametresi de sözleşmedeki hata koduyla döner. */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ProblemDetail invalid() {
         return problem(new GameIdentityException(400, GameIdentityException.INVALID));
@@ -38,7 +42,8 @@ public class GameIdentityExceptionHandler {
             case GameIdentityException.INVALID -> "Geçersiz kimlik operasyonu isteği.";
             case GameIdentityException.NOT_FOUND -> "Kimlik operasyonu bulunamadı.";
             case GameIdentityException.UNAVAILABLE -> "Kimlik koordinasyonu geçici olarak kullanılamıyor.";
-            case GameIdentityException.IN_PROGRESS -> "Oyun için bir kimlik düzeltme işlemi sürüyor; daha sonra yeniden deneyin.";
+            case GameIdentityException.IN_PROGRESS ->
+                    "Oyun için bir kimlik düzeltme işlemi sürüyor; daha sonra yeniden deneyin.";
             default -> "İstek mevcut durumla çakışıyor.";
         });
         problem.setProperty("code", error.code());

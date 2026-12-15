@@ -97,6 +97,7 @@ public final class ListingText {
         return value;
     }
 
+    /** Küfür içeren metni reddeder. */
     private static String clean(String value) {
         if (Profanity.containedIn(value)) {
             throw new LfpException(LfpErrorCode.INAPPROPRIATE_LANGUAGE);
@@ -109,6 +110,7 @@ public final class ListingText {
         return length >= 1 && length <= max;
     }
 
+    /** Kontrol karakteri var mı? Çok satırlı alanda satır sonu ve sekme serbest. */
     private static boolean hasControl(String value, boolean multiline) {
         return value.codePoints().anyMatch(codePoint -> {
             if (multiline && (codePoint == '\n' || codePoint == '\t')) {

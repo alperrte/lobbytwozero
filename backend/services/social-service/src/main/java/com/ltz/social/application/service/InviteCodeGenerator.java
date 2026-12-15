@@ -20,6 +20,7 @@ public class InviteCodeGenerator {
 
     private final SecureRandom random = new SecureRandom();
 
+    /** Rastgele yeni kod. */
     public String next() {
         StringBuilder code = new StringBuilder(LENGTH);
         for (int index = 0; index < LENGTH; index++) {
@@ -40,6 +41,7 @@ public class InviteCodeGenerator {
                 .replace('O', '0');
     }
 
+    /** Normalleştirilmiş girdi bir davet koduna benziyor mu (10 karakter, izinli alfabe). */
     static boolean isWellFormed(String normalized) {
         return WELL_FORMED.matcher(normalized).matches();
     }

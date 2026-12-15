@@ -83,6 +83,7 @@ public class ConversationService {
         return ConversationMapper.toView(conversation, members.findActiveMembers(conversationId), viewer);
     }
 
+    /** İki kişi arasında tek birebir sohbet olur: varsa onu döner, yoksa oluşturur. */
     private DirectConversationResult findOrCreateDirect(UUID initiator, UUID other) {
         String key = Conversation.directKey(initiator, other);
         directLock.acquire(key);
@@ -102,6 +103,7 @@ public class ConversationService {
         return new DirectConversationResult(ConversationMapper.toView(conversation, pair, initiator), true);
     }
 
+    /** Grubu ve üyeliklerini yazar; kurucu {@code OWNER} olur. */
     private ConversationView insertGroup(UUID owner, String title, Set<UUID> invited) {
         Instant now = now();
         Conversation conversation = conversations.save(Conversation.group(title, owner, now));

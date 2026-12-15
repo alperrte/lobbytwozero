@@ -23,6 +23,7 @@ public class MessageStreamController {
 
     private final MessageStreamService streams;
 
+    /** Canlı olay akışı (SSE): yeni mesaj, okundu, tepki, "yazıyor" vb. */
     @GetMapping(value = MessagingApiPaths.STREAM, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@AuthenticationPrincipal Jwt jwt, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");

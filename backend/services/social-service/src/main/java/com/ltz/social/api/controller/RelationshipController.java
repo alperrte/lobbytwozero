@@ -20,6 +20,7 @@ public class RelationshipController {
 
     private final RelationshipService relationshipService;
 
+    /** Profil sayfasındaki düğmeler için: bu hesapla aranda ne var (arkadaş, bekleyen istek, engel...). */
     @GetMapping(SocialApiPaths.RELATIONSHIP)
     public RelationshipResponse relationship(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
         return RelationshipResponse.from(relationshipService.relationship(AuthenticatedUser.id(jwt), userId));

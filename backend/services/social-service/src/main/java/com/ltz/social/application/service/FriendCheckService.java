@@ -17,6 +17,7 @@ public class FriendCheckService {
 
     private final FriendshipRepository friendships;
 
+    /** {@code otherUserIds} içinden {@code userId} ile arkadaş olanlar. */
     @Transactional(readOnly = true)
     public List<UUID> friendsAmong(UUID userId, List<UUID> otherUserIds) {
         return friendships.findFriendIdsAmong(userId, otherUserIds);

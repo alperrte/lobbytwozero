@@ -35,6 +35,7 @@ public class MessageReadService {
     private final VisibleMessages visible;
     private final MessageReadRangeRepository ranges;
 
+    /** Gönderene mesajını kimin okuduğunu ve kimin okumadığını döner. */
     @Transactional(readOnly = true)
     public MessageReadsView reads(UUID viewer, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, viewer);

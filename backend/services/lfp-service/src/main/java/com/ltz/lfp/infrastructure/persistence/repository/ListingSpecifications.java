@@ -46,6 +46,7 @@ public final class ListingSpecifications {
                 cb.greaterThan(root.get(EXPIRES_AT), now));
     }
 
+    /** Sahibin ilanları. */
     public static Specification<Listing> ownedBy(UUID ownerId) {
         return (root, query, cb) -> cb.equal(root.get("ownerId"), ownerId);
     }
@@ -67,14 +68,17 @@ public final class ListingSpecifications {
                 cb.and(cb.equal(root.get(CREATED_AT), createdAt), cb.lessThan(root.<UUID>get("id"), id)));
     }
 
+    /** Belirli oyunun ilanları. */
     public static Specification<Listing> gameIs(UUID gameId) {
         return (root, query, cb) -> cb.equal(root.get("gameId"), gameId);
     }
 
+    /** Belirli platformun ilanları. */
     public static Specification<Listing> platformIs(Platform platform) {
         return (root, query, cb) -> cb.equal(root.get("platform"), platform);
     }
 
+    /** Mikrofon şartına göre süzer. */
     public static Specification<Listing> micRequiredIs(boolean micRequired) {
         return (root, query, cb) -> cb.equal(root.get("micRequired"), micRequired);
     }
@@ -155,10 +159,12 @@ public final class ListingSpecifications {
                 .toArray(Predicate[]::new));
     }
 
+    /** Büyük/küçük harfe duyarsız "içerir" koşulu. */
     private static Predicate containsIgnoreCase(CriteriaBuilder cb, Expression<String> field, String text) {
         return cb.like(cb.lower(field), "%" + escapeLike(text.toLowerCase(Locale.ROOT)) + "%", LIKE_ESCAPE);
     }
 
+    /** Kullanıcı metnindeki LIKE joker karakterlerini etkisizleştirir. */
     static String escapeLike(String text) {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }

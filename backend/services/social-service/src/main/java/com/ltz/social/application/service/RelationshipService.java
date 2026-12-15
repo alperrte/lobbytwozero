@@ -27,6 +27,7 @@ public class RelationshipService {
     private final FriendRequestRepository requests;
     private final UserBlockRepository blocks;
 
+    /** Sırayla bakılır: kendisi → benim engelim → arkadaş → bekleyen istek → ilişki yok. */
     @Transactional(readOnly = true)
     public RelationshipView relationship(UUID userId, UUID otherId) {
         if (userId.equals(otherId)) {
@@ -44,6 +45,7 @@ public class RelationshipService {
                 .orElseGet(() -> new RelationshipView(otherId, RelationshipStatus.NONE, null));
     }
 
+    /** Bekleyen isteği "ben gönderdim" ya da "bana geldi" diye ayırır. */
     private static RelationshipView pending(UUID userId, UUID otherId, FriendRequest request) {
         RelationshipStatus status = request.getSenderId().equals(userId)
                 ? RelationshipStatus.REQUEST_SENT

@@ -28,8 +28,8 @@ import com.ltz.messaging.infrastructure.persistence.repository.MessageRepository
 import lombok.RequiredArgsConstructor;
 
 /**
- * MSG-26 herkesten sil. Yetki: mesajın göndereni ya da grupta OWNER/ADMIN; süre: gönderimden sonraki
- * {@code deleteForEveryoneWindow} (varsayılan 48 saat). Tek transaction'da, mesaj satırı kilitliyken: gövde ve GIF kaydı
+ * MSG-26 herkesten sil. Yetki: mesajın göndereni ya da grupta OWNER/ADMIN; süre: gönderimden sonraki {@code
+ * deleteForEveryoneWindow} (varsayılan 48 saat). Tek transaction'da, mesaj satırı kilitliyken: gövde ve GIF kaydı
  * temizlenir, görsel bağlantısı silinir ve içeriğe başka bağlantı kalmadıysa içerik de silinir (iletilmiş kopyalar
  * etkilenmez), tepkiler silinir. Satır kalır: sıra, okunmamış sayısı ve okundu bilgisi bozulmaz. İdempotenttir. Commit
  * sonrası mesajı görebilen ve gizlememiş aktif üyelere {@code message_deleted} gider.
@@ -50,6 +50,7 @@ public class MessageDeletionService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
+    /** Mesajı herkesten siler; yetki ve süre sınırı uygulanır. Zaten silinmişse bir şey yapmaz. */
     @Transactional
     public void deleteForEveryone(UUID actor, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, actor);

@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.social.domain.entity.OutboxEvent;
 
+/** {@code outbox_events} tablosu: diğer servislere gönderilecek olaylar. */
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> {
 
     /**
@@ -28,8 +29,8 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
     int deleteReferencing(@Param("accountId") String accountId);
 
     /**
-     * Zamanı gelmiş bekleyen ve kurtarma bekleyen (FAILED) olayları kilitleyerek okur. {@code SKIP LOCKED}, birden fazla relay örneğinin
-     * aynı olayı aynı anda almasını önler.
+     * Zamanı gelmiş bekleyen ve kurtarma bekleyen (FAILED) olayları kilitleyerek okur. {@code SKIP LOCKED}, birden
+     * fazla relay örneğinin aynı olayı aynı anda almasını önler.
      */
     @Query(value = """
             select * from outbox_events

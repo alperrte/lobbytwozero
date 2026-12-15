@@ -128,6 +128,7 @@ public class Listing {
         return listing;
     }
 
+    /** İlan bu kullanıcının mı? */
     public boolean isOwnedBy(UUID userId) {
         return ownerId.equals(userId);
     }
@@ -140,6 +141,7 @@ public class Listing {
         return status == ListingStatus.OPEN && !now.isBefore(expiresAt) ? ListingStatus.EXPIRED : status;
     }
 
+    /** İlan bu anda açık mı (süresi de dolmamış)? */
     public boolean isOpenAt(Instant now) {
         return statusAt(now) == ListingStatus.OPEN;
     }
@@ -176,6 +178,7 @@ public class Listing {
         return true;
     }
 
+    /** Açık olmayan ilan değiştirilemez. */
     private void requireOpen(Instant now) {
         if (!isOpenAt(now)) {
             throw new LfpException(LfpErrorCode.LISTING_NOT_OPEN);
@@ -187,6 +190,7 @@ public class Listing {
         return List.copyOf(roles);
     }
 
+    /** Kullanıcının belirlediği alanları ilana yazar. */
     private void apply(ListingContent content) {
         platform = content.platform();
         skillLevel = content.skillLevel();

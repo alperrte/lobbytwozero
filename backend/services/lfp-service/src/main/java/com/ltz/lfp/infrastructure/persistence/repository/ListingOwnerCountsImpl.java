@@ -16,6 +16,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Root;
 
+/** {@link ListingOwnerCounts} uygulaması; gruplu sayım sorgusunu Criteria ile kurar. */
 class ListingOwnerCountsImpl implements ListingOwnerCounts {
 
     @PersistenceContext

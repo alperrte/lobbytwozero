@@ -15,6 +15,7 @@ import com.ltz.messaging.domain.entity.Conversation;
 
 import jakarta.persistence.LockModeType;
 
+/** Sohbetler (birebir ve grup). */
 public interface ConversationRepository extends JpaRepository<Conversation, UUID> {
 
     /** Grup üyeliği değişikliklerini (ekleme, çıkarma, rol, ayrılma, sahip devri) sohbet başına sıraya koyar. */

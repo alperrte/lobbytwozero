@@ -12,8 +12,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Kurtarma: finalize mesajı ulaşmadan açık kalan operasyonların kararını Game'den sorar. Yalnız Game'in KALICI kesin kararı
- * (COMMITTED/ABORTED) uygulanır; PENDING, 404, ulaşılamama veya gövde uyuşmazlığında engel tutulur. Süre dolması engeli kaldırmaz.
+ * Kurtarma: finalize mesajı ulaşmadan açık kalan operasyonların kararını Game'den sorar. Yalnız Game'in KALICI kesin
+ * kararı (COMMITTED/ABORTED) uygulanır; PENDING, 404, ulaşılamama veya gövde uyuşmazlığında engel tutulur. Süre dolması
+ * engeli kaldırmaz.
  */
 @Component
 public class GameIdentityDecisionResolver {
@@ -44,9 +45,10 @@ public class GameIdentityDecisionResolver {
         return resolved;
     }
 
+    /** Karar yerel kayıtla uyuşuyorsa uygular; uyuşmazsa ya da hata olursa engel kalır. */
     private boolean apply(Stored open, GameDecision decision) {
-        var body = new GameIdentityParticipantService.Body(GameIdentityParticipantService.CONTRACT_VERSION, decision.kind(),
-                decision.sourceGameId(), decision.targetGameId());
+        var body = new GameIdentityParticipantService.Body(GameIdentityParticipantService.CONTRACT_VERSION,
+                decision.kind(), decision.sourceGameId(), decision.targetGameId());
         if (!open.operationId().equals(decision.operationId()) || !body.matches(open)
                 || !decision.participants().contains(GameIdentityParticipantService.PARTICIPANT)) {
             LOG.warn("Game kimlik kararı yerel operasyonla uyuşmuyor; engel korunuyor.");

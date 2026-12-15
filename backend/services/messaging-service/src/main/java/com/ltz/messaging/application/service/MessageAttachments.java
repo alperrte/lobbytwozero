@@ -13,8 +13,8 @@ import com.ltz.messaging.infrastructure.persistence.repository.MessageAttachment
 import lombok.RequiredArgsConstructor;
 
 /**
- * {@code IMAGE} ve {@code VOICE} mesajlarına ek bilgisini ekler (MSG-17, MSG-21). Bir sayfa ya da liste için tek sorgu yapılır (mesaj başına
- * sorgu yok); içerik belleğe alınmaz. Çağıranın transaction'ına katılır.
+ * {@code IMAGE} ve {@code VOICE} mesajlarına ek bilgisini ekler (MSG-17, MSG-21). Bir sayfa ya da liste için tek sorgu
+ * yapılır (mesaj başına sorgu yok); içerik belleğe alınmaz. Çağıranın transaction'ına katılır.
  */
 @Component
 @RequiredArgsConstructor
@@ -22,6 +22,7 @@ public class MessageAttachments {
 
     private final MessageAttachmentRepository attachments;
 
+    /** Eki olan mesaj görünümlerine ek bilgisini tek sorguyla ekler. */
     public List<MessageView> attachTo(List<MessageView> views) {
         List<UUID> imageIds = views.stream()
                 .filter(view -> view.type().hasAttachment())

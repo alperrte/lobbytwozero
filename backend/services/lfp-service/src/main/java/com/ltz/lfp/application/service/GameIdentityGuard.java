@@ -9,9 +9,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * GAME-26 yazma engeli. Yeni oyun ilişkisi yazan HER yol, yazımla aynı transaction'da {@link #requireWritable} çağırır: oyun kilidini
- * paylaşımlı alır (hazırlama özel alır) ve açık operasyon varsa 409 {@code GAME_IDENTITY_OPERATION_IN_PROGRESS} döndürür.
- * Mevcut ilişkiyi azaltan yollar (silme, bayrak kaldırma, hesap silme) engellenmez.
+ * GAME-26 yazma engeli. Yeni oyun ilişkisi yazan HER yol, yazımla aynı transaction'da {@link #requireWritable} çağırır:
+ * oyun kilidini paylaşımlı alır (hazırlama özel alır) ve açık operasyon varsa 409 {@code
+ * GAME_IDENTITY_OPERATION_IN_PROGRESS} döndürür. Mevcut ilişkiyi azaltan yollar (silme, bayrak kaldırma, hesap silme)
+ * engellenmez.
  */
 @Component
 public class GameIdentityGuard {
@@ -19,6 +20,7 @@ public class GameIdentityGuard {
 
     public GameIdentityGuard(GameIdentityOperationRepository operations) { this.operations = operations; }
 
+    /** Oyun için kimlik düzeltmesi sürüyorsa 409, denetlenemiyorsa 503 fırlatır. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireWritable(UUID gameId) {
         try {

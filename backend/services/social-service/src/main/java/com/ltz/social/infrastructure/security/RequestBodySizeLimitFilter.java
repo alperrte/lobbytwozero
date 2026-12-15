@@ -42,6 +42,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
         chain.doFilter(new LimitedRequest(request, limit), response);
     }
 
+    /** İsteği, gövdesi sayılarak okunacak şekilde sarar. */
     private static final class LimitedRequest extends HttpServletRequestWrapper {
 
         private final long limit;
@@ -64,6 +65,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Okunan her baytı bütçeden düşer; bütçe biterse 413. */
     private static final class LimitedStream extends ServletInputStream {
 
         private final ServletInputStream source;

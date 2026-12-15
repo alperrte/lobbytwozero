@@ -23,6 +23,7 @@ public class AccountErasureService {
 
     private final ListingRepository listings;
 
+    /** Hesabın tüm ilanlarını siler. */
     @Transactional
     public void erase(UUID accountId) {
         int deleted = listings.deleteAllOwnedBy(accountId);

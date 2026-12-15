@@ -9,6 +9,7 @@ import com.ltz.lfp.application.service.ListingPageView;
  */
 public record ListingPageResponse(List<ListingResponse> items, String nextCursor, Long total) {
 
+    /** Servis görünümünden HTTP yanıtı üretir. */
     public static ListingPageResponse from(ListingPageView page) {
         return new ListingPageResponse(page.items().stream().map(ListingResponse::from).toList(), page.nextCursor(),
                 page.total());

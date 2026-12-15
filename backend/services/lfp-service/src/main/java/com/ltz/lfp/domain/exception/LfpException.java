@@ -1,5 +1,6 @@
 package com.ltz.lfp.domain.exception;
 
+/** İş kuralı hatası; {@code GlobalExceptionHandler} hata koduna göre HTTP yanıtı üretir. */
 public class LfpException extends RuntimeException {
 
     private final LfpErrorCode errorCode;

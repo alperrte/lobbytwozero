@@ -8,9 +8,9 @@ import org.springframework.stereotype.Repository;
 import com.ltz.lfp.application.port.GameIdentityReferences;
 
 /**
- * LFP referansı: {@code lfp_listings.game_id}. İlanın durumu (açık, kapalı, süresi dolmuş) sayıma etki etmez: oyuna bağlı her kalıcı
- * ilan kullanıcı verisidir ve otomatik taşınmaz; {@code game_title_snapshot} değiştirilmez. Yeniden üretilebilir oyun önbelleği
- * tutulmaz; COMMITTED kararında silinecek bir şey bulunmaz.
+ * LFP referansı: {@code lfp_listings.game_id}. İlanın durumu (açık, kapalı, süresi dolmuş) sayıma etki etmez: oyuna
+ * bağlı her kalıcı ilan kullanıcı verisidir ve otomatik taşınmaz; {@code game_title_snapshot} değiştirilmez. Yeniden
+ * üretilebilir oyun önbelleği tutulmaz; COMMITTED kararında silinecek bir şey bulunmaz.
  */
 @Repository
 public class LfpGameIdentityReferences implements GameIdentityReferences {

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.data.domain.Limit;
 
@@ -11,7 +12,9 @@ import com.ltz.social.application.port.EventDeliveryException;
 import com.ltz.social.application.port.EventEnvelope;
 import com.ltz.social.application.port.SocialEventPublisher;
 import com.ltz.social.domain.entity.Friendship;
+import com.ltz.social.domain.entity.FriendshipId;
 import com.ltz.social.domain.entity.UserBlock;
+import com.ltz.social.domain.entity.UserBlockId;
 import com.ltz.social.domain.event.FriendshipChangedEvent;
 import com.ltz.social.domain.event.SocialEvent;
 import com.ltz.social.domain.event.UserBlockedEvent;
@@ -23,17 +26,21 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Mevcut arkadaşlık ve engelleri user-service yansımasına (olay iletimi öncesinden kalan geçmiş ilişkiler) aktarır.
- * Outbox'a yazılmaz: yalnız user-service'e doğrudan gönderilir (community gibi diğer tüketiciler aynı engeli yeniden almaz).
+ * Outbox'a yazılmaz: yalnız user-service'e doğrudan gönderilir (community gibi diğer tüketiciler aynı engeli yeniden
+ * almaz).
  * <p>
  * Tekrar çalıştırmak güvenlidir: her olay ilişkinin gerçek {@code created_at} zamanını taşır ve olay kimliği ilişkiden
  * türetilir. user-service yansıması yalnız daha yeni zamanlı olayı uygular; bu yüzden sonradan gelen bir kaldırma ya da
- * yeniden ekleme olayı aktarımla ezilmez, aynı aktarım ikinci kez çalışınca hiçbir şeyi değiştirmez. Kaldırılmış ilişkiler
+ * yeniden ekleme olayı aktarımla ezilmez, aynı aktarım ikinci kez çalışınca hiçbir şeyi değiştirmez. Kaldırılmış
+ * ilişkiler
  * Social'da silindiği için aktarılmaz (kaldırma olayı zaten outbox ile iletilmiş olmalıdır).
  */
 @Slf4j
 public class UserProjectionBackfill {
 
-    /** Gönderilen ilişki sayıları; {@code complete} false ise teslim hatasıyla yarıda kesildi (tekrar çalıştırılabilir). */
+    /**
+     * Gönderilen ilişki sayıları; {@code complete} false ise teslim hatasıyla yarıda kesildi (tekrar çalıştırılabilir).
+     */
     public record Result(int friendships, int blocks, boolean complete) {
     }
 
@@ -55,47 +62,60 @@ public class UserProjectionBackfill {
         this.batchSize = batchSize;
     }
 
+    /** Aktarımı bir kez çalıştırır. Teslim hatasında durur ve o ana kadarki sayıları döner. */
     public Result run() {
         if (!userPublisher.isReady()) {
             log.warn("User projection backfill skipped: service identity is not configured");
             return new Result(0, 0, false);
         }
-        int sentFriendships = 0;
-        int sentBlocks = 0;
+        AtomicInteger sentFriendships = new AtomicInteger();
+        AtomicInteger sentBlocks = new AtomicInteger();
+        boolean complete = true;
         try {
-            List<Friendship> page = friendships.findBatchAfter(NIL, NIL, Limit.of(batchSize));
-            while (!page.isEmpty()) {
-                for (Friendship friendship : page) {
-                    send(FriendshipChangedEvent.of(friendship.getId().getUserLowId(), friendship.getId().getUserHighId(),
-                            FriendshipChangedEvent.Change.ADDED), friendship.getCreatedAt());
-                    sentFriendships++;
-                }
-                Friendship last = page.get(page.size() - 1);
-                page = friendships.findBatchAfter(last.getId().getUserLowId(), last.getId().getUserHighId(),
-                        Limit.of(batchSize));
-            }
-            List<UserBlock> blockPage = blocks.findBatchAfter(NIL, NIL, Limit.of(batchSize));
-            while (!blockPage.isEmpty()) {
-                for (UserBlock block : blockPage) {
-                    send(new UserBlockedEvent(block.getId().getBlockerId(), block.getId().getBlockedId()),
-                            block.getCreatedAt());
-                    sentBlocks++;
-                }
-                UserBlock last = blockPage.get(blockPage.size() - 1);
-                blockPage = blocks.findBatchAfter(last.getId().getBlockerId(), last.getId().getBlockedId(),
-                        Limit.of(batchSize));
-            }
+            sendFriendships(sentFriendships);
+            sendBlocks(sentBlocks);
+            log.info("User projection backfill finished: friendships={}, blocks={}", sentFriendships, sentBlocks);
         } catch (EventDeliveryException exception) {
+            complete = false;
             log.error("User projection backfill stopped after friendships={}, blocks={}: {}", sentFriendships,
                     sentBlocks, exception.getMessage());
-            return new Result(sentFriendships, sentBlocks, false);
         }
-        log.info("User projection backfill finished: friendships={}, blocks={}", sentFriendships, sentBlocks);
-        return new Result(sentFriendships, sentBlocks, true);
+        return new Result(sentFriendships.get(), sentBlocks.get(), complete);
     }
 
+    /** Tüm arkadaşlıkları anahtar sırasıyla, {@code batchSize}'lık gruplar halinde gönderir. */
+    private void sendFriendships(AtomicInteger sent) {
+        List<Friendship> page = friendships.findBatchAfter(NIL, NIL, Limit.of(batchSize));
+        while (!page.isEmpty()) {
+            for (Friendship friendship : page) {
+                FriendshipId id = friendship.getId();
+                send(FriendshipChangedEvent.of(id.getUserLowId(), id.getUserHighId(),
+                        FriendshipChangedEvent.Change.ADDED), friendship.getCreatedAt());
+                sent.incrementAndGet();
+            }
+            FriendshipId last = page.get(page.size() - 1).getId();
+            page = friendships.findBatchAfter(last.getUserLowId(), last.getUserHighId(), Limit.of(batchSize));
+        }
+    }
+
+    /** Tüm engelleri aynı biçimde gönderir. */
+    private void sendBlocks(AtomicInteger sent) {
+        List<UserBlock> page = blocks.findBatchAfter(NIL, NIL, Limit.of(batchSize));
+        while (!page.isEmpty()) {
+            for (UserBlock block : page) {
+                UserBlockId id = block.getId();
+                send(new UserBlockedEvent(id.getBlockerId(), id.getBlockedId()), block.getCreatedAt());
+                sent.incrementAndGet();
+            }
+            UserBlockId last = page.get(page.size() - 1).getId();
+            page = blocks.findBatchAfter(last.getBlockerId(), last.getBlockedId(), Limit.of(batchSize));
+        }
+    }
+
+    /** Bir ilişkiyi olay zarfına koyup user-service'e gönderir. */
     private void send(SocialEvent event, Instant occurredAt) {
-        // Kararlı kimlik: aynı ilişki ve zaman için aynı olay (tüketici tekilleştirir); yeniden kurulan ilişki farklı zamanla farklı kimlik alır.
+        // Kararlı kimlik: aynı ilişki ve zaman için aynı olay (tüketici tekilleştirir);
+        // yeniden kurulan ilişki farklı zamanla farklı kimlik alır.
         UUID eventId = UUID.nameUUIDFromBytes(
                 ("projection-backfill|" + event.eventType() + "|" + event.aggregateId() + "|" + occurredAt)
                         .getBytes(StandardCharsets.UTF_8));

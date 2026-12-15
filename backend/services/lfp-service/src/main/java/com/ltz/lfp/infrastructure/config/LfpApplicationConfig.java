@@ -19,6 +19,7 @@ import com.ltz.lfp.infrastructure.client.SocialBlockCheckClient;
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties({
+/** Ayar sınıflarını açar ve dış servis bağlantılarının hangi uygulamayla kurulacağını seçer. */
         AuthProperties.class,
         ExpiryProperties.class,
         ListingProperties.class,

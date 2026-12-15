@@ -24,6 +24,7 @@ public class FriendshipController {
 
     private final FriendshipService friendshipService;
 
+    /** Kendi arkadaş listen (sayfalı). */
     @GetMapping(SocialApiPaths.FRIENDS)
     public FriendPageResponse list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Integer limit,
                                    @RequestParam(required = false) String cursor) {
@@ -39,6 +40,7 @@ public class FriendshipController {
                 friendshipService.listFriendsOf(AuthenticatedUser.id(jwt), userId, limit, cursor));
     }
 
+    /** Arkadaşlıktan çıkarır (204). */
     @DeleteMapping(SocialApiPaths.FRIEND)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unfriend(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID friendId) {

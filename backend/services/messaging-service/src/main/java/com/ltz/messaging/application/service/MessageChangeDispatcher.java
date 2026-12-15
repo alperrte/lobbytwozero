@@ -15,6 +15,7 @@ public class MessageChangeDispatcher {
 
     private final MessageStreamPort streams;
 
+    /** Değişiklik kalıcı olduktan sonra canlı akışa iletir. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMessageChanged(MessageChanged event) {
         streams.publishEvent(event.eventName(), event.payloadByRecipient());
