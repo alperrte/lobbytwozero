@@ -6,7 +6,7 @@ import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { cn } from "@/shared/utils/cn";
-import { useGames } from "../hooks/use-directory";
+import { useGames, type Lookup } from "../hooks/use-directory";
 import { searchGames } from "../services/event-api";
 import { isAbort } from "../services/event-errors";
 import type { GameCard } from "../types/event.types";
@@ -14,14 +14,30 @@ import type { GameCard } from "../types/event.types";
 type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 
 /**
- * Oyun seçici: Game yerel katalog araması (`/games/search`, anonim, 300 ms gecikmeli). Seçim yalnız kimliği taşır; içerik
- * kaydedilirken event-service oyunu Game Service.te doğrular (değilse 422). Sonuç listesi alanın altında açılır ve
- * Escape ile kapanır; seçili oyun adıyla gösterilir ve tek düğmeyle kaldırılır.
+ * Başarılı aramaların sonuçları sayfa oturumu boyunca bellekte tutulur (kalıcı değil): aynı metin yeniden yazıldığında
+ * Game Service'e ikinci kez gidilmez. Anahtar büyük/küçük harften bağımsızdır; boyut sınırlıdır, en eski kayıt düşer.
+ */
+const SEARCH_CACHE_MAX = 50;
+const searchCache = new Map<string, GameCard[]>();
+const cacheKey = (text: string) => text.toLocaleLowerCase();
+function remember(text: string, items: GameCard[]) {
+  searchCache.delete(cacheKey(text));
+  searchCache.set(cacheKey(text), items);
+  if (searchCache.size > SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value as string);
+}
+
+/**
+ * Oyun seçici: Game yerel katalog araması (`/games/search`, anonim, 300 ms gecikmeli, en çok 8 sonuç). Alan boşken istek
+ * gönderilmez; yazı değişince bekleyen istek iptal edilir ve yalnız güncel metnin sonucu gösterilir. Seçim yalnız kimliği taşır;
+ * içerik kaydedilirken event-service oyunu Game Service'te doğrular (değilse 422). Sonuç listesi alanın altında açılır ve
+ * Escape ile kapanır; seçili oyun adıyla gösterilir ve tek düğmeyle kaldırılır. Seçili oyunu üst bileşen zaten çözüyorsa
+ * `selected` ile verir; böylece aynı oyun kartı iki kez istenmez.
  */
 export function GamePicker({
   label,
   value,
   onChange,
+  selected: given,
   disabled = false,
   size = "md",
   showLabel = true,
@@ -30,6 +46,7 @@ export function GamePicker({
   label: string;
   value: string;
   onChange: (gameId: string) => void;
+  selected?: Lookup<GameCard>;
   disabled?: boolean;
   size?: "sm" | "md";
   showLabel?: boolean;
@@ -37,18 +54,22 @@ export function GamePicker({
 }) {
   const t = useTranslations("Event.game");
   const id = useId();
-  const lookup = useGames([value || null]);
-  const selected = value ? lookup(value) : null;
+  const lookup = useGames([value && !given ? value : null]);
+  const selected = value ? (given ?? lookup(value)) : null;
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult>();
   const trimmed = query.trim();
+  const cached = trimmed ? searchCache.get(cacheKey(trimmed)) : undefined;
 
   useEffect(() => {
-    if (!trimmed) return;
+    if (!trimmed || searchCache.has(cacheKey(trimmed))) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       searchGames(trimmed, controller.signal).then(
-        (items) => setResult({ q: trimmed, items, failed: false }),
+        (items) => {
+          remember(trimmed, items);
+          setResult({ q: trimmed, items, failed: false });
+        },
         (error: unknown) => {
           if (!isAbort(error)) setResult({ q: trimmed, items: [], failed: true });
         }
@@ -60,7 +81,7 @@ export function GamePicker({
     };
   }, [trimmed]);
 
-  const shown = result && result.q === trimmed ? result : undefined;
+  const shown = cached ? { q: trimmed, items: cached, failed: false } : result && result.q === trimmed ? result : undefined;
 
   if (value) {
     const name = selected?.state === "found" ? selected.value.title : selected?.state === "loading" ? t("loading") : t("selected");

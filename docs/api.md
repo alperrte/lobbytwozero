@@ -11238,11 +11238,11 @@ GET /api/v1/event/me/participations
 Authenticated; yalnız isteği yapanın kendi kayıtları.
 
 #### Query Parameters
-- eventState: `ALL` (varsayılan), `UPCOMING` (iptal edilmemiş, bitmemiş), `COMPLETED` (iptal edilmemiş, bitmiş), `CANCELLED`
+- eventState: `ALL` (varsayılan; süren etkinlikler dahil hepsi), `UPCOMING` (`PLANNED` ve henüz başlamamış), `COMPLETED` (iptal edilmemiş; `COMPLETED` ya da bitiş zamanı gelmiş), `CANCELLED` (etkinliğin kendisi iptal; kullanıcının kendi kaydını iptal etmesi bu filtreyi belirlemez)
 - page, size
 
 #### Response — 200
-`{ "items": [ { "participationId", "status", "joinedAt", "cancelledAt", "event": …liste öğesi… } ], sayfalama alanları }`. `status` **kayıt** durumudur, doğrulanmış fiilî katılım değildir. `eventState` bitiş zamanına göredir; `event.status` saklanan değerdir ve bitince `PLANNED` kalır. Ayrılıp yeniden katılan kullanıcıda aynı etkinlik birden çok kayıtla görünür.
+`{ "items": [ { "participationId", "status", "joinedAt", "cancelledAt", "event": …liste öğesi… } ], sayfalama alanları }`. `status` **kayıt** durumudur, doğrulanmış fiilî katılım değildir. `eventState` etkinliğin zamana göre türetilen durumuna göredir (`Event.statusAt` ile aynı kural): başlamış ama bitmemiş (süren) etkinlik yalnız `ALL` içinde görünür (2026-12-15: önceden `UPCOMING` içinde de dönüyordu). `event.status` saklanan değerdir ve otomatik geçişler (EVT-16) olmadığından başlayınca/bitince `PLANNED` kalır; `totalItems` aynı filtreyle sayılır. Ayrılıp yeniden katılan kullanıcıda aynı etkinlik birden çok kayıtla görünür.
 
 #### Hata Durumları
 - 400, 401, 503
@@ -11251,7 +11251,7 @@ Authenticated; yalnız isteği yapanın kendi kayıtları.
 Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
 
 #### Test Durumu
-SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11). Süren etkinliğin filtre dağılımı ve `totalItems`: `EventAddedFeaturesIntegrationTest.historyListsOnlyTheViewersRecordsByEventTiming` (2026-12-15).
 
 ### EVENT — Topluluk Oylaması (EVT-20)
 

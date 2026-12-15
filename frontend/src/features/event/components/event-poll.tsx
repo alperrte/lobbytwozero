@@ -34,7 +34,7 @@ export function EventPollSection({ eventId, phase, isOrganizer }: { eventId: str
         <span className="sr-only">{t("loading")}</span>
         <div aria-hidden="true" className="h-6 w-2/3 rounded-control bg-surface-elevated" />
         {[0, 1, 2].map((index) => (
-          <div key={index} aria-hidden="true" className="h-16 rounded-panel bg-surface-elevated" />
+          <div key={index} aria-hidden="true" className="h-16 rounded-xl bg-surface-elevated" />
         ))}
       </div>
     );
@@ -137,7 +137,7 @@ function PollView({ eventId, poll, phase, onChange }: { eventId: string; poll: E
             const mine = poll.myVoteOptionId === option.id;
             const leading = total > 0 && votes === top;
             return (
-              <li key={option.id} className={cn("relative overflow-hidden rounded-panel border bg-surface-elevated", mine ? "border-primary/70" : "border-border")}>
+              <li key={option.id} className={cn("relative overflow-hidden rounded-xl border bg-surface-elevated", mine ? "border-primary/70" : "border-border")}>
                 <span aria-hidden="true" className={cn("absolute inset-y-0 start-0", mine ? "bg-primary/15" : "bg-text-secondary/10")} style={{ width: `${percent}%` }} />
                 <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5">
                   <span className={cn("min-w-0 flex-1 text-base break-words text-text-primary", leading && "font-semibold")}>{option.label}</span>
@@ -185,7 +185,7 @@ function PollView({ eventId, poll, phase, onChange }: { eventId: string; poll: E
         </div>
         <ul className="mt-5 space-y-2.5">
           {poll.options.map((option) => (
-            <li key={option.id} className={cn("flex flex-wrap items-center gap-3 rounded-panel border bg-surface-elevated px-4 py-3.5 text-base text-text-primary", poll.myVoteOptionId === option.id ? "border-primary/70" : "border-border")}>
+            <li key={option.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface-elevated px-4 py-3.5 text-base text-text-primary", poll.myVoteOptionId === option.id ? "border-primary/70" : "border-border")}>
               <span className="min-w-0 flex-1 break-words">{option.label}</span>
               {poll.myVoteOptionId === option.id ? (
                 <Chip tone="brand">
@@ -232,7 +232,7 @@ function PollView({ eventId, poll, phase, onChange }: { eventId: string; poll: E
               <label
                 key={option.id}
                 className={cn(
-                  "ltz-evt-choice flex min-h-14 cursor-pointer items-center gap-4 rounded-panel border border-border bg-surface-elevated px-4 py-3 transition-colors hover:border-control-border",
+                  "ltz-evt-choice flex min-h-14 cursor-pointer items-center gap-4 rounded-xl border border-border bg-surface-elevated px-4 py-3 transition-colors hover:border-control-border",
                   "has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
                 )}
               >

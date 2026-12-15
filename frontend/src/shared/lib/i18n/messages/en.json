@@ -5876,12 +5876,10 @@
       "resultCount": "{count, plural, one {# event} other {# events}}",
       "ongoing": "Happening now",
       "upcoming": "Upcoming",
-      "heroDescription": "Join tournaments, sign up for game nights and meet your community in the same lobby.",
       "sectionCount": "{count, plural, one {# event} other {# events}}"
     },
     "calendar": {
       "title": "Event calendar",
-      "description": "Ongoing and upcoming events, by month or by week.",
       "today": "Today",
       "previous": "Previous month",
       "thisMonth": "This month",
@@ -5895,7 +5893,9 @@
       "ongoing": "(ongoing)",
       "registered": "(registered)",
       "legendOngoing": "Ongoing",
-      "legendRegistered": "Registered",
+      "legendRegistered": "Events you're registered for",
+      "legendNotRegistered": "Events you're not registered for",
+      "legendLabel": "Calendar colours",
       "timezone": "Times are in the {zone} time zone.",
       "dayEmpty": "No events on {day}",
       "emptyTitle": "No events this month",
@@ -5917,9 +5917,9 @@
       "weekCaption": "Weekly event calendar, {range}",
       "clearSelection": "Clear selection",
       "panelHint": "Select an event for details.",
-      "multiDay": "Multi-day",
-      "continuesUntil": "Until {time}",
-      "nextDay": "next day"
+      "startsAt": "Starts {time}",
+      "endsAt": "Ends {time}",
+      "allDay": "All day"
     },
     "poll": {
       "loading": "Loading poll…",
@@ -6072,7 +6072,6 @@
       "platformsNone": "No platform selected",
       "capacity": "Capacity (optional)",
       "capacityPlaceholder": "Unlimited",
-      "capacityHint": "Leave empty for unlimited. At most 100,000.",
       "capacityHintEdit": "{count, plural, =0 {No registered participants yet.} one {# participant is registered; capacity cannot be lower.} other {# participants are registered; capacity cannot be lower.}}",
       "saving": "Saving…",
       "submitCreate": "Create event",
@@ -6094,7 +6093,6 @@
         "capacityBelowParticipants": "Capacity cannot be lower than the {count} registered participants.",
         "server": "The server did not accept this field. Check the value."
       },
-      "createDescription": "Set up your event in a few steps; the preview on the right shows the card players will see.",
       "typeSection": "Event type",
       "typeHint": {
         "TOURNAMENT": "Competitive matches and brackets",
@@ -6114,7 +6112,6 @@
     },
     "mine": {
       "title": "My registrations",
-      "description": "Events you registered for. A registration does not mean you actually took part.",
       "filterLabel": "Registration state",
       "browse": "Browse events",
       "state": {

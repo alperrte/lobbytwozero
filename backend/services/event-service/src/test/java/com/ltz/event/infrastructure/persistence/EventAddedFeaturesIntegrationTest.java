@@ -192,27 +192,33 @@ class EventAddedFeaturesIntegrationTest extends EventIntegrationSupport {
 		UUID upcoming = newEvent(5);
 		UUID ended = newEvent(5);
 		UUID cancelled = newEvent(5);
-		for (UUID eventId : List.of(upcoming, ended, cancelled)) {
+		UUID ongoing = newEvent(5);
+		for (UUID eventId : List.of(upcoming, ended, cancelled, ongoing)) {
 			join(eventId, player);
 		}
 		join(upcoming, UUID.randomUUID());
 		leave(upcoming, player);
 		join(upcoming, player);
 		finish(ended);
+		start(ongoing);
 		as(organizer);
 		managementService.cancelEvent(cancelled);
 
 		as(player);
 
-		assertThat(history(null)).hasSize(4);
+		assertThat(history(null)).hasSize(5).anySatisfy(item -> assertThat(item.event().id()).isEqualTo(ongoing));
+		assertThat(totalItems(null)).isEqualTo(5);
 		assertThat(history(HistoryState.UPCOMING)).hasSize(2).allSatisfy(
 				item -> assertThat(item.event().id()).isEqualTo(upcoming));
+		assertThat(totalItems(HistoryState.UPCOMING)).isEqualTo(2);
 		assertThat(history(HistoryState.COMPLETED)).singleElement().satisfies(item -> {
 			assertThat(item.event().id()).isEqualTo(ended);
 			assertThat(item.status()).isEqualTo(ParticipationStatus.ACTIVE);
 		});
+		assertThat(totalItems(HistoryState.COMPLETED)).isEqualTo(1);
 		assertThat(history(HistoryState.CANCELLED)).singleElement()
 				.satisfies(item -> assertThat(item.status()).isEqualTo(ParticipationStatus.CANCELLED_BY_EVENT));
+		assertThat(totalItems(HistoryState.CANCELLED)).isEqualTo(1);
 	}
 
 	@Test
@@ -261,6 +267,10 @@ class EventAddedFeaturesIntegrationTest extends EventIntegrationSupport {
 
 	private List<MyParticipationResponse> history(HistoryState state) {
 		return participationQueries.myParticipations(state, new PageQuery(null, null)).items();
+	}
+
+	private long totalItems(HistoryState state) {
+		return participationQueries.myParticipations(state, new PageQuery(null, null)).totalItems();
 	}
 
 	private String outcomeOfJoin(UUID eventId) {

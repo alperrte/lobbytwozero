@@ -87,24 +87,27 @@ public interface EventParticipationRepository extends JpaRepository<EventPartici
 
 	/**
 	 * EVT-23: kullanıcının katılım kayıtları, etkinlik başlangıcına göre yeniden eskiye. {@code state}: {@code ALL},
-	 * {@code UPCOMING} (iptal edilmemiş ve bitmemiş), {@code COMPLETED} (iptal edilmemiş ve bitmiş), {@code CANCELLED}.
-	 * "Bitmiş" bitiş zamanına göredir.
+	 * {@code UPCOMING} (PLANNED ve henüz başlamamış), {@code COMPLETED} (iptal edilmemiş; COMPLETED ya da bitiş zamanı
+	 * gelmiş), {@code CANCELLED} (etkinliğin kendisi iptal). Süren etkinlik yalnız {@code ALL}'da görünür. Koşullar
+	 * {@code Event#statusAt} ile aynıdır: otomatik durum geçişleri (EVT-16) olmadığından durum zamana göre türetilir.
 	 */
 	@Query(value = """
 			select p from EventParticipation p join Event e on e.id = p.eventId
 			where p.userId = :userId
 			  and (:state = 'ALL'
 			    or (:state = 'CANCELLED' and e.status = com.ltz.event.domain.enums.EventStatus.CANCELLED)
-			    or (:state = 'UPCOMING' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt > :now)
-			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt <= :now))
+			    or (:state = 'UPCOMING' and e.status = com.ltz.event.domain.enums.EventStatus.PLANNED and e.startsAt > :now)
+			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED
+			      and (e.status = com.ltz.event.domain.enums.EventStatus.COMPLETED or e.endsAt <= :now)))
 			order by e.startsAt desc, p.joinedAt desc, p.id desc
 			""", countQuery = """
 			select count(p) from EventParticipation p join Event e on e.id = p.eventId
 			where p.userId = :userId
 			  and (:state = 'ALL'
 			    or (:state = 'CANCELLED' and e.status = com.ltz.event.domain.enums.EventStatus.CANCELLED)
-			    or (:state = 'UPCOMING' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt > :now)
-			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED and e.endsAt <= :now))
+			    or (:state = 'UPCOMING' and e.status = com.ltz.event.domain.enums.EventStatus.PLANNED and e.startsAt > :now)
+			    or (:state = 'COMPLETED' and e.status <> com.ltz.event.domain.enums.EventStatus.CANCELLED
+			      and (e.status = com.ltz.event.domain.enums.EventStatus.COMPLETED or e.endsAt <= :now)))
 			""")
 	Page<EventParticipation> history(@Param("userId") UUID userId, @Param("state") String state,
 			@Param("now") Instant now, Pageable pageable);
