@@ -52,8 +52,8 @@ public class MessageAppender {
     }
 
     /**
-     * {@code conversation} satırı kilitli olmalıdır. {@code afterSave} mesaj kaydedildikten sonra, yayından önce çalışır
-     * (ör. görsel bağlantısı); hata fırlatırsa transaction ile birlikte mesaj ve sıra da geri alınır.
+     * {@code conversation} satırı kilitli olmalıdır. {@code afterSave} mesaj kaydedildikten sonra, yayından önce
+     * çalışır (ör. görsel bağlantısı); hata fırlatırsa transaction ile birlikte mesaj ve sıra da geri alınır.
      *
      * @return gönderenin yükü, {@code SENT} durumuyla
      */

@@ -24,11 +24,13 @@ public class ConversationSettingsService {
     private final ConversationRepository conversations;
     private final Clock clock;
 
+    /** Bu sohbetin bildirimlerini kapatır. */
     @Transactional
     public void mute(UUID user, UUID conversationId) {
         access.requireMember(conversationId, user).mute(now());
     }
 
+    /** Bildirimleri yeniden açar. */
     @Transactional
     public void unmute(UUID user, UUID conversationId) {
         access.requireMember(conversationId, user).unmute();

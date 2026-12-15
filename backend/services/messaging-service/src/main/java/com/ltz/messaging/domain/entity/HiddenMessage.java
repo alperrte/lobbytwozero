@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Kullanıcının kendi görünümünden kaldırdığı mesaj (MSG-25). Diğer katılımcıları etkilemez; okundu bilgisini değiştirmez.
- * Yazma idempotent native insert ile yapılır; entity yalnız sorgularda kullanılır.
+ * Kullanıcının kendi görünümünden kaldırdığı mesaj (MSG-25). Diğer katılımcıları etkilemez; okundu bilgisini
+ * değiştirmez. Yazma idempotent native insert ile yapılır; entity yalnız sorgularda kullanılır.
  */
 @Entity
 @Table(name = "message_hidden_for_users")

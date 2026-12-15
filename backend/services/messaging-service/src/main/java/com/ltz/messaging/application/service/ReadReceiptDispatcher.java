@@ -18,6 +18,7 @@ public class ReadReceiptDispatcher {
 
     private final MessageStreamPort streams;
 
+    /** Okundu bilgisi kalıcı olduktan sonra gönderenlere iletir. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onReadReceiptsCreated(ReadReceiptsCreated event) {
         event.byRecipient().forEach(streams::publishReadReceipt);

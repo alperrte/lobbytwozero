@@ -26,7 +26,8 @@ import com.ltz.messaging.infrastructure.storage.audio.WebmOpusWriter;
  *       {@code Content-Type} ile aynı olmalıdır.</li>
  *   <li>Kapsayıcı ayrıştırılır, tek Opus akışının paketleri RFC 6716'ya göre doğrulanır, dolguları atılır.</li>
  *   <li>Süre paket örneklerinden hesaplanır (kapsayıcının beyanı kullanılmaz) ve sınırlar içinde olmalıdır.</li>
- *   <li>Çıktı sıfırdan yazılan WebM'dir: etiketler, ek izler/akışlar, bilinmeyen öğeler ve sondaki baytlar taşınmaz.</li>
+ *   <li>Çıktı sıfırdan yazılan WebM'dir: etiketler, ek izler/akışlar, bilinmeyen öğeler ve sondaki baytlar
+ * taşınmaz.</li>
  * </ul>
  * İşlem girdi boyutuyla doğrusaldır ve 1 MB'lık dosyada milisaniyeler sürer; ancak istek başına birkaç MB geçici bellek
  * kullandığından aynı anda en çok {@code concurrency} ses işlenir (görselle aynı ayar), sıra uzarsa {@code MEDIA_BUSY}.

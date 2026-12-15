@@ -21,7 +21,9 @@ public record ServiceClientProperties(
         String clientSecret,
         @NotBlank String socialServiceUrl,
         /** Social'in engel sorgusu iç yolu (docs/api.md → SOCIAL → Engel sorgusu). */
-        @NotBlank String blocksCheckPath) {
+        @NotBlank String blocksCheckPath,
+        /** Social'in arkadaşlık sorgusu iç yolu (docs/api.md → SOCIAL → Arkadaşlık sorgusu). */
+        @NotBlank String friendsCheckPath) {
 
     public boolean hasClientSecret() {
         return clientSecret != null && !clientSecret.isBlank();
@@ -30,7 +32,8 @@ public record ServiceClientProperties(
     @Override
     public String toString() {
         // Gizli anahtar kazara loglanmasın.
-        return "ServiceClientProperties[authServiceUrl=%s, clientId=%s, socialServiceUrl=%s, blocksCheckPath=%s]"
-                .formatted(authServiceUrl, clientId, socialServiceUrl, blocksCheckPath);
+        return ("ServiceClientProperties[authServiceUrl=%s, clientId=%s, socialServiceUrl=%s, blocksCheckPath=%s,"
+                + " friendsCheckPath=%s]")
+                .formatted(authServiceUrl, clientId, socialServiceUrl, blocksCheckPath, friendsCheckPath);
     }
 }

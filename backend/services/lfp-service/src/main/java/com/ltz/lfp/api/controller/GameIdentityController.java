@@ -28,15 +28,20 @@ public class GameIdentityController {
 
     public GameIdentityController(GameIdentityParticipantService participant) { this.participant = participant; }
 
+    /** Oyun kimliği düzeltmesi öncesi Game sorar: hazırsak yazmayı engelleriz, referans varsa 409. */
     @PostMapping(BASE + "/{operationId}/prepare")
     public ResponseEntity<GameIdentityParticipantResponse> prepare(@PathVariable UUID operationId,
             @RequestBody GameIdentityOperationRequest request) {
-        var result = participant.prepare(operationId, body(request.contractVersion(), request.kind(), request.sourceGameId(), request.targetGameId()));
+        var result = participant.prepare(operationId,
+                body(request.contractVersion(), request.kind(), request.sourceGameId(), request.targetGameId()));
         if (!result.prepared()) throw new GameIdentityException(409, result.rejectReason());
-        return ResponseEntity.ok(response(operationId, result.state(), request.kind(), request.sourceGameId(), request.targetGameId(),
-                null, references(request.sourceGameId(), result.sourceReferences(), request.targetGameId(), result.targetReferences())));
+        var references = references(request.sourceGameId(), result.sourceReferences(),
+                request.targetGameId(), result.targetReferences());
+        return ResponseEntity.ok(response(operationId, result.state(), request.kind(), request.sourceGameId(),
+                request.targetGameId(), null, references));
     }
 
+    /** Game'in kesin kararını (COMMITTED/ABORTED) uygular. */
     @PostMapping(BASE + "/{operationId}/finalize")
     public GameIdentityParticipantResponse finalizeOperation(@PathVariable UUID operationId,
             @RequestBody GameIdentityFinalizeRequest request) {
@@ -48,23 +53,29 @@ public class GameIdentityController {
                 request.decisionVersion(), null);
     }
 
+    /** Operasyonun buradaki durumu. */
     @GetMapping(BASE + "/{operationId}")
     public GameIdentityParticipantResponse status(@PathVariable UUID operationId) {
         var status = participant.status(operationId);
-        return response(status.operationId(), status.state(), status.kind(), status.sourceGameId(), status.targetGameId(),
-                status.decisionVersion(), references(status.sourceGameId(), status.sourceReferences(), status.targetGameId(), status.targetReferences()));
+        return response(status.operationId(), status.state(), status.kind(),
+                status.sourceGameId(), status.targetGameId(),
+                status.decisionVersion(), references(status.sourceGameId(), status.sourceReferences(),
+                        status.targetGameId(), status.targetReferences()));
     }
 
+    /** İstekteki alanları servis gövdesine çevirir; sürüm yoksa 0 sayılır (geçersiz). */
     private static Body body(Integer contractVersion, String kind, UUID source, UUID target) {
         return new Body(contractVersion == null ? 0 : contractVersion, kind, source, target);
     }
 
-    private static GameIdentityParticipantResponse response(UUID operationId, String state, String kind, UUID source, UUID target,
+    private static GameIdentityParticipantResponse response(UUID operationId, String state, String kind,
+            UUID source, UUID target,
             Integer decisionVersion, List<Reference> references) {
         return new GameIdentityParticipantResponse(GameIdentityParticipantService.CONTRACT_VERSION, operationId,
                 GameIdentityParticipantService.PARTICIPANT, state, references, kind, source, target, decisionVersion);
     }
 
+    /** Kaynak ve hedef oyunun referans sayılarını yanıt biçimine çevirir. */
     private static List<Reference> references(UUID source, long sourceReferences, UUID target, long targetReferences) {
         return List.of(new Reference(source, sourceReferences), new Reference(target, targetReferences));
     }

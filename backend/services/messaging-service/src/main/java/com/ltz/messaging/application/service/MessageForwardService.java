@@ -35,10 +35,10 @@ import lombok.RequiredArgsConstructor;
  * MSG-20 mesaj iletme. Kaynak, iletenin görebildiği (görünürlük sınırı, benden sil) ve herkesten silinmemiş bir mesaj
  * olmalı. Her hedefte iletenin yazma yetkisi ve birebir sohbette engel kontrolü uygulanır (engel sorgusu transaction
  * dışında); hedeflerden biri uygun değilse hiçbiri gönderilmez. Tüm kopyalar tek transaction'da yazılır: kaynak mesaj
- * paylaşımlı kilitle okunur (iletme sürerken herkesten silinemez), hedef sohbetler kimlik sırasıyla kilitlenir. Her kopya
- * iletenin yeni mesajıdır (yeni {@code seq}, outbox olayı, akış olayı) ve gönderim oranına sayılır. Görselde baytlar
- * kopyalanmaz: hedefte aynı içeriğe yeni bir bağlantı açılır. Hedef başına istemci kimliği istek kimliğinden türetilir;
- * aynı istek tekrarlanırsa mevcut kopyalar döner.
+ * paylaşımlı kilitle okunur (iletme sürerken herkesten silinemez), hedef sohbetler kimlik sırasıyla kilitlenir. Her
+ * kopya iletenin yeni mesajıdır (yeni {@code seq}, outbox olayı, akış olayı) ve gönderim oranına sayılır. Görselde
+ * baytlar kopyalanmaz: hedefte aynı içeriğe yeni bir bağlantı açılır. Hedef başına istemci kimliği istek kimliğinden
+ * türetilir; aynı istek tekrarlanırsa mevcut kopyalar döner.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,6 +55,7 @@ public class MessageForwardService {
     private final TransactionTemplate transactions;
     private final Clock clock;
 
+    /** Mesajı birden çok sohbete iletir. Aynı {@code clientMessageId} ile tekrar çağrı yeni kopya üretmez. */
     public ForwardResult forward(UUID user, UUID sourceConversationId, UUID sourceMessageId, String clientMessageId,
                                  List<UUID> targets) {
         if (new HashSet<>(targets).size() != targets.size()) {
@@ -77,7 +78,9 @@ public class MessageForwardService {
         }
     }
 
-    /** Hedef başına istemci kimliği: istek kimliği + kaynak + hedeften (en çok 39 karakter, şemadaki sınırın altında). */
+    /**
+     * Hedef başına istemci kimliği: istek kimliği + kaynak + hedeften (en çok 39 karakter, şemadaki sınırın altında).
+     */
     static String targetClientId(String clientMessageId, UUID sourceMessageId, UUID target) {
         return "fw-" + UUID.nameUUIDFromBytes((clientMessageId + ":" + sourceMessageId + ":" + target)
                 .getBytes(StandardCharsets.UTF_8));

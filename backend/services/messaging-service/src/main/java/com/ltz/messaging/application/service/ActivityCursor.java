@@ -17,11 +17,13 @@ record ActivityCursor(Instant activityAt, UUID id) {
 
     private static final int MAX_LENGTH = 128;
 
+    /** İstemciye verilecek opak imleç. */
     String encode() {
         byte[] raw = (activityAt + "/" + id).getBytes(StandardCharsets.UTF_8);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
+    /** İmleci çözer; bozuksa {@code INVALID_CURSOR}. */
     static ActivityCursor decode(String value) {
         if (value.isEmpty() || value.length() > MAX_LENGTH) {
             throw new MessagingException(MessagingErrorCode.INVALID_CURSOR);

@@ -65,6 +65,7 @@ public class ConversationController {
                 .body(ConversationResponse.from(result.conversation()));
     }
 
+    /** Grup sohbeti açar (201); isteği yapan kurucu olur. */
     @PostMapping(MessagingApiPaths.GROUP_CONVERSATIONS)
     @ResponseStatus(HttpStatus.CREATED)
     public ConversationResponse createGroup(@AuthenticationPrincipal Jwt jwt,
@@ -73,6 +74,7 @@ public class ConversationController {
                 conversations.createGroup(AuthenticatedUser.id(jwt), request.title(), request.memberIds()));
     }
 
+    /** Tek sohbetin bilgisi ve üyeleri. */
     @GetMapping(MessagingApiPaths.CONVERSATION)
     public ConversationResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         return ConversationResponse.from(conversations.get(AuthenticatedUser.id(jwt), conversationId));

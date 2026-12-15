@@ -4,7 +4,10 @@ import java.util.List;
 
 import com.ltz.social.application.service.FriendPageView;
 
-/** {@code nextCursor} null ise son sayfadır; değilse sonraki istekte {@code cursor} olarak aynen gönderilir. */
+/**
+ * Arkadaş listesinin bir sayfası. {@code nextCursor} null ise son sayfadır; değilse sonraki istekte {@code cursor}
+ * olarak aynen gönderilir.
+ */
 public record FriendPageResponse(List<FriendResponse> items, String nextCursor) {
 
     public static FriendPageResponse from(FriendPageView view) {

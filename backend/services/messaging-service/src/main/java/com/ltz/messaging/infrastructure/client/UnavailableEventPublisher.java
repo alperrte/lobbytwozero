@@ -5,8 +5,8 @@ import com.ltz.messaging.application.port.EventEnvelope;
 import com.ltz.messaging.application.port.EventPublisherPort;
 
 /**
- * Teslim hedefi yok (varsayılan): notification-service alıcı ucu ve Auth'ta messaging → notification çifti hazır
- * olana kadar olaylar outbox'ta bekler. Hiçbir zaman hazır değildir; relay olay almaz, deneme hakkı yanmaz.
+ * Teslim hedefi yok (varsayılan): olaylar outbox'ta bekler. Hiçbir zaman hazır değildir; relay olay almaz, deneme
+ * hakkı yanmaz. Gerçek gönderim ayarla {@code NotificationEventPublisher} seçilince yapılır.
  */
 public class UnavailableEventPublisher implements EventPublisherPort {
 

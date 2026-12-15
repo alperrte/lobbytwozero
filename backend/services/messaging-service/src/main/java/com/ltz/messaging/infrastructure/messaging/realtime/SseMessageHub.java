@@ -60,7 +60,9 @@ public class SseMessageHub implements MessageStreamPort, LocalStreamDelivery {
     @Override
     public SseEmitter open(UUID userId, Instant closeBy) {
         Duration untilExpiry = Duration.between(clock.instant(), closeBy);
-        Duration lifetime = untilExpiry.compareTo(properties.maxDuration()) < 0 ? untilExpiry : properties.maxDuration();
+        Duration lifetime = untilExpiry.compareTo(properties.maxDuration()) < 0
+                ? untilExpiry
+                : properties.maxDuration();
         SseEmitter emitter = new SseEmitter(Math.max(lifetime.toMillis(), MIN_LIFETIME.toMillis()));
         streams.compute(userId, (key, current) -> {
             Set<SseEmitter> open = current == null ? ConcurrentHashMap.newKeySet() : current;
@@ -153,7 +155,8 @@ public class SseMessageHub implements MessageStreamPort, LocalStreamDelivery {
         try {
             executor.execute(delivery);
         } catch (RejectedExecutionException _) {
-            // Kuyruk dolu: alıcıların akışları kapanır, istemciler yeniden bağlanıp geçmişten eşitlenir (mesaj kaybolmaz).
+            // Kuyruk dolu: alıcıların akışları kapanır, istemciler yeniden bağlanıp geçmişten eşitlenir (mesaj
+            // kaybolmaz).
             log.warn("Realtime dispatch queue is full; closing affected streams");
             recipients.forEach(this::closeAll);
         }

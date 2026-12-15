@@ -17,6 +17,7 @@ import com.ltz.social.domain.enums.FriendRequestStatus;
 
 import jakarta.persistence.LockModeType;
 
+/** {@code friend_requests} tablosu: arkadaşlık istekleri. */
 public interface FriendRequestRepository extends JpaRepository<FriendRequest, UUID> {
 
     /** Yanıt/iptal yarışlarını sıraya koymak için satır kilidiyle okur (ikinci işlem güncel durumu görür). */
@@ -46,13 +47,17 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequest, UU
     @Query("delete from FriendRequest r where r.senderId = :accountId or r.receiverId = :accountId")
     int deleteAllOf(@Param("accountId") UUID accountId);
 
+    /** Bu yönde, bu durumda istek var mı. */
     boolean existsBySenderIdAndReceiverIdAndStatus(UUID senderId, UUID receiverId, FriendRequestStatus status);
 
+    /** Gönderenin bu durumdaki istek sayısı (bekleyen istek sınırı için). */
     long countBySenderIdAndStatus(UUID senderId, FriendRequestStatus status);
 
+    /** Gelen isteklerin ilk sayfası. */
     List<FriendRequest> findByReceiverIdAndStatusOrderByCreatedAtDescIdDesc(UUID receiverId,
             FriendRequestStatus status, Limit limit);
 
+    /** Gelen isteklerin sonraki sayfası: imleçteki kayıttan eskiler. */
     @Query("""
             select r from FriendRequest r
             where r.receiverId = :receiverId and r.status = :status
@@ -62,9 +67,11 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequest, UU
             @Param("status") FriendRequestStatus status, @Param("createdAt") Instant createdAt,
             @Param("id") UUID id, Limit limit);
 
+    /** Gönderilen isteklerin ilk sayfası. */
     List<FriendRequest> findBySenderIdAndStatusOrderByCreatedAtDescIdDesc(UUID senderId,
             FriendRequestStatus status, Limit limit);
 
+    /** Gönderilen isteklerin sonraki sayfası. */
     @Query("""
             select r from FriendRequest r
             where r.senderId = :senderId and r.status = :status

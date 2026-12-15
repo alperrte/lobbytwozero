@@ -1,6 +1,9 @@
 package com.ltz.lfp.domain.exception;
 
-/** GAME-26: Game koordinasyonlu kimlik taşıma/ayırma sözleşmesinin HTTP'ye çevrilen hataları (kod: sözleşmedeki ProblemDetail kodu). */
+/**
+ * GAME-26: Game koordinasyonlu kimlik taşıma/ayırma sözleşmesinin HTTP'ye çevrilen hataları (kod: sözleşmedeki
+ * ProblemDetail kodu).
+ */
 public class GameIdentityException extends RuntimeException {
     public static final String INVALID = "INVALID_GAME_IDENTITY_OPERATION";
     public static final String NOT_FOUND = "GAME_IDENTITY_OPERATION_NOT_FOUND";

@@ -26,6 +26,7 @@ public class BlockGuard {
 
     private final BlockCheckPort blocks;
 
+    /** Kullanıcı ile diğerleri arasında engel varsa hata; engel sorgulanamıyorsa da izin verilmez. */
     public void requireNoBlock(UUID userId, Collection<UUID> others) {
         boolean anyBlocked;
         try {

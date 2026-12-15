@@ -56,6 +56,7 @@ public record ListingSearch(UUID gameId, Platform platform, String skillLevel, S
         return zone != null && ZoneId.getAvailableZoneIds().contains(zone);
     }
 
+    /** Metin süzgecini kırpar; boşsa null, çok uzun ya da kontrol karakterliyse hata. */
     private static String text(String raw, int max) {
         if (raw == null || raw.isBlank()) {
             return null;

@@ -4,8 +4,8 @@ import java.util.Arrays;
 import java.util.Objects;
 
 /**
- * Yüklenen sesli mesajın sunucu tarafı doğrulaması ve yeniden paketlenmesi (MSG-21, SECURITY.md §13). Yalnız Opus
- * (WebM ya da Ogg) kabul edilir; biçim içerikten belirlenir ve bildirilen {@code Content-Type} ile aynı olmalıdır. Dosya
+ * Yüklenen sesli mesajın sunucu tarafı doğrulaması ve yeniden paketlenmesi (MSG-21, SECURITY.md §13). Yalnız Opus (WebM
+ * ya da Ogg) kabul edilir; biçim içerikten belirlenir ve bildirilen {@code Content-Type} ile aynı olmalıdır. Dosya
  * olduğu gibi saklanmaz: yalnız doğrulanmış Opus paketleri sıfırdan yazılan bir WebM'e taşınır. Süre paketlerden
  * hesaplanır; dönen içerik en çok 1 MB'tır.
  */

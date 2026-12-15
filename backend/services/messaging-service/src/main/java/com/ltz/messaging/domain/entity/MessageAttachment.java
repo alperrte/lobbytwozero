@@ -15,12 +15,12 @@ import lombok.NoArgsConstructor;
 
 /**
  * Sohbetteki görsel (MSG-17) ya da sesli mesaj (MSG-21) bağlantısı. Görselde ölçüler, seste süre ve isteğe bağlı dalga
- * formu doludur (DB CHECK {@code ck_message_attachments_kind}). İçerik ({@link AttachmentBlob}) sunucuda doğrulanmış ve yeniden
- * kodlanmış/temizlenmiş haldedir (EXIF ve gömülü veri atılmış). Yüklenen görsel önce mesaja bağlanmadan kaydedilir
- * ({@code messageId == null}); mesaj gönderilince tek bir mesaja bağlanır. İletilen görsel (MSG-20) aynı içeriğe hedef
- * sohbette yeni, mesaja bağlı ve {@code forwarded} bir satırla bağlanır; baytlar kopyalanmaz. Bağlama, satırı yüklemeden koşullu bir UPDATE ile yapılır (içerik belleğe alınmaz); bu yüzden
- * {@code messageId} entity üzerinden değişmez. Listeler içeriği değil yalnız ölçüleri okur
- * ({@code AttachmentMeta}).
+ * formu doludur (DB CHECK {@code ck_message_attachments_kind}). İçerik ({@link AttachmentBlob}) sunucuda doğrulanmış ve
+ * yeniden kodlanmış/temizlenmiş haldedir (EXIF ve gömülü veri atılmış). Yüklenen görsel önce mesaja bağlanmadan
+ * kaydedilir ({@code messageId == null}); mesaj gönderilince tek bir mesaja bağlanır. İletilen görsel (MSG-20) aynı
+ * içeriğe hedef sohbette yeni, mesaja bağlı ve {@code forwarded} bir satırla bağlanır; baytlar kopyalanmaz. Bağlama,
+ * satırı yüklemeden koşullu bir UPDATE ile yapılır (içerik belleğe alınmaz); bu yüzden {@code messageId} entity
+ * üzerinden değişmez. Listeler içeriği değil yalnız ölçüleri okur ({@code AttachmentMeta}).
  */
 @Entity
 @Table(name = "message_attachments")
@@ -101,7 +101,9 @@ public class MessageAttachment {
         return attachment;
     }
 
-    /** Yeniden paketlenmiş sesli mesaj (MSG-21): her zaman {@code audio/webm}. {@code waveform} {@code null} olabilir. */
+    /**
+     * Yeniden paketlenmiş sesli mesaj (MSG-21): her zaman {@code audio/webm}. {@code waveform} {@code null} olabilir.
+     */
     public static MessageAttachment uploadVoice(UUID conversationId, UUID uploaderId, AttachmentBlob blob,
                                                 int durationMs, byte[] waveform, Instant now) {
         MessageAttachment attachment = new MessageAttachment();

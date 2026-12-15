@@ -27,6 +27,7 @@ public record UpdateListingRequest(
         @NotNull @Size(max = 4000) String description,
         @NotNull @Min(0) Long version) {
 
+    /** HTTP gövdesini servis komutuna çevirir. */
     public UpdateListingCommand toCommand() {
         return new UpdateListingCommand(platform, skillLevel, roles, playersNeeded, playTimeStart, playTimeEnd,
                 micRequired, description, version);

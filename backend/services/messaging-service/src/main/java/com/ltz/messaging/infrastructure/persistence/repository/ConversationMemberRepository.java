@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.messaging.domain.entity.ConversationMember;
 import com.ltz.messaging.domain.entity.ConversationMemberId;
 
+/** Sohbet üyelikleri: aktiflik, rol, sabitleme, sessize alma, okunmamış sayısı. */
 public interface ConversationMemberRepository extends JpaRepository<ConversationMember, ConversationMemberId> {
 
     @Query("""

@@ -74,23 +74,35 @@ public class ListingQueryService {
         Map<UUID, Long> perOwner = readOnly.execute(status ->
                 listings.countByOwner(ListingSpecifications.allOf(base)));
         Set<UUID> blocked = blockedAmong(viewerId, perOwner.keySet());
-        long total = perOwner.entrySet().stream()
-                .filter(entry -> !blocked.contains(entry.getKey()))
-                .mapToLong(Map.Entry::getValue)
-                .sum();
+        long total = visibleTotal(perOwner, blocked);
         if (!blocked.isEmpty()) {
             base.add(ListingSpecifications.ownerNotIn(blocked));
         }
-        List<ListingView> items = readOnly.execute(status -> listings.findBy(ListingSpecifications.allOf(base),
+        List<ListingView> items = loadPage(base, number, size, now);
+        return new ListingPageView(withoutLateBlocked(viewerId, items, perOwner.keySet()), null, total);
+    }
+
+    /** Engelli sahiplerin ilanları sayılmadan toplam ilan sayısı. */
+    private static long visibleTotal(Map<UUID, Long> perOwner, Set<UUID> blocked) {
+        return perOwner.entrySet().stream()
+                .filter(entry -> !blocked.contains(entry.getKey()))
+                .mapToLong(Map.Entry::getValue)
+                .sum();
+    }
+
+    /** İstenen numaralı sayfa, yeniden eskiye. */
+    private List<ListingView> loadPage(List<Specification<Listing>> specifications, int number, int size, Instant now) {
+        return readOnly.execute(status -> listings.findBy(ListingSpecifications.allOf(specifications),
                         query -> query.page(PageRequest.of(number - 1, size, ListingSpecifications.NEWEST_FIRST)))
                 .stream().map(listing -> ListingMapper.toView(listing, now)).toList());
+    }
 
-        // Sayım ile okuma arasında ilan açan sahip de engel denetiminden geçer.
-        List<UUID> late = items.stream().map(ListingView::ownerId).filter(owner -> !perOwner.containsKey(owner))
+    /** Sayım ile okuma arasında ilan açan sahip de engel denetiminden geçer. */
+    private List<ListingView> withoutLateBlocked(UUID viewerId, List<ListingView> items, Set<UUID> checkedOwners) {
+        List<UUID> late = items.stream().map(ListingView::ownerId).filter(owner -> !checkedOwners.contains(owner))
                 .toList();
         Set<UUID> blockedLate = blockedAmong(viewerId, late);
-        return new ListingPageView(items.stream().filter(item -> !blockedLate.contains(item.ownerId())).toList(),
-                null, total);
+        return items.stream().filter(item -> !blockedLate.contains(item.ownerId())).toList();
     }
 
     /** social-service tek sorguda sınırlı sayıda kullanıcı kabul eder; liste gruplara bölünür. */
@@ -149,6 +161,7 @@ public class ListingQueryService {
         return new ContactView(listing.id(), listing.ownerId());
     }
 
+    /** İlanı kısa bir okuma transaction'ında yükler; yoksa 404. */
     private ListingView load(UUID listingId) {
         Instant now = now();
         return readOnly.execute(status -> listings.findById(listingId)
@@ -171,6 +184,7 @@ public class ListingQueryService {
         });
     }
 
+    /** Dolu olan her arama süzgecini sorgu koşuluna çevirir. */
     private static void addFilters(List<Specification<Listing>> specifications, ListingSearch filters) {
         if (filters.gameId() != null) {
             specifications.add(ListingSpecifications.gameIs(filters.gameId()));

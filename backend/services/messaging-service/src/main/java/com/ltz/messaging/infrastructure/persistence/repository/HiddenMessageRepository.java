@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.messaging.domain.entity.HiddenMessage;
 import com.ltz.messaging.domain.entity.HiddenMessageId;
 
+/** Kullanıcının yalnız kendisinden sildiği mesajlar. */
 public interface HiddenMessageRepository extends JpaRepository<HiddenMessage, HiddenMessageId> {
 
     /** Verilen mesajlardan kullanıcının kendi görünümünden kaldırdıkları (tek sorgu). */

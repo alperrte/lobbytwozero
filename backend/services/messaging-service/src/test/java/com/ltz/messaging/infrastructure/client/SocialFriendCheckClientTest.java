@@ -35,7 +35,7 @@ class SocialFriendCheckClientTest {
         when(tokens.tokenFor("social-service")).thenReturn("token");
         return new SocialFriendCheckClient(builder, tokens, new ServiceClientProperties("http://auth-service:8080",
                 "/internal/v1/service-tokens", "messaging-service", "secret", "http://social-service:8080",
-                "/internal/v1/blocks/check"));
+                "/internal/v1/blocks/check", "/internal/v1/friends/check"));
     }
 
     @Test

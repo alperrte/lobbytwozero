@@ -28,6 +28,7 @@ public class FriendRequestController {
 
     private final FriendRequestService friendRequests;
 
+    /** Yeni arkadaşlık isteği gönderir (201). */
     @PostMapping(SocialApiPaths.FRIEND_REQUESTS)
     @ResponseStatus(HttpStatus.CREATED)
     public FriendRequestResponse send(@AuthenticationPrincipal Jwt jwt,
@@ -35,21 +36,25 @@ public class FriendRequestController {
         return FriendRequestResponse.from(friendRequests.send(AuthenticatedUser.id(jwt), request.receiverId()));
     }
 
+    /** Sana gelen isteği kabul eder; arkadaşlık kurulur. */
     @PostMapping(SocialApiPaths.FRIEND_REQUEST_ACCEPT)
     public FriendRequestResponse accept(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId) {
         return FriendRequestResponse.from(friendRequests.accept(AuthenticatedUser.id(jwt), requestId));
     }
 
+    /** Sana gelen isteği reddeder. */
     @PostMapping(SocialApiPaths.FRIEND_REQUEST_REJECT)
     public FriendRequestResponse reject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId) {
         return FriendRequestResponse.from(friendRequests.reject(AuthenticatedUser.id(jwt), requestId));
     }
 
+    /** Gönderdiğin ve henüz yanıtlanmamış isteği geri çeker. */
     @PostMapping(SocialApiPaths.FRIEND_REQUEST_CANCEL)
     public FriendRequestResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId) {
         return FriendRequestResponse.from(friendRequests.cancel(AuthenticatedUser.id(jwt), requestId));
     }
 
+    /** Sana gelen bekleyen istekler (sayfalı). */
     @GetMapping(SocialApiPaths.FRIEND_REQUESTS_INCOMING)
     public FriendRequestPageResponse incoming(@AuthenticationPrincipal Jwt jwt,
                                               @RequestParam(required = false) Integer limit,
@@ -57,6 +62,7 @@ public class FriendRequestController {
         return FriendRequestPageResponse.from(friendRequests.listIncoming(AuthenticatedUser.id(jwt), limit, cursor));
     }
 
+    /** Gönderdiğin bekleyen istekler (sayfalı). */
     @GetMapping(SocialApiPaths.FRIEND_REQUESTS_OUTGOING)
     public FriendRequestPageResponse outgoing(@AuthenticationPrincipal Jwt jwt,
                                               @RequestParam(required = false) Integer limit,

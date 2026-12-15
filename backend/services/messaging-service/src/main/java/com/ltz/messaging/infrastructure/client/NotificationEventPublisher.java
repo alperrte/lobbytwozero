@@ -61,12 +61,20 @@ public class NotificationEventPublisher implements EventPublisherPort {
             throw new EventDeliveryException("No delivery target for this event type");
         }
         OutboundEvent body = toBody(envelope);
-        String token;
+        send(body, serviceToken());
+    }
+
+    /** notification-service için Auth'tan servis token'ı. */
+    private String serviceToken() {
         try {
-            token = serviceTokens.tokenFor(AUDIENCE);
+            return serviceTokens.tokenFor(AUDIENCE);
         } catch (ServiceTokenUnavailableException exception) {
             throw new EventDeliveryException("Service token is unavailable", exception);
         }
+    }
+
+    /** Olayı POST eder; 2xx gelmezse teslim edilmemiş sayılır. */
+    private void send(OutboundEvent body, String token) {
         try {
             var response = restClient.post()
                     .uri(EVENTS_PATH)

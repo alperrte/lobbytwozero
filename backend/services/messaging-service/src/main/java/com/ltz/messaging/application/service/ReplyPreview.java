@@ -16,16 +16,19 @@ public record ReplyPreview(UUID messageId, Long seq, UUID senderId, MessageType 
     /** Önizleme metninin azami uzunluğu (UTF-16 birimi, JavaScript {@code length} ile aynı). */
     static final int SNIPPET_LENGTH = 100;
 
+    /** Alıntılanan mesajın kısa önizlemesi. */
     public static ReplyPreview visible(Message target) {
         return new ReplyPreview(target.getId(), target.getSeq(), target.getSenderId(), target.getType(),
                 snippet(target.getBody()), false, false);
     }
 
+    /** Alıntılanan mesaj silinmiş. */
     public static ReplyPreview deleted(Message target) {
         return new ReplyPreview(target.getId(), target.getSeq(), target.getSenderId(), target.getType(), null, true,
                 false);
     }
 
+    /** Alıntılanan mesaj bu kullanıcıya gösterilemiyor. */
     public static ReplyPreview unavailable(UUID messageId) {
         return new ReplyPreview(messageId, null, null, null, null, false, true);
     }

@@ -46,6 +46,7 @@ public class MessagePinService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
+    /** Mesajı sabitler; sınır doluysa en eski sabit düşer. */
     @Transactional
     public void pin(UUID user, UUID conversationId, UUID messageId) {
         ConversationMember member = lockConversation(user, conversationId);
@@ -60,6 +61,7 @@ public class MessagePinService {
         publish(conversationId);
     }
 
+    /** Mesaj sabitini kaldırır. */
     @Transactional
     public void unpin(UUID user, UUID conversationId, UUID messageId) {
         ConversationMember member = lockConversation(user, conversationId);
@@ -85,6 +87,7 @@ public class MessagePinService {
                 pinned.stream().map(MessageView::of).toList()), marks);
     }
 
+    /** Sabit sayısı yarışını önlemek için sohbet satırını kilitler; kilitten sonra üyelik yeniden denetlenir. */
     private ConversationMember lockConversation(UUID user, UUID conversationId) {
         access.requireMember(conversationId, user);
         conversations.findByIdForUpdate(conversationId)
@@ -96,6 +99,7 @@ public class MessagePinService {
         return hidden.existsById(new HiddenMessageId(viewer, message.getId()));
     }
 
+    /** Tüm aktif üyelere "sabitler değişti" olayı. */
     private void publish(UUID conversationId) {
         PinsEventView payload = new PinsEventView(conversationId);
         Map<UUID, Object> recipients = new LinkedHashMap<>();

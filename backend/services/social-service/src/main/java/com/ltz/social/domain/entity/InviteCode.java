@@ -57,6 +57,7 @@ public class InviteCode {
     @Column(name = "version", nullable = false)
     private long version;
 
+    /** Yeni kod: {@code ttl} kadar geçerli, en fazla {@code maxUses} kez kullanılır. */
     public static InviteCode issue(UUID userId, String code, Instant now, Duration ttl, int maxUses) {
         InviteCode invite = new InviteCode();
         invite.userId = userId;
@@ -80,6 +81,7 @@ public class InviteCode {
         usedCount++;
     }
 
+    /** Kodu iptal eder; ikinci çağrı ilk iptal zamanını değiştirmez. */
     public void revoke(Instant now) {
         if (revokedAt == null) {
             revokedAt = now;

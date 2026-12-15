@@ -23,6 +23,7 @@ public record ListingContent(Platform platform, String skillLevel, List<String> 
                 ListingText.description(description));
     }
 
+    /** Zamanı veritabanının sakladığı hassasiyete (mikrosaniye) indirir. */
     private static Instant micros(Instant instant) {
         return instant == null ? null : instant.truncatedTo(ChronoUnit.MICROS);
     }

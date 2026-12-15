@@ -11,7 +11,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Arkadaşlık bildirim olaylarını notification-service'in {@code POST /internal/events} ucuna iletir (SOC-13; Auth:
- * social-service → notification-service, {@code events:ingest}). Gönderim kuralları {@link ServiceEventPublisher}'dadır.
+ * social-service → notification-service, {@code events:ingest}). Gönderim kuralları {@link
+ * ServiceEventPublisher}'dadır.
  */
 public class NotificationEventPublisher extends ServiceEventPublisher {
 

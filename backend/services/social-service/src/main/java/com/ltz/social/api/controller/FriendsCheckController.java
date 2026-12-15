@@ -25,6 +25,7 @@ public class FriendsCheckController {
 
     private final FriendCheckService friendCheck;
 
+    /** Sorulan kullanıcılardan hangilerinin arkadaş olduğunu döner. */
     @PostMapping(InternalApiPaths.FRIENDS_CHECK)
     public FriendsCheckResponse check(@Valid @RequestBody FriendsCheckRequest request,
                                       @AuthenticationPrincipal Jwt token) {

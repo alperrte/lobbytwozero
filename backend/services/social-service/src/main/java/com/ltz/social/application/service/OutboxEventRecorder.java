@@ -27,6 +27,7 @@ public class OutboxEventRecorder {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    /** Olayı JSON yüküyle birlikte bekleyen kayıt olarak ekler; gönderimi {@link OutboxRelay} yapar. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(SocialEvent event) {
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);

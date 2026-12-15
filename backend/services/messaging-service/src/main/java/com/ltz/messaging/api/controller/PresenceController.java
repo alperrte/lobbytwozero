@@ -27,17 +27,20 @@ public class PresenceController {
 
     private final PresenceService presence;
 
+    /** Sohbetteki üyelerden çevrimiçi olanlar. */
     @GetMapping(MessagingApiPaths.PRESENCE)
     public PresenceResponse online(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         return new PresenceResponse(presence.onlineMembers(AuthenticatedUser.id(jwt), conversationId));
     }
 
+    /** Sorulan arkadaşlardan çevrimiçi olanlar. */
     @GetMapping(MessagingApiPaths.FRIEND_PRESENCE)
     public PresenceResponse friends(@AuthenticationPrincipal Jwt jwt,
                                     @RequestParam @NotEmpty @Size(max = 50) List<UUID> userIds) {
         return new PresenceResponse(presence.onlineFriends(AuthenticatedUser.id(jwt), userIds));
     }
 
+    /** "Yazıyor" sinyali; diğer üyelere canlı iletilir, saklanmaz. */
     @PostMapping(MessagingApiPaths.TYPING)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void typing(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {

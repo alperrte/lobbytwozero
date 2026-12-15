@@ -18,11 +18,13 @@ import com.ltz.messaging.application.port.ServiceTokenPort;
 import com.ltz.messaging.application.port.ServiceTokenUnavailableException;
 import com.ltz.messaging.infrastructure.config.ServiceClientProperties;
 
-/** social-service {@code POST /internal/v1/friends/check} (Auth: messaging → social, {@code blocks:check} ilişki kapsamı). */
+/**
+ * social-service {@code POST /internal/v1/friends/check} (Auth: messaging → social, {@code blocks:check} ilişki
+ * kapsamı).
+ */
 public class SocialFriendCheckClient implements FriendCheckPort {
 
     static final String SOCIAL_AUDIENCE = "social-service";
-    static final String FRIENDS_CHECK_PATH = "/internal/v1/friends/check";
 
     record CheckRequest(UUID userId, List<UUID> otherUserIds) {
     }
@@ -33,11 +35,13 @@ public class SocialFriendCheckClient implements FriendCheckPort {
 
     private final RestClient restClient;
     private final ServiceTokenPort serviceTokens;
+    private final String friendsCheckPath;
 
     public SocialFriendCheckClient(RestClient.Builder builder, ServiceTokenPort serviceTokens,
                                    ServiceClientProperties properties) {
         this.restClient = builder.clone().baseUrl(properties.socialServiceUrl()).build();
         this.serviceTokens = serviceTokens;
+        this.friendsCheckPath = properties.friendsCheckPath();
     }
 
     @Override
@@ -46,7 +50,7 @@ public class SocialFriendCheckClient implements FriendCheckPort {
         try {
             String token = serviceTokens.tokenFor(SOCIAL_AUDIENCE);
             response = restClient.post()
-                    .uri(FRIENDS_CHECK_PATH)
+                    .uri(friendsCheckPath)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(new CheckRequest(userId, List.copyOf(others)))

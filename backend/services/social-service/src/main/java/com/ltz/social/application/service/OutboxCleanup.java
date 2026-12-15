@@ -23,6 +23,7 @@ public class OutboxCleanup {
     private final OutboxProperties properties;
     private final Clock clock;
 
+    /** Silinen kayıt sayısını döner. */
     @Transactional
     public int deleteExpired() {
         return outbox.deleteExpired(clock.instant().minus(properties.retention()), NOTIFICATION_TYPES);

@@ -51,6 +51,7 @@ public class GameServiceClient implements GameCatalogPort {
         return Optional.of(toGame(gameId, card));
     }
 
+    /** Oyun kartını denetleyip iç modele çevirir; tutarsız yanıt "ulaşılamaz" sayılır. */
     private static CatalogGame toGame(UUID requested, GameCardResponse card) {
         if (card == null || !requested.equals(card.gameId())) {
             throw new GameCatalogUnavailableException("Game card response does not match the request.");

@@ -15,6 +15,7 @@ class PageSizePolicy {
 
     private final FriendRequestProperties properties;
 
+    /** Geçerli sayfa boyutunu döner. */
     int resolve(Integer requested) {
         if (requested == null) {
             return properties.defaultPageSize();

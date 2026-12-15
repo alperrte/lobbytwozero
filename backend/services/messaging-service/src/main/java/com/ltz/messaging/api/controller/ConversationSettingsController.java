@@ -27,12 +27,14 @@ public class ConversationSettingsController {
     private final ConversationSettingsService settings;
     private final MessageService messages;
 
+    /** Sohbeti sessize alır (yalnız kendin için). */
     @PutMapping(MessagingApiPaths.CONVERSATION_MUTE)
     public ResponseEntity<Void> mute(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         settings.mute(AuthenticatedUser.id(jwt), conversationId);
         return ResponseEntity.noContent().build();
     }
 
+    /** Sessizi kaldırır. */
     @DeleteMapping(MessagingApiPaths.CONVERSATION_MUTE)
     public ResponseEntity<Void> unmute(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId) {
         settings.unmute(AuthenticatedUser.id(jwt), conversationId);
@@ -46,6 +48,7 @@ public class ConversationSettingsController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Sohbetteki görsel, ses ve GIF mesajları (sayfalı). */
     @GetMapping(MessagingApiPaths.MEDIA)
     public MessagePageResponse media(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                      @RequestParam(required = false) MessageType type,
@@ -55,6 +58,7 @@ public class ConversationSettingsController {
                 messages.media(AuthenticatedUser.id(jwt), conversationId, type, before, limit));
     }
 
+    /** Sohbet içinde metin araması (sayfalı). */
     @GetMapping(MessagingApiPaths.MESSAGE_SEARCH)
     public MessagePageResponse search(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                       @RequestParam(name = "q", required = false) String query,

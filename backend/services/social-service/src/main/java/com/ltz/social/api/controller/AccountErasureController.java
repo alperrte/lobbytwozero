@@ -28,6 +28,7 @@ public class AccountErasureController {
 
     private final AccountErasureService erasure;
 
+    /** Auth hesabı silerken çağırır; token denetimi geçerse hesabın tüm Social verisi silinir. */
     @DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {

@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.ltz.messaging.application.service.ConversationPageView;
 
+/** Sohbet listesinin bir sayfası. */
 public record ConversationPageResponse(List<ConversationSummaryResponse> items, String nextCursor) {
 
     public static ConversationPageResponse from(ConversationPageView view) {

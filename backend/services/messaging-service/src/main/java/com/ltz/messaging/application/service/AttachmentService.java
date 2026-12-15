@@ -41,7 +41,8 @@ import lombok.RequiredArgsConstructor;
  * CPU işi DB bağlantısı tutmaz) → üyelik ve sınırlar yeniden denetlenip kaydedilir. Görsel
  * henüz bir mesaja bağlı değildir; mesaj gönderilince bağlanır, {@code pendingTtl} içinde bağlanmazsa silinir.
  * <p>
- * <b>İndirme:</b> aktif üye; mesaja bağlı görseli yalnız o mesajı görebilen (katıldıktan sonraki mesaj) üye, bağlanmamış
+ * <b>İndirme:</b> aktif üye; mesaja bağlı görseli yalnız o mesajı görebilen (katıldıktan sonraki mesaj) üye,
+ * bağlanmamış
  * görseli yalnız yükleyen indirir. Diğer her durum (başka sohbetin görseli dahil) aynı {@code 404}'tür.
  */
 @Service
@@ -99,6 +100,7 @@ public class AttachmentService {
         return contentType != null && contentType.trim().toLowerCase(Locale.ROOT).startsWith("audio/");
     }
 
+    /** Ek içeriği; göremeyen için "yok" (404) döner. */
     @Transactional(readOnly = true)
     public AttachmentContent download(UUID viewer, UUID conversationId, UUID attachmentId) {
         ConversationMember member = access.requireMember(conversationId, viewer);
@@ -112,7 +114,8 @@ public class AttachmentService {
 
     /**
      * Süresi dolmuş, mesaja bağlanmamış yüklemeleri ve artık hiçbir bağlantının göstermediği içerikleri siler; silinen
-     * bağlantı sayısını döner. İçerik için de aynı süre beklenir: yeni yüklenmiş ya da bağlanmakta olan içerik silinmez.
+     * bağlantı sayısını döner. İçerik için de aynı süre beklenir: yeni yüklenmiş ya da bağlanmakta olan içerik
+     * silinmez.
      */
     @Transactional
     public int deleteExpiredUploads() {
@@ -122,6 +125,7 @@ public class AttachmentService {
         return deleted;
     }
 
+    /** Mesaja bağlanmamış eki yalnız yükleyen görür; bağlanmışsa mesajı görebilen. */
     private boolean canSee(ConversationMember member, AttachmentMeta meta) {
         if (meta.messageId() == null) {
             return meta.uploaderId().equals(member.getUserId());
@@ -132,6 +136,7 @@ public class AttachmentService {
                 .orElse(false);
     }
 
+    /** Yükleme öncesi: üyelik, dakikalık sınır ve bekleyen yükleme sınırı. */
     private void requireCanUpload(UUID uploader, UUID conversationId) {
         access.requireMember(conversationId, uploader);
         if (attachments.countByUploaderIdAndForwardedFalseAndCreatedAtAfter(uploader, now().minus(RATE_WINDOW))

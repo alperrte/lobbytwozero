@@ -16,8 +16,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * LFP → Game kesin karar sorgusu ({@code GET /internal/v1/game-identity/operations/{id}/decision}); hedef {@code game-service},
- * kapsam {@code game-identity:decision:read}. Retry yok. PENDING, 404, 4xx/5xx, bağlantı ve bozuk yanıt boş döner; çağıran engeli tutar.
+ * LFP → Game kesin karar sorgusu ({@code GET /internal/v1/game-identity/operations/{id}/decision}); hedef {@code
+ * game-service}, kapsam {@code game-identity:decision:read}. Retry yok. PENDING, 404, 4xx/5xx, bağlantı ve bozuk yanıt
+ * boş döner; çağıran engeli tutar.
  */
 @Component
 public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
@@ -36,7 +37,8 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
 
     /** Game'in yanıtı; bilinmeyen alanlar yok sayılır. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record DecisionResponse(Integer contractVersion, UUID operationId, String kind, UUID sourceGameId, UUID targetGameId,
+    record DecisionResponse(Integer contractVersion, UUID operationId, String kind,
+            UUID sourceGameId, UUID targetGameId,
             List<String> participants, String state, Integer decisionVersion) { }
 
     @Override
@@ -58,8 +60,10 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
         }
     }
 
+    /** Yanıtın tüm alanları tutarlıysa karar sayılır; değilse "karar yok". */
     private static Optional<GameDecision> valid(UUID operationId, DecisionResponse body) {
-        if (body == null || !operationId.equals(body.operationId()) || body.contractVersion() == null || body.contractVersion() != 1
+        if (body == null || !operationId.equals(body.operationId())
+                || body.contractVersion() == null || body.contractVersion() != 1
                 || body.state() == null || !Set.of("COMMITTED", "ABORTED").contains(body.state())
                 || body.decisionVersion() == null || body.decisionVersion() < 1 || body.kind() == null
                 || body.sourceGameId() == null || body.targetGameId() == null || body.participants() == null)
