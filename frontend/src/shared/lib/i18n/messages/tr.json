@@ -5773,12 +5773,10 @@
       "resultCount": "{count, plural, other {# etkinlik}}",
       "ongoing": "Şimdi sürüyor",
       "upcoming": "Yaklaşan",
-      "heroDescription": "Turnuvalara katıl, oyun gecelerine kaydol, topluluğunla aynı lobide buluş.",
       "sectionCount": "{count, plural, other {# etkinlik}}"
     },
     "calendar": {
       "title": "Etkinlik takvimi",
-      "description": "Süren ve yaklaşan etkinlikler, aylık ve haftalık görünümde.",
       "today": "Bugün",
       "previous": "Önceki ay",
       "thisMonth": "Bu ay",
@@ -5792,7 +5790,9 @@
       "ongoing": "(sürüyor)",
       "registered": "(kayıtlısın)",
       "legendOngoing": "Sürüyor",
-      "legendRegistered": "Kayıtlısın",
+      "legendRegistered": "Kayıtlı olduğun etkinlikler",
+      "legendNotRegistered": "Kayıtlı olmadığın etkinlikler",
+      "legendLabel": "Takvim renkleri",
       "timezone": "Saatler {zone} saat dilimindedir.",
       "dayEmpty": "{day} için etkinlik yok",
       "emptyTitle": "Bu ay etkinlik yok",
@@ -5814,9 +5814,9 @@
       "weekCaption": "{range} haftalık etkinlik takvimi",
       "clearSelection": "Seçimi kaldır",
       "panelHint": "Ayrıntı için bir etkinlik seç.",
-      "multiDay": "Çok günlü",
-      "continuesUntil": "{time} saatine kadar",
-      "nextDay": "ertesi gün"
+      "startsAt": "Başlangıç {time}",
+      "endsAt": "Bitiş {time}",
+      "allDay": "Tüm gün"
     },
     "poll": {
       "loading": "Oylama yükleniyor…",
@@ -5969,7 +5969,6 @@
       "platformsNone": "Platform seçilmedi",
       "capacity": "Kontenjan (isteğe bağlı)",
       "capacityPlaceholder": "Sınırsız",
-      "capacityHint": "Boş bırakırsan sınırsız olur. En çok 100.000.",
       "capacityHintEdit": "{count, plural, =0 {Henüz kayıtlı katılımcı yok.} other {Şu an # kayıtlı katılımcı var; kontenjan bundan az olamaz.}}",
       "saving": "Kaydediliyor…",
       "submitCreate": "Etkinliği oluştur",
@@ -5991,7 +5990,6 @@
         "capacityBelowParticipants": "Kontenjan, kayıtlı {count} katılımcıdan az olamaz.",
         "server": "Sunucu bu alanı kabul etmedi. Değeri kontrol et."
       },
-      "createDescription": "Etkinliğini birkaç adımda kur; sağdaki önizleme oyuncuların göreceği kartı gösterir.",
       "typeSection": "Etkinlik türü",
       "typeHint": {
         "TOURNAMENT": "Rekabetçi maçlar ve eleme",
@@ -6011,7 +6009,6 @@
     },
     "mine": {
       "title": "Katılımlarım",
-      "description": "Kayıt olduğun etkinlikler. Kayıt, etkinliğe fiilen katıldığın anlamına gelmez.",
       "filterLabel": "Katılım durumu",
       "browse": "Etkinliklere göz at",
       "state": {

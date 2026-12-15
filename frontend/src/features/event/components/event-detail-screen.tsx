@@ -157,7 +157,7 @@ function EventDetailView({
         emblem="lg"
         priority
         sizes="(min-width: 1024px) 75vw, 100vw"
-        className="ltz-evt-clip mb-5 h-48 rounded-panel border border-border sm:h-64 lg:h-72"
+        className="mb-5 h-48 rounded-float border border-border sm:h-64 lg:h-72"
       />
 
       <InfoTiles event={event} phase={phase} isOrganizer={isOrganizer} game={game} />
@@ -397,7 +397,7 @@ function DetailSkeleton() {
       <span className="sr-only">{t("loading")}</span>
       <div aria-hidden="true" className="h-4 w-40 rounded-control bg-surface-elevated" />
       <div aria-hidden="true" className="h-9 w-2/3 rounded-control bg-surface-elevated" />
-      <div aria-hidden="true" className="h-56 rounded-panel bg-surface-elevated sm:h-72" />
+      <div aria-hidden="true" className="h-56 rounded-float bg-surface-elevated sm:h-72" />
       <div aria-hidden="true" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, index) => (
           <div key={index} className={cn(panel, "h-24")} />

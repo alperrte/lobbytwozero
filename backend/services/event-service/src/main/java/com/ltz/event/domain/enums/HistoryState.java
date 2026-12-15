@@ -4,10 +4,10 @@ package com.ltz.event.domain.enums;
 public enum HistoryState {
 	/** Tüm kayıtlar. */
 	ALL,
-	/** İptal edilmemiş ve bitmemiş etkinlikler. */
+	/** Henüz başlamamış (PLANNED) etkinlikler; süren etkinlikler yalnız {@link #ALL} içinde görünür. */
 	UPCOMING,
-	/** İptal edilmemiş ve bitmiş etkinlikler. */
+	/** İptal edilmemiş ve bitmiş (COMPLETED ya da bitiş zamanı gelmiş) etkinlikler. */
 	COMPLETED,
-	/** İptal edilmiş etkinlikler. */
+	/** Etkinliğin kendisi iptal edilmiş kayıtlar (kullanıcının kendi katılım iptali değil). */
 	CANCELLED
 }

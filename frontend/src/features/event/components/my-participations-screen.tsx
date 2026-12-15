@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Icon } from "@/shared/components/ui/icons";
-import { Link } from "@/shared/lib/i18n/navigation";
+import { Select } from "@/shared/components/ui/select";
+import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { useAction } from "../hooks/use-action";
 import { useGames, useUsers, type Lookup } from "../hooks/use-directory";
@@ -16,23 +17,24 @@ import { useViewer } from "../hooks/use-viewer";
 import { fetchMyParticipations, leaveEvent } from "../services/event-api";
 import { phaseOf, type EventPhase } from "../services/event-time";
 import type { GameCard, HistoryState, MyParticipation, UserCard } from "../types/event.types";
-import { EventCover, TypeIcon } from "./event-art";
+import { EventCover } from "./event-art";
 import { coverOf } from "./event-card";
-import { CreateEventButton, EventHeading, EventTabs } from "./event-frame";
+import { CreateEventButton, EventTabs } from "./event-frame";
 import { ActionError, Chip, EmptyState, ErrorState, LoadMore, LoadingRows, PhaseBadge, SignInRequired, SuccessNote, TypeBadge, focusRing, panel, useDates, useUserLabel } from "./event-ui";
 
-const STATES: readonly HistoryState[] = ["UPCOMING", "COMPLETED", "CANCELLED", "ALL"];
+/** Açılır listedeki sıra; varsayılan (URL'de `state` yokken) Tümü'dür. */
+const STATES: readonly HistoryState[] = ["ALL", "UPCOMING", "COMPLETED", "CANCELLED"];
 
 function parseState(value: string | null): HistoryState {
-  return STATES.includes(value as HistoryState) ? (value as HistoryState) : "UPCOMING";
+  return STATES.includes(value as HistoryState) ? (value as HistoryState) : "ALL";
 }
 
 type Row = { item: MyParticipation; phase: EventPhase; game: Lookup<GameCard> | null; organizer: Lookup<UserCard> };
 
 /**
  * Katılım geçmişi (EVT-23): yalnız kendi kayıtların. `status` kayıt durumudur, doğrulanmış fiilî katılım değildir ("Kayıtlıydın").
- * Ayrılıp yeniden kaydolan kullanıcıda aynı etkinlik birden çok kayıtla görünür. Yaklaşan sekmesi görselli yatay kartlardır ve
- * kayıttan ayrılma buradan da yapılabilir; diğer sekmeler tablo (mobilde liste). Ceza (EVT-10/11), hatırlatma ve bildirim tercihi
+ * Ayrılıp yeniden kaydolan kullanıcıda aynı etkinlik birden çok kayıtla görünür. Durum tek açılır listeden seçilir (varsayılan
+ * Tümü). Her durumda aynı görselli yatay kart kullanılır; geçerli kayıttan ayrılma karttan da yapılabilir. Ceza (EVT-10/11), hatırlatma ve bildirim tercihi
  * backend'de yoktur; burada gösterilmez.
  */
 export function MyParticipationsScreen() {
@@ -40,6 +42,8 @@ export function MyParticipationsScreen() {
   const viewer = useViewer();
   const now = useNow();
   const params = useSearchParams();
+  const router = useRouter();
+  const filterId = useId();
   const state = parseState(params.get("state"));
   const [left, setLeft] = useState(false);
   const list = usePaged<MyParticipation>(viewer.status === "authenticated" ? `mine:${state}` : null, (item) => item.participationId, (page, signal) =>
@@ -56,7 +60,7 @@ export function MyParticipationsScreen() {
 
   return (
     <>
-      <EventHeading title={t("title")} description={t("description")} action={<CreateEventButton />} />
+      <h1 className="sr-only">{t("title")}</h1>
       <EventTabs />
       {viewer.status === "loading" ? (
         <LoadingRows />
@@ -64,26 +68,25 @@ export function MyParticipationsScreen() {
         <SignInRequired />
       ) : (
         <>
-          <nav aria-label={t("filterLabel")} className="mb-5 border-b border-border">
-            <ul className="-mb-px flex gap-1 overflow-x-auto">
-              {STATES.map((value) => (
-                <li key={value} className="shrink-0">
-                  <Link
-                    href={{ pathname: "/events/mine", query: value === "UPCOMING" ? {} : { state: value } }}
-                    aria-current={state === value ? "page" : undefined}
-                    onClick={() => setLeft(false)}
-                    className={cn(
-                      "inline-flex min-h-11 items-center border-b-2 px-3.5 text-sm font-semibold transition-colors",
-                      state === value ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:border-border hover:text-text-primary",
-                      focusRing
-                    )}
-                  >
-                    {t(`state.${value}`)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <div className={cn(panel, "mb-6 flex flex-wrap items-end justify-between gap-3 p-4 sm:p-5")}>
+            <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-64">
+              <label htmlFor={filterId} className="text-sm font-medium text-text-primary">
+                {t("filterLabel")}
+              </label>
+              <Select
+                id={filterId}
+                value={state}
+                onChange={(value) => {
+                  setLeft(false);
+                  router.replace({ pathname: "/events/mine", query: value === "ALL" ? {} : { state: value } }, { scroll: false });
+                }}
+                options={STATES.map((value) => ({ value, label: t(`state.${value}`) }))}
+              />
+            </div>
+            <div className="flex shrink-0 items-end max-sm:w-full max-sm:[&>*]:w-full">
+              <CreateEventButton />
+            </div>
+          </div>
           {left ? (
             <div className="mb-4">
               <SuccessNote>{t("leftNotice")}</SuccessNote>
@@ -102,23 +105,19 @@ export function MyParticipationsScreen() {
             </EmptyState>
           ) : (
             <>
-              {state === "UPCOMING" ? (
-                <ul className="space-y-4">
-                  {rows.map((row) => (
-                    <li key={row.item.participationId}>
-                      <UpcomingCard
-                        row={row}
-                        onLeft={() => {
-                          setLeft(true);
-                          list.reload();
-                        }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <HistoryTable rows={rows} />
-              )}
+              <ul className="space-y-4">
+                {rows.map((row) => (
+                  <li key={row.item.participationId}>
+                    <ParticipationCard
+                      row={row}
+                      onLeft={() => {
+                        setLeft(true);
+                        list.reload();
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
               <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.moreError} onMore={list.loadMore} operation="load" />
             </>
           )}
@@ -187,8 +186,8 @@ function GameName({ game }: { game: Lookup<GameCard> | null }) {
   return <span className="text-text-secondary">{game.state === "loading" ? t("gameLoading") : t("gameUnknown")}</span>;
 }
 
-/** Yaklaşan kayıt: solda kapak, ortada bilgiler, sağda kayıt durumu ve ayrılma. */
-function UpcomingCard({ row, onLeft }: { row: Row; onLeft: () => void }) {
+/** Katılım kaydı kartı (tüm durumlarda aynı): solda kapak, ortada bilgiler, sağda kayıt durumu ve ayrılma. */
+function ParticipationCard({ row, onLeft }: { row: Row; onLeft: () => void }) {
   const t = useTranslations("Event.mine");
   const tp = useTranslations("Event.participation");
   const tc = useTranslations("Event.card");
@@ -286,99 +285,4 @@ function UpcomingCard({ row, onLeft }: { row: Row; onLeft: () => void }) {
       ) : null}
     </article>
   );
-}
-
-/** Geçmiş, iptal ve tümü: geniş ekranda tablo, mobilde yığılmış liste. */
-function HistoryTable({ rows }: { rows: Row[] }) {
-  const t = useTranslations("Event.mine");
-  const dates = useDates();
-  const recordLine = useRecordLine();
-  const eventLink = (row: Row) => (
-    <Link href={{ pathname: "/events/[eventId]", params: { eventId: row.item.event.id } }} className={cn("rounded-sm font-semibold text-text-primary hover:text-brand-text", focusRing)}>
-      {row.item.event.title}
-    </Link>
-  );
-  const thumb = (row: Row) => (
-    <EventCover type={row.item.event.type} coverUrl={coverOf(row.game)} emblem="none" className="h-12 w-20 shrink-0 rounded-control border border-border" sizes="5rem" />
-  );
-
-  return (
-    <>
-      <div className={cn(panel, "hidden overflow-x-auto md:block")}>
-        <table className="w-full min-w-[44rem] border-collapse text-sm">
-          <caption className="sr-only">{t("tableCaption")}</caption>
-          <thead>
-            <tr className="border-b border-border bg-surface-elevated text-start text-xs font-semibold text-text-secondary">
-              <th scope="col" className="px-4 py-3 text-start">{t("column.event")}</th>
-              <th scope="col" className="px-4 py-3 text-start">{t("column.date")}</th>
-              <th scope="col" className="px-4 py-3 text-start">{t("column.game")}</th>
-              <th scope="col" className="px-4 py-3 text-start">{t("column.record")}</th>
-              <th scope="col" className="px-4 py-3 text-start">{t("column.status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.item.participationId} className="border-b border-border last:border-b-0">
-                <td className="px-4 py-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {thumb(row)}
-                    <div className="min-w-0">
-                      <div className="line-clamp-2 break-words">{eventLink(row)}</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-xs text-text-secondary">
-                        <TypeIcon type={row.item.event.type} className="size-3.5" />
-                        <TypeName type={row.item.event.type} />
-                      </div>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-text-primary tabular-nums">
-                  <time dateTime={row.item.event.startsAt}>{dates.date(row.item.event.startsAt)}</time>
-                  <div className="text-xs text-text-secondary">{dates.timeRange(row.item.event.startsAt, row.item.event.endsAt)}</div>
-                </td>
-                <td className="max-w-40 truncate px-4 py-3 text-text-primary">
-                  <GameName game={row.game} />
-                </td>
-                <td className="px-4 py-3">
-                  <RecordStatus item={row.item} phase={row.phase} />
-                  {recordLine(row.item) ? <div className="mt-1 text-xs text-text-secondary">{recordLine(row.item)}</div> : null}
-                </td>
-                <td className="px-4 py-3">
-                  <PhaseBadge phase={row.phase} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="space-y-3 md:hidden">
-        {rows.map((row) => (
-          <li key={row.item.participationId} className={cn(panel, "space-y-3 p-3")}>
-            <div className="flex min-w-0 items-start gap-3">
-              {thumb(row)}
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm leading-snug break-words">{eventLink(row)}</h2>
-                <p className="mt-0.5 text-xs text-text-secondary tabular-nums">
-                  <time dateTime={row.item.event.startsAt}>{dates.range(row.item.event.startsAt, row.item.event.endsAt)}</time>
-                </p>
-                <p className="truncate text-xs text-text-secondary">
-                  <GameName game={row.game} />
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <PhaseBadge phase={row.phase} />
-              <RecordStatus item={row.item} phase={row.phase} />
-            </div>
-            {recordLine(row.item) ? <p className="text-xs text-text-secondary">{recordLine(row.item)}</p> : null}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function TypeName({ type }: { type: MyParticipation["event"]["type"] }) {
-  const t = useTranslations("Event.type");
-  return <>{t(type)}</>;
 }

@@ -26,7 +26,8 @@ function FilterField({ label, children, className }: { label: string; children: 
 }
 
 /**
- * Liste ve takvim filtreleri (EVT-05/06): başlık araması, oyun, tür, tarih ve platform tek satırda; sağda isteğe bağlı eylem
+ * Liste ve takvim filtreleri (EVT-05/06). Listede tek arama alanı etkinlik adını ve bağlı oyunun adını birlikte arar (sunucu `q`:
+ * başlıkta içerir, oyun adında baştan eşleşme; KD-5/B); ayrı oyun seçici yalnız takvimdedir. Sağda isteğe bağlı eylem
  * (Etkinlik oluştur). Değerler URL'de tutulur; arama 400 ms gecikmeyle uygulanır. Tarih hazır seçimleri (bugün, bu hafta, bu ay)
  * mevcut `from`/`to` gün aralığına çevrilir; "Özel aralık" iki tarih alanı açar. Takvimde arama ve tarih yoktur: sunucu takvimde
  * `q` kabul etmez, aralığı görünüm belirler. Sıralama seçeneği yoktur: sunucu sırası sabittir (başlangıç artan).
@@ -78,7 +79,7 @@ export function EventFiltersBar({
         if (list) onChange({ ...filters, q: draft.trim() });
       }}
     >
-      <div className={cn("flex flex-wrap items-end gap-3", list && !!action && "xl:grid xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_auto]")}>
+      <div className={cn("flex flex-wrap items-end gap-3", list && !!action && "xl:grid xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))_auto]")}>
         {list ? (
           <SearchField
             className="min-w-0 flex-[1.4_1_15rem] xl:min-w-0"
@@ -90,7 +91,9 @@ export function EventFiltersBar({
             onChange={(event) => setDraft(event.target.value)}
           />
         ) : null}
-        <GamePicker className="min-w-44 flex-1 basis-44 xl:min-w-0" label={t("game")} value={filters.gameId} onChange={(gameId) => onChange({ ...filters, gameId })} />
+        {list ? null : (
+          <GamePicker className="min-w-44 flex-1 basis-44 xl:min-w-0" label={t("game")} value={filters.gameId} onChange={(gameId) => onChange({ ...filters, gameId })} />
+        )}
         <FilterField label={t("type")} className="min-w-40 flex-1 basis-40 xl:min-w-0">
           <MultiSelect
             aria-label={t("type")}
@@ -105,6 +108,8 @@ export function EventFiltersBar({
             <Select
               aria-label={t("date")}
               value={datePreset || "ALL"}
+              // "Tüm tarihler" bir seçim değil varsayılandır: diğer filtrelerin boş durumu gibi ikincil metin rengiyle görünür.
+              className={datePreset ? undefined : "text-text-secondary"}
               onChange={(value) => {
                 if (value === "CUSTOM") {
                   setCustomOpen(true);
