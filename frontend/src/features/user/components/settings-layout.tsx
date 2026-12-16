@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { sectionFromHash, sectionSlug } from "./section-slugs";
@@ -258,6 +258,19 @@ export function useHashTarget(locale: string) {
  * Navbar aşağı kaydırınca gizlenir (`data-hidden`); o zaman menü de boşluk bırakmadan en üste çıkar.
  */
 export function SettingsNav({ label, groups, active }: { label: string; groups: readonly SettingsNavGroup[]; active: string }) {
+  const strip = useRef<HTMLUListElement>(null);
+
+  // Dar ekranda etkin başlık şeridin dışında kalmasın. `scrollIntoView` sayfayı da dikey oynatacağı için yalnız şerit kaydırılır.
+  useEffect(() => {
+    const list = strip.current;
+    const link = list?.querySelector("[aria-current]");
+    if (!list || !link) return;
+    const view = list.getBoundingClientRect();
+    const item = link.getBoundingClientRect();
+    if (item.left < view.left) list.scrollLeft -= view.left - item.left;
+    else if (item.right > view.right) list.scrollLeft += item.right - view.right;
+  }, [active]);
+
   return (
     <nav
       aria-label={label}
@@ -267,7 +280,7 @@ export function SettingsNav({ label, groups, active }: { label: string; groups: 
         "lg:self-start lg:bg-transparent lg:py-0 lg:[[data-hidden=true]~main_&]:top-3"
       )}
     >
-      <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-5 lg:overflow-visible lg:rounded-float lg:border lg:border-border lg:bg-surface lg:p-3 lg:pb-3">
+      <ul ref={strip} className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-5 lg:overflow-visible lg:rounded-float lg:border lg:border-border lg:bg-surface lg:p-3 lg:pb-3">
         {groups.map((group) => (
           <li key={group.id} className="shrink-0 lg:shrink">
             {group.label ? (

@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useActiveSection, useHashTarget } from "./settings-layout";
+import { SettingsNav, useActiveSection, useHashTarget } from "./settings-layout";
 
 const IDS = ["gizlilik", "tercihler", "yas"];
 
@@ -106,5 +106,32 @@ describe("useHashTarget", () => {
     expect(scroll).not.toHaveBeenCalled();
     rerender(<HashProbe late={false} />);
     await vi.waitFor(() => expect(scroll).toHaveBeenCalled());
+  });
+});
+
+describe("SettingsNav", () => {
+  const groups = [{ id: "g", items: IDS.map((id) => ({ id, label: id, icon: "user" as const })) }];
+
+  /** 300 px genişliğinde şerit ve 150 px'lik başlıklar; yatay kaydırma başlıkların yerini değiştirir. */
+  function fakeStrip() {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const href = this.getAttribute("href");
+      if (!href) return { left: 0, right: 300 } as DOMRect;
+      const left = IDS.indexOf(href.slice(1)) * 150 - (this.closest("nav > ul")?.scrollLeft ?? 0);
+      return { left, right: left + 150 } as DOMRect;
+    });
+  }
+
+  it("etkin başlık şeridin dışında kalırsa onu görünür alana kaydırır, geri dönünce de izler", () => {
+    fakeStrip();
+    const { rerender } = render(<SettingsNav label="Bölümler" groups={groups} active="gizlilik" />);
+    const strip = screen.getByRole("navigation").querySelector("ul") as HTMLUListElement;
+    expect(strip.scrollLeft).toBe(0);
+
+    rerender(<SettingsNav label="Bölümler" groups={groups} active="yas" />);
+    expect(strip.scrollLeft).toBe(150);
+
+    rerender(<SettingsNav label="Bölümler" groups={groups} active="gizlilik" />);
+    expect(strip.scrollLeft).toBe(0);
   });
 });
