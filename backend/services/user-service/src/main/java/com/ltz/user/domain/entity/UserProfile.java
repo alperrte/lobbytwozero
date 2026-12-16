@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -33,6 +34,9 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserProfile {
+
+    /** Auth'un kullanıcı adı biçimi: 3-20 harf, rakam ya da alt çizgi (ASCII). */
+    public static final Pattern USERNAME_FORMAT = Pattern.compile("^\\w{3,20}$");
 
     @Id
     @Column(name = "user_id", nullable = false, updatable = false)
@@ -130,8 +134,8 @@ public class UserProfile {
     }
 
     /**
-     * Auth'taki hesap durumunu yazar. Eski bir olay yeni durumu ezemez: yalnız daha yeni (ya da eşit olmayan, daha
-     * geç) {@code occurredAt} taşıyan olay uygulanır.
+     * Auth'taki hesap durumunu yazar. Eski bir olay yeni durumu ezemez: yalnız öncekinden daha geç
+     * {@code occurredAt} taşıyan olay uygulanır.
      *
      * @return kayıt değiştiyse {@code true}
      */

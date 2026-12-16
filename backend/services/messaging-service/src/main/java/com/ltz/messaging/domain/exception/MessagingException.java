@@ -1,5 +1,6 @@
 package com.ltz.messaging.domain.exception;
 
+/** İş kuralı ihlali; {@code GlobalExceptionHandler} hata koduna göre HTTP yanıtı üretir. */
 public class MessagingException extends RuntimeException {
 
     private final MessagingErrorCode errorCode;

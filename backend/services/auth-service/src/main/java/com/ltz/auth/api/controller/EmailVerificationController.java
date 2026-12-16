@@ -14,6 +14,7 @@ import com.ltz.auth.application.service.EmailVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/** Kayıt sonrası e-posta doğrulama uçları (girişsiz); iş kuralları {@link EmailVerificationService} içindedir. */
 @RestController
 @RequiredArgsConstructor
 public class EmailVerificationController {
@@ -26,6 +27,7 @@ public class EmailVerificationController {
         emailVerificationService.confirm(request.email(), request.code(), request.password(), request.verificationProof());
     }
 
+    // Hesap olsun olmasın aynı 202 yanıtı döner: bu uçtan hangi e-postaların kayıtlı olduğu öğrenilemez.
     @PostMapping(AuthApiPaths.EMAIL_VERIFICATION_RESEND)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public VerificationPendingResponse resend(@Valid @RequestBody ResendEmailVerificationRequest request) {

@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.social.domain.entity.UserBlock;
 import com.ltz.social.domain.entity.UserBlockId;
 
+/** {@code user_blocks} tablosu: engeller (yönlü). */
 public interface UserBlockRepository extends JpaRepository<UserBlock, UserBlockId> {
 
     /** İki kullanıcı arasında, herhangi bir yönde engel var mı. */
@@ -38,6 +39,7 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, UserBlockI
             order by b.createdAt desc, b.id.blockedId desc""")
     List<UserBlock> findFirstPage(@Param("blockerId") UUID blockerId, Limit limit);
 
+    /** Sonraki sayfa: imleçteki engelden eskiler. */
     @Query("""
             select b from UserBlock b
             where b.id.blockerId = :blockerId

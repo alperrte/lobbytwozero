@@ -33,6 +33,7 @@ public class MessageHidingService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
+    /** Mesajı yalnız bu kullanıcıdan gizler; diğerleri görmeye devam eder. */
     @Transactional
     public void hide(UUID user, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, user);

@@ -19,6 +19,7 @@ public record ListingResponse(UUID id, UUID ownerId, UUID gameId, String gameTit
                               Instant expiresAt, Instant createdAt, Instant updatedAt, Instant closedAt,
                               long version) {
 
+    /** Servis görünümünden HTTP yanıtı üretir. */
     public static ListingResponse from(ListingView view) {
         return new ListingResponse(view.id(), view.ownerId(), view.gameId(), view.gameTitle(), view.platform(),
                 view.skillLevel(), view.roles(), view.playersNeeded(), view.playTimeStart(), view.playTimeEnd(),

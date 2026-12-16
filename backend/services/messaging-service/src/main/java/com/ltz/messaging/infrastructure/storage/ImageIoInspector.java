@@ -24,7 +24,8 @@ import com.ltz.messaging.infrastructure.config.AttachmentProperties;
 /**
  * JDK {@code ImageIO} ile (yeni bağımlılık yok) mesaj görseli doğrulama ve temizleme (MSG-17, SECURITY.md §13):
  * <ul>
- *   <li>Biçim ilk baytlardan belirlenir (PNG, JPEG, GIF) ve bildirilen {@code Content-Type} ile aynı olmalıdır; SVG, HTML,
+ *   <li>Biçim ilk baytlardan belirlenir (PNG, JPEG, GIF) ve bildirilen {@code Content-Type} ile aynı olmalıdır; SVG,
+ * HTML,
  *       WebP ve tanınmayan her şey reddedilir.</li>
  *   <li>PNG/JPEG: kenar ve toplam piksel sınırı başlıktan, görsel çözülmeden denetlenir (dekompresyon bombası). Görsel
  *       çözülür, JPEG'in EXIF yönü uygulanır ve aynı biçimde yeniden kodlanır; EXIF/konum ve gömülü veri atılır. Sonuç

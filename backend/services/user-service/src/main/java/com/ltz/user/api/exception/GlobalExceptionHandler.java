@@ -39,6 +39,9 @@ import lombok.extern.slf4j.Slf4j;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String CODE = "code";
+    private static final String TOO_LARGE_CODE = "PAYLOAD_TOO_LARGE";
+    private static final String TOO_LARGE_DETAIL = "Request body is too large.";
+    private static final String MALFORMED = "MALFORMED_REQUEST";
 
     @ExceptionHandler(UserException.class)
     ResponseEntity<ProblemDetail> handleUser(UserException exception) {
@@ -64,7 +67,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ContentTooLargeException.class)
     ResponseEntity<ProblemDetail> handleContentTooLarge() {
-        return respond(HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Request body is too large.");
+        return respond(HttpStatus.CONTENT_TOO_LARGE, TOO_LARGE_CODE, TOO_LARGE_DETAIL);
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -103,10 +106,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         // Chunked gövdede sınır okuma sırasında aşılırsa JSON ayrıştırıcısı hatayı sarmalar; asıl nedene bakılır.
         if (NestedExceptionUtils.getMostSpecificCause(exception) instanceof ContentTooLargeException) {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
-                    .body(problem(HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Request body is too large."));
+                    .body(problem(HttpStatus.CONTENT_TOO_LARGE, TOO_LARGE_CODE, TOO_LARGE_DETAIL));
         }
         return ResponseEntity.badRequest()
-                .body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request body could not be read."));
+                .body(problem(HttpStatus.BAD_REQUEST, MALFORMED, "Request body could not be read."));
     }
 
     /** Geçersiz path/query değeri (ör. UUID olmayan accountId) geri yansıtılmadan 400 döner. */
@@ -114,7 +117,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException exception, HttpHeaders headers,
                                                         HttpStatusCode status, WebRequest request) {
         return ResponseEntity.badRequest()
-                .body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "A request parameter is invalid."));
+                .body(problem(HttpStatus.BAD_REQUEST, MALFORMED, "A request parameter is invalid."));
     }
 
     /** Spring'in varsayılan 404 gövdesi istenen yolu geri yansıtır; sabit metin döner. */

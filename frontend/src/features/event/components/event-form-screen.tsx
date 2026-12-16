@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { memo, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
+import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { useAction } from "../hooks/use-action";
@@ -87,7 +88,14 @@ export function EventFormScreen({ mode, eventId }: { mode: "create" | "edit"; ev
 
   return (
     <>
-      <EventHeading title={title} description={mode === "edit" ? t("editDescription") : t("createDescription")} />
+      <EventHeading title={title} description={mode === "edit" ? t("editDescription") : undefined} />
+      {/* Geri bağlantısı: Oyun detayındaki "Oyunlara dön" ile aynı görünüm (kırmızı metin, sol ok, hover'da alt çizgi). */}
+      {mode === "create" ? (
+        <Link href="/events" className="-mt-3 mb-3 inline-flex min-h-11 items-center gap-2 text-brand-text underline-offset-4 hover:underline">
+          <Icon name="arrowRight" width={16} height={16} className="rotate-180" />
+          {t("backToEvents")}
+        </Link>
+      ) : null}
       {content}
     </>
   );
@@ -106,6 +114,8 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
   const save = useAction((body: ReturnType<typeof toWriteBody>) => (mode === "create" ? createEvent(body) : updateEvent((event as EventDetail).id, body)));
   const issues = validateDraft(draft, { mode, participantCount: event?.participantCount });
   const today = dayKey(new Date());
+  // Seçili oyun bir kez çözülür; seçici ve önizleme aynı sonucu kullanır (oyun kartı için tek istek).
+  const game = useGames([draft.gameId || null])(draft.gameId || null);
 
   // Sunucunun reddettiği alanlar (400 `violations`, 409 kapasite) form alanında da işaretlenir.
   const serverFields = new Set(invalidFieldsOf(save.error));
@@ -180,7 +190,7 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
                   <label
                     key={type}
                     className={cn(
-                      "ltz-evt-choice group relative flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-panel border border-border bg-surface-elevated p-3.5 transition-colors hover:border-control-border",
+                      "ltz-evt-choice group relative flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface-elevated p-3.5 transition-colors hover:border-control-border",
                       "has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
                     )}
                   >
@@ -228,7 +238,7 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
             {titleField.error}
           </div>
 
-          <GamePicker label={t("game")} value={draft.gameId} onChange={(gameId) => update({ gameId })} />
+          <GamePicker label={t("game")} value={draft.gameId} selected={game} onChange={(gameId) => update({ gameId })} />
 
           <div data-field="description">
             <label htmlFor={`${id}-description`} className={labelClass}>{t("description")}</label>
@@ -309,18 +319,20 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
               <label htmlFor={`${id}-capacity`} className={labelClass}>{t("capacity")}</label>
               <input
                 id={`${id}-capacity`}
-                className={inputClass}
+                className={cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary aria-invalid:border-primary")}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={draft.capacity}
                 placeholder={t("capacityPlaceholder")}
                 onChange={(change) => update({ capacity: change.target.value.replace(/\D/g, "").slice(0, 6) })}
                 aria-invalid={capacityField.invalid || undefined}
-                aria-describedby={cn(`${id}-capacity-hint`, capacityField.invalid && capacityField.errorId)}
+                aria-describedby={cn(mode === "edit" && event && `${id}-capacity-hint`, capacityField.invalid && capacityField.errorId) || undefined}
               />
-              <p id={`${id}-capacity-hint`} className="mt-1 text-xs text-text-secondary">
-                {mode === "edit" && event ? t("capacityHintEdit", { count: event.participantCount }) : t("capacityHint")}
-              </p>
+              {mode === "edit" && event ? (
+                <p id={`${id}-capacity-hint`} className="mt-1 text-xs text-text-secondary">
+                  {t("capacityHintEdit", { count: event.participantCount })}
+                </p>
+              ) : null}
               {capacityField.error}
             </div>
           </div>
@@ -342,21 +354,36 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
         </div>
       </form>
 
-      <DraftPreview draft={draft} participantCount={event?.participantCount ?? 0} />
+      <DraftPreview
+        draft={draft}
+        participantCount={event?.participantCount ?? 0}
+        gameTitle={game.state === "found" ? game.value.title : null}
+        coverUrl={draft.gameId ? coverOf(game) : null}
+      />
     </div>
   );
 }
 
 /**
  * Canlı önizleme: form doldukça etkinlik kartının nasıl görüneceğini gösterir. Yalnız görsel yardımdır (ekran okuyucuda gizli;
- * aynı bilgiler formda zaten okunur). Oyun kapağı Game Service'ten gelir; oyun yoksa tür sahnesi çizilir.
+ * aynı bilgiler formda zaten okunur). Oyun kapağı Game Service'ten gelir; oyun yoksa tür sahnesi çizilir. `memo`: taslak değişmeden
+ * (ör. kaydetme durumu, hata) yeniden çizilmez; oyun bilgisi bu yüzden düz değer olarak gelir.
  */
-function DraftPreview({ draft, participantCount }: { draft: EventDraft; participantCount: number }) {
+const DraftPreview = memo(function DraftPreview({
+  draft,
+  participantCount,
+  gameTitle,
+  coverUrl
+}: {
+  draft: EventDraft;
+  participantCount: number;
+  gameTitle: string | null;
+  coverUrl: string | null;
+}) {
   const t = useTranslations("Event.form");
   const tCard = useTranslations("Event.card");
   const platforms = usePlatformLabels();
   const headingId = useId();
-  const game = useGames([draft.gameId || null])(draft.gameId || null);
   const startsAt = localToIso(draft.startsAt);
   const endsAt = localToIso(draft.endsAt);
   const capacity = /^\d+$/.test(draft.capacity.trim()) && Number(draft.capacity) > 0 ? Number(draft.capacity) : null;
@@ -372,7 +399,7 @@ function DraftPreview({ draft, participantCount }: { draft: EventDraft; particip
         <p className="mt-1 text-sm text-text-secondary">{t("previewNote")}</p>
       </div>
       <div aria-hidden="true" className={cn(panel, "overflow-hidden")}>
-        <EventCover type={type} coverUrl={draft.gameId ? coverOf(game) : null} className="aspect-[16/8] border-b border-border" sizes="26rem">
+        <EventCover type={type} coverUrl={coverUrl} className="aspect-[16/8] border-b border-border" sizes="26rem">
           <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
             {draft.type ? <TypeBadge type={draft.type} solid /> : <span />}
             <Chip tone="warning" solid>
@@ -399,7 +426,7 @@ function DraftPreview({ draft, participantCount }: { draft: EventDraft; particip
               <div className="flex min-w-0 items-center gap-2">
                 <dt className="sr-only">{tCard("game")}</dt>
                 <Icon name="gamepad" className="size-4 shrink-0" />
-                <dd className="truncate font-medium text-text-primary">{game.state === "found" ? game.value.title : tCard("gameLoading")}</dd>
+                <dd className="truncate font-medium text-text-primary">{gameTitle ?? tCard("gameLoading")}</dd>
               </div>
             ) : null}
             {draft.platforms.length > 0 ? (
@@ -414,7 +441,7 @@ function DraftPreview({ draft, participantCount }: { draft: EventDraft; particip
       </div>
     </aside>
   );
-}
+});
 
 function Section({ icon, title, note, children }: { icon: IconName; title: string; note?: string; children: ReactNode }) {
   const id = useId();

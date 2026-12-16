@@ -35,6 +35,32 @@ class TemplateRendererTest extends IntegrationTestSupport {
         };
     }
 
+    /** Java dışına taşınan sabit metinler: alt bilgi, bildirim etiketi ve düğme yedeği birebir korunur. */
+    @Test
+    void noticeTextsStayExactlyTheSameInBothLanguages() {
+        NoticeContent content = new NoticeContent(NoticeKind.WARNING, "T", "M", "Aç", RESET_LINK);
+        MailPayload payload = new MailPayload(null, null, null, null, content);
+
+        RenderedMail turkish = renderer.render(MailType.NOTICE, MailLocale.TR, payload);
+        RenderedMail english = renderer.render(MailType.NOTICE, MailLocale.EN, payload);
+
+        assertThat(turkish.html()).contains(">UYARI</p>", "Düğme çalışmazsa bu adresi tarayıcına yapıştır:");
+        assertThat(english.html()).contains(">WARNING</p>",
+                "If the button does not work, paste this address into your browser:");
+        assertThat(turkish.text()).endsWith("""
+                LobbyTwoZero
+                Oyunları keşfet, oyuncularla bağlantı kur, deneyimlerini paylaş.
+                Bu e-postayı LTZ hesabınla ilgili bir işlem nedeniyle aldın. Otomatik gönderilmiştir; lütfen yanıtlama.
+                Gizlilik Politikası, KVKK Aydınlatma Metni ve Kullanım Koşulları LTZ sitesinde yer alır.
+                © %d LobbyTwoZero. Tüm hakları saklıdır.""".formatted(Year.now(ZoneOffset.UTC).getValue()));
+        assertThat(english.text()).endsWith("""
+                LobbyTwoZero
+                Discover games, connect with players, share your experiences.
+                You received this email because of an action on your LTZ account. It was sent automatically; please do not reply.
+                The Privacy Policy, KVKK Privacy Notice and Terms of Use are available on the LTZ website.
+                © %d LobbyTwoZero. All rights reserved.""".formatted(Year.now(ZoneOffset.UTC).getValue()));
+    }
+
     @Test
     void everyTypeRendersInEveryLanguageModeWithoutUnresolvedPlaceholders() {
         for (MailType type : MailType.values()) {

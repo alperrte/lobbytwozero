@@ -30,6 +30,7 @@ public class FriendshipId {
         this.userHighId = userHighId;
     }
 
+    /** Çifti (küçük kimlik, büyük kimlik) sırasına koyar. */
     public static FriendshipId of(UUID first, UUID second) {
         return compareUnsigned(first, second) < 0 ? new FriendshipId(first, second) : new FriendshipId(second, first);
     }

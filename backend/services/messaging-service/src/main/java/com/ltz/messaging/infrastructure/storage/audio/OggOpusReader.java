@@ -133,8 +133,8 @@ public final class OggOpusReader {
         }
 
         /**
-         * Tek akışın sıradaki sayfası mı: yalnız ilk sayfa BOS, seri numarası aynı, sıra numarası boşluksuz, devam bayrağı
-         * önceki sayfada yarım kalan paketle tutarlı.
+         * Tek akışın sıradaki sayfası mı: yalnız ilk sayfa BOS, seri numarası aynı, sıra numarası boşluksuz, devam
+         * bayrağı önceki sayfada yarım kalan paketle tutarlı.
          */
         void requireFollows(boolean first, int expectedSerial, int expectedSequence, boolean continuing)
                 throws MalformedAudioException {

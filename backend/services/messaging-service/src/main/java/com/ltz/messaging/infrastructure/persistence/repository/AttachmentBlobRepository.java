@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.messaging.domain.entity.AttachmentBlob;
 
+/** Ek dosyalarının ham içeriği. */
 public interface AttachmentBlobRepository extends JpaRepository<AttachmentBlob, UUID> {
 
     /** İçeriği, artık hiçbir bağlantı göstermiyorsa siler (herkesten silme, MSG-26). */

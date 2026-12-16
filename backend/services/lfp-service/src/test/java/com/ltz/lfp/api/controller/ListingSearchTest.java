@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,39 +51,37 @@ class ListingSearchTest extends IntegrationTestSupport {
     }
 
     @Test
-    void sayfalamaImlecleIlerlerTekrarVeAtlamaYok() throws Exception {
+    void numaraliSayfalarEnYenidenBaslarTekrarVeAtlamaYok() throws Exception {
         UUID gameId = games.addGame("Phasmophobia");
         List<String> created = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             created.add(0, openListing(newUser(), listingBody(gameId)).toString());
         }
+        String base = "?gameId=" + gameId + "&limit=2";
 
-        List<String> seen = new ArrayList<>();
-        String cursor = null;
-        int pages = 0;
-        do {
-            String query = "?gameId=" + gameId + "&limit=2" + (cursor == null ? "" : "&cursor=" + cursor);
-            String body = search(newUser(), query).andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString();
-            seen.addAll(JsonPath.<List<String>>read(body, "$.items[*].id"));
-            cursor = JsonPath.read(body, "$.nextCursor");
-            pages++;
-        } while (cursor != null && pages < 10);
+        List<String> seen = new ArrayList<>(ids(base));
+        seen.addAll(ids(base + "&page=2"));
+        seen.addAll(ids(base + "&page=3"));
 
-        assertThat(pages).isEqualTo(3);
         assertThat(seen).containsExactlyElementsOf(created);
+        search(newUser(), base + "&page=4").andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.total").value(5));
     }
 
     @Test
-    void sayfaBoyutuVeImlecDogrulanir() throws Exception {
+    void sayfaBoyutuVeNumarasiDogrulanir() throws Exception {
         UUID viewer = newUser();
         search(viewer, "?limit=0").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PAGE_SIZE"));
         search(viewer, "?limit=51").andExpect(status().isBadRequest());
         search(viewer, "?limit=50").andExpect(status().isOk());
-        search(viewer, "?cursor=bozuk!!").andExpect(status().isBadRequest())
+        search(viewer, "?page=0").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+        search(viewer, "?page=10001").andExpect(status().isBadRequest());
+        search(viewer, "?page=iki").andExpect(status().isBadRequest());
+        mine(viewer, "?cursor=bozuk!!").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
-        search(viewer, "?cursor=" + "A".repeat(200)).andExpect(status().isBadRequest());
+        mine(viewer, "?cursor=" + "A".repeat(200)).andExpect(status().isBadRequest());
     }
 
     // ---------------------------------------------------------------- LFP-11 süzgeçler
@@ -163,6 +163,50 @@ class ListingSearchTest extends IntegrationTestSupport {
     }
 
     @Test
+    void saatSuzgeciHerGunKullanicininSaatDiliminde() throws Exception {
+        UUID gameId = games.addGame("Night Shift");
+        UUID evening = openListing(newUser(), lasting(gameId, localTime(1, 21, 30)));
+        UUID nextEvening = openListing(newUser(), lasting(gameId, localTime(2, 20, 0)));
+        UUID night = openListing(newUser(), lasting(gameId, localTime(2, 1, 0)));
+        openListing(newUser(), lasting(gameId, localTime(1, 15, 0)));
+        openListing(newUser(), listingBody(gameId));
+        String base = "?gameId=" + gameId + "&timeZone=Europe/Istanbul";
+
+        assertThat(ids(base + "&hourFrom=20&hourTo=23"))
+                .containsExactlyInAnyOrder(evening.toString(), nextEvening.toString());
+        assertThat(ids(base + "&hourFrom=22&hourTo=2")).containsExactly(night.toString());
+        assertThat(ids(base + "&hourFrom=21&hourTo=1"))
+                .containsExactlyInAnyOrder(evening.toString(), night.toString());
+    }
+
+    @Test
+    void tekSaatVerilinceOSaattenSonrasiYaDaOSaateKadar() throws Exception {
+        UUID gameId = games.addGame("Open Ended");
+        UUID noon = openListing(newUser(), lasting(gameId, localTime(1, 12, 0)));
+        UUID late = openListing(newUser(), lasting(gameId, localTime(1, 22, 0)));
+        String base = "?gameId=" + gameId + "&timeZone=Europe/Istanbul";
+
+        assertThat(ids(base + "&hourFrom=20")).containsExactly(late.toString());
+        assertThat(ids(base + "&hourTo=20")).containsExactly(noon.toString());
+    }
+
+    @Test
+    void saatSuzgeciEksikYaDaGecersizseReddedilir() throws Exception {
+        UUID viewer = newUser();
+        for (String query : List.of(
+                "?hourFrom=20",
+                "?hourFrom=20&hourTo=20&timeZone=Europe/Istanbul",
+                "?hourFrom=-1&hourTo=5&timeZone=Europe/Istanbul",
+                "?hourFrom=1&hourTo=24&timeZone=Europe/Istanbul",
+                "?hourFrom=1&hourTo=5",
+                "?hourFrom=1&hourTo=5&timeZone=Mars/Olympus",
+                "?hourFrom=1&hourTo=5&timeZone=%2B03:00")) {
+            search(viewer, query).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+        }
+    }
+
+    @Test
     void metinAramasiOyunAdindaVeAciklamadaJokerKarakterlerKacislanir() throws Exception {
         UUID gameId = games.addGame("Hollow Knight Silksong");
         Map<String, Object> discount = listingBody(gameId);
@@ -240,6 +284,24 @@ class ListingSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("LISTING_NOT_FOUND"));
         mockMvc.perform(get(LfpApiPaths.LISTINGS + "/not-a-uuid").header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isBadRequest());
+    }
+
+    private List<String> ids(String query) throws Exception {
+        String body = search(newUser(), query).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.items[*].id");
+    }
+
+    /** Birkaç gün sonraki oyun zamanı için ilan süresi uzatılır. */
+    private static Map<String, Object> lasting(UUID gameId, Instant start) {
+        Map<String, Object> body = timed(gameId, start);
+        body.put("durationHours", 96);
+        return body;
+    }
+
+    private static Instant localTime(int daysAhead, int hour, int minute) {
+        ZoneId zone = ZoneId.of("Europe/Istanbul");
+        return LocalDate.now(zone).plusDays(daysAhead).atTime(hour, minute).atZone(zone).toInstant();
     }
 
     private org.springframework.test.web.servlet.ResultActions mine(UUID owner, String query) throws Exception {

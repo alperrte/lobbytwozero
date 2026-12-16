@@ -9,8 +9,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * GIF platformu (MSG-22; GIPHY). Anahtar yalnız ortam değişkeninden ({@code GIPHY_API_KEY}) gelir, repoya yazılmaz; boşsa
- * GIF arama ve GIF gönderme fail-closed {@code 503 GIF_PROVIDER_UNAVAILABLE} döner, diğer mesajlaşma etkilenmez.
+ * GIF platformu (MSG-22; GIPHY). Anahtar yalnız ortam değişkeninden ({@code GIPHY_API_KEY}) gelir, repoya yazılmaz;
+ * boşsa GIF arama ve GIF gönderme fail-closed {@code 503 GIF_PROVIDER_UNAVAILABLE} döner, diğer mesajlaşma etkilenmez.
  *
  * @param apiUrl            platform API kökü
  * @param apiKey            API anahtarı; boş olabilir (kapalı)

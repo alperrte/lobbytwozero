@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import com.ltz.auth.domain.entity.OAuthFlow;
 import com.ltz.auth.domain.enums.ExternalProvider;
 
+/** Sosyal giriş akışlarının tek kullanımlık {@code state} kayıtları. */
 public interface OAuthFlowRepository extends JpaRepository<OAuthFlow, String> {
 
     /** Atomik tüketim: eşzamanlı iki callback'ten yalnız biri 1 döndürür. */

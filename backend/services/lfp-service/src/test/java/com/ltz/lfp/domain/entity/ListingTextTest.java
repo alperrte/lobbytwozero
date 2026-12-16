@@ -15,6 +15,14 @@ import com.ltz.lfp.domain.exception.LfpException;
 class ListingTextTest {
 
     @Test
+    void cokKisaVeyaKufurluMetinReddedilir() {
+        assertCode(() -> ListingText.description("kısa"), LfpErrorCode.INVALID_DESCRIPTION);
+        assertCode(() -> ListingText.description("siktir git buradan"), LfpErrorCode.INAPPROPRIATE_LANGUAGE);
+        assertCode(() -> ListingText.skillLevel("orospu"), LfpErrorCode.INAPPROPRIATE_LANGUAGE);
+        assertCode(() -> ListingText.roles(List.of("amk")), LfpErrorCode.INAPPROPRIATE_LANGUAGE);
+    }
+
+    @Test
     void aciklamaKirpilirWindowsSatirSonuCevrilir() {
         assertThat(ListingText.description("  merhaba\r\ndünya\t!  ")).isEqualTo("merhaba\ndünya\t!");
     }
@@ -35,7 +43,7 @@ class ListingTextTest {
 
     @Test
     void emojiBirlestiricisineIzinVerilir() {
-        assertThat(ListingText.description("👨\u200D👩\u200D👧")).isEqualTo("👨\u200D👩\u200D👧");
+        assertThat(ListingText.description("👨\u200D👩\u200D👧 aile oyunu")).isEqualTo("👨\u200D👩\u200D👧 aile oyunu");
     }
 
     @Test

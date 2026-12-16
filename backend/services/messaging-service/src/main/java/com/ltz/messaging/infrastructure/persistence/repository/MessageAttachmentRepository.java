@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.messaging.domain.entity.MessageAttachment;
 
+/** Mesaj eklerinin bilgileri (içerik {@code AttachmentBlobRepository}'dedir). */
 public interface MessageAttachmentRepository extends JpaRepository<MessageAttachment, UUID> {
 
     String META = "select new com.ltz.messaging.infrastructure.persistence.repository.AttachmentMeta(a.id, "
@@ -59,8 +60,9 @@ public interface MessageAttachmentRepository extends JpaRepository<MessageAttach
     long countByUploaderIdAndMessageIdIsNull(UUID uploaderId);
 
     /**
-     * Görseli mesaja bağlar; yalnız aynı sohbete aynı kullanıcının yüklediği ve henüz bağlanmamış görsel bağlanır. Koşullu
-     * tek UPDATE olduğundan eşzamanlı iki gönderim ve temizlik işi aynı görseli paylaşamaz (satır kilidi kazananı seçer).
+     * Görseli mesaja bağlar; yalnız aynı sohbete aynı kullanıcının yüklediği ve henüz bağlanmamış görsel bağlanır.
+     * Koşullu tek UPDATE olduğundan eşzamanlı iki gönderim ve temizlik işi aynı görseli paylaşamaz (satır kilidi
+     * kazananı seçer).
      *
      * @return bağlanan satır sayısı (0 ya da 1)
      */

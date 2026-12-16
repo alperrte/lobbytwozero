@@ -31,6 +31,7 @@ export type Conversation = {
   createdBy: UserId;
   createdAt: string;
   myRole: MemberRole;
+  muted: boolean;
   members: ConversationMember[];
 };
 
@@ -102,6 +103,9 @@ export type ConversationSummary = {
   lastActivityAt: string;
   lastMessage: Message | null;
   unreadCount: number;
+  /** Kullanıcının kendi listesinde başa sabitlediği sohbet. */
+  pinned: boolean;
+  muted: boolean;
 };
 
 export type ConversationPage = {
@@ -193,7 +197,10 @@ export type StreamEvent =
   | { type: "read"; data: ReadEvent }
   | { type: "message_deleted"; data: MessageDeletedEvent }
   | { type: "reaction"; data: ReactionEvent }
-  | { type: "message_hidden"; data: MessageHiddenEvent };
+  | { type: "message_hidden"; data: MessageHiddenEvent }
+  | { type: "pins"; data: { conversationId: ConversationId } }
+  | { type: "conversation"; data: { conversationId: ConversationId } }
+  | { type: "typing"; data: { conversationId: ConversationId; userId: UserId } };
 
 /** Bağlantı göstergesi (web-rules §16): canlı, yeniden bağlanıyor, kapalı. */
 export type StreamStatus = "connecting" | "live" | "reconnecting" | "offline";
@@ -210,3 +217,9 @@ export type LocalState = {
 };
 
 export type ThreadMessage = Message & { local?: LocalState };
+
+/** Medya galerisi kategorisi. */
+export type MediaKind = "IMAGE" | "GIF" | "VOICE";
+
+/** Sabit mesajı kimin, ne zaman sabitlediği. */
+export type PinMark = { messageId: MessageId; pinnedBy: UserId; pinnedAt: string };

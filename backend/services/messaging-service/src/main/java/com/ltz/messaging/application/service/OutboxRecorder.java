@@ -14,8 +14,8 @@ import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Olayı outbox'a yazar. {@code MANDATORY}: yalnız iş verisini yazan transaction içinde çağrılabilir; mesaj ve olay birlikte
- * kalıcı olur ya da birlikte geri alınır. Mesaj kaydı bildirim tesliminden bağımsızdır (MSG-27).
+ * Olayı outbox'a yazar. {@code MANDATORY}: yalnız iş verisini yazan transaction içinde çağrılabilir; mesaj ve olay
+ * birlikte kalıcı olur ya da birlikte geri alınır. Mesaj kaydı bildirim tesliminden bağımsızdır (MSG-27).
  */
 @Component
 @RequiredArgsConstructor
@@ -24,6 +24,7 @@ public class OutboxRecorder {
     private final OutboxEventRepository outbox;
     private final ObjectMapper objectMapper;
 
+    /** "Mesaj gönderildi" olayını mesajla aynı transaction'da yazar (notification-service için). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void messageSent(MessageSentEvent event, Instant now) {
         outbox.save(OutboxEvent.pending(MessageSentEvent.AGGREGATE_TYPE, event.conversationId(),

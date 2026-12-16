@@ -1,28 +1,20 @@
 package com.ltz.mail.domain.enums;
 
-/** Bilgilendirme türü; e-postanın renk dili ve üstündeki etiketi belirler. */
+/** Bilgilendirme türü; e-postanın renk dilini belirler (etiket metni mail/texts dosyalarındadır). */
 public enum NoticeKind {
-    INFO("accent", "BİLGİLENDİRME", "INFORMATION"),
-    SUCCESS("success", "BAŞARILI", "SUCCESS"),
-    WARNING("warn", "UYARI", "WARNING"),
-    DANGER("danger", "ÖNEMLİ", "IMPORTANT");
+    INFO("accent"),
+    SUCCESS("success"),
+    WARNING("warn"),
+    DANGER("danger");
 
     private final String color;
-    private final String turkishLabel;
-    private final String englishLabel;
 
-    NoticeKind(String color, String turkishLabel, String englishLabel) {
+    NoticeKind(String color) {
         this.color = color;
-        this.turkishLabel = turkishLabel;
-        this.englishLabel = englishLabel;
     }
 
     /** {@code MailBlocks} renk anahtarı: accent, warn, danger, success. */
     public String color() {
         return color;
-    }
-
-    public String label(boolean turkish) {
-        return turkish ? turkishLabel : englishLabel;
     }
 }

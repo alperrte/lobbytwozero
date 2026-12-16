@@ -41,6 +41,7 @@ public class PrivacyService {
         if (version != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
+        // Ayar ilk kez kaydediliyorsa önce profil satırı açılır (yabancı anahtar).
         if (current == null) {
             provisioner.provisionOrReject(userId, now);
             current = PrivacySettings.newRow(userId);

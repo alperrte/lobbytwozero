@@ -37,6 +37,7 @@ public class BoundedPasswordEncoder implements PasswordEncoder {
         return delegate.upgradeEncoding(encodedPassword);
     }
 
+    // İzin beklerken süre dolarsa istek hata ile döner; kuyruk sınırsız büyümez.
     private <T> T withPermit(Supplier<T> operation) {
         boolean acquired;
         try {

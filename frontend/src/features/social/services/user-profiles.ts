@@ -44,6 +44,21 @@ function chunks<T>(values: readonly T[], size: number): T[][] {
   return result;
 }
 
+function toCard(item: BatchResponse["items"][number]): ProfileCard {
+  return {
+    userId: item.userId,
+    username: item.username ?? null,
+    displayName: item.displayName ?? null,
+    avatarPath: safeAvatarPath(item.avatar?.small ?? item.avatar?.large)
+  };
+}
+
+/** `GET /api/v1/user/search` (yalnız oturumlu, en çok 20 sonuç). Hata yutulmaz: arayan kişi sebebini görmeli. */
+export async function searchProfileCards(query: string, signal?: AbortSignal): Promise<ProfileCard[]> {
+  const response = await socialRequest<BatchResponse>(`/api/v1/user/search?q=${encodeURIComponent(query)}`, { signal });
+  return (response.items ?? []).map(toCard);
+}
+
 export async function fetchProfileCards(
   userIds: readonly UserId[],
   signal?: AbortSignal
@@ -65,12 +80,7 @@ export async function fetchProfileCards(
     );
     for (const response of responses) {
       for (const item of response.items ?? []) {
-        cards.set(item.userId, {
-          userId: item.userId,
-          username: item.username ?? null,
-          displayName: item.displayName ?? null,
-          avatarPath: safeAvatarPath(item.avatar?.small ?? item.avatar?.large)
-        });
+        cards.set(item.userId, toCard(item));
       }
     }
   } catch (error) {

@@ -41,6 +41,7 @@ class BlockGuard {
         }
     }
 
+    /** Tek bir ilan sahibiyle arada engel var mı? */
     boolean isBlocked(UUID viewer, UUID owner) {
         return blockedOwners(viewer, List.of(owner)).contains(owner);
     }

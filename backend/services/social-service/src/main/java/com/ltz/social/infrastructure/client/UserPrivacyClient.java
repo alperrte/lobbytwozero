@@ -56,15 +56,22 @@ public class UserPrivacyClient implements FriendsVisibilityPort {
         if (!serviceTokens.isConfigured()) {
             throw new PrivacyUnavailableException("Service identity is not configured");
         }
-        DecisionResponse response = fetch(ownerId);
-        String setting = response == null || response.decisions() == null ? null : response.decisions().stream()
+        return parse(settingOf(fetch(ownerId), ownerId));
+    }
+
+    /** Yanıttan bu kullanıcının ayarını alır; yanıt eksikse {@code null}. */
+    private static String settingOf(DecisionResponse response, UUID ownerId) {
+        if (response == null || response.decisions() == null) {
+            return null;
+        }
+        return response.decisions().stream()
                 .filter(decision -> ownerId.equals(decision.ownerId()))
                 .map(Decision::setting)
                 .findFirst()
                 .orElse(null);
-        return parse(setting);
     }
 
+    /** user-service'e tek kullanıcılık karar isteği. */
     private DecisionResponse fetch(UUID ownerId) {
         String token;
         try {
@@ -87,6 +94,7 @@ public class UserPrivacyClient implements FriendsVisibilityPort {
         }
     }
 
+    /** Metin ayarı enum'a çevirir; eksik ya da bilinmeyen değer hata sayılır. */
     private static FriendsVisibility parse(String setting) {
         if (setting == null) {
             throw new PrivacyUnavailableException("Privacy decision is missing");

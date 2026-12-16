@@ -22,6 +22,7 @@ public class ListingExpiryWorker {
 
     private final ListingExpiryService expiry;
 
+    /** Süresi dolan ilanları işaretler; veritabanı hatasında sonraki turda yeniden dener. */
     @Scheduled(fixedDelayString = "${ltz.lfp.expiry.interval}", initialDelayString = "${ltz.lfp.expiry.interval}")
     void run() {
         try {

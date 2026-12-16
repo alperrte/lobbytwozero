@@ -64,7 +64,8 @@ public class JwtConfig {
 
     /** Signature dışındaki tüm kullanıcı token kuralları; JWKS'siz de test edilebilsin diye ayrıdır. */
     public static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuer, String audience, Clock clock) {
-        return new DelegatingOAuth2TokenValidator<>(commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
+        return new DelegatingOAuth2TokenValidator<>(
+                commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
     }
 
     /**
@@ -93,7 +94,8 @@ public class JwtConfig {
                 new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
                         tokenAudience -> tokenAudience != null && tokenAudience.contains(audience)),
                 new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
-                // Auth'un doğrulayıcısıyla aynı kural. Not: Spring iat yoksa exp-1 atadığından bu kural tek başına iat'ın
+                // Auth'un doğrulayıcısıyla aynı kural. Not: Spring iat yoksa exp-1 atadığından bu kural tek başına
+                // iat'ın
                 // varlığını kanıtlamaz; ömür kısıtı gereken yerde (servis token'ı) bitiş zamanı ayrıca denetlenir.
                 new JwtClaimValidator<Object>(JwtClaimNames.IAT, Objects::nonNull),
                 new JwtClaimValidator<Object>(JwtClaimNames.SUB, Objects::nonNull));

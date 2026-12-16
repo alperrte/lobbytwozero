@@ -5457,6 +5457,49 @@ Diğer mikroservisler:
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL ile; social-service 218 test PASS)
 
+### SOCIAL — Bir kullanıcıyla ilişki durumu
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+```text
+GET /api/v1/social/relationships/{userId}
+```
+
+#### Yetkilendirme
+Authenticated (yalnız token sahibinin ilişkisi döner; başkaları arasındaki ilişki sorulamaz)
+
+#### Path Parameters
+- userId: UUID
+
+#### Response — 200
+```json
+{
+  "userId": "UUID",
+  "status": "SELF | FRIEND | REQUEST_SENT | REQUEST_RECEIVED | BLOCKED | NONE",
+  "requestId": "UUID veya null"
+}
+```
+`requestId` yalnız bekleyen istek varsa doludur. `BLOCKED` yalnız token sahibinin koyduğu engelde döner; karşı tarafın
+engeli sızdırılmaz (`NONE` görünür). Kullanıcının varlığı doğrulanmaz: bilinmeyen kimlik `NONE` döner.
+
+#### Hata Durumları
+- 400: `userId` UUID değil
+- 401: Kimlik yok/geçersiz
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/social/relationships/{userId} (oyuncu profili sayfası)
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (gerçek PostgreSQL; RelationshipControllerTest 5 test PASS)
+
 ### SOCIAL — Arkadaş listesi (SOC-07)
 
 Durum: IMPLEMENTED
@@ -5947,9 +5990,44 @@ Not: Silme, "silinen hesaba sonradan istek gönderilmesi" ihtimalini ortadan kal
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; `AccountErasureTest` 17 test, `sub` tam eşleşme ve `account_id` denetimi dahil). Gerçek Auth servis token'ıyla uçtan uca: **PASS** (2026-11-09, `docs-social/TASK-06.md`).
 
+### SOCIAL — Arkadaş sorgusu (iç uç)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: messaging-service
+
+#### Endpoint
+POST /internal/v1/friends/check (Gateway'e kapalı)
+
+#### Yetkilendirme
+Auth servis token'ı: `aud=social-service`, `scope=blocks:check` (ilişki sorgusu kapsamı), `sub=svc:messaging-service`. Başka servis 403 alır.
+
+#### Request Body
+```json
+{ "userId": "UUID", "otherUserIds": ["UUID"] }
+```
+`otherUserIds`: 1–100.
+
+#### Response
+**200**
+```json
+{ "friendIds": ["UUID"] }
+```
+
+#### Hata Durumları
+
+- 400: Geçersiz gövde
+- 401 / 403: Token yok, kapsam ya da çağıran uygun değil
+
+#### Bağlantı
+Diğer mikroservisler: `POST {SOCIAL_SERVICE_URL}/internal/v1/friends/check`
+
+#### Test Durumu
+INTEGRATION (`FriendsCheckTest`).
+
 ### SOCIAL — Giden olay sözleşmeleri (SOC-13, teslim kısmen)
 
-Durum: IN PROGRESS (olaylar outbox'a yazılıyor; `UserBlocked`/`UserUnblocked` community'ye teslim edilebilir, diğer türlerin hedefi yok)
+Durum: IMPLEMENTED (engel → community ve user, arkadaşlık değişikliği → user, istek ve kabul → notification; relay varsayılan kapalı)
 Sorumlu: Umut
 Tüketici servisler: notification-service, recommendation-service, community-service, user-service (messaging ve lfp olay tüketmez; engeli `blocks/check` ile senkron sorar)
 
@@ -5969,10 +6047,11 @@ Red ve iptal olay üretmez (reddedilen kişiye bildirim gitmez). Engellenen kull
 
 Teslim durumu:
 - **`UserBlocked`, `UserUnblocked` → community-service ve user-service; `FriendshipChanged` → user-service:** Gerçek adaptör `FanOutEventPublisher` (`ltz.social.outbox.adapter=services`, varsayılan; `community` yalnız community'ye iletir). Olay, türünü işleyen her hedefe Auth'tan `POST /internal/v1/service-tokens` ile (`clientId: "social-service"`, `audience: "<hedef>"`) alınan 60 sn'lik token'la `POST {COMMUNITY_SERVICE_URL|USER_SERVICE_URL}/internal/events` ucuna iletilir (`scope=events:ingest`, `sub=svc:social-service`). Hedeflerden biri alamazsa olay teslim edilmemiş sayılır ve tamamı yeniden denenir; alıcılar `eventId` ile tekilleştirdiğinden önceden alan hedef olayı ikinci kez uygulamaz. Gizli anahtar `AUTH_SOCIAL_SERVICE_CLIENT_SECRET` ortam değişkeninden gelir; boşsa relay hiç olay denemez ve deneme hakkı yanmaz. 2xx dışındaki her yanıt (3xx dahil) teslim sayılmaz ve olay üstel geri çekilmeyle yeniden denenir.
-- **`FriendRequestSent`, `FriendRequestAccepted`:** Auth'ta social → notification çifti **tanımlı değil** ve notification-service alıcı ucu yok; bu türler `No delivery target` ile teslim edilemez, relay açıkken en fazla 10 denemeden sonra `FAILED` olur (el ile müdahale bekler). Hedef tanımlanınca `FanOutEventPublisher`'a bir hedef eklenir.
+- **`FriendRequestSent`, `FriendRequestAccepted` → notification-service:** `NotificationEventPublisher` (`services` adaptöründe), `POST {NOTIFICATION_SERVICE_URL}/internal/events`, token `audience: "notification-service"`, `scope=events:ingest`. Relay kapalıyken `PENDING` bekler.
+- **Saklama:** `SENT` kayıtlar ile 7 günden eski iki bildirim olayı silinir (`ltz.social.outbox.retention=P7D`, 10 dk'da bir). Engel ve arkadaşlık olayları teslim edilene kadar silinmez.
 - Relay (`ltz.social.outbox.relay-enabled`, ENV `SOCIAL_OUTBOX_RELAY_ENABLED`) varsayılan **kapalı**. community ve user alıcı uçları gerçek token'la doğrulandı (2026-11-09); varsayılanın açılması ekip kararıdır (yerel dev'de `.env.dev` ile açılır). Relay mantığı (üstel geri çekilme, en fazla 10 deneme sonrası `FAILED`, `SKIP LOCKED` ile çift teslim önleme) testlidir.
 
-Not: Social bu olayları üretir; `notification-service` tarafında tüketici uç eklenmesi sahibine bildirilmelidir (notification-service ortak/sahipsizdir). Messaging bu olaylara ihtiyaç duymaz (LTZ-UMT-MSG-08 kararı, `docs-messaging/TASK-08.md` §3).
+Not: Messaging bu olaylara ihtiyaç duymaz (LTZ-UMT-MSG-08 kararı, `docs-messaging/TASK-08.md` §3).
 
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; social-service 238 test PASS; `FanOutEventPublisherTest`, `UserEventPublisherTest`, `CommunityEventPublisherTest` ve `AuthServiceTokenClientTest` giden çağrıyı MockRestServiceServer ile doğrular). Community ve user-service ile gerçek Auth token'ıyla canlı teslim: **PASS** (2026-11-09; `user_db.social_friendships/social_blocks` ve `community_db.user_blocks` güncellendi, outbox `SENT`, `docs-social/TASK-06.md`).
@@ -6159,7 +6238,7 @@ Authenticated + sohbetin aktif üyesi
 - conversationId: UUID, zorunlu
 
 #### Response — 200
-`Conversation` (isteyenin rolü `myRole`'de).
+`Conversation` (isteyenin rolü `myRole`'de, sessize alma durumu `muted`'da).
 
 #### Hata Durumları
 - 400: Geçersiz `conversationId` (`MALFORMED_REQUEST`)
@@ -6343,6 +6422,27 @@ Diğer mikroservisler:
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; messaging-service 411 test PASS)
 
+### MESSAGING — Toplam okunmamış sayısı
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici: web (kenar menüsündeki "Mesajlar" rozeti, MSG-13)
+
+#### Endpoint
+GET /api/v1/messaging/unread-count
+
+#### Yetkilendirme
+Authenticated (yalnız token sahibinin aktif üyesi olduğu sohbetler sayılır)
+
+#### Response — 200
+```json
+{ "unreadCount": 3 }
+```
+Sayım kuralları sohbet listesindeki `unreadCount` ile aynıdır; toplam **100'de durur** (`100` = "100 ya da daha fazla").
+
+#### Hatalar
+- 401 `UNAUTHENTICATED`
+
 ### MESSAGING — Sohbet listesi (MSG-08, MSG-13, MSG-11)
 
 Durum: IMPLEMENTED
@@ -6372,12 +6472,15 @@ Authenticated (yalnız token sahibinin **aktif** üyesi olduğu sohbetler; ayrı
       "myRole": "OWNER | ADMIN | MEMBER",
       "lastActivityAt": "ISO-8601 (UTC)",
       "lastMessage": "Message veya null",
-      "unreadCount": 0
+      "unreadCount": 0,
+      "pinned": false,
+      "muted": false
     }
   ],
   "nextCursor": "string veya null"
 }
 ```
+- **Sabit sohbetler:** isteyenin sabitlediği sohbetler (en fazla 3, `pinned: true`) yalnız **ilk sayfanın** (`cursor` yok) başında, `limit`'e **ek olarak** döner; sonraki sayfalarda tekrar etmez.
 - Sıra: `lastActivityAt` azalan (son mesaj; mesaj yoksa oluşturulma), eşitlikte `id` azalan. Keyset sayfalama: sayfalar arasında tekrar ya da atlama olmaz.
 - `lastMessage`, kullanıcının görebildiği ve **benden sil** ile kaldırmadığı son mesajdır (MSG-25); hepsini kaldırdıysa ya da yalnız katılmadan önceki mesajlar varsa `null` döner. Herkesten silinmişse `deleted: true` ile döner (MSG-26). Görsel/GIF mesajında `attachment`/`gif` alanları da doludur (MSG-17/22; sayfa başına tek ek sorgu). `lastMessage.readStatus` (MSG-11) son mesaj isteyene aitse `SENT | READ`, değilse `null` olur.
 - `unreadCount` (MSG-13): okuma işaretçisinden sonraki, kullanıcının görebildiği, benden silmediği ve **başkasının** gönderdiği mesaj sayısı. Mesaj gönderen, sohbeti o mesaja kadar okumuş sayılır. Sayım sohbet başına **100'de durur**: `100` "100 ya da daha fazla" demektir, arayüz `99+` gösterir (çok okunmamışı olan sohbette maliyet sabit).
@@ -6496,7 +6599,7 @@ Frontend:
 API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/messages
 
 Diğer mikroservisler:
-Birebir sohbette social-service engel sorgusu. GIF mesajında GIPHY `GET /v1/gifs/{id}` (bkz. "GIF ara"). `MessageSent` olayı outbox'a (notification-service) — relay hazır, teslim hedefi bekliyor (bkz. "Giden olay sözleşmeleri"); olay içerik/görsel taşımaz.
+Birebir sohbette social-service engel sorgusu. GIF mesajında GIPHY `GET /v1/gifs/{id}` (bkz. "GIF ara"). `MessageSent` olayı outbox üzerinden notification-service'e (bkz. "Giden olay sözleşmeleri"); olay içerik/görsel taşımaz.
 
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL; messaging-service 427 test PASS). Gateway + gerçek Auth ile uçtan uca **PASS** (2026-11-13): metin ve görsel mesajı `201`, aynı `clientMessageId` ile yeniden deneme aynı mesajı `200` döner (mükerrer yok), outbox'ta tek `MessageSent`. Engel varken mevcut sohbete gönderim canlı denenmedi (servis içi testli). Gerçek GIPHY ile: NOT VERIFIED (DEV'de anahtar yok; fail-closed `503` canlı doğrulandı).
@@ -6963,6 +7066,207 @@ Diğer mikroservisler:
 #### Test Durumu
 INTEGRATION (gerçek PostgreSQL; `MessageReactionTest`).
 
+### MESSAGING — Sohbet sabitle / kaldır
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/messaging/conversations/{conversationId}/pin
+DELETE /api/v1/messaging/conversations/{conversationId}/pin
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi. Yalnız isteyenin kendi listesini etkiler.
+
+#### Response — 204
+İki yön de idempotenttir. Kullanıcı başına en fazla 3 sabit sohbet; ayrılınan ya da çıkarılınan sohbetin sabiti düşer.
+
+#### Hata Durumları
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 409: Üç sohbet zaten sabit (`PINNED_CONVERSATION_LIMIT_REACHED`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/pin
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `PinTest`).
+
+### MESSAGING — Mesaj sabitle / kaldır / listele
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/messaging/conversations/{conversationId}/messages/{messageId}/pin
+DELETE /api/v1/messaging/conversations/{conversationId}/messages/{messageId}/pin
+GET /api/v1/messaging/conversations/{conversationId}/pins
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi + mesajı görebilen. Her üye sabitleyebilir ve kaldırabilir; sabit sohbete ortaktır.
+
+#### Response
+- PUT / DELETE **204**: idempotent. Sohbet başına en fazla 3 sabit mesaj; dördüncüsü **en eski sabitlenenin** yerini alır. Herkesten silinen mesajın sabiti kalkar.
+- GET **200**: `{ "items": [ Message ], "marks": [ { "messageId": "uuid", "pinnedBy": "uuid", "pinnedAt": "ISO-8601 (UTC)" } ] }`, en son sabitlenen önce; `marks` sohbetteki "… bir mesaj sabitledi" satırı içindir. Yalnız isteyenin görebildiği ve benden silmediği mesajlar.
+- Sabit mesajlar değişince aktif üyelere `pins` olayı gider.
+
+#### Hata Durumları
+- 401: Kimlik yok/geçersiz
+- 404: `CONVERSATION_NOT_FOUND`, `MESSAGE_NOT_FOUND`
+- 422: Mesaj herkesten silinmiş (`MESSAGE_DELETED`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/pins
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `PinTest`).
+
+### MESSAGING — Sohbeti sessize al / sesi aç
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/messaging/conversations/{conversationId}/mute
+DELETE /api/v1/messaging/conversations/{conversationId}/mute
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi. Yalnız isteyeni etkiler.
+
+#### Response
+**204**, iki yön de idempotent. Sessiz sohbet `GET /unread-count` toplamına eklenmez ve o üye `MessageSent` olayının `recipientIds` listesine girmez; liste satırındaki `unreadCount` sayılmaya devam eder (`muted: true`).
+
+#### Hata Durumları
+
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/mute
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `ChatSettingsTest`).
+
+### MESSAGING — Sohbeti sil (yalnız kendinden)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+DELETE /api/v1/messaging/conversations/{conversationId}
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi. Yalnız isteyeni etkiler.
+
+#### Response
+**204**. Üyenin görünürlük sınırı (`visible_from_seq`) ileri alınır: o ana kadarki mesajlar, medya ve sabitler **yalnız ona** görünmez; sabitlenmiş sohbetin sabiti kalkar. Sohbet, yeni mesaj gelene kadar listede yer almaz. Üyelik ve diğer üyelerin görünümü değişmez; karşı tarafa "Okundu" üretilmez.
+
+#### Hata Durumları
+
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `ChatSettingsTest`).
+
+### MESSAGING — Sohbet medyası
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/messaging/conversations/{conversationId}/media
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi
+
+#### Query Parameters
+- before: int64, isteğe bağlı; bu `seq`'ten eskiler
+- limit: int, isteğe bağlı; mesaj geçmişiyle aynı varsayılan ve sınır
+
+#### Response
+**200** `{ "items": [ Message ], "hasMore": false }`: isteyenin görebildiği, silinmemiş `IMAGE`, `GIF` ve `VOICE` mesajları, yeniden eskiye. `type` (isteğe bağlı, `IMAGE`/`GIF`/`VOICE`) tek kategoriyi döner.
+
+#### Hata Durumları
+- 400: `INVALID_MEDIA_TYPE`, `INVALID_PAGE_SIZE`, `MALFORMED_REQUEST`
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/media
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `ChatSettingsTest`).
+
+### MESSAGING — Sohbette ara
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/messaging/conversations/{conversationId}/search
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi
+
+#### Query Parameters
+- q: string, zorunlu, kırpıldıktan sonra 2–100 karakter; büyük/küçük harf ayırmaz, `%` ve `_` düz metindir
+- before: int64, isteğe bağlı; bu `seq`'ten eskiler
+- limit: int, isteğe bağlı; mesaj geçmişiyle aynı varsayılan ve sınır
+
+#### Response
+**200** `{ "items": [ Message ], "hasMore": false }`: metni ya da açıklaması eşleşen, isteyenin görebildiği mesajlar, yeniden eskiye.
+
+#### Hata Durumları
+- 400: `INVALID_SEARCH_QUERY`, `INVALID_PAGE_SIZE`, `MALFORMED_REQUEST`
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/search
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `ChatSettingsTest`).
+
 ### MESSAGING — Mesajı ilet (MSG-20)
 
 Durum: IMPLEMENTED
@@ -7011,6 +7315,151 @@ Birebir hedeflerde social-service engel sorgusu. `MessageSent` olayı her kopya 
 #### Test Durumu
 INTEGRATION (gerçek PostgreSQL; `MessageForwardTest` 10 test).
 
+### MESSAGING — Grup adını değiştir
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/messaging/conversations/{conversationId}/title
+
+#### Yetkilendirme
+Authenticated + grubun `OWNER` ya da `ADMIN` üyesi.
+
+#### Request Body
+```json
+{ "title": "Sabah Takımı" }
+```
+`title`: zorunlu, en çok 100 karakter, kontrol karakteri içeremez; kırpılarak kaydedilir.
+
+#### Response
+**200**: güncel sohbet ayrıntısı. Sohbetin listedeki sırası değişmez; commit sonrası aktif üyelerin akışına `conversation` olayı gider.
+
+#### Hata Durumları
+
+- 400: Geçersiz başlık
+- 409: Sohbet grup değil (`GROUP_CONVERSATION_REQUIRED`)
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 403: Rol yetersiz (`INSUFFICIENT_GROUP_ROLE`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/title
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `GroupRenameTest`). Arayüz birim testli.
+
+### MESSAGING — Çevrimiçi üyeler
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend (açık sohbet için 30 sn'de bir)
+
+#### Endpoint
+GET /api/v1/messaging/conversations/{conversationId}/presence
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi.
+
+#### Response
+**200**
+```json
+{ "online": ["UUID"] }
+```
+Sohbetin, son 75 sn içinde görülen (okunmamış sayısı sorgusu, çevrimiçi sorgusu ya da "yazıyor" sinyali) **diğer** aktif üyeleri. İki kişi arasında herhangi yönde engel varsa birbirlerini görmezler; engel durumu öğrenilemezse liste boş döner (fail-closed). Sohbeti olmayan biri kimsenin durumunu göremez. **Sınırlama:** bilgi bellekte, örnek başınadır; birden çok messaging örneğinde eksik görünebilir.
+
+#### Hata Durumları
+
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/presence
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (`PresenceTest`, `PresenceTrackerTest`).
+
+### MESSAGING — "Yazıyor" sinyali
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend (yazarken en çok 3 sn'de bir)
+
+#### Endpoint
+POST /api/v1/messaging/conversations/{conversationId}/typing
+
+#### Yetkilendirme
+Authenticated + sohbetin aktif üyesi.
+
+#### Response
+**204**. İçerik gönderilmez ve saklanmaz. Diğer aktif üyelerin akışına `typing` olayı gider (engelli çiftler hariç; engel durumu öğrenilemezse gitmez).
+
+#### Hata Durumları
+
+- 401: Kimlik yok/geçersiz
+- 404: Sohbet yok ya da aktif üyesi değilsiniz (`CONVERSATION_NOT_FOUND`)
+- 429: Dakikada 60 sinyal aşıldı (`TOO_MANY_TYPING_SIGNALS`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/conversations/{conversationId}/typing
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION (gerçek PostgreSQL; `PresenceTest`).
+
+### MESSAGING — Arkadaşların çevrimiçi durumu
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend (Arkadaşlar ekranı, 30 sn'de bir)
+
+#### Endpoint
+GET /api/v1/messaging/presence?userIds={uuid,uuid,...}
+
+#### Yetkilendirme
+Authenticated
+
+#### Query Parameters
+- userIds: UUID listesi, zorunlu, 1–50
+
+#### Response
+**200**
+```json
+{ "online": ["UUID"] }
+```
+Sorulanlardan hem **arkadaş** olan hem son 75 sn içinde görülen kişiler. Arkadaş olmayanlar listede yer almaz (durumları sızmaz). Arkadaşlık social-service'ten sorulur (`POST /internal/v1/friends/check`). Bilgi bellekte, örnek başınadır.
+
+#### Hata Durumları
+
+- 400: Liste boş ya da 50'den uzun
+- 401: Kimlik yok/geçersiz
+- 503: Arkadaşlık öğrenilemedi (`PRESENCE_UNAVAILABLE`); arayüz durum yazmaz
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/messaging/presence
+
+Diğer mikroservisler:
+social-service `POST /internal/v1/friends/check`
+
+#### Test Durumu
+UNIT + INTEGRATION (`FriendPresenceTest`, `SocialFriendCheckClientTest`); gerçek yığında iki oturumla PASS.
+
 ### MESSAGING — Gerçek zamanlı mesaj akışı (MSG-09, MSG-11)
 
 Durum: IMPLEMENTED (Gateway üzerinden canlı geçiş PASS, 2026-11-13)
@@ -7048,6 +7497,15 @@ data:{"conversationId":"UUID","messageId":"UUID","summary":[{"emoji":"❤️","c
 event:message_hidden
 data:{"conversationId":"UUID","messageId":"UUID"}
 
+event:pins
+data:{"conversationId":"UUID"}
+
+event:conversation
+data:{"conversationId":"UUID"}
+
+event:typing
+data:{"conversationId":"UUID","userId":"UUID"}
+
 :hb
 ```
 - Yalnız **commit edilmiş** mesajlar iletilir; reddedilen/geri alınan mesaj gitmez. Gönderenin diğer açık akışları da alır.
@@ -7058,8 +7516,11 @@ data:{"conversationId":"UUID","messageId":"UUID"}
 - **`message` olayının yükü** geçmiş ve gönderim uçlarındaki `Message` ile aynıdır ve **alıcı başına** kurulur: `replyTo` alıcının görünürlüğüne, `deletableForEveryoneUntil` alıcının rolüne göre değişir (MSG-19/24).
 - **`message_deleted` (MSG-26):** mesaj herkesten silinince, mesajı görebilen ve benden silmemiş aktif üyelere. İçerik taşımaz; istemci mesajı "Bu mesaj silindi" yapar.
 - **`reaction` (MSG-23):** tepki konunca, değişince ya da kalkınca, mesajı görebilen ve benden silmemiş aktif üyelere; `mine` alıcının kendi tepkisidir.
+- **`pins`:** sohbetin sabit mesajları değişince aktif üyelere; istemci `GET .../pins` ile listeyi yeniden çeker.
+- **`conversation`:** grup adı değişince aktif üyelere; istemci sohbet ayrıntısını yeniden çeker.
+- **`typing`:** bir üye yazarken diğer aktif üyelere; kalıcı değildir, istemci 5 sn sonra ya da o üyeden mesaj gelince kaldırır.
 - **`message_hidden` (MSG-25):** benden silmede yalnız silenin kendi açık akışlarına (diğer cihazlar).
-- Bu üç olay `id` taşımaz; eski mesajları değiştirdikleri için `after` eşitlemesi kapsamaz. Olay kaçarsa istemci yeniden bağlanınca açık sohbetin son sayfasını yeniden çeker (ADR 0001).
+- Bu olaylar `id` taşımaz; eski mesajları değiştirdikleri için `after` eşitlemesi kapsamaz. Olay kaçarsa istemci yeniden bağlanınca açık sohbetin son sayfasını yeniden çeker (ADR 0001).
 - **`message` olayında `readStatus` (MSG-11):** mesajın göndereni kendi akışında `SENT` alır; diğer üyeler `null` alır (alan yalnız isteyenin kendi mesajında doludur).
 - **`read` olayı (MSG-11):** bir üyenin okuma işaretçisi gerçekten ilerlediğinde (`POST .../read` ya da kendi mesajını göndermesi), commit sonrası ve en iyi çabayla gönderilir. `id` yoktur. **Yalnız o aralıkta mesajı olan, hâlâ aktif göndericiye** gider (alıcının kendi görünürlük sınırının altındaki mesajları sayılmaz); okuyucuya gitmez, aralıkta mesajı olmayan üye almaz (başkasının mesajının okunduğu sızmaz). Yük alıcı başına kırpılır ve içerik taşımaz:
   - `readerId`, `readAt`: okuyan üye ve okuma saati.
@@ -7084,9 +7545,9 @@ Diğer mikroservisler:
 #### Test Durumu
 UNIT + INTEGRATION (servis içi uçtan uca akış MockMvc + gerçek PostgreSQL; `SseMessageHubTest` birim; `read` olayı `ReadReceiptStreamTest` 16 test). Gateway üzerinden canlı (2026-11-13, Node HTTP istemcisi): `text/event-stream`, `ready`, mesaj alıcıya 70–170 ms'de, `read` olayı gönderene ulaşır; 9 sn boşta akış kalp atışıyla açık kalır (Gateway okuma zaman aşımı 5 sn). İki gerçek örnek: akış ikinci örnekte, mesaj Gateway'den birinci örneğe gönderildi → ikinci örnekteki akışa ulaştı (PASS). Tarayıcı `EventSource` ile: arayüz yazıldı (`frontend/src/features/messaging`, `docs/service-docs/docs-messaging/TASK-09.md`; olay işleme ve yeniden bağlanma birim testli), gerçek yığınla canlı NOT VERIFIED.
 
-### MESSAGING — Giden olay sözleşmeleri (MSG-16, teslim hedefi bekliyor)
+### MESSAGING — Giden olay sözleşmeleri (MSG-16)
 
-Durum: IMPLEMENTED (üretici + relay; notification-service alıcı ucu ve Auth çifti olmadığından teslim kapalı)
+Durum: IMPLEMENTED (üretici + relay + notification-service alıcısı)
 Sorumlu: Umut
 Tüketici servisler: notification-service
 
@@ -7100,14 +7561,14 @@ Yük **mesaj içeriği ve önizleme taşımaz** (SECURITY.md §6); bildirimde ö
 
 **Teslim (LTZ-UMT-MSG-08):** Relay 5 sn'de bir zamanı gelmiş `PENDING` olayları `FOR UPDATE SKIP LOCKED` ile alır (birden çok örnekte aynı olay iki kez alınmaz), kira süresi (1 dk) kadar öteler ve teslimi transaction dışında yapar. En az bir kez teslimdir; tüketici `eventId` ile tekilleştirir. Başarı `SENT`; hata üstel geri çekilme (30 sn → en çok 1 sa), 10. denemede `FAILED` (el ile müdahale). Uç ekip standardıdır (architecture.md §6.2; user ve community alıcılarıyla aynı): `POST {NOTIFICATION_SERVICE_URL}/internal/events`, Auth'tan `clientId: "messaging-service"`, `audience: "notification-service"` ile alınan 60 sn'lik token (`scope=events:ingest`, `sub=svc:messaging-service`). 2xx dışı her yanıt (3xx dahil) teslim sayılmaz.
 
-Adaptör `ltz.messaging.outbox.adapter`: **`unavailable` (varsayılan)** — hedef yok, relay olay almaz, deneme hakkı yanmaz; `notification` — yukarıdaki teslim. Yeni ENV yoktur; hedef hazır olunca ortama `LTZ_MESSAGING_OUTBOX_ADAPTER=notification` verilir. Gizli anahtar (`AUTH_MESSAGING_SERVICE_CLIENT_SECRET`) yoksa relay yine olay almaz.
+Adaptör `ltz.messaging.outbox.adapter`: **`notification` (varsayılan)** — yukarıdaki teslim; `unavailable` — relay olay almaz, deneme hakkı yanmaz. Yeni ENV yoktur. Gizli anahtar (`AUTH_MESSAGING_SERVICE_CLIENT_SECRET`) yoksa relay yine olay almaz. Sohbeti sessize alan üyeler `recipientIds` içinde yer almaz.
 
 **Saklama:** her mesaj bir olay ürettiği için `occurredAt`'i 7 günden eski olaylar **durumdan bağımsız** silinir (10 dk'da bir, tur başına en çok 5000; `ltz.messaging.outbox.retention`). Eski bir "yeni mesaj" bildiriminin değeri yoktur; hedef geç açılırsa yalnız son 7 günün olayları teslim edilir. Hesap silmede hesabın izi outbox'tan ayrıca temizlenir (bkz. "Hesap verisi silme").
 
-Bekleyenler: notification-service'te alıcı uç (`POST /internal/events`, `MessageSent` v1) ve Auth'ta `messaging-service → notification-service: events:ingest` çifti (talep: `docs-auth/verilen-cevaplar/messaging-service/talep-01-notification-events-ingest.md`). İkisi gelince adaptör `notification` yapılıp canlı doğrulanır.
+Alıcı: NOTIFICATION → "Olay alımı". Auth çifti: `messaging-service → notification-service: events:ingest`.
 
 #### Test Durumu
-INTEGRATION (gerçek PostgreSQL; `MessageSendTest`: olay tek kez yazılır, içerik taşımaz, alıcılar gönderen dışındaki aktif üyeler, engelli/ret durumunda olay yok; `OutboxRelayTest` 8: teslim `SENT`, hata geri çekilmesi ve 10. denemede `FAILED`, bir olayın hatası diğerini engellemez, alınan olay ikinci kez alınmaz, hazır olmayan yayıncı deneme hakkı yakmaz, 7 günden eski olaylar silinir, gönderilen mesajın olayı uçtan uca teslim edilir) + UNIT (`NotificationEventPublisherTest` 8: uç, token hedefi, zarf, hatalarda teslim yok, iletide yük/token yok). Canlı DEV: varsayılan adaptörle olay `PENDING`, deneme 0 (PASS). notification-service'e gerçek teslim: NOT IMPLEMENTED (alıcı uç yok).
+INTEGRATION (gerçek PostgreSQL; `MessageSendTest`: olay tek kez yazılır, içerik taşımaz, alıcılar gönderen dışındaki aktif üyeler, engelli/ret durumunda olay yok; `OutboxRelayTest` 8: teslim `SENT`, hata geri çekilmesi ve 10. denemede `FAILED`, bir olayın hatası diğerini engellemez, alınan olay ikinci kez alınmaz, hazır olmayan yayıncı deneme hakkı yakmaz, 7 günden eski olaylar silinir, gönderilen mesajın olayı uçtan uca teslim edilir) + UNIT (`NotificationEventPublisherTest` 8: uç, token hedefi, zarf, hatalarda teslim yok, iletide yük/token yok). Canlı DEV: varsayılan adaptörle olay `PENDING`, deneme 0 (PASS). notification-service alıcısı servis içi testli.
 
 ## LFP
 
@@ -7134,7 +7595,7 @@ Ortak kurallar (aşağıdaki tüm LFP uçları için; görevler LTZ-UMT-LFP-01 (
     "playTimeStart": "ISO-8601 (UTC) veya null",
     "playTimeEnd": "ISO-8601 (UTC) veya null",
     "micRequired": "boolean",
-    "description": "string (1–1000, düz metin; satır sonu korunur)",
+    "description": "string (10–1000, düz metin; satır sonu korunur)",
     "status": "OPEN | CLOSED | EXPIRED",
     "expiresAt": "ISO-8601 (UTC)",
     "createdAt": "ISO-8601 (UTC)",
@@ -7171,7 +7632,7 @@ Authenticated (sahip = token sahibi)
   "playTimeStart": "ISO-8601, opsiyonel — planlanan başlangıç (LFP-07)",
   "playTimeEnd": "ISO-8601, opsiyonel — yalnız başlangıçla birlikte (LFP-07)",
   "micRequired": "boolean, zorunlu (LFP-08)",
-  "description": "string, zorunlu, 1–1000 (LFP-09)",
+  "description": "string, zorunlu, 10–1000 (LFP-09)",
   "durationHours": "int, opsiyonel, 1–168; verilmezse 24 (LFP-15)"
 }
 ```
@@ -7188,7 +7649,7 @@ Kurallar:
 `Listing` (`status: OPEN`, `closedAt: null`). `Location: /api/v1/lfp/listings/{id}`.
 
 #### Hata Durumları
-- 400: Eksik/biçimsiz alan, bilinmeyen alan ya da platform (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); `INVALID_DESCRIPTION`, `INVALID_SKILL_LEVEL`, `INVALID_ROLES`, `INVALID_DURATION`, `INVALID_PLAY_TIME`, `PLAY_TIME_AFTER_EXPIRY`
+- 400: Eksik/biçimsiz alan, bilinmeyen alan ya da platform (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); `INVALID_DESCRIPTION` (10 karakterden kısa ya da 1000'den uzun), `INAPPROPRIATE_LANGUAGE` (açıklama, seviye ya da rolde küfür; kelime bazlı liste, eksiksiz değildir; 14.12.2026), `INVALID_SKILL_LEVEL`, `INVALID_ROLES`, `INVALID_DURATION`, `INVALID_PLAY_TIME`, `PLAY_TIME_AFTER_EXPIRY`
 - 401: Kimlik yok/geçersiz (`UNAUTHENTICATED`)
 - 409: Açık ilan sınırı (`OPEN_LISTING_LIMIT`)
 - 413: İstek gövdesi 8 KB'yi aşıyor (`PAYLOAD_TOO_LARGE`)
@@ -7226,14 +7687,19 @@ Tüm süzgeçler opsiyoneldir ve birlikte (VE) uygulanır; arama bu serviste yap
 - skillLevel: string (en çok 50) — seviye metninde geçen ifade (büyük/küçük harf duyarsız). Seviyesi **belirtilmemiş** ilanlar da eşleşir (LFP-11 "seviye (belirtilmişse)": seviye beklentisi olmayan ilan her seviyeye açıktır)
 - role: string (en çok 30) — ilanın rollerinden biriyle tam eşleşme (büyük/küçük harf duyarsız)
 - playFrom / playTo: ISO-8601 (`Z` ile, ör. `2026-11-14T18:00:00Z`) — planlanan başlangıç bu aralıkta; oyun zamanı belirtilmemiş ilan zaman süzgecinde eşleşmez. `playFrom > playTo` `400 INVALID_FILTER`
+- hourFrom / hourTo: tam sayı 0-23 — her gün için geçerli saat sınırları: planlanan başlangıcın `timeZone` dilimindeki saati `hourFrom:00` ve sonrası, `hourTo:00` (dahil) ve öncesi. Biri tek başına verilebilir; ikisi de verilip `hourFrom > hourTo` ise aralık gece yarısını aşar (ör. 22-2). İkisi aynıysa `400 INVALID_FILTER`. Oyun zamanı belirtilmemiş ilan eşleşmez
+- timeZone: IANA bölge adı (ör. `Europe/Istanbul`) — saat sınırı verilince zorunlu; bilinmeyen ad ya da ofset (`+03:00`) `400 INVALID_FILTER`. Saat sınırı yoksa yok sayılır
 - micRequired: boolean
 - q: string (en çok 100) — oyun adında ya da açıklamada geçen ifade (büyük/küçük harf duyarsız; `%` ve `_` joker değil, düz karakterdir)
-- limit, cursor: sayfalama (ortak kurallar)
+- limit: sayfa boyutu (ortak kurallar)
+- page: tam sayı, 1-10000, varsayılan 1 — numaralı sayfa; aralık dışı `400 INVALID_FILTER`
 
 Metin süzgeçlerinde kontrol karakteri ya da sınırı aşan uzunluk `400 INVALID_FILTER`; boş metin süzgeci yok sayılır.
 
 #### Response — 200
-`{ "items": [Listing], "nextCursor": "string veya null" }` — yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. İsteyenle arasında engel olan sahiplerin ilanları atlanır (LFP-17); sayfayı doldurmak için en çok 3 parti okunur, bu yüzden sayfa `limit`'ten kısa olabilir — `nextCursor` doluysa devamı vardır (boş sayfa + dolu imleç de geçerlidir). İmleç son incelenen ilandır; tekrar ya da atlama olmaz.
+`{ "items": [Listing], "nextCursor": null, "total": tam sayı }` — `items` yalnız okuma anında **açık** ilanlar (`status=OPEN` ve `expiresAt` gelecekte), en yeni önce. `total`, süzgeçlere uyan ve isteyene görünen ilanların sayısıdır; sayfa sayısı `ceil(total / limit)` ile bulunur. İsteyenle arasında engel olan sahiplerin ilanları sorgunun dışında bırakılır (LFP-17), bu yüzden son sayfa dışında her sayfa `limit` kadar ilan taşır. Son sayfadan sonrası boş `items` döner.
+
+> 2026-12-14: `cursor` parametresi aramadan kaldırıldı, yerine `page` geldi. Tek tüketici Frontend'dir ve aynı değişiklikte güncellendi.
 
 #### Hata Durumları
 - 400: `INVALID_FILTER`, `INVALID_PAGE_SIZE`, `INVALID_CURSOR`, biçimsiz parametre (`MALFORMED_REQUEST`)
@@ -7246,10 +7712,10 @@ Frontend:
 API Gateway üzerinden /api/v1/lfp/listings
 
 Diğer mikroservisler:
-social-service `POST /internal/v1/blocks/check` (sayfa/parti başına tek çağrı, en çok 50 sahip; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
+social-service `POST /internal/v1/blocks/check` (her istekte süzgece uyan tüm sahipler 100'lük gruplarla sorulur; boş sonuçta çağrı yok). Token: Auth `POST /internal/v1/service-tokens` (`clientId: "lfp-service"`, `audience: "social-service"`, `scope=blocks:check`, 60 sn); gizli anahtar `AUTH_LFP_SERVICE_CLIENT_SECRET`.
 
 #### Test Durumu
-UNIT + INTEGRATION — `ListingSearchTest` (sıra, durumlar, sayfalama, her süzgeç ve birleşimi, joker kaçışı, geçersiz parametreler), `ListingExpiryTest`, `ListingPrivacyContactTest` (iki yönlü engel, sayfa doldurma, tek çağrı, fail-closed). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
+UNIT + INTEGRATION — `ListingSearchTest` (sıra, durumlar, sayfalama, her süzgeç ve birleşimi, joker kaçışı, geçersiz parametreler), `ListingExpiryTest`, `ListingPrivacyContactTest` (iki yönlü engel, engellilerin sayfa hesabından düşmesi, tek çağrı, fail-closed). PASS (2026-11-13; `pre-push lfp-service` ve `full dev`: lfp-service 139 test, satır kapsamı %95,49).
 
 ### LFP — Kendi ilanlarım
 
@@ -7346,7 +7812,7 @@ Tam değiştirme: değiştirilebilen alanların hepsi gönderilir. Alan kurallar
   "playTimeStart": "ISO-8601, opsiyonel",
   "playTimeEnd": "ISO-8601, opsiyonel",
   "micRequired": "boolean, zorunlu",
-  "description": "string, zorunlu, 1–1000",
+  "description": "string, zorunlu, 10–1000",
   "version": "long, zorunlu — son okunan ilandaki değer"
 }
 ```
@@ -10792,11 +11258,11 @@ GET /api/v1/event/me/participations
 Authenticated; yalnız isteği yapanın kendi kayıtları.
 
 #### Query Parameters
-- eventState: `ALL` (varsayılan), `UPCOMING` (iptal edilmemiş, bitmemiş), `COMPLETED` (iptal edilmemiş, bitmiş), `CANCELLED`
+- eventState: `ALL` (varsayılan; süren etkinlikler dahil hepsi), `UPCOMING` (`PLANNED` ve henüz başlamamış), `COMPLETED` (iptal edilmemiş; `COMPLETED` ya da bitiş zamanı gelmiş), `CANCELLED` (etkinliğin kendisi iptal; kullanıcının kendi kaydını iptal etmesi bu filtreyi belirlemez)
 - page, size
 
 #### Response — 200
-`{ "items": [ { "participationId", "status", "joinedAt", "cancelledAt", "event": …liste öğesi… } ], sayfalama alanları }`. `status` **kayıt** durumudur, doğrulanmış fiilî katılım değildir. `eventState` bitiş zamanına göredir; `event.status` saklanan değerdir ve bitince `PLANNED` kalır. Ayrılıp yeniden katılan kullanıcıda aynı etkinlik birden çok kayıtla görünür.
+`{ "items": [ { "participationId", "status", "joinedAt", "cancelledAt", "event": …liste öğesi… } ], sayfalama alanları }`. `status` **kayıt** durumudur, doğrulanmış fiilî katılım değildir. `eventState` etkinliğin zamana göre türetilen durumuna göredir (`Event.statusAt` ile aynı kural): başlamış ama bitmemiş (süren) etkinlik yalnız `ALL` içinde görünür (2026-12-15: önceden `UPCOMING` içinde de dönüyordu). `event.status` saklanan değerdir ve otomatik geçişler (EVT-16) olmadığından başlayınca/bitince `PLANNED` kalır; `totalItems` aynı filtreyle sayılır. Ayrılıp yeniden katılan kullanıcıda aynı etkinlik birden çok kayıtla görünür.
 
 #### Hata Durumları
 - 400, 401, 503
@@ -10805,7 +11271,7 @@ Authenticated; yalnız isteği yapanın kendi kayıtları.
 Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
 
 #### Test Durumu
-SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
+SLICE + gerçek PostgreSQL + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11). Süren etkinliğin filtre dağılımı ve `totalItems`: `EventAddedFeaturesIntegrationTest.historyListsOnlyTheViewersRecordsByEventTiming` (2026-12-15).
 
 ### EVENT — Topluluk Oylaması (EVT-20)
 
@@ -15416,9 +15882,167 @@ düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı
 
 ## NOTIFICATION
 
-Sorumlu: Ortak (belirlenecek) · Gateway: `/api/v1/notification/**`
+Sorumlu: Ortak (mesaj bildirimleri: Umut, ekip onayıyla) · Gateway: `/api/v1/notification/**`
 
-_Kayıt yok._
+Ortak kurallar: kimlik yalnız token sahibidir (`sub`); başkasının bildirimi okunamaz ve değiştirilemez. Durum değiştiren istekler Gateway CSRF denetimine tabidir. Hatalar `ProblemDetail` + `code`. Mesaj içeriği saklanmaz ve dönmez. Saklama 30 gün.
+
+### NOTIFICATION — Bildirimleri listele (FR-NOT)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/notification/notifications
+
+#### Yetkilendirme
+Authenticated (yalnız kendi bildirimleri)
+
+#### Query Parameters
+- unread: boolean, varsayılan `false`
+- cursor: string, opsiyonel (önceki yanıtın `nextCursor` değeri; opaktır)
+- limit: 1–50, varsayılan 20
+
+#### Response — 200
+Sıra: `updatedAt` yeniden eskiye. `nextCursor` son sayfada yoktur.
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "type": "MESSAGE",
+      "subjectId": "uuid — MESSAGE için sohbet kimliği",
+      "conversationType": "DIRECT | GROUP",
+      "actorId": "uuid — son gönderen",
+      "count": "int — okunmadan biriken mesaj",
+      "read": false,
+      "createdAt": "ISO-8601",
+      "updatedAt": "ISO-8601"
+    }
+  ],
+  "nextCursor": "string"
+}
+```
+
+#### Hata Durumları
+- 400: `INVALID_LIMIT`, `INVALID_CURSOR`, `MALFORMED_REQUEST`
+- 401: Kimlik yok/geçersiz
+
+#### Bağlantı
+Frontend: API Gateway üzerinden /api/v1/notification/notifications (navbar zili 15 sn'de bir okur).
+
+#### Test Durumu
+UNIT + INTEGRATION (gerçek PostgreSQL; notification-service 15 test PASS)
+
+### NOTIFICATION — Okunmamış sayısı
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/notification/notifications/unread-count
+
+#### Yetkilendirme
+Authenticated
+
+#### Response — 200
+`{ "count": 2 }` — okunmamış bildirim (hedef) sayısı.
+
+#### Hata Durumları
+- 401: Kimlik yok/geçersiz
+
+#### Bağlantı
+Frontend: API Gateway üzerinden (zil sayıyı listeden hesapladığı için şu an çağırmıyor).
+
+#### Test Durumu
+INTEGRATION PASS
+
+### NOTIFICATION — Okundu işaretle
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: Frontend
+
+#### Endpoint
+POST /api/v1/notification/notifications/{id}/read
+POST /api/v1/notification/notifications/read-all
+
+#### Yetkilendirme
+Owner
+
+#### Path/Query Parameters
+- id: UUID
+- subjectId: UUID, opsiyonel (yalnız `read-all`; verilirse yalnız o sohbetin bildirimleri)
+
+#### Response — 204
+Gövde yok; tekrar çağrı zararsızdır.
+
+#### Hata Durumları
+- 401: Kimlik yok/geçersiz
+- 404: `NOTIFICATION_NOT_FOUND` (yok ya da başkasının)
+
+#### Bağlantı
+Frontend: API Gateway üzerinden. Ekranda açık olan sohbet için `read-all?subjectId=` çağrılır.
+
+#### Test Durumu
+INTEGRATION PASS
+
+### NOTIFICATION — Olay alımı (iç uç)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: messaging-service
+
+#### Endpoint
+POST /internal/events (Gateway'e kapalı)
+
+#### Yetkilendirme
+Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
+
+#### Request Body
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`). Yükler için bkz. MESSAGING ve SOCIAL → Giden olay sözleşmeleri.
+
+#### Response — 204
+`eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
+- `FriendRequestSent`: alıcıya `FRIEND_REQUEST`.
+- `FriendRequestAccepted`: isteği gönderene `FRIEND_REQUEST_ACCEPTED`; alıcıdaki okunmamış istek bildirimi okunmuş olur.
+- Bildirim listesinde bu iki türde `subjectId` karşı hesabın kimliğidir, `conversationType` `null` döner.
+
+#### Hata Durumları
+- 400: `INVALID_EVENT`, `VALIDATION_FAILED`
+- 401 / 403: token yok, yanlış hedef, kapsam ya da üretici
+- 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
+
+#### Bağlantı
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community, content ve event olayları **henüz desteklenmiyor** (422).
+
+#### Test Durumu
+INTEGRATION PASS
+
+### NOTIFICATION — Hesap verisi silme (iç uç, D4)
+
+Durum: IMPLEMENTED
+Sorumlu: Umut
+Tüketici servisler: auth-service
+
+#### Endpoint
+DELETE /internal/v1/accounts/{accountId}
+
+#### Yetkilendirme
+`sub=svc:auth-service`, `scope=account:erase`, `account_id` yoldakiyle aynı
+
+#### Response — 204
+Hesabın alıcısı ya da göndereni olduğu bildirimler silinir; sonradan gelen olaylar yok sayılır. İdempotent.
+
+#### Hata Durumları
+- 401 / 403
+
+#### Bağlantı
+Diğer mikroservisler: Auth hesap silme dağıtımı (`ltz.auth.deletion.targets` içinde `notification`).
+
+#### Test Durumu
+INTEGRATION PASS
 
 ## ADMIN
 

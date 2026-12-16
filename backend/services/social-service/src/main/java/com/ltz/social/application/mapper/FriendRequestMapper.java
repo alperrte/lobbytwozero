@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import com.ltz.social.application.service.FriendRequestView;
 import com.ltz.social.domain.entity.FriendRequest;
 
+/** Entity'yi servis çıktısına çevirir; controller entity görmez. */
 @Component
 public class FriendRequestMapper {
 

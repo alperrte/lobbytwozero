@@ -19,11 +19,13 @@ record KeysetCursor(Instant createdAt, UUID id) {
     private static final String SEPARATOR = "|";
     private static final int MAX_ENCODED_LENGTH = 128;
 
+    /** İstemciye verilecek opak metin (URL güvenli base64). */
     String encode() {
         String raw = createdAt + SEPARATOR + id;
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** İstemciden gelen imleci çözer; bozuksa 400 {@code INVALID_CURSOR}. */
     static KeysetCursor decode(String encoded) {
         if (encoded.isEmpty() || encoded.length() > MAX_ENCODED_LENGTH) {
             throw invalid();

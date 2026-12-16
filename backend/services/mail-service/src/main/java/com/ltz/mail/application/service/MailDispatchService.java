@@ -76,6 +76,7 @@ public class MailDispatchService {
 
     /** @return bu turda işlenen kayıt sayısı */
     public int dispatchDue() {
+        // İki aşama: önce kayıtlar kısa bir işlemde kiralanır, sonra her biri işlem dışında gönderilir.
         List<MailMessage> claimed = claim(clock.instant());
         for (MailMessage message : claimed) {
             process(message);
@@ -86,6 +87,7 @@ public class MailDispatchService {
     private List<MailMessage> claim(Instant now) {
         // execute(...) callback sonucunu olduğu gibi döndürür; lambda her yolda liste verdiği için sonuç null olamaz.
         return transaction.execute(status -> {
+            // Satır kilidi yalnız bu işlem boyunca sürer; sonrasında kaydı kiralama süresi korur.
             List<UUID> ids = messages.lockDueIds(now, worker.batchSize());
             if (ids.isEmpty()) {
                 return List.<MailMessage>of();
@@ -102,6 +104,7 @@ public class MailDispatchService {
         long startNanos = System.nanoTime();
         Outcome outcome;
         try {
+            // Süresi geçmiş kod veya bağlantı hiç gönderilmez.
             outcome = message.isExpired(startedAt) ? Outcome.expired() : send(message, startNanos);
         } catch (RuntimeException exception) {
             // İçerik/adres taşıyabilecek hata mesajı yazılmaz; yalnız tür loglanır.
@@ -164,6 +167,9 @@ public class MailDispatchService {
     }
 
     private void recordOutcome(MailMessage message, Outcome outcome, Instant now) {
+        // Sonuca göre kaydın durumu değişir, ayrıca her deneme geçmiş tablosuna yazılır.
+        // SMTP gönderimi ile bu kayıt tek işlem olamaz: arada çökülürse kira dolunca mail yeniden gönderilir
+        // (en az bir kez teslim).
         int attemptNo = message.getAttempts();
         switch (outcome.result()) {
             case SENT -> message.markSent(now);
@@ -196,6 +202,7 @@ public class MailDispatchService {
             message.markFailed(now, RETRIES_EXHAUSTED);
             return;
         }
+        // Bir sonraki deneme son geçerlilik anını aşacaksa beklemenin anlamı yok.
         Duration delay = retryPolicy.delayAfter(message.getAttempts(), message.getId());
         Instant next = now.plus(delay);
         if (!next.isBefore(message.getExpiresAt())) {

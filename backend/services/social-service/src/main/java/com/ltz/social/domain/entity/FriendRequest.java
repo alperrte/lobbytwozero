@@ -54,6 +54,7 @@ public class FriendRequest {
     @Column(name = "version", nullable = false)
     private long version;
 
+    /** Yeni, bekleyen ({@code PENDING}) istek oluşturur. */
     public static FriendRequest send(UUID senderId, UUID receiverId, Instant now) {
         if (senderId.equals(receiverId)) {
             throw new SocialException(SocialErrorCode.CANNOT_REQUEST_SELF);
@@ -86,6 +87,7 @@ public class FriendRequest {
         respond(FriendRequestStatus.CANCELLED, now);
     }
 
+    /** Tek geçiş noktası: yalnız bekleyen istek yanıtlanabilir (kabul, ret, iptal). */
     private void respond(FriendRequestStatus newStatus, Instant now) {
         if (status != FriendRequestStatus.PENDING) {
             throw new SocialException(SocialErrorCode.FRIEND_REQUEST_NOT_PENDING);

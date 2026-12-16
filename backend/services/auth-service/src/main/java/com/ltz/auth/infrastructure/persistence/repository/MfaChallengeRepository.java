@@ -11,6 +11,7 @@ import com.ltz.auth.domain.entity.MfaChallenge;
 
 import jakarta.persistence.LockModeType;
 
+/** Parola doğrulandıktan sonra ikinci faktörü bekleyen giriş adımları. */
 public interface MfaChallengeRepository extends JpaRepository<MfaChallenge, UUID> {
 
     @Query("select c from MfaChallenge c where c.challengeHash = :challengeHash")

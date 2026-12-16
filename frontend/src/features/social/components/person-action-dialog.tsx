@@ -70,7 +70,7 @@ export function PersonActionDialog({ action, onClose }: Readonly<{ action: Perso
       onCancel={onClose}
     >
       <div className="flex items-center gap-4">
-        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} size="md" ring />
+        <Avatar seed={profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="md" ring />
         <div className="min-w-0">
           <p className="truncate font-display text-lg font-semibold">{person.name}</p>
           {person.handle ? <p className="truncate text-sm text-text-secondary">{person.handle}</p> : null}

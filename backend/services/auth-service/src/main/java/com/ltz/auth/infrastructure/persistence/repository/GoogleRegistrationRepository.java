@@ -10,6 +10,7 @@ import com.ltz.auth.domain.entity.GoogleRegistration;
 
 import jakarta.persistence.LockModeType;
 
+/** Google ile girişte, kullanıcı adı seçilene kadar bekleyen kayıtlar. */
 public interface GoogleRegistrationRepository extends JpaRepository<GoogleRegistration, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

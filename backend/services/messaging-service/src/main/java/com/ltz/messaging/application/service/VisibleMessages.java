@@ -13,9 +13,9 @@ import com.ltz.messaging.infrastructure.persistence.repository.HiddenMessageRepo
 import com.ltz.messaging.infrastructure.persistence.repository.MessageRepository;
 
 /**
- * Mesaja yapılan her işlemin (yanıt, iletme, tepki, silme) ortak ön koşulu: mesaj üyenin sohbetinde, görünürlük sınırının
- * ({@code visible_from_seq}) içinde ve üye onu kendi görünümünden kaldırmamış olmalı (MSG-25). Aksi her durum aynı
- * {@code 404 MESSAGE_NOT_FOUND}'dur; başka sohbetin ya da görülemeyen mesajın varlığı sızdırılmaz. Çağıranın
+ * Mesaja yapılan her işlemin (yanıt, iletme, tepki, silme) ortak ön koşulu: mesaj üyenin sohbetinde, görünürlük
+ * sınırının ({@code visible_from_seq}) içinde ve üye onu kendi görünümünden kaldırmamış olmalı (MSG-25). Aksi her durum
+ * aynı {@code 404 MESSAGE_NOT_FOUND}'dur; başka sohbetin ya da görülemeyen mesajın varlığı sızdırılmaz. Çağıranın
  * transaction'ına katılır.
  */
 @Component
@@ -29,6 +29,7 @@ public class VisibleMessages {
         this.hidden = hidden;
     }
 
+    /** Üyenin görebildiği mesaj; göremiyorsa "bulunamadı". */
     public Message require(ConversationMember member, UUID messageId) {
         return check(member, messages.findByIdAndConversationId(messageId, member.getId().getConversationId())
                 .orElse(null));

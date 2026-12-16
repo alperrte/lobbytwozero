@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/features/auth";
+import { ProfileSocialActions } from "@/features/social";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { countryName } from "../catalog/countries";
 import { useCatalogLabels } from "../hooks/use-catalog-labels";
@@ -74,12 +75,22 @@ function PlayerContent({ profile }: { profile: PublicProfile }) {
               {t("ownProfile")}
             </Link>
           ) : (
-            <Link
-              href={{ pathname: "/community/users/[userId]", params: { userId: profile.userId } }}
-              className={sectionLinkClass}
-            >
-              {t("posts")}
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {session.status === "authenticated" ? (
+                <ProfileSocialActions
+                  userId={profile.userId}
+                  username={profile.username}
+                  displayName={profile.displayName}
+                  avatarUrl={profile.avatar?.small}
+                />
+              ) : null}
+              <Link
+                href={{ pathname: "/community/users/[userId]", params: { userId: profile.userId } }}
+                className={sectionLinkClass}
+              >
+                {t("posts")}
+              </Link>
+            </div>
           )
         }
       />

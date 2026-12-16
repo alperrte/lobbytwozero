@@ -14,6 +14,7 @@ import com.ltz.auth.domain.enums.PasswordResetInvalidationReason;
 
 import jakarta.persistence.LockModeType;
 
+/** Parola sıfırlama token'ları; veritabanında yalnız hash'i tutulur. */
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, UUID> {
 
     @Query("select t from PasswordResetToken t where t.tokenHash = :tokenHash")

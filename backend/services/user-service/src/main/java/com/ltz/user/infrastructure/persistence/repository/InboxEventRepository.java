@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.user.domain.entity.InboxEvent;
 
+/** İşlenmiş olay kayıtları: aynı olayın ikinci kez uygulanmasını önler. */
 public interface InboxEventRepository extends JpaRepository<InboxEvent, UUID> {
 
     /**

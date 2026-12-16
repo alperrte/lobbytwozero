@@ -32,12 +32,12 @@ import com.ltz.lfp.infrastructure.security.TokenClaims;
 import jakarta.servlet.DispatcherType;
 
 /**
- * Fail-closed güvenlik zinciri: yalnız sağlık ucu herkese açıktır; LFP uçları geçerli kullanıcı token'ı
- * ({@code at+jwt}), iç uçlar ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey
- * reddedilir. Hangi token türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez. Kimlik yalnız
- * {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı çerezi → Bearer
- * çevirisi ve CSRF/Origin denetimi Gateway'de yapılır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §6.1), bu yüzden bu
- * zincirde CSRF filtresi gereksizdir. 401/403 yanıtları @RestControllerAdvice'a devredilir; ProblemDetail döner.
+ * Fail-closed güvenlik zinciri: yalnız sağlık ucu herkese açıktır; LFP uçları geçerli kullanıcı token'ı ({@code
+ * at+jwt}), iç uçlar ({@code /internal/**}) geçerli servis token'ı ({@code svc+jwt}) ister; geri kalan her şey
+ * reddedilir. Hangi token türünün kabul edileceği yola göre seçilir, böylece bir tür diğerinin yerine geçemez. Kimlik
+ * yalnız {@code Authorization: Bearer} başlığından okunur; servis çerez okumaz ve oturum açmaz. Tarayıcı çerezi →
+ * Bearer çevirisi ve CSRF/Origin denetimi Gateway'de yapılır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §6.1), bu yüzden
+ * bu zincirde CSRF filtresi gereksizdir. 401/403 yanıtları @RestControllerAdvice'a devredilir; ProblemDetail döner.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
@@ -59,6 +59,7 @@ public class SecurityConfig {
     /** Servisler arası uçlar: yalnız servis token'ı kabul edilir. */
     static final RequestMatcher INTERNAL_ENDPOINTS = PATHS.matcher(InternalApiPaths.BASE + "/**");
 
+    /** Hangi yolun hangi token türünü isteyeceğini belirler; tanımsız yollar reddedilir. */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Qualifier("userTokenDecoder") JwtDecoder userTokenDecoder,
@@ -103,6 +104,7 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** Gövde boyutu filtresini güvenlik zincirinden önce çalıştırır. */
     @Bean
     FilterRegistrationBean<RequestBodySizeLimitFilter> requestBodySizeLimitFilter(
             RequestLimitProperties properties,

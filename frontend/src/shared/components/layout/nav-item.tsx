@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
@@ -109,13 +109,15 @@ type NavItemProps = {
   item: NavItemModel;
   pathname: string;
   onNavigate: () => void;
+  /** Bağlantının yanında gösterilen rozet (ör. okunmamış sayısı); özellik katmanından grup layout'u verir. */
+  badge?: ReactNode;
 };
 
 /**
  * Tek menü öğesi. `href` varsa gerçek bağlantı (aktif sayfa `aria-current` ile işaretlenir),
  * yoksa tıklanamayan "Yakında" satırı. Öğeyi açmak için navigation.ts'e `href` yazmak yeterlidir.
  */
-export function NavItem({ item, pathname, onNavigate }: NavItemProps) {
+export function NavItem({ item, pathname, onNavigate, badge }: NavItemProps) {
   const nav = useTranslations("Navigation");
   const label = nav(item.labelKey);
   const linkTooltip = useRailTooltip();
@@ -183,6 +185,11 @@ export function NavItem({ item, pathname, onNavigate }: NavItemProps) {
           className={cn("shrink-0", active && "text-brand-text")}
         />
         <span className={cn("min-w-0 flex-1 truncate", collapsedHidden)}>{label}</span>
+        {badge ? (
+          <span className="shrink-0 empty:hidden lg:in-data-[sidebar=collapsed]:absolute lg:in-data-[sidebar=collapsed]:end-0 lg:in-data-[sidebar=collapsed]:top-0">
+            {badge}
+          </span>
+        ) : null}
       </Link>
       <RailTooltip position={linkTooltip.position} label={label} always={false} />
     </li>

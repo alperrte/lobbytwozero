@@ -47,6 +47,9 @@ public class ListingService {
     private final TransactionTemplate transactions;
     private final Clock clock;
 
+    /**
+     * İlan açar: içerik ve süre denetlenir, oyun doğrulanır, sahip kilidi altında sınırlar kontrol edilip kaydedilir.
+     */
     public ListingView create(UUID ownerId, CreateListingCommand command) {
         ListingContent content = ListingContent.of(command.platform(), command.skillLevel(), command.roles(),
                 command.playersNeeded(), command.playTimeStart(), command.playTimeEnd(), command.micRequired(),

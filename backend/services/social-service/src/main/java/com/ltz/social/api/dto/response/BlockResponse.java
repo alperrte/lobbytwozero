@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.ltz.social.application.service.BlockView;
 
+/** Engellenen tek hesap. */
 public record BlockResponse(UUID blockedUserId, Instant createdAt) {
 
     public static BlockResponse from(BlockView view) {

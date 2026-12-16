@@ -62,6 +62,7 @@ public class LoginService {
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    /** Sıra: hız sınırı, hesabı bulma, parola doğrulama, ardından {@link #complete} içindeki ortak denetimler. */
     public LoginResult login(String identifier, String password) {
         String normalizedIdentifier = normalize(identifier);
         String throttleKey = hasher.hash(LOGIN_THROTTLE_DOMAIN, normalizedIdentifier);
@@ -98,6 +99,7 @@ public class LoginService {
         return complete(candidate, firstFactor);
     }
 
+    // Hesap durumu yalnız parola doğrulandıktan sonra söylenir; yanlış parolayla "askıda" gibi bilgi öğrenilemez.
     private LoginResult complete(Candidate candidate, AuthMethod firstFactor) {
         if (candidate.status() != AccountStatus.ACTIVE) {
             securityEventRecorder.recordEvent(SecurityEventType.LOGIN_REJECTED_ACCOUNT_STATUS, candidate.accountId());

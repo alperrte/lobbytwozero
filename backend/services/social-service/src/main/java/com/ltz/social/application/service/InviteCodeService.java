@@ -99,6 +99,7 @@ public class InviteCodeService {
         return request;
     }
 
+    /** {@link #getOrCreate} için tek deneme; çakışırsa çağıran yeniden dener. */
     private InviteCodeResult getOrCreateOnce(UUID userId) {
         Instant now = now();
         Optional<InviteCode> active = inviteCodes.findByUserIdAndRevokedAtIsNull(userId);

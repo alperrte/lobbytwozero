@@ -14,7 +14,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Bir kullanıcının başka bir kullanıcıyı engellemesi. Değişmez kayıttır: engel ya vardır ya kaldırılmıştır (silinir). */
+/**
+ * Bir kullanıcının başka bir kullanıcıyı engellemesi. Değişmez kayıttır: engel ya vardır ya kaldırılmıştır (silinir).
+ */
 @Entity
 @Table(name = "user_blocks")
 @Getter
@@ -27,6 +29,7 @@ public class UserBlock {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** {@code blockerId}, {@code blockedId} hesabını engeller. */
     public static UserBlock create(UUID blockerId, UUID blockedId, Instant now) {
         if (blockerId.equals(blockedId)) {
             throw new SocialException(SocialErrorCode.CANNOT_BLOCK_SELF);

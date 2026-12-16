@@ -131,6 +131,27 @@ class ConversationListTest extends IntegrationTestSupport {
     }
 
     @Test
+    void toplamOkunmamisTumAktifSohbetlerdenToplanir() throws Exception {
+        UUID me = newUser();
+        UUID peer = newUser();
+        UUID other = newUser();
+        UUID direct = openDirectAndGetId(me, peer);
+        UUID group = createGroupAndGetId(other, me);
+        UUID leftGroup = createGroupAndGetId(other, me);
+        send(peer, direct, "1");
+        send(peer, direct, "2");
+        send(other, group, "3");
+        send(other, leftGroup, "ayrıldığım grup");
+        leave(me, leftGroup).andExpect(status().isNoContent());
+
+        unreadTotal(me).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(3));
+        unreadTotal(peer).andExpect(jsonPath("$.unreadCount").value(0));
+
+        markRead(me, direct, 2).andExpect(status().isOk());
+        unreadTotal(me).andExpect(jsonPath("$.unreadCount").value(1));
+    }
+
+    @Test
     void okunmamisSayisi100deKesilir() throws Exception {
         UUID alice = newUser();
         UUID bob = newUser();
@@ -144,6 +165,7 @@ class ConversationListTest extends IntegrationTestSupport {
 
         listConversations(alice, "").andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].unreadCount").value(100));
+        unreadTotal(alice).andExpect(jsonPath("$.unreadCount").value(100));
         markRead(alice, direct, 40).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(100));
         markRead(alice, direct, 60).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(90));
     }

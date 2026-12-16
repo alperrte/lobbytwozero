@@ -24,6 +24,7 @@ public class Friendship {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Hangi sırayla verilirse verilsin aynı satırı üretir. */
     public static Friendship between(UUID first, UUID second, Instant now) {
         Friendship friendship = new Friendship();
         friendship.id = FriendshipId.of(first, second);

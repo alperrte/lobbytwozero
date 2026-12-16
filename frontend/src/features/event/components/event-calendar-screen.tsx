@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
@@ -12,15 +12,78 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchCalendar, type ListQuery } from "../services/event-api";
 import { codeOf } from "../services/event-errors";
-import { addDays, dayKey, daysOf, isMultiDay, monthGrid, monthKey, parseMonth, parseWeek, phaseOf, startOfWeek, weekSlots, weekSpans } from "../services/event-time";
+import { addDays, dayKey, daysOf, monthGrid, monthKey, parseMonth, parseWeek, phaseOf, startOfWeek } from "../services/event-time";
 import type { EventFilters, EventSummary } from "../types/event.types";
 import { EventCover, TypeIcon } from "./event-art";
 import { EventCardActions, EventStats, coverOf, usePlatformLabels } from "./event-card";
 import { EventFiltersBar } from "./event-filters";
-import { CreateEventButton, EventHeading, EventTabs } from "./event-frame";
+import { CreateEventButton, EventTabs } from "./event-frame";
 import { EmptyState, ErrorState, LoadingRows, PhaseBadge, RegistrationBadge, SignInRequired, TypeBadge, focusRing, panel, useDates, useUserLabel } from "./event-ui";
 
 const CELL_LIMIT = 2;
+
+/*
+ * Ay ve hafta görünümünün ortak görsel dili. Renk anlamı tek yerde: yeşil = izleyicinin bu etkinlikte geçerli kaydı var
+ * (`viewerParticipation` ACTIVE/ATTENDED), kırmızı = yok (kayıt olmamış, kaydını iptal etmiş ya da kendi düzenlediği etkinlik).
+ * Anlam yalnız renkle verilmez: kayıtlı parçada onay ikonu ve ekran okuyucu metni vardır, lejant iki rengi yazıyla açıklar.
+ */
+const toneClass = (registered: boolean) =>
+  registered ? "border-success/35 border-s-success bg-success/12" : "border-primary/30 border-s-primary bg-primary/10";
+const toneHover = (registered: boolean) => (registered ? "hover:bg-success/20" : "hover:bg-primary/20");
+const selectedRing = "ring-2 ring-primary ring-offset-1 ring-offset-surface";
+/** Ay hücresi ve hafta etkinlik parçası: aynı kart. */
+const chipClass = "flex w-full min-w-0 flex-col gap-0.5 rounded-panel border border-s-[3px] px-1.5 py-1 text-start text-xs transition-colors";
+/** Gün başlığı şeridi (ay: gün adları, hafta: gün adı ve tarih). */
+const headerStrip = "border-b border-border bg-surface-elevated";
+const todayTint = "bg-primary/[0.04]";
+const selectedDayTint = "bg-surface-elevated";
+
+const dayNumberClass = (today: boolean, muted = false) =>
+  cn(
+    "flex size-7 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold tabular-nums",
+    today ? "bg-primary text-primary-foreground" : muted ? "text-text-secondary" : "text-text-primary"
+  );
+
+const dimmed = (phase: ReturnType<typeof phaseOf>) => (phase === "cancelled" || phase === "ended" ? "opacity-70" : null);
+
+/** Parçanın üst satırı: tür ikonu, saat ve (kayıtlıysa) onay ikonu. Ay ve haftada aynıdır. */
+function ChipHead({ event, wrap = false, children }: { event: EventSummary; wrap?: boolean; children: ReactNode }) {
+  const t = useTranslations("Event.calendar");
+  return (
+    <span className="flex min-w-0 items-start gap-1 text-[0.6875rem] leading-tight font-semibold text-text-secondary tabular-nums">
+      <TypeIcon type={event.type} className="mt-px size-3 shrink-0 text-brand-text" />
+      <span className={cn("min-w-0", wrap ? "break-words" : "truncate")}>{children}</span>
+      {event.viewerParticipation ? (
+        <>
+          <Icon name="userCheck" className="ms-auto size-3.5 shrink-0 text-success" />
+          <span className="sr-only">{t("registered")}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** Renk açıklaması: ay ve haftada aynı yerde (takvimin altında), mobil dahil her genişlikte görünür. */
+function CalendarLegend({ zone }: { zone: string }) {
+  const t = useTranslations("Event.calendar");
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      <ul aria-label={t("legendLabel")} className="flex flex-wrap items-center gap-x-4 gap-y-2 font-medium text-text-primary">
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className={cn("inline-flex h-4 w-6 items-center justify-end rounded-panel border border-s-[3px] pe-0.5", toneClass(true))}>
+            <Icon name="userCheck" className="size-3 text-success" />
+          </span>
+          {t("legendRegistered")}
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className={cn("h-4 w-6 rounded-panel border border-s-[3px]", toneClass(false))} />
+          {t("legendNotRegistered")}
+        </li>
+      </ul>
+      <p className="text-text-secondary">{t("timezone", { zone })}</p>
+    </div>
+  );
+}
 
 /**
  * Takvim (EVT-07) aylık 42 günlük ızgarayı ya da 7 günlük haftayı tek istekte okur (≤ 62 gün). Sunucu 200'den fazla etkinlikte
@@ -105,7 +168,7 @@ export function EventCalendarScreen() {
 
   return (
     <>
-      <EventHeading title={t("title")} description={t("description")} action={<CreateEventButton />} />
+      <h1 className="sr-only">{t("title")}</h1>
       <EventTabs />
       {viewer.status === "loading" ? (
         <LoadingRows />
@@ -113,7 +176,7 @@ export function EventCalendarScreen() {
         <SignInRequired />
       ) : (
         <>
-          <EventFiltersBar filters={calendarFilters} onChange={(next) => setFilters(next, location())} mode="calendar" />
+          <EventFiltersBar filters={calendarFilters} onChange={(next) => setFilters(next, location())} mode="calendar" action={<CreateEventButton />} />
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -165,6 +228,7 @@ export function EventCalendarScreen() {
                     month={month}
                     monthLabel={rangeLabel}
                     todayKey={todayKey}
+                    now={now}
                     loading={resource.loading}
                     dayEvents={dayEvents}
                     selection={selection}
@@ -178,20 +242,12 @@ export function EventCalendarScreen() {
                     todayKey={todayKey}
                     now={now}
                     loading={resource.loading}
-                    events={events}
+                    dayEvents={dayEvents}
                     selection={selection}
                     onSelectDay={(keyOfDay) => setSelection(selection?.kind === "day" && selection.key === keyOfDay ? null : { kind: "day", key: keyOfDay })}
                     onSelectEvent={select}
                   />
                 )}
-                <p className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary md:flex">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="h-3 w-3 border-s-[3px] border-success bg-success/15" />
-                    {t("legendRegistered")}
-                  </span>
-                  <span>{t("timezone", { zone })}</span>
-                </p>
-
                 {/* Mobil: ızgara yerine gün gün liste (yalnız etkinliği olan günler); kartlarda Katıl ve Detaylar vardır. */}
                 <div className="space-y-6 md:hidden">
                   {resource.loading ? (
@@ -219,7 +275,6 @@ export function EventCalendarScreen() {
                       </section>
                     ))
                   )}
-                  <p className="text-xs text-text-secondary">{t("timezone", { zone })}</p>
                 </div>
 
                 {!resource.loading && events.length === 0 ? (
@@ -227,6 +282,8 @@ export function EventCalendarScreen() {
                     <EmptyState icon="calendar" title={view === "week" ? t("emptyWeekTitle") : t("emptyTitle")} description={t("emptyDescription")} />
                   </div>
                 ) : null}
+
+                <CalendarLegend zone={zone} />
               </div>
 
               <aside aria-label={t("panelLabel")} className="hidden min-w-0 md:block xl:sticky xl:top-24">
@@ -270,6 +327,7 @@ function MonthGrid({
   month,
   monthLabel,
   todayKey,
+  now,
   loading,
   dayEvents,
   selection,
@@ -280,6 +338,7 @@ function MonthGrid({
   month: number;
   monthLabel: string;
   todayKey: string;
+  now: number;
   loading: boolean;
   dayEvents: (day: Date) => EventSummary[];
   selection: Selection;
@@ -302,7 +361,7 @@ function MonthGrid({
         <thead>
           <tr>
             {weekdays.map((weekday) => (
-              <th key={weekday.long} scope="col" className="border-b border-border bg-surface-elevated px-2 py-2.5 text-start text-xs font-semibold text-text-secondary">
+              <th key={weekday.long} scope="col" className={cn(headerStrip, "border-e px-2 py-2.5 text-start text-xs font-semibold text-text-secondary last:border-e-0")}>
                 <abbr title={weekday.long} className="no-underline">{weekday.short}</abbr>
               </th>
             ))}
@@ -322,8 +381,8 @@ function MonthGrid({
                     className={cn(
                       "h-28 border-e border-b border-border align-top last:border-e-0 lg:h-32",
                       outside && "bg-background/50",
-                      keyOfDay === todayKey && "ltz-evt-today",
-                      daySelected && "bg-surface-elevated"
+                      keyOfDay === todayKey && todayTint,
+                      daySelected && selectedDayTint
                     )}
                   >
                     <div className="flex h-full flex-col gap-1 p-1.5">
@@ -332,11 +391,7 @@ function MonthGrid({
                         aria-pressed={daySelected}
                         aria-label={t("dayButton", { day: dayLabel(day), count: items.length })}
                         onClick={() => onSelectDay(keyOfDay)}
-                        className={cn(
-                          "flex size-7 items-center justify-center self-start rounded-control text-xs font-semibold tabular-nums hover:bg-surface-elevated",
-                          keyOfDay === todayKey ? "bg-primary text-primary-foreground hover:bg-primary" : outside ? "text-text-secondary" : "text-text-primary",
-                          focusRing
-                        )}
+                        className={cn(dayNumberClass(keyOfDay === todayKey, outside), "self-start", keyOfDay === todayKey ? null : "hover:bg-surface", focusRing)}
                       >
                         {day.getDate()}
                       </button>
@@ -344,6 +399,8 @@ function MonthGrid({
                         // Önceki günde başlayıp bu güne taşan etkinlikte başlangıç saati yanıltıcıdır: "devam" yazılır.
                         const continues = dayKey(new Date(event.startsAt)) !== keyOfDay;
                         const selected = selection?.kind === "event" && selection.id === event.id;
+                        const phase = phaseOf(event, now);
+                        const registered = event.viewerParticipation !== null;
                         return (
                           <button
                             key={event.id}
@@ -351,19 +408,10 @@ function MonthGrid({
                             aria-pressed={selected}
                             onClick={() => onSelectEvent(event.id)}
                             title={`${event.title} · ${dates.range(event.startsAt, event.endsAt)}`}
-                            className={cn(
-                              "flex min-w-0 flex-col rounded-sm border-s-[3px] px-1.5 py-0.5 text-start text-xs font-medium text-text-primary transition-colors",
-                              event.viewerParticipation ? "border-success bg-success/15" : "border-primary bg-primary/10 hover:bg-primary/20",
-                              selected && "outline-2 outline-primary",
-                              focusRing
-                            )}
+                            className={cn(chipClass, toneClass(registered), toneHover(registered), dimmed(phase), selected && selectedRing, focusRing)}
                           >
-                            <span className="flex min-w-0 items-center gap-1 text-[0.6875rem] text-text-secondary tabular-nums">
-                              <TypeIcon type={event.type} className="size-3 shrink-0 text-brand-text" />
-                              <span className="truncate">{continues ? t("continues") : dates.time(event.startsAt)}</span>
-                            </span>
-                            <span className="w-full truncate font-semibold">{event.title}</span>
-                            {event.viewerParticipation ? <span className="sr-only">{t("registered")}</span> : null}
+                            <ChipHead event={event}>{continues ? t("continues") : dates.time(event.startsAt)}</ChipHead>
+                            <span className={cn("w-full truncate leading-snug font-semibold text-text-primary", phase === "cancelled" && "line-through")}>{event.title}</span>
                           </button>
                         );
                       })}
@@ -386,16 +434,14 @@ function MonthGrid({
 
 /* --------------------------------- Hafta --------------------------------- */
 
-const WEEK_COLUMNS = "grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
-
 /** "3:00 PM" gibi saat metni kendi içinde bölünmesin; satır yalnız aralığın tiresinden sonra kırılabilir. */
-const unbroken = (value: string) => value.replace(/\s/g, " ");
+const unbroken = (value: string) => value.replace(/\s/g, "\u00a0");
 
 /**
- * Haftalık görünüm: saat çizelgesi yerine kompakt saat satırları. Yalnız etkinliğin başladığı saatler satır olur; aradaki boş
- * saatler ince bir ayraçla daraltılır. Kart, etkinliğin başladığı gün ve saatin hücresindedir; yüksekliği süreye bağlı değildir,
- * süre "başlangıç–bitiş" metniyle yazılır. Aynı hücredeki etkinlikler alt alta dizilir, üst üste binmez. 24 saat ve üstü süren
- * etkinlikler üstteki çok günlü şerittedir.
+ * Haftalık görünüm: ay ızgarasının tek haftalık karşılığı. Saat sütunu ve saat satırları yoktur; yedi eşit gün kutusu, ay
+ * görünümüyle aynı başlık, gün numarası, kart ve renkleri kullanır. Fark yalnız kartın saat metnidir: tek günlük etkinlikte
+ * "başlangıç–bitiş"; birden çok güne yayılan etkinlik her gününde ayrı karttır (ilk gün "Başlangıç", aradaki günler "Tüm gün",
+ * son gün "Bitiş" saati). Kartlar gün içinde başlangıç saatine göre alt alta dizilir; kart sayısı sınırlanmaz.
  */
 function WeekGrid({
   weekStart,
@@ -403,7 +449,7 @@ function WeekGrid({
   todayKey,
   now,
   loading,
-  events,
+  dayEvents,
   selection,
   onSelectDay,
   onSelectEvent
@@ -413,189 +459,89 @@ function WeekGrid({
   todayKey: string;
   now: number;
   loading: boolean;
-  events: EventSummary[];
+  dayEvents: (day: Date) => EventSummary[];
   selection: Selection;
   onSelectDay: (key: string) => void;
   onSelectEvent: (id: string) => void;
 }) {
   const t = useTranslations("Event.calendar");
-  const tType = useTranslations("Event.type");
-  const tPhase = useTranslations("Event.phase");
   const locale = useLocale();
   const dates = useDates();
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const spans = weekSpans(events.filter(isMultiDay), weekStart);
-  const slots = weekSlots(events.filter((event) => !isMultiDay(event)), weekStart);
-  const hours = [...new Set(slots.map((slot) => slot.hour))].sort((a, b) => a - b);
-  const lanes = Math.max(0, ...spans.map((span) => span.lane + 1));
-  const dayName = (day: Date) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(day);
-  const hourLabel = (hour: number) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: locale === "en" ? undefined : "2-digit", hourCycle: locale === "en" ? undefined : "h23" }).format(new Date(2000, 0, 1, hour));
-  const countOn = (index: number) => slots.filter((slot) => slot.day === index).length + spans.filter((span) => span.start <= index && span.end >= index).length;
-  const shortDate = (value: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(value));
+  const dayLabel = (day: Date) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(day);
+  const byStart = (a: EventSummary, b: EventSummary) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || Date.parse(a.endsAt) - Date.parse(b.endsAt);
+  /** Kartın saat metni; bitiş anı dışlanır (gece yarısında biten etkinlik ertesi güne geçmez, `daysOf` ile aynı kural). */
+  const timeOn = (event: EventSummary, keyOfDay: string) => {
+    const startsBefore = dayKey(new Date(event.startsAt)) < keyOfDay;
+    const endsAfter = dayKey(new Date(Date.parse(event.endsAt) - 1)) > keyOfDay;
+    if (startsBefore && endsAfter) return t("allDay");
+    if (startsBefore) return t("endsAt", { time: dates.time(event.endsAt) });
+    if (endsAfter) return t("startsAt", { time: dates.time(event.startsAt) });
+    return `${unbroken(dates.time(event.startsAt))}–\u200b${unbroken(dates.time(event.endsAt))}`;
+  };
 
   return (
     <div className={cn(panel, "hidden overflow-hidden md:block", loading && "motion-safe:animate-pulse")} aria-busy={loading}>
-      <h3 className="sr-only">{t("weekCaption", { range: weekLabel })}</h3>
-
-      {/* Gün başlıkları. Kaydırma çubuğu payı (`scrollbar-gutter`) gövdeyle aynı olduğundan kolonlar hizalı kalır. */}
-      <div className={cn(WEEK_COLUMNS, "overflow-hidden border-b border-border bg-surface-elevated [scrollbar-gutter:stable]")}>
-        <span aria-hidden="true" />
-        {days.map((day, index) => {
-          const keyOfDay = dayKey(day);
-          const selected = selection?.kind === "day" && selection.key === keyOfDay;
-          const today = keyOfDay === todayKey;
-          return (
-            <button
-              key={keyOfDay}
-              type="button"
-              aria-pressed={selected}
-              aria-label={t("dayButton", { day: dayName(day), count: countOn(index) })}
-              onClick={() => onSelectDay(keyOfDay)}
-              className={cn("flex items-center justify-center gap-2 border-s border-border px-1 py-2.5 transition-colors hover:bg-surface", selected && "bg-surface", focusRing)}
-            >
-              <span className={cn("text-xs font-semibold", today ? "text-brand-text" : "text-text-secondary")}>{new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day)}</span>
-              <span
-                className={cn(
-                  "flex size-7 items-center justify-center rounded-full font-display text-sm font-bold tabular-nums",
-                  today ? "bg-primary text-primary-foreground" : "text-text-primary"
-                )}
-              >
-                {day.getDate()}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Çok günlü etkinlikler: haftada kapladıkları günler boyunca tek yatay çubuk. */}
-      {lanes > 0 ? (
-        <div className={cn(WEEK_COLUMNS, "overflow-hidden border-b border-border [scrollbar-gutter:stable]")}>
-          <span className="flex items-start justify-end px-2 pt-2 text-end text-[0.6875rem] leading-tight font-medium text-text-secondary">{t("multiDay")}</span>
-          <ul className="col-span-7 grid grid-cols-7 gap-y-1 border-s border-border p-1.5" style={{ gridTemplateRows: `repeat(${lanes}, minmax(1.75rem, auto))` }}>
-            {spans.map((span) => {
-              const event = span.item;
-              const selected = selection?.kind === "event" && selection.id === event.id;
+      <table className="w-full table-fixed border-collapse">
+        <caption className="sr-only">{t("weekCaption", { range: weekLabel })}</caption>
+        <thead>
+          <tr>
+            {days.map((day) => (
+              <th key={dayKey(day)} scope="col" className={cn(headerStrip, "border-e px-2 py-2.5 text-start text-xs font-semibold text-text-secondary last:border-e-0")}>
+                <abbr title={new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day)} className="no-underline">
+                  {new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day)}
+                </abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {days.map((day) => {
+              const keyOfDay = dayKey(day);
+              const items = [...dayEvents(day)].sort(byStart);
+              const today = keyOfDay === todayKey;
+              const daySelected = selection?.kind === "day" && selection.key === keyOfDay;
               return (
-                <li key={event.id} className="min-w-0 overflow-hidden px-0.5" style={{ gridColumn: `${span.start + 1} / ${span.end + 2}`, gridRow: span.lane + 1 }}>
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onSelectEvent(event.id)}
-                    title={`${event.title} · ${dates.range(event.startsAt, event.endsAt)}`}
-                    className={cn(
-                      "flex h-full w-full min-w-0 items-center gap-1.5 border px-2 py-1 text-start text-xs transition-colors",
-                      span.startsBefore ? "rounded-s-none border-s-0" : "rounded-s-[5px] border-s-[3px]",
-                      span.endsAfter ? "rounded-e-none border-e-0" : "rounded-e-[5px]",
-                      event.viewerParticipation
-                        ? "border-success/35 border-s-success bg-success/12 hover:bg-success/20"
-                        : "border-primary/30 border-s-primary bg-primary/12 hover:bg-primary/20",
-                      selected && "ring-2 ring-primary ring-offset-1 ring-offset-surface",
-                      focusRing
-                    )}
-                  >
-                    {span.startsBefore ? <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-text-secondary" /> : null}
-                    <TypeIcon type={event.type} className="size-3.5 shrink-0 text-brand-text" />
-                    <span className="line-clamp-2 min-w-0 leading-tight font-semibold break-words text-text-primary">{event.title}</span>
-                    <span className={cn("ms-auto shrink-0 text-text-secondary tabular-nums", span.end - span.start >= 2 ? "hidden lg:inline" : "hidden")}>
-                      {shortDate(event.startsAt)} – {shortDate(new Date(Date.parse(event.endsAt) - 1).toISOString())}
-                    </span>
-                    {span.endsAfter ? <Icon name="chevron" className="size-3.5 shrink-0 -rotate-90 text-text-secondary" /> : null}
-                    {event.viewerParticipation ? <span className="sr-only">{t("registered")}</span> : null}
-                  </button>
-                </li>
+                <td key={keyOfDay} className={cn("h-64 border-e border-border align-top last:border-e-0", today && todayTint, daySelected && selectedDayTint)}>
+                  <div className="flex h-full flex-col gap-1 p-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={daySelected}
+                      aria-label={t("dayButton", { day: dayLabel(day), count: items.length })}
+                      onClick={() => onSelectDay(keyOfDay)}
+                      className={cn(dayNumberClass(today), "self-start", today ? null : "hover:bg-surface", focusRing)}
+                    >
+                      {day.getDate()}
+                    </button>
+                    {items.map((event) => {
+                      const selected = selection?.kind === "event" && selection.id === event.id;
+                      const phase = phaseOf(event, now);
+                      const registered = event.viewerParticipation !== null;
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => onSelectEvent(event.id)}
+                          title={`${event.title} · ${dates.range(event.startsAt, event.endsAt)}`}
+                          className={cn(chipClass, toneClass(registered), toneHover(registered), dimmed(phase), selected && selectedRing, focusRing)}
+                        >
+                          <span className="sr-only">{dayLabel(day)}, </span>
+                          <ChipHead event={event} wrap>
+                            {timeOn(event, keyOfDay)}
+                          </ChipHead>
+                          <span className={cn("line-clamp-3 leading-snug font-semibold break-words text-text-primary", phase === "cancelled" && "line-through")}>{event.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </td>
               );
             })}
-          </ul>
-        </div>
-      ) : null}
-
-      {hours.length === 0 ? (
-        lanes === 0 && !loading ? (
-          <p className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-text-secondary">
-            <Icon name="calendar" className="size-4 shrink-0" />
-            {t("emptyWeekTitle")}
-          </p>
-        ) : loading ? (
-          <div className="h-40" />
-        ) : null
-      ) : (
-        <div>
-          {hours.map((hour, row) => {
-            // Ardışık olmayan saatler arasında ince ayraç: boş saatler satır olarak çizilmez.
-            const gap = row > 0 && hour - hours[row - 1] > 1;
-            return (
-              <div key={hour}>
-                {gap ? (
-                  <div aria-hidden="true" className={cn(WEEK_COLUMNS, "h-2.5 border-t border-border bg-background/60")}>
-                    <span />
-                    {days.map((day) => (
-                      <span key={dayKey(day)} className="border-s border-dashed border-border" />
-                    ))}
-                  </div>
-                ) : null}
-                <div className={cn(WEEK_COLUMNS, row > 0 && "border-t border-border")}>
-                  <span className="px-2 pt-2 text-end text-[0.6875rem] leading-none font-semibold text-text-secondary tabular-nums">{hourLabel(hour)}</span>
-                  {days.map((day, index) => {
-                    const keyOfDay = dayKey(day);
-                    const items = slots.filter((slot) => slot.day === index && slot.hour === hour);
-                    return (
-                      <ul key={keyOfDay} className={cn("min-w-0 space-y-1 border-s border-border p-1", keyOfDay === todayKey && "bg-primary/[0.04]")}>
-                        {items.map((slot) => {
-                          const event = slot.item;
-                          const selected = selection?.kind === "event" && selection.id === event.id;
-                          const phase = phaseOf(event, now);
-                          return (
-                            <li key={event.id}>
-                              <button
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => onSelectEvent(event.id)}
-                                title={`${event.title} · ${dates.range(event.startsAt, event.endsAt)}`}
-                                className={cn(
-                                  "flex w-full min-w-0 flex-col gap-0.5 rounded-[5px] border border-s-[3px] bg-surface-elevated px-1.5 py-1 text-start text-xs transition-colors",
-                                  event.viewerParticipation ? "border-success/35 border-s-success hover:border-success/70" : "border-primary/25 border-s-primary hover:border-primary/70",
-                                  phase === "cancelled" || phase === "ended" ? "opacity-70" : null,
-                                  selected && "ring-2 ring-primary ring-offset-1 ring-offset-surface",
-                                  focusRing
-                                )}
-                              >
-                                <span className="sr-only">{dayName(day)}, </span>
-                                <span className="text-[0.6875rem] leading-tight font-semibold text-brand-text tabular-nums">
-                                  {slot.startsBefore ? (
-                                    t("continuesUntil", { time: dates.time(event.endsAt) })
-                                  ) : (
-                                    <>
-                                      {`${unbroken(dates.time(event.startsAt))}–​${unbroken(dates.time(event.endsAt))}`}
-                                      {slot.endsNextDay ? (
-                                        <>
-                                          <sup aria-hidden="true" className="ms-0.5 text-[0.625rem]">+1</sup>
-                                          <span className="sr-only"> ({t("nextDay")})</span>
-                                        </>
-                                      ) : null}
-                                    </>
-                                  )}
-                                </span>
-                                <span className={cn("line-clamp-5 leading-snug font-semibold break-words text-text-primary", phase === "cancelled" && "line-through")}>{event.title}</span>
-                                <span className="flex min-w-0 items-center gap-1 text-[0.6875rem] text-text-secondary">
-                                  <TypeIcon type={event.type} className="size-3 shrink-0 text-brand-text" />
-                                  <span className="truncate">{phase === "upcoming" ? tType(event.type) : tPhase(phase)}</span>
-                                  {event.viewerParticipation ? <Icon name="userCheck" className="ms-auto size-3.5 shrink-0 text-success" /> : null}
-                                </span>
-                                {phase === "upcoming" ? null : <span className="sr-only">{tType(event.type)}</span>}
-                                {event.viewerParticipation ? <span className="sr-only">{t("registered")}</span> : null}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -651,8 +597,8 @@ function AgendaPanel({ title, events, loading, empty, onSelect, onClear }: { tit
               const start = new Date(event.startsAt);
               return (
                 <li key={event.id}>
-                  <button type="button" onClick={() => onSelect(event.id)} className={cn("flex w-full items-center gap-3 rounded-control border border-border bg-surface-elevated p-2 text-start transition-colors hover:border-primary/60", focusRing)}>
-                    <span className="flex w-11 shrink-0 flex-col items-center rounded-control border border-border bg-surface py-1">
+                  <button type="button" onClick={() => onSelect(event.id)} className={cn("flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated p-2 text-start transition-colors hover:border-primary/60", focusRing)}>
+                    <span className="flex w-11 shrink-0 flex-col items-center rounded-panel border border-border bg-surface py-1">
                       <span className="text-[0.625rem] font-semibold text-brand-text uppercase">{new Intl.DateTimeFormat(locale, { month: "short" }).format(start)}</span>
                       <span className="font-display text-lg leading-none font-bold text-text-primary tabular-nums">{start.getDate()}</span>
                     </span>

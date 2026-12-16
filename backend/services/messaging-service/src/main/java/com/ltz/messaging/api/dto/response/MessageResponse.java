@@ -14,7 +14,8 @@ import com.ltz.messaging.domain.enums.ReadStatus;
  * <ul>
  *   <li>{@code replyTo}: yanıtlanan mesajın isteyene göre önizlemesi (MSG-19).</li>
  *   <li>{@code forwarded}, {@code forwardedManyTimes}: iletildi / çok kez (5+) iletildi (MSG-20).</li>
- *   <li>{@code deleted}: herkesten silindi (MSG-26); {@code body}, {@code attachment}, {@code gif}, {@code replyTo} boş,
+ *   <li>{@code deleted}: herkesten silindi (MSG-26); {@code body}, {@code attachment}, {@code gif}, {@code replyTo}
+ * boş,
  *       tepki özeti boştur.</li>
  *   <li>{@code reactions}: tepki özeti ve isteyenin kendi tepkisi (MSG-23).</li>
  *   <li>{@code deletableForEveryoneUntil}: isteyen bu mesajı herkesten silebiliyorsa son an, silemiyorsa {@code null}

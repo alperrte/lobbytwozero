@@ -35,6 +35,7 @@ public class FriendshipService {
         return page(userId, pageSize, cursor);
     }
 
+    /** {@code userId}'nin arkadaşlarından bir sayfa. Kendi listesi ve başkasının listesi aynı sorguyu kullanır. */
     private FriendPageView page(UUID userId, Integer pageSize, String cursor) {
         int size = pageSizes.resolve(pageSize);
         Limit fetch = Limit.of(size + 1);
@@ -72,6 +73,7 @@ public class FriendshipService {
         events.append(FriendshipChangedEvent.of(userId, friendId, FriendshipChangedEvent.Change.REMOVED));
     }
 
+    /** Satırdaki iki kimlikten "karşı taraf" olanı arkadaş olarak döner. */
     private static FriendView toView(UUID userId, Friendship friendship) {
         FriendshipId id = friendship.getId();
         UUID friendId = id.getUserLowId().equals(userId) ? id.getUserHighId() : id.getUserLowId();

@@ -1,6 +1,8 @@
 package com.ltz.social.infrastructure.client;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.ltz.social.application.port.EventDeliveryException;
 import com.ltz.social.application.port.EventEnvelope;
@@ -8,10 +10,10 @@ import com.ltz.social.application.port.SocialEventPublisher;
 
 /**
  * Bir olayı türünü işleyen her hedefe sırayla iletir ({@code ltz.social.outbox.adapter=services}): engel olayları
- * community ve user'a, arkadaşlık değişikliği yalnız user'a gider. Hedeflerden biri bile alamazsa olay teslim edilmemiş
- * sayılır ve relay tamamını yeniden dener; alıcılar {@code eventId} ile tekilleştirdiğinden (community inbox, user
- * {@code DUPLICATE}) önceden alan hedef olayı ikinci kez uygulamaz. Hiçbir hedefin işlemediği tür (ör. bildirim
- * olayları) {@link EventDeliveryException} ile outbox'ta bekler.
+ * community ve user'a, arkadaşlık değişikliği user'a, istek gönderme ve kabulü notification'a gider. Hedeflerden
+ * biri bile alamazsa olay teslim edilmemiş sayılır ve relay tamamını yeniden dener; alıcılar {@code eventId} ile
+ * tekilleştirdiğinden önceden alan hedef olayı ikinci kez uygulamaz. Hiçbir hedefin işlemediği tür
+ * {@link EventDeliveryException} ile outbox'ta bekler.
  */
 public class FanOutEventPublisher implements SocialEventPublisher {
 
@@ -25,6 +27,13 @@ public class FanOutEventPublisher implements SocialEventPublisher {
     @Override
     public boolean isReady() {
         return targets.stream().allMatch(ServiceEventPublisher::isReady);
+    }
+
+    @Override
+    public Set<String> deliverableEventTypes() {
+        return targets.stream()
+                .flatMap(target -> target.deliverableEventTypes().stream())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

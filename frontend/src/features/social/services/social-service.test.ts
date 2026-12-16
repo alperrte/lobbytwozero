@@ -27,7 +27,7 @@ describe("social-service cephesi", () => {
     const second = await service.listBlocks();
     expect(fetchProfileCards).not.toHaveBeenCalled();
     expect(first.items.map((item) => item.profile.displayName)).toEqual([null, null, null]);
-    expect(first.items.map((item) => item.presence.status)).toEqual(second.items.map((item) => item.presence.status));
+    expect(first.items.map((item) => item.profile.userId)).toEqual(second.items.map((item) => item.profile.userId));
   });
 
   it("sayaçlar listelerden türetilir; 50'yi aşan liste 'more' ile işaretlenir", async () => {

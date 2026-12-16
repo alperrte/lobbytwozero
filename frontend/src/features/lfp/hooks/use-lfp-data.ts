@@ -6,64 +6,47 @@ import { fetchProfileCards } from "@/features/social";
 import { coverOf } from "@/features/game/components/game-cover";
 import { apiUrl } from "@/shared/lib/api/client";
 import { useRouter } from "@/shared/lib/i18n/navigation";
+import { setMessageDraft } from "@/shared/lib/messaging/draft";
 import { fetchGameCards, lfpApi } from "../services/lfp-api";
 import { lfpErrorKey } from "../services/lfp-errors";
 import type { GameVisual, Listing, ListingFilters, ListingStatus, Owner } from "../types/lfp.types";
 
-const PAGE_SIZE = 12;
+export const SEARCH_PAGE_SIZE = 12;
 
-type PagedState = { key: string; items: Listing[]; nextCursor: string | null; error?: unknown; loadingMore: boolean; moreError?: unknown };
+type SearchState = { key: string; items: Listing[]; total: number; error?: unknown };
 
-/**
- * Aktif ilan araması (LFP-10, LFP-11). Süzgeç değişince baştan okunur; "daha fazla" imleçle devam eder. Sunucu engelli sahiplerin
- * ilanlarını atladığı için sayfa kısa (hatta boş) olabilir; imleç doluysa devamı vardır.
- */
-export function useListingSearch(filters: ListingFilters) {
+/** Aktif ilan araması (LFP-10, LFP-11): numaralı sayfalar. Süzgeç ya da sayfa değişince yeniden okunur. */
+export function useListingSearch(filters: ListingFilters, page: number) {
   const key = JSON.stringify(filters);
   const [retry, setRetry] = useState(0);
-  const [state, setState] = useState<PagedState | null>(null);
-  const requestKey = `${key}:${retry}`;
+  const [state, setState] = useState<SearchState | null>(null);
+  const requestKey = `${key}:${page}:${retry}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    lfpApi.search(JSON.parse(key) as ListingFilters, { limit: PAGE_SIZE }, controller.signal).then(
-      (page) => setState({ key: requestKey, items: page.items, nextCursor: page.nextCursor, loadingMore: false }),
+    lfpApi.search(JSON.parse(key) as ListingFilters, { limit: SEARCH_PAGE_SIZE, page }, controller.signal).then(
+      (result) => setState({ key: requestKey, items: result.items, total: result.total ?? result.items.length }),
       (error: unknown) => {
-        if (!controller.signal.aborted) setState({ key: requestKey, items: [], nextCursor: null, error, loadingMore: false });
+        if (!controller.signal.aborted) setState({ key: requestKey, items: [], total: 0, error });
       }
     );
     return () => controller.abort();
-  }, [key, requestKey]);
+  }, [key, page, requestKey]);
 
   const current = state?.key === requestKey ? state : null;
-
-  const loadMore = useCallback(() => {
-    if (!current?.nextCursor || current.loadingMore) return;
-    const cursor = current.nextCursor;
-    setState((previous) => (previous ? { ...previous, loadingMore: true, moreError: undefined } : previous));
-    lfpApi.search(JSON.parse(key) as ListingFilters, { limit: PAGE_SIZE, cursor }).then(
-      (page) =>
-        setState((previous) =>
-          previous?.key === requestKey
-            ? { ...previous, items: [...previous.items, ...page.items.filter((item) => !previous.items.some((old) => old.id === item.id))], nextCursor: page.nextCursor, loadingMore: false }
-            : previous
-        ),
-      (moreError: unknown) => setState((previous) => (previous?.key === requestKey ? { ...previous, loadingMore: false, moreError } : previous))
-    );
-  }, [current, key, requestKey]);
 
   return {
     items: current?.items ?? [],
     loading: current === null,
     error: current?.error,
-    hasMore: Boolean(current?.nextCursor),
-    loadingMore: current?.loadingMore ?? false,
-    moreError: current?.moreError,
-    loadMore,
+    total: current?.total ?? 0,
     reload: () => setRetry((value) => value + 1),
     /** Kapatılan ya da iletişimde "artık açık değil" çıkan ilanı listeden düşürür. */
     remove: (listingId: string) =>
-      setState((previous) => (previous ? { ...previous, items: previous.items.filter((item) => item.id !== listingId) } : previous))
+      setState((previous) => {
+        if (!previous?.items.some((item) => item.id === listingId)) return previous;
+        return { ...previous, items: previous.items.filter((item) => item.id !== listingId), total: previous.total - 1 };
+      })
   };
 }
 
@@ -120,9 +103,9 @@ export function useMyListings() {
  * Kartlardaki sahip adı/avatarı (user-service toplu kart, 50/istek) ve oyun kapağı (game-service toplu kart). Yardımcı
  * bilgidir: hata olursa ilanlar yine görünür, yedek ad ve nötr kapak kullanılır.
  */
-export function useListingVisuals(listings: readonly Listing[]) {
+export function useListingVisuals(listings: readonly Listing[], meId: string) {
   const t = useTranslations("Lfp.card");
-  const ownerKey = [...new Set(listings.map((item) => item.ownerId))].sort().join(",");
+  const ownerKey = [...new Set([meId, ...listings.map((item) => item.ownerId)])].sort().join(",");
   const gameKey = [...new Set(listings.map((item) => item.gameId))].sort().join(",");
   const [owners, setOwners] = useState<Map<string, { username: string | null; displayName: string | null; avatarPath: string | null }>>(new Map());
   const [covers, setCovers] = useState<Map<string, string | null>>(new Map());
@@ -160,7 +143,15 @@ export function useListingVisuals(listings: readonly Listing[]) {
     [owners, t]
   );
   const game = useCallback((listing: Listing): GameVisual => ({ title: listing.gameTitle, coverUrl: covers.get(listing.gameId) ?? null }), [covers]);
-  return { owner, game };
+  // Kendi kartında ad yerine "Sen" yazılır; fotoğraf (ya da gerçek adın baş harfi) profildekiyle aynı kalır.
+  const self = useCallback(
+    (label: string): Owner => {
+      const mine = owner(meId);
+      return { ...mine, name: label, handle: null, avatarName: owners.get(meId) ? mine.name : undefined };
+    },
+    [meId, owner, owners]
+  );
+  return { owner, self, game };
 }
 
 /**
@@ -168,23 +159,26 @@ export function useListingVisuals(listings: readonly Listing[]) {
  * bir mesajlaşma altyapısı kurmaz. Engel ve kapalı ilan sunucuda denetlenir.
  */
 export function useContactOwner() {
+  const t = useTranslations("Lfp.card");
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<{ listingId: string; key: string } | null>(null);
 
   const contact = useCallback(
-    async (listingId: string) => {
+    async ({ id: listingId, gameTitle }: Listing) => {
       setPending(listingId);
       setError(null);
       try {
         const result = await lfpApi.contact(listingId);
+        // İlan sahibi hangi ilan için yazıldığını görsün; metin gönderilmeden önce değiştirilebilir.
+        setMessageDraft(result.recipientId, t("contactDraft", { game: gameTitle }));
         router.push({ pathname: "/messages", query: { to: result.recipientId } });
       } catch (cause) {
         setError({ listingId, key: lfpErrorKey(cause) });
         setPending(null);
       }
     },
-    [router]
+    [router, t]
   );
   return { contact, pending, error, clearError: () => setError(null) };
 }

@@ -1,54 +1,10 @@
 /*
- * Event ekranlarının görsel imzası. Kesik köşeli panel Content ile aynı biçimdedir (LTZ ortak dili) ama özelliğin kendi
- * sınıf adıyla tanımlanır; özellikler birbirinin CSS'ine bağlanmaz. Yalnız globals.css semantik tokenları kullanılır
- * (maskelerde de: maske yalnız saydamlığı okur). Kurallar `components` katmanındadır: Tailwind yardımcı sınıfları her zaman kazanır.
+ * Event ekranlarının görsel imzası. Kartlar ve paneller yuvarlatılmış köşelidir (Tailwind `rounded-float`, bkz. event-ui `panel`);
+ * burada yalnız sahne görseli, amblem, takvim ve seçim işaretleri tanımlanır. Sınıflar özelliğin kendi adıyla yazılır; özellikler
+ * birbirinin CSS'ine bağlanmaz. Yalnız globals.css semantik tokenları kullanılır (maskelerde de: maske yalnız saydamlığı okur).
+ * Kurallar `components` katmanındadır: Tailwind yardımcı sınıfları her zaman kazanır.
  */
 @layer components {
-  /* Sağ üst köşesi kesik panel; kesik kenarın çizgisi ::after ile çizilir. Açılır listeler ve odak halkaları kırpılmaz. */
-  .ltz-evt-cut {
-    --ltz-cut: 14px;
-    --ltz-cut-bleed: 4000px;
-    position: relative;
-    clip-path: polygon(
-      calc(-1 * var(--ltz-cut-bleed)) calc(-1 * var(--ltz-cut-bleed)),
-      100% calc(-1 * var(--ltz-cut-bleed)),
-      100% 0,
-      calc(100% - var(--ltz-cut)) 0,
-      100% var(--ltz-cut),
-      calc(100% + var(--ltz-cut-bleed)) var(--ltz-cut),
-      calc(100% + var(--ltz-cut-bleed)) calc(100% + var(--ltz-cut-bleed)),
-      calc(-1 * var(--ltz-cut-bleed)) calc(100% + var(--ltz-cut-bleed))
-    );
-  }
-
-  .ltz-evt-cut:focus-within,
-  .ltz-evt-cut:has([aria-expanded="true"]) {
-    z-index: 20;
-  }
-
-  .ltz-evt-cut::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: var(--ltz-cut);
-    height: var(--ltz-cut);
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom left,
-      transparent calc(50% - 1px),
-      var(--ltz-border) calc(50% - 0.5px),
-      var(--ltz-border) calc(50% + 0.5px),
-      transparent calc(50% + 1px)
-    );
-  }
-
-  /* Kesik köşe, içeriği kırpan sürüm (banner ve kapaklar): görsel köşeden taşmaz. */
-  .ltz-evt-clip {
-    --ltz-cut: 18px;
-    clip-path: polygon(0 0, calc(100% - var(--ltz-cut)) 0, 100% var(--ltz-cut), 100% 100%, 0 100%);
-  }
-
   /*
    * Arena: oyun bağlantısı olmayan etkinliğin sahne görseli ve Etkinlikler banner'ı. Spot ışıkları, kırmızı ışık şeritleri ve
    * perspektif zemin ızgarası yalnız tokenlarla çizilir; iki temada da `stage` yüzeyi üzerinde durur.
@@ -116,11 +72,6 @@
     clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
   }
 
-  /* Takvim: aylık görünümde bugünün hücresi. */
-  .ltz-evt-today {
-    box-shadow: inset 0 0 0 1px var(--ltz-primary);
-  }
-
   /* Seçilebilir kart (tür ve oylama seçenekleri): seçili olan marka kırmızısı kenar ve sol şeritle ayrılır. */
   .ltz-evt-choice {
     position: relative;
@@ -132,5 +83,8 @@
     inset: -1px auto -1px -1px;
     width: 3px;
     background: var(--ltz-primary);
+    /* Şerit kartın yuvarlak sol köşelerini izler; köşeden taşmaz. */
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
   }
 }

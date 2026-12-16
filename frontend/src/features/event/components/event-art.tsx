@@ -127,26 +127,3 @@ export function EventCover({
     </div>
   );
 }
-
-/**
- * Etkinlikler banner'ı: sahne görseli üzerinde başlık ve kısa açıklama. Sağdaki kupa kaidesi dekoratiftir; sahte istatistik,
- * öne çıkan etkinlik ya da canlı sayaç içermez.
- */
-export function EventHero({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
-  return (
-    <header className="ltz-evt-arena ltz-evt-clip mb-5 rounded-panel border border-stage-border">
-      <ArenaLayers />
-      <div className="relative grid min-h-52 items-end gap-6 p-5 sm:min-h-60 sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] lg:min-h-64 lg:px-10">
-        <div className="max-w-2xl">
-          <span aria-hidden="true" className="mb-4 block h-1 w-12 bg-primary" />
-          <h1 className="font-display text-4xl leading-none font-extrabold tracking-tight text-on-stage uppercase sm:text-5xl lg:text-6xl">{title}</h1>
-          <p className="mt-3 max-w-xl text-base leading-7 text-on-stage-muted sm:text-lg">{description}</p>
-          {children ? <div className="mt-5 flex flex-wrap gap-3">{children}</div> : null}
-        </div>
-        <div className="hidden pe-6 md:block lg:pe-16">
-          <TypeEmblem type="TOURNAMENT" size="lg" />
-        </div>
-      </div>
-    </header>
-  );
-}

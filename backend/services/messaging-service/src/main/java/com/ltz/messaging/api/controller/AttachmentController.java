@@ -27,8 +27,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Sohbete görsel (MSG-17) ve sesli mesaj (MSG-21) yükleme ve indirme. Yükleme gövdesi dosyanın kendisidir (çok parçalı
- * form değil): {@code Content-Type} PNG, JPEG, GIF ya da Opus sesi için {@code audio/webm} / {@code audio/ogg} olmalıdır,
- * gövde en çok 1 MB'tır. Tür, boyut ve ses süresi sunucuda içerikten yeniden doğrulanır; seste isteğe bağlı
+ * form değil): {@code Content-Type} PNG, JPEG, GIF ya da Opus sesi için {@code audio/webm} / {@code audio/ogg}
+ * olmalıdır, gövde en çok 1 MB'tır. Tür, boyut ve ses süresi sunucuda içerikten yeniden doğrulanır; seste isteğe bağlı
  * {@code waveform} sorgu parametresi 64 değerlik dalga formudur.
  * <p>
  * İndirme yanıtı tarayıcıda çalıştırılamaz ({@code nosniff}, {@code sandbox} CSP) ve önbelleğe alınmaz. Bayt aralığı
@@ -45,6 +45,7 @@ public class AttachmentController {
 
     private final AttachmentService attachments;
 
+    /** Görsel ya da sesli mesaj yükler (201). Dosya ham gövde olarak gelir; mesaj ayrıca gönderilir. */
     @PostMapping(value = MessagingApiPaths.ATTACHMENTS,
             consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_GIF_VALUE, AUDIO_WEBM,
                     AUDIO_OGG})
@@ -57,6 +58,7 @@ public class AttachmentController {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(response);
     }
 
+    /** Eki indirir; yalnız mesajı görebilen üye. */
     @GetMapping(MessagingApiPaths.ATTACHMENT)
     public ResponseEntity<Resource> download(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                            @PathVariable UUID attachmentId) {

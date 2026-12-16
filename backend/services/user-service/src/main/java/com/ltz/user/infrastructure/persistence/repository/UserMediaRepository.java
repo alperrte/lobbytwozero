@@ -15,6 +15,7 @@ import com.ltz.user.domain.entity.UserMedia;
 import com.ltz.user.domain.enums.MediaKind;
 import com.ltz.user.domain.enums.MediaStatus;
 
+/** Profil görsellerinin üst verisi; dosyanın kendisi depodadır. */
 public interface UserMediaRepository extends JpaRepository<UserMedia, UUID> {
 
     List<UserMedia> findByUserIdAndStatus(UUID userId, MediaStatus status);

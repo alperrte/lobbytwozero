@@ -29,7 +29,8 @@ export type Listing = {
   version: number;
 };
 
-export type ListingPage = { items: Listing[]; nextCursor: string | null };
+/** Aramada `total` dolu ve sayfalar numaralıdır; `mine` imleçlidir (`nextCursor`). */
+export type ListingPage = { items: Listing[]; nextCursor: string | null; total?: number | null };
 
 /** Oluşturma gövdesi; güncellemede `gameId` ve `durationHours` gönderilmez, `version` eklenir. */
 export type ListingInput = {
@@ -55,15 +56,18 @@ export type ListingFilters = {
   skillLevel?: string;
   role?: string;
   micRequired?: boolean;
-  /** Zaman süzgeci ön ayarı; istekte `playFrom`/`playTo` aralığına çevrilir. */
-  when?: WhenPreset;
+  /** Zaman süzgeci: ön ayar ya da takvimden seçilen gün (`yyyy-mm-dd`); istekte `playFrom`/`playTo` olur. */
+  when?: WhenPreset | (string & {});
+  /** Her gün geçerli saat sınırları (0-23), biri tek başına verilebilir; `hourFrom > hourTo` ise gece yarısını aşar. */
+  hourFrom?: number;
+  hourTo?: number;
 };
 
-export const WHEN_PRESETS = ["today", "tomorrow", "week"] as const;
+export const WHEN_PRESETS = ["today", "tomorrow", "week", "month"] as const;
 export type WhenPreset = (typeof WHEN_PRESETS)[number];
 
 export type ContactResult = { listingId: string; recipientId: string };
 
 /** Görünüm için eklenen bilgiler (LFP dışı kaynaklar). */
-export type Owner = { userId: string; name: string; handle: string | null; avatarUrl: string | null };
+export type Owner = { userId: string; name: string; handle: string | null; avatarUrl: string | null; avatarName?: string };
 export type GameVisual = { title: string; coverUrl: string | null };

@@ -2,7 +2,7 @@ import type { IconName } from "@/shared/components/ui/icons";
 import type { AppPathname } from "@/shared/lib/i18n/routing";
 
 /**
- * Global kenar çubuğu navigasyonu: 14 öğe, 3 grup (Genel, Sosyal, Donanım & Performans).
+ * Global kenar çubuğu navigasyonu: 13 öğe: 3 grup (Genel, Sosyal, Donanım & Performans) ve alta sabit Mesajlar.
  * Ayarlar bağlantısı ve daralt/genişlet alt bölümdedir; ana listede yer almaz.
  *
  * - Menü, backend servislerine değil kullanıcının göreceği işlevlere göre kurulur; `service`
@@ -13,6 +13,7 @@ import type { AppPathname } from "@/shared/lib/i18n/routing";
  *   "Yakında" etiketi kalkar, bağlantı etkinleşir, aktif sayfa vurgusu otomatik çalışır.
  * - Menüye eklenmeyen servisler: auth, user, mail (mevcut akışlara gömülü), notification
  *   (navbar bildirimleri), admin (yalnız yetkililer için ayrı yüzey).
+ * - Arkadaşlar kenar çubuğunda değil, navbar kullanıcı menüsünde (ve profil sayfasının sekmesinde) yer alır.
  * - Donanım Detayı katalogdan açılır; ayrı menü öğesi değildir.
  */
 export type NavLabelKey =
@@ -23,7 +24,6 @@ export type NavLabelKey =
   | "news"
   | "forYou"
   | "community"
-  | "friends"
   | "messages"
   | "findTeam"
   | "events"
@@ -74,14 +74,6 @@ export const navigationGroups: readonly NavGroup[] = [
     labelKey: "social",
     items: [
       { id: "community", labelKey: "community", icon: "users", service: "community-service", href: "/community" },
-      { id: "friends", labelKey: "friends", icon: "userCheck", service: "social-service", href: "/friends" },
-      {
-        id: "messages",
-        labelKey: "messages",
-        icon: "messages",
-        service: "messaging-service",
-        href: "/messages"
-      },
       { id: "findTeam", labelKey: "findTeam", icon: "usersRound", service: "lfp-service", href: "/find-team" },
       { id: "events", labelKey: "events", icon: "calendar", service: "event-service", href: "/events" }
     ]
@@ -103,10 +95,20 @@ export const navigationGroups: readonly NavGroup[] = [
   }
 ];
 
-/** Tüm gezinme öğeleri (grup sırasıyla). */
-export const primaryNavigation: readonly NavItem[] = navigationGroups.flatMap(
-  (group) => group.items
-);
+/** Alt bölüm: Mesajlar kayan menüde değil, Ayarlar'ın hemen üstünde sabit durur. */
+export const messagesNavigation: NavItem = {
+  id: "messages",
+  labelKey: "messages",
+  icon: "messages",
+  service: "messaging-service",
+  href: "/messages"
+};
+
+/** Tüm gezinme öğeleri (grup sırasıyla, en sonda alta sabit Mesajlar). */
+export const primaryNavigation: readonly NavItem[] = [
+  ...navigationGroups.flatMap((group) => group.items),
+  messagesNavigation
+];
 
 /** Alt bölüm: Ayarlar ayrı bir sayfadır (diyalog değil); ana gezinme listesinde yer almaz. */
 export const settingsNavigation: NavItem = {

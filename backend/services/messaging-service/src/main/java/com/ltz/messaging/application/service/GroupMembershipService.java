@@ -14,10 +14,12 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ltz.messaging.application.port.MessageStreamPort;
 import com.ltz.messaging.application.mapper.ConversationMapper;
 import com.ltz.messaging.domain.entity.Conversation;
 import com.ltz.messaging.domain.entity.ConversationMember;
@@ -62,6 +64,7 @@ public class GroupMembershipService {
     private final TransactionTemplate transactions;
     private final ReadReceiptService readReceipts;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /**
      * MSG-03. Yetki önce okunur (yetkisiz kişi engel sorgusu tetikleyemez), engel transaction dışında sorulur, sonra
@@ -77,6 +80,19 @@ public class GroupMembershipService {
         transactions.executeWithoutResult(status -> requireManager(conversationId, actor));
         blockGuard.requireNoBlock(actor, invited);
         return Objects.requireNonNull(transactions.execute(status -> insertMembers(actor, conversationId, invited)));
+    }
+
+    /** Grup adını değiştirir (sahip ya da yönetici); commit sonrası üyelerin açık akışlarına haber verilir. */
+    @Transactional
+    public ConversationView rename(UUID actor, UUID conversationId, String title) {
+        Conversation conversation = lockGroup(conversationId, actor);
+        requireManager(conversation, actor);
+        conversation.rename(title.strip());
+        List<ConversationMember> active = members.findActiveMembers(conversationId);
+        ConversationEventView payload = new ConversationEventView(conversationId);
+        events.publishEvent(new MessageChanged(MessageStreamPort.CONVERSATION_EVENT,
+                active.stream().collect(Collectors.toMap(ConversationMember::getUserId, member -> payload))));
+        return ConversationMapper.toView(conversation, active, actor);
     }
 
     /** MSG-05. Çıkarılan üyenin sohbete erişimi hemen biter; kendini çıkarmak için ayrılma kullanılır. */

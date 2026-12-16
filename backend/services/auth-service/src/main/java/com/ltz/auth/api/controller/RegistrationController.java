@@ -13,6 +13,7 @@ import com.ltz.auth.application.service.RegistrationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/** E-posta, kullanıcı adı ve parola ile kayıt. Hesap, e-postaya giden kod doğrulanana kadar kullanılamaz. */
 @RestController
 @RequiredArgsConstructor
 public class RegistrationController {

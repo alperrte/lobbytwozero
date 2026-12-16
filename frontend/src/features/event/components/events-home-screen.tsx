@@ -13,7 +13,6 @@ import { listEvents } from "../services/event-api";
 import { EMPTY_FILTERS, hasActiveFilters } from "../services/event-query";
 import { dayRangeToIso, phaseOf } from "../services/event-time";
 import type { EventSummary } from "../types/event.types";
-import { EventHero } from "./event-art";
 import { EventCard, EventCardActions } from "./event-card";
 import { EventFiltersBar } from "./event-filters";
 import { CreateEventButton, EventTabs } from "./event-frame";
@@ -22,7 +21,7 @@ import { EmptyState, ErrorState, LoadMore, SignInRequired, panel } from "./event
 const PAGE_SIZE = 20;
 
 /**
- * Etkinlikler ana ekranı (EVT-04/05/06): banner, filtreler ve süren/yaklaşan etkinlik kartları. Sunucu yalnız bitmemiş ve iptal
+ * Etkinlikler ana ekranı (EVT-04/05/06): filtreler ve süren/yaklaşan etkinlik kartları. Sunucu yalnız bitmemiş ve iptal
  * edilmemiş etkinlikleri döndürür; sıra sabittir (başlangıç artan). Öne çıkarma mekanizması yoktur: kartlar eşit ağırlıktadır.
  * Oyun ve düzenleyici adları görünen sayfa için TOPLU çözülür. Karttan katılımdan sonra etkinlik sunucudan yeniden okunur.
  */
@@ -72,7 +71,7 @@ export function EventsHomeScreen() {
 
   return (
     <>
-      <EventHero title={t("title")} description={t("heroDescription")} />
+      <h1 className="sr-only">{t("title")}</h1>
       <EventTabs />
       {viewer.status === "loading" ? (
         <CardsSkeleton />

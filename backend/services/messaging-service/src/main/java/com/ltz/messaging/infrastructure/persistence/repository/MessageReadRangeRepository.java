@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.messaging.domain.entity.MessageReadRange;
 
+/** Okundu bilgisi: üyenin okuduğu sıra aralıkları. */
 public interface MessageReadRangeRepository extends JpaRepository<MessageReadRange, UUID> {
 
     /** Verilen üyelerin {@code seq} mesajını kapsayan ({@code fromSeq <= seq <= toSeq}) okuma aralıkları. */

@@ -73,6 +73,7 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
         return response.accessToken();
     }
 
+    /** Auth'tan yeni servis token'ı ister. */
     private TokenResponse fetch(String audience) {
         try {
             return restClient.post()

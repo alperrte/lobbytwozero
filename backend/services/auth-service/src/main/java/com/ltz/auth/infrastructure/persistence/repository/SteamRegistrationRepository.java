@@ -10,6 +10,7 @@ import com.ltz.auth.domain.entity.SteamRegistration;
 
 import jakarta.persistence.LockModeType;
 
+/** Doğrulanmış SteamID için verilen, henüz kullanılmamış kanıt token'ları. */
 public interface SteamRegistrationRepository extends JpaRepository<SteamRegistration, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

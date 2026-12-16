@@ -15,7 +15,8 @@ import { TypeIcon } from "./event-art";
 import "./event.css";
 
 /* Yalnız semantik tokenlar. Panel kesik köşesi `event.css` içindedir. */
-export const panel = "ltz-evt-cut rounded-panel border border-border bg-surface";
+/** Event kartı/paneli: yumuşak yuvarlatılmış köşe (`--radius-float`); kesik köşe kullanılmaz. */
+export const panel = "rounded-float border border-border bg-surface";
 export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 export const inputClass = `w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 aria-invalid:border-primary ${focusRing}`;
 export const labelClass = "mb-1.5 flex items-center gap-1 text-sm font-medium text-text-primary";

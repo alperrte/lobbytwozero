@@ -119,10 +119,10 @@ function ActiveInviteCode({
   const copied = copy === "copied";
   return (
     <>
-      <div className="flex items-stretch gap-2">
+      <div className="flex h-11 items-stretch gap-2">
         <output
           aria-label={t("invite.codeLabel")}
-          className="flex min-w-0 flex-1 items-center justify-center rounded-control border border-border bg-surface-elevated px-3 py-3 font-display text-xl font-bold tracking-[0.12em] whitespace-nowrap text-text-primary select-all"
+          className="flex min-w-0 flex-1 items-center justify-center rounded-control border border-border bg-surface-elevated px-3 font-display text-base font-bold tracking-[0.12em] whitespace-nowrap text-text-primary select-all"
         >
           {formatInviteCode(code.code)}
         </output>

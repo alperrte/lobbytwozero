@@ -17,6 +17,7 @@ import com.ltz.auth.domain.enums.DeletionTaskStatus;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+/** Silme talebinin servis başına görevleri. */
 public interface AccountDeletionTaskRepository extends JpaRepository<AccountDeletionTask, UUID> {
 
     /** SKIP LOCKED (-2): eşzamanlı işlemciler aynı görevi almaz, birbirini beklemez. */

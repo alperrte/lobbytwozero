@@ -16,6 +16,7 @@ Görev kimlikleri: `LTZ-KER-MAIL-01..03` (MAIL-01..16). Tek API sözleşmesi [do
 
 ## Dizin
 
+- [AKIS.md](AKIS.md) — akış özeti: giriş noktaları, ana akışlar, önemli sınıflar
 - [MEMORY.md](MEMORY.md) — bağlam özeti, kurallar, boşluklar (clear sonrası başlangıç noktası)
 - [decisions/kararlar.md](decisions/kararlar.md) — açık sorular ve önerilen kararlar
 - [integration/README.md](integration/README.md) — kimden ne bekleniyor, önerilen sözleşmeler, gönderilecek mesajlar

@@ -6,6 +6,7 @@ import type {
   FriendRequest,
   InviteCode,
   PageQuery,
+  Relationship,
   UserId
 } from "../types/social.types";
 import { socialRequest } from "./social-http";
@@ -34,6 +35,10 @@ const id = (value: string) => encodeURIComponent(value);
 export const socialApi = {
   listFriends(query?: PageQuery, signal?: AbortSignal) {
     return socialRequest<CursorPage<Friend>>(page("/friends", query), { signal });
+  },
+
+  getRelationship(userId: UserId, signal?: AbortSignal) {
+    return socialRequest<Relationship>(`${BASE}/relationships/${id(userId)}`, { signal });
   },
 
   removeFriend(friendId: UserId) {
@@ -65,6 +70,10 @@ export const socialApi = {
       method: "POST",
       body: { code: normalizeInviteCode(code) }
     });
+  },
+
+  sendRequest(receiverId: UserId) {
+    return socialRequest<FriendRequest>(`${BASE}/friend-requests`, { method: "POST", body: { receiverId } });
   },
 
   listBlocks(query?: PageQuery, signal?: AbortSignal) {

@@ -48,6 +48,7 @@ public class MessageController {
                 .body(MessageResponse.from(result.message()));
     }
 
+    /** Mesaj geçmişi: {@code before} eskiye, {@code after} yeniye doğru sayfalar. */
     @GetMapping(MessagingApiPaths.MESSAGES)
     public MessagePageResponse history(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                        @RequestParam(required = false) Long before,
@@ -64,6 +65,7 @@ public class MessageController {
         return MessageReadsResponse.from(reads.reads(AuthenticatedUser.id(jwt), conversationId, messageId));
     }
 
+    /** Verilen sıraya kadar okundu işaretler. */
     @PostMapping(MessagingApiPaths.READ)
     public ReadStateResponse markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID conversationId,
                                       @Valid @RequestBody MarkReadRequest request) {

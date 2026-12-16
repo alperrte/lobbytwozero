@@ -10,16 +10,18 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Mesaj gönderme (MSG-06, MSG-17, MSG-18, MSG-22). {@code clientMessageId} istemcinin ürettiği tekil kimliktir (ör. UUID):
- * aynı kimlikle yeniden gönderim yeni mesaj oluşturmaz.
+ * Mesaj gönderme (MSG-06, MSG-17, MSG-18, MSG-22). {@code clientMessageId} istemcinin ürettiği tekil kimliktir (ör.
+ * UUID): aynı kimlikle yeniden gönderim yeni mesaj oluşturmaz.
  * <ul>
  *   <li>{@code body}: metin mesajında zorunlu, görsel/GIF mesajında isteğe bağlı açıklama. Olduğu gibi saklanır (emoji,
  *       ZWJ dizileri, ten rengi ve bayraklar dahil; satır sonu serbest). Boşluktan ibaret olamaz; satır sonu ve sekme
- *       dışında kontrol karakteri ve eşlenmemiş UTF-16 vekil (bozuk emoji) içeremez. Uzunluk UTF-16 birimiyle en çok 4000
+ *       dışında kontrol karakteri ve eşlenmemiş UTF-16 vekil (bozuk emoji) içeremez. Uzunluk UTF-16 birimiyle en çok
+ * 4000
  *       (JavaScript {@code string.length} ile aynı; çoğu emoji 2 birimdir). Sunucu HTML yorumlamaz.</li>
  *   <li>{@code attachmentId}: aynı sohbete daha önce yüklenmiş, henüz gönderilmemiş kendi görseliniz.</li>
  *   <li>{@code gif}: GIF platformundaki GIF; adresler sunucuda platformdan çözülür.</li>
- *   <li>{@code replyToMessageId}: isteğe bağlı; aynı sohbette görebildiğiniz, silinmemiş bir mesaja yanıt (MSG-19).</li>
+ *   <li>{@code replyToMessageId}: isteğe bağlı; aynı sohbette görebildiğiniz, silinmemiş bir mesaja yanıt
+ * (MSG-19).</li>
  * </ul>
  * {@code attachmentId} ile {@code gif} birlikte verilemez.
  */
@@ -31,8 +33,8 @@ public record SendMessageRequest(
         UUID replyToMessageId) {
 
     /**
-     * En az bir boşluk dışı karakter; satır sonu ve sekme dışında C0 kontrol karakteri, DEL ve eşlenmemiş vekil yok. Java
-     * regex eşlenmiş vekil çiftini tek kod noktası (ör. U+1F600) olarak gördüğünden emoji bu aralığa düşmez.
+     * En az bir boşluk dışı karakter; satır sonu ve sekme dışında C0 kontrol karakteri, DEL ve eşlenmemiş vekil yok.
+     * Java regex eşlenmiş vekil çiftini tek kod noktası (ör. U+1F600) olarak gördüğünden emoji bu aralığa düşmez.
      */
     static final String BODY_PATTERN = "(?s)(?=.*\\S)[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\x{D800}-\\x{DFFF}]*";
 

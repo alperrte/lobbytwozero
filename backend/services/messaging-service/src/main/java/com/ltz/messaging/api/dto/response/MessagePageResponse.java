@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.ltz.messaging.application.service.MessagePageView;
 
+/** Mesaj listesinin bir sayfası. */
 public record MessagePageResponse(List<MessageResponse> items, boolean hasMore) {
 
     public static MessagePageResponse from(MessagePageView view) {

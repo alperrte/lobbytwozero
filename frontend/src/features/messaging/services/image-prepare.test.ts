@@ -25,9 +25,18 @@ describe("fitWithin", () => {
 });
 
 describe("prepareImage", () => {
-  it("izin listesi dışındaki türü reddeder (SVG, WebP)", async () => {
+  it("izin listesi dışındaki türü reddeder (SVG, BMP)", async () => {
     await expect(prepareImage(file("image/svg+xml", 10))).rejects.toMatchObject({ key: "unsupportedImage" });
-    await expect(prepareImage(file("image/webp", 10))).rejects.toBeInstanceOf(ImagePrepareError);
+    await expect(prepareImage(file("image/bmp", 10))).rejects.toBeInstanceOf(ImagePrepareError);
+  });
+
+  it("WebP'yi sunucunun kabul ettiği türe çevirir; küçük olsa da yeniden kodlar", async () => {
+    const small = codec(800, 600, [2000]);
+    const result = await prepareImage(file("image/webp", 1000), small);
+    expect(result.blob.type).toBe("image/png");
+
+    const big = codec(800, 600, [MAX_UPLOAD_BYTES + 5, 400_000]);
+    expect((await prepareImage(file("image/webp", 900_000), big)).blob.type).toBe("image/jpeg");
   });
 
   it("GIF'i yeniden kodlamaz; 1 MB'ı aşarsa reddeder", async () => {

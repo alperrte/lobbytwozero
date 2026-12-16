@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
+/** Kuyrukta bekleyen güvenlik bildirimlerini belirli aralıklarla {@link SecurityNotificationRelay} ile gönderir. */
 @Component
 @EnableScheduling
 @RequiredArgsConstructor

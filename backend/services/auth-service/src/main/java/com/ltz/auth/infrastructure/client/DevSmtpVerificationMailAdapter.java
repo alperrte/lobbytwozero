@@ -27,41 +27,13 @@ import com.ltz.auth.infrastructure.config.DevSmtpProperties;
 public class DevSmtpVerificationMailAdapter implements VerificationCodeMailPort, PasswordResetMailPort,
         AccountDeletionMailPort, SecurityNotificationMailPort {
 
-    static final String SUBJECT = "LTZ e-posta doğrulama kodu / email verification code";
-    static final String RESET_SUBJECT = "LTZ parola sıfırlama / password reset";
-    static final String DELETION_SUBJECT = "LTZ hesap silme onayı / account deletion confirmation";
-    private static final String BODY_TEMPLATE = """
-            LTZ doğrulama kodunuz: %1$s
-            Kod %2$d dakika geçerlidir.
-
-            Your LTZ verification code: %1$s
-            The code is valid for %2$d minutes.
-            """;
-    private static final String RESET_BODY_TEMPLATE = """
-            LTZ parolanızı sıfırlamak için bağlantıya tıklayın (%2$d dakika geçerli, tek kullanımlık):
-            %1$s
-
-            Bu isteği siz yapmadıysanız bu e-postayı yok sayın.
-
-            To reset your LTZ password open this link (valid for %2$d minutes, single use):
-            %1$s
-
-            If you did not request this, ignore this email.
-            """;
-
-    private static final String DELETION_BODY_TEMPLATE = """
-            LTZ hesabınızı kalıcı olarak silmek için bağlantıyı açın ve kullanıcı adınızı yazarak onaylayın
-            (%2$d dakika geçerli, tek kullanımlık). Bu işlem geri alınamaz:
-            %1$s
-
-            Bu isteği siz yapmadıysanız bu e-postayı yok sayın ve parolanızı değiştirin.
-
-            To permanently delete your LTZ account open this link and confirm by typing your username
-            (valid for %2$d minutes, single use). This cannot be undone:
-            %1$s
-
-            If you did not request this, ignore this email and change your password.
-            """;
+    // Metinler mail/dev-texts.properties dosyasındadır. SUBJECT paket görünürlüğünde: Mailpit testi kullanır.
+    static final String SUBJECT = DevMailTexts.get("verification.subject");
+    static final String RESET_SUBJECT = DevMailTexts.get("password-reset.subject");
+    static final String DELETION_SUBJECT = DevMailTexts.get("account-deletion.subject");
+    private static final String BODY_TEMPLATE = DevMailTexts.get("verification.body");
+    private static final String RESET_BODY_TEMPLATE = DevMailTexts.get("password-reset.body");
+    private static final String DELETION_BODY_TEMPLATE = DevMailTexts.get("account-deletion.body");
 
     private final JavaMailSenderImpl mailSender;
     private final String from;

@@ -32,9 +32,11 @@ public class MailRetryPolicy {
 
     /** @param attempts şimdiye kadar yapılan deneme sayısı (≥ 1) */
     public Duration delayAfter(int attempts, UUID messageId) {
+        // Gecikme her denemede ikiye katlanır: taban, 2x, 4x, 8x ... (üst sınıra kadar).
         int shift = Math.clamp((long) attempts - 1, 0, MAX_SHIFT);
         Duration exponential = worker.baseDelay().multipliedBy(1L << shift);
         Duration capped = exponential.compareTo(worker.maxDelay()) > 0 ? worker.maxDelay() : exponential;
+        // -1 ile 1 arasında, mesaja özel sabit bir sayı; gecikmeyi en çok %20 kaydırır.
         double unit = (messageId.hashCode() & 0xFF) / BYTE_RANGE * 2 - 1;
         long millis = Math.round(capped.toMillis() * (1 + JITTER_RATIO * unit));
         return Duration.ofMillis(Math.max(millis, 1));

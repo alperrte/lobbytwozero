@@ -109,16 +109,19 @@ public class BlockService {
         }
     }
 
+    /** Engellenen kişiyle arkadaşlık varsa siler ve bunu olay olarak yazar. */
     private void endFriendship(UUID blockerId, UUID blockedId) {
         if (friendships.deleteByFriendshipId(FriendshipId.of(blockerId, blockedId)) > 0) {
             events.append(FriendshipChangedEvent.of(blockerId, blockedId, FriendshipChangedEvent.Change.REMOVED));
         }
     }
 
+    /** Entity → servis çıktısı. */
     private static BlockView toView(UserBlock block) {
         return new BlockView(block.getId().getBlockedId(), block.getCreatedAt());
     }
 
+    /** Veritabanıyla aynı kesinlikte (mikrosaniye) şimdiki zaman. */
     private Instant now() {
         return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     }

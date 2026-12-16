@@ -39,11 +39,13 @@ public class OutboxEventStore {
         return due.stream().map(OutboxEventStore::toEnvelope).toList();
     }
 
+    /** Teslim edildi olarak işaretler. */
     @Transactional
     public void markSent(UUID eventId) {
         outbox.findById(eventId).ifPresent(event -> event.markSent(now()));
     }
 
+    /** Başarısız denemeyi kaydeder ve sonraki denemeyi erteler. */
     @Transactional
     public void markFailed(UUID eventId) {
         outbox.findById(eventId).ifPresent(event -> event.markAttemptFailed(now(), properties.maxAttempts(),

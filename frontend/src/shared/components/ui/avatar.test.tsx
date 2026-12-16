@@ -23,4 +23,14 @@ describe("Avatar", () => {
     expect(image).toHaveAttribute("src", "https://example.test/ece.png");
     expect(image).toHaveAttribute("alt", "");
   });
+
+  it("ad verilirse fotoğrafı olmayan kişi profildeki gibi baş harfiyle gösterilir", () => {
+    const { container, rerender } = render(<Avatar seed="ece:2" name=" ilker " />);
+    expect(container).toHaveTextContent(/^[Iİ]$/);
+    expect(container.querySelector("svg")).toBeNull();
+
+    rerender(<Avatar seed="ece:2" name="ilker" imageUrl="https://example.test/ilker.png" />);
+    expect(container.querySelector("img")).not.toBeNull();
+    expect(container).toHaveTextContent("");
+  });
 });

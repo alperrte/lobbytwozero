@@ -40,12 +40,14 @@ public class BlockController {
                 .body(BlockResponse.from(result.block()));
     }
 
+    /** Kendi koyduğun engeli kaldırır (204). Engel yoksa 404. */
     @DeleteMapping(SocialApiPaths.BLOCK)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unblock(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID blockedUserId) {
         blockService.unblock(AuthenticatedUser.id(jwt), blockedUserId);
     }
 
+    /** Engellediğin hesaplar, en yeniden eskiye (sayfalı). */
     @GetMapping(SocialApiPaths.BLOCKS)
     public BlockPageResponse list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Integer limit,
                                   @RequestParam(required = false) String cursor) {

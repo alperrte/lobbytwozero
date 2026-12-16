@@ -8,9 +8,9 @@ import java.util.Objects;
 /**
  * GIF dosyasını çözmeden blok blok yürür ve yalnız görüntü için gereken blokları yeni bir çıktıya yazar: başlık, ekran
  * tanımı, renk tabloları, kareler, kare süresi/saydamlık bloğu (0xF9) ve döngü bloğu ({@code NETSCAPE2.0}). Yorum, düz
- * metin ve diğer uygulama blokları ile kapanış işaretinden sonraki her bayt atılır; böylece dosyada gizli veri (polyglot
- * yük, metadata) kalmaz. Yapısı bozuk, kesik ya da kare sayısı sınırı aşan dosya {@link MalformedGifException} ile
- * reddedilir. Hiçbir okuma dizi sınırının dışına çıkmaz.
+ * metin ve diğer uygulama blokları ile kapanış işaretinden sonraki her bayt atılır; böylece dosyada gizli veri
+ * (polyglot yük, metadata) kalmaz. Yapısı bozuk, kesik ya da kare sayısı sınırı aşan dosya {@link
+ * MalformedGifException} ile reddedilir. Hiçbir okuma dizi sınırının dışına çıkmaz.
  */
 final class GifCleaner {
 
