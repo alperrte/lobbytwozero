@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import type { Remote } from "../hooks/use-remote";
@@ -8,18 +8,24 @@ import type { OnboardingState } from "../services/onboarding-api";
 import type { MyProfile, SteamLink } from "../types/profile.types";
 import { editHref } from "./edit-sections";
 import { primaryLinkClass } from "./profile-header";
+import { sectionSlug } from "./section-slugs";
 
-/** Her adımın götürdüğü yer: düzenleme sayfasındaki bölüm (Steam bağlantısı ayarlardadır). */
-const STEP_HREF = {
-  avatar: editHref("images"),
-  cover: editHref("images"),
-  bio: editHref("info"),
-  country: editHref("info"),
-  playerTypes: editHref("prefs"),
-  genres: editHref("prefs"),
-  platforms: editHref("prefs"),
-  steam: "/settings"
-} as const;
+/**
+ * Her adımın götürdüğü yer: düzenleme sayfasındaki bölüm. Steam bağlama işlemi Hesap ayarları → Güvenlik içindeki
+ * "Hesap bağla" panelindedir (`/settings` yalnız cihaz tercihleridir, orada Steam yoktur).
+ */
+function stepHrefs(locale: string) {
+  return {
+    avatar: editHref("images", locale),
+    cover: editHref("images", locale),
+    bio: editHref("info", locale),
+    country: editHref("info", locale),
+    playerTypes: editHref("prefs", locale),
+    genres: editHref("prefs", locale),
+    platforms: editHref("prefs", locale),
+    steam: { pathname: "/profile/settings", hash: sectionSlug("link-accounts", locale) }
+  } as const;
+}
 
 const STEPS = ["avatar", "cover", "bio", "country", "playerTypes", "genres", "platforms", "steam"] as const;
 type Step = (typeof STEPS)[number];
@@ -54,6 +60,7 @@ export function ProfileCompletion({
 }) {
   const t = useTranslations("Profile.completion");
   const to = useTranslations("Onboarding.prompt");
+  const stepHref = stepHrefs(useLocale());
   const done = completedSteps(profile, steam);
   const total = STEPS.length;
   const count = STEPS.filter((step) => done[step]).length;
@@ -106,7 +113,7 @@ export function ProfileCompletion({
                 {done[step] ? (
                   <span className="text-text-secondary line-through">{t(`steps.${step}`)}</span>
                 ) : (
-                  <Link href={STEP_HREF[step]} className="text-text-primary hover:text-brand-text hover:underline">
+                  <Link href={stepHref[step]} className="text-text-primary hover:text-brand-text hover:underline">
                     {t(`steps.${step}`)}
                   </Link>
                 )}

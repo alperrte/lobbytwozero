@@ -153,6 +153,23 @@ class RegistrationControllerTest extends IntegrationTestSupport {
     }
 
     @Test
+    void kufurIcerenKullaniciAdiReddedilirHesapOlusmaz() throws Exception {
+        for (String bad : new String[]{"SiktirGit_42", "fuck_master", "o_r_o_s_p_u"}) {
+            String email = uniqueEmail();
+
+            register(email, bad, VALID_PASSWORD)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.code").value("USERNAME_NOT_ALLOWED"));
+
+            assertThat(accountCount(email)).as(bad).isZero();
+        }
+        // Kelime bazlı: "klasik" gibi masum kelimeler yakalanmaz.
+        register(uniqueEmail(), "klasik_" + uniqueSuffix().substring(0, 8), VALID_PASSWORD)
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
     void sinirAsanGovde413IleReddedilir() throws Exception {
         String email = uniqueEmail();
 

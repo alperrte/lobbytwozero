@@ -1,17 +1,25 @@
 import { apiRequest } from "@/shared/lib/api/client";
 import type {
+  ActivityPage,
   ComputerType,
   FriendsPage,
   HardwareSummary,
   LibraryStats,
+  MyHardwareReview,
+  MyListing,
+  MyNews,
+  MyParticipation,
+  MyReview,
   PerformanceSummary,
   RecentPost
 } from "../types/activity.types";
+import { userRequest } from "./user-http";
 
 /**
- * Profil sekmelerinin okuduğu diğer servis uçları (Library, Social, Community, Hardware, Performance). Hepsi yalnız GET'tir ve
- * ortak `apiRequest` üzerinden gider (oturum yenilemesi dahil). Yanıtlar savunmacı okunur; eksik/bozuk alan 0 ya da `null` olur,
- * bilinmeyen alan yok sayılır. Başka özelliklerin servis dosyaları içe aktarılmaz: her uç burada küçük bir okuyucuyla durur.
+ * Profil sekmelerinin okuduğu diğer servis uçları (Library, Social, Community, Content, Review, Hardware, LFP, Event,
+ * Performance). Okumalar ortak `apiRequest` üzerinden gider (oturum yenilemesi dahil). Yanıtlar savunmacı okunur; eksik/bozuk
+ * alan 0 ya da `null` olur, bilinmeyen alan yok sayılır. Başka özelliklerin servis dosyaları içe aktarılmaz: her uç burada küçük
+ * bir okuyucuyla durur. Yazma yalnız sahibinin kendi gönderi, haber ve incelemesini silmesidir (CSRF'li `userRequest`).
  */
 
 function record(value: unknown): Record<string, unknown> {
@@ -87,6 +95,135 @@ export async function getRecentPosts(userId: string, signal?: AbortSignal): Prom
         hidden: item.status === "HIDDEN"
       }
     ];
+  });
+}
+
+/** Aktivite sekmesinde her türden gösterilen en yeni kayıt sayısı; tamamı sahibinin yönetim sayfasındadır. */
+export const ACTIVITY_LIMIT = 5;
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | null {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : null;
+}
+
+function uuid(value: unknown): string | null {
+  return typeof value === "string" && UUID.test(value) ? value : null;
+}
+
+function totalOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Kendi haber ve içeriklerin (Content), yeniden eskiye. Toplam sayı verilmez. */
+export async function getMyNews(signal?: AbortSignal): Promise<ActivityPage<MyNews>> {
+  const r = record(await apiRequest<unknown>(`/api/v1/content/me/contents?limit=${ACTIVITY_LIMIT}`, { signal }));
+  const statuses = ["DRAFT", "PUBLISHED", "REMOVED", "ARCHIVED"] as const;
+  const items = list(r.items).flatMap((raw) => {
+    const item = record(raw);
+    const id = uuid(item.id);
+    const status = oneOf(item.status, statuses);
+    return id && status
+      ? [{ id, title: text(item.title), summary: text(item.summary), status, createdAt: date(item.createdAt) }]
+      : [];
+  });
+  return { items, total: null };
+}
+
+/** Kendi oyun incelemelerin (Review), yeniden eskiye; toplam `totalElements`. */
+export async function getMyReviews(signal?: AbortSignal): Promise<ActivityPage<MyReview>> {
+  const r = record(await apiRequest<unknown>(`/api/v1/review/reviews/mine?page=0&size=${ACTIVITY_LIMIT}`, { signal }));
+  const statuses = ["VISIBLE", "HIDDEN", "ARCHIVED"] as const;
+  const items = list(r.items).flatMap((raw) => {
+    const item = record(raw);
+    const id = uuid(item.id);
+    const gameId = uuid(item.gameId);
+    const status = oneOf(item.status, statuses);
+    const version = typeof item.version === "number" && Number.isInteger(item.version) ? item.version : null;
+    return id && gameId && status && version !== null
+      ? [{ id, gameId, body: text(item.body), status, version, createdAt: date(item.createdAt) }]
+      : [];
+  });
+  return { items, total: totalOrNull(r.totalElements) };
+}
+
+/** Hardware listesi eskiden yeniye sıralıdır; en yeni kayıtları görmek için bir sayfa en çok bu kadar okunur. */
+const HARDWARE_REVIEW_WINDOW = 100;
+
+/** Kendi donanım yorumların (Hardware), yeniden eskiye çevrilmiş; toplam `totalElements`. */
+export async function getMyHardwareReviews(signal?: AbortSignal): Promise<ActivityPage<MyHardwareReview>> {
+  const r = record(
+    await apiRequest<unknown>(`/api/v1/hardware/reviews/mine?page=0&size=${HARDWARE_REVIEW_WINDOW}`, { signal })
+  );
+  const items = list(r.items).flatMap((raw) => {
+    const item = record(raw);
+    const id = uuid(item.id);
+    const productId = uuid(item.productId);
+    if (!id || !productId || item.status === "DELETED") {
+      return [];
+    }
+    const rating = numberOrNull(item.rating);
+    return [
+      {
+        id,
+        productId,
+        body: text(item.body),
+        rating: rating !== null && rating >= 0 && rating <= 5 ? rating : null,
+        hidden: item.status === "HIDDEN",
+        createdAt: date(item.createdAt)
+      }
+    ];
+  });
+  return { items: items.reverse().slice(0, ACTIVITY_LIMIT), total: totalOrNull(r.totalElements) };
+}
+
+/** Kendi takım ilanların (LFP), en yeni önce. Toplam sayı verilmez. */
+export async function getMyListings(signal?: AbortSignal): Promise<ActivityPage<MyListing>> {
+  const r = record(await apiRequest<unknown>(`/api/v1/lfp/listings/mine?limit=${ACTIVITY_LIMIT}`, { signal }));
+  const statuses = ["OPEN", "CLOSED", "EXPIRED"] as const;
+  const items = list(r.items).flatMap((raw) => {
+    const item = record(raw);
+    const id = uuid(item.id);
+    const status = oneOf(item.status, statuses);
+    return id && status
+      ? [{ id, gameTitle: text(item.gameTitle), description: text(item.description), status, createdAt: date(item.createdAt) }]
+      : [];
+  });
+  return { items, total: null };
+}
+
+/** Katıldığın etkinlikler (Event), en yeni kayıt önce; toplam `totalItems`. */
+export async function getMyParticipations(signal?: AbortSignal): Promise<ActivityPage<MyParticipation>> {
+  const r = record(
+    await apiRequest<unknown>(`/api/v1/event/me/participations?eventState=ALL&page=0&size=${ACTIVITY_LIMIT}`, { signal })
+  );
+  const items = list(r.items).flatMap((raw) => {
+    const item = record(raw);
+    const event = record(item.event);
+    const id = uuid(item.participationId);
+    const eventId = uuid(event.id);
+    if (!id || !eventId) {
+      return [];
+    }
+    const cancelled =
+      item.status === "CANCELLED_BY_USER" || item.status === "CANCELLED_BY_EVENT" || event.status === "CANCELLED";
+    return [{ id, eventId, title: text(event.title), startsAt: date(event.startsAt), cancelled }];
+  });
+  return { items, total: totalOrNull(r.totalItems) };
+}
+
+/** Kendi gönderini siler (Community; yumuşak silme). */
+export async function deleteMyPost(postId: string): Promise<void> {
+  await userRequest<void>(`/api/v1/community/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });
+}
+
+/** Kendi haberini ya da içeriğini siler (Content). Moderatörce kaldırılmış içerik silinemez (409). */
+export async function deleteMyNews(contentId: string): Promise<void> {
+  await userRequest<void>(`/api/v1/content/contents/${encodeURIComponent(contentId)}`, { method: "DELETE" });
+}
+
+/** Kendi incelemeni siler (Review). `version` güncel değilse 409 döner; arşivlenmiş inceleme silinemez (403). */
+export async function deleteMyReview(reviewId: string, version: number): Promise<void> {
+  await userRequest<void>(`/api/v1/review/reviews/${encodeURIComponent(reviewId)}?version=${version}`, {
+    method: "DELETE"
   });
 }
 

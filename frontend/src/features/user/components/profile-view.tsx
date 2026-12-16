@@ -73,7 +73,7 @@ function ProfileContent({
   const onboarding = useRemote("onboarding", getOnboarding);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="ltz-rounded flex flex-col gap-6">
       <ProfileHeader
         profile={profile}
         action={

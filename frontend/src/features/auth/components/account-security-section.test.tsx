@@ -131,6 +131,17 @@ describe("AccountSecuritySection", () => {
     expect(screen.getByRole("button", { name: "Bağla" })).toBeDisabled();
   });
 
+  it("Hesap bağla paneli verilen çapayı taşır (profildeki Steam adımı doğrudan buraya gelir)", async () => {
+    api.getMe.mockResolvedValue(base);
+    render(
+      <NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul">
+        <AccountSecuritySection linkAnchorId="hesap-bagla" />
+      </NextIntlClientProvider>
+    );
+    const heading = await screen.findByRole("heading", { name: tr.AccountSettings.security.link.title });
+    expect(heading.parentElement).toHaveAttribute("id", "hesap-bagla");
+  });
+
   it("parolası olan hesapta bağlama, parola ile başlar ve dönen adrese yönlendirir", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });

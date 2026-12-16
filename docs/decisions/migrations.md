@@ -21,7 +21,7 @@
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
-- V71–V80      → USER-SERVICE
+- V71–V80      → USER-SERVICE (V71–V78 kullanıldı; V78 oyuncu türü sınırı 5, V79–V80 boş)
 - V81–V90      → MAIL-SERVICE
 
 ## NISA
@@ -46,6 +46,12 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 ---
 
 ## Migration Kuralları
+
+### User V78 — oyuncu türü sınırı 5, 2026-12-14
+
+- `V78__allow_five_player_types.sql`, V71'deki `ck_user_profiles_player_types` kısıtını kaldırıp `cardinality(player_types) <= 5`
+  ile yeniden ekler (önceki sınır 2). Kayıtlı profiller en çok 2 tür taşıdığı için veri değişmez. V71 dosyası korunur.
+  Uygulama tarafı: `PlayerType.MAX_PER_PROFILE = 5`, frontend `MAX_PLAYER_TYPES = 5`. Kalan boş numaralar V79–V80.
 
 ### Recommendation V13 — katalogdan oyun önerileri, 2026-11-30
 

@@ -168,7 +168,7 @@ Public
 E-posta zaten kayıtlıysa da aynı yanıt döner; yeni hesap açılmaz. Hesap `PENDING_VERIFICATION` durumunda ve yalnız `PLAYER` rolüyle oluşur.
 
 #### Hata Durumları
-- 400: Doğrulama hatası (`VALIDATION_FAILED`), zayıf parola (`WEAK_PASSWORD`: yaygın parola listesi, tekrar/ardışık desen, kullanıcı adı veya e-posta yerel kısmını içerme, servis adı) veya okunamayan/bilinmeyen alan içeren gövde (`MALFORMED_REQUEST`)
+- 400: Doğrulama hatası (`VALIDATION_FAILED`), zayıf parola (`WEAK_PASSWORD`: yaygın parola listesi, tekrar/ardışık desen, kullanıcı adı veya e-posta yerel kısmını içerme, servis adı), küfür içeren kullanıcı adı (`USERNAME_NOT_ALLOWED`, 2026-12-14: Türkçe/İngilizce kelime listesi, kelime bazlı; LFP ilan filtresiyle aynı liste; hesap açılmaz) veya okunamayan/bilinmeyen alan içeren gövde (`MALFORMED_REQUEST`)
 - 409: Kullanıcı adı kullanımda (`USERNAME_TAKEN`)
 - 413: İstek gövdesi çok büyük (`PAYLOAD_TOO_LARGE`)
 - 503: Parola hash kapasitesi geçici olarak dolu (`SERVICE_BUSY`)
@@ -527,7 +527,7 @@ Start ve callback `302` döner. Callback sonucu yapılandırmadaki SABİT fronte
 - `GOOGLE_CLIENT_ID/SECRET` boşsa Google girişi kapalıdır (`503 PROVIDER_NOT_CONFIGURED`). Production'da tüm adresler `https` olmalıdır (aksi halde servis başlamaz).
 
 #### Hata Durumları
-- 400: `…/complete` doğrulama hatası (geçersiz kullanıcı adı, bilinmeyen alan) veya `REGISTRATION_TOKEN_INVALID`
+- 400: `…/complete` doğrulama hatası (geçersiz kullanıcı adı, bilinmeyen alan), küfür içeren kullanıcı adı (`USERNAME_NOT_ALLOWED`, 2026-12-14; token tüketilmez, başka adla devam edilir) veya `REGISTRATION_TOKEN_INVALID`
 - 403: `…/complete` CSRF başlığı yok
 - 409: `…/complete` kullanıcı adı çakışması (`USERNAME_TAKEN`; token tüketilmez, başka adla devam edilir) veya e-posta bu arada kayıtlı hale geldi (`ACCOUNT_LINK_REQUIRED`)
 - 503: Google yapılandırılmamış (`start`)
@@ -1058,9 +1058,9 @@ Profil yoksa varsayılan değerlerle **oluşturulur** (Auth'un `UserRegistered` 
 {
   "userId": "UUID",
   "username": "string | null (Auth'tan UserRegistered olayıyla gelen kopya; olay gelene kadar null)",
-  "displayName": "string 2-32 | null",
+  "displayName": "string 2-32 | null (yeni adlar en çok 15; 2026-12-14 öncesi kaydedilenler 32'ye kadar olabilir)",
   "bio": "string ≤500 | null",
-  "playerTypes": ["CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE (en çok 2)"],
+  "playerTypes": ["CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE (en çok 5)"],
   "favoriteGenres": ["katalog kodu (en çok 10)"],
   "favoritePlatforms": ["katalog kodu (en çok 10)"],
   "country": "ISO 3166-1 alpha-2 | null",
@@ -1108,21 +1108,21 @@ Gönderilmeyen ya da `null` alan **değişmez**; metin alanında `""`, liste ala
 ```json
 {
   "version": "long ≥ 0, zorunlu: istemcinin son gördüğü sürüm",
-  "displayName": "string 2-32 Unicode kod noktası",
+  "displayName": "string 2-15 Unicode kod noktası (kayıtlı ad değiştirilmeden gönderilirse 32'ye kadar kabul edilir)",
   "bio": "string ≤500 kod noktası (düz metin; satır sonu \\n serbest)",
   "country": "ISO 3166-1 alpha-2 (küçük harf kabul, büyük harfe çevrilir)",
-  "playerTypes": ["CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE"],
+  "playerTypes": ["CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE (en çok 5)"],
   "favoriteGenres": ["^[a-z0-9][a-z0-9_-]{0,47}$, en çok 10"],
   "favoritePlatforms": ["^[a-z0-9][a-z0-9_-]{0,47}$, en çok 10"]
 }
 ```
-Metinler Unicode NFC'ye çevrilir ve kırpılır; denetim, biçim (bidi/sıfır genişlik), özel kullanım karakterleri ve `nbsp` reddedilir. Biyografi HTML'e çevrilmeden **düz metin** saklanır: istemci onu yalnız metin olarak göstermelidir. Listeler küçük/büyük harf normalize edilir, yinelenenler birleştirilir.
+Metinler Unicode NFC'ye çevrilir ve kırpılır; denetim, biçim (bidi/sıfır genişlik), özel kullanım karakterleri ve `nbsp` reddedilir. **Görünen ad (2026-12-14):** yeni ya da değişen ad en çok 15 kod noktasıdır ve küfür içeremez (Türkçe/İngilizce kelime listesi, kelime bazlı; LFP ilan filtresiyle aynı liste). Kayıtlı ad aynen geri gönderilirse bu iki kural uygulanmaz; böylece eski 32 karakterlik adlar diğer alanların kaydını engellemez. Oyuncu türü sınırı 2'den 5'e çıktı (V78). Biyografi HTML'e çevrilmeden **düz metin** saklanır: istemci onu yalnız metin olarak göstermelidir. Listeler küçük/büyük harf normalize edilir, yinelenenler birleştirilir.
 
 #### Response — 200
 `GET /me` ile aynı gövde (güncel `version` dahil). Değişiklik yoksa `version` artmaz.
 
 #### Hata Durumları
-- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `INVALID_BIO`, `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
+- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `DISPLAY_NAME_NOT_ALLOWED`, `INVALID_BIO`, `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
 - 401: Token yok/geçersiz
 - 409: `CONCURRENT_MODIFICATION`: `version` güncel değil ya da eşzamanlı güncelleme
 - 413: Gövde 16 KB'ı aşıyor (`PAYLOAD_TOO_LARGE`)
@@ -1869,7 +1869,7 @@ Tanımsız alan `400`. Favori tür ve platform listeleri zorunludur ve **boş ol
 ```json
 {
   "version": "long ≥ 0, zorunlu: GET /me/onboarding yanıtındaki version",
-  "playerTypes": ["isteğe bağlı: CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE (en çok 2)"],
+  "playerTypes": ["isteğe bağlı: CASUAL | COMPETITIVE | STORY | SOCIAL | COLLECTOR | EXPLORER | COMPLETIONIST | STRATEGIST | TEAM_PLAYER | CREATIVE | SPEEDRUNNER | HARDCORE (en çok 5)"],
   "favoriteGenres": ["katalog kodu (en az 1, en çok 10)"],
   "favoritePlatforms": ["katalog kodu (en az 1, en çok 10)"],
   "locale": "isteğe bağlı: tr | en",

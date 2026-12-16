@@ -3,6 +3,7 @@ package com.ltz.user.domain.exception;
 /** User API'nin istemciye dönen hata sözleşmesi (HTTP durumu + kod + güvenli açıklama). */
 public enum UserErrorCode {
     INVALID_DISPLAY_NAME(400, "The display name is invalid."),
+    DISPLAY_NAME_NOT_ALLOWED(400, "The display name contains words that are not allowed."),
     INVALID_BIO(400, "The biography is invalid."),
     INVALID_PLAYER_TYPES(400, "The player types are invalid."),
     INVALID_FAVORITE_GENRES(400, "The favorite genres are invalid."),

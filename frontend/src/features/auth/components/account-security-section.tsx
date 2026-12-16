@@ -33,7 +33,11 @@ function factorOf(value: string): { code: string } | { recoveryCode: string } | 
  * Oturumları kapatan işlemlerden sonra kullanıcı yeniden girişe yönlendirilir. 2FA açılıp kapanınca `onChanged` çağrılır;
  * hesap türüne bağlı diğer bölümler kendini yeniler.
  */
-export function AccountSecuritySection({ onChanged }: { onChanged?: () => void } = {}) {
+/**
+ * `linkAnchorId`: "Hesap bağla" paneline verilen sayfa içi çapa. Profildeki "Steam'i bağla" adımı doğrudan bu panele gelir;
+ * çapanın dili sayfayı kuran özelliğe aittir.
+ */
+export function AccountSecuritySection({ onChanged, linkAnchorId }: { onChanged?: () => void; linkAnchorId?: string } = {}) {
   const t = useTranslations("AccountSettings.security");
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +93,7 @@ export function AccountSecuritySection({ onChanged }: { onChanged?: () => void }
           onChanged?.();
         }}
       />
-      <LinkProvidersPanel me={me} />
+      <LinkProvidersPanel me={me} anchorId={linkAnchorId} />
       {me.passwordSet === false ? <PasswordSetPanel me={me} onClosed={() => setClosed(true)} /> : null}
       <EmailChangePanel me={me} onClosed={() => setClosed(true)} />
       <LogoutAllPanel onClosed={() => setClosed(true)} />
@@ -97,9 +101,9 @@ export function AccountSecuritySection({ onChanged }: { onChanged?: () => void }
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <div className="flex max-w-xl flex-col gap-3">
+    <div id={id} className="flex max-w-xl scroll-mt-16 flex-col gap-3 lg:scroll-mt-4">
       <h3 className="text-base font-semibold text-text-primary">{title}</h3>
       {children}
     </div>
@@ -321,7 +325,7 @@ function TwoFactorPanel({ me, onChanged }: { me: AuthMe; onChanged: () => void }
   );
 }
 
-function LinkProvidersPanel({ me }: { me: AuthMe }) {
+function LinkProvidersPanel({ me, anchorId }: { me: AuthMe; anchorId?: string }) {
   const t = useTranslations("AccountSettings.security");
   const tl = useTranslations("AccountSettings.security.link");
   const id = useId();
@@ -349,7 +353,7 @@ function LinkProvidersPanel({ me }: { me: AuthMe }) {
   }
 
   return (
-    <Panel title={tl("title")}>
+    <Panel title={tl("title")} id={anchorId}>
       <p className="text-sm text-text-secondary">{tl("intro")}</p>
       <ul className="flex flex-col gap-2">
         {(["google", "steam"] as const).map((provider) => (

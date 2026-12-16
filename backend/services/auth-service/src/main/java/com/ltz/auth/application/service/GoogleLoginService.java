@@ -172,6 +172,7 @@ public class GoogleLoginService {
                 GoogleRegistration registration = registrationRepository.findByTokenHashForUpdate(tokenHash)
                         .filter(candidate -> candidate.isUsableAt(now))
                         .orElseThrow(() -> new AuthException(AuthErrorCode.REGISTRATION_TOKEN_INVALID));
+                Profanity.requireAllowedUsername(username);
                 if (accountRepository.existsByUsernameNormalized(Account.normalizeUsername(username))) {
                     throw new UsernameAlreadyTakenException();
                 }

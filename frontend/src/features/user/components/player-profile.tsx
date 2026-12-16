@@ -66,7 +66,7 @@ function PlayerContent({ profile }: { profile: PublicProfile }) {
   const own = session.status === "authenticated" && session.me.accountId.toLowerCase() === profile.userId.toLowerCase();
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="ltz-rounded flex flex-col gap-6">
       <ProfileHeader
         profile={profile}
         action={
@@ -96,7 +96,7 @@ function PlayerContent({ profile }: { profile: PublicProfile }) {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          {profile.details ? <DetailsCard details={profile.details} /> : <DetailsHidden guest={session.status === "guest"} />}
+          {profile.details ? <DetailsCard details={profile.details} own={own} /> : <DetailsHidden guest={session.status === "guest"} />}
         </div>
         <div className="flex flex-col gap-6">
           <SummaryCard profile={profile} />
@@ -107,8 +107,10 @@ function PlayerContent({ profile }: { profile: PublicProfile }) {
   );
 }
 
-function DetailsCard({ details }: { details: NonNullable<PublicProfile["details"]> }) {
+/** `own`: kişi kendi açık profiline bakıyor; boş biyografi metni ona "sen" diye, başkasına üçüncü kişiyle yazılır. */
+function DetailsCard({ details, own }: { details: NonNullable<PublicProfile["details"]>; own: boolean }) {
   const t = useTranslations("Profile");
+  const tp = useTranslations("Players.profile");
   const locale = useLocale();
   const labels = useCatalogLabels();
   return (
@@ -118,7 +120,7 @@ function DetailsCard({ details }: { details: NonNullable<PublicProfile["details"
         {details.bio ? (
           <p className="max-w-prose whitespace-pre-line text-text-primary">{details.bio}</p>
         ) : (
-          <p className="text-text-secondary">{t("emptyBio")}</p>
+          <p className="text-text-secondary">{own ? t("emptyBio") : tp("emptyBio")}</p>
         )}
       </Card>
       <Card title={t("preferences")}>

@@ -21,7 +21,8 @@ public enum PlayerType {
     SPEEDRUNNER,
     HARDCORE;
 
-    public static final int MAX_PER_PROFILE = 2;
+    /** V78 migration'ındaki CHECK ve frontend'in {@code MAX_PLAYER_TYPES} değeri ile aynı olmalıdır. */
+    public static final int MAX_PER_PROFILE = 5;
 
     public static Optional<PlayerType> parse(String name) {
         for (PlayerType type : values()) {

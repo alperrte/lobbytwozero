@@ -192,6 +192,8 @@ class SteamLoginTest extends ExternalProviderTestSupport {
 
         completeExternal(AuthApiPaths.STEAM_COMPLETE, token, taken.toUpperCase()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"));
+        completeExternal(AuthApiPaths.STEAM_COMPLETE, token, "SiktirGit_42").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("USERNAME_NOT_ALLOWED"));
         completeExternal(AuthApiPaths.STEAM_COMPLETE, "forged-" + uniqueSuffix(), uniqueUsername())
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REGISTRATION_TOKEN_INVALID"));
         completeExternal(AuthApiPaths.STEAM_COMPLETE, token, "ab").andExpect(status().isBadRequest());

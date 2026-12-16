@@ -36,7 +36,7 @@ export function ProfileOverview({
           ) : (
             <p className="text-text-secondary">
               {t("emptyBio")}{" "}
-              <Link href={editHref("info")} className="text-brand-text hover:underline">
+              <Link href={editHref("info", locale)} className="text-brand-text hover:underline">
                 {t("add")}
               </Link>
             </p>

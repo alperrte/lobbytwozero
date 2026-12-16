@@ -35,7 +35,7 @@ Kod: `backend/services/auth-service/src/main/java/com/ltz/auth`
 
 ### 3.1 Kayıt ve e-posta doğrulama
 
-1. `RegistrationService.register`: kullanıcı adı boş mu, parola kurala uyuyor mu (`PasswordPolicy`); parola Argon2id ile özetlenir.
+1. `RegistrationService.register`: kullanıcı adı küfür içeriyor mu (`Profanity`, `USERNAME_NOT_ALLOWED`), alınmış mı, parola kurala uyuyor mu (`PasswordPolicy`); parola Argon2id ile özetlenir. Steam ve Google ile kayıtta kullanıcı adı seçilirken aynı küfür denetimi yapılır; var olan hesapların adlarına dokunulmaz.
 2. Tek veritabanı işleminde `PENDING` durumunda hesap ve doğrulama kodu oluşur; kod işlemden sonra postaya verilir.
 3. E-posta zaten kayıtlıysa yanıt başarılı kayıtla aynıdır (e-postanın sistemde olup olmadığı sızmaz). Kullanıcı adı herkese açık olduğu için "alınmış" denir.
 4. `EmailVerificationService.confirm`: kodun yanında parola (Steam ile kayıtta Steam kanıtı) da istenir; doğruysa hesap `ACTIVE` olur.

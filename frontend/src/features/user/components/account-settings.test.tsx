@@ -221,7 +221,8 @@ describe("AccountSettings", () => {
     renderPage();
     const nav = await screen.findByRole("navigation", { name: "Ayar bölümleri" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["#privacy", "#consents", "#preferences", "#steam", "#security", "#age", "#deletion"]);
+    // Türkçe sayfada çapalar Türkçedir (İngilizcede #privacy … #deletion).
+    expect(hrefs).toEqual(["#gizlilik", "#rizalar", "#tercihler", "#steam", "#guvenlik", "#yas", "#silme"]);
     expect(nav).toHaveTextContent("Tehlikeli bölge");
     for (const href of hrefs) {
       expect(document.getElementById((href ?? "").slice(1))).not.toBeNull();

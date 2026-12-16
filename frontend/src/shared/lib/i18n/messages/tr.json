@@ -995,7 +995,8 @@
   "Errors": {
     "title": "Beklenmeyen bir hata oluştu",
     "description": "Sayfa yüklenirken bir sorun çıktı. Yeniden deneyebilirsin.",
-    "retry": "Tekrar dene"
+    "retry": "Tekrar dene",
+    "reference": "Hata kodu"
   },
   "NotFound": {
     "title": "Sayfa bulunamadı",
@@ -1531,6 +1532,7 @@
         "required": "Bir kullanıcı adı belirle.",
         "pattern": "3–20 karakter; yalnız harf, rakam ve alt çizgi.",
         "taken": "Bu kullanıcı adı kullanılıyor.",
+        "notAllowed": "Bu kullanıcı adı uygun olmayan bir kelime içeriyor.",
         "invalid": "Kullanıcı adı geçersiz."
       },
       "email": {
@@ -2567,6 +2569,8 @@
     "editTitle": "Profili düzenle",
     "editDescription": "Profilini seni yansıtacak şekilde düzenle.",
     "back": "Profilime dön",
+    "breadcrumb": "Sayfa yolu",
+    "profileCrumb": "Profilim",
     "add": "Ekle",
     "sectionsNav": "Düzenleme bölümleri",
     "sections": {
@@ -2615,11 +2619,11 @@
     "imageHint": "JPEG, PNG veya GIF. Fotoğraf en çok 2 MB, kapak en çok 4 MB.",
     "info": "Profil bilgileri",
     "displayName": "Görünen ad",
-    "displayNameHint": "2 ile 32 karakter arasında.",
+    "displayNameHint": "2 ile 15 karakter arasında.",
     "bio": "Biyografi",
     "bioCount": "{count} / 500 karakter. Yalnız düz metin.",
     "countryHint": "Listeden bir ülke seç; aramak için ad ya da kod yazabilirsin.",
-    "playerTypesHint": "Seni en iyi anlatan en çok 2 tip.",
+    "playerTypesHint": "Seni en iyi anlatan en çok {max} tip.",
     "genresHint": "Oynamayı sevdiğin türleri seç.",
     "platformsHint": "Oyun oynadığın mağaza, cihaz ve servisleri seç.",
     "countryPicker": {
@@ -2768,7 +2772,8 @@
     "saved": "Profilin kaydedildi.",
     "cancel": "Vazgeç",
     "errors": {
-      "displayName": "Görünen ad 2 ile 32 karakter arasında olmalı.",
+      "displayName": "Görünen ad 2 ile 15 karakter arasında olmalı.",
+      "displayNameNotAllowed": "Görünen ad uygun olmayan bir kelime içeriyor.",
       "country": "Ülke kodu iki harf olmalı.",
       "conflict": "Profil başka bir yerde değişti. Sayfayı yenileyip tekrar dene; yazdıkların bu sayfada duruyor.",
       "tooLarge": "Dosya çok büyük.",
@@ -2786,15 +2791,68 @@
       "retry": "Tekrar dene"
     },
     "activity": {
-      "title": "Son gönderiler",
-      "all": "Tüm gönderilerim",
-      "empty": "Henüz gönderin yok.",
-      "write": "Gönderi yaz",
-      "untitled": "Metinsiz gönderi",
-      "repost": "Yeniden paylaşım",
-      "hidden": "Gizlendi (yalnız sen görürsün)",
+      "title": "Aktivitem",
+      "kindsLabel": "Aktivite türü",
+      "kinds": {
+        "posts": "Gönderiler",
+        "news": "Haberler",
+        "reviews": "İncelemeler",
+        "hardwareReviews": "Donanım yorumları",
+        "listings": "İlanlar",
+        "events": "Etkinlikler"
+      },
+      "all": {
+        "posts": "Tüm gönderilerim",
+        "news": "Tüm içeriklerim",
+        "reviews": "Tüm incelemelerim",
+        "hardwareReviews": "Donanımlara git",
+        "listings": "Tüm ilanlarım",
+        "events": "Tüm katılımlarım"
+      },
+      "empty": {
+        "posts": "Henüz gönderin yok.",
+        "news": "Henüz haber ya da içerik yazmadın.",
+        "reviews": "Henüz oyun incelemesi yazmadın.",
+        "hardwareReviews": "Henüz donanım yorumu yazmadın.",
+        "listings": "Henüz takım ilanı açmadın.",
+        "events": "Henüz bir etkinliğe katılmadın."
+      },
+      "start": {
+        "posts": "Gönderi yaz",
+        "news": "Haber yaz",
+        "reviews": "İncelemelere göz at",
+        "hardwareReviews": "Donanımlara göz at",
+        "listings": "İlan oluştur",
+        "events": "Etkinliklere göz at"
+      },
+      "total": "{count, plural, other {Toplam #}}",
+      "untitled": "Başlıksız",
+      "badges": {
+        "hidden": "Gizlendi (yalnız sen görürsün)",
+        "repost": "Yeniden paylaşım",
+        "draft": "Taslak",
+        "removed": "Moderatörce kaldırıldı",
+        "archived": "Arşivlendi",
+        "closed": "Kapandı",
+        "expired": "Süresi doldu",
+        "cancelled": "İptal edildi"
+      },
       "likes": "{count, plural, other {# beğeni}}",
-      "comments": "{count, plural, other {# yorum}}"
+      "comments": "{count, plural, other {# yorum}}",
+      "rating": "Puan: {rating}/5",
+      "startsAt": "Başlangıç: {date}",
+      "edit": "Düzenle",
+      "delete": "Sil",
+      "confirmDelete": {
+        "title": "Silinsin mi?",
+        "body": "Bu işlem geri alınamaz.",
+        "confirm": "Evet, sil",
+        "busy": "Siliniyor…",
+        "cancel": "Vazgeç"
+      },
+      "deleted": "Silindi.",
+      "deleteBlocked": "Bu kayıt şu an silinemiyor: moderasyon altında olabilir ya da başka bir yerde değişmiş olabilir. Sayfayı yenileyip tekrar dene.",
+      "deleteFailed": "Silinemedi. Bağlantını kontrol edip tekrar dene."
     },
     "games": {
       "title": "Oyun koleksiyonum",
@@ -2839,7 +2897,9 @@
     },
     "title": "Hesap ayarları",
     "description": "Profilinin kimlere görüneceğini, hesap tercihlerini ve verilerinin nasıl kullanılacağını buradan yönetirsin.",
-    "back": "← Profilime dön",
+    "back": "Profilime dön",
+    "breadcrumb": "Sayfa yolu",
+    "profileCrumb": "Profilim",
     "navLabel": "Ayar bölümleri",
     "groups": {
       "profile": "Profil",
@@ -3090,6 +3150,7 @@
       "errorBody": "Profil şu an alınamadı. Biraz sonra tekrar dene.",
       "retry": "Tekrar dene",
       "ownProfile": "Profilime git",
+      "emptyBio": "Bu oyuncu henüz biyografi eklemedi.",
       "posts": "Gönderileri",
       "detailsTitle": "Ayrıntılar",
       "detailsGuest": "Bu oyuncunun ayrıntılarını görmek için giriş yapmalısın.",
