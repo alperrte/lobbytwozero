@@ -20,7 +20,9 @@ public class SteamRequestBudget {
     private final int dailyLimit;
     private LocalDate day;
     private long nextAllowedMillis;
+    private long blockedUntilMillis;
     private int calls;
+    private int achievementCalls;
     public SteamRequestBudget(Clock clock) { this(clock, DEFAULT_MIN_INTERVAL_MILLIS, DEFAULT_DAILY_LIMIT); }
     public SteamRequestBudget(Clock clock, long minIntervalMillis, int dailyLimit) {
         if (minIntervalMillis < 100 || dailyLimit < 1 || dailyLimit > 100000) throw new IllegalArgumentException("Geçersiz Steam istek bütçesi.");
@@ -31,15 +33,31 @@ public class SteamRequestBudget {
     /** Arka plan taramaları bugünkü payın altında mı (öncelikli çağrılar bu sınırdan etkilenmez). */
     public synchronized boolean backgroundAllowed() {
         resetDay();
-        return calls < backgroundLimit();
+        return calls < backgroundLimit() && clock.millis() >= blockedUntilMillis;
     }
 
     private int backgroundLimit() { return (int) (dailyLimit * BACKGROUND_SHARE); }
 
     private LocalDate resetDay() {
         LocalDate today = LocalDate.now(clock);
-        if (!today.equals(day)) { day = today; calls = 0; }
+        if (!today.equals(day)) { day = today; calls = 0; achievementCalls = 0; }
         return today;
+    }
+
+    synchronized void honorRateLimit(java.time.Duration retryAfter) {
+        var delay = retryAfter == null ? java.time.Duration.ofMinutes(1) : retryAfter;
+        long millis = Math.max(1000, Math.min(java.time.Duration.ofDays(7).toSeconds(), delay.toSeconds()) * 1000);
+        blockedUntilMillis = Math.max(blockedUntilMillis, clock.millis() + millis);
+    }
+
+    public synchronized void acquireAchievement() {
+        LocalDate today = resetDay();
+        if (achievementCalls >= Math.max(1, dailyLimit / 20)) {
+            throw new ProviderException("RATE_LIMITED",
+                    java.time.Duration.between(clock.instant(), today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));
+        }
+        acquire();
+        achievementCalls++;
     }
 
     public synchronized void acquire() {
@@ -47,7 +65,8 @@ public class SteamRequestBudget {
         long now = clock.millis();
         if (calls >= dailyLimit || (calls >= backgroundLimit() && !ProviderPriority.isEssential())) throw new ProviderException("RATE_LIMITED",
                 java.time.Duration.between(clock.instant(), today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));
-        if (now < nextAllowedMillis) throw new ProviderException("RATE_LIMITED", java.time.Duration.ofMillis(nextAllowedMillis - now));
+        long allowedAt = Math.max(blockedUntilMillis, nextAllowedMillis);
+        if (now < allowedAt) throw new ProviderException("RATE_LIMITED", java.time.Duration.ofMillis(allowedAt - now));
         calls++;
         nextAllowedMillis = now + minIntervalMillis;
     }

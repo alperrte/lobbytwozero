@@ -1,3 +1,5 @@
+import { easterEggBody, easterEggSource } from "@/features/community/services/easter-egg-source";
+import { createPost } from "@/features/community/services/community-api";
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { hasSessionHint } from "@/shared/lib/session/session-hint";
 import { DLC_PAGE_SIZE } from "./dlc";
@@ -104,14 +106,17 @@ export async function loadGameResource(resource: GameResource, signal: AbortSign
   }
   if (resource.kind === "content") {
     if (!isGameId(resource.contentId)) throw new Error("INVALID_CONTENT_ID");
-    return apiRequest<CommunityDetail>(`/api/v1/community/games/${resource.gameId}/content/${resource.contentId}`, options);
+    const item = await apiRequest<CommunityDetail>(`/api/v1/community/games/${resource.gameId}/content/${resource.contentId}`, options);
+    if (item.gameId !== resource.gameId || item.id !== resource.contentId ||
+      (resource.type && item.type !== resource.type)) throw new Error("INVALID_GAME_CONTENT");
+    return item;
   }
   const page = resource.page;
   const size = 20;
   const descriptor = await apiRequest<GameModule>(`${gamePath}/modules/${resource.type}?contractVersion=2&page=${page}&size=${size}`, options);
   if (resource.type === "ACHIEVEMENTS") {
     if (descriptor.state !== "AVAILABLE" && descriptor.state !== "EMPTY") throw new Error("MODULE_UNAVAILABLE");
-    return { kind: "achievements", items: descriptor.items, totalElements: descriptor.totalElements ?? 0, page, size };
+    return { kind: "achievements", items: descriptor.items, syncState: descriptor.achievementSync?.state, totalElements: descriptor.totalElements ?? 0, page, size };
   }
   const listPath = `/api/v1/community/games/${resource.gameId}/content?type=${resource.type}&page=${page}&size=${size}` as const;
   if (descriptor.state !== "EXTERNAL" || descriptor.contentSource?.service !== "COMMUNITY" || descriptor.contentSource.listPath !== listPath) {
@@ -119,7 +124,20 @@ export async function loadGameResource(resource: GameResource, signal: AbortSign
   }
   // Gateway çerezi apiRequest tarafından aktarılır. Servis token'ı veya paylaşımlı içerik cache'i yoktur.
   const content = await apiRequest<CommunityPage>(listPath, options);
+  if (content.items.some(item => item.gameId !== resource.gameId || item.type !== resource.type)) {
+    throw new Error("INVALID_GAME_CONTENT");
+  }
   return { ...content, kind: "community" };
+}
+
+export { easterEggSource };
+
+export function publishEasterEgg(gameId: string, title: string, description: string, source: string) {
+  const link = easterEggSource(source);
+  const body = easterEggBody(description, link ?? "");
+  if (!isGameId(gameId) || !link || !title.trim() || title.trim().length > 120 ||
+    !description.trim() || body.length > 5000) throw new Error("INVALID_EASTER_EGG");
+  return createPost({ gameId, contentType: "EASTER_EGGS", title: title.trim(), body });
 }
 
 function mutationRoute(action: GameMutation): { path: `/api/v1/game/${string}`; method: string } {

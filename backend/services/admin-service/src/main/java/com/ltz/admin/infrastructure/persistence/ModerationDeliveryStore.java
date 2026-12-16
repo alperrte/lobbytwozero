@@ -1,0 +1,57 @@
+package com.ltz.admin.infrastructure.persistence;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class ModerationDeliveryStore {
+    public record Pending(UUID id, UUID caseId, UUID postId, String action, Instant createdAt, long version) { }
+
+    private final JdbcTemplate jdbc;
+
+    public ModerationDeliveryStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Transactional
+    public Optional<Pending> claim() {
+        return jdbc.query("""
+                with candidate as (
+                    select id from moderation_actions
+                    where apply_status='PENDING_APPLY' and next_attempt_at<=now()
+                    order by next_attempt_at,id limit 1 for update skip locked
+                )
+                update moderation_actions a set next_attempt_at=now()+interval '1 minute',version=a.version+1
+                from candidate, moderation_cases c
+                where a.id=candidate.id and c.id=a.case_id
+                returning a.id,a.case_id,c.target_id,a.action,a.created_at,a.version
+                """, (row, _) -> new Pending(row.getObject("id", UUID.class), row.getObject("case_id", UUID.class),
+                        row.getObject("target_id", UUID.class), row.getString("action"),
+                        row.getTimestamp("created_at").toInstant(), row.getLong("version"))).stream().findFirst();
+    }
+
+    @Transactional
+    public void applied(Pending pending) {
+        // Serialize with moderator requests, which lock the case before checking for pending actions.
+        jdbc.queryForObject("select id from moderation_cases where id=? for update", UUID.class, pending.caseId());
+        if (jdbc.update("""
+                update moderation_actions set apply_status='APPLIED',version=version+1
+                where id=? and version=? and apply_status='PENDING_APPLY'
+                """, pending.id(), pending.version()) == 1) {
+            String status = "HIDE".equals(pending.action()) ? "RESOLVED" : "OPEN";
+            jdbc.update("update moderation_cases set status=?,version=version+1 where id=?", status, pending.caseId());
+        }
+    }
+
+    public void defer(Pending pending) {
+        long seconds = 30L << Math.min(7L, pending.version() - 1);
+        jdbc.update("""
+                update moderation_actions set next_attempt_at=?
+                where id=? and version=? and apply_status='PENDING_APPLY'
+                """, Timestamp.from(Instant.now().plusSeconds(seconds)), pending.id(), pending.version());
+    }
+}

@@ -8,6 +8,52 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 class GameModuleTest extends AuthenticatedApiTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ltz.game.infrastructure.persistence.repository.GameAchievementSyncRepository sync;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ltz.game.infrastructure.persistence.repository.GameRepository games;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ltz.game.application.service.GameIdentityLocalGuard guard;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.transaction.PlatformTransactionManager manager;
+
+    @Test void replayPreservesOneSteamDefinitionAndMissingCredentialsAreNotEmpty() throws Exception {
+        UUID id = active();
+        String path = publicPath(id,"ACHIEVEMENTS") + "?contractVersion=2";
+        send(get(path),null,null).andExpect(jsonPath("$.achievementSync.state").value("UNSUPPORTED"));
+        jdbc.update("insert into game_external_refs(id,game_id,provider,external_id) values (?,?,'STEAM','812345')",
+                UUID.randomUUID(), id);
+        send(get(path),null,null).andExpect(jsonPath("$.achievementSync.state").value("UNAVAILABLE"));
+        var steam = org.mockito.Mockito.mock(com.ltz.game.application.port.GameProvider.class);
+        org.mockito.Mockito.when(steam.achievementsEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(steam.backgroundWorkAllowed()).thenReturn(true);
+        var worker = new com.ltz.game.application.service.GameAchievementSyncService(
+                steam,sync,games,guard,java.time.Clock.systemUTC(),manager,
+                new com.ltz.game.application.service.AchievementDemand(java.time.Clock.systemUTC()));
+        var items = java.util.List.of(new com.ltz.game.application.port.GameProvider.Achievement(
+                "SECRET","Hidden","Spoiler",null,null,true,12.5));
+        org.mockito.Mockito.when(steam.achievements("812345")).thenReturn(items, items)
+                .thenThrow(new com.ltz.game.domain.exception.ProviderException("RATE_LIMITED"));
+        worker.refreshNext();
+        dueAgain(id);
+        worker.refreshNext();
+        send(get(path),null,null).andExpect(jsonPath("$.achievementSync.state").value("AVAILABLE"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].source").value("STEAM"))
+                .andExpect(jsonPath("$.items[0].externalId").value("SECRET"))
+                .andExpect(jsonPath("$.items[0].hidden").value(true))
+                .andExpect(jsonPath("$.items[0].globalPercent").value(12.5));
+        dueAgain(id);
+        worker.refreshNext();
+        send(get(path),null,null).andExpect(jsonPath("$.achievementSync.state").value("STALE"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    private void dueAgain(UUID gameId) {
+        jdbc.update("update game_achievement_sync set next_attempt_at=now()-interval '1 second' where game_id=?", gameId);
+
+    }
+
     @Test void versionTwoDelegatesCommunityContentWithoutInventingAvailabilityOrCounts() throws Exception {
         UUID id=active();
         for(String type:new String[]{"GUIDES","EASTER_EGGS","EXPERIENCES"}) {

@@ -1,4 +1,30 @@
 {
+  "AdminModeration": {
+    "title": "Community moderation",
+    "reports": "{count, plural, one {# report} other {# reports}}",
+    "author": "Author ID {id}",
+    "post": "Community post {id}",
+    "game": "Open game",
+    "OPEN": "Visible",
+    "RESOLVED": "Hidden",
+    "HIDE": "Hide post",
+    "RESTORE": "Restore post",
+    "reason": "Decision reason",
+    "queued": "Waiting for Community to apply the decision.",
+    "accepted": "Decision recorded.",
+    "failed": "The decision could not be recorded. Refresh and try again.",
+    "refresh": "Refresh cases",
+    "loading": "Loading cases…",
+    "loadFailed": "Cases could not be loaded.",
+    "empty": "No moderation cases on this page.",
+    "forbidden": "A moderator or administrator account is required.",
+    "reveal": "Reveal post preview",
+    "closePreview": "Hide preview",
+    "previewUnavailable": "The post preview is unavailable.",
+    "pagination": "Case pages",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "Library": {
     "cover": "Game cover for {title}",
     "titles": {
@@ -1021,6 +1047,33 @@
     "platforms": "Platforms",
     "modules": "Explore this game",
     "total": "{count} results",
+    "easterEgg": {
+      "communityDetail": "Open Community post",
+      "publishing": "Publishing…",
+      "published": "Easter egg published.",
+      "unauthorized": "Sign in or check your permission to publish.",
+      "add": "Share an Easter egg",
+      "title": "Title",
+      "description": "Describe the discovery",
+      "source": "Source link",
+      "publish": "Publish",
+      "manual": "Link to an HTTPS source for this game and describe the discovery in your own words. Sign in to publish.",
+      "error": "Could not publish. Check your session and source link.",
+      "empty": "There are no Easter egg submissions for this game yet.",
+      "reveal": "Reveal spoiler",
+      "image": "Easter egg image",
+      "imageUnavailable": "The image could not be loaded."
+    },
+    "hiddenAchievement": "Hidden achievement",
+    "globalAchievementPercent": "Unlocked by {percent} of players",
+    "achievementSync": {
+      "SYNCING": "Syncing Steam achievements.",
+      "EMPTY": "Steam reported no achievements for this game.",
+      "UNSUPPORTED": "This game has no supported achievement source.",
+      "PENDING": "Steam achievements have not been synced yet.",
+      "UNAVAILABLE": "Steam achievements are currently unavailable.",
+      "STALE": "Showing the last synced achievements."
+    },
     "emptyModule": "There is no visible content in this section yet.",
     "emptyCatalogue": "No games match this search. Try a different search.",
     "emptySearch": "No games match “{query}”. Change the spelling or search the Steam index.",
@@ -1055,7 +1108,7 @@
       "ACHIEVEMENTS": "Achievements",
       "GUIDES": "Guides",
       "EASTER_EGGS": "Easter eggs",
-      "EXPERIENCES": "Performance experiences"
+      "EXPERIENCES": "Player experiences"
     },
     "errors": {
       "400": "This request is invalid. Check your search or selection.",
@@ -3282,6 +3335,9 @@
       "repostSubmit": "Repost",
       "repostUnavailable": "The original post can no longer be displayed.",
       "openOriginal": "Open original post",
+      "source": "Source link",
+      "revealSpoiler": "Reveal spoiler",
+      "hideSpoiler": "Hide spoiler",
       "contentType": {
         "GUIDES": "Guide",
         "EASTER_EGGS": "Easter egg",
@@ -3346,6 +3402,7 @@
       "own": "You cannot report your own content."
     },
     "form": {
+      "easterSourceInvalid": "Enter an HTTPS source link.",
       "titlePost": "Create post",
       "titleTopic": "Open a topic",
       "description": "Share your game experiences, questions and screenshots with the community.",

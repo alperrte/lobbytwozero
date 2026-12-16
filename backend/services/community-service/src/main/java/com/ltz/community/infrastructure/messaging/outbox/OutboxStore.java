@@ -33,11 +33,17 @@ public class OutboxStore {
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil) {
+		return claimDue(now, batchSize, leaseUntil, "");
+	}
+
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil, String eventType) {
 		return jdbc.sql("""
 				update outbox_events set next_attempt_at = :leaseUntil
 				where id in (
 				    select id from outbox_events
 				    where status = 'PENDING' and next_attempt_at <= :now
+				      and (:eventType = '' or event_type = :eventType)
 				    order by occurred_at, id
 				    limit :batchSize
 				    for update skip locked)
@@ -47,6 +53,7 @@ public class OutboxStore {
 				.param("leaseUntil", leaseUntil.atOffset(ZoneOffset.UTC))
 				.param("now", now.atOffset(ZoneOffset.UTC))
 				.param("batchSize", batchSize)
+				.param("eventType", eventType)
 				.query((rs, rowNum) -> new OutboxRecord(
 						rs.getObject("id", UUID.class),
 						rs.getString("aggregate_type"),

@@ -42,6 +42,61 @@ class SteamGameProviderTest {
         provider = new SteamGameProvider(builder.build(), TEST_KEY, true,
                 new SteamRequestBudget(Clock.fixed(Instant.parse("2026-10-20T00:00:00Z"), ZoneOffset.UTC)));
     }
+    @Test void readsSteamSchemaAndJoinsPublicPercentagesByExternalId() {
+        var builder = RestClient.builder();
+        var http = MockRestServiceServer.bindTo(builder).build();
+        var budget = org.mockito.Mockito.mock(SteamRequestBudget.class);
+        var adapter = new SteamGameProvider(builder.build(), TEST_KEY, false, budget);
+        http.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
+                "https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?appid=42&l=english"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header("x-webapi-key", TEST_KEY))
+                .andRespond(withSuccess("""
+                    {"game":{"availableGameStats":{"achievements":[{"name":"A","displayName":"First","hidden":0}]}}}
+                    """, MediaType.APPLICATION_JSON));
+        http.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
+                "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=42"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist("x-webapi-key"))
+                .andRespond(withSuccess("""
+                    {"achievementpercentages":{"achievements":[{"name":"A","percent":12.5}]}}
+                    """, MediaType.APPLICATION_JSON));
+        http.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
+                "https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?appid=42&l=turkish"))
+                .andRespond(withSuccess("""
+                    {"game":{"availableGameStats":{"achievements":[{"name":"A","displayName":"İlk","hidden":0}]}}}
+                    """, MediaType.APPLICATION_JSON));
+        var configuredProvider = new DetailEnrichedGameProvider(adapter,
+                org.mockito.Mockito.mock(com.ltz.game.application.port.GameDetailSource.class));
+        assertTrue(configuredProvider.achievementsEnabled());
+        var item = configuredProvider.achievements("42").getFirst();
+        assertEquals("İlk",item.titleTr());
+        assertEquals("A",item.externalId());
+        assertEquals(12.5,item.globalPercent());
+        http.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {403, 429, 503})
+    void steamAchievementFailuresStayDistinctFromEmpty(int status) {
+        server.expect(anything()).andRespond(withStatus(HttpStatusCode.valueOf(status)));
+        var error = assertThrows(ProviderException.class, () -> provider.achievements("42"));
+        assertEquals(switch (status) {
+            case 403 -> "PROVIDER_ACCESS_DENIED";
+            case 429 -> "RATE_LIMITED";
+            default -> "PROVIDER_UNAVAILABLE";
+        }, error.code());
+        if (status == 429) assertFalse(provider.backgroundWorkAllowed());
+        server.verify();
+    }
+
+    @Test void achievementCredentialsAndTimeoutFailClosed() {
+        var disabled = new SteamGameProvider(RestClient.create(), "", false, new SteamRequestBudget(Clock.systemUTC()));
+        assertFalse(disabled.achievementsEnabled());
+        assertEquals("PROVIDER_ACCESS_DENIED", assertThrows(ProviderException.class, () -> disabled.achievements("42")).code());
+        server.expect(anything()).andRespond(withException(new java.net.SocketTimeoutException()));
+        assertEquals("PROVIDER_TRANSPORT_ERROR", assertThrows(ProviderException.class, () -> provider.achievements("42")).code());
+        server.verify();
+    }
+
     @Test void dlcOnlyListIsPagedPacedWithinTheRequestBudgetWithGamesExcludedAndReturnedAsAppIdSet() {
         var clock = new Clock() {
             Instant now = Instant.parse("2026-10-20T00:00:00Z");

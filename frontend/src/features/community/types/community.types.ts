@@ -37,6 +37,7 @@ export type PostImage = {
 export type RepostSource = {
   postId: string;
   available: boolean;
+  spoiler?: boolean;
   authorId?: string | null;
   gameId?: string | null;
   category?: PostCategory;

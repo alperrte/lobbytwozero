@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { loadGameResource } from "../services/game-api";
 import type { GameResource } from "../types/game";
 
@@ -31,5 +31,6 @@ export function useGameResource<T>(resource: GameResource, options: { retainWhil
   }, [options.refreshOnFocus]);
   const current = result?.key === key && result.revision === revision ? result : undefined;
   const retained = options.retainWhileRefreshing && result?.key === key ? result?.data : undefined;
-  return { data: current?.data ?? (current?.error ? undefined : retained), error: current?.error, loading: !current, reload: () => setRevision((value) => value + 1) };
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  return { data: current?.data ?? (current?.error ? undefined : retained), error: current?.error, loading: !current, reload };
 }

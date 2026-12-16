@@ -1,4 +1,30 @@
 {
+  "AdminModeration": {
+    "title": "Topluluk moderasyonu",
+    "reports": "{count} rapor",
+    "author": "Yazar kimliği {id}",
+    "post": "Topluluk gönderisi {id}",
+    "game": "Oyunu aç",
+    "OPEN": "Görünür",
+    "RESOLVED": "Gizli",
+    "HIDE": "Gönderiyi gizle",
+    "RESTORE": "Gönderiyi geri aç",
+    "reason": "Karar gerekçesi",
+    "queued": "Community kararın uygulanmasını bekliyor.",
+    "accepted": "Karar kaydedildi.",
+    "failed": "Karar kaydedilemedi. Listeyi yenileyip tekrar deneyin.",
+    "refresh": "Listeyi yenile",
+    "loading": "Raporlar yükleniyor…",
+    "loadFailed": "Raporlar yüklenemedi.",
+    "empty": "Bu sayfada moderasyon kaydı yok.",
+    "forbidden": "Moderatör veya yönetici hesabı gerekli.",
+    "reveal": "Gönderi önizlemesini aç",
+    "closePreview": "Önizlemeyi gizle",
+    "previewUnavailable": "Gönderi önizlemesi kullanılamıyor.",
+    "pagination": "Rapor sayfaları",
+    "previous": "Önceki",
+    "next": "Sonraki"
+  },
   "Library": {
     "cover": "{title} oyun kapağı",
     "titles": {
@@ -1021,6 +1047,33 @@
     "platforms": "Platformlar",
     "modules": "Oyuna dair",
     "total": "{count} sonuç",
+    "easterEgg": {
+      "communityDetail": "Community gönderisini aç",
+      "publishing": "Yayımlanıyor…",
+      "published": "Easter Egg yayımlandı.",
+      "unauthorized": "Paylaşım için oturum açın veya yetkinizi kontrol edin.",
+      "add": "Easter Egg paylaş",
+      "title": "Başlık",
+      "description": "Keşfin açıklaması",
+      "source": "Kaynak bağlantısı",
+      "publish": "Yayımla",
+      "manual": "Oyunu doğrulayan bir HTTPS kaynağı ekleyin ve keşfi kendi sözlerinizle anlatın. Yayımlamak için oturum açmanız gerekir.",
+      "error": "Paylaşım yayımlanamadı. Oturumunuzu ve kaynak bağlantısını kontrol edin.",
+      "empty": "Bu oyun için henüz Easter Egg paylaşımı bulunmuyor.",
+      "reveal": "Spoilerı göster",
+      "image": "Easter Egg görseli",
+      "imageUnavailable": "Görsel yüklenemedi."
+    },
+    "hiddenAchievement": "Gizli başarım",
+    "globalAchievementPercent": "Oyuncuların {percent} kadarı bu başarımı açtı",
+    "achievementSync": {
+      "SYNCING": "Steam başarımları alınıyor.",
+      "EMPTY": "Steam bu oyun için başarım bildirmedi.",
+      "UNSUPPORTED": "Bu oyun için desteklenen bir başarım kaynağı yok.",
+      "PENDING": "Steam başarımları henüz eşitlenmedi.",
+      "UNAVAILABLE": "Steam başarımları şu anda alınamıyor.",
+      "STALE": "Son eşitlenen başarımlar gösteriliyor."
+    },
     "emptyModule": "Bu bölümde henüz görünür içerik bulunmuyor.",
     "emptyCatalogue": "Bu arama için oyun bulunamadı. Aramanı değiştirebilirsin.",
     "emptySearch": "“{query}” için eşleşen oyun yok. Yazımı değiştirebilir veya Steam indeksinde arayabilirsin.",
@@ -1055,7 +1108,7 @@
       "ACHIEVEMENTS": "Başarımlar",
       "GUIDES": "Rehberler",
       "EASTER_EGGS": "Easter egg’ler",
-      "EXPERIENCES": "Performans deneyimleri"
+      "EXPERIENCES": "Oyuncu deneyimleri"
     },
     "errors": {
       "400": "İstek geçerli değil. Aramanı veya seçimini kontrol et.",
@@ -3282,6 +3335,9 @@
       "repostSubmit": "Yeniden paylaş",
       "repostUnavailable": "Orijinal gönderi artık görüntülenemiyor.",
       "openOriginal": "Orijinal gönderiyi aç",
+      "source": "Kaynak bağlantısı",
+      "revealSpoiler": "Spoilerı göster",
+      "hideSpoiler": "Spoilerı gizle",
       "contentType": {
         "GUIDES": "Rehber",
         "EASTER_EGGS": "Easter egg",
@@ -3346,6 +3402,7 @@
       "own": "Kendi içeriğini raporlayamazsın."
     },
     "form": {
+      "easterSourceInvalid": "HTTPS kaynak bağlantısı girin.",
       "titlePost": "Gönderi oluştur",
       "titleTopic": "Konu aç",
       "description": "Oyun deneyimini, sorularını ve ekran görüntülerini topluluğa duyur.",

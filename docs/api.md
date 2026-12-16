@@ -3379,13 +3379,28 @@ contractVersion=1 (varsayılan, eski sözleşme) veya 2 (Community kaynak yönle
 
 #### Response — 200
 `{gameId,type,state,items,page,size,totalElements}`. ACHIEVEMENTS için state
-AVAILABLE/EMPTY; items `{id,code,title,description,visible,version,source,updatedAt}`.
-source yalnız ADMIN; bu veri kişisel başarım ilerlemesi değildir. Başarım yanıtı iki
-sürümde de aynıdır ve `contentSource` alanı bulunmaz.
+AVAILABLE/EMPTY görünür tanım listesini anlatır. `items` alanları
+`{id,code,title,description,visible,version,source,updatedAt,externalId,iconUrl,lockedIconUrl,hidden,globalPercent,titleTr,descriptionTr}`.
+`source` değeri ADMIN veya STEAM olur. Global yüzde Steam oyuncu topluluğuna aittir.
+Sağlayıcının vermediği isteğe bağlı alanlar null döner. Gizli Steam başarımlarının açıklamaları null döner. Türkçe metin sağlanmadığında arayüz İngilizceye döner.
+
+Sözleşme v2 ayrıca `achievementSync: {state,lastSuccessfulSyncAt}` döndürür. Durumlar
+AVAILABLE, EMPTY, UNSUPPORTED, PENDING, SYNCING, UNAVAILABLE ve STALE'dir. SYNCING, ilk
+veri çekimi sırasında süreli iş kilidi bulunan oyunları gösterir. Oyun detayı ve v2
+başarım paneli arka plan sırasına talep ekler. HTTP isteği Steam çağrısı beklemez. EMPTY doğrulanmış boş
+Steam koleksiyonunu ifade eder. STALE durumunda son başarılı tanımlar sunulmaya devam eder.
+`lastSuccessfulSyncAt` ilk başarılı senkronizasyona dek null olur.
 
 GUIDES/EASTER_EGGS/EXPERIENCES için `contractVersion=2` yanıtı:
 `{gameId,type,state:"EXTERNAL",items:[],page,size,totalElements:null,contentSource:{service:"COMMUNITY",listPath:"/api/v1/community/games/{gameId}/content?type=GUIDES&page=0&size=20"}}`.
 Yol istenen tür ve sayfalama değerleriyle üretilir; yalnız aktif oyun için verilir.
+EASTER_EGGS sekmesi, oturumlu manuel yazma için mevcut Community
+`POST /api/v1/community/posts` sözleşmesini `contentType=EASTER_EGGS`, kanonik `gameId`,
+başlık ve sonunda `Source: <https-url>` satırı bulunan açıklamayla kullanır. Liste,
+başlığı, açıklamayı, kaynak bağlantısını ve görselleri spoiler açılana dek gizler.
+Açılan karttaki bağlantı Community'deki aynı gönderiyi gösterir. Liste, oturuma
+göre Community görünürlüğünü uygular.
+
 EXTERNAL, sağlayıcının o anda erişilebilir veya içeriğin dolu olduğu iddiası değildir.
 İçerik ve gerçek toplam, istemcinin kendi kullanıcı oturumu ile bu Gateway yolundan
 alınır. Game servis token'ı kullanmaz, UGC saklamaz ve kullanıcıya özel sonuç cache'lemez.
@@ -7558,7 +7573,11 @@ Authenticated. Gönderi sahibi (`authorId`) yalnız doğrulanmış JWT'nin `sub`
   "title": "string, contentType verilirse zorunlu, contentType yoksa verilemez; baştaki/sondaki boşluk kırpılır, 1-120 karakter, kontrol karakteri (satır sonu dahil) içermez (düz metin)"
 }
 ```
-**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez (türlü içerik forum konusu olamaz); `gameId` mevcut COM-14 doğrulamasıyla game-service'te aranır. Tür, `category`'den bağımsız bir alandır: `category=GUIDE` olan eski ya da yeni bir gönderi `GUIDES` sayılmaz; `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde (`body`) ve `title` **düz metindir**: HTML/Markdown yorumlanmaz, sanitizasyon yoktur, istemci metin olarak göstermelidir (`dangerouslySetInnerHTML` yasak). Zengin metin bu sürümde yoktur. Dış bağlantı ayrıştırılmaz; dosya yalnız mevcut görsel yükleme ucuyla (COM-10: JPEG/PNG, doğrulanır) eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir (silinenler sayılır); kota denetimi ve kayıt aynı veritabanı işleminde kullanıcı bazında kilitlenir, eşzamanlı istekler sınırı aşamaz.
+**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez; `gameId` mevcut COM-14 doğrulamasıyla Game Service'te aranır. Tür, `category`'den bağımsızdır. `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde ve başlık düz metindir. Görseller COM-10 yükleme ucuyla eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir ve silinenler de sayılır. Kota denetimi ve kayıt aynı işlemde kullanıcı bazında kilitlenir.
+
+Game ve Community formları `EASTER_EGGS` açıklamasına `Source: <https-url>` satırı ekler. API, mevcut kaynaksız düz metni kabul eder. Kaynak satırı verildiğinde başında açıklama, adresinde HTTPS ve sunucu adı gerekir. Kullanıcı bilgisi içeren veya 500 karakteri aşan adresler 422 döner. Community bağlantıya sunucu tarafından istek göndermez. Aynı yazar, oyun, başlık ve metinle 120 saniye içinde tekrarlanan görünür Easter Egg isteği, kota izin verdiğinde mevcut gönderiyi 201 ile döndürür. Farklı yazarlar bağımsız paylaşabilir.
+
+Community paylaşım formunda `GUIDES` ve `EXPERIENCES` seçenekleri kanonik oyun ve başlık ister. İsteğe bağlı HTTPS kaynak adresi aynı düz metin biçiminde açıklamaya eklenir ve Game ile Community detaylarında bağlantı olarak gösterilir. Genel oyun gönderisi ayrı seçenektir ve eski, türsüz istek sözleşmesini korur. Oyuncu deneyimleri sekmesinde Community yazıları ve Performance Service ölçüm paylaşımları kendi servislerinden okunur.
 
 Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). `gameId` verilmezse (ve forumdan miras alınmıyorsa) game-service çağrılmaz. Geçersiz `category` (bilinmeyen ad, küçük harf, sayı, boş metin) 400 döner.
 
@@ -7643,7 +7662,7 @@ Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset s
       "commentCount": 0,
       "likedByMe": "boolean (kimlik yoksa her zaman false)",
       "images": [ { "id": "UUID", "postId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": 0, "contentUrl": "/api/v1/community/posts/{postId}/images/{id}", "createdAt": "ISO-8601 UTC" } ],
-      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[] } (bkz. 'Repost' kaydı)",
+      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[], spoiler: boolean } (bkz. 'Repost' kaydı)",
       "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (GAME-11; türsüz gönderide null)",
       "title": "string | null (yalnız türlü içerikte dolu)"
     }
@@ -7906,7 +7925,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). İçerik ve kategori değ
 - 403: Gönderi başkasına ait
 - 404: Gönderi yok, silinmiş ya da çağıran için görünmez
 - 409: Gönderi sahibi için düzenlenemez durumda (ör. HIDDEN; **repost düzenlenemez**, yalnız silinebilir) ya da eşzamanlı değişiklik (optimistic lock)
-- 422: `title` türsüz gönderide verilmiş ya da türlü içerikte boş verilmiş (GAME-11)
+- 422: `title` türsüz gönderide verilmiş, türlü içerikte boş verilmiş veya Easter Egg kaynak satırı geçersiz (GAME-11)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -8681,7 +8700,8 @@ Akıştaki bir öğe ile aynı alanlar (`PostViewResponse`); `authorId` reposter
     "authorId": "UUID (orijinal gönderinin sahibi)",
     "gameId": "UUID | null",
     "category": "GENERAL | GUIDE | QUESTION | SCREENSHOT",
-    "body": "string (orijinal içerik)",
+    "body": "string | null (Easter Egg spoiler önizlemesinde null)",
+    "spoiler": "boolean (EASTER_EGGS kaynağında true ve images boş)",
     "createdAt": "ISO-8601 UTC",
     "images": []
   }
@@ -15404,4 +15424,22 @@ _Kayıt yok._
 
 Sorumlu: Ortak (belirlenecek) · Gateway: `/api/v1/admin/**`
 
-_Kayıt yok._
+### ADMIN — Community gönderi moderasyonu (GAME-11)
+
+Durum **IMPLEMENTED**. Sorumlu **Admin Service**. Tüketiciler **Admin frontend, Community Service**.
+
+#### Endpoint ve Yetkilendirme
+
+- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,postId,authorId,reportCount,status,pendingAction}]`. `status` değeri `OPEN` veya `RESOLVED` ve `pendingAction` değeri `HIDE`, `RESTORE` veya null olur.
+- `POST /api/v1/admin/moderation/cases/{caseId}/actions` — aynı rol ve Gateway oturum kuralları. `caseId` UUID. Gövde `{ "action": "HIDE | RESTORE", "reason": "1–500 karakter" }`. Yanıt 202 ve `{id,applyStatus:"PENDING_APPLY"}`. Kararı veren kullanıcı imzalı oturumdan alınır.
+- `POST /internal/events` — yalnız `sub=svc:community-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi raporları `PROCESSED` veya `DUPLICATE`, desteklenmeyen hedef türü `IGNORED` döner.
+
+#### Hata Durumları
+
+400 geçersiz giriş, 401 geçersiz veya eksik oturum, 403 yetersiz rol ya da servis kimliği, 404 bulunmayan dosya, 409 bekleyen karar veya geçersiz durum geçişi, 422 iç uçta desteklenmeyen olay.
+
+#### Bağlantı ve Test Durumu
+
+`/en/admin/moderation` ve `/tr/yonetim/moderasyon` kuyruk ve karar ekranıdır. Görünür gönderi önizlemesi kullanıcı etkileşimiyle açılır ve mevcut Community detay ve oyun bağlantılarını kullanır. Admin, Community'ye `ModerationActionTaken` v1 olayını `POST /internal/events` ile gönderir. Aynı karar tekrar gönderildiğinde olay kimliği korunur. Başarılı alım kararı `APPLIED` yapar. PostgreSQL V161 kuyruk, teslim durumu ve yalnız eklemeli denetim kaydını oluşturur.
+
+Admin paketi derlendi ve yerel Gateway anonim liste isteğini 401 ile reddetti. İzole PostgreSQL ile beş Admin testi geçti. Bu testler rol denetimini, V161 uygulamasını, rapor tekilleştirmeyi, audit kaydını ve geçici Community hatasında aynı olay kimliğiyle yeniden teslimi kapsar. Moderasyon ekranının hedefli testleri ve üretim derlemesi geçti. Kalıcı yerel ortamda Community raporu Admin kuyruğuna ulaştı. MODERATOR oturumunda ekran üzerinden verilen HIDE ve RESTORE kararları 202 döndü, audit kayıtlarıyla eşleşti ve Game ile Community arayüzlerine yansıdı. Gateway eksik ve geçersiz CSRF başlıklı istekleri 403 ile reddetti.

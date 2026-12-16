@@ -75,6 +75,7 @@ export const pathnames = {
   "/hardware/[productId]": { tr: "/donanimlar/[productId]", en: "/hardware/[productId]" },
   "/profile/computers": { tr: "/profil/bilgisayarlarim", en: "/profile/computers" },
   "/community": { tr: "/topluluk", en: "/community" },
+  "/admin/moderation": { tr: "/yonetim/moderasyon", en: "/admin/moderation" },
   "/community/new": { tr: "/topluluk/yeni", en: "/community/new" },
   "/community/mine": { tr: "/topluluk/gonderilerim", en: "/community/mine" },
   "/community/mine/reposts": { tr: "/topluluk/gonderilerim/yeniden-paylasimlarim", en: "/community/mine/reposts" },

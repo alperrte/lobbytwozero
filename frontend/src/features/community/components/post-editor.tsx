@@ -13,6 +13,7 @@ import {
   updatePost,
   uploadPostImage
 } from "../services/community-api";
+import { easterEggBody, easterEggSource, splitEasterEggBody } from "../services/easter-egg-source";
 import { LIMITS, validateText, validateTitle } from "../schemas/community.schema";
 import { postCategories, type PostCategory, type PostImage, type PostView } from "../types/community.types";
 import { actionClass, ActionError, buttonClass, FieldError, inputClass, panel, primaryButtonClass } from "./community-ui";
@@ -29,7 +30,10 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
   const t = useTranslations("Community");
   const id = useId();
   const [heading, setHeading] = useState(post.title ?? "");
-  const [body, setBody] = useState(post.body ?? "");
+  const easterEgg = post.contentType === "EASTER_EGGS";
+  const original = easterEgg ? splitEasterEggBody(post.body ?? "") : { description: post.body ?? "", source: null };
+  const [body, setBody] = useState(original.description);
+  const [source, setSource] = useState(original.source ?? "");
   const [category, setCategory] = useState<PostCategory>(post.category);
   const [gameId, setGameId] = useState(post.gameId ?? "");
   const [existing, setExisting] = useState<PostImage[]>(post.images);
@@ -39,9 +43,12 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
   const typed = post.contentType !== null;
   const inForum = post.forumId !== null;
   const titleIssue = typed ? validateTitle(heading) : null;
-  const bodyIssue = validateText(body, LIMITS.postBody);
+  const sourceLink = easterEgg && source.trim() ? easterEggSource(source.trim()) : null;
+  const sourceInvalid = easterEgg && !!source.trim() && !sourceLink;
+  const payloadBody = sourceLink ? easterEggBody(body, sourceLink) : body.trim();
+  const bodyIssue = validateText(body, LIMITS.postBody) ?? validateText(payloadBody, LIMITS.postBody);
   const gameIssue = typed && !gameId ? "required" : null;
-  const invalid = titleIssue !== null || bodyIssue !== null || gameIssue !== null;
+  const invalid = sourceInvalid || titleIssue !== null || bodyIssue !== null || gameIssue !== null;
 
   const removeImage = useAction(async (image: PostImage) => {
     await deletePostImage(post.id, image.id);
@@ -50,7 +57,7 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
 
   const save = useAction(async () => {
     await updatePost(post.id, {
-      body: body.trim(),
+      body: payloadBody,
       ...(typed ? { title: heading.trim() } : {}),
       ...(!typed && !inForum && category !== post.category ? { category } : {})
     });
@@ -89,6 +96,14 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
   return (
     <form onSubmit={submit} noValidate className={`${panel} space-y-5 p-4 sm:p-6`}>
       <h2 className="font-display text-xl font-semibold text-text-primary">{t("edit.title")}</h2>
+
+      {easterEgg && <div>
+        <label className="grid gap-1">{t("post.source")}
+          <input type="url" value={source} className={inputClass} maxLength={500} disabled={busy}
+            aria-invalid={touched && sourceInvalid} onChange={event => setSource(event.target.value)} />
+        </label>
+        {touched && sourceInvalid && <FieldError id={`${id}-source-error`}>{t("form.easterSourceInvalid")}</FieldError>}
+      </div>}
 
       {typed ? (
         <div>

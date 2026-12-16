@@ -1,0 +1,63 @@
+package com.ltz.admin.infrastructure.client;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.ltz.admin.infrastructure.persistence.ModerationDeliveryStore;
+import com.ltz.admin.infrastructure.persistence.ModerationDeliveryStore.Pending;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+class CommunityModerationDeliveryTest {
+    private static final String AUTH = "http://auth.test";
+    private static final String COMMUNITY = "http://community.test";
+
+    @Test
+    void retryUsesTheSameEventAndAcceptsDuplicateAcknowledgment() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, "fixture-client");
+        var first = new Pending(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "HIDE", Instant.EPOCH, 1);
+        var retry = new Pending(first.id(), first.caseId(), first.postId(), first.action(), first.createdAt(), 2);
+        when(store.claim()).thenReturn(Optional.of(first)).thenReturn(Optional.of(retry));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andExpect(jsonPath("$.audience").value("community-service"))
+                .andRespond(withSuccess("{\"accessToken\":\"fixture-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(COMMUNITY + "/internal/events"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer fixture-token"))
+                .andExpect(jsonPath("$.eventId").value(first.id().toString()))
+                .andExpect(jsonPath("$.payload.targetId").value(first.postId().toString()))
+                .andRespond(withServerError());
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"fixture-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(COMMUNITY + "/internal/events"))
+                .andExpect(jsonPath("$.eventId").value(first.id().toString()))
+                .andExpect(jsonPath("$.producer").value("admin-service"))
+                .andExpect(jsonPath("$.payload.action").value("HIDE"))
+                .andRespond(withSuccess("{\"eventId\":\"" + first.id() + "\",\"outcome\":\"DUPLICATE\"}",
+                        MediaType.APPLICATION_JSON));
+
+        delivery.deliverNext();
+        delivery.deliverNext();
+
+        var order = inOrder(store);
+        order.verify(store).defer(first);
+        order.verify(store).applied(retry);
+        server.verify();
+    }
+}

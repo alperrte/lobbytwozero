@@ -95,6 +95,20 @@ public interface GameProvider {
      * Arka plan taramalarının sağlayıcı kotasından payı hâlâ var mı. False iken yalnız öncelikli işler ({@link ProviderPriority}: sayfası açılan ve
      * sıcak oyunlar) çağrı yapabilir; çağıran arka plan taramasını durdurmalı ya da yalnız sıcak oyunlara daraltmalıdır.
      */
+    record Achievement(String externalId, String title, String description, String iconUrl, String lockedIconUrl,
+                       boolean hidden, Double globalPercent, String titleTr, String descriptionTr) {
+        public Achievement(String externalId, String title, String description, String iconUrl, String lockedIconUrl,
+                boolean hidden, Double globalPercent) {
+            this(externalId,title,description,iconUrl,lockedIconUrl,hidden,globalPercent,null,null);
+        }
+    }
+
+    default boolean achievementsEnabled() { return false; }
+
+    default List<Achievement> achievements(String externalId) {
+        throw new com.ltz.game.domain.exception.ProviderException("PROVIDER_CAPABILITY_UNAVAILABLE");
+    }
+
     default boolean backgroundWorkAllowed() { return true; }
     /** {@link #storePrices} çağrılabilir mi (sağlayıcı etkin ve anahtarı tanımlı). Yapılandırılmamış sağlayıcı ağ isteği başlatmaz. */
     default boolean storePricesEnabled() { return false; }

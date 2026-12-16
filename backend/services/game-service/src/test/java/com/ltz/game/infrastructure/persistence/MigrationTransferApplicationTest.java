@@ -48,7 +48,7 @@ class MigrationTransferApplicationTest {
             new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
                     new org.springframework.core.io.ClassPathResource("db/migration/V172__create_game_rating_projection.sql"),
                     new org.springframework.core.io.ClassPathResource("db/migration/V173__create_game_price_cache.sql")).execute(source);
-        for (String script : new String[]{"V174__add_game_parent_relation.sql", "V175__create_game_localized_descriptions.sql"}) {
+        for (String script : new String[]{"V174__add_game_parent_relation.sql", "V175__create_game_localized_descriptions.sql", "V178__sync_steam_achievements.sql"}) {
             var latest = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
                     new org.springframework.core.io.ClassPathResource("db/migration/" + script));
             latest.setSeparator(org.springframework.jdbc.datasource.init.ScriptUtils.EOF_STATEMENT_SEPARATOR);
@@ -83,7 +83,7 @@ class MigrationTransferApplicationTest {
                 "--spring.datasource.username=" + source.getUsername(),
                 "--spring.datasource.password=" + source.getPassword(),
                 "--spring.flyway.locations=" + location,
-                "--spring.flyway.target=" + (HISTORY.equals(location) ? "173" : "175"),
+                "--spring.flyway.target=" + (HISTORY.equals(location) ? "173" : "178"),
                 "--spring.jpa.hibernate.ddl-auto=validate",
                 "--ltz.security.jwt.jwk-set-uri=", "--ltz.security.jwt.public-key=",
                 "--game.catalog.sync.enabled=false", "--STEAM_CATALOG_ENABLED=false",

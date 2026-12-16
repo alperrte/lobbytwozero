@@ -7,7 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 public interface GameAchievementRepository extends JpaRepository<GameAchievementDefinition,UUID> {
     Page<GameAchievementDefinition> findByGameIdAndVisibleTrue(UUID gameId, Pageable page);
-    Page<GameAchievementDefinition> findByGameId(UUID gameId, Pageable page);
+    Page<GameAchievementDefinition> findByGameIdAndProviderIsNull(UUID gameId, Pageable page);
     Optional<GameAchievementDefinition> findByGameIdAndCode(UUID gameId,String code);
-    long countByGameId(UUID gameId);
+    long countByGameIdAndProviderIsNull(UUID gameId);
 }
