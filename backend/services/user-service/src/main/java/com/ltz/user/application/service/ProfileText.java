@@ -104,7 +104,7 @@ final class ProfileText {
             }
             types.add(name);
         }
-        if (types.size() > PlayerType.MAX_PER_PROFILE) {
+        if (PlayerType.exceedsLimit(types.size())) {
             throw new UserException(UserErrorCode.INVALID_PLAYER_TYPES);
         }
         return new ArrayList<>(types);
