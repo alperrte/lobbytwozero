@@ -51,6 +51,10 @@ public class ProfileService {
         if (profile.getVersion() != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
+        String newName = changes.displayName();
+        if (changes.displayNameSet() && newName != null && !newName.equals(profile.getDisplayName())) {
+            ProfileText.requireNewDisplayName(newName);
+        }
         if (profile.update(changes, clock.instant())) {
             // Sürüm yazma sırasında artar; yanıtta güncel sürüm dönsün diye (ve eşzamanlı çakışma burada 409 olsun diye)
             // transaction sonunu beklemeden yazılır.

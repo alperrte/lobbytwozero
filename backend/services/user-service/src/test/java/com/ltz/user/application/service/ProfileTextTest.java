@@ -42,6 +42,27 @@ class ProfileTextTest {
     }
 
     @Test
+    void yeniGorunenAdEnCok15KodNoktasiOlur() {
+        ProfileText.requireNewDisplayName("a".repeat(15));
+        ProfileText.requireNewDisplayName("😀".repeat(15));
+        assertThatCode("16", UserErrorCode.INVALID_DISPLAY_NAME,
+                () -> ProfileText.requireNewDisplayName("a".repeat(16)));
+        assertThatCode("16 emoji", UserErrorCode.INVALID_DISPLAY_NAME,
+                () -> ProfileText.requireNewDisplayName("😀".repeat(16)));
+    }
+
+    @Test
+    void yeniGorunenAdKufurIcermez() {
+        for (String value : List.of("Orospu Cocugu", "SİKTİR", "s.i.k", "5iktir", "fuckboy", "Big Shiiit")) {
+            assertThatCode(value, UserErrorCode.DISPLAY_NAME_NOT_ALLOWED, () -> ProfileText.requireNewDisplayName(value));
+        }
+        // Kelime bazlı: masum kelimeler ve Türkçe "ı" ile yazılan "sık" yakalanmaz.
+        for (String value : List.of("Klasik Oyuncu", "Akşam Kuşu", "SIK SIK", "Amasya", "Göktuğ")) {
+            ProfileText.requireNewDisplayName(value);
+        }
+    }
+
+    @Test
     void gorunenAdGizliVeYonDegistirenKarakterlerReddedilir() {
         String[] forbidden = {"Ad\u202Esoyad", "Ad\u200Bsoyad", "Ad\u0000soyad", "Ad\tsoyad", "Ad\nsoyad",
                 "Ad soyad", "Adsoyad", "Ad soyad", "Ad﻿soyad"};
@@ -106,9 +127,10 @@ class ProfileTextTest {
     }
 
     @Test
-    void oyuncuTurleriIkidenFazlaVeBilinmeyenReddedilir() {
-        assertThatCode("3", UserErrorCode.INVALID_PLAYER_TYPES,
-                () -> ProfileText.playerTypes(List.of("CASUAL", "STORY", "SOCIAL")));
+    void oyuncuTurleriBestenFazlaVeBilinmeyenReddedilir() {
+        assertThat(ProfileText.playerTypes(List.of("CASUAL", "STORY", "SOCIAL", "EXPLORER", "CREATIVE"))).hasSize(5);
+        assertThatCode("6", UserErrorCode.INVALID_PLAYER_TYPES,
+                () -> ProfileText.playerTypes(List.of("CASUAL", "STORY", "SOCIAL", "EXPLORER", "CREATIVE", "HARDCORE")));
         assertThatCode("bilinmeyen", UserErrorCode.INVALID_PLAYER_TYPES,
                 () -> ProfileText.playerTypes(List.of("WIZARD")));
         assertThatCode("null", UserErrorCode.INVALID_PLAYER_TYPES,

@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { cn } from "@/shared/utils/cn";
 
@@ -9,7 +10,7 @@ export type PickerOption = { code: string; label: string; group?: string };
 export type PickerGroup = { id: string; label: string };
 
 /**
- * Çoklu seçim: seçilenler üstte kaldırılabilir çipler, altında aranabilir seçenek düğmeleri (`aria-pressed`). En çok `max`
+ * Çoklu seçim: seçilenler üstte kaldırılabilir çipler, altında aranabilir seçenek satırları (`aria-pressed`). En çok `max`
  * seçilir; sınıra gelince seçilmemişler devre dışı kalır. Katalogda olmayan (eski, serbest yazılmış) kodlar seçili çip olarak
  * görünür ve kaldırılabilir; kayıt sırasında yine geçerli kod biçimindedirler.
  */
@@ -67,7 +68,13 @@ export function OptionPicker({
     <fieldset className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <legend className="text-sm font-medium">{label}</legend>
-        <span className={cn("text-xs", full ? "text-brand-text" : "text-text-secondary")} aria-live="polite">
+        <span
+          className={cn(
+            "rounded-full border px-2.5 py-0.5 text-xs",
+            full ? "border-primary/50 text-brand-text" : "border-border text-text-secondary"
+          )}
+          aria-live="polite"
+        >
           {t("count", { count: value.length, max })}
         </span>
       </div>
@@ -105,37 +112,77 @@ export function OptionPicker({
         placeholder={t("search")}
       />
 
-      <div className="flex max-h-72 flex-col gap-4 overflow-y-auto rounded-control border border-border bg-surface-elevated p-3">
-        {sections.length === 0 ? <p className="text-sm text-text-secondary">{t("empty")}</p> : null}
-        {sections.map((section) => (
-          <div key={section.id} className="flex flex-col gap-2">
-            {section.label ? <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{section.label}</p> : null}
-            <ul className="flex flex-wrap gap-2">
-              {section.items.map((option) => {
-                const on = value.includes(option.code);
-                return (
+      {visible.length === 0 ? (
+        <p className="rounded-2xl border border-border bg-surface-elevated/50 p-4 text-sm text-text-secondary">{t("empty")}</p>
+      ) : groups ? (
+        // Gruplar (mağaza, PC, konsol …) ayrı oval kutulardır; seçenekler kutu içinde alt alta dizilir.
+        <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {sections.map((section) => (
+            <div key={section.id} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-elevated/50 p-3">
+              <p className="px-1 text-xs font-semibold uppercase tracking-wide text-text-secondary">{section.label}</p>
+              <ul className="flex flex-col gap-1">
+                {section.items.map((option) => (
                   <li key={option.code}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      disabled={!on && full}
-                      onClick={() => toggle(option.code)}
-                      className={cn(
-                        "min-h-9 rounded-full border px-3 text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-                        on
-                          ? "border-primary bg-primary/15 text-brand-text"
-                          : "border-border bg-surface text-text-primary hover:border-control-border"
-                      )}
-                    >
-                      {option.label}
-                    </button>
+                    <OptionRow option={option} on={value.includes(option.code)} full={full} onToggle={toggle} />
                   </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        // Grupsuz uzun liste (türler) sütunlara bölünür ve her sütun yukarıdan aşağı okunur; iç kaydırma çubuğu yoktur.
+        sections.map((section) => (
+          <ul
+            key={section.id}
+            className="columns-1 gap-x-3 rounded-2xl border border-border bg-surface-elevated/50 p-3 sm:columns-2 lg:columns-3 2xl:columns-4"
+          >
+            {section.items.map((option) => (
+              <li key={option.code} className="mb-1 break-inside-avoid">
+                <OptionRow option={option} on={value.includes(option.code)} full={full} onToggle={toggle} />
+              </li>
+            ))}
+          </ul>
+        ))
+      )}
     </fieldset>
+  );
+}
+
+/** Tek seçenek satırı: ad ve sağda seçim işareti. Sınır doluyken seçilmemiş satır devre dışıdır. */
+function OptionRow({
+  option,
+  on,
+  full,
+  onToggle
+}: {
+  option: PickerOption;
+  on: boolean;
+  full: boolean;
+  onToggle: (code: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={!on && full}
+      onClick={() => onToggle(option.code)}
+      className={cn(
+        "flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-start text-sm transition-colors duration-150",
+        "focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50",
+        on ? "bg-primary/10 font-medium text-brand-text ring-1 ring-inset ring-primary/50" : "text-text-primary hover:bg-surface"
+      )}
+    >
+      <span className="min-w-0 truncate">{option.label}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-5 shrink-0 place-items-center rounded-full border",
+          on ? "border-primary bg-primary text-primary-foreground" : "border-control-border"
+        )}
+      >
+        {on ? <Icon name="check" className="size-3.5" /> : null}
+      </span>
+    </button>
   );
 }

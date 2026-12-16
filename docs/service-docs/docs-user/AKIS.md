@@ -42,6 +42,11 @@ Aynı giriş; hesap durumu, bağlı dış kimlik, arkadaşlık/engelleme ve küt
 
 Kimlik yalnız token'dan okunur; istekte başka bir kullanıcının kimliği verilemez (IDOR, yani başkasının kaydına erişme, yapısal olarak kapalıdır).
 
+1. `ProfileText` metinleri temizler (NFC, kırpma, gizli karakter reddi) ve listeleri doğrular (oyuncu türü en çok 5).
+2. `ProfileService.update` sürümü karşılaştırır (`CONCURRENT_MODIFICATION`).
+3. Görünen ad **değiştiyse** yeni ad kuralı uygulanır: en çok 15 karakter ve küfür yok (`Profanity`, LFP'deki listenin kopyası).
+   Kayıtlı ad aynen geri gelirse kural atlanır; böylece eski 32 karakterlik adlar biyografi gibi alanların kaydını engellemez.
+
 ### 3.3 Başkasının profilini görme
 
 1. `PublicProfileService` profili bulur.
@@ -85,6 +90,8 @@ Aynı çağrı tekrar gelirse sorun çıkmaz (idempotent).
 **User neden başka servisi çağırmıyor?** Döngüsel bağımlılık ve zincirleme kesinti olmasın diye; gereken veri olayla gelip burada saklanır.
 
 **Aynı olay iki kez gelirse?** Inbox kaydı yakalar, ikinci kez uygulanmaz.
+
+**Küfür listesi neden kopya?** Servisler kod paylaşmaz. Aynı liste LFP (ilan), User (görünen ad) ve Auth (kullanıcı adı) içinde durur; liste değişirse üçü birlikte güncellenir.
 
 **Gizlilik neden tek sınıfta?** Profil, arama ve servisler arası karar aynı kuralı kullansın; kural iki yerde farklılaşmasın.
 

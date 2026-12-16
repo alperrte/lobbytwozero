@@ -207,6 +207,21 @@ describe("AuthCallback: ilk girişte kullanıcı adı (Google ve Steam)", () => 
     expect(completeExternalRegistration).toHaveBeenNthCalledWith(2, "google", TOKEN, "bos_ad");
   });
 
+  it("USERNAME_NOT_ALLOWED kullanıcı adı alanında gösterilir; form açık kalır", async () => {
+    open(`#status=registration_required&provider=steam&token=${TOKEN}`);
+    const completeExternalRegistration = vi
+      .fn()
+      .mockRejectedValue(new ApiHttpError(400, { code: "USERNAME_NOT_ALLOWED" }));
+    wrap(<AuthCallback api={{ completeExternalRegistration }} />);
+    await waitFor(() => expect(username()).toBeInTheDocument());
+    fireEvent.change(username(), { target: { value: "uygunsuz_ad" } });
+
+    fireEvent.click(submit());
+
+    expect(await screen.findByText("Bu kullanıcı adı uygun olmayan bir kelime içeriyor.")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("sunucu doğrulama hatası (VALIDATION_FAILED, username) alanda gösterilir", async () => {
     open(`#status=registration_required&provider=steam&token=${TOKEN}`);
     wrap(

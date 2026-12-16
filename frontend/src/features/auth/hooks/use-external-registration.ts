@@ -8,7 +8,7 @@ import type { AuthErrorCode, MfaChallenge } from "../types/auth.types";
 import { useCooldown } from "./use-cooldown";
 
 export type ExternalProvider = "google" | "steam";
-export type UsernameError = "taken" | "invalid";
+export type UsernameError = "taken" | "notAllowed" | "invalid";
 export type ExternalRegistrationOutcome = "authenticated" | "mfa" | "failed";
 
 /**
@@ -56,6 +56,8 @@ export function useExternalRegistration(api: ExternalRegistrationApi = authApi) 
         setLinkRequired(true);
       } else if (code === "USERNAME_TAKEN") {
         setUsernameError("taken");
+      } else if (code === "USERNAME_NOT_ALLOWED") {
+        setUsernameError("notAllowed");
       } else if (code === "VALIDATION_FAILED") {
         if (error.fieldErrors.some((item) => item.field === "username")) {
           setUsernameError("invalid");

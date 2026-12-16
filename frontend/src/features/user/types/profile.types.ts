@@ -22,6 +22,15 @@ export const playerTypes = [
 ] as const;
 export type PlayerType = (typeof playerTypes)[number];
 
+/** Bir profilde en çok kaç oyuncu tipi seçilir; sunucudaki `PlayerType.MAX_PER_PROFILE` ile aynıdır. */
+export const MAX_PLAYER_TYPES = 5;
+
+/**
+ * Yeni ya da değiştirilen görünen ad için üst sınır; sunucudaki `ProfileText.DISPLAY_NAME_MAX` ile aynıdır. Sınır 32'den
+ * indirilmeden önce kaydedilmiş adlar değiştirilmedikçe geçerli kalır.
+ */
+export const DISPLAY_NAME_MAX = 15;
+
 /** Profil görselinin iki boyutu (mutlak adres). `null`: görsel yok. */
 export type ProfileImage = { small: string; large: string };
 

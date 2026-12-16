@@ -122,7 +122,7 @@ describe("ProfileView", () => {
     renderIt();
     await screen.findByText("merhaba");
 
-    expect(await openTab(tr.Profile.tabs.activity).findByRole("link", { name: tr.Profile.activity.write }))
+    expect(await openTab(tr.Profile.tabs.activity).findByRole("link", { name: tr.Profile.activity.start.posts }))
       .toBeInTheDocument();
     expect(await openTab(tr.Profile.tabs.games).findByRole("link", { name: tr.Profile.games.browse }))
       .toBeInTheDocument();

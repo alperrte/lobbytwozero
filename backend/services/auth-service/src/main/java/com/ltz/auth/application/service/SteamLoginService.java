@@ -148,6 +148,7 @@ public class SteamLoginService {
                         .findByTokenHashForUpdate(secureTokens.sha256Hex(registrationToken))
                         .filter(candidate -> candidate.isUsableAt(now, SteamProofPurpose.REGISTRATION))
                         .orElseThrow(() -> new AuthException(AuthErrorCode.REGISTRATION_TOKEN_INVALID));
+                Profanity.requireAllowedUsername(username);
                 if (accountRepository.existsByUsernameNormalized(Account.normalizeUsername(username))) {
                     throw new UsernameAlreadyTakenException();
                 }

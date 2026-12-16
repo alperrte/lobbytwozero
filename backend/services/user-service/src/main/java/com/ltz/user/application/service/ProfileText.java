@@ -21,7 +21,10 @@ import com.ltz.user.domain.exception.UserException;
 final class ProfileText {
 
     static final int DISPLAY_NAME_MIN = 2;
-    static final int DISPLAY_NAME_MAX = 32;
+    /** Yeni ya da değiştirilen görünen ad için üst sınır. */
+    static final int DISPLAY_NAME_MAX = 15;
+    /** Kolon sınırı: sınır 15'e inmeden önce kaydedilmiş adlar bu uzunlukta kalabilir; arama da bu sınırı kullanır. */
+    static final int DISPLAY_NAME_STORED_MAX = 32;
     static final int BIO_MAX = 500;
     static final int LIST_MAX = 10;
     static final int SEARCH_MIN = 2;
@@ -33,7 +36,12 @@ final class ProfileText {
     private ProfileText() {
     }
 
-    /** @return normalize görünen ad, boş girdide {@code null} (alan temizlenir) */
+    /**
+     * Görünen adı normalize eder ve saklanabilir mi diye bakar ({@value #DISPLAY_NAME_MIN}-{@value #DISPLAY_NAME_STORED_MAX}).
+     * Yeni bir ad ayrıca {@link #requireNewDisplayName(String)} kuralından geçmelidir.
+     *
+     * @return normalize görünen ad, boş girdide {@code null} (alan temizlenir)
+     */
     static String displayName(String raw) {
         String text = clean(raw, false);
         if (text == null) {
@@ -41,10 +49,25 @@ final class ProfileText {
         }
         text = SPACE_RUN.matcher(text).replaceAll(" ");
         int length = text.codePointCount(0, text.length());
-        if (length < DISPLAY_NAME_MIN || length > DISPLAY_NAME_MAX) {
+        if (length < DISPLAY_NAME_MIN || length > DISPLAY_NAME_STORED_MAX) {
             throw new UserException(UserErrorCode.INVALID_DISPLAY_NAME);
         }
         return text;
+    }
+
+    /**
+     * Yeni ya da değişen görünen ad kuralı: en çok {@value #DISPLAY_NAME_MAX} kod noktası ve küfür içermez. Kayıtlı ad
+     * değişmeden geri gönderildiğinde çağrılmaz; böylece eski kurallarla kaydedilmiş adlar profil düzenlemeyi kilitlemez.
+     *
+     * @param name {@link #displayName(String)} ile normalize edilmiş, boş olmayan ad
+     */
+    static void requireNewDisplayName(String name) {
+        if (name.codePointCount(0, name.length()) > DISPLAY_NAME_MAX) {
+            throw new UserException(UserErrorCode.INVALID_DISPLAY_NAME);
+        }
+        if (Profanity.containedIn(name)) {
+            throw new UserException(UserErrorCode.DISPLAY_NAME_NOT_ALLOWED);
+        }
     }
 
     /** @return normalize biyografi, boş girdide {@code null}; yalnız satır sonu (\n) ek denetim karakteridir */
@@ -81,7 +104,7 @@ final class ProfileText {
             }
             types.add(name);
         }
-        if (types.size() > PlayerType.MAX_PER_PROFILE) {
+        if (PlayerType.exceedsLimit(types.size())) {
             throw new UserException(UserErrorCode.INVALID_PLAYER_TYPES);
         }
         return new ArrayList<>(types);
@@ -113,7 +136,7 @@ final class ProfileText {
 
     /**
      * Arama sorgusunu LIKE önekine çevirir: NFC, kırpma, profil anahtarlarıyla aynı küçük harf ({@code UserProfile.normalize}),
-     * 2-32 kod noktası, yasak karakter yok; {@code \ % _} kaçırılır ve sona {@code %} eklenir.
+     * 2-32 kod noktası ({@link #DISPLAY_NAME_STORED_MAX}), yasak karakter yok; {@code \ % _} kaçırılır ve sona {@code %} eklenir.
      */
     static String searchPrefix(String raw) {
         String text;
@@ -127,7 +150,7 @@ final class ProfileText {
         }
         String normalized = UserProfile.normalize(text);
         int length = normalized.codePointCount(0, normalized.length());
-        if (length < SEARCH_MIN || length > DISPLAY_NAME_MAX) {
+        if (length < SEARCH_MIN || length > DISPLAY_NAME_STORED_MAX) {
             throw new UserException(UserErrorCode.INVALID_SEARCH_QUERY);
         }
         // Kullanıcının yazdığı % ve _ joker sayılmaz; yalnız sondaki % eklenir.

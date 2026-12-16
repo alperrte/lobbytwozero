@@ -49,6 +49,7 @@ public class RegistrationService {
      * yanıt süresi e-postanın kayıtlı olup olmadığını belli etmez.
      */
     public void register(String email, String username, String password) {
+        Profanity.requireAllowedUsername(username);
         if (accountRepository.existsByUsernameNormalized(Account.normalizeUsername(username))) {
             throw new UsernameAlreadyTakenException();
         }

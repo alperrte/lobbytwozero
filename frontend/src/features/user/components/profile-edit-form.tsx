@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { CardSnake } from "@/shared/components/ui/card-snake";
@@ -14,7 +14,7 @@ import { useCatalogLabels } from "../hooks/use-catalog-labels";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { removeMyImage, updateMyProfile, uploadMyImage } from "../services/profile-api";
 import { emitProfileChanged } from "../services/profile-events";
-import type { ImageKind, MyProfile, PlayerType } from "../types/profile.types";
+import { DISPLAY_NAME_MAX, type ImageKind, type MyProfile, type PlayerType } from "../types/profile.types";
 import { CountrySelect } from "./country-select";
 import { EDIT_SECTIONS, type EditSection } from "./edit-sections";
 import { OptionPicker } from "./option-picker";
@@ -22,7 +22,19 @@ import { PlayerTypePicker } from "./player-type-picker";
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileHeader } from "./profile-header";
 import { ProfileStateNotice } from "./profile-state-notice";
-import { SettingsCard, SettingsHeader, SettingsNav, useActiveSection, type SettingsNavGroup } from "./settings-layout";
+import { sectionSlug } from "./section-slugs";
+import {
+  BackLabel,
+  backButtonClass,
+  crumbLinkClass,
+  SettingsBreadcrumb,
+  SettingsCard,
+  SettingsHeader,
+  SettingsNav,
+  useActiveSection,
+  useHashTarget,
+  type SettingsNavGroup
+} from "./settings-layout";
 
 /** Düzenleme bölümlerinin menü ve kart simgeleri. */
 const SECTION_ICONS: Record<EditSection, IconName> = { images: "image", info: "user", prefs: "gamepad" };
@@ -46,6 +58,8 @@ function errorKey(error: unknown): string {
   if (error.status === 415) return "unsupported";
   if (error.status === 429) return "rateLimited";
   if (error.status === 503) return "busy";
+  if (error.code === "INVALID_DISPLAY_NAME") return "displayName";
+  if (error.code === "DISPLAY_NAME_NOT_ALLOWED") return "displayNameNotAllowed";
   if (error.code === "INVALID_IMAGE" || error.code === "INVALID_IMAGE_DIMENSIONS") return "invalidImage";
   if (error.status === 400) return "invalid";
   return "generic";
@@ -117,7 +131,8 @@ function EditFields({ initial }: { initial: MyProfile }) {
   const te = useTranslations("Profile.errors");
   const labels = useCatalogLabels();
   const router = useRouter();
-  const ids = { name: useId(), bio: useId(), country: useId(), hint: useId() };
+  const locale = useLocale();
+  const ids = { name: useId(), nameError: useId(), bio: useId(), country: useId(), hint: useId() };
   const [profile, setProfile] = useState(initial);
   const [displayName, setDisplayName] = useState(initial.displayName ?? "");
   const [bio, setBio] = useState(initial.bio ?? "");
@@ -129,7 +144,11 @@ function EditFields({ initial }: { initial: MyProfile }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const active = useActiveSection(EDIT_SECTIONS);
+  // Ad hatası alanın altında gösterilir: sayfa sonundaki mesaj, kullanıcı ad alanındayken ekranda görünmez.
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const active = useActiveSection(EDIT_SECTIONS.map((section) => sectionSlug(section, locale)));
+  useHashTarget(locale);
 
   const changed = changedFields(draftOf(profile), { displayName, bio, country, types, genres, platforms });
   const dirty = changed.length > 0;
@@ -144,15 +163,26 @@ function EditFields({ initial }: { initial: MyProfile }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // Onay penceresi kapanırken odağı geri verir; bu etki ondan sonra çalışır ve odağı hatalı ad alanına taşır.
+  useEffect(() => {
+    if (nameError) {
+      nameInput.current?.focus();
+    }
+  }, [nameError]);
+
   /** Biçim hatası varsa bildirir ve onay penceresini hiç açmaz; yoksa onay penceresini açar. */
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy || !dirty) return;
     const name = displayName.trim();
-    if (name !== "" && (Array.from(name).length < 2 || Array.from(name).length > 32)) {
-      setFieldError(t("errors.displayName"));
+    const length = Array.from(name).length;
+    // Kayıtlı (eski kurallarla 32'ye kadar) ad değiştirilmeden gönderilebilir; yalnız yeni ad sınıra uymalı.
+    const nameChanged = name !== (profile.displayName ?? "");
+    if (nameChanged && name !== "" && (length < 2 || length > DISPLAY_NAME_MAX)) {
+      setNameError(te("displayName"));
       return;
     }
+    setNameError(null);
     if (country.trim() !== "" && !/^[A-Za-z]{2}$/.test(country.trim())) {
       setFieldError(t("errors.country"));
       return;
@@ -186,7 +216,12 @@ function EditFields({ initial }: { initial: MyProfile }) {
       setPlatforms(saved.favoritePlatforms);
       setMessage({ kind: "ok", text: t("saved") });
     } catch (error) {
-      setMessage({ kind: "error", text: te(errorKey(error)) });
+      const key = errorKey(error);
+      if (key === "displayName" || key === "displayNameNotAllowed") {
+        setNameError(te(key));
+      } else {
+        setMessage({ kind: "error", text: te(key) });
+      }
     } finally {
       setBusy(false);
       setDialog(null);
@@ -207,7 +242,7 @@ function EditFields({ initial }: { initial: MyProfile }) {
     {
       id: "edit",
       items: EDIT_SECTIONS.map((section) => ({
-        id: section,
+        id: sectionSlug(section, locale),
         label: t(`sections.${section satisfies EditSection}`),
         icon: SECTION_ICONS[section]
       }))
@@ -215,11 +250,23 @@ function EditFields({ initial }: { initial: MyProfile }) {
   ];
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={onSubmit} noValidate className="ltz-rounded flex flex-col gap-6">
       <SettingsHeader
+        breadcrumb={
+          <SettingsBreadcrumb
+            label={t("breadcrumb")}
+            parent={
+              // Bağlantı değil düğme: kaydedilmemiş değişiklik varsa çıkmadan önce onay sorulur.
+              <button type="button" onClick={leave} className={crumbLinkClass}>
+                {t("profileCrumb")}
+              </button>
+            }
+            current={t("editTitle")}
+          />
+        }
         back={
-          <button type="button" onClick={leave} className="text-sm text-brand-text hover:underline">
-            {t("back")}
+          <button type="button" onClick={leave} className={backButtonClass}>
+            <BackLabel>{t("back")}</BackLabel>
           </button>
         }
         icon="pencil"
@@ -247,16 +294,26 @@ function EditFields({ initial }: { initial: MyProfile }) {
         <div className="flex min-w-0 flex-col gap-6">
           <ImagesCard profile={profile} onChange={setProfile} />
 
-          <SettingsCard id="info" icon={SECTION_ICONS.info} title={t("info")}>
+          <SettingsCard id={sectionSlug("info", locale)} icon={SECTION_ICONS.info} title={t("info")}>
             <div className="flex flex-col gap-5">
-            <Field label={t("displayName")} htmlFor={ids.name} hint={t("displayNameHint")}>
+            <Field
+              label={t("displayName")}
+              htmlFor={ids.name}
+              hint={t("displayNameHint")}
+              error={nameError ? { id: ids.nameError, text: nameError } : null}
+            >
               <input
+                ref={nameInput}
                 id={ids.name}
-                className={inputClass}
+                className={cn(inputClass, nameError && "border-brand-text")}
                 value={displayName}
-                maxLength={32}
-                onChange={(event) => setDisplayName(event.target.value)}
-                aria-describedby={fieldError ? ids.hint : undefined}
+                maxLength={DISPLAY_NAME_MAX}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                  setNameError(null);
+                }}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? ids.nameError : undefined}
               />
             </Field>
 
@@ -278,7 +335,7 @@ function EditFields({ initial }: { initial: MyProfile }) {
             </div>
           </SettingsCard>
 
-          <SettingsCard id="prefs" icon={SECTION_ICONS.prefs} title={t("sections.prefs")}>
+          <SettingsCard id={sectionSlug("prefs", locale)} icon={SECTION_ICONS.prefs} title={t("sections.prefs")}>
             <div className="flex flex-col gap-5">
             <PlayerTypePicker value={types} onChange={setTypes} />
             <OptionPicker
@@ -381,7 +438,19 @@ function EditFields({ initial }: { initial: MyProfile }) {
   );
 }
 
-function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint: string; children: ReactNode }) {
+function Field({
+  label,
+  htmlFor,
+  hint,
+  error = null,
+  children
+}: {
+  label: string;
+  htmlFor: string;
+  hint: string;
+  error?: { id: string; text: string } | null;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-medium">
@@ -389,12 +458,18 @@ function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: str
       </label>
       {children}
       <p className="text-xs text-text-secondary">{hint}</p>
+      {error ? (
+        <p id={error.id} role="alert" className="text-sm text-brand-text">
+          {error.text}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (profile: MyProfile) => void }) {
   const t = useTranslations("Profile");
+  const locale = useLocale();
   const te = useTranslations("Profile.errors");
   const [busyKind, setBusyKind] = useState<ImageKind | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -439,7 +514,7 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
   }
 
   return (
-    <SettingsCard id="images" icon={SECTION_ICONS.images} title={t("images")}>
+    <SettingsCard id={sectionSlug("images", locale)} icon={SECTION_ICONS.images} title={t("images")}>
       {/* Kapak ve fotoğraf profildeki gibi üst üste gösterilir: kullanıcı sonucu yüklerken görür. */}
       <div className="relative">
         <div className="h-32 overflow-hidden rounded-panel border border-border bg-surface-elevated sm:h-44">

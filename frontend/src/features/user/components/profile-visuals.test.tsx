@@ -46,13 +46,14 @@ function wrap(node: ReactNode) {
 afterEach(cleanup);
 
 describe("ProfileCompletion", () => {
-  it("eksik adımlar ilgili düzenleme bölümüne bağlanır, Steam ayarlara gider", () => {
+  it("eksik adımlar ilgili düzenleme bölümüne, Steam hesap ayarlarındaki bağlama paneline gider", () => {
     wrap(<ProfileCompletion profile={empty} steam={{ linked: false, showOnProfile: false }} />);
     const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
-    expect(href("Profil fotoğrafı ekle")).toBe("/profile/edit#images");
-    expect(href("Biyografi yaz")).toBe("/profile/edit#info");
-    expect(href("Favori türleri seç")).toBe("/profile/edit#prefs");
-    expect(href("Steam hesabını bağla")).toBe("/settings");
+    expect(href("Profil fotoğrafı ekle")).toBe("/profile/edit#gorseller");
+    expect(href("Biyografi yaz")).toBe("/profile/edit#bilgiler");
+    expect(href("Favori türleri seç")).toBe("/profile/edit#oyun-tercihleri");
+    // `/settings` yalnız cihaz tercihleridir; Steam, Hesap ayarları → Güvenlik → "Hesap bağla" panelinde bağlanır.
+    expect(href("Steam hesabını bağla")).toBe("/profile/settings#hesap-bagla");
   });
 
   it("kurulum bitmediyse aynı kartta kurulum çağrısı çıkar; yükleniyor, hata ve tamamlandıda çıkmaz", () => {
@@ -109,7 +110,7 @@ describe("boş değerler", () => {
         <Empty />
       </>
     );
-    expect(screen.getByRole("link", { name: "Ekle" }).getAttribute("href")).toBe("/profile/edit#prefs");
+    expect(screen.getByRole("link", { name: "Ekle" }).getAttribute("href")).toBe("/profile/edit#oyun-tercihleri");
     expect(screen.getAllByText("Seçilmedi")).toHaveLength(2);
   });
 
