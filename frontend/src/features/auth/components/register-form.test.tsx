@@ -106,6 +106,16 @@ describe("RegisterForm", () => {
     expect(screen.queryByText("Bu kullanıcı adı kullanılıyor.")).toBeNull();
   });
 
+  it("USERNAME_NOT_ALLOWED kullanıcı adı alanında gösterilir", async () => {
+    renderForm(vi.fn().mockRejectedValue(new ApiHttpError(400, { code: "USERNAME_NOT_ALLOWED" })));
+
+    fill();
+    fireEvent.click(submit());
+
+    expect(await screen.findByText("Bu kullanıcı adı uygun olmayan bir kelime içeriyor.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("VALIDATION_FAILED alan hatalarını ilgili alana bağlar", async () => {
     const register = vi.fn().mockRejectedValue(
       new ApiHttpError(400, { code: "VALIDATION_FAILED", fieldErrors: [{ field: "email", code: "Email" }] })

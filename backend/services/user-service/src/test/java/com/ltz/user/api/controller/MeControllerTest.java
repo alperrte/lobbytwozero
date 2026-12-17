@@ -186,7 +186,7 @@ class MeControllerTest extends IntegrationTestSupport {
         patch(user, "{\"version\":0,\"bio\":\"%s\"}".formatted("b".repeat(501)))
                 .andExpect(jsonPath("$.code").value("INVALID_BIO"));
         patch(user, "{\"version\":0,\"country\":\"ZZ\"}").andExpect(jsonPath("$.code").value("INVALID_COUNTRY"));
-        patch(user, "{\"version\":0,\"playerTypes\":[\"CASUAL\",\"STORY\",\"SOCIAL\"]}")
+        patch(user, "{\"version\":0,\"playerTypes\":[\"CASUAL\",\"STORY\",\"SOCIAL\",\"EXPLORER\",\"CREATIVE\",\"HARDCORE\"]}")
                 .andExpect(jsonPath("$.code").value("INVALID_PLAYER_TYPES"));
         patch(user, "{\"version\":0,\"playerTypes\":[\"WIZARD\"]}")
                 .andExpect(jsonPath("$.code").value("INVALID_PLAYER_TYPES"));
@@ -197,6 +197,45 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("INVALID_FAVORITE_PLATFORMS"));
 
         me(user).andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void besOyuncuTuruKaydedilir() throws Exception {
+        UUID user = newUser();
+
+        patch(user, "{\"version\":0,\"playerTypes\":[\"CASUAL\",\"STORY\",\"SOCIAL\",\"EXPLORER\",\"CREATIVE\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerTypes.length()").value(5));
+    }
+
+    @Test
+    void yeniGorunenAdEnCok15KarakterVeKufursuzOlur() throws Exception {
+        UUID user = newUser();
+
+        patch(user, "{\"version\":0,\"displayName\":\"%s\"}".formatted("a".repeat(16)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
+        patch(user, "{\"version\":0,\"displayName\":\"Orospu Avcisi\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DISPLAY_NAME_NOT_ALLOWED"));
+        patch(user, "{\"version\":0,\"displayName\":\"%s\"}".formatted("a".repeat(15)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void eskiKuralliUzunAdDegismedenGonderilirseKorunur() throws Exception {
+        UUID user = newUser();
+        me(user).andExpect(status().isOk());
+        String legacy = "Eski Uzun Gorunen Adim";
+        jdbc.update("UPDATE user_profiles SET display_name = ?, display_name_normalized = lower(?) WHERE user_id = ?",
+                legacy, legacy, user);
+
+        patch(user, "{\"version\":0,\"displayName\":\"%s\",\"bio\":\"Merhaba\"}".formatted(legacy))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value(legacy))
+                .andExpect(jsonPath("$.bio").value("Merhaba"));
+        patch(user, "{\"version\":1,\"displayName\":\"%s\"}".formatted(legacy + "x"))
+                .andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
     }
 
     @Test

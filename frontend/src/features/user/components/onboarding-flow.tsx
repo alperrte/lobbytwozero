@@ -41,7 +41,7 @@ export function OnboardingFlow() {
   const { state: profileState } = useMyProfile(enabled);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="ltz-rounded flex flex-col gap-6">
       <div>
         <h1 className="font-display text-2xl font-semibold sm:text-3xl">{t("title")}</h1>
         <p className="mt-1 max-w-2xl text-text-secondary">{t("description")}</p>

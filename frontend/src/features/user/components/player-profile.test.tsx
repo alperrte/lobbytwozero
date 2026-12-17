@@ -60,6 +60,20 @@ describe("PlayerProfile", () => {
     expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
 
+  it("biyografisi boş başka oyuncuda üçüncü kişi metni, kendi açık profilinde 'sen' metni çıkar", async () => {
+    const details = { bio: null, country: null, playerTypes: [], favoriteGenres: [], favoritePlatforms: [], steam: null };
+    session.value = { status: "authenticated", me: { accountId: "11111111-1111-4111-8111-111111111111" } };
+    getPublicProfile.mockResolvedValue(profile({ details }));
+    renderIt();
+    expect(await screen.findByText(tr.Players.profile.emptyBio)).toBeInTheDocument();
+    expect(screen.queryByText(tr.Profile.emptyBio)).not.toBeInTheDocument();
+    cleanup();
+
+    session.value = { status: "authenticated", me: { accountId: ID } };
+    renderIt();
+    expect(await screen.findByText(tr.Profile.emptyBio)).toBeInTheDocument();
+  });
+
   it("Steam bağlantısını güvenli dış bağlantı olarak açar", async () => {
     getPublicProfile.mockResolvedValue(
       profile({

@@ -1021,7 +1021,8 @@
   "Errors": {
     "title": "Something went wrong",
     "description": "The page hit a problem while loading. You can try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "reference": "Error code"
   },
   "NotFound": {
     "title": "Page not found",
@@ -1584,6 +1585,7 @@
         "required": "Choose a username.",
         "pattern": "3–20 characters; letters, digits and underscore only.",
         "taken": "This username is already taken.",
+        "notAllowed": "This username contains a word that isn't allowed.",
         "invalid": "The username is not valid."
       },
       "email": {
@@ -2620,6 +2622,8 @@
     "editTitle": "Edit profile",
     "editDescription": "Shape your profile to reflect you.",
     "back": "Back to profile",
+    "breadcrumb": "Breadcrumb",
+    "profileCrumb": "My profile",
     "add": "Add",
     "sectionsNav": "Edit sections",
     "sections": {
@@ -2668,11 +2672,11 @@
     "imageHint": "JPEG, PNG or GIF. Photo up to 2 MB, cover up to 4 MB.",
     "info": "Profile details",
     "displayName": "Display name",
-    "displayNameHint": "Between 2 and 32 characters.",
+    "displayNameHint": "Between 2 and 15 characters.",
     "bio": "Bio",
     "bioCount": "{count} / 500 characters. Plain text only.",
     "countryHint": "Pick a country from the list; type a name or code to search.",
-    "playerTypesHint": "Up to 2 types that describe you best.",
+    "playerTypesHint": "Up to {max} types that describe you best.",
     "genresHint": "Pick the genres you love to play.",
     "platformsHint": "Pick the stores, devices and services you play on.",
     "countryPicker": {
@@ -2821,7 +2825,8 @@
     "saved": "Your profile was saved.",
     "cancel": "Cancel",
     "errors": {
-      "displayName": "Display name must be 2 to 32 characters.",
+      "displayName": "Display name must be 2 to 15 characters.",
+      "displayNameNotAllowed": "The display name contains a word that isn't allowed.",
       "country": "Country code must be two letters.",
       "conflict": "Your profile changed elsewhere. Reload the page and try again; what you typed is still on this page.",
       "tooLarge": "The file is too large.",
@@ -2839,15 +2844,68 @@
       "retry": "Try again"
     },
     "activity": {
-      "title": "Recent posts",
-      "all": "All my posts",
-      "empty": "You have no posts yet.",
-      "write": "Write a post",
-      "untitled": "Post without text",
-      "repost": "Repost",
-      "hidden": "Hidden (only you can see it)",
+      "title": "My activity",
+      "kindsLabel": "Activity type",
+      "kinds": {
+        "posts": "Posts",
+        "news": "News",
+        "reviews": "Reviews",
+        "hardwareReviews": "Hardware reviews",
+        "listings": "Listings",
+        "events": "Events"
+      },
+      "all": {
+        "posts": "All my posts",
+        "news": "All my content",
+        "reviews": "All my reviews",
+        "hardwareReviews": "Go to hardware",
+        "listings": "All my listings",
+        "events": "All my events"
+      },
+      "empty": {
+        "posts": "You have no posts yet.",
+        "news": "You haven't written any news or content yet.",
+        "reviews": "You haven't written a game review yet.",
+        "hardwareReviews": "You haven't reviewed any hardware yet.",
+        "listings": "You haven't opened a team listing yet.",
+        "events": "You haven't joined an event yet."
+      },
+      "start": {
+        "posts": "Write a post",
+        "news": "Write news",
+        "reviews": "Browse reviews",
+        "hardwareReviews": "Browse hardware",
+        "listings": "Create a listing",
+        "events": "Browse events"
+      },
+      "total": "{count, plural, other {# in total}}",
+      "untitled": "Untitled",
+      "badges": {
+        "hidden": "Hidden (only you can see it)",
+        "repost": "Repost",
+        "draft": "Draft",
+        "removed": "Removed by a moderator",
+        "archived": "Archived",
+        "closed": "Closed",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      },
       "likes": "{count, plural, one {# like} other {# likes}}",
-      "comments": "{count, plural, one {# comment} other {# comments}}"
+      "comments": "{count, plural, one {# comment} other {# comments}}",
+      "rating": "Rating: {rating}/5",
+      "startsAt": "Starts: {date}",
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmDelete": {
+        "title": "Delete this?",
+        "body": "This can't be undone.",
+        "confirm": "Yes, delete",
+        "busy": "Deleting…",
+        "cancel": "Cancel"
+      },
+      "deleted": "Deleted.",
+      "deleteBlocked": "This item can't be deleted right now: it may be under moderation or changed elsewhere. Reload the page and try again.",
+      "deleteFailed": "Couldn't delete. Check your connection and try again."
     },
     "games": {
       "title": "My game collection",
@@ -2892,7 +2950,9 @@
     },
     "title": "Account settings",
     "description": "Manage who can see your profile, your account preferences and how your data is used.",
-    "back": "← Back to my profile",
+    "back": "Back to my profile",
+    "breadcrumb": "Breadcrumb",
+    "profileCrumb": "My profile",
     "navLabel": "Settings sections",
     "groups": {
       "profile": "Profile",
@@ -3143,6 +3203,7 @@
       "errorBody": "The profile could not be loaded right now. Try again shortly.",
       "retry": "Try again",
       "ownProfile": "Go to my profile",
+      "emptyBio": "This player hasn't added a bio yet.",
       "posts": "Posts",
       "detailsTitle": "Details",
       "detailsGuest": "Sign in to see this player's details.",

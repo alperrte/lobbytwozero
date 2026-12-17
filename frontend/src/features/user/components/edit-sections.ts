@@ -1,8 +1,10 @@
-/** Profil düzenleme sayfasının bölümleri; kimlikleri sayfadaki bölüm `id`leridir (bağlantılar `#<id>` ile açar). */
+import { sectionSlug } from "./section-slugs";
+
+/** Profil düzenleme sayfasının bölümleri; sayfadaki `id`leri dile göre `sectionSlug` verir. */
 export const EDIT_SECTIONS = ["images", "info", "prefs"] as const;
 export type EditSection = (typeof EDIT_SECTIONS)[number];
 
-/** Düzenleme sayfasındaki bir bölüme giden bağlantı (tipli yol + parça). */
-export function editHref(section: EditSection) {
-  return { pathname: "/profile/edit", hash: section } as const;
+/** Düzenleme sayfasındaki bir bölüme giden bağlantı (tipli yol + dile göre çapa). */
+export function editHref(section: EditSection, locale: string) {
+  return { pathname: "/profile/edit", hash: sectionSlug(section, locale) } as const;
 }

@@ -45,7 +45,8 @@ class PlayerSearchTest extends IntegrationTestSupport {
 
     @Test
     void turkceKarakterliGorunenAdBulunur() throws Exception {
-        String unique = PublicProfileControllerTest.suffix();
+        // Görünen ad en çok 15 karakter: "Çağrı Öz" (8) + 7 karakterlik benzersiz ek.
+        String unique = PublicProfileControllerTest.suffix().substring(0, 7);
         UUID owner = newUser();
         insertNamedProfile(owner, "t" + unique, "x", "ACTIVE");
         // Görünen adı uygulama yoluyla yaz: normalize sütun Java tarafında üretilir.
