@@ -17,7 +17,11 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
-/** Streaming parser. DTDs and entity expansion are forbidden, including on reference files. */
+/**
+  * Icecat kategori listesi ve ürün dizini (files.index) için akış (StAX) ayrıştırıcısı. DTD ve dış
+  * varlık
+ * genişletmesi referans dosyalarda da kapalıdır (XXE koruması). Şu an main kodundan çağrılmaz.
+ */
 public final class IcecatXmlReader {
     private IcecatXmlReader() { }
     private static XMLStreamReader open(InputStream input) throws XMLStreamException {
@@ -27,6 +31,10 @@ public final class IcecatXmlReader {
         return factory.createXMLStreamReader(input);
     }
 
+    /**
+      * Kategori listesinden CPU, anakart, RAM ve depolama kategori kimliklerini bulur; dördü de
+      * yoksa hata verir.
+     */
     public static Map<String, ComponentCategory> taxonomy(InputStream input) throws XMLStreamException {
         var reader = open(input);
         var result = new HashMap<String, ComponentCategory>();
@@ -78,6 +86,13 @@ public final class IcecatXmlReader {
         };
     }
 
+    /**
+      * Dizin dosyasından bir sayfa giriş okur. Oluşturma zamanı {@code previous}'tan farklıysa
+      * {@code offset} yok sayılıp
+      * baştan başlanır. Yalnız bilinen kategori, "Limited" olmayan ve kalitesi
+      * ICECAT/SUPPLIER/REMOVED olan satırlar alınır;
+     * sayfa {@code limit} giriş veya 100000 taranan satırda dolar.
+     */
     public static Batch index(InputStream input, String previous, long offset, int limit,
             Map<String, ComponentCategory> categories) throws XMLStreamException {
         var reader = open(input);
@@ -114,6 +129,7 @@ public final class IcecatXmlReader {
         return value;
     }
 
+    /** Uygun olmayan satır için null döner; kimliği sayısal olmayan satır hata sayılır. */
     private static Entry indexEntry(XMLStreamReader reader, Map<String, ComponentCategory> categories, long row)
             throws XMLStreamException {
         var category = categories.get(reader.getAttributeValue(null, "Catid"));

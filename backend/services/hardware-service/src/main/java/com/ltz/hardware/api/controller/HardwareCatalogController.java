@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HW-10/HW-11: Marka ve genel ürün (model) kataloğunun yönetimi, filtreli listesi ve filtre seçenekleri (facet). */
 @RestController
 @RequestMapping("/api/v1/hardware/catalog")
 public class HardwareCatalogController {
@@ -118,6 +119,7 @@ public class HardwareCatalogController {
         return ok(products.list(filter, page, size, discovery));
     }
 
+    /** Facet değerleri nadiren değiştiği için yanıt 5 dakika özel (private) önbelleğe alınabilir. */
     @GetMapping("/facets")
     @Operation(summary = "HW-11: Kategorideki kayitli teknik degerleri filtre secenekleri olarak listeler")
     public ResponseEntity<HardwareCatalogFacetsResponse> facets(@RequestParam ComponentCategory category) {

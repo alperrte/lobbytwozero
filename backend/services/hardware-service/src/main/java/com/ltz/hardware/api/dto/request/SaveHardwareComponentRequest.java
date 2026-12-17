@@ -10,6 +10,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
+/**
+ * Bileşen ekleme/güncelleme. {@code productId} verilirse katalog seçimidir ve model/marka adı verilemez;
+ * verilmezse elle girişdir. {@code profileVersion} iyimser kilit içindir.
+ */
 public record SaveHardwareComponentRequest(
         @NotNull @PositiveOrZero Long profileVersion,
         @NotNull ComponentCategory category,

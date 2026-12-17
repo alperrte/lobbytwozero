@@ -3,10 +3,17 @@ package com.ltz.hardware.domain.entity;
 import java.text.Normalizer;
 import java.util.Locale;
 
-/** Canonical spelling shared by brand and general-model uniqueness. */
+/**
+ * Marka ve genel model benzersizliğinde ortak kullanılan kanonik metin temizleme/normalleştirme.
+ */
 public final class CatalogText {
     private CatalogText() { }
 
+    /**
+     * Metni NFKC ile normalleştirir, her tür boşluk dizisini tek boşluğa indirir ve kırpar.
+     * null, sınır aşımı, kontrol karakteri veya {@code <}/{@code >} içeren metin için
+     * IllegalArgumentException fırlatır.
+     */
     public static String clean(String value, int limit) {
         if (value == null || value.length() > limit
                 || value.codePoints().anyMatch(c -> Character.isISOControl(c) || c == '<' || c == '>')) {
@@ -20,6 +27,10 @@ public final class CatalogText {
         return cleaned;
     }
 
+    /**
+     * {@link #clean} sonucunun {@code Locale.ROOT} ile küçük harfli hâli; benzersizlik için
+     * kullanılan {@code normalized_*} kolonlarını besler.
+     */
     public static String normalize(String value, int limit) {
         String normalized = clean(value, limit).toLowerCase(Locale.ROOT);
         if (normalized.length() > limit) throw new IllegalArgumentException("Geçersiz katalog metni");

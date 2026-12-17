@@ -5,6 +5,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Teknik özellikler; hepsi isteğe bağlıdır, sayısal değerler üst sınırlıdır, metinler kontrol karakteri ve açı
+ * parantezi içeremez.
+ */
 public record SpecificationsRequest(
         @Positive @Max(1048576) Integer capacityGb,
         @Positive @Max(20000) Integer clockMhz,

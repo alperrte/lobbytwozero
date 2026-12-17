@@ -6,7 +6,12 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Must be called inside the mutation transaction; there is intentionally no update/delete API. */
+/**
+  * Katalog yönetim işlemlerinin denetim kaydı (append-only; güncelleme/silme API'si bilinçli olarak
+  * yoktur).
+  * Değişikliği yapan işlemin içinde çağrılmalıdır. Aktör başına dakikada en çok 60 kayıt
+  * yazılabilir.
+ */
 @Repository
 public class HardwareCatalogAuditRepository {
     private final JdbcTemplate jdbc;
@@ -15,7 +20,7 @@ public class HardwareCatalogAuditRepository {
 
     public void append(UUID actorId, String action, UUID targetId, String reason) {
         String safeReason = CatalogText.clean(reason, 500);
-        // Serialize only this actor's writes across service instances.
+        // Yalnız bu aktörün yazmaları, servis örnekleri arasında sıraya alınır.
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(CAST(? AS text), 0))", actorId.toString());
         Long recent = jdbc.queryForObject("""
                 SELECT count(*) FROM hardware_catalog_audit

@@ -7,6 +7,11 @@ import java.text.Normalizer;
 import java.util.HexFormat;
 import java.util.Locale;
 
+/**
+ * Yorum/fırsat metinleri için ortak temizleme ve özetleme. {@code <}, {@code >} ve
+ * (satır sonu/sekme dışındaki) kontrol karakterleri reddedilir; satır sonları {@code \n}'e
+ * çevrilir.
+ */
 public final class HardwareReviewText {
     private HardwareReviewText() { }
 
@@ -25,6 +30,10 @@ public final class HardwareReviewText {
         }
     }
 
+    /**
+     * Kopya yorum tespiti için parmak izi: küçük harfe çevrilmiş, boşlukları teke indirilmiş
+     * metnin SHA-256 özeti (hex).
+     */
     public static String fingerprint(String body) {
         return hash(clean(body, 5000).toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+", " "));
     }

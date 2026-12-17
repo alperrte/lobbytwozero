@@ -16,6 +16,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Gönderi ve yorum raporları. Kullanıcı kendi içeriğini raporlayamaz, aynı içeriği bir kez raporlayabilir
+ * (tekrar çakışma) ve yalnız görünür içerik raporlanabilir; yazma hız sınırına tabidir.
+ */
 @Service
 public class HardwareDealReportService {
     private final HardwareDealReportRepository reports;

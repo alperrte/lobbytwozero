@@ -19,6 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Birden çok profilin bileşenlerini tek istekte sayfalı okur. En fazla toplam 200 satır ve tekil profil
+ * kimliği gerekir; tüm profiller isteyen kullanıcıya ait olmalıdır, biri bile değilse 404 döner (IDOR).
+ * Tek REPEATABLE_READ anlık görüntüsü kullanıldığından profil sürümü, toplamlar ve sayfa içeriği tutarlıdır.
+ */
 @Service
 public class HardwareBatchService {
     private final HardwareProfileRepository profiles;
@@ -60,6 +65,8 @@ public class HardwareBatchService {
             var items = selected.getOrDefault(p.profileId(), List.of()).stream()
                     .map(records::get).map(mapper::toResponse).toList();
             long total = totals.getOrDefault(p.profileId(), 0L);
+            // Sayfa sayısı yukarı yuvarlanır; sayfalar 0'dan başladığı için
+            // page + 1 < totalPages ise sonraki sayfa vardır.
             long totalPages = (total + p.size() - 1) / p.size();
             boolean hasNext = (long) p.page() + 1 < totalPages;
             return new HardwareBatchResponse.Profile(p.profileId(), profile.getVersion(), profile.getDeviceType(), items,

@@ -7,6 +7,7 @@ import com.ltz.hardware.infrastructure.persistence.repository.HardwareCatalogFac
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Kategoriye göre filtre seçeneklerini (facet) döner; kimlik doğrulaması gerekir. */
 @Service
 public class HardwareCatalogFacetService {
     private final HardwareCatalogFacetRepository facets;

@@ -22,7 +22,10 @@ import com.ltz.hardware.domain.enums.CatalogStatus;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import lombok.Getter;
 
-/** A general model exists independently of its optional manufacturers. */
+/**
+ * Genel donanım modeli; isteğe bağlı üreticilerden (markalardan) bağımsız vardır.
+ * {@code (category, normalized_model, catalog_variant)} birlikte benzersizdir.
+ */
 @Entity
 @Table(name = "hardware_products")
 @Getter
@@ -35,6 +38,11 @@ public class HardwareProduct {
     private String model;
     @Column(name = "normalized_model", nullable = false, length = 160)
     private String normalizedModel;
+    /**
+      * Boş: elle girilmiş genel model. İçe aktarılanlarda {@code OPEN_ICECAT:&lt;externalId&gt;};
+      * aynı
+     * model adlı farklı kaynak kayıtlarının benzersizlik kısıtına takılmamasını sağlar.
+     */
     @Column(name = "catalog_variant", nullable = false, length = 128)
     private String catalogVariant = "";
     @Column(name = "catalog_published", nullable = false)
@@ -67,6 +75,10 @@ public class HardwareProduct {
 
     public Set<HardwareBrand> getBrands() { return Collections.unmodifiableSet(brands); }
 
+    /**
+     * Icecat içe aktarma boru hattının üreteceği ürün. Şu an main kodunda bunu çağıran bir
+     * içe aktarıcı yoktur.
+     */
     public static HardwareProduct imported(ComponentCategory category, String model, HardwareSpecifications specifications,
             Set<HardwareBrand> brands, String externalId) {
         var product = new HardwareProduct(category, model, specifications, brands);
@@ -82,6 +94,10 @@ public class HardwareProduct {
         if (status != CatalogStatus.ACTIVE) throw new HardwareConflictException();
     }
 
+    /**
+     * Model adı, teknik değerler ve marka kümesini değiştirir; yalnız ACTIVE ürün ve ACTIVE
+     * markalarla (en çok 100) çalışır.
+     */
     public void update(String model, HardwareSpecifications specifications, Set<HardwareBrand> brands) {
         requireActive();
         if (brands == null || brands.size() > 100) throw new IllegalArgumentException("Geçersiz marka seçenekleri");
@@ -100,6 +116,7 @@ public class HardwareProduct {
         touch();
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
         Instant now = Instant.now();
         updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;

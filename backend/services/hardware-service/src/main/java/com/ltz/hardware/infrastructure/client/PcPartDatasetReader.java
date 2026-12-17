@@ -17,7 +17,14 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.DeserializationFeature;
 
-/** Offline, pinned files only. Unknown fields are skipped before materializing a row. */
+/**
+  * PC part veri setini yerel dizinden okur: manifest ({@code /catalog/pc-part-dataset.json}) dosya
+  * adı, satır sayısı ve
+  * SHA-256 sabitler. Önce tüm dosyaların sağlama toplamı doğrulanır, sonra satırlar akışla okunur;
+  * izin verilmeyen
+  * alanlar nesneleştirilmeden atlanır. Geçersiz satırlar yalnız sayılır, hata kaydına kaynak veri
+  * yazılmaz.
+ */
 @Component
 public class PcPartDatasetReader {
     public record FilePin(String file, ComponentCategory category, int count, String sha256) { }
@@ -43,7 +50,7 @@ public class PcPartDatasetReader {
         var products = new ArrayList<PcPartProduct>();
         var issues = new ArrayList<Issue>();
         var files = new TreeMap<String, FileResult>();
-        // Verify ALL files before producing any database work.
+        // Veritabanı işi üretmeden önce TÜM dosyalar doğrulanır.
         for (FilePin file : pin.files()) {
             Path input = directory.resolve(file.file());
             if (!Files.isRegularFile(input) || Files.size(input) > 16_000_000
@@ -55,6 +62,10 @@ public class PcPartDatasetReader {
         return new Dataset(pin.revision(), Instant.now(), Map.copyOf(files), List.copyOf(products), List.copyOf(issues));
     }
 
+    /**
+      * Dosyadaki her satırı eşler; aynı kimlik tekrarlanırsa ilki kalır (duplicate), eşlenemeyen
+      * satır reddedilir. Satır sayısı manifest ile uyuşmalıdır.
+     */
     private void readFile(Path input, FilePin pin, List<PcPartProduct> products,
             List<Issue> issues, Map<String, FileResult> files) throws IOException {
         int rows = 0;
@@ -73,7 +84,7 @@ public class PcPartDatasetReader {
                     else duplicates++;
                 } catch (IllegalArgumentException _) {
                     rejected++;
-                    // Never include source payload, exception text or product names in errors.
+                    // Hata kaydına kaynak veri, istisna metni veya ürün adı yazılmaz.
                     issues.add(new Issue(pin.category(), rows, "INVALID_TECHNICAL_ROW"));
                 }
             }

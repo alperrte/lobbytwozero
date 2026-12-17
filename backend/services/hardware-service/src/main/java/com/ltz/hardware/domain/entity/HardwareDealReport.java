@@ -14,6 +14,10 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Fırsat gönderisine ya da (commentId doluysa) yoruma yapılan şikâyet. Oluşturulunca PENDING
+ * durumundadır; neden ve açıklama değiştirilemez.
+ */
 @Entity
 @Table(name = "hardware_deal_reports")
 @Getter

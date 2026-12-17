@@ -20,6 +20,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Kampanya gönderisi yorumları. Yazma işlemleri kullanıcı başına hız sınırına tabidir. Yalnız görünür
+ * gönderiye yorum yapılır; yanıt tek seviyedir (yanıta yanıt yok), görünür bir üst yoruma verilir ve üst yorum başına
+ * en fazla {@code MAX_REPLIES} yanıt kabul edilir. Gönderinin yorum sayacı aynı işlemde güncellenir.
+ */
 @Service
 public class HardwareDealCommentService {
     static final int MAX_REPLIES = 100;

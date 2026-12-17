@@ -10,6 +10,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+  * Profil bileşenleri. Toplam sorguları: {@code units} = adetlerin toplamı, {@code knownCapacityGb}
+  * = adet * kapasite
+ * (kapasitesi bilinenler), {@code unitsWithoutCapacity} = kapasitesi bilinmeyen adetler.
+ */
 public interface HardwareComponentRepository extends JpaRepository<HardwareComponent, UUID> {
     interface CategoryCount {
         ComponentCategory getCategory();

@@ -1,7 +1,7 @@
 package com.ltz.hardware.application.service;
 
+import com.ltz.hardware.domain.enums.HardwareInvalidImageReason;
 import com.ltz.hardware.domain.exception.HardwareInvalidImageException;
-import com.ltz.hardware.domain.exception.HardwareInvalidImageException.Reason;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -49,8 +49,8 @@ public class DealImageSanitizer {
     }
 
     public SanitizedImage sanitize(byte[] upload) {
-        if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(Reason.EMPTY);
-        if (upload.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(Reason.TOO_LARGE);
+        if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(HardwareInvalidImageReason.EMPTY);
+        if (upload.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
         try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(upload))) {
             ImageReader reader = pickReader(input);
             try {
@@ -61,7 +61,7 @@ public class DealImageSanitizer {
         } catch (HardwareInvalidImageException exception) {
             throw exception;
         } catch (IOException | RuntimeException exception) {
-            throw new HardwareInvalidImageException(Reason.CORRUPT, exception);
+            throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT, exception);
         }
     }
 
@@ -73,14 +73,14 @@ public class DealImageSanitizer {
         boolean png = "png".equalsIgnoreCase(reader.getFormatName());
         BufferedImage decoded = reader.read(0);
         byte[] encoded = png ? encodePng(decoded) : encodeJpeg(decoded);
-        if (encoded.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(Reason.TOO_LARGE);
+        if (encoded.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
         return new SanitizedImage(encoded, png ? "image/png" : "image/jpeg", width, height);
     }
 
     private static void validateDimensions(int width, int height) {
         if (width <= 0 || height <= 0 || width > MAX_SIDE_PIXELS || height > MAX_SIDE_PIXELS
                 || (long) width * height > MAX_PIXELS) {
-            throw new HardwareInvalidImageException(Reason.DIMENSIONS_EXCEEDED);
+            throw new HardwareInvalidImageException(HardwareInvalidImageReason.DIMENSIONS_EXCEEDED);
         }
     }
 
@@ -92,12 +92,12 @@ public class DealImageSanitizer {
             if ("jpeg".equalsIgnoreCase(format) || "png".equalsIgnoreCase(format)) return reader;
             reader.dispose();
         }
-        throw new HardwareInvalidImageException(Reason.UNSUPPORTED_TYPE);
+        throw new HardwareInvalidImageException(HardwareInvalidImageReason.UNSUPPORTED_TYPE);
     }
 
     private static byte[] encodePng(BufferedImage image) throws IOException {
         var out = new ByteArrayOutputStream();
-        if (!ImageIO.write(image, "png", out)) throw new HardwareInvalidImageException(Reason.CORRUPT);
+        if (!ImageIO.write(image, "png", out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
         return out.toByteArray();
     }
 
@@ -110,7 +110,7 @@ public class DealImageSanitizer {
             graphics.dispose();
         }
         var out = new ByteArrayOutputStream();
-        if (!ImageIO.write(rgb, "jpeg", out)) throw new HardwareInvalidImageException(Reason.CORRUPT);
+        if (!ImageIO.write(rgb, "jpeg", out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
         return out.toByteArray();
     }
 }

@@ -6,6 +6,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Bileşen/ürün teknik değerleri. Sayısal alanlar pozitif ve üst sınırlıdır (kapasite en çok
+ * 1048576 GB, saat 20000 MHz, çekirdek 1024, güç 10000 W); metinler en çok 32 karakterdir,
+ * {@code <}, {@code >} ve kontrol karakteri içeremez. null değer "bilinmiyor" demektir.
+ */
 @Embeddable
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

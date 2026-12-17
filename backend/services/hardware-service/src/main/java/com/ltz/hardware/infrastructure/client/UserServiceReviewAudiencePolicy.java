@@ -51,6 +51,11 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
         }
     }
 
+    /**
+      * Bir toplu yanıtı doğrular ve reddedilen yazarları {@code denied}'a ekler. Her yazar için tam
+      * bir karar gelmelidir;
+     * ayar PUBLIC ya da (PRIVATE ve izin yok) dışındaysa yanıt güvenilmez sayılır.
+     */
     private static boolean collect(JsonNode root, List<UUID> batch, Set<UUID> denied) {
         JsonNode decisions = root == null ? null : root.get("decisions");
         if (decisions == null || !decisions.isArray() || decisions.size() != batch.size()) return false;
@@ -69,6 +74,7 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
         return remaining.isEmpty();
     }
 
+    /** Karar nesnesinin alan türlerini denetler. */
     private static boolean typed(JsonNode item) {
         JsonNode owner = item.get("ownerId");
         JsonNode allowed = item.get("allowed");

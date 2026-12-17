@@ -20,6 +20,7 @@ public final class HardwareDeviceJwtValidator {
 
     private HardwareDeviceJwtValidator() { }
 
+    /** Süre, issuer ve {@code shape} denetimlerini birleştirir. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, Clock clock) {
         var timestamp = new JwtTimestampValidator(HardwareJwtValidators.CLOCK_SKEW);
         timestamp.setClock(clock);
@@ -27,6 +28,12 @@ public final class HardwareDeviceJwtValidator {
                 jwt -> shape(jwt, clock));
     }
 
+    /**
+     * Cihaz token biçimi: {@code typ=dev+jwt}, kid, audience {@code hardware-service}, sub ve
+     * account_id kanonik UUID, scope'ta senkronizasyon izni, jti, iat/nbf/exp mevcut ve tutarlı,
+      * ömür en çok 60 sn. Herhangi bir sapma tek tip "invalid_token" hatasına döner (ayrıntı
+      * sızmaz).
+     */
     private static OAuth2TokenValidatorResult shape(Jwt jwt, Clock clock) {
         try {
             var issued = jwt.getIssuedAt();

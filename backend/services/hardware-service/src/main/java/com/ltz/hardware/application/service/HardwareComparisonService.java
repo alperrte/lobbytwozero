@@ -24,6 +24,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Yan yana karşılaştırma. Profil ve profil bileşeni karşılaştırmasında iki taraf da isteyen kullanıcıya ait
+ * olmalıdır (aksi 404). Katalog karşılaştırması iki aktif ürünün aynı kategoride olmasını ister. Kapasite
+ * toplamı yalnız bilinen kapasiteleri sayar; kapasitesi bilinmeyen adetler ayrı raporlanır.
+ */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class HardwareComparisonService {

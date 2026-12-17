@@ -19,10 +19,16 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Kullanıcının paylaştığı donanım fırsatı. Alanlar {@link Details} üzerinden doğrulanır;
+ * silme yumuşaktır (içerik alanları null'lanır, durum DELETED olur). Oy/yorum sayaçları
+ * entity üzerinden yazılmaz.
+ */
 @Entity
 @Table(name = "hardware_deal_posts")
 @Getter
 public class HardwareDealPost {
+    /** Bitiş tarihi en fazla bu kadar ileri olabilir. */
     private static final Duration MAX_END = Duration.ofDays(366);
 
     @Id private UUID id;
@@ -40,7 +46,10 @@ public class HardwareDealPost {
     @Column(name = "ends_at") private Instant endsAt;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16) private DealContentStatus status;
-    /** Counters change only through atomic bulk updates, so an author edit never overwrites them. */
+    /**
+     * Sayaçlar yalnız atomik toplu güncellemeyle değişir (insertable/updatable=false); yazar
+     * düzenlemesi ezmez.
+     */
     @Column(name = "upvote_count", insertable = false, updatable = false) private int upvoteCount;
     @Column(name = "downvote_count", insertable = false, updatable = false) private int downvoteCount;
     @Column(name = "comment_count", insertable = false, updatable = false) private int commentCount;
@@ -88,8 +97,13 @@ public class HardwareDealPost {
         deletedAt = updatedAt;
     }
 
+    /** Bitiş zamanı geçtiyse true; bitiş tarihi olmayan fırsat süresiz sayılır. */
     public boolean expired(Instant now) { return endsAt != null && !endsAt.isAfter(now); }
 
+    /**
+     * Tüm alanları doğrulayarak atar. Fiyat varsa para birimi zorunludur; bitiş tarihi geçmişe
+     * en çok 60 sn (saat farkı payı), ileriye en çok 366 gün olabilir.
+     */
     private void apply(Details details) {
         this.category = Objects.requireNonNull(details.category());
         this.title = clean(details.title(), 3, 160, true);
@@ -120,6 +134,7 @@ public class HardwareDealPost {
         return result;
     }
 
+    /** Fiyat negatif olamaz, en çok 2 ondalık ve 10 tam basamak taşır; 2 ondalığa tamamlanır. */
     private static BigDecimal price(BigDecimal value) {
         if (value == null) return null;
         if (value.signum() < 0 || value.scale() > 2 || value.precision() - value.scale() > 10) {
@@ -128,6 +143,7 @@ public class HardwareDealPost {
         return value.setScale(2, RoundingMode.UNNECESSARY);
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
         var now = Instant.now();
         updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** {@code caseColor} is optional; when omitted the profile starts with {@link CaseColor#BLACK}. */
+/** Yeni profil; {@code caseColor} isteğe bağlıdır, verilmezse {@link CaseColor#BLACK} atanır. */
 public record CreateHardwareProfileRequest(
         @NotBlank @Size(max = 100) @Pattern(regexp = "[^\\p{Cntrl}<>]*") String name,
         @NotNull DeviceType deviceType,

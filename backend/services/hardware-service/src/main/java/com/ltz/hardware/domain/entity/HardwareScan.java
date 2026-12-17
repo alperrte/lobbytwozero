@@ -8,7 +8,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Validated hardware description, never proof of physical-device authenticity. */
+/**
+ * Masaüstü uygulamasından gelen doğrulanmış donanım tarifi; cihazın fiziksel olarak gerçek
+ * olduğunun kanıtı değildir. Şema sürümü 1, en çok 32 bileşen, bileşen anahtarları benzersizdir.
+ */
 public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component> components) {
     public HardwareScan {
         if (schemaVersion != 1 || capturedAt == null || components == null || components.isEmpty()
@@ -22,6 +25,9 @@ public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component
         capturedAt = capturedAt.truncatedTo(ChronoUnit.MICROS);
     }
 
+    /**
+     * Tarama zamanı geçmişte en çok 24 saat, gelecekte en çok 5 dakika (saat farkı payı) olabilir.
+     */
     public void validateTime(Instant now) {
         if (capturedAt.isBefore(now.minus(24, ChronoUnit.HOURS))
                 || capturedAt.isAfter(now.plus(5, ChronoUnit.MINUTES))) {
@@ -29,6 +35,10 @@ public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component
         }
     }
 
+    /**
+     * Taranan tek parça. Metinler CatalogText ile temizlenir; spesifikasyon metinleri 32 karakterle
+     * sınırlıdır. {@code componentKey} aynı cihazdaki parçayı taramalar arasında eşleştirir.
+     */
     public record Component(UUID componentKey, ComponentCategory category, String modelName,
             String brandName, int quantity, HardwareSpecifications specifications) {
         public Component {

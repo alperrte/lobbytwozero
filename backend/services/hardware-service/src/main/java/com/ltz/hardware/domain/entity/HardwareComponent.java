@@ -14,6 +14,11 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Profildeki tek bir donanım parçası. {@code source} MANUAL (kullanıcı girişi) ya da
+ * DESKTOP_SYNC (masaüstü taramasından gelen, {@code syncComponentKey} ile eşleşen) olur.
+ * Adet 1-128 arasındadır; marka seçilmişse ürün de seçilmiş olmalıdır.
+ */
 @Entity
 @Table(name = "hardware_profile_components")
 @Getter
@@ -66,12 +71,17 @@ public class HardwareComponent {
         return value.strip();
     }
 
+    /**
+     * Elle düzenleme: kaynağı MANUAL yapar ve senkronizasyon anahtarını siler, böylece sonraki
+     * taramalar bu satırın üzerine yazmaz.
+     */
     public void replaceWith(HardwareComponent replacement) {
         copyDetails(replacement);
         source = "MANUAL";
         syncComponentKey = null;
     }
 
+    /** Masaüstü taramasından bileşen üretir; tarama anahtarı eşleştirme için saklanır. */
     public static HardwareComponent desktop(UUID profileId, HardwareScan.Component scanned) {
         var component = new HardwareComponent(profileId, scanned.selection(), scanned.quantity());
         component.source = "DESKTOP_SYNC";
@@ -79,6 +89,9 @@ public class HardwareComponent {
         return component;
     }
 
+    /**
+     * Yalnız aynı senkronizasyon anahtarına sahip DESKTOP_SYNC satırı tarama değeriyle güncellenir.
+     */
     public void replaceFromScan(HardwareScan.Component scanned) {
         if (!"DESKTOP_SYNC".equals(source) || !Objects.equals(syncComponentKey, scanned.componentKey())) {
             throw new IllegalArgumentException("Senkronizasyon anahtarı uyuşmuyor");
@@ -86,6 +99,10 @@ public class HardwareComponent {
         copyDetails(desktop(profileId, scanned));
     }
 
+    /**
+      * Aynı profile ait bileşenin alanlarını kopyalar; updatedAt kesin artan tutulur (+1
+      * mikrosaniye).
+     */
     private void copyDetails(HardwareComponent replacement) {
         if (!profileId.equals(replacement.profileId)) throw new IllegalArgumentException("Profil uyuşmuyor");
         this.category = replacement.category;

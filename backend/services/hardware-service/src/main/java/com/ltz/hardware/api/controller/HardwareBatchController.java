@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HW-17: Profil başına sayfalama penceresiyle birden çok owner profilinin bileşenlerini tek istekte okur. */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/batch")
 public class HardwareBatchController {

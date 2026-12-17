@@ -12,6 +12,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/**
+  * Donanım profilleri; sahiplik sorguları her zaman {@code userId} ile birlikte çalışır (IDOR
+  * koruması).
+ */
 public interface HardwareProfileRepository extends JpaRepository<HardwareProfile, UUID> {
     interface DeviceTypeCount {
         DeviceType getDeviceType();

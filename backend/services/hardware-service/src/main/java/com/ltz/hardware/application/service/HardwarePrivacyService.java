@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -25,6 +26,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Profil gizliliği ve paylaşım görünümü. Gizlilik ayarını yalnız profil sahibi (sürüm kontrolüyle) değiştirir.
+ * Paylaşılan görünümde sahip her şeyi görür; diğerleri için Social/User kararı {@code allowed} olmalı ve
+ * profilin görünürlüğü o kararı (arkadaş mı) karşılamalıdır, aksi halde profilin varlığı sızmasın diye 404 döner.
+ * Alanlar ve kategoriler görüntüleyici için süzülür; gizli alanlar yanıtta null olur.
+ */
+@Slf4j
 @Service
 public class HardwarePrivacyService {
     private final HardwareProfileRepository profiles;
@@ -110,8 +118,9 @@ public class HardwarePrivacyService {
     private HardwareVisibilityPolicy.Decision externalDecision(UUID viewer, UUID owner) {
         try {
             return policy.evaluate(viewer, owner);
-        } catch (RuntimeException _) {
-            // Provider failures must not distinguish a hidden resource from a missing one.
+        } catch (RuntimeException exception) {
+            // Sağlayıcı hatasında karar verilemez: erişim reddedilir (fail closed), böylece çağıran 404 görür.
+            log.warn("Gizlilik kararı alınamadı, erişim reddedildi: {}", exception.getClass().getSimpleName());
             return new HardwareVisibilityPolicy.Decision(false, false);
         }
     }

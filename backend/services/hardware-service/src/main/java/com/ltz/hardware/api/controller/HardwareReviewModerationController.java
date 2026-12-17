@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HW-13: Yetkili moderatör için yorum raporları ve HIDE/RESTORE aksiyonu. */
 @RestController
 @RequestMapping("/api/v1/hardware/moderation/reviews/{reviewId}")
 public class HardwareReviewModerationController {

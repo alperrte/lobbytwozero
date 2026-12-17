@@ -20,17 +20,31 @@ import com.ltz.hardware.application.port.HardwareReviewAudiencePolicy;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 
+/**
+  * Yorum listesi, puan özeti ve yazar sorguları. Bir yorum yalnız VISIBLE iken ve izleyiciye
+  * uygunsa görünür: izleyici kendi
+  * yorumunu her zaman görür; başkalarının yorumları kitle kararına ({@code Decision.allowOthers})
+  * ve engelli yazarlara göre süzülür.
+ */
 @Repository
 public class HardwareReviewSearch {
     private static final String RATING = "rating";
     private final EntityManager entityManager;
     public HardwareReviewSearch(EntityManager entityManager) { this.entityManager = entityManager; }
 
-    /** REPEATABLE_READ liste transaction'ının aynı snapshot'ındaki tüm adaylar; yorum gövdesi yüklenmez. */
+    /**
+     * REPEATABLE_READ liste transaction'ının aynı snapshot'ındaki tüm adaylar; yorum gövdesi
+     * yüklenmez.
+     */
     public Set<UUID> authors(UUID productId) {
         return authors(Set.of(productId));
     }
 
+    /**
+      * Görünür yorumların farklı yazarları; sonuç {@code MAX_AUTHORS + 1} ile sınırlanır, böylece
+      * çağıran
+     * sınır aşımını (gizlilik kararını topluca reddetmeyi) anlayabilir.
+     */
     public Set<UUID> authors(Set<UUID> productIds) {
         return new HashSet<>(entityManager.createQuery("""
                 select distinct r.userId from HardwareReview r
@@ -39,8 +53,18 @@ public class HardwareReviewSearch {
                 .setMaxResults(HardwareReviewAudiencePolicy.MAX_AUTHORS + 1).getResultList());
     }
 
+    /**
+     * Ürünün görünür yorumları. Sıralama: çağıranın kendi yorumu her zaman ilk sayfanın başında,
+     * sonra createdAt ve id artan. Sayım sorgusunda sıralama eklenmez.
+     */
     public Specification<HardwareReview> visible(UUID productId, UUID viewer, Decision decision) {
-        return (root, query, cb) -> filter(root, cb, productId, viewer, decision);
+        return (root, query, cb) -> {
+            if (query != null && !Long.class.equals(query.getResultType())) {
+                var ownFirst = cb.selectCase().when(cb.equal(root.get("userId"), viewer), 0).otherwise(1);
+                query.orderBy(cb.asc(ownFirst), cb.asc(root.get("createdAt")), cb.asc(root.get("id")));
+            }
+            return filter(root, cb, productId, viewer, decision);
+        };
     }
 
     private Predicate filter(Root<HardwareReview> root, CriteriaBuilder cb,
@@ -48,6 +72,10 @@ public class HardwareReviewSearch {
         return cb.and(cb.equal(root.get("productId"), productId), visibleTo(root, cb, viewer, decision));
     }
 
+    /**
+      * VISIBLE durumu ve izleyici kitlesi: kendi yorumu her zaman, başkaları yalnız izinliyse ve
+      * yazar engelli listesinde değilse.
+     */
     private Predicate visibleTo(Root<HardwareReview> root, CriteriaBuilder cb, UUID viewer, Decision decision) {
         var own = cb.equal(root.get("userId"), viewer);
         Predicate audience = own;
@@ -58,6 +86,10 @@ public class HardwareReviewSearch {
         return cb.and(cb.equal(root.get("status"), HardwareReviewStatus.VISIBLE), audience);
     }
 
+    /**
+      * Süzülmüş görünür yorumların sayısı ve ortalama puanı (2 ondalığa HALF_UP yuvarlanır); yorum
+      * yoksa ortalama null.
+     */
     public RatingSummary summary(UUID productId, UUID viewer, Decision decision) {
         var cb = entityManager.getCriteriaBuilder();
         var query = cb.createTupleQuery();
@@ -69,6 +101,9 @@ public class HardwareReviewSearch {
         return new RatingSummary(count, roundedAverage((Number) result.get(1)));
     }
 
+    /**
+     * Birden çok ürün için aynı özeti tek sorguda hesaplar; yorumu olmayan ürün haritada yer almaz.
+     */
     public Map<UUID, CatalogReviewSummary> catalogSummaries(Set<UUID> productIds, UUID viewer, Decision decision) {
         var cb = entityManager.getCriteriaBuilder();
         var query = cb.createTupleQuery();

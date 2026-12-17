@@ -5,6 +5,10 @@ import com.ltz.hardware.domain.entity.HardwareReviewReport;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Yorum raporunu yanıta çevirir. Durum boşsa NOT_AVAILABLE; outbox PENDING ise teslim durumu NOT_DELIVERED,
+ * aksi halde NOT_VERIFIED döner (teslim ayrıca doğrulanmaz).
+ */
 public final class HardwareReviewReportMapper {
     private HardwareReviewReportMapper() { }
 

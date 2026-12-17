@@ -32,6 +32,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Katalog ürünü yönetimi ve arama. Yazma işlemleri yazma yetkisi, iyimser sürüm kontrolü ve aynı işlemde
+ * denetim kaydı ister; markalar aktif olmalıdır. Okumalar yalnız ACTIVE ürünleri döner.
+ */
 @Service
 public class HardwareCatalogService {
     private final HardwareProductRepository products;
@@ -108,6 +112,10 @@ public class HardwareCatalogService {
         return listPage(filter, page, size, discovery);
     }
 
+    /**
+     * Filtreden dinamik sorgu kurar; aralık geçersizse reddeder. {@code discovery} açıksa yalnız CPU, anakart, RAM,
+     * depolama ve GPU döner ve aynı anlık görüntüden yorum özetleri eklenir. Sıralama normalizedModel, id'dir.
+     */
     private HardwareCatalogPageResponse<HardwareProductResponse> listPage(HardwareCatalogFilter filter, int page, int size, boolean discovery) {
         var viewer = actor.requireUserId();
         if (!filter.isRangesValid()) throw new IllegalArgumentException("Geçersiz teknik aralık");

@@ -12,6 +12,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Senkronizasyon yanıtlarını üretir. İstek parmak izi profil, kullanıcı, cihaz, izin kuşağı, sürüm, sıra
+ * ve tarama içeriğinin JSON'unun SHA-256 özetidir; aynı Idempotency-Key ile farklı içerik tespit edilir.
+ * İzin durumu kayıt yoksa NOT_GRANTED sayılır.
+ */
 @Component
 public class HardwareSyncMapper {
     private final ObjectMapper json;

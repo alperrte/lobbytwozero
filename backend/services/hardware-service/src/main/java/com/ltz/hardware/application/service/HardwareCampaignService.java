@@ -20,6 +20,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Katalog ürünlerine bağlı kampanya yönetimi. Yazma işlemleri yazma yetkisi ve iyimser sürüm ister, denetim
+ * kaydı aynı işlemde yazılır. Oluşturma {@code productId} ister ve sürüm kabul etmez; güncelleme sürüm ister,
+ * ürün değiştirilemez. Ürün aktif olmalıdır. Okumalar yalnız görünür (geçerlilik penceresindeki) kampanyaları döner.
+ */
 @Service
 public class HardwareCampaignService {
     private final HardwareCampaignRepository campaigns;

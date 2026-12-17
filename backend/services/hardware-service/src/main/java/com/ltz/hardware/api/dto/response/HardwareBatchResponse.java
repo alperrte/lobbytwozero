@@ -4,6 +4,7 @@ import com.ltz.hardware.domain.enums.DeviceType;
 import java.util.List;
 import java.util.UUID;
 
+/** Toplu profil okumasının sonucu: her profil için sürüm, cihaz türü ve istenen bileşen sayfası. */
 public record HardwareBatchResponse(List<Profile> profiles) {
     public record Profile(UUID profileId, long profileVersion, DeviceType deviceType,
             List<HardwareComponentResponse> components, Page page) { }

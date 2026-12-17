@@ -6,6 +6,12 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+/**
+  * Senkronizasyon önizleme ve uygulama için hız sınırları (dakika penceresi, {@code
+  * hardware_write_limits}):
+  * önizleme kullanıcı başına 20/dk; uygulama kullanıcı başına 30/dk ve cihaz başına 10/dk; bağlantı
+  * ucu (özetlenmiş) 120/dk.
+ */
 @Repository
 public class HardwareSyncLimits {
     private final JdbcTemplate jdbc;
@@ -27,6 +33,10 @@ public class HardwareSyncLimits {
         acquire("sync-peer:" + HardwareSyncDigest.hash(peer), 120);
     }
 
+    /**
+      * Sayacı atomik artırır; satır dönmezse limit dolmuştur ({@code
+      * HardwareReviewWriteRepository.acquire} ile aynı mantık).
+     */
     private void acquire(String key, int limit) {
         var rows = jdbc.queryForList("""
             INSERT INTO hardware_write_limits(bucket_key,window_start,hits)

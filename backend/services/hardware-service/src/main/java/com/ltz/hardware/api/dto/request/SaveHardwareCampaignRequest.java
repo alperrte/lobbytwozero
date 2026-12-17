@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Create uses productId and no version; update uses version and an immutable product reference. */
+/** Oluşturmada {@code productId} verilir, sürüm verilmez; güncellemede sürüm verilir, ürün değiştirilemez. */
 public record SaveHardwareCampaignRequest(
         UUID productId,
         @PositiveOrZero Long version,

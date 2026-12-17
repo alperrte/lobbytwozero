@@ -23,12 +23,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
 
-/** Sabit allowlist, iç adres engeli, yönlendirme/çerez/kimlik bilgisi yok, gövde ve toplam süre sınırlı. */
+/**
+ * Sabit allowlist, iç adres engeli, yönlendirme/çerez/kimlik bilgisi yok, gövde ve toplam süre
+ * sınırlı.
+ */
 @Component
 public class DealLinkHttpClient implements DealLinkSource {
     private static final int MAX_PAGE_BYTES = 1024 * 1024;
     private static final Duration TOTAL = Duration.ofSeconds(5);
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NEVER).build();
 
     @Override
@@ -49,6 +53,7 @@ public class DealLinkHttpClient implements DealLinkSource {
         return exchange(uri, "image/", DealImageSanitizer.MAX_SIZE_BYTES, false, TOTAL).map(Page::body);
     }
 
+    /** Ana makinenin tüm DNS kayıtları genel adres olmalıdır; çözümlenemeyen ad reddedilir. */
     private static boolean resolvesPublicly(URI uri) {
         try {
             for (var address : InetAddress.getAllByName(uri.getHost())) {
@@ -60,6 +65,12 @@ public class DealLinkHttpClient implements DealLinkSource {
         }
     }
 
+    /**
+      * Tek GET isteği: yönlendirme yok, yalnız sıkıştırmasız (identity) 200 yanıtı ve beklenen
+      * içerik türü kabul edilir.
+      * Gövde {@code maxBytes} ile sınırlanır; toplam süre aşılırsa istek iptal edilir ve boş sonuç
+      * döner.
+     */
     Optional<Page> exchange(URI uri, String expectedType, int maxBytes, boolean truncate, Duration total) {
         var request = HttpRequest.newBuilder(uri).timeout(total).header("Accept", expectedType + ("image/".equals(expectedType)
                 ? "jpeg,image/png" : "")).header("User-Agent", "LTZ-LinkPreview/1.0").GET().build();
@@ -78,6 +89,7 @@ public class DealLinkHttpClient implements DealLinkSource {
         }
     }
 
+    /** Başlıklar gövdeden önce denetlenir; kabul edilmezse gövde hiç okunmaz. */
     private static boolean accepted(HttpResponse.ResponseInfo info, String expectedType) {
         var encoding = info.headers().firstValue("Content-Encoding").orElse("identity");
         return info.statusCode() == 200 && "identity".equalsIgnoreCase(encoding)

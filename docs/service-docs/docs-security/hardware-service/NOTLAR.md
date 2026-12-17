@@ -5,6 +5,22 @@
 
 ## Bilinen durumlar
 
+- 2026-12-17: Süresi dolmuş erişim çerezi ile gelen güvenli olmayan istekler (POST/PUT/DELETE; gateway
+  `Authorization` başlığını iletmez) CSRF filtresine takılıp 403 `ACCESS_DENIED` dönüyordu; istemci yalnız 401'de
+  yenilediği için "işleme izin verilmedi" görünüyordu. `Authorization` başlığı olmayan `CsrfException` artık her uçta
+  401 `AUTHENTICATION_REQUIRED` döner (CSRF reddi sürer); bearer ile izin eksikliği 403 `ACCESS_DENIED` kalır.
+  `HardwareAuthIntegrationTest` kapsar. Hata kodu/gövde sözleşmesi `docs/api.md` HARDWARE bölümünde ayrıca tutulmadığı için değişmedi.
+- 2026-12-17: BE-02/03/04 temizliği: ProblemDetail kod/mesajları `HardwareProblems` sabitlerinde toplandı;
+  `DealLinkPreviewStatus`, `HardwareInvalidImageReason`, `PcPartImportOutcome` kendi dosyalarına çıkarıldı (sabit adlar
+  ve JSON değerleri aynı); `Unavailable*Policy` sınıfları yalnız test kaynaklarında kullanıldığından test dizinine taşındı.
+  Dış karar catch blokları (gizlilik, yorum kitlesi, cihaz, 500 işleyicisi) fail-closed kalır ve istisna sınıf adını loglar
+  (mesaj/kimlik bilgisi loglanmaz). Icecat boru hattı (`OpenIcecatClient` vb.) bean olarak vardır ancak üretim kodunda
+  çağıran/zamanlayıcı yoktur; yalnız okuma tarafı (`HardwareCatalogSourceRepository.load`) bağlıdır.
+- 2026-12-17 (BE-07): Kampanya yorumları ve ürün yorumları yanıtlarına `authorId` eklendi; silinmiş yorumda null,
+  moderasyon yanıtlarındaki gömülü yorumda her zaman null'dır. Kimlik yalnız zaten dönen kayıtlarda açılır
+  (görünürlük/engel filtresi değişmedi); ad/avatar istemcide User batch ucundan çözülür. Ürün yorum listesinde
+  çağıranın kendi yorumu SQL sıralamasıyla (`CASE`) ilk sırada gelir; `reviews/mine` ürün özetini tek toplu sorguyla yükler.
+  Migration yok. `backend.mjs --modules services/hardware-service` EXIT 0, 744 test.
 - 2026-11-12: Performance → Hardware owner profil doğrulaması gerçek servislerle kabul edildi;
   Hardware'ın `summary:read` üretim tüketicisi ve owner `performance-summary` ucu eklendi.
   Dört servisli runtime **28/28 PASS**, Hardware **609 test / %93,77** ve servis pre-push PASS.

@@ -12,6 +12,14 @@ import javax.xml.stream.XMLStreamException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+  * {@link IcecatCatalogPort}'un Icecat Open Catalog gerçeklemesi: kategori listesi, günlük/tam
+  * dizin, ürün ve görsel indirir.
+  * Tüm çağrılar {@code IcecatProperties.ready()} ister, boyut sınırlıdır ve {@code
+  * IcecatHttpClient} üzerinden gider.
+  * Görsel yalnız medya hakları doğrulanmışsa indirilir. Şu an main kodunda bu bağlantı noktasını
+  * çağıran bir içe aktarıcı yoktur.
+ */
 @Component
 public class OpenIcecatClient implements IcecatCatalogPort {
     private final IcecatHttpClient http;

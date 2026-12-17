@@ -13,7 +13,14 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
-/** Separate offline CLI entry point: never registered as a web runner or endpoint. */
+/**
+  * PC part veri setini içe aktaran ayrı, çevrimdışı CLI girişi; web çalıştırıcısı veya endpoint
+  * olarak asla kayıt
+  * edilmez. Kullanım: {@code <veri-dizini> [--execute] [--batch=N]}. Varsayılan kuru çalıştırmadır
+  * (dry-run, yazmaz);
+  * {@code --execute} ile Flyway migrate edilir ve veri yazılır. Yalnız yerel geliştirme ortamında
+  * çalışır.
+ */
 public final class PcPartImportCommand {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PcPartImportCommand.class);
     private static final String POSTGRES = "postgres";
@@ -28,6 +35,12 @@ public final class PcPartImportCommand {
         }
     }
 
+    /**
+      * Sırayla: ortam doğrulama, veri seti okuma (sağlama toplamı denetimli), {@code hardware_db}
+      * bağlantısı, Flyway ve içe aktarma.
+      * Sorun veya atlanan satır varsa {@code IMPORT_REQUIRES_REVIEW} ile başarısız olur (süreç
+      * sıfırdan farklı kodla çıkar).
+     */
     static void execute(String[] args, Map<String, String> environment) throws IOException {
         validateEnvironment(environment);
         Options options = options(args);
@@ -65,6 +78,10 @@ public final class PcPartImportCommand {
         return new Options(Path.of(args[0]), dryRun, batchSize);
     }
 
+    /**
+      * Yalnız yerel geliştirme: {@code dev} profili, {@code hardware_db} ve yerel veritabanı
+      * sunucusu; aksi halde {@code LOCAL_DEVELOPMENT_ONLY}.
+     */
     static void validateEnvironment(Map<String, String> environment) {
         if (!"dev".equals(environment.get("SPRING_PROFILES_ACTIVE"))
                 || !"hardware_db".equals(environment.get("DB_HARDWARE_NAME"))

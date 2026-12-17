@@ -6,9 +6,11 @@ import com.ltz.hardware.api.dto.response.HardwareOwnReviewPageResponse;
 import com.ltz.hardware.api.dto.response.HardwareProductResponse.CatalogReviewSummary;
 import com.ltz.hardware.api.dto.response.HardwareReviewPageResponse;
 import com.ltz.hardware.api.dto.response.HardwareReviewResponse;
+import com.ltz.hardware.api.dto.response.ReviewProductSummary;
 import com.ltz.hardware.application.mapper.HardwareReviewMapper;
 import com.ltz.hardware.application.port.CurrentActor;
 import com.ltz.hardware.application.port.HardwareReviewAudiencePolicy;
+import com.ltz.hardware.domain.entity.HardwareProduct;
 import com.ltz.hardware.domain.entity.HardwareReview;
 import com.ltz.hardware.domain.enums.CatalogStatus;
 import com.ltz.hardware.domain.enums.HardwareReviewStatus;
@@ -20,12 +22,20 @@ import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewWrit
 import java.util.UUID;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Genel katalog ürünleri için yorum akışı. Yazma işlemleri hız sınırına (20/dk) ve ürünün aktif olmasına tabidir;
+ * güncelle/sil yalnız sahibine açıktır (aksi 404) ve sürüm doğrulanır. Başkalarının yorumu yalnız VISIBLE ise ve
+ * yazar kitlesi kararı (engel/gizlilik) izin veriyorsa görünür; karar alınamazsa başkalarının yorumları kapatılır.
+ */
+@Slf4j
 @Service
 public class HardwareReviewService {
     private final HardwareReviewRepository reviews;
@@ -102,7 +112,7 @@ public class HardwareReviewService {
         var viewer = actor.requireUserId();
         requireActiveProduct(productId);
         var access = decision(viewer, search.authors(productId));
-        var result = reviews.findAll(search.visible(productId, viewer, access), pageable(page, size));
+        var result = reviews.findAll(search.visible(productId, viewer, access), PageRequest.of(page, size));
         return new HardwareReviewPageResponse(result.stream().map(r -> mapper.toResponse(r, viewer)).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages(), search.summary(productId, viewer, access));
     }
@@ -114,11 +124,17 @@ public class HardwareReviewService {
                 : search.catalogSummaries(activeProductIds, viewer, decision(viewer, authors));
     }
 
+    /** Sayfadaki tüm ürünler tek toplu sorguyla (marka dahil) yüklenir; ürün bulunamazsa product null kalır. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareOwnReviewPageResponse mine(int page, int size) {
         var viewer = actor.requireUserId();
         var result = reviews.findAllByUserIdAndStatusNot(viewer, HardwareReviewStatus.DELETED, pageable(page, size));
-        return new HardwareOwnReviewPageResponse(result.stream().map(r -> mapper.toResponse(r, viewer)).toList(),
+        var productIds = result.stream().map(HardwareReview::getProductId).collect(Collectors.toSet());
+        Map<UUID, ReviewProductSummary> summaries = productIds.isEmpty() ? Map.of()
+                : products.findWithBrands(productIds).stream()
+                        .collect(Collectors.toMap(HardwareProduct::getId, mapper::productSummary));
+        return new HardwareOwnReviewPageResponse(result.stream()
+                .map(r -> mapper.toResponse(r, viewer, summaries.get(r.getProductId()))).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -132,7 +148,10 @@ public class HardwareReviewService {
         try {
             var result = audience.evaluate(viewer, authors);
             return result == null ? HardwareReviewAudiencePolicy.Decision.denyOthers() : result;
-        } catch (RuntimeException _) {
+        } catch (RuntimeException exception) {
+            // Sağlayıcı hatasında başkalarının yorumları kapatılır (fail closed).
+            log.warn("Yorum kitlesi kararı alınamadı, başkalarının yorumları gizlendi: {}",
+                    exception.getClass().getSimpleName());
             return HardwareReviewAudiencePolicy.Decision.denyOthers();
         }
     }

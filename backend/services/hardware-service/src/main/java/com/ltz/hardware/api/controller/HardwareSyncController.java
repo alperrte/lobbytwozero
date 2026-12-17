@@ -24,6 +24,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-07: Sürekli donanım senkronizasyonu için izin (consent) yönetimi ve
+ * cihazdan gelen idempotent snapshot uygulaması.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/{profileId}")
 public class HardwareSyncController {

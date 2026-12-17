@@ -47,6 +47,10 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * Kampanya forumu: gönderi, görsel, oy, yorum, rapor ve bağlantı önizleme uç noktaları.
+ * İstemci IP'si servis katmanına hız sınırı için iletilir; sahiplik ve sürüm kontrolleri servislerde yapılır.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/deal-posts")
 public class HardwareDealPostController {
@@ -124,6 +128,10 @@ public class HardwareDealPostController {
         return ok().body(images.put(id, file.getBytes(), servlet.getRemoteAddr()));
     }
 
+    /**
+     * Görsel kullanıcı içeriğidir: nosniff ve {@code sandbox} CSP ile sunulur, böylece tarayıcı içeriği
+     * betik/belge olarak yorumlamaz.
+     */
     @GetMapping("/{id}/image")
     @Operation(summary = "Kampanya forumu: gönderi görselinin baytları")
     public ResponseEntity<byte[]> image(@PathVariable UUID id) {

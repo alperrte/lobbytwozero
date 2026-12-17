@@ -12,6 +12,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Cihaz taramasının önizlemesi. Profil sahibi olmak, açık işleme onayı ve geçerli tarama zamanı gerekir;
+ * önizleme hız sınırına tabidir. Hiçbir şey kaydedilmez, yalnız profil sürümüyle birlikte sonuç döner.
+ */
 @Service
 public class HardwareScanService {
     private final CurrentActor actor;

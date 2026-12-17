@@ -8,7 +8,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** User'ın global görünürlük, arkadaşlık ve çift yönlü engel kararı yerel alan gizliliğiyle birlikte uygulanır. */
+/**
+ * User'ın global görünürlük, arkadaşlık ve çift yönlü engel kararı yerel alan gizliliğiyle birlikte
+ * uygulanır.
+ */
 @Component
 public class UserServiceHardwareVisibilityPolicy implements HardwareVisibilityPolicy {
     private final HardwareClientProperties properties;
@@ -36,6 +39,10 @@ public class UserServiceHardwareVisibilityPolicy implements HardwareVisibilityPo
         }
     }
 
+    /**
+      * Tek sahiplik kararı bekler; tür, kimlik veya ayar bozuksa her şey reddedilir (kapalı
+      * varsayılan).
+     */
     private static Decision decision(JsonNode root, UUID ownerId) {
         JsonNode decisions = root == null ? null : root.get("decisions");
         if (decisions == null || !decisions.isArray() || decisions.size() != 1) return new Decision(false, false);

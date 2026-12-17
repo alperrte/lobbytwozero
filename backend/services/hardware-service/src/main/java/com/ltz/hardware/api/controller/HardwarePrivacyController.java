@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HW-08: Profil gizlilik kurallarının okunması/güncellenmesi ve görüntüleyiciye göre süzülmüş paylaşım görünümü. */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/{profileId}")
 public class HardwarePrivacyController {

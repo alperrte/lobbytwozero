@@ -8,6 +8,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 
+/**
+ * Profil gizliliği: genel görünürlük ile alan (en çok 6) ve kategori (en çok 12) bazlı görünürlük; profil sürümü
+ * gerekir.
+ */
 public record UpdateHardwarePrivacyRequest(
         @NotNull @PositiveOrZero Long profileVersion,
         @NotNull HardwareVisibility visibility,

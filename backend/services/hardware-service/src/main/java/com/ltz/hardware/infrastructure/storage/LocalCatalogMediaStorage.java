@@ -16,11 +16,20 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import org.springframework.stereotype.Component;
 
-/** Explicit local-development adapter. No production storage service is provisioned. */
+/**
+  * Katalog görselleri için açık bir yerel geliştirme bağdaştırıcısı; üretim için bir depolama
+  * servisi sağlanmamıştır.
+  * Görsel PNG olarak yeniden kodlanır (yeniden kodlama dosya içeriğini temizler), en çok 5.000.000
+  * bayt, 4096 piksel kenar
+  * ve 4 milyon piksel olabilir. Anahtar içeriğin SHA-256 özeti + {@code .png}'dir (içerik
+  * adreslemeli). Yol kaçışı ve
+ * sembolik bağ reddedilir, yazma geçici dosya + atomik taşıma ile yapılır.
+ */
 @Component
 public class LocalCatalogMediaStorage implements CatalogMediaStorage {
     private final IcecatProperties properties;
     public LocalCatalogMediaStorage(IcecatProperties properties) { this.properties = properties; }
+    /** Yalnız yerel medya ve medya hakları açıkça etkinse kullanılabilir. */
     @Override public boolean available() { return properties.isLocalMediaEnabled() && properties.isMediaRightsVerified(); }
     @Override public Stored store(byte[] input) {
         if (!available() || input.length > 5_000_000) throw new IllegalArgumentException("MEDIA_DISABLED_OR_TOO_LARGE");
@@ -68,6 +77,10 @@ public class LocalCatalogMediaStorage implements CatalogMediaStorage {
             Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } finally { Files.deleteIfExists(temporary); }
     }
+    /**
+      * Yalnız {@code <64 onaltılık>.png} biçimli anahtarı ve kök dizin içindeki normal dosyayı okur
+      * (sembolik bağ izlenmez).
+     */
     @Override public byte[] read(String key) {
         if (!available() || !key.matches("[a-f0-9]{64}\\.png")) throw new IllegalArgumentException("MEDIA_KEY");
         try {

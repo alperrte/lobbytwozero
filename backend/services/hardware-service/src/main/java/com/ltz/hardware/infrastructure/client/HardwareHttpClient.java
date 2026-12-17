@@ -36,6 +36,7 @@ public class HardwareHttpClient {
                 .exchange((request, response) -> readJson(response));
     }
 
+    /** Yalnız 200 ve JSON içerik türünü kabul eder; gövde 64 KiB'ı aşarsa hata verir. */
     private static byte[] readJson(ClientHttpResponse response) throws IOException {
         if (response.getStatusCode().value() != 200) throw new IOException("Service response unavailable");
         if (response.getHeaders().getContentType() == null
@@ -47,6 +48,10 @@ public class HardwareHttpClient {
         return bytes;
     }
 
+    /**
+      * Performance cihaz kontrolü: yalnız 204 cihazın hesaba ait ve etkin olduğunu gösterir; gövde
+      * okunmaz.
+     */
     boolean activeDevice(URI uri, String authorization) {
         return client.get().uri(uri).header(HttpHeaders.AUTHORIZATION, authorization)
                 .exchange((request, response) -> response.getStatusCode().value() == 204);

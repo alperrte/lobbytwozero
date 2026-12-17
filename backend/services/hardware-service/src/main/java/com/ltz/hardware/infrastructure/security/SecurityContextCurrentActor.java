@@ -7,6 +7,10 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/**
+ * Güvenlik bağlamındaki doğrulanmış kullanıcıyı verir. Hesap için etkin bir silme çiti
+ * (erasure fence) varsa erişim reddedilir; denetimi {@code HardwareAccountAccessGuard} yapar.
+ */
 @Component
 public class SecurityContextCurrentActor implements CurrentActor {
     private final com.ltz.hardware.infrastructure.persistence.repository.HardwareAccountAccessGuard guard;

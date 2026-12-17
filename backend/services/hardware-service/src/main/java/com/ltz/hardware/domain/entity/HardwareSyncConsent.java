@@ -12,6 +12,11 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Profilin masaüstü cihazından senkronizasyon izni. {@code generation} her yeni izinde değişir;
+ * eski izne ait istekler bu yüzden reddedilir. {@code lastSequence} ve {@code lastCapturedAt}
+ * geri sarmayı (tekrar/eski paket) engeller.
+ */
 @Entity
 @Table(name = "hardware_sync_consents")
 @Getter
@@ -39,6 +44,11 @@ public class HardwareSyncConsent {
         grant(deviceId);
     }
 
+    /**
+      * Yeni izin verir: yeni generation üretir, sıra ve zaman sayaçlarını sıfırlar. İzin zaten
+      * aktifse
+     * çakışma sayılır.
+     */
     public void grant(UUID deviceId) {
         if (GRANTED.equals(status)) throw new HardwareConflictException();
         this.deviceId = Objects.requireNonNull(deviceId);
@@ -58,11 +68,19 @@ public class HardwareSyncConsent {
         updatedAt = revokedAt;
     }
 
+    /**
+     * Cihaz izin verilen cihaz değilse bulunamadı, izin iptal edilmişse ya da generation
+     * uyuşmuyorsa çakışma fırlatır.
+     */
     public void requireGrant(UUID device, UUID expectedGeneration) {
         if (!deviceId.equals(device)) throw new HardwareNotFoundException();
         if (!GRANTED.equals(status) || !generation.equals(expectedGeneration)) throw new HardwareConflictException();
     }
 
+    /**
+     * Başarılı senkronizasyondan sonra sayaçları ilerletir. Sıra numarası kesin artmalı ve
+     * tarama zamanı geriye gitmemelidir; aksi hâlde (tekrar/eski paket) çakışma fırlatılır.
+     */
     public void advance(long sequence, Instant capturedAt, Instant appliedAt) {
         if (!GRANTED.equals(status) || sequence <= lastSequence ||
                 (lastCapturedAt != null && capturedAt.isBefore(lastCapturedAt))) throw new HardwareConflictException();

@@ -20,7 +20,11 @@ import java.util.Locale;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Criteria values are bound parameters; no SQL identifiers come from the request. */
+/**
+  * Katalog ürün listesi için JPA {@code Specification} üretir. Değerler bağlı parametredir; SQL
+  * kimlikleri
+ * istekten gelmez. Arama {@code LIKE} ile yapılır, özel karakterler {@code '!'} ile kaçışlanır.
+ */
 public final class HardwareCatalogSearch {
     private static final String JSONB_EXTRACT_PATH_TEXT = "jsonb_extract_path_text";
     private static final String TYPED_SPECS = "typedSpecs";
@@ -28,13 +32,14 @@ public final class HardwareCatalogSearch {
     private HardwareCatalogSearch() { }
 
     public record NumericRange(String attribute, Integer min, Integer max) { }
-    /** Case-insensitive match against any of {@code values}; no values means no condition. */
+    /** Değerlerden herhangi biriyle büyük/küçük harf duyarsız eşleşme; değer yoksa koşul yoktur. */
     public record TextValue(String attribute, List<String> values) { }
-    /** The column must equal any of {@code values}; no values means no condition. */
+    /** Sütun değerlerden birine eşit olmalıdır; değer yoksa koşul yoktur. */
     public record NumericIn(String attribute, List<Integer> values) { }
     /**
-     * Exact match on a key inside the source's typed_specs JSON; {@code key} always comes from a server-side allowlist.
-     * Several values are alternatives (OR).
+      * Kaynağın {@code typed_specs} JSON'undaki bir anahtarda tam eşleşme; {@code key} her zaman
+      * sunucu tarafı izin listesinden gelir.
+     * Birden çok değer alternatiftir (OR).
      */
     public record TypedSpec(String key, List<String> texts, List<Integer> numbers) {
         public TypedSpec {
@@ -43,15 +48,23 @@ public final class HardwareCatalogSearch {
         }
         public boolean active() { return !texts.isEmpty() || !numbers.isEmpty(); }
     }
-    /** The text under {@code key} must start with any of {@code prefixes} (lower-case, from a server-side allowlist). */
+    /**
+      * {@code key} altındaki metin {@code prefixes} değerlerinden biriyle (küçük harf, sunucu izin
+      * listesinden) başlamalıdır.
+     */
     public record TypedPrefix(String key, List<String> prefixes) { }
 
+    /**
+      * {@code required} ise anahtar dolu olmalıdır: null, boş veya {@code "false"} olmayan bir
+      * değer.
+     */
     public record TypedPresence(String key, boolean required) { }
     public record Selection(String model, CatalogStatus status,
             com.ltz.hardware.domain.enums.ComponentCategory category, List<UUID> brandIds, String brand) { }
     public record Constraints(List<NumericRange> ranges, List<NumericIn> numbers, List<TextValue> texts,
             List<TypedSpec> typed, List<TypedPrefix> prefixes, List<TypedPresence> present) { }
 
+    /** Seçim ve kısıtlamaları tek bir koşulda birleştirir (hepsi AND). */
     public static Specification<HardwareProduct> matching(Selection selection, Constraints constraints) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -68,6 +81,13 @@ public final class HardwareCatalogSearch {
         };
     }
 
+    /**
+      * Teknik değerler yalnız DOĞRULANMIŞ (VERIFIED) kaynaklarda aranır; ürünün en az bir kaynağı
+      * tüm koşulları sağlamalıdır
+      * ({@code EXISTS} alt sorgusu). Sayısal değer {@code jsonb_extract_path_text(typed_specs,
+      * anahtar, 'number')} ile, metin ise
+     * {@code 'text'} ile okunur.
+     */
     private static void typedSpecs(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             List<TypedSpec> typed, List<TypedPrefix> prefixes, List<TypedPresence> present, List<Predicate> predicates) {
         List<TypedSpec> active = typed.stream().filter(TypedSpec::active).toList();
@@ -110,14 +130,19 @@ public final class HardwareCatalogSearch {
     }
 
     private static final int MAX_SEARCH_TOKENS = 8;
-    /** Tokens shorter than this match only at the start of a word; longer ones may match anywhere in a word. */
+    /**
+      * Bu uzunluktan kısa belirteçler yalnız kelime başında eşleşir; uzun olanlar kelimenin içinde
+      * de eşleşebilir.
+     */
     private static final int SUBSTRING_FROM = 3;
 
     /**
-     * Free-text search: the text is split on spaces and every token must match the model or one of its
-     * brands, so {@code "amd ryzen 98"} finds the Ryzen 9 9800X3D. A short token such as {@code "r"} matches only
-     * the start of a word (model words begin after a space or hyphen); a token of three or more
-     * characters also matches inside a word ({@code "x3d"}).
+      * Serbest metin araması: metin boşluklardan bölünür (en çok 8 belirteç) ve her belirteç
+      * modelle ya da markalardan biriyle
+      * eşleşmelidir; {@code "amd ryzen 98"} Ryzen 9 9800X3D'yi bulur. {@code "r"} gibi kısa
+      * belirteç yalnız kelime başında
+      * (model kelimeleri boşluk veya tireden sonra başlar), üç ve daha uzun belirteç ({@code
+      * "x3d"}) kelime içinde de eşleşir.
      */
     private static void search(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb, String text,
             List<Predicate> predicates) {
@@ -136,9 +161,10 @@ public final class HardwareCatalogSearch {
         }
     }
 
-    /** {@code token} is already LIKE-escaped with {@code '!'}. */
+    /** {@code token} zaten {@code '!'} ile LIKE kaçışlıdır. */
     private static Predicate wordMatch(CriteriaBuilder cb, Expression<String> path, String token) {
-        // A token that does not start with a letter or digit (an escaped "!"/"%"/"_" or punctuation) has no word start to anchor to.
+        // Harf veya rakamla başlamayan belirtecin (kaçışlı "!"/"%"/"_" ya da noktalama)
+        // bağlanacağı bir kelime başı yoktur; her yerde aranır.
         if (token.length() >= SUBSTRING_FROM || !Character.isLetterOrDigit(token.codePointAt(0))) {
             return cb.like(path, "%" + token + "%", '!');
         }
@@ -146,6 +172,10 @@ public final class HardwareCatalogSearch {
                 cb.like(path, "%-" + token + "%", '!'));
     }
 
+    /**
+      * Marka kimliği veya adıyla süzer; yalnız aktif markalar sayılır, çoklu marka eşleşmesi için
+      * sonuç DISTINCT yapılır.
+     */
     private static void manufacturer(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             List<UUID> brandIds, String name, List<Predicate> predicates) {
         if (brandIds.isEmpty() && (name == null || name.isBlank())) return;

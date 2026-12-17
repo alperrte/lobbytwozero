@@ -14,6 +14,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/**
+ * Kullanıcı JWT'sini {@link AuthenticatedActor} kimliğine çevirir. Bilinen roller {@code ROLE_*}
+ * olur; ADMIN katalog yazma iznini, ADMIN ve MODERATOR yorum moderasyon iznini alır.
+ * {@code roles} claim'i yalnız metinlerden oluşmuyorsa hiç yetki verilmez.
+ */
 @Component
 public class HardwareJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     private static final String ADMIN = "ADMIN";

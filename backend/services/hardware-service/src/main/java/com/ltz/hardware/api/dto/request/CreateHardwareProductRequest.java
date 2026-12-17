@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Set;
 import java.util.UUID;
 
+/** Katalog ürünü oluşturma; markalar aktif olmalıdır, gerekçe denetim kaydına yazılır. */
 public record CreateHardwareProductRequest(
         @NotNull ComponentCategory category,
         @NotBlank @Size(max = 160) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String model,

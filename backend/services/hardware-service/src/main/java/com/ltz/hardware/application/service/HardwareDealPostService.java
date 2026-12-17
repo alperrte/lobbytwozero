@@ -27,6 +27,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Kampanya forumu gönderileri ve oyları. Yazma işlemleri hız sınırına tabidir; günlük gönderi sınırı
+ * {@code DAILY_POST_LIMIT}, aynı kullanıcının aktif aynı başlığı yinelemesi çakışmadır. Gönderiyi yalnız sahibi
+ * günceller/siler (aksi 404); yazar kendi gönderisine oy veremez. Gizli gönderiyi yalnız yazarı görebilir.
+ */
 @Service
 public class HardwareDealPostService {
     static final int DAILY_POST_LIMIT = 10;
@@ -140,6 +145,7 @@ public class HardwareDealPostService {
         return voteResponse(id, null);
     }
 
+    /** Oy değişiminin {@code counted} yöndeki sayaca etkisi: -1, 0 veya +1. */
     private static int delta(DealVoteDirection previous, DealVoteDirection next, DealVoteDirection counted) {
         return (next == counted ? 1 : 0) - (previous == counted ? 1 : 0);
     }
@@ -154,6 +160,7 @@ public class HardwareDealPostService {
         return mapper.toResponse(post, viewer, jdbc.votesAmong(viewer, Set.of(id)).get(id), jdbc.imagesAmong(Set.of(id)).get(id));
     }
 
+    /** Silinmemiş ve VISIBLE gönderiyi döner; gizli veya silinmiş gönderi 404 gibi davranır. */
     HardwareDealPost visiblePost(UUID id) {
         return posts.findByIdAndStatusNot(id, DealContentStatus.DELETED)
                 .filter(p -> p.getStatus() == DealContentStatus.VISIBLE).orElseThrow(HardwareNotFoundException::new);

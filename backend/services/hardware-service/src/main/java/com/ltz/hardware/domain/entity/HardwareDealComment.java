@@ -14,6 +14,10 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Fırsat gönderisine yapılan yorum; {@code parentId} doluysa yanıttır. Silme yumuşaktır:
+ * durum DELETED olur ve gövde null'lanır, satır ağaç yapısı için kalır.
+ */
 @Entity
 @Table(name = "hardware_deal_comments")
 @Getter
@@ -43,6 +47,10 @@ public class HardwareDealComment {
         updatedAt = createdAt;
     }
 
+    /**
+      * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+      * fırlatır.
+     */
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }

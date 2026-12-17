@@ -13,6 +13,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.EnumType;
 import java.time.Instant;
 
+/**
+ * Katalogdaki üretici markası. Ad {@link CatalogText} ile temizlenir; büyük/küçük harften
+ * bağımsız benzersizlik için {@code normalizedName} ayrıca tutulur. Yalnız ACTIVE marka
+ * yeniden adlandırılabilir veya arşivlenebilir.
+ */
 @Entity
 @Table(name = "hardware_brands")
 @Getter
@@ -39,6 +44,10 @@ public class HardwareBrand {
         rename(name);
     }
 
+    /**
+      * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+      * fırlatır.
+     */
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }
@@ -60,6 +69,7 @@ public class HardwareBrand {
         touch();
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
         Instant now = Instant.now();
         updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;

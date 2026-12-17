@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+/** Senkronizasyon için SHA-256 özeti (hex) üretir. */
 public final class HardwareSyncDigest {
     private HardwareSyncDigest() { }
     public static String hash(String value) {

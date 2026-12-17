@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
-/** {@code caseColor} is optional; when omitted the stored colour is kept (backward compatible). */
+/** Profil güncelleme; {@code profileVersion} iyimser kilit içindir, {@code caseColor} verilmezse mevcut renk korunur. */
 public record UpdateHardwareProfileRequest(
         @NotNull @PositiveOrZero Long profileVersion,
         @NotBlank @Size(max = 100) @Pattern(regexp = "[^\\p{Cntrl}<>]*") String name,

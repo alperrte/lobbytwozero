@@ -19,6 +19,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-02/HW-03: Sahibi olunan profile bileşen ekleme, güncelleme ve kaldırma;
+ * iyimser kilit için istemcinin güncel profil sürümü gerekir.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/{profileId}/components")
 public class HardwareComponentController {
@@ -44,6 +48,7 @@ public class HardwareComponentController {
                 .body(service.update(profileId, componentId, request));
     }
 
+    /** Kaldırma sonrası yeni profil sürümü {@code X-Profile-Version} başlığıyla döner. */
     @DeleteMapping("/{componentId}")
     @Operation(summary = "HW-03: Sahibi olunan profilden bileşeni kaldırır")
     public ResponseEntity<Void> remove(@PathVariable UUID profileId, @PathVariable UUID componentId,

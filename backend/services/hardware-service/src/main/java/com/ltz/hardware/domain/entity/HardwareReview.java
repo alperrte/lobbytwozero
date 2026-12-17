@@ -16,6 +16,11 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Ürün yorumu ve puanı. Metin {@link HardwareReviewText}, puan {@link HardwareReviewRating}
+ * kurallarıyla doğrulanır; {@code bodyHash} tekrar/kopya yorum denetimi için normalize
+ * edilmiş metnin SHA-256 özetidir. Silme yumuşaktır (metin, özet ve puan null'lanır).
+ */
 @Entity
 @Table(name = "hardware_reviews")
 @Getter
@@ -44,6 +49,10 @@ public class HardwareReview {
         update(body, rating);
     }
 
+    /**
+      * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+      * fırlatır.
+     */
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }
@@ -66,6 +75,10 @@ public class HardwareReview {
         deletedAt = updatedAt;
     }
 
+    /**
+     * Moderasyon geçişi: HIDE yalnız VISIBLE, diğer eylem yalnız HIDDEN yorum üzerinde geçerlidir;
+     * uymayan durumda HardwareConflictException fırlatılır.
+     */
     public void moderate(HardwareReviewModerationAction action) {
         Objects.requireNonNull(action);
         var expected = action == HardwareReviewModerationAction.HIDE
@@ -76,6 +89,7 @@ public class HardwareReview {
         touch();
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
         var now = Instant.now();
         updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;

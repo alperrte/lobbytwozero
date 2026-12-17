@@ -6,6 +6,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Open Icecat kaynağı portu: sınıflandırma (taxonomy), indeks, ürün içeriği ve görsel okuma.
+ * Bootstrap indeksi {@code files.index}, günlük güncelleme {@code daily.index} dosyasından okunur.
+ */
 public interface IcecatCatalogPort {
     record Entry(String id, ComponentCategory category, Instant updatedAt, boolean removed, long row) { }
     record Batch(String generated, long rowOffset, boolean complete, List<Entry> entries) { }

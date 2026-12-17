@@ -2,10 +2,10 @@ package com.ltz.hardware.application.service;
 
 import com.ltz.hardware.api.dto.response.DealLinkPreviewResponse;
 import com.ltz.hardware.api.dto.response.DealLinkPreviewResponse.PreviewImage;
-import com.ltz.hardware.api.dto.response.DealLinkPreviewResponse.Status;
 import com.ltz.hardware.application.port.CurrentActor;
 import com.ltz.hardware.application.port.DealLinkSource;
 import com.ltz.hardware.domain.entity.DealUrl;
+import com.ltz.hardware.domain.enums.DealLinkPreviewStatus;
 import com.ltz.hardware.domain.exception.HardwareInvalidImageException;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewWriteRepository;
 import java.net.URI;
@@ -32,14 +32,14 @@ public class HardwareDealLinkPreviewService {
         var viewer = actor.requireUserId();
         var uri = URI.create(DealUrl.clean(url));
         writes.limit(viewer, peer, false);
-        if (!source.supportsPage(uri)) return DealLinkPreviewResponse.empty(Status.UNSUPPORTED_HOST);
+        if (!source.supportsPage(uri)) return DealLinkPreviewResponse.empty(DealLinkPreviewStatus.UNSUPPORTED_HOST);
         var page = source.page(uri);
-        if (page.isEmpty()) return DealLinkPreviewResponse.empty(Status.UNAVAILABLE);
+        if (page.isEmpty()) return DealLinkPreviewResponse.empty(DealLinkPreviewStatus.UNAVAILABLE);
         var meta = DealLinkMetaParser.parse(page.get());
         if (meta.title() == null && meta.description() == null && meta.image() == null) {
-            return DealLinkPreviewResponse.empty(Status.UNAVAILABLE);
+            return DealLinkPreviewResponse.empty(DealLinkPreviewStatus.UNAVAILABLE);
         }
-        return new DealLinkPreviewResponse(Status.OK, meta.title(), meta.description(), image(uri, meta.image()));
+        return new DealLinkPreviewResponse(DealLinkPreviewStatus.OK, meta.title(), meta.description(), image(uri, meta.image()));
     }
 
     /** Görsel önerisi isteğe bağlıdır: okunamayan, büyük veya JPEG/PNG olmayan görsel sessizce atlanır. */

@@ -13,7 +13,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
-/** Feed filters and orders. Every order ends with createdAt DESC, id DESC so paging is stable. */
+/**
+  * Fırsat akışı süzgeci ve sıralaması. Yalnız VISIBLE gönderiler listelenir; POPULAR sıralaması son
+  * 7 günle
+  * sınırlıdır. Aramada başlık ve gövde küçük harfe çevrilip {@code LIKE} ile ({@code \} kaçışlı)
+  * aranır.
+ * Her sıralama {@code createdAt DESC, id DESC} ile biter, böylece sayfalama kararlı kalır.
+ */
 @Component
 public class HardwareDealSearch {
     public static final Duration POPULAR_WINDOW = Duration.ofDays(7);
@@ -35,6 +41,10 @@ public class HardwareDealSearch {
         };
     }
 
+    /**
+      * {@code popularityScore} veritabanında üretilen bir sütundur: (yukarı oy - aşağı oy) * 2 +
+      * yorum sayısı.
+     */
     public Sort order(DealSort sort) {
         var tie = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         return switch (sort) {
@@ -44,6 +54,10 @@ public class HardwareDealSearch {
         };
     }
 
+    /**
+      * Kullanıcı metnindeki LIKE joker karakterlerini ({@code % _ \}) kaçışlayıp {@code %metin%}
+      * desenini üretir.
+     */
     private static String pattern(String query) {
         if (query == null || query.isBlank()) return null;
         var escaped = query.strip().toLowerCase(Locale.ROOT)

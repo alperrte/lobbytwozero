@@ -8,6 +8,10 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Birden çok profil için sayfa penceresi isteği (en çok 20 profil, sayfa boyutu en çok 100); toplam satır sınırı
+ * serviste denetlenir.
+ */
 public record HardwareBatchRequest(@NotNull @Size(min = 1, max = 20)
         List<@NotNull @Valid ProfilePage> profiles) {
     public record ProfilePage(@NotNull UUID profileId, @NotNull @Min(0) @Max(10000) Integer page,

@@ -21,6 +21,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Yorum raporu oluşturma ve raporlayanın kendi raporunu okuması. Yorum kilitlenir; kullanıcı kendi yorumunu
+ * raporlayamaz, yorum VISIBLE olmalı ve rapor eden kişi yazar kitlesi kararına göre görebilmelidir (aksi 404).
+ * Aynı yorum bir kullanıcı tarafından bir kez raporlanır. Rapor, denetim kaydı ve outbox olayı aynı işlemde yazılır.
+ */
 @Service
 public class HardwareReviewReportService {
     private final HardwareReviewRepository reviews;

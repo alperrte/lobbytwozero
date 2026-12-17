@@ -19,7 +19,13 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
-/** Only English source feature names are mapped; units remain explicit, unknowns remain null. */
+/**
+  * Icecat live API yanıtını {@code HardwareCatalogContent}'e çevirir. Yalnız İngilizce özellik
+  * adları eşlenir,
+  * birimler açık kalır, bilinmeyen değerler null olur. Kimlik/kategori uyuşmazlığı veya demo hesap
+  * içeriği reddedilir.
+ * Görseller yalnız herkese açık ve izinli türlerden, en çok 4 adet alınır.
+ */
 @Component
 public class IcecatProductParser {
     private static final Pattern GTIN = Pattern.compile("\\d{8,14}");
@@ -96,6 +102,10 @@ public class IcecatProductParser {
         }
         return List.copyOf(result);
     }
+    /**
+      * Yalnız herkese açık (IsPrivate=0) ve izinli türdeki 500x500 görseli alır; adres resmi Icecat
+      * ana makinesi olmalıdır.
+     */
     private Asset asset(JsonNode image, String model) {
         String type = image.path("Type").asString();
         if (!"0".equals(image.path("IsPrivate").asString())
@@ -107,6 +117,10 @@ public class IcecatProductParser {
         IcecatHttpClient.requireOfficial(uri);
         return new Asset(id, uri, model, "Y".equals(image.path("IsMain").asString()));
     }
+    /**
+      * HTML etiketlerini temizler ve uzunluğu sınırlar; boş veya değer olmayan düğüm için null
+      * döner.
+     */
     static String optional(JsonNode value, int limit) {
         if (!value.isValueNode() || value.isNull()) return null;
         String raw = value.asString().replaceAll("<[^>]*>", "").strip();

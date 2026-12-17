@@ -15,21 +15,29 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Fixed official hosts, no redirects, capped streams and server-side token headers only. */
+/**
+  * Icecat istemcisi: yalnız sabit resmi ana makineler, yönlendirme yok, boyut sınırlı akış,
+  * token'lar yalnız
+  * sunucu tarafı başlıklarda. İstekler saniyede en fazla bire düşürülür; 429/5xx için üç denemeye
+  * kadar
+ * üstel bekleme uygulanır. Icecat içe aktarma hattının parçasıdır; şu an main kodundan çağrılmaz.
+ */
 @Component
 public class IcecatHttpClient {
     private static final Set<String> HOSTS = Set.of("data.icecat.biz", "live.icecat.biz", "images.icecat.biz",
             "images2.icecat.biz", "objects.icecat.biz");
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
     private final RestClient client;
     private final HttpClient http;
     private final IcecatProperties properties;
     private long nextRequest;
     public IcecatHttpClient(IcecatProperties properties) {
         this.properties = properties;
-        http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+        http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NEVER).build();
         var factory = new JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(60));
+        factory.setReadTimeout(READ_TIMEOUT);
         client = RestClient.builder().requestFactory(factory).build();
     }
 
@@ -56,6 +64,10 @@ public class IcecatHttpClient {
         throw new IllegalStateException("ICECAT_RETRY_EXHAUSTED");
     }
 
+    /**
+      * URL resmi Icecat ana makinesi mi ve DNS kayıtları genel adres mi diye doğrular (SSRF
+      * engeli); aksi halde hata fırlatır.
+     */
     public static void requireOfficial(URI uri) {
         if (!officialAuthority(uri)) {
             throw new IllegalArgumentException("ICECAT_UNSAFE_URL");
@@ -76,6 +88,7 @@ public class IcecatHttpClient {
                 && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 
+    /** Yerel, özel, bağlantı-yerel, multicast ve IPv6 ULA (fc00::/7) adreslerini özel sayar. */
     private static boolean privateAddress(InetAddress address) {
         var bytes = address.getAddress();
         return address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isSiteLocalAddress()
@@ -88,6 +101,7 @@ public class IcecatHttpClient {
         http.close();
     }
 
+    /** Okunan bayt sayısı {@code maximum}'u aşarsa {@code ICECAT_RESPONSE_LIMIT} ile durur. */
     public static InputStream bounded(InputStream input, long maximum) {
         return new FilterInputStream(input) {
             private long count;
@@ -106,6 +120,7 @@ public class IcecatHttpClient {
         };
     }
 
+    /** İstekler arasına en az 1 saniye koyar (Icecat hız sınırına uyum). */
     private synchronized void pace() {
         long remaining = nextRequest - System.currentTimeMillis();
         if (remaining > 0) pause(remaining);

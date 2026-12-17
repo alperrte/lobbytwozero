@@ -13,7 +13,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Her okumada yeni, hesaba bağlı summary:read token'ı; bozuk/erişilemeyen yanıt asla boş özet sayılmaz. */
+/**
+ * Her okumada yeni, hesaba bağlı summary:read token'ı; bozuk/erişilemeyen yanıt asla boş özet
+ * sayılmaz.
+ */
 @Component
 public class PerformanceServiceSummaryReader implements PerformanceSummaryReader {
     private static final Map<String, String> UNITS = Map.of("CPU_TEMP_C", "°C", "GPU_TEMP_C", "°C",
@@ -45,6 +48,12 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
         }
     }
 
+    /**
+      * Yanıtı sıkı doğrular: profil kimliği eşleşmeli, metrik adları tekil olmalı, metrik sayıları
+      * toplamı örnek sayısına
+      * ve en yeni ölçüm zamanı {@code lastMeasuredAt}'e eşit olmalıdır. Tutarsızlık hata sayılır
+      * (boş özet döndürülmez).
+     */
     private static HardwarePerformanceSummaryResponse parse(JsonNode root, UUID profileId) {
         if (root == null || !profileId.toString().equals(text(root, "hardwareProfileId"))) throw invalid();
         long sessions = count(root, "sessionCount");
@@ -66,6 +75,10 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
         return new HardwarePerformanceSummaryResponse(profileId, sessions, samples, last, metrics);
     }
 
+    /**
+      * Tek metrik satırı: birim bilinen metriğin birimiyle uyuşmalı, 0 ≤ min ≤ ortalama ≤ max ve
+      * ilk ölçüm ≤ son ölçüm olmalıdır.
+     */
     private static Metric metric(JsonNode row, long sessions) {
         String name = text(row, "metric");
         String unit = text(row, "unit");

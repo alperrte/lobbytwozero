@@ -13,6 +13,9 @@ public record HardwareClientProperties(URI userServiceUrl, URI performanceServic
         if (clientSecret.length() > 256) throw new IllegalArgumentException("Invalid Hardware service credential");
     }
 
+    /**
+     * Adres yalnız şema+makine(+port) olmalıdır; yol, sorgu, parça ve kullanıcı bilgisi reddedilir.
+     */
     private static void requireOrigin(URI uri) {
         if (uri == null || uri.getHost() == null || uri.getRawUserInfo() != null
                 || uri.getRawQuery() != null || uri.getRawFragment() != null

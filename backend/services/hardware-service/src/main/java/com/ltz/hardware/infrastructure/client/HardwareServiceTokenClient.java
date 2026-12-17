@@ -26,6 +26,7 @@ public class HardwareServiceTokenClient {
         this.mapper = mapper;
     }
 
+    /** User servisinin gizlilik kararı uç noktası için hesaba bağlı olmayan token. */
     String userToken() { return issue("user-service", "privacy:read", null); }
 
     String deviceVerificationToken(UUID accountId) {
@@ -34,11 +35,18 @@ public class HardwareServiceTokenClient {
 
     String summaryToken(UUID accountId) { return performanceToken(accountId, "summary:read"); }
 
+    /** Performance token'ı daima bir hesaba bağlanır. */
     private String performanceToken(UUID accountId, String scope) {
         if (accountId == null) throw new IllegalArgumentException("Account binding required");
         return issue("performance-service", scope, accountId);
     }
 
+    /**
+      * Auth'tan hedef servis ve kapsam için kısa ömürlü token alır. Yanıt doğrulanır: tür {@code
+      * Bearer},
+      * token boşluksuz ve ≤16 KiB, süre 1-60 sn, istenen kapsam yanıttaki kapsamlar arasında
+      * olmalıdır.
+     */
     private String issue(String audience, String scope, UUID accountId) {
         if (!properties.configured()) throw new IllegalStateException("Hardware service credential unavailable");
         var request = new HardwareServiceTokenRequest("hardware-service", properties.clientSecret(), audience, accountId);

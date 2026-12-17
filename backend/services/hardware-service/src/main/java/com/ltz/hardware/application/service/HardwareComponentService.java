@@ -14,6 +14,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Profil bileşeni ekleme/güncelleme/silme. Profil {@code findOwnedForUpdate} ile kilitlenir (sahibi değilse 404),
+ * istemcinin profil sürümü doğrulanır ve her değişiklik {@code touch()} ile profil sürümünü artırır.
+ */
 @Service
 public class HardwareComponentService {
     private final HardwareProfileRepository profiles;
@@ -71,6 +75,10 @@ public class HardwareComponentService {
         return profile.getVersion();
     }
 
+    /**
+     * Katalog seçimi ile elle girişi ayırır: ürün verilmişse model/marka alanı elle girilemez, kategori ürünle
+     * aynı olmalı ve marka o ürün için tanımlı olmalıdır; ürün verilmemişse marka kimliği kullanılamaz.
+     */
     private HardwareComponent resolve(UUID profileId, SaveHardwareComponentRequest request) {
         var specs = mapper.toSpecifications(request.specifications());
         String modelName = request.modelName();

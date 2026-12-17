@@ -13,6 +13,10 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Yoruma yapılan şikâyet. {@code outboxEventId} bu şikâyetin moderasyon outbox olayına
+ * işaret eder; neden ve açıklama oluşturulduktan sonra değişmez.
+ */
 @Entity
 @Table(name = "hardware_review_reports")
 @Getter

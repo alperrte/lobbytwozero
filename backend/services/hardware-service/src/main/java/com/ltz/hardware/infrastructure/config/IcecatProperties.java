@@ -4,7 +4,12 @@ import java.nio.file.Path;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
-/** No ENV contract is introduced. Operators must approve and provision secure configuration. */
+/**
+  * {@code ltz.hardware.icecat.*} ayarları (Icecat içe aktarma hattı ve yerel medya). Yeni bir ENV
+  * sözleşmesi
+  * getirmez; güvenli yapılandırmayı işletmenin onaylayıp sağlaması gerekir. Jeton değerleri {@code
+  * toString}'de gizlenir.
+ */
 @Component
 @ConfigurationProperties(prefix = "ltz.hardware.icecat")
 public class IcecatProperties {
@@ -17,10 +22,9 @@ public class IcecatProperties {
     private Path mediaDirectory = Path.of("var", "hardware-media");
     private int batchSize = 30;
 
+    /** İçe aktarma ancak etkin, hesap doğrulanmış ve her iki jeton dolu ise çalışabilir. */
     public boolean ready() { return enabled && accountVerified && !apiToken.isBlank() && !contentToken.isBlank(); }
-    public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean value) { enabled = value; }
-    public boolean isAccountVerified() { return accountVerified; }
     public void setAccountVerified(boolean value) { accountVerified = value; }
     public boolean isMediaRightsVerified() { return mediaRightsVerified; }
     public void setMediaRightsVerified(boolean value) { mediaRightsVerified = value; }
@@ -33,6 +37,7 @@ public class IcecatProperties {
     public Path getMediaDirectory() { return mediaDirectory; }
     public void setMediaDirectory(Path value) { mediaDirectory = value; }
     public int getBatchSize() { return batchSize; }
+    /** Toplu iş boyutu 1-100 arasında olmalıdır. */
     public void setBatchSize(int value) {
         if (value < 1 || value > 100) throw new IllegalArgumentException("Invalid Icecat batch size");
         batchSize = value;

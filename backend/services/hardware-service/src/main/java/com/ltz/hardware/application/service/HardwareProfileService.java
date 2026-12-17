@@ -20,6 +20,11 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+/**
+ * Kullanıcının kendi bilgisayar profillerini yönetir. Güncelleme ve silme profili {@code findOwnedForUpdate} ile
+ * kilitler (sahibi değilse 404) ve istemci sürümünü doğrular. Kasa rengi verilmezse oluşturmada BLACK atanır,
+ * güncellemede mevcut renk korunur. Sayfa boyutu en fazla 100'dür.
+ */
 @Service
 public class HardwareProfileService {
     private final HardwareProfileRepository profiles;

@@ -2,6 +2,7 @@ package com.ltz.hardware.infrastructure.persistence.repository;
 
 import com.ltz.hardware.api.dto.response.HardwareCatalogSourceResponse;
 import com.ltz.hardware.api.dto.response.HardwareCatalogSourceResponse.Image;
+import com.ltz.hardware.domain.entity.CatalogSourceSpecs;
 import com.ltz.hardware.domain.entity.HardwareCatalogContent;
 import com.ltz.hardware.domain.entity.HardwareCatalogContent.Group;
 import com.ltz.hardware.domain.entity.HardwareCatalogContent.Value;
@@ -18,12 +19,27 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+  * Ürünlerin dış kaynak kayıtları ({@code hardware_product_sources}) ve medya kayıtları. Okuma
+  * tarafı ({@code load},
+  * {@code loadVerifiedSpecs}, {@code mediaKey}) katalog yanıtlarında kullanılır. Icecat'e özgü
+  * yazma yöntemleri
+  * ({@code find}, {@code conflicts}, {@code save}, {@code quarantine}, {@code mark}, {@code
+  * refreshed}, {@code media},
+  * {@code clearMedia}) içe aktarma hattı içindir; şu an main kodunda onları çağıran bir içe
+  * aktarıcı yoktur.
+ */
 @Repository
 public class HardwareCatalogSourceRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     public HardwareCatalogSourceRepository(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
+    /**
+      * Mevcut kaynak satırının özeti; içerik özeti ({@code hash}) değişmemiş içeriği atlamak için
+      * kullanılır.
+     */
     public record Existing(UUID id, UUID productId, String brand, String mpn, String hash, String quality) { }
+    /** Icecat kaynağını dış kimliğiyle bulur ve {@code FOR UPDATE} ile kilitler; yoksa null. */
     public Existing find(String externalId) {
         var rows = jdbc.query("""
             SELECT id,product_id,brand,mpn,content_hash,quality FROM hardware_product_sources
@@ -32,6 +48,11 @@ public class HardwareCatalogSourceRepository {
                 rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)), externalId);
         return rows.isEmpty() ? null : rows.getFirst();
     }
+    /**
+     * Başka bir DOĞRULANMIŞ kaynakla çakışma var mı: aynı marka+MPN ya da ortak GTIN.
+      * Not: SQL'deki jsonb {@code ?|} operatörü JDBC'de yer tutucu sayılabilir; çağrılmadığı için
+      * henüz doğrulanmadı.
+     */
     public boolean conflicts(HardwareCatalogContent content) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM hardware_product_sources WHERE quality='VERIFIED'
@@ -40,6 +61,10 @@ public class HardwareCatalogSourceRepository {
             """, Boolean.class, content.externalId(), content.brand(), content.mpn(),
                 "{" + String.join(",", content.gtins()) + "}"));
     }
+    /**
+      * Kaynağı DOĞRULANMIŞ olarak ekler ya da günceller (sağlayıcı + dış kimlik benzersizdir);
+      * sürüm artar, önceki sorun kodu silinir.
+     */
     public void save(UUID sourceId, UUID productId, HardwareCatalogContent content) {
         jdbc.update("""
             INSERT INTO hardware_product_sources(id,product_id,source_provider,external_product_id,category,
@@ -55,6 +80,10 @@ public class HardwareCatalogSourceRepository {
                     ? java.time.Instant.EPOCH : content.updatedAt()), content.contentHash(),
                 mapper.writeValueAsString(content.typedSpecs()), mapper.writeValueAsString(content.featureGroups()));
     }
+    /**
+      * İçeriği karantinaya alır (yoksa ürüne bağlanmamış bir satır olarak oluşturur) ve sorun
+      * kodunu yazar.
+     */
     public void quarantine(HardwareCatalogContent content, String code) {
         var existing = find(content.externalId());
         if (existing == null) {
@@ -66,6 +95,10 @@ public class HardwareCatalogSourceRepository {
                     content.locale(), code, content.contentHash());
         } else mark(content.externalId(), "QUARANTINED", code);
     }
+    /**
+      * Kaynağın kalitesini işaretler ve bağlı ürünlerin katalog yayınını kapatır ({@code
+      * catalog_published=false}).
+     */
     public void mark(String externalId, String quality, String code) {
         jdbc.update("""
             UPDATE hardware_product_sources SET quality=?,issue_code=?,updated_at=now(),version=version+1
@@ -76,9 +109,16 @@ public class HardwareCatalogSourceRepository {
             WHERE id IN (SELECT product_id FROM hardware_product_sources WHERE external_product_id=?)
             """, externalId);
     }
+    /** İçerik değişmediyse yalnız son eşitleme zamanını günceller. */
     public void refreshed(String externalId) {
         jdbc.update("UPDATE hardware_product_sources SET synced_at=now() WHERE external_product_id=?", externalId);
     }
+    /**
+      * Ürün başına tek DOĞRULANMIŞ kaynağı ve hakkı doğrulanmış görsellerini okur (görsel adresi
+      * API yoludur,
+      * dosya anahtarı dışarı verilmez). Aynı ürün için birden çok doğrulanmış kaynak varsa biri
+      * döner.
+     */
     public Map<UUID, HardwareCatalogSourceResponse> load(Collection<UUID> productIds) {
         if (productIds.isEmpty()) return Map.of();
         var parameters = new MapSqlParameterSource("productIds", productIds);
@@ -112,6 +152,28 @@ public class HardwareCatalogSourceRepository {
         });
         return result;
     }
+
+    /**
+      * Ürünlerin TÜM DOĞRULANMIŞ kaynaklarını (sağlayıcı + tipli değerler) tek sorguyla okur;
+      * {@link #load} ürün başına tek
+     * kaynak döner, karşılaştırma ise kaynak çelişkisini görebilmek için hepsini ister.
+     */
+    public Map<UUID, List<CatalogSourceSpecs>> loadVerifiedSpecs(Collection<UUID> productIds) {
+        if (productIds.isEmpty()) return Map.of();
+        var result = new HashMap<UUID, List<CatalogSourceSpecs>>();
+        new NamedParameterJdbcTemplate(jdbc).query("""
+            SELECT product_id,source_provider,typed_specs FROM hardware_product_sources
+            WHERE quality='VERIFIED' AND product_id IN (:productIds) ORDER BY product_id,source_provider,external_product_id
+            """, new MapSqlParameterSource("productIds", productIds), rs -> {
+                Map<String, Value> typed = mapper.readValue(rs.getString("typed_specs"),
+                        mapper.getTypeFactory().constructMapType(Map.class, String.class, Value.class));
+                result.computeIfAbsent(rs.getObject("product_id", UUID.class), key -> new ArrayList<>())
+                        .add(new CatalogSourceSpecs(rs.getString("source_provider"), typed));
+            });
+        return result;
+    }
+
+    /** Görsel kaydını ekler ya da günceller; kayıt PNG'dir ve hakkı doğrulanmış sayılır. */
     public void media(UUID sourceId, String assetId, com.ltz.hardware.application.port.CatalogMediaStorage.Stored stored,
             String alt, boolean primary) {
         jdbc.update("""
@@ -123,6 +185,10 @@ public class HardwareCatalogSourceRepository {
             """, UUID.randomUUID(), sourceId, assetId, stored.key(), stored.hash(), stored.width(), stored.height(), alt, primary);
     }
     public void clearMedia(UUID sourceId) { jdbc.update("DELETE FROM hardware_product_media WHERE source_id=?", sourceId); }
+    /**
+      * Görselin depolama anahtarı; yalnız DOĞRULANMIŞ kaynak, hakkı doğrulanmış medya, aktif ve
+      * yayınlanmış ürün için döner, aksi halde null.
+     */
     public String mediaKey(UUID productId, UUID imageId) {
         var rows = jdbc.queryForList("""
             SELECT m.storage_key FROM hardware_product_media m JOIN hardware_product_sources s ON s.id=m.source_id

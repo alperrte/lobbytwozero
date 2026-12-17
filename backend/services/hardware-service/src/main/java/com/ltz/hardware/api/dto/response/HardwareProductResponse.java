@@ -7,6 +7,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Katalog ürünü. {@code source} ve {@code reviewSummary} yalnız ilgili uç nokta doldurursa gelir;
+ * {@code reviewSummary} boşsa JSON'da yer almaz.
+ */
 public record HardwareProductResponse(UUID id, ComponentCategory category, String model,
         List<HardwareBrandResponse> brands, SpecificationsResponse specifications, CatalogStatus status, long version,
         HardwareCatalogSourceResponse source,

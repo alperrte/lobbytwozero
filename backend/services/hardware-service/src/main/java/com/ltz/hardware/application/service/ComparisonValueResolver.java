@@ -1,0 +1,100 @@
+package com.ltz.hardware.application.service;
+
+import com.ltz.hardware.domain.entity.CatalogSourceSpecs;
+import com.ltz.hardware.domain.entity.ComparisonSourceKey;
+import com.ltz.hardware.domain.enums.ComparisonCriterion;
+import com.ltz.hardware.domain.enums.ComparisonPreference;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+
+/**
+ * Bir ürünün DOĞRULANMIŞ kaynaklarından bir ölçüt için tek güvenilir değer çıkarır.
+ *
+ * <p>Güvenilirlik kuralları: null, sıfır veya negatif sayı eksiktir; birimi tabloda olmayan değer eksiktir;
+ * anahtar bir featureId şartı koşuyorsa başka featureId'li değer eksiktir. Aynı ürünün birden fazla
+ * kaynağı yüzde 1'den fazla ayrışırsa (sayı) veya farklı metin verirse sonuç çelişkidir.
+ *
+ * <p>RAM gerçek gecikmesi: {@code CL * 2000 / hız(MT/s)} nanosaniye (DDR çift hızlı olduğundan saat =
+ * hız/2 ve gecikme = CL / saat). Yalnız CL ve hız ikisi de güvenilirse hesaplanır; CAS tek başına asla
+ * karşılaştırılmaz. Kaynakta ilk kelime gecikmesi (ns) varsa hesapla 0,05 ns'den fazla ayrışması çelişkidir.
+ */
+final class ComparisonValueResolver {
+    private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
+    private static final BigDecimal LATENCY_TOLERANCE_NS = new BigDecimal("0.05");
+    private static final BigDecimal LATENCY_FACTOR = BigDecimal.valueOf(2000);
+    private static final List<ComparisonSourceKey> CAS_KEYS = List.of(
+            ComparisonSourceKey.pcPart("casLatency"), ComparisonSourceKey.icecat("casLatency"));
+    private static final List<ComparisonSourceKey> FIRST_WORD_KEYS = List.of(ComparisonSourceKey.pcPart("firstWordLatencyNs"));
+
+    private ComparisonValueResolver() { }
+
+    static ComparisonResolvedValue resolve(ComparisonCriterion criterion, List<CatalogSourceSpecs> sources) {
+        if (criterion.preference() == ComparisonPreference.MATCH) return text(sources, criterion);
+        if (criterion == ComparisonCriterion.RAM_TRUE_LATENCY) return ramTrueLatency(sources);
+        return number(sources, criterion.sourceKeys(), criterion.unit());
+    }
+
+    static ComparisonResolvedValue number(List<CatalogSourceSpecs> sources, List<ComparisonSourceKey> keys, String unit) {
+        var values = new ArrayList<BigDecimal>();
+        forEachMatch(sources, keys, (source, key) -> reliableNumber(source, key, unit).ifPresent(values::add));
+        if (values.isEmpty()) return ComparisonResolvedValue.absent();
+        var max = values.stream().max(BigDecimal::compareTo).orElseThrow();
+        var min = values.stream().min(BigDecimal::compareTo).orElseThrow();
+        if (max.subtract(min).compareTo(max.multiply(TOLERANCE)) > 0) return ComparisonResolvedValue.conflicting();
+        return ComparisonResolvedValue.ofNumber(values.getFirst());
+    }
+
+    static ComparisonResolvedValue text(List<CatalogSourceSpecs> sources, ComparisonCriterion criterion) {
+        var values = new ArrayList<String>();
+        forEachMatch(sources, criterion.sourceKeys(), (source, key) -> {
+            var value = source.typedSpecs() == null ? null : source.typedSpecs().get(key.key());
+            if (value != null && value.text() != null && !value.text().isBlank()) values.add(value.text().strip());
+        });
+        if (values.isEmpty()) return ComparisonResolvedValue.absent();
+        if (values.stream().map(ComparisonValueResolver::normalizeText).distinct().count() > 1) {
+            return ComparisonResolvedValue.conflicting();
+        }
+        return ComparisonResolvedValue.ofText(values.getFirst());
+    }
+
+    /** Metin eşleşmesinde büyük/küçük harf ve tekrar eden boşluk farkı yok sayılır. */
+    static String normalizeText(String text) {
+        return text.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    static ComparisonResolvedValue ramTrueLatency(List<CatalogSourceSpecs> sources) {
+        var rate = number(sources, ComparisonCriterion.RAM_DATA_RATE.sourceKeys(), ComparisonCriterion.RAM_DATA_RATE.unit());
+        var cas = number(sources, CAS_KEYS, "");
+        if (rate.conflict() || cas.conflict()) return ComparisonResolvedValue.conflicting();
+        if (rate.isMissing() || cas.isMissing()) return ComparisonResolvedValue.absent();
+        var computed = cas.number().multiply(LATENCY_FACTOR).divide(rate.number(), 3, RoundingMode.HALF_UP);
+        var firstWord = number(sources, FIRST_WORD_KEYS, "ns");
+        if (firstWord.conflict()) return ComparisonResolvedValue.conflicting();
+        if (!firstWord.isMissing() && computed.subtract(firstWord.number()).abs().compareTo(LATENCY_TOLERANCE_NS) > 0) {
+            return ComparisonResolvedValue.conflicting();
+        }
+        return ComparisonResolvedValue.ofNumber(computed);
+    }
+
+    private static Optional<BigDecimal> reliableNumber(CatalogSourceSpecs source, ComparisonSourceKey key, String unit) {
+        var value = source.typedSpecs() == null ? null : source.typedSpecs().get(key.key());
+        if (value == null || value.number() == null || value.number().signum() <= 0) return Optional.empty();
+        if (key.featureId() != null && !key.featureId().equals(value.featureId())) return Optional.empty();
+        var from = key.unit() != null ? key.unit() : value.unit();
+        return Optional.ofNullable(ComparisonUnits.convert(value.number(), from, unit));
+    }
+
+    private static void forEachMatch(List<CatalogSourceSpecs> sources, List<ComparisonSourceKey> keys,
+            BiConsumer<CatalogSourceSpecs, ComparisonSourceKey> action) {
+        for (var source : sources) {
+            for (var key : keys) {
+                if (key.matches(source.provider())) action.accept(source, key);
+            }
+        }
+    }
+}

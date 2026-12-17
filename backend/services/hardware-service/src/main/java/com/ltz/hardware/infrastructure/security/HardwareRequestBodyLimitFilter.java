@@ -1,5 +1,6 @@
 package com.ltz.hardware.infrastructure.security;
 
+import com.ltz.hardware.api.exception.HardwareProblems;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -13,14 +14,19 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Hardware APIs accept one small record per mutation, never bulk uploads. The single exception is the deal image:
- * its multipart body must reach the servlet container unread, which enforces spring.servlet.multipart limits.
+ * Hardware yazma isteklerinde gövde sınırı: mutasyonlar tek küçük kayıt alır, toplu yükleme yoktur.
+  * Gövde en çok 16 KiB okunur; aşılırsa 413 döner, aksi hâlde başka filtreler tekrar okuyabilsin
+  * diye
+ * tamponlanıp sarmalanır. Tek istisna fırsat görselidir (PUT multipart): gövdesi okunmadan
+ * konteynere geçer ve boyutu spring.servlet.multipart ayarları sınırlar; burada yalnız
+ * Content-Length en çok 2,5 MiB olabilir. Filtre CSRF filtresinden önce çalışır.
  */
 final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
     private static final int MAX_BYTES = 16 * 1024;
@@ -31,6 +37,7 @@ final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
     HardwareRequestBodyLimitFilter(ObjectMapper mapper) { this.mapper = mapper; }
 
     @Override
+    /** Yalnız {@code /api/v1/hardware/} altındaki POST, PUT ve DELETE istekleri sınırlanır. */
     protected boolean shouldNotFilter(HttpServletRequest request) {
         boolean hardwarePath = path(request).startsWith("/api/v1/hardware/");
         return !hardwarePath || !(request.getMethod().equals("POST") || request.getMethod().equals("PUT")
@@ -68,11 +75,11 @@ final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
 
     private void reject(HttpServletResponse response, String detail) throws IOException {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, detail);
-        problem.setProperty("code", "REQUEST_TOO_LARGE");
+        problem.setProperty(HardwareProblems.CODE_PROPERTY, HardwareProblems.REQUEST_TOO_LARGE);
         response.setStatus(413);
         response.setContentType("application/problem+json");
         response.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "private, no-store");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, HardwareProblems.CACHE_CONTROL_VALUE);
         response.getWriter().write(mapper.writeValueAsString(problem));
     }
 

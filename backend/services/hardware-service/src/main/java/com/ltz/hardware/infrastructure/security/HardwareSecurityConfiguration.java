@@ -1,5 +1,6 @@
 package com.ltz.hardware.infrastructure.security;
 
+import com.ltz.hardware.api.exception.HardwareProblems;
 import com.ltz.hardware.application.port.AuthenticatedActor;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -9,19 +10,28 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Hardware servisinin güvenlik zinciri: oturumsuz (stateless), yalnız Bearer JWT. Çerez ve CSRF
+ * doğrulaması Gateway'dedir; Bearer'lı istekler CSRF'den muaftır. Kullanıcı, {@code /internal/}
+ * servis ve senkronizasyon (kullanıcı ya da cihaz) token'ları farklı çözücülerle doğrulanır;
+ * yolu aşağıdaki kurallarda eşleşmeyen her istek reddedilir.
+ */
 @Configuration
 public class HardwareSecurityConfiguration {
-    private static final String AUTHENTICATION_REQUIRED = "AUTHENTICATION_REQUIRED";
     private static final org.springframework.security.web.util.matcher.RequestMatcher ACCOUNT_ERASURE =
             org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
                     .matcher(org.springframework.http.HttpMethod.DELETE, "/internal/v1/accounts/*");
@@ -29,6 +39,14 @@ public class HardwareSecurityConfiguration {
             org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
                     .matcher(org.springframework.http.HttpMethod.POST, "/api/v1/hardware/profiles/*/sync/snapshots");
     @Bean
+    /**
+     * Yol bazlı yetkilendirme: sağlık uç noktası açık; hesap silme {@code SCOPE_account:erase}
+      * servis yetkisi ister; senkronizasyon yüklemesi cihaz token'ı, moderasyon moderatör yetkisi
+      * ister;
+      * profil/yorum/fırsat yollarında doğrulanmış kullanıcı yeter; katalog ve kampanya okuması
+      * kullanıcıya,
+     * yazması katalog yazma iznine bağlıdır.
+     */
     SecurityFilterChain hardwareSecurity(HttpSecurity http, ObjectMapper mapper,
             @Qualifier("hardwareUserDecoder") JwtDecoder decoder,
             @Qualifier("hardwareServiceDecoder") JwtDecoder serviceDecoder,
@@ -40,7 +58,7 @@ public class HardwareSecurityConfiguration {
         var deviceProvider = new JwtAuthenticationProvider(deviceDecoder);
         deviceProvider.setJwtAuthenticationConverter(new HardwareDeviceJwtAuthenticationConverter());
         var snapshotManager = new ProviderManager(userProvider, deviceProvider);
-        // Cookie authentication is owned by Gateway; Hardware only resolves Bearer tokens.
+        // Çerez kimlik doğrulaması Gateway'indir; Hardware yalnız Bearer token çözer.
         http.httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
@@ -48,7 +66,7 @@ public class HardwareSecurityConfiguration {
                 .addFilterBefore(new HardwareRequestBodyLimitFilter(mapper), CsrfFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        // Existing readiness/liveness contract only; no business data.
+                        // Yalnız mevcut hazırlık/canlılık sözleşmesi; iş verisi içermez.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(ACCOUNT_ERASURE)
                         .hasAuthority("SCOPE_account:erase")
@@ -72,25 +90,34 @@ public class HardwareSecurityConfiguration {
                     return SNAPSHOTS.matches(request) ? snapshotManager : userManager;
                 })
                         .authenticationEntryPoint((request, response, error) ->
-                                writeProblem(response, mapper, 401, AUTHENTICATION_REQUIRED))
+                                writeProblem(response, mapper, 401, HardwareProblems.AUTHENTICATION_REQUIRED))
                         .accessDeniedHandler((request, response, error) ->
-                                writeProblem(response, mapper, 403, "ACCESS_DENIED")))
+                                writeProblem(response, mapper, 403, HardwareProblems.ACCESS_DENIED)))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) ->
-                                writeProblem(response, mapper, 401, AUTHENTICATION_REQUIRED))
+                                writeProblem(response, mapper, 401, HardwareProblems.AUTHENTICATION_REQUIRED))
                         .accessDeniedHandler((request, response, error) -> {
-                            // Missing Bearer on D4 is an authentication failure. CSRF still rejects the request;
-                            // this only gives the required 401 and never forwards it to the erasure controller.
-                            boolean missingServiceToken = error instanceof org.springframework.security.web.csrf.CsrfException
-                                    && ACCOUNT_ERASURE.matches(request);
-                            writeProblem(response, mapper, missingServiceToken ? 401 : 403,
-                                    missingServiceToken ? AUTHENTICATION_REQUIRED : "ACCESS_DENIED");
+                            // Bearer'lı istek CSRF'den muaftır; CSRF reddi yalnız Authorization
+                            // başlığı olmayan
+                            // çağrıda oluşur. Süresi dolmuş çerezden Gateway'in Bearer üretememesi
+                            // de buna girer ve
+                            // istemcinin oturumu yenileyebilmesi için 401 olmalıdır. İstek yine de
+                            // reddedilir.
+                            // Kimliği zaten doğrulanmış (Bearer'sız) bağlam üretimde oluşmaz; varsa
+                            // 403 kalır.
+                            boolean missingBearer = error instanceof CsrfException
+                                    && request.getHeader(HttpHeaders.AUTHORIZATION) == null
+                                    && !authenticated();
+                            writeProblem(response, mapper, missingBearer ? 401 : 403,
+                                    missingBearer ? HardwareProblems.AUTHENTICATION_REQUIRED
+                                            : HardwareProblems.ACCESS_DENIED);
                         }));
-        // CSRF remains enabled. Resource server exempts explicit Bearer requests;
-        // Gateway enforces double-submit + Origin before converting browser cookies.
+        // CSRF açık kalır. Resource server açık Bearer isteklerini muaf tutar; tarayıcı çerezlerini
+        // Bearer'a çevirmeden önce Gateway double-submit + Origin denetimi yapar.
         return http.build();
     }
 
+    /** Doğrulanmış kullanıcı kimliği (cihaz ya da servis değil) gerekir. */
     private static AuthorizationDecision ownerAccess(org.springframework.security.core.Authentication auth) {
         return new AuthorizationDecision(auth != null && auth.isAuthenticated()
                 && auth.getPrincipal() instanceof AuthenticatedActor);
@@ -108,6 +135,10 @@ public class HardwareSecurityConfiguration {
                 com.ltz.hardware.application.port.HardwareSyncDeviceAccess.PERMISSION.equals(a.getAuthority())));
     }
 
+    /**
+      * Okuma (GET) için doğrulanmış kullanıcı yeter; değiştirme için katalog yazma yetkisi de
+      * gerekir.
+     */
     private static AuthorizationDecision catalogAccess(org.springframework.security.core.Authentication auth, String method) {
         boolean trusted = auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof AuthenticatedActor;
         boolean read = method.equals("GET");
@@ -115,16 +146,23 @@ public class HardwareSecurityConfiguration {
                 .anyMatch(a -> com.ltz.hardware.application.port.CatalogWriteAccess.PERMISSION.equals(a.getAuthority()))));
     }
 
+    private static boolean authenticated() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+    }
+
     private static void writeProblem(HttpServletResponse response, ObjectMapper mapper,
                                      int status, String code) throws IOException {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status),
-                status == 401 ? "Doğrulanmış kimlik gerekli." : "Bu işlem için erişim reddedildi.");
-        problem.setProperty("code", code);
+                status == 401 ? HardwareProblems.AUTHENTICATION_REQUIRED_DETAIL
+                        : HardwareProblems.ACCESS_DENIED_DETAIL);
+        problem.setProperty(HardwareProblems.CODE_PROPERTY, code);
         response.setStatus(status);
         response.setContentType("application/problem+json");
         response.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "private, no-store");
-        if (status == 401) response.setHeader("WWW-Authenticate", "Bearer");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, HardwareProblems.CACHE_CONTROL_VALUE);
+        if (status == 401) response.setHeader(HttpHeaders.WWW_AUTHENTICATE, HardwareProblems.BEARER);
         response.getWriter().write(mapper.writeValueAsString(problem));
     }
 }

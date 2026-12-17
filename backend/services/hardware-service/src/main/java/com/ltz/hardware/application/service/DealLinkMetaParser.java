@@ -23,6 +23,7 @@ final class DealLinkMetaParser {
     private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([a-z0-9_-]{1,40})", Pattern.CASE_INSENSITIVE);
     private static final Pattern ATTRIBUTE = Pattern.compile(
             "([A-Za-z:_-]{1,40})\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))");
+    private static final Pattern META_OPEN = Pattern.compile("<meta", Pattern.CASE_INSENSITIVE);
     private static final Pattern TITLE = Pattern.compile("<title[^>]{0,200}>([^<]{1,1000})", Pattern.CASE_INSENSITIVE);
 
     record Meta(String title, String description, String image) { }
@@ -43,17 +44,16 @@ final class DealLinkMetaParser {
 
     private static Map<String, String> metaTags(String html) {
         var tags = new HashMap<String, String>();
-        var lower = html.toLowerCase(Locale.ROOT);
-        // Küçük harfe çevirme bazı karakterlerde uzunluğu değiştirir; konumlar kaymasın diye aynı metin taranır.
-        var source = lower.length() == html.length() ? html : lower;
-        for (int at = lower.indexOf("<meta"); at >= 0; at = lower.indexOf("<meta", at + 5)) {
-            int end = tagEnd(source, at);
-            if (end > 0) collect(tags, source.substring(at + 5, end));
+        // Büyük/küçük harf duyarsız eşleşme özgün metin üzerinde yapılır; toLowerCase uzunluğu değiştirebilir (İ gibi).
+        var opening = META_OPEN.matcher(html);
+        while (opening.find()) {
+            int end = tagEnd(html, opening.start());
+            if (end > 0) collect(tags, html.substring(opening.end(), end));
         }
         return tags;
     }
 
-    /** Tırnak içindeki > etiketi bitirmez. */
+    /** Tırnak içindeki {@code >} etiketi bitirmez. */
     private static int tagEnd(String html, int from) {
         char quote = 0;
         for (int i = from; i < Math.min(html.length(), from + TAG_LIMIT); i++) {

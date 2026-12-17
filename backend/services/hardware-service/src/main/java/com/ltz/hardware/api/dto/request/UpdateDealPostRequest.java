@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+/** Kampanya gönderisini günceller; {@code postVersion} iyimser kilit içindir. Sahiplik serviste doğrulanır. */
 public record UpdateDealPostRequest(@NotNull @PositiveOrZero Long postVersion, @NotNull DealCategory category,
         @NotBlank @Size(max = 160) String title, @NotBlank @Size(max = 5000) String body,
         @Size(max = 80) String sourceName, @Size(max = 2048) String sourceUrl,

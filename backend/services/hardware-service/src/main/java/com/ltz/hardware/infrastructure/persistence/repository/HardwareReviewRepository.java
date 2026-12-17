@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+ * Donanım yorumları; sahiplik ve kilitli sorgular silinmiş (DELETED) yorumları dışarıda bırakır.
+ */
 public interface HardwareReviewRepository extends JpaRepository<HardwareReview, UUID>, JpaSpecificationExecutor<HardwareReview> {
     Page<HardwareReview> findAllByUserIdAndStatusNot(UUID userId, HardwareReviewStatus status, Pageable pageable);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

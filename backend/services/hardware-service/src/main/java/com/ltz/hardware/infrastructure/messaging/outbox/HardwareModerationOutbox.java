@@ -12,13 +12,24 @@ import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+  * Yorum moderasyon olaylarını {@code outbox_events} tablosuna yazar (aggregate türü
+  * HARDWARE_REVIEW); teslimat başka bir bileşenin işidir.
+ * Olay burada yalnız PENDING olarak kaydedilir, durumu {@code statuses} ile okunur.
+ */
 @Repository
 public class HardwareModerationOutbox {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     public HardwareModerationOutbox(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
 
-    /** Caller transaction owns both the business mutation and this bounded PENDING event. */
+    /**
+      * İş değişikliği ve bu sınırlı PENDING olay aynı çağıran işleme aittir. Gövde en çok 4096
+      * karakter olabilir;
+      * bekleyen/başarısız olay sayısı 10000'e ulaştıysa {@code
+      * HardwareDeliveryUnavailableException} fırlatılır.
+     * Kapasite denetimi danışma kilidiyle sıralanır, böylece eşzamanlı yazmalar sınırı aşamaz.
+     */
     public void append(HardwareReviewEvent<?> event) {
         var payload = mapper.writeValueAsString(event);
         if (payload.length() > 4096) throw new IllegalArgumentException("Olay boyutu sınırı aşıldı");
@@ -32,6 +43,10 @@ public class HardwareModerationOutbox {
                 java.sql.Timestamp.from(event.occurredAt()));
     }
 
+    /**
+      * Verilen olay kimliklerinin outbox durumunu (PENDING, FAILED vb.) döndürür; bulunamayan
+      * kimlik haritada yoktur.
+     */
     public Map<UUID, String> statuses(Collection<UUID> ids) {
         if (ids.isEmpty()) return Map.of();
         var result = new HashMap<UUID, String>();

@@ -18,6 +18,12 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * PC parça veri setindeki satırı katalog ürününe ve tipli özelliklere çevirir. Kategori başına izinli alanlar
+ * beyaz listededir; birimler normalize edilir (GHz MHz'e, vb.). Kimlik özeti kategori, normalize ad ve içerikten
+ * SHA-256 ile üretilir; değerler 0-1.048.576 aralığında olmalıdır. Geçersiz satır
+ * {@code IllegalArgumentException("INVALID_TECHNICAL_ROW")} fırlatır.
+ */
 @Component
 public class PcPartMapper {
     private static final String CORE_CLOCK = "core_clock";
@@ -179,7 +185,7 @@ public class PcPartMapper {
         Value value = values.get(key);
         if (value == null || value.number() == null || value.number().signum() == 0) return null;
         try { return value.number().intValueExact(); }
-        catch (ArithmeticException _) { return null; } // Fractional GB stays exact in typed specifications.
+        catch (ArithmeticException _) { return null; } // Kesirli değer tipli alana sığmaz; boş kalır, ham teknik veride durur.
     }
 
     private static String textValue(Map<String, Value> values, String key) {

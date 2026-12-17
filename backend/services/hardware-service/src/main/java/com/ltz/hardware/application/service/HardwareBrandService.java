@@ -19,6 +19,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Katalog markası yönetimi. Yazma işlemleri katalog yazma yetkisi ister, iyimser sürüm kontrolü yapar ve
+ * denetim kaydını aynı işlemde yazar. Okumalar kimlik doğrulaması ister ve yalnız ACTIVE markaları gösterir.
+ */
 @Service
 public class HardwareBrandService {
     private final HardwareBrandRepository brands;

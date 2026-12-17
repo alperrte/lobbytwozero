@@ -9,6 +9,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+  * Yorum yazma işlemleri için hız sınırı ve denetim kaydı. Sınır, {@code hardware_write_limits}
+  * tablosunda dakika
+ * penceresi başına sayaçla uygulanır: aktör 20/dk (moderatör 60/dk), bağlantı ucu (peer) 120/dk.
+ */
 @Repository
 public class HardwareReviewWriteRepository {
     private final JdbcTemplate jdbc;
@@ -20,6 +25,11 @@ public class HardwareReviewWriteRepository {
         acquire("peer:" + HardwareReviewText.hash(peer), 120);
     }
 
+    /**
+      * Sayacı atomik artırır; INSERT ... ON CONFLICT ... WHERE hits &lt; limit satır döndürmezse
+      * limit
+     * dolmuştur ve {@code HardwareRateLimitException} fırlatılır.
+     */
     private void acquire(String key, int limit) {
         var updated = jdbc.queryForList("""
             INSERT INTO hardware_write_limits(bucket_key,window_start,hits)
@@ -37,6 +47,7 @@ public class HardwareReviewWriteRepository {
 
     @Scheduled(initialDelay = 60000, fixedDelay = 60000)
     @Transactional
+    /** 2 dakikadan eski sayaç pencerelerini siler. */
     public void clearExpiredLimits() {
         jdbc.update("DELETE FROM hardware_write_limits WHERE window_start < now() - interval '2 minutes'");
     }

@@ -20,6 +20,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Masaüstü cihazından gelen taramayı profile uygular. Cihaz doğrulanır, profil kilitlenir ve geçerli izin ile
+ * izin kuşağı denetlenir. Aynı {@code Idempotency-Key} ile tekrar gelen istek, içerik parmak izi aynıysa kayıtlı
+ * yanıtı döner, farklıysa çakışmadır. Sıra numarası geriye gidemez.
+ */
 @Service
 public class HardwareSyncService {
     private final HardwareProfileRepository profiles;
@@ -66,6 +71,10 @@ public class HardwareSyncService {
 
     private record Changes(int created, int updated, int removed) { }
 
+    /**
+     * DESKTOP_SYNC kaynaklı bileşenleri tarama ile uzlaştırır: yeni olan eklenir, olan güncellenir, taramada olmayan
+     * silinir. Elle girilen (MANUAL) bileşenlere dokunulmaz; profil toplamı en fazla 200 bileşen olabilir.
+     */
     private Changes synchronize(UUID profileId, HardwareScan scan) {
         if (components.countByProfileIdAndSource(profileId, "MANUAL") + scan.components().size() > 200) {
             throw new IllegalArgumentException("Profil bileşen sınırı aşıldı");

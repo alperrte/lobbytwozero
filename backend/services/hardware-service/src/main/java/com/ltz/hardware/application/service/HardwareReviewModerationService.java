@@ -23,6 +23,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Moderatörün yorum raporlarını incelemesi ve HIDE/RESTORE uygulaması. Moderatör yetkisi zorunludur ve yazma
+ * hız sınırı 60/dk'dır (kullanıcılara 20/dk). RESTORE için ürün hâlâ aktif olmalıdır. Denetim kaydı ve
+ * outbox olayı aynı işlemde yazılır; olay henüz teslim edilmediği için yanıt {@code NOT_DELIVERED} döner.
+ */
 @Service
 public class HardwareReviewModerationService {
     private final HardwareReviewRepository reviews;
@@ -51,7 +56,7 @@ public class HardwareReviewModerationService {
         var review = reviews.findById(reviewId).orElseThrow(HardwareNotFoundException::new);
         var rows = reports.findAllByReviewId(reviewId, PageRequest.of(page, size, Sort.by("createdAt", "id")));
         var statuses = outbox.statuses(rows.stream().map(r -> r.getOutboxEventId()).filter(Objects::nonNull).toList());
-        return new HardwareReviewModerationDetailResponse(mapper.toResponse(review, viewer),
+        return new HardwareReviewModerationDetailResponse(mapper.toModerationResponse(review, viewer),
                 rows.stream().map(r -> HardwareReviewReportMapper.fromStatuses(r, statuses)).toList(),
                 page, size, rows.getTotalElements(), rows.getTotalPages());
     }
@@ -71,6 +76,6 @@ public class HardwareReviewModerationService {
         writes.append(moderator, request.action().name() + "_REVIEW", reviewId, reason);
         var event = HardwareReviewEvent.moderated(review);
         outbox.append(event);
-        return new HardwareReviewModerationResponse(mapper.toResponse(review, moderator), event.eventId(), "NOT_DELIVERED");
+        return new HardwareReviewModerationResponse(mapper.toModerationResponse(review, moderator), event.eventId(), "NOT_DELIVERED");
     }
 }

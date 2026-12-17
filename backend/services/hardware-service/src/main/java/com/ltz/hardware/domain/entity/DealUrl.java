@@ -5,13 +5,20 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** User supplied links are stored and rendered; only the allowlisted link preview ever requests one. */
+/**
+ * Kullanıcının girdiği fırsat bağlantılarının doğrulaması. Bağlantılar yalnız saklanır ve
+ * gösterilir; sunucu tarafında yalnız izin listesindeki bağlantı önizlemesi bunlara istek atar.
+ */
 public final class DealUrl {
     private static final int MAX_LENGTH = 2048;
     private static final Pattern IPV4 = Pattern.compile("^[0-9.]+$");
 
     private DealUrl() { }
 
+    /**
+     * Bağlantıyı doğrular: yalnız https, 443 portu (veya port yok), userinfo ve fragment yok,
+     * boşluk/kontrol karakteri yok, en çok 2048 karakter. Boş değer için null döner.
+     */
     public static String clean(String value) {
         if (value == null || value.isBlank()) return null;
         var text = value.strip();
@@ -39,6 +46,11 @@ public final class DealUrl {
                 && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 
+    /**
+     * Dahili ağ hedeflerini dışarıda bırakır: noktasız ad, {@code [} ile başlayan IPv6 literali,
+     * yalnız rakam ve noktadan oluşan IPv4 literali, localhost ve .local/.internal/.lan
+     * uzantıları. Çözülmüş IP denetimi burada değil, önizleme istemcisindedir.
+     */
     private static boolean isRejectedHost(String host) {
         var lower = host.toLowerCase(Locale.ROOT);
         return !lower.contains(".") || lower.startsWith("[") || IPV4.matcher(lower).matches()

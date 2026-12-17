@@ -10,6 +10,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+  * Senkronizasyon uygulama için idempotency makbuzları. Makbuz 24 saat geçerlidir ve istek özetiyle
+  * birlikte
+ * saklanır; profil başına en çok 500 makbuz tutulur.
+ */
 @Repository
 public class HardwareSyncReceiptRepository {
     private final JdbcTemplate jdbc;
@@ -24,7 +29,11 @@ public class HardwareSyncReceiptRepository {
                 .stream().findFirst();
     }
 
-    /** Parent profile lock serializes capacity, unique keys and business changes. */
+    /**
+      * Önce süresi dolanları siler, kapasiteyi (500) denetler, sonra makbuzu yazar. Üst profil
+      * kilidi kapasite,
+     * benzersiz anahtarlar ve iş değişikliklerini sıraya alır; bu yüzden ayrı bir kilit gerekmez.
+     */
     public void store(UUID profileId, UUID key, UUID generation, long sequence,
             String hash, String responseBody, Instant now) {
         jdbc.update("DELETE FROM hardware_sync_receipts WHERE profile_id=? AND expires_at<=?", profileId, Timestamp.from(now));
@@ -39,5 +48,6 @@ public class HardwareSyncReceiptRepository {
 
     @Scheduled(initialDelay = 3600000, fixedDelay = 3600000)
     @Transactional
+    /** Süresi dolan makbuzları saatte bir temizler. */
     public void clearExpired() { jdbc.update("DELETE FROM hardware_sync_receipts WHERE expires_at<=now()"); }
 }

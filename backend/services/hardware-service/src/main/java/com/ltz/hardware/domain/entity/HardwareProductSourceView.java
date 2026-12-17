@@ -10,8 +10,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Read-only view of {@code hardware_product_sources}. Only the columns that catalog search needs are mapped;
- * rows are written exclusively by {@code HardwareCatalogSourceRepository} and the PC part importer.
+ * {@code hardware_product_sources} tablosunun salt okunur görünümü. Yalnız katalog aramasının
+ * ihtiyaç duyduğu kolonlar eşlenir; satırları yalnız {@code HardwareCatalogSourceRepository} ve
+ * PC part içe aktarıcısı yazar.
  */
 @Entity
 @Immutable

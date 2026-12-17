@@ -9,6 +9,10 @@ import com.ltz.hardware.domain.enums.CatalogStatus;
 import java.util.Comparator;
 import org.springframework.stereotype.Component;
 
+/**
+ * Katalog ürün ve marka entity'lerini DTO'ya çevirir. Üründe yalnız ACTIVE markalar,
+ * normalizedName ve id sırasıyla (deterministik) döner.
+ */
 @Component
 public class HardwareCatalogMapper {
     public HardwareBrandResponse brand(HardwareBrand brand) {

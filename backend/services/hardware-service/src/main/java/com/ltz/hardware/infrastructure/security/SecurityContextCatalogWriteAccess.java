@@ -7,6 +7,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/**
+ * Katalog yazma yetkisini güvenlik bağlamından doğrular; kullanıcı kimliği {@link CurrentActor} ile
+ * alınır.
+ */
 @Component
 public class SecurityContextCatalogWriteAccess implements CatalogWriteAccess {
     private final CurrentActor actor;

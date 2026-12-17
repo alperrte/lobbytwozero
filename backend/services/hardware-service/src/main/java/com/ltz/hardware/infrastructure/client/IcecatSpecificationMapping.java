@@ -7,6 +7,13 @@ import java.math.RoundingMode;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Icecat özellik adlarını (küçük harfli) kategori başına standart anahtarlara eşler ve değerleri
+  * hedef birime çevirir. Alanın birimi null ise metin olduğu gibi saklanır; aksi halde değer sayı
+  * olmalı ve
+  * 0'dan büyük, en çok {@code maximum} olmalıdır, yoksa atlanır. Aynı anahtar için ilk eşleşme
+  * kazanır.
+ */
 final class IcecatSpecificationMapping {
     private static final String BASE_CLOCK_MHZ = "baseClockMhz";
     private static final String FORM_FACTOR = "formFactor";
@@ -77,13 +84,20 @@ final class IcecatSpecificationMapping {
         if (!raw.matches("\\d{1,9}(\\.\\d{1,6})?")) return null;
         return new BigDecimal(raw);
     }
+
+    /**
+      * Desteklenen dönüşümler: GHz→MHz, TB→GB, MB→GB, KB→MB (ondalık, 1000 tabanlı); başkası null
+      * döner.
+     * Kaynak değer 6 ondalığa kadar gelir; 1000'e bölmek 9 ondalık üretebilir, bu yüzden 6 basamağa
+     * yuvarlanır (yuvarlama modu UNNECESSARY istisna fırlatırdı).
+     */
     private static BigDecimal convert(BigDecimal number, String unit, String target) {
         String from = unit == null ? "" : unit;
         if (from.equals(target)) return number;
         if ("MHz".equals(target) && "GHz".equals(from)) return number.multiply(BigDecimal.valueOf(1000));
         if ("GB".equals(target) && "TB".equals(from)) return number.multiply(BigDecimal.valueOf(1000));
-        if ("GB".equals(target) && "MB".equals(from)) return number.divide(BigDecimal.valueOf(1000), 6, RoundingMode.UNNECESSARY);
-        if ("MB".equals(target) && "KB".equals(from)) return number.divide(BigDecimal.valueOf(1000), 6, RoundingMode.UNNECESSARY);
+        if ("GB".equals(target) && "MB".equals(from)) return number.divide(BigDecimal.valueOf(1000), 6, RoundingMode.HALF_UP);
+        if ("MB".equals(target) && "KB".equals(from)) return number.divide(BigDecimal.valueOf(1000), 6, RoundingMode.HALF_UP);
         return null;
     }
 }

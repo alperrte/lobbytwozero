@@ -4,4 +4,5 @@ import com.ltz.hardware.domain.enums.DealReportReason;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/** Kampanya gönderisi veya yorumu için şikayet: neden zorunlu, ayrıntı isteğe bağlıdır. */
 public record CreateDealReportRequest(@NotNull DealReportReason reason, @Size(max = 500) String details) { }

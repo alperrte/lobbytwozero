@@ -14,6 +14,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
+/**
+ * Üç JWT çözücüsü kurar: kullanıcı ({@code at+jwt}), servis ({@code svc+jwt}) ve cihaz
+ * ({@code dev+jwt}). Hepsi RS256 ile imza doğrular ve anahtarları {@link HardwareJwksConfiguration}
+ * kaynağından alır.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(HardwareAuthProperties.class)
 public class HardwareJwtConfiguration {
@@ -51,7 +56,8 @@ public class HardwareJwtConfiguration {
         return token -> {
             try { return decoder.decode(token); }
             catch (org.springframework.security.oauth2.jwt.JwtException _) {
-                // Includes bounded JWKS failures: fail closed without exposing remote URL or JWT claims.
+                // Sınırlı JWKS hatalarını da kapsar: uzak adres veya claim'ler sızdırılmadan
+                // reddedilir (fail closed).
                 throw new org.springframework.security.oauth2.jwt.BadJwtException("Token validation failed");
             }
         };

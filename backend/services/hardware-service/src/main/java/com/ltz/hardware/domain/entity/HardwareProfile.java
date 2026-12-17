@@ -24,6 +24,11 @@ import java.util.UUID;
 import java.util.Map;
 import java.util.EnumMap;
 
+/**
+ * Kullanıcının donanım profili (bilgisayar). Görünürlük varsayılanı PRIVATE'tır; alan ve
+ * kategori bazlı görünürlük ayrıca saklanır, tanımsız olan PRIVATE sayılır. İyimser kilitleme
+ * {@code version} ile yapılır.
+ */
 @Entity
 @Table(name = "hardware_profiles")
 public class HardwareProfile {
@@ -109,6 +114,10 @@ public class HardwareProfile {
         return categoryVisibilities.getOrDefault(category, HardwareVisibility.PRIVATE);
     }
 
+    /**
+      * Profil, alan ve kategori görünürlüklerini tümüyle yeniden yazar (verilmeyen anahtar PRIVATE
+      * olur).
+     */
     public void configurePrivacy(HardwareVisibility visibility,
             Map<HardwarePrivacyField, HardwareVisibility> fields,
             Map<ComponentCategory, HardwareVisibility> categories) {
@@ -120,10 +129,15 @@ public class HardwareProfile {
         touch();
     }
 
+    /**
+      * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+      * fırlatır.
+     */
     public void requireVersion(long expected) {
         if (version != expected) throw new HardwareConflictException();
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     public void touch() {
         var now = Instant.now();
         updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);

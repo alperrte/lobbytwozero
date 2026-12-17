@@ -3,9 +3,9 @@ package com.ltz.hardware.application.port;
 import java.util.UUID;
 
 /**
- * Trusted User/Social decision; no request headers or client-supplied relationship claims.
- * allowed requires verified global visibility and absence of blocks in either direction.
- * friends requires verified friendship; unknown, blocked or unavailable decisions deny.
+ * Güvenilir User/Social kararı; istek başlıkları veya istemcinin bildirdiği ilişki bilgisi kullanılmaz.
+ * {@code allowed}: doğrulanmış genel görünürlük var ve iki yönde de engel yok.
+ * {@code friends}: doğrulanmış arkadaşlık var. Bilinmeyen, engelli veya alınamayan karar reddedilir.
  */
 public interface HardwareVisibilityPolicy {
     record Decision(boolean allowed, boolean friends) { }
