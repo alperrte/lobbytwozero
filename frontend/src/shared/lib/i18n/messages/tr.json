@@ -2869,6 +2869,7 @@
     "errors": {
       "displayName": "Görünen ad 2 ile 15 karakter arasında olmalı.",
       "displayNameNotAllowed": "Görünen ad uygun olmayan bir kelime içeriyor.",
+      "bioNotAllowed": "Biyografi uygun olmayan bir kelime içeriyor.",
       "country": "Ülke kodu iki harf olmalı.",
       "conflict": "Profil başka bir yerde değişti. Sayfayı yenileyip tekrar dene; yazdıkların bu sayfada duruyor.",
       "tooLarge": "Dosya çok büyük.",

@@ -1122,7 +1122,7 @@ Metinler Unicode NFC'ye çevrilir ve kırpılır; denetim, biçim (bidi/sıfır 
 `GET /me` ile aynı gövde (güncel `version` dahil). Değişiklik yoksa `version` artmaz.
 
 #### Hata Durumları
-- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `DISPLAY_NAME_NOT_ALLOWED`, `INVALID_BIO`, `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
+- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `DISPLAY_NAME_NOT_ALLOWED`, `INVALID_BIO`, `BIO_NOT_ALLOWED` (2026-12-17: yeni ya da değişen biyografi küfür içeremez; kelime bazlı, görünen adla aynı liste; kayıtlı biyografi değişmeden gönderilirse denetlenmez), `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
 - 401: Token yok/geçersiz
 - 409: `CONCURRENT_MODIFICATION`: `version` güncel değil ya da eşzamanlı güncelleme
 - 413: Gövde 16 KB'ı aşıyor (`PAYLOAD_TOO_LARGE`)

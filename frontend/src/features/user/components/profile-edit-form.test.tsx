@@ -165,6 +165,15 @@ describe("ProfileEditForm", () => {
     await waitFor(() => expect(nameInput()).toHaveFocus());
   });
 
+  it("sunucunun biyografi hatası uygun olmayan kelime mesajıyla gösterilir", async () => {
+    api.updateMyProfile.mockRejectedValue(new ApiHttpError(400, { code: "BIO_NOT_ALLOWED" }));
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Biyografi"), { target: { value: "Yeni biyografi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Evet, kaydet" }));
+    expect(await screen.findByText("Biyografi uygun olmayan bir kelime içeriyor.")).toBeInTheDocument();
+  });
+
   it("sunucu hatasında pencere kapanır ve hata mesajı gösterilir", async () => {
     api.updateMyProfile.mockRejectedValue(new Error("boom"));
     renderForm();

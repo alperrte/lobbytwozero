@@ -55,6 +55,10 @@ public class ProfileService {
         if (changes.displayNameSet() && newName != null && !newName.equals(profile.getDisplayName())) {
             ProfileText.requireNewDisplayName(newName);
         }
+        String newBio = changes.bio();
+        if (changes.bioSet() && newBio != null && !newBio.equals(profile.getBio())) {
+            ProfileText.requireNewBio(newBio);
+        }
         if (profile.update(changes, clock.instant())) {
             // Sürüm yazma sırasında artar; yanıtta güncel sürüm dönsün diye (ve eşzamanlı çakışma burada 409 olsun diye)
             // transaction sonunu beklemeden yazılır.

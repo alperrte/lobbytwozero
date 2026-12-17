@@ -70,6 +70,18 @@ final class ProfileText {
         }
     }
 
+    /**
+     * Yeni ya da değişen biyografi küfür içermez. Kayıtlı biyografi değişmeden geri gönderildiğinde çağrılmaz; böylece bu
+     * kuraldan önce kaydedilmiş metinler profil düzenlemeyi kilitlemez.
+     *
+     * @param bio {@link #bio(String)} ile normalize edilmiş, boş olmayan biyografi
+     */
+    static void requireNewBio(String bio) {
+        if (Profanity.containedIn(bio)) {
+            throw new UserException(UserErrorCode.BIO_NOT_ALLOWED);
+        }
+    }
+
     /** @return normalize biyografi, boş girdide {@code null}; yalnız satır sonu (\n) ek denetim karakteridir */
     static String bio(String raw) {
         String text = clean(raw, true);

@@ -60,6 +60,7 @@ function errorKey(error: unknown): string {
   if (error.status === 503) return "busy";
   if (error.code === "INVALID_DISPLAY_NAME") return "displayName";
   if (error.code === "DISPLAY_NAME_NOT_ALLOWED") return "displayNameNotAllowed";
+  if (error.code === "BIO_NOT_ALLOWED") return "bioNotAllowed";
   if (error.code === "INVALID_IMAGE" || error.code === "INVALID_IMAGE_DIMENSIONS") return "invalidImage";
   if (error.status === 400) return "invalid";
   return "generic";
