@@ -1856,6 +1856,8 @@
       "brandIndependent": "Manufacturer-independent model",
       "min": "Minimum",
       "max": "Maximum",
+      "minShort": "Min",
+      "maxShort": "Max",
       "apply": "Apply filters",
       "rangeInvalid": "The maximum must not be lower than the minimum.",
       "search": "Search models",
@@ -1867,7 +1869,6 @@
       "emptyDescription": "Try changing your search or filters. Example products are never shown when the catalog is empty.",
       "brandPlaceholder": "Type a manufacturer or pick from the list",
       "brandHint": "Catalog manufacturers are suggested; the text you type is matched against manufacturer names.",
-      "technical": "Specifications",
       "anyValue": "Any",
       "gpuModel": "Model",
       "optionsUnavailable": "Options could not load; filters are unavailable for now.",
@@ -2022,17 +2023,11 @@
       "syncDescription": "Automatic hardware scanning will be available after the desktop client is released. For now, manage your components manually."
     },
     "workshop": {
-      "concept": "Build your computer part by part in the LTZ Workshop. Pick the CPU, motherboard, memory, graphics card and storage drive from the catalog. The workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
       "firstRunAction": "Start building",
       "switcher": "My computers",
       "newComputer": "New computer",
       "caseColor": "Case color",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Assembly order",
-      "visibility": {
-        "title": "Visibility",
-        "description": "Choose who can see your computer. Pick Only me to keep it hidden."
-      },
       "stage": {
         "title": "Assembly stage",
         "incomplete": "{count, plural, one {# part is missing for assembly.} other {# parts are missing for assembly.}}",
@@ -2070,12 +2065,6 @@
         "fans": "Fans",
         "rgb": "RGB lighting",
         "power": "Power"
-      },
-      "stepState": {
-        "done": "done",
-        "current": "current step",
-        "pending": "pending",
-        "skipped": "skipped because no part is selected"
       },
       "colors": {
         "BLACK": "Black",

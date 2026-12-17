@@ -187,11 +187,14 @@ test("bilgisayar oluşturma, görünürlük ayarı ve silme", async ({ page }) =
   await page.getByRole("button", { name: "Bilgisayarı kaydet", exact: true }).click();
   await expect(page.getByRole("button", { name: "My test computer", pressed: true })).toBeVisible();
   expect(calls.find((call) => call.method === "POST" && call.path === "/profiles")!.body).toEqual({ name: "My test computer", deviceType: "DESKTOP", caseColor: "BLACK" });
-  const visibility = page.getByTestId("profile-visibility");
+  // Görünürlük ayarı "Bilgisayar Bilgilerim" başlığındadır; sayfanın altında ayrı bölüm yoktur.
+  const visibility = page.getByTestId("workshop-summary").getByTestId("profile-visibility");
   await chooseOption(visibility.getByLabel("Bilgisayarın görünürlüğü"), "FRIENDS");
   await visibility.getByRole("button", { name: "Kaydet", exact: true }).click();
   await expect(visibility.getByText("Değişiklik kaydedildi.")).toBeVisible();
-  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ visibility: "FRIENDS" });
+  expect(calls.find((call) => call.method === "PUT" && call.path.endsWith("/privacy"))!.body).toMatchObject({ visibility: "FRIENDS", profileVersion: 0 });
+  await page.reload();
+  await expect(page.getByTestId("workshop-summary").getByLabel("Bilgisayarın görünürlüğü")).toHaveText("Arkadaşlar");
   await page.getByTestId("workshop-summary").getByRole("button", { name: "Bilgisayarı sil" }).click();
   await page.getByRole("button", { name: "Silmeyi onayla" }).click();
   await expect(page.getByRole("heading", { name: "İlk bilgisayarını kur" })).toBeVisible();
@@ -256,7 +259,7 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   await page.goto("/tr/profil/bilgisayarlarim");
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-assembly", "incomplete");
-  await expect(page.getByRole("list", { name: "Montaj sırası" })).toContainText("Depolama");
+  await expect(page.getByRole("list", { name: "Montaj sırası" })).toHaveCount(0);
   await expect(page.getByTestId("workshop-missing")).toContainText("Montaja başlamak için parçalarını seç");
   await expect(page.getByTestId("workshop-status")).toHaveText("Montaj için 5 parça eksik.");
   await expect(page.getByRole("button", { name: "Montajı başlat" })).toBeDisabled();
@@ -298,7 +301,6 @@ test("atölye: eksik parça rehberi, tam kurulum kaydı, otomatik montaj ve yeni
   await expect(stage).toHaveAttribute("data-assembly", /playing|done/, { timeout: 15_000 });
   await expect(stage).toHaveAttribute("data-assembly", "done", { timeout: 30_000 });
   await expect(page.getByTestId("workshop-status")).toHaveText("Montaj tamamlandı.");
-  await expect(page.getByRole("list", { name: "Montaj sırası" }).locator('[data-state="done"]')).toHaveCount(9);
   await page.screenshot({ path: "test-results/screens/workshop-final-1440-tr.png" });
 
   await page.getByRole("button", { name: "Montajı yeniden oynat" }).first().click();

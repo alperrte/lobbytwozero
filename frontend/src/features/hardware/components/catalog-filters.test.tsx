@@ -42,6 +42,16 @@ describe("CatalogFilters", () => {
     expect(onApply.mock.calls[0][0]).not.toHaveProperty("minCoreCount");
   });
 
+  it("tek satır düzen: ara başlık yok, aralık kutuları yer tutucu ve alan adını taşıyan erişilebilir adla gelir", () => {
+    show("CPU", ready({ brandId: [], coreCount: [] }));
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    const min = screen.getByRole("spinbutton", { name: "Taban hızı En az" });
+    expect(min).toHaveAttribute("placeholder", "Min");
+    expect(min).toHaveAttribute("name", "minClockMhz");
+    expect(screen.getByRole("spinbutton", { name: "TDP En fazla" })).toHaveAttribute("name", "maxPowerWatts");
+    expect(screen.getByRole("group", { name: "Taban hızı (MHz)" })).toBeInTheDocument();
+  });
+
   it("seçili değerler tetikleyicide özetlenir ve URL'deki tekrarlanan parametreler seçili gelir", () => {
     show("MOTHERBOARD", ready({ brandId: [], socket: [option("AM5"), option("AM4"), option("LGA1700")] }), "socket=AM5&socket=LGA1700");
     expect(select("İşlemci soketi").textContent).toContain("AM5");

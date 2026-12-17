@@ -11,7 +11,7 @@ const styles = {
   field: "ltzCatalog_field",
   range: "ltzCatalog_range",
   rangeFields: "ltzCatalog_rangeFields",
-  filterGroup: "ltzCatalog_filterGroup",
+  toggle: "ltzCatalog_toggle",
   filterHint: "ltzCatalog_filterHint",
   brandNotice: "ltzCatalog_brandNotice",
   submitRow: "ltzCatalog_submitRow",

@@ -1856,6 +1856,8 @@
       "brandIndependent": "Markadan bağımsız model",
       "min": "En az",
       "max": "En fazla",
+      "minShort": "Min",
+      "maxShort": "Maks",
       "apply": "Filtreleri uygula",
       "rangeInvalid": "Üst sınır, alt sınırdan küçük olamaz.",
       "search": "Model ara",
@@ -1867,7 +1869,6 @@
       "emptyDescription": "Aramayı veya filtreleri değiştirebilirsin. Katalogda kayıt olmadığında burada örnek ürün gösterilmez.",
       "brandPlaceholder": "Üretici adı yaz veya listeden seç",
       "brandHint": "Katalogdaki üreticiler önerilir; yazdığın metin üretici adında aranır.",
-      "technical": "Teknik özellikler",
       "anyValue": "Tümü",
       "gpuModel": "Model",
       "optionsUnavailable": "Seçenekler yüklenemedi; filtreler şimdilik kullanılamıyor.",
@@ -2022,17 +2023,11 @@
       "syncDescription": "Otomatik donanım taraması masaüstü istemcisi yayımlandığında sunulacak. Şimdilik bileşenlerini manuel yönetebilirsin."
     },
     "workshop": {
-      "concept": "LTZ Atölyesi'nde bilgisayarını parça parça kur. İşlemci, anakart, bellek, ekran kartı ve depolama aygıtını katalogdan seçersin. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı atölye tamamlar. Kaydettiğin kurulum sayfayı her açtığında burada olur.",
       "firstRunAction": "Kuruluma başla",
       "switcher": "Bilgisayarlarım",
       "newComputer": "Yeni bilgisayar",
       "caseColor": "Kasa rengi",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Montaj sırası",
-      "visibility": {
-        "title": "Görünürlük",
-        "description": "Bilgisayarını kimlerin görebileceğini seç. Yalnız ben seçilirse bilgisayarın gizli kalır."
-      },
       "stage": {
         "title": "Montaj sahnesi",
         "incomplete": "{count, plural, one {Montaj için # parça eksik.} other {Montaj için # parça eksik.}}",
@@ -2070,12 +2065,6 @@
         "fans": "Fanlar",
         "rgb": "RGB aydınlatma",
         "power": "Güç"
-      },
-      "stepState": {
-        "done": "tamamlandı",
-        "current": "şu anki adım",
-        "pending": "bekliyor",
-        "skipped": "parça seçilmediği için atlandı"
       },
       "colors": {
         "BLACK": "Siyah",

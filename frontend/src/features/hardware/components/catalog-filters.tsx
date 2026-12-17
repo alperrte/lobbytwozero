@@ -68,20 +68,18 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
       <MultiSelect key={filterOptions.loading ? "loading" : "ready"} name="brandId" defaultValue={search.getAll("brandId")} disabled={filterOptions.loading} placeholder={t("catalog.anyValue")}
         options={selectOptions("brandId", options.brandId ?? [], search.getAll("brandId"), locale)} />
     </Field>
-    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact", className: "ms-2" })} onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
-    {fields.length ? <h3 className={styles.filterGroup}>{t("catalog.technical")}</h3> : null}
     {fields.map((field) => {
       if (field.kind === "range") {
         const label = t(`fields.${category}.${specName(field)}`);
         return <fieldset key={field.key} className={styles.range}>
           <legend>{label}{unitSuffix[field.key] ? ` (${unitSuffix[field.key]})` : ""}</legend>
-          <div className={styles.rangeFields}>{["min", "max"].map((prefix) => <Field key={prefix} label={t(`catalog.${prefix}`)}>
-            <input className={styles.field} type="number" inputMode="numeric" min={1} max={maxValues[field.key]} name={`${prefix}${field.key}`} defaultValue={search.get(`${prefix}${field.key}`) ?? ""} />
-          </Field>)}</div>
+          {/* Alt etiket yerine kısa yer tutucu: aralık hücresi diğer alanlarla aynı tek etiket satırını kullanır; tam ad aria-label'da. */}
+          <div className={styles.rangeFields}>{["min", "max"].map((prefix) => <input key={prefix} className={styles.field} type="number" inputMode="numeric" min={1} max={maxValues[field.key]}
+            name={`${prefix}${field.key}`} defaultValue={search.get(`${prefix}${field.key}`) ?? ""} placeholder={t(`catalog.${prefix}Short`)} aria-label={`${label} ${t(`catalog.${prefix}`)}`} />)}</div>
         </fieldset>;
       }
       if (field.kind === "toggle") {
-        return <Checkbox key={field.key} name={field.key} value="true" defaultChecked={search.get(field.key) === "true"} label={t(`fields.${category}.${field.key}`)} />;
+        return <div key={field.key} className={styles.toggle}><Checkbox name={field.key} value="true" defaultChecked={search.get(field.key) === "true"} label={t(`fields.${category}.${field.key}`)} /></div>;
       }
       const name = specName(field);
       const current = search.getAll(field.key);
@@ -90,7 +88,8 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
           options={selectOptions(name, options[name] ?? [], current, locale, category)} />
       </Field>;
     })}
+    <div className={styles.submitRow}><button type="submit" className={hardwareButtonClass({ variant: "primary", size: "compact", className: "w-full sm:w-auto" })}>{t("catalog.apply")}</button></div>
+    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact", className: "ms-2" })} onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
     {category ? null : <p className={styles.filterHint}>{t("visual.chooseCategory")}</p>}
-    <div className={styles.submitRow}><button type="submit" className={hardwareButtonClass({ variant: "primary", className: "w-full sm:w-auto sm:min-w-40" })}>{t("catalog.apply")}</button></div>
   </form>;
 }

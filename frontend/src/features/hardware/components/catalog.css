@@ -22,9 +22,14 @@
 @media (prefers-reduced-motion: reduce) { .ltzCatalog_category, .ltzCatalog_category svg, .ltzCatalog_category span { transition: none; } }
 /* Filtre paneli araç çubuğunun altında, tam genişlikte açılır (HardwareToolbar); alanlar sütunlara dizilir. */
 .ltzCatalog_filterPanel { margin-top: 12px; border: 1px solid var(--catalog-edge); border-radius: 16px; background: var(--ltz-surface); padding: 16px; }
-.ltzCatalog_filterForm { --ltz-select-bg: var(--ltz-surface-elevated); display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); align-items: start; gap: 16px; }
-.ltzCatalog_filterForm > .ltzCatalog_filterHeader, .ltzCatalog_filterForm > .ltzCatalog_filterGroup, .ltzCatalog_filterForm > .ltzCatalog_filterHint, .ltzCatalog_filterForm > .ltzCatalog_brandNotice, .ltzCatalog_filterForm > .ltzCatalog_submitRow { grid-column: 1 / -1; }
-.ltzCatalog_submitRow { display: flex; justify-content: flex-end; }
+.ltzCatalog_filterForm { --ltz-select-bg: var(--ltz-surface-elevated); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+/* Tüm alanlar tek satırda, alt kenardan hizalı: etiket uzunluğu farkı kontrolleri kaydırmaz; dar ekranda satır kırılır. */
+.ltzCatalog_filterForm > * { flex: 1 1 8rem; min-width: 0; max-width: 22rem; }
+.ltzCatalog_filterForm > .ltzCatalog_range { flex: 1.4 1 10.5rem; }
+.ltzCatalog_filterForm > .ltzCatalog_filterHeader, .ltzCatalog_filterForm > .ltzCatalog_filterHint, .ltzCatalog_filterForm > .ltzCatalog_brandNotice { flex-basis: 100%; max-width: none; }
+.ltzCatalog_filterForm > .ltzCatalog_toggle, .ltzCatalog_filterForm > .ltzCatalog_submitRow { flex: 0 0 auto; }
+.ltzCatalog_toggle { display: flex; align-items: center; min-height: 40px; }
+.ltzCatalog_submitRow { display: flex; margin-inline-start: auto; }
 .ltzCatalog_filterHeader { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .ltzCatalog_filterHeader h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-display-face); font-size: 15px; font-weight: 600; }
 .ltzCatalog_filterHeader svg { color: var(--ltz-text-secondary); }
@@ -39,11 +44,10 @@
 .ltzCatalog_field:hover { border-color: var(--ltz-control-border); }
 .ltzCatalog_field:focus-visible { border-color: var(--ltz-primary); outline: 2px solid var(--ltz-focus, var(--ltz-primary)); outline-offset: 2px; }
 .ltzCatalog_field:disabled { opacity: .6; }
-.ltzCatalog_range { border-top: 1px solid var(--catalog-edge); padding-top: 9px; }
-.ltzCatalog_range legend { font-size: 13px; color: var(--ltz-text-secondary); padding-top: 4px; }
-.ltzCatalog_rangeFields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 6px; }
-.ltzCatalog_rangeFields label { font-size: 10px; }
-.ltzCatalog_filterGroup { font-size: 12px; font-weight: 600; color: var(--ltz-text-primary); padding-top: 4px; }
+.ltzCatalog_range { margin: 0; padding: 0; border: 0; }
+.ltzCatalog_range legend { float: left; width: 100%; margin-bottom: 6px; padding: 0; font-size: 13px; line-height: 1.4286; color: var(--ltz-text-secondary); }
+.ltzCatalog_rangeFields { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ltzCatalog_rangeFields .ltzCatalog_field { padding-inline: 10px; }
 .ltzCatalog_filterHint { font-size: 12px; color: var(--ltz-text-secondary); line-height: 1.65; border-top: 1px solid var(--catalog-edge); padding-top: 12px; }
 .ltzCatalog_brandNotice { font-size: 12px; line-height: 1.5; color: var(--ltz-text-secondary); }
 .ltzCatalog_results { min-width: 0; }
