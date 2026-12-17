@@ -29,7 +29,7 @@
 - V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
 - V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
 - V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
-- V111–V120    → EVENT-SERVICE (V111–V119 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 boş)
+- V111–V120    → EVENT-SERVICE (V111–V120 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 outbox + hatırlatma kayıtları (NOT-EVT); **aralık DOLU**)
 
 ## UMUT
 - V121–V130    → SOCIAL-SERVICE
@@ -37,7 +37,7 @@
 - V141–V150    → LFP-SERVICE (V141–V142 kullanıldı; V142 GAME-26 katılımcı kaydı, V143–V150 boş)
 
 ## ORTAK SERVİSLER
-- V151–V160    → NOTIFICATION-SERVICE
+- V151–V160    → NOTIFICATION-SERVICE (V151 kullanıldı: bildirim, tercih ve inbox tabloları)
 - V161–V170    → ADMIN-SERVICE
 
 Bu iki ortak servisin migration sorumlusu,
@@ -92,6 +92,13 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   `MigrationArchitectureTest`, `MigrationTransferTest`, `MigrationTransferApplicationTest`.
 - **Gelecek için ilke:** uygulanmış migration değişikliği yeniden yapılmaz; yeni şema değişikliği yeni numarayla yazılır. Migration sayısını azaltmanın doğru yolu canlıya
   çıkmadan hemen önce tek başlangıç dosyasına indirmektir (baseline squash).
+
+### Event → Notification bildirim entegrasyonu — Event V120 ve Notification V151, 2026-12-15
+
+- Kullanıcı (Nisa) Event ve Notification servislerinde bu entegrasyon için değişiklik yetkisini açıkça verdi; Notification yalnız V151–V160 aralığını kullanır.
+- **Event V120** (`V120__create_outbox_and_event_reminders.sql`, Event aralığının SON numarası): yeni tablolar `outbox_events` (docs/database.md §2.4; durumlara ek olarak `DISCARDED`: teslim anında geçersizleşen hatırlatma gönderilmeden kapatılır) ve `event_reminders` (PK `(event_id, user_id, starts_at)`, FK `events` on delete cascade). ALTER yok. **Event aralığı V111–V120 artık dolu:** sonraki Event şema değişikliği için ekip kararıyla yeni aralık gerekir.
+- **Notification V151** (`V151__create_notification_tables.sql`): `inbox_events`, `notifications` (UQ `(user_id, source_event_id)`, params jsonb ≤ 4 KB), `notification_preferences` (PK `(user_id, type, channel)`, kanal `IN_APP | EMAIL`). database.md §3.17'deki `announcements`/`announcement_reads` bu görevin kapsamında değildir, oluşturulmadı.
+- Uygulanmış hiçbir migration değiştirilmedi.
 
 ### GAME-26 kimlik koordinasyonu — Event ve LFP katılımcı migration'ları, 2026-12-11 (tam entegrasyon turu)
 

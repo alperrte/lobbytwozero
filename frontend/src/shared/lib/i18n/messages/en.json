@@ -483,7 +483,15 @@
       "labelWithCount": "Notifications, {count} unread",
       "title": "Notifications",
       "emptyTitle": "No notifications yet",
-      "emptyBody": "New notifications will appear here once the notification service is connected."
+      "emptyBody": "Notifications about events you registered for appear here.",
+      "signedOutBody": "Sign in to see your notifications.",
+      "markAllRead": "Mark all as read",
+      "close": "Close notifications",
+      "loadMore": "Show more",
+      "loading": "Loading notifications…",
+      "error": "Notifications could not be loaded.",
+      "retry": "Try again",
+      "unread": "unread"
     },
     "profile": {
       "label": "Profile menu",
@@ -6044,6 +6052,25 @@
         "left": "You cancelled",
         "eventCancelled": "Registration dropped"
       }
+    }
+  },
+  "Notification": {
+    "eventReminder": {
+      "title": "Your event is coming up",
+      "body": "“{title}” starts in {remaining}."
+    },
+    "eventCancelled": {
+      "title": "Event cancelled",
+      "body": "“{title}” has been cancelled."
+    },
+    "eventUpdated": {
+      "title": "Event updated",
+      "body": "The details of “{title}” have been updated.",
+      "schedule": "New start: {start}."
+    },
+    "duration": {
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}"
     }
   }
 }

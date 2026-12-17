@@ -49,6 +49,12 @@ class ServiceClientPropertiesFileTest {
             assertThat(game.targets()).containsEntry(participant,
                     java.util.Set.of("game-identity:prepare", "game-identity:finalize", "game-identity:read"));
         }
+        // Event yalnız Game kararını okur ve Notification'a olay gönderir (req-02); başka hedefi yoktur.
+        assertThat(properties.clients().get("event-service").targets())
+                .containsOnlyKeys("game-service", "notification-service")
+                .containsEntry("notification-service", java.util.Set.of("events:ingest"));
+        assertThat(properties.clients().get("community-service").targets())
+                .containsEntry("notification-service", java.util.Set.of("events:ingest"));
     }
 
     @Test

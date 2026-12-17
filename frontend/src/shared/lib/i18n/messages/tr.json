@@ -483,7 +483,15 @@
       "labelWithCount": "Bildirimler, {count} okunmamış",
       "title": "Bildirimler",
       "emptyTitle": "Henüz bildirim yok",
-      "emptyBody": "Bildirim servisi bağlandığında yeni bildirimlerin burada görünecek."
+      "emptyBody": "Kayıtlı olduğun etkinliklerle ilgili bildirimler burada görünür.",
+      "signedOutBody": "Bildirimlerini görmek için giriş yap.",
+      "markAllRead": "Tümünü okundu say",
+      "close": "Bildirimleri kapat",
+      "loadMore": "Daha fazla göster",
+      "loading": "Bildirimler yükleniyor…",
+      "error": "Bildirimler yüklenemedi.",
+      "retry": "Tekrar dene",
+      "unread": "okunmadı"
     },
     "profile": {
       "label": "Profil menüsü",
@@ -6044,6 +6052,25 @@
         "left": "Kaydını iptal ettin",
         "eventCancelled": "Kayıt düştü"
       }
+    }
+  },
+  "Notification": {
+    "eventReminder": {
+      "title": "Etkinliğin yaklaşıyor",
+      "body": "“{title}” etkinliğinin başlamasına {remaining} kaldı."
+    },
+    "eventCancelled": {
+      "title": "Etkinlik iptal edildi",
+      "body": "“{title}” etkinliği iptal edildi."
+    },
+    "eventUpdated": {
+      "title": "Etkinlik güncellendi",
+      "body": "“{title}” etkinliğinin bilgileri güncellendi.",
+      "schedule": "Yeni başlangıç: {start}."
+    },
+    "duration": {
+      "hours": "{count} saat",
+      "minutes": "{count} dakika"
     }
   }
 }

@@ -1,18 +1,18 @@
 "use client";
 
+import { useContext } from "react";
+import {
+  ShellNotificationsContext,
+  type ShellNotification,
+  type ShellNotifications
+} from "@/shared/providers/shell-notifications-context";
+
+export type { ShellNotification, ShellNotifications };
+
 /**
- * Kabuğun bildirim sınırı. notification-service henüz bağlı değil; bu yüzden liste her zaman boştur
- * ve sahte bildirim ya da sayaç üretilmez. Servis bağlandığında yalnız bu hook gerçek veriyi döndürür.
+ * Kabuğun bildirim durumu. Bağlam `shared/providers/shell-notifications-context` içindedir ve `features/notification`
+ * tarafından gerçek API verisiyle doldurulur; sağlayıcı yoksa boş durum döner.
  */
-export type ShellNotification = {
-  id: string;
-  title: string;
-  body?: string;
-  read: boolean;
-};
-
-const EMPTY: readonly ShellNotification[] = [];
-
-export function useShellNotifications(): readonly ShellNotification[] {
-  return EMPTY;
+export function useShellNotifications(): ShellNotifications {
+  return useContext(ShellNotificationsContext);
 }
