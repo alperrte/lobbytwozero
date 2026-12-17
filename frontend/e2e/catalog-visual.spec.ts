@@ -51,7 +51,8 @@ for (const viewport of viewports) for (const theme of ["dark", "light"]) for (co
     await page.evaluate(() => document.fonts.ready);
     const grid = page.getByTestId("catalog-grid");
     const columns = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-    expect(columns).toBe(viewport.width >= 1440 ? 3 : viewport.width === 768 ? 2 : 1);
+    // Sol filtre sütunu kaldırıldı; 1200px ve üstünde ızgara dört sütundur.
+    expect(columns).toBe(viewport.width >= 1200 ? 4 : viewport.width === 768 ? 2 : 1);
     const card = await page.getByTestId("catalog-product").first().boundingBox();
     expect(card!.height).toBeLessThanOrEqual(400);
     expect(card!.height).toBeGreaterThan(280);
@@ -138,7 +139,8 @@ test("catalog category overflow and mobile technical filters preserve the API co
   await page.getByRole("button", { name: "Filtreler", exact: true }).click();
   const dialog = page.locator("#catalog-filter-panel");
   await dialog.getByRole("combobox", { name: "Çekirdek sayısı", exact: true }).click();
-  await dialog.getByRole("option", { name: "8", exact: true }).click();
+  // Seçenek listesi gövdeye taşınır (portal); panelin içinde değil sayfada aranır.
+  await page.getByRole("option", { name: "8", exact: true }).click();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Filtreleri uygula" }).click();
   await expect(dialog).not.toBeVisible();

@@ -31,7 +31,7 @@ public class HardwareAccountErasureController {
     public ResponseEntity<Object> erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt jwt) {
         if (jwt == null || !"svc:auth-service".equals(jwt.getSubject())
                 || !accountId.toString().equals(jwt.getClaims().get("account_id"))) {
-            throw new AccessDeniedException("Account erasure binding required");
+            throw new AccessDeniedException("Hesap silme bağlantısı gerekli");
         }
         if (!service.erase(accountId)) {
             // Sınırlı toplu temizlik commit edildi; Auth ileri doğru yeniden dener, bitmemiş silme asla onaylanmaz.

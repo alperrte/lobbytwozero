@@ -26,8 +26,9 @@ import tools.jackson.databind.ObjectMapper;
   * yazma yöntemleri
   * ({@code find}, {@code conflicts}, {@code save}, {@code quarantine}, {@code mark}, {@code
   * refreshed}, {@code media},
-  * {@code clearMedia}) içe aktarma hattı içindir; şu an main kodunda onları çağıran bir içe
-  * aktarıcı yoktur.
+  * {@code clearMedia}) Icecat içe aktarma hattı içindir. Icecat aktarımı 2026-11-07'de iptal
+  * edildi (güncel kaynak PC Part Dataset, docs/service-docs/docs-hardware/decisions/pc-part-dataset-import.md);
+  * bu yöntemleri main kodunda çağıran yoktur ve geçmiş uyumluluk için korunur.
  */
 @Repository
 public class HardwareCatalogSourceRepository {
@@ -50,16 +51,17 @@ public class HardwareCatalogSourceRepository {
     }
     /**
      * Başka bir DOĞRULANMIŞ kaynakla çakışma var mı: aynı marka+MPN ya da ortak GTIN.
-      * Not: SQL'deki jsonb {@code ?|} operatörü JDBC'de yer tutucu sayılabilir; çağrılmadığı için
-      * henüz doğrulanmadı.
+      * Not: jsonb {@code ?|} operatörü JDBC'de yer tutucu sayıldığından {@code ??|} biçiminde
+      * kaçırılır; GTIN listesi metin dizisi sabiti yerine JSON olarak verilir, böylece virgül ya da
+      * tırnak içeren değer sorguyu bozmaz.
      */
     public boolean conflicts(HardwareCatalogContent content) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM hardware_product_sources WHERE quality='VERIFIED'
                 AND external_product_id<>? AND ((lower(brand)=lower(?) AND mpn IS NOT NULL AND lower(mpn)=lower(?))
-                    OR gtins ?| CAST(? AS text[])))
+                    OR gtins ??| ARRAY(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))))
             """, Boolean.class, content.externalId(), content.brand(), content.mpn(),
-                "{" + String.join(",", content.gtins()) + "}"));
+                mapper.writeValueAsString(content.gtins())));
     }
     /**
       * Kaynağı DOĞRULANMIŞ olarak ekler ya da günceller (sağlayıcı + dış kimlik benzersizdir);

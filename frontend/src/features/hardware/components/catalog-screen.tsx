@@ -58,7 +58,8 @@ export function CatalogScreen() {
   const filters = <CatalogFilters key={query} category={category} search={new URLSearchParams(search.toString())} filterOptions={filterOptions} onApply={apply} />;
   return <div className={styles.catalog}>
     <h1 className="sr-only">{t("catalog.title")}</h1>
-    <nav aria-label={t("catalog.categories")} className={styles.categories}>
+    {/* Dar ekranda şerit yatay kayar; Chrome kısmen görünen düğmeye odaklanınca kaydırmaz. Odaktaki kategori tam görünür yapılır. */}
+    <nav aria-label={t("catalog.categories")} className={styles.categories} onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
       {primaryCategories.map((item) => <button type="button" className={styles.category} aria-pressed={category === item} key={item} onClick={() => chooseCategory(category === item ? "" : item)}><HardwareProductVisual category={item} variant="category" /><span>{t(`categories.${item}`)}</span></button>)}
     </nav>
     <section className={styles.results} aria-label={t("visual.results")}>

@@ -27,6 +27,9 @@ import org.springframework.data.domain.Sort;
  */
 @Service
 public class HardwareProfileService {
+    /** Liste ve ayrıntı sayfalarında istenebilecek en büyük sayfa boyutu. */
+    static final int MAX_PAGE_SIZE = 100;
+
     private final HardwareProfileRepository profiles;
     private final CurrentActor actor;
     private final HardwareProfileMapper mapper;
@@ -63,7 +66,7 @@ public class HardwareProfileService {
 
     @Transactional(readOnly = true)
     public HardwareProfilePageResponse list(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Geçersiz sayfalama");
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException("Geçersiz sayfalama");
         var result = profiles.findAllByUserId(actor.requireUserId(),
                 PageRequest.of(page, size, Sort.by("createdAt", "id")));
         return new HardwareProfilePageResponse(result.getContent().stream().map(mapper::toResponse).toList(),
@@ -72,7 +75,7 @@ public class HardwareProfileService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareProfileDetailResponse detail(UUID profileId, int page, int size) {
-        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Geçersiz sayfalama");
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException("Geçersiz sayfalama");
         var profile = profiles.findByIdAndUserId(profileId, actor.requireUserId())
                 .orElseThrow(HardwareNotFoundException::new);
         var result = components.findAllByProfileId(profileId, PageRequest.of(page, size, Sort.by("createdAt", "id")));

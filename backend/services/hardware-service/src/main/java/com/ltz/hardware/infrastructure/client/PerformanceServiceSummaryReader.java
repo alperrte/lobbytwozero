@@ -125,5 +125,5 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
     }
 
     private static Instant instant(JsonNode node, String key) { return Instant.parse(text(node, key)); }
-    private static IllegalArgumentException invalid() { return new IllegalArgumentException("Invalid Performance summary"); }
+    private static IllegalArgumentException invalid() { return new IllegalArgumentException("Performans özeti geçersiz"); }
 }

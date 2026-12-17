@@ -26,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HardwareBatchService {
+    /** Tek istekte okunabilecek toplam satır sayısı. */
+    static final int MAX_TOTAL_ROWS = 200;
+
     private final HardwareProfileRepository profiles;
     private final HardwareComponentRepository components;
     private final HardwareBatchQuery query;
@@ -46,7 +49,7 @@ public class HardwareBatchService {
         var userId = actor.requireUserId();
         var ids = request.profiles().stream().map(HardwareBatchRequest.ProfilePage::profileId).toList();
         if (new HashSet<>(ids).size() != ids.size()
-                || request.profiles().stream().mapToInt(HardwareBatchRequest.ProfilePage::size).sum() > 200) {
+                || request.profiles().stream().mapToInt(HardwareBatchRequest.ProfilePage::size).sum() > MAX_TOTAL_ROWS) {
             throw new IllegalArgumentException("Tekil profiller ve toplam en fazla 200 satır gerekli");
         }
         var owned = profiles.findAllByIdInAndUserId(ids, userId).stream()

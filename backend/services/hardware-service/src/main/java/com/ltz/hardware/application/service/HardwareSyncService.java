@@ -5,6 +5,7 @@ import com.ltz.hardware.api.dto.response.HardwareSyncReceiptResponse;
 import com.ltz.hardware.application.mapper.HardwareSyncMapper;
 import com.ltz.hardware.application.port.HardwareSyncDeviceAccess;
 import com.ltz.hardware.domain.entity.HardwareComponent;
+import com.ltz.hardware.domain.entity.HardwareProfile;
 import com.ltz.hardware.domain.entity.HardwareScan;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
@@ -76,7 +77,7 @@ public class HardwareSyncService {
      * silinir. Elle girilen (MANUAL) bileşenlere dokunulmaz; profil toplamı en fazla 200 bileşen olabilir.
      */
     private Changes synchronize(UUID profileId, HardwareScan scan) {
-        if (components.countByProfileIdAndSource(profileId, "MANUAL") + scan.components().size() > 200) {
+        if (components.countByProfileIdAndSource(profileId, "MANUAL") + scan.components().size() > HardwareProfile.MAX_COMPONENTS) {
             throw new IllegalArgumentException("Profil bileşen sınırı aşıldı");
         }
         var remaining = new HashMap<UUID, HardwareComponent>();

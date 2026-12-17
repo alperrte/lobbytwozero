@@ -26,7 +26,7 @@ public class HardwareAccountAccessGuard {
     /** Hesap kilidini alır; yalnız aktif bir işlem içinde çağrılabilir. */
     public void lock(UUID accountId) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("Account lock requires a transaction");
+            throw new IllegalStateException("Hesap kilidi işlem (transaction) gerektirir");
         }
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 41))", accountHash(accountId));
     }
@@ -42,7 +42,7 @@ public class HardwareAccountAccessGuard {
             SELECT EXISTS(SELECT 1 FROM hardware_account_erasure_fences
             WHERE account_hash=? AND expires_at > clock_timestamp())
             """, Boolean.class, accountHash(accountId));
-        if (Boolean.TRUE.equals(erased)) throw new CredentialsExpiredException("Account access expired");
+        if (Boolean.TRUE.equals(erased)) throw new CredentialsExpiredException("Hesap erişimi sona erdi");
     }
 
     @Scheduled(initialDelay = 60000, fixedDelay = 60000)

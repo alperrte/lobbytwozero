@@ -13420,7 +13420,7 @@ GrantHardwareSyncRequest: profileVersion >=0, deviceId UUID, accepted=true; heps
 200 HardwareSyncConsentResponse, yeni generation UUID ve artan profileVersion. Yeni generation lastSequence=0 ve son sync metadata'sını sıfırlar. Profil source/gizlilik/donanımı değişmez.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (izin değişikliği kullanıcı başına dakikada 20; önizleme kotasından ayrı `sync-consent` kovasıdır). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13458,7 +13458,7 @@ Yok.
 200 HardwareSyncConsentResponse: REVOKED, revokedAt, artan profileVersion. Donanım korunur; yeni apply ve eski receipt retry'ı reddedilir. Zaten REVOKED veya kayıt yoksa güncel version ile değişikliksiz yanıt; mevcut version yine doğrulanır.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED (iptal, önizleme kotasından bağımsız `sync-consent` kovasını kullanır; yoğun önizleme iptali engellemez). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13928,7 +13928,7 @@ PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Auth
 - 401: oturum yok
 - 403: CSRF
 - 404: sahibi değil, gönderi yok/silinmiş/gizli veya görsel yok
-- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü; istek gövdesi 2560 KiB'ı aşarsa istek filtresi de 413 döner
+- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü (tek kaynak `spring.servlet.multipart.max-file-size`); istek gövdesi 2560 KiB'ı (`max-request-size`) aşarsa istek filtresi de 413 döner. Chunked (Content-Length'siz) gövdede sınır akış sırasında Tomcat/multipart ile uygulanır; çok büyük akışta bağlantı kesilebilir
 - 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
 - 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
 - 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası

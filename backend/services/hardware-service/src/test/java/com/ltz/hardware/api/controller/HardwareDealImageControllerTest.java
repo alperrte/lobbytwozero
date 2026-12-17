@@ -1,5 +1,23 @@
 package com.ltz.hardware.api.controller;
 
+import com.ltz.hardware.application.service.DealImageSanitizer;
+import com.ltz.hardware.application.service.DealImageSanitizerTest;
+import com.ltz.hardware.infrastructure.persistence.PostgresIntegrationSupport;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import tools.jackson.databind.ObjectMapper;
+
 import static com.ltz.hardware.api.controller.HardwareProfileControllerTest.actor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -11,23 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.ltz.hardware.application.service.DealImageSanitizer;
-import com.ltz.hardware.application.service.DealImageSanitizerTest;
-import com.ltz.hardware.infrastructure.persistence.PostgresIntegrationSupport;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpMethod;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
-import tools.jackson.databind.ObjectMapper;
-
 @SpringBootTest(properties = {"logging.level.root=INFO", "debug=false"})
 @AutoConfigureMockMvc
 class HardwareDealImageControllerTest extends PostgresIntegrationSupport {
@@ -35,6 +36,8 @@ class HardwareDealImageControllerTest extends PostgresIntegrationSupport {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired DealImageSanitizer sanitizer;
+    @Autowired MultipartProperties multipart;
     UUID author;
     UUID other;
 
@@ -63,6 +66,14 @@ class HardwareDealImageControllerTest extends PostgresIntegrationSupport {
 
     private int storedImages() {
         return jdbc.queryForObject("SELECT count(*) FROM hardware_deal_post_images", Integer.class);
+    }
+
+    /** Kampanya görseli sınırı 2 MiB, istek sınırı 2560 KiB kalır; üç bileşen aynı ayardan beslenir. */
+    @Test
+    void uploadLimitsComeFromOneConfiguration() {
+        assertThat(multipart.getMaxFileSize().toBytes()).isEqualTo(2L * 1024 * 1024);
+        assertThat(multipart.getMaxRequestSize().toBytes()).isEqualTo(2560L * 1024);
+        assertThat(sanitizer.maxBytes()).isEqualTo(2 * 1024 * 1024);
     }
 
     @Test
@@ -111,7 +122,7 @@ class HardwareDealImageControllerTest extends PostgresIntegrationSupport {
                 .andExpect(status().isUnsupportedMediaType());
         mvc.perform(upload(id, "image/png", new byte[0]).with(actor(author)).with(csrf()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMAGE_EMPTY"));
-        mvc.perform(upload(id, "image/png", new byte[DealImageSanitizer.MAX_SIZE_BYTES + 1])
+        mvc.perform(upload(id, "image/png", new byte[sanitizer.maxBytes() + 1])
                 .with(actor(author)).with(csrf()))
                 .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("IMAGE_TOO_LARGE"));
         assertThat(storedImages()).isZero();

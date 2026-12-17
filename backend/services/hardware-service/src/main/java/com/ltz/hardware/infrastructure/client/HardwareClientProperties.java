@@ -10,7 +10,7 @@ public record HardwareClientProperties(URI userServiceUrl, URI performanceServic
         requireOrigin(userServiceUrl);
         requireOrigin(performanceServiceUrl);
         if (clientSecret == null) clientSecret = "";
-        if (clientSecret.length() > 256) throw new IllegalArgumentException("Invalid Hardware service credential");
+        if (clientSecret.length() > 256) throw new IllegalArgumentException("Geçersiz Hardware servis kimlik bilgisi");
     }
 
     /**
@@ -21,7 +21,7 @@ public record HardwareClientProperties(URI userServiceUrl, URI performanceServic
                 || uri.getRawQuery() != null || uri.getRawFragment() != null
                 || !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
                 || !(uri.getPath().isEmpty() || "/".equals(uri.getPath()))) {
-            throw new IllegalArgumentException("Service URL must be an HTTP(S) origin");
+            throw new IllegalArgumentException("Servis adresi bir HTTP(S) kökeni olmalı");
         }
     }
 

@@ -167,7 +167,6 @@ describe("Bilgisayar Bilgilerim", () => {
     expect(within(screen.getByTestId("workshop-info-RAM")).getByText(w.summary.missing)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: w.stage.replay })).toBeDisabled();
     expect(screen.getByText(/1 ek kayıt/)).toBeInTheDocument();
-    expect(screen.queryByText(w.auto.aio)).not.toBeInTheDocument();
   });
 
   it("parça kaldırma onaylanınca profil sürümüyle silinir", async () => {

@@ -39,7 +39,7 @@ public class IcecatProperties {
     public int getBatchSize() { return batchSize; }
     /** Toplu iş boyutu 1-100 arasında olmalıdır. */
     public void setBatchSize(int value) {
-        if (value < 1 || value > 100) throw new IllegalArgumentException("Invalid Icecat batch size");
+        if (value < 1 || value > 100) throw new IllegalArgumentException("Icecat parti boyutu geçersiz");
         batchSize = value;
     }
     @Override public String toString() { return "IcecatProperties[credentials=REDACTED, enabled=" + enabled + "]"; }

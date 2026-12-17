@@ -34,6 +34,9 @@ public class DealLinkHttpClient implements DealLinkSource {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NEVER).build();
+    private final DealImageSanitizer sanitizer;
+
+    public DealLinkHttpClient(DealImageSanitizer sanitizer) { this.sanitizer = sanitizer; }
 
     @Override
     public boolean supportsPage(URI uri) {
@@ -50,7 +53,7 @@ public class DealLinkHttpClient implements DealLinkSource {
     @Override
     public Optional<byte[]> image(URI uri) {
         if (!DealLinkAddressPolicy.image(uri) || !resolvesPublicly(uri)) return Optional.empty();
-        return exchange(uri, "image/", DealImageSanitizer.MAX_SIZE_BYTES, false, TOTAL).map(Page::body);
+        return exchange(uri, "image/", sanitizer.maxBytes(), false, TOTAL).map(Page::body);
     }
 
     /** Ana makinenin tüm DNS kayıtları genel adres olmalıdır; çözümlenemeyen ad reddedilir. */

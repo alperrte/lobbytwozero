@@ -38,13 +38,13 @@ public class HardwareHttpClient {
 
     /** Yalnız 200 ve JSON içerik türünü kabul eder; gövde 64 KiB'ı aşarsa hata verir. */
     private static byte[] readJson(ClientHttpResponse response) throws IOException {
-        if (response.getStatusCode().value() != 200) throw new IOException("Service response unavailable");
+        if (response.getStatusCode().value() != 200) throw new IOException("Servis yanıtı alınamadı");
         if (response.getHeaders().getContentType() == null
                 || !MediaType.APPLICATION_JSON.isCompatibleWith(response.getHeaders().getContentType())) {
-            throw new IOException("Invalid service response type");
+            throw new IOException("Servis yanıt türü geçersiz");
         }
         byte[] bytes = response.getBody().readNBytes(MAX_BODY_BYTES + 1);
-        if (bytes.length > MAX_BODY_BYTES) throw new IOException("Service response exceeds limit");
+        if (bytes.length > MAX_BODY_BYTES) throw new IOException("Servis yanıtı sınırı aşıyor");
         return bytes;
     }
 

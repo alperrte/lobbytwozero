@@ -108,7 +108,11 @@
 @media (max-width: 1499px) { .ltzCatalog_category { gap: 8px; font-size: 12px; } .ltzCatalog_category svg { width: 22px; } .ltzCatalog_comparisonIntro > svg { display: none; } }
 @media (min-width: 1750px) { .ltzCatalog_media { height: 168px; } .ltzCatalog_cardBody { padding: 12px 14px 14px; } .ltzCatalog_productName { font-size: 16px; } .ltzCatalog_specRow { font-size: 13.5px; } }
 @media (max-width: 1199px) { .ltzCatalog_grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ltzCatalog_comparisonIntro { display: none; } .ltzCatalog_comparisonBar { flex-wrap: wrap; gap: 10px; } .ltzCatalog_selectionItems { flex-basis: 60%; } }
-@media (max-width: 900px) { .ltzCatalog_categories { display: flex; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; } .ltzCatalog_category { flex: 0 0 148px; } .ltzCatalog_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.ltzCatalog_selectionArt { width: 44px; height: 32px; } }
+@media (max-width: 900px) { .ltzCatalog_categories { display: flex; overflow-x: auto; padding-bottom: 4px; } .ltzCatalog_category { flex: 0 0 148px; } .ltzCatalog_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.ltzCatalog_selectionArt { width: 44px; height: 32px; } }
+/* Chrome 121+ bir öğede `scrollbar-width` görünce ::-webkit-scrollbar stilini yok sayar ve şeritte işletim sisteminin gri,
+   oklu çubuğu çıkar. İnce çubuk yalnız webkit çubuğunu desteklemeyen tarayıcıya (Firefox) verilir; diğerleri globals.css'teki
+   LTZ çubuğunu kullanır. Şeritteki kategoriler düğme olduğundan Tab ile gezinmede şerit odaktaki öğeye kendiliğinden kayar. */
+@supports not selector(::-webkit-scrollbar) { @media (max-width: 900px) { .ltzCatalog_categories { scrollbar-width: thin; } } }
 @media (max-width: 559px) {
   .ltzCatalog_categories { margin-block: 0 10px; } .ltzCatalog_category { min-height: 48px; flex-basis: 140px; }
   .ltzCatalog_filterPanel { padding: 12px; } .ltzCatalog_grid { grid-template-columns: minmax(0, 1fr); } .ltzCatalog_media { height: 170px; } .ltzCatalog_cardBody { padding: 12px 14px 14px; } .ltzCatalog_productName { font-size: 16px; } .ltzCatalog_specRow { font-size: 13.5px; line-height: 18px; } .ltzCatalog_actions { grid-template-columns: 104px minmax(0, 1fr); } .ltzCatalog_list .ltzCatalog_card { display: block; } .ltzCatalog_list .ltzCatalog_media { height: 140px; min-height: 0; border-inline-end: 0; } .ltzCatalog_list .ltzCatalog_actions { max-width: none; }

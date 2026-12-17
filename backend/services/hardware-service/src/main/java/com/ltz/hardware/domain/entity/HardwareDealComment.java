@@ -59,8 +59,7 @@ public class HardwareDealComment {
         if (status == DealContentStatus.DELETED) throw new HardwareConflictException();
         status = DealContentStatus.DELETED;
         body = null;
-        var now = Instant.now();
-        updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);
+        updatedAt = UpdateInstant.next(updatedAt);
         deletedAt = updatedAt;
     }
 }

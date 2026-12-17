@@ -2,6 +2,7 @@ package com.ltz.hardware.infrastructure.persistence.repository;
 
 import com.ltz.hardware.domain.exception.HardwareSyncCapacityException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Repository
 public class HardwareSyncReceiptRepository {
+    /** Profil başına saklanabilecek en çok makbuz. */
+    static final int MAX_RECEIPTS = 500;
+    /** Makbuzun idempotency için geçerli kaldığı süre. */
+    private static final Duration RECEIPT_TTL = Duration.ofHours(24);
+
     private final JdbcTemplate jdbc;
     public HardwareSyncReceiptRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public record Cached(String requestHash, String responseBody) { }
@@ -38,12 +44,12 @@ public class HardwareSyncReceiptRepository {
             String hash, String responseBody, Instant now) {
         jdbc.update("DELETE FROM hardware_sync_receipts WHERE profile_id=? AND expires_at<=?", profileId, Timestamp.from(now));
         Long count = jdbc.queryForObject("SELECT count(*) FROM hardware_sync_receipts WHERE profile_id=?", Long.class, profileId);
-        if (count != null && count >= 500) throw new HardwareSyncCapacityException();
+        if (count != null && count >= MAX_RECEIPTS) throw new HardwareSyncCapacityException();
         jdbc.update("""
             INSERT INTO hardware_sync_receipts(id,profile_id,idempotency_key,generation,sequence,request_hash,response_body,created_at,expires_at)
             VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?)
             """, UUID.randomUUID(), profileId, key, generation, sequence, hash, responseBody,
-                Timestamp.from(now), Timestamp.from(now.plusSeconds(86400)));
+                Timestamp.from(now), Timestamp.from(now.plus(RECEIPT_TTL)));
     }
 
     @Scheduled(initialDelay = 3600000, fixedDelay = 3600000)

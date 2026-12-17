@@ -23,6 +23,9 @@ import lombok.Getter;
 @Table(name = "hardware_profile_components")
 @Getter
 public class HardwareComponent {
+    /** Tek satırdaki en çok adet. */
+    public static final int MAX_QUANTITY = 128;
+
     @Id private UUID id;
     @Column(name = "profile_id", nullable = false, updatable = false) private UUID profileId;
     @Column(name = "product_id") private UUID productId;
@@ -52,7 +55,7 @@ public class HardwareComponent {
         this.brandId = selection.brandId();
         this.modelName = name(selection.modelName(), 160, true);
         this.brandName = name(selection.brandName(), 100, false);
-        if (quantity < 1 || quantity > 128 || (brandId != null && productId == null)) {
+        if (quantity < 1 || quantity > MAX_QUANTITY || (brandId != null && productId == null)) {
             throw new IllegalArgumentException("Geçersiz bileşen");
         }
         this.quantity = quantity;
@@ -112,7 +115,6 @@ public class HardwareComponent {
         this.brandName = replacement.brandName;
         this.quantity = replacement.quantity;
         this.specifications = replacement.specifications;
-        var now = Instant.now();
-        this.updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);
+        this.updatedAt = UpdateInstant.next(updatedAt);
     }
 }

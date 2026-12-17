@@ -30,6 +30,8 @@ import lombok.Getter;
 public class HardwareDealPost {
     /** Bitiş tarihi en fazla bu kadar ileri olabilir. */
     private static final Duration MAX_END = Duration.ofDays(366);
+    /** Bitiş tarihi, saat farkı payı olarak en çok bu kadar geçmişte olabilir. */
+    private static final Duration END_PAST_TOLERANCE = Duration.ofSeconds(60);
 
     @Id private UUID id;
     @Column(name = "author_id", nullable = false, updatable = false) private UUID authorId;
@@ -119,7 +121,7 @@ public class HardwareDealPost {
         this.currency = this.oldPrice == null && this.newPrice == null ? null : details.currency();
         var now = Instant.now();
         Instant ends = details.endsAt();
-        if (ends != null && (ends.isBefore(now.minusSeconds(60)) || ends.isAfter(now.plus(MAX_END)))) {
+        if (ends != null && (ends.isBefore(now.minus(END_PAST_TOLERANCE)) || ends.isAfter(now.plus(MAX_END)))) {
             throw new IllegalArgumentException("Geçersiz bitiş tarihi");
         }
         this.endsAt = ends;
@@ -145,7 +147,6 @@ public class HardwareDealPost {
 
     /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
-        var now = Instant.now();
-        updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 }

@@ -16,13 +16,18 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Repository
 public class HardwareReviewWriteRepository {
+    private static final int ACTOR_PER_MINUTE = 20;
+    private static final int MODERATOR_PER_MINUTE = 60;
+    private static final int PEER_PER_MINUTE = 120;
+    private static final int MAX_PEER_LENGTH = 128;
+
     private final JdbcTemplate jdbc;
     public HardwareReviewWriteRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public void limit(UUID actorId, String peer, boolean moderator) {
-        if (peer == null || peer.isBlank() || peer.length() > 128) throw new IllegalArgumentException("Geçersiz bağlantı bağlamı");
-        acquire((moderator ? "moderator:" : "actor:") + actorId, moderator ? 60 : 20);
-        acquire("peer:" + HardwareReviewText.hash(peer), 120);
+        if (peer == null || peer.isBlank() || peer.length() > MAX_PEER_LENGTH) throw new IllegalArgumentException("Geçersiz bağlantı bağlamı");
+        acquire((moderator ? "moderator:" : "actor:") + actorId, moderator ? MODERATOR_PER_MINUTE : ACTOR_PER_MINUTE);
+        acquire("peer:" + HardwareReviewText.hash(peer), PEER_PER_MINUTE);
     }
 
     /**

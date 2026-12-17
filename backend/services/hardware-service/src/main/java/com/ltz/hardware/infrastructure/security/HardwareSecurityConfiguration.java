@@ -4,24 +4,26 @@ import com.ltz.hardware.api.exception.HardwareProblems;
 import com.ltz.hardware.application.port.AuthenticatedActor;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -50,7 +52,9 @@ public class HardwareSecurityConfiguration {
     SecurityFilterChain hardwareSecurity(HttpSecurity http, ObjectMapper mapper,
             @Qualifier("hardwareUserDecoder") JwtDecoder decoder,
             @Qualifier("hardwareServiceDecoder") JwtDecoder serviceDecoder,
-            @Qualifier("hardwareDeviceDecoder") JwtDecoder deviceDecoder, HardwareJwtAuthenticationConverter converter) {
+            @Qualifier("hardwareDeviceDecoder") JwtDecoder deviceDecoder, HardwareJwtAuthenticationConverter converter,
+            @Value("${spring.servlet.multipart.max-request-size}")
+            DataSize multipartRequestLimit) {
         var userProvider = new JwtAuthenticationProvider(decoder);
         userProvider.setJwtAuthenticationConverter(converter);
         var userManager = new ProviderManager(userProvider);
@@ -63,7 +67,7 @@ public class HardwareSecurityConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
-                .addFilterBefore(new HardwareRequestBodyLimitFilter(mapper), CsrfFilter.class)
+                .addFilterBefore(new HardwareRequestBodyLimitFilter(mapper, multipartRequestLimit.toBytes()), CsrfFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         // Yalnız mevcut hazırlık/canlılık sözleşmesi; iş verisi içermez.

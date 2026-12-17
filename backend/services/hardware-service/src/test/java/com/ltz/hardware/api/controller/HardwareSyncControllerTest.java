@@ -341,6 +341,27 @@ class HardwareSyncControllerTest extends PostgresIntegrationSupport {
     }
 
     @Test
+    void consentChangesHaveTheirOwnBucketAndAreNotBlockedByExhaustedPreviewBucket() throws Exception {
+        jdbc.update("INSERT INTO hardware_write_limits VALUES (?,date_trunc('minute',now()),20)", "sync-user:" + owner);
+        grant();
+        mvc.perform(delete(consent()).with(actor(owner)).with(csrf()).param("profileVersion", String.valueOf(version())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
+        assertThat(jdbc.queryForObject("SELECT hits FROM hardware_write_limits WHERE bucket_key=?", Integer.class,
+                "sync-consent:" + owner)).isEqualTo(2);
+    }
+
+    @Test
+    void exhaustedConsentBucketRejectsGrantAndRevokeWithoutChangingState() throws Exception {
+        jdbc.update("INSERT INTO hardware_write_limits VALUES (?,date_trunc('minute',now()),20)", "sync-consent:" + owner);
+        mvc.perform(put(consent()).with(actor(owner)).with(csrf()).contentType("application/json")
+                .content("{\"profileVersion\":" + version() + ",\"deviceId\":\"" + device + "\",\"accepted\":true}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        mvc.perform(delete(consent()).with(actor(owner)).with(csrf()).param("profileVersion", String.valueOf(version())))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_sync_consents", Long.class)).isZero();
+    }
+
+    @Test
     void databaseConstraintsAndProfileCascadePreserveOtherProfiles() throws Exception {
         grant(); var key = UUID.randomUUID();
         apply(UUID.randomUUID(), body(1, 1, component(key, "CPU"))).andExpect(status().isOk());

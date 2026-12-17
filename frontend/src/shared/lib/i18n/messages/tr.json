@@ -1793,7 +1793,6 @@
       "reload": "Yeniden yükle",
       "signIn": "Giriş yap",
       "unknown": "Bilinmiyor",
-      "noImage": "Görsel mevcut değil",
       "clear": "Temizle",
       "previous": "Önceki",
       "next": "Sonraki",
@@ -2012,15 +2011,10 @@
       "create": "Bilgisayar ekle",
       "edit": "Bilgisayarı düzenle",
       "name": "Bilgisayar adı",
-      "deviceType": "Cihaz türü",
-      "nextStep": "Önce bilgisayar kaydedilir; ardından açılan detay alanından istediğin kadar bileşen ekleyebilirsin. Her bileşen ayrı kaydedilir.",
       "emptyTitle": "İlk bilgisayarını kur",
       "emptyDescription": "Adını yaz, kasa rengini ve beş parçayı seç, sonra Bilgisayarı kaydet. Kaydettiğin kurulum bu sayfada kalır; yeni bilgisayarlar varsayılan olarak özeldir.",
-      "workspace": "Seçili bilgisayar",
       "deleteTitle": "Silme işlemini onayla",
-      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz.",
-      "syncTitle": "Masaüstü senkronizasyonu",
-      "syncDescription": "Otomatik donanım taraması masaüstü istemcisi yayımlandığında sunulacak. Şimdilik bileşenlerini manuel yönetebilirsin."
+      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz."
     },
     "workshop": {
       "firstRunAction": "Kuruluma başla",
@@ -2112,13 +2106,6 @@
         "removeTitle": "Parçayı kaldır",
         "removeDescription": "{model} bu bilgisayardan kaldırılacak.",
         "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.}}"
-      },
-      "auto": {
-        "aio": "360 mm sıvı soğutma",
-        "fans": "7 kasa fanı",
-        "rgb": "RGB aydınlatma",
-        "psu": "Güç kaynağı",
-        "cables": "Temel kablolama"
       }
     },
     "components": {
@@ -2126,17 +2113,12 @@
       "add": "Bileşen ekle",
       "edit": "Bileşeni düzenle",
       "category": "Bileşen türü",
-      "entryMode": "Ekleme yöntemi",
       "manual": "Manuel giriş",
       "catalog": "Katalogdan seç",
       "synced": "Masaüstünden aktarıldı",
-      "selectModel": "Genel model",
-      "noModels": "Katalogda model bulunamadı. Manuel giriş yöntemini kullanabilirsin.",
       "selected": "Seçilen model: {model}",
       "model": "Model adı",
       "brand": "Üretici (isteğe bağlı)",
-      "quantity": "Adet",
-      "specsHint": "Teknik alanlar isteğe bağlıdır. Katalog seçiminde boş alanlar modelin kayıtlı değerlerini kullanır. Katalogda olmayan özellikler türetilmez.",
       "units": "{count} adet",
       "emptyTitle": "Bileşenlerin için hazır",
       "emptyDescription": "İşlemci, ekran kartı, bellek ve diğer bileşenlerini ekleyerek bu bilgisayarı tamamla.",
@@ -2179,17 +2161,11 @@
       "detail": "Kampanya detayı",
       "discount": "%{value} indirim",
       "source": "Kaynak",
-      "observed": "Gözlem zamanı",
-      "validity": "Geçerlilik",
       "product": "Ürünü incele",
       "unsafeUrl": "Kaynak bağlantısı güvenle açılamıyor.",
-      "clearProduct": "Ürün filtresini kaldır",
       "results": "{count, number} geçerli kampanya",
       "emptyTitle": "Şu an geçerli kampanya yok",
-      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin.",
-      "editorRecord": "Editör kampanyası",
-      "aboutTitle": "Kaynağı kontrol et",
-      "priceNotice": "Fiyatlar belirtilen kaynağın gözlem anındaki kayıtlarıdır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et."
+      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin."
     },
     "errors": {
       "400": {
@@ -2247,19 +2223,13 @@
     },
     "visual": {
       "selectProduct": "Karşılaştırmak için {model} seç",
-      "categoryDrawing": "Kategori çizimi · ürün fotoğrafı değil",
       "noSpecs": "Teknik özellik henüz kaydedilmedi.",
       "details": "Detay",
       "removeShort": "Çıkar",
       "compareShort": "Karşılaştır",
       "clearFilters": "Tümünü temizle",
-      "brandsUnavailable": "Üretici listesi yüklenemedi; adla arayabilirsin.",
-      "recordedFilters": "Yalnız kayıtlı teknik bilgilerle filtrelenir. Üretici seçimi isteğe bağlıdır.",
       "chooseCategory": "Teknik filtreler için bir kategori seç. Marka seçimi isteğe bağlıdır.",
       "discover": "KEŞFET.",
-      "compareMotto": "KARŞILAŞTIR.",
-      "buildMotto": "SİSTEMİNİ KUR.",
-      "moreCategories": "Diğer donanım kategorileri",
       "more": "Diğer",
       "results": "Ürün sonuçları",
       "noReviews": "Henüz değerlendirme yok",
@@ -2268,11 +2238,9 @@
       "comparisonList": "Karşılaştırma listesi",
       "removeProduct": "{model} ürününü karşılaştırmadan çıkar",
       "openComparison": "Karşılaştırmayı aç",
-      "brandMissing": "Üretici bilgisi belirtilmemiş",
       "yes": "Evet",
       "no": "Hayır",
-      "notRecorded": "Kayıtlı değil",
-      "brandUnknown": "Üretici belirtilmemiş"
+      "notRecorded": "Kayıtlı değil"
     },
     "fields": {
       "CPU": {

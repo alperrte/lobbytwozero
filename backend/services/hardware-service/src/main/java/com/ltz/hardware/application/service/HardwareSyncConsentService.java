@@ -47,7 +47,7 @@ public class HardwareSyncConsentService {
         profile.requireVersion(request.profileVersion());
         if (!Boolean.TRUE.equals(request.accepted())) throw new IllegalArgumentException("Açık onay gerekli");
         HardwareSyncDevicePolicy.requireActiveOwnedDevice(policy, userId, request.deviceId());
-        limits.preview(userId, peer);
+        limits.consent(userId, peer);
         var state = consents.findByProfileId(profileId).orElse(null);
         if (state == null) state = consents.save(new HardwareSyncConsent(profileId, request.deviceId()));
         else state.grant(request.deviceId());
@@ -61,7 +61,7 @@ public class HardwareSyncConsentService {
         var userId = actor.requireUserId();
         var profile = profiles.findOwnedForUpdate(profileId, userId).orElseThrow(HardwareNotFoundException::new);
         profile.requireVersion(version);
-        limits.preview(userId, peer);
+        limits.consent(userId, peer);
         var state = consents.findByProfileId(profileId).orElse(null);
         if (state != null && "GRANTED".equals(state.getStatus())) {
             state.revoke();

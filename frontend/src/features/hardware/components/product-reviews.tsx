@@ -30,7 +30,7 @@ export function ProductReviews({ productId }: { productId: string }) {
     return <article key={review.id} className={`${ovalPanel} p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
-          <AuthorByline profile={authors.profiles.get(review.authorId.toLowerCase())} resolved={authors.resolved} own={review.ownedByActor} />
+          <AuthorByline profile={review.authorId ? authors.profiles.get(review.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={review.ownedByActor} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
             {review.ownedByActor ? <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-semibold text-brand-text">{t("reviews.yours")}</span> : null}
             <time dateTime={review.createdAt}>{format.dateTime(new Date(review.createdAt), { dateStyle: "medium" })}</time>

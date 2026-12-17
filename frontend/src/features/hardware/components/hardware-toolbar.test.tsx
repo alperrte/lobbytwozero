@@ -51,6 +51,29 @@ describe("HardwareToolbar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filtreler" }));
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+  it("açık panelde Escape paneli kapatır ve odağı Filtreler düğmesine döndürür", () => {
+    const onToggle = setup(true);
+    const field = screen.getByRole("textbox", { name: "Alan" });
+    field.focus();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Filtreler" })).toHaveFocus();
+  });
+  it("düğme odaktayken Escape açık paneli kapatır", () => {
+    const onToggle = setup(true);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Filtreler" }), { key: "Escape" });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+  it("kapalı panelde Escape onToggle çağırmaz", () => {
+    const onToggle = setup(false);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Filtreler" }), { key: "Escape" });
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+  it("içteki açık liste Escape'i tükettiyse (preventDefault) panel açık kalır", () => {
+    const onToggle = setup(true, { panel: <input aria-label="Alan" onKeyDown={(event) => { if (event.key === "Escape") event.preventDefault(); }} /> });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Alan" }), { key: "Escape" });
+    expect(onToggle).not.toHaveBeenCalled();
+  });
   it("etkin filtre sayısı yalnız 0'dan büyükse rozet olarak görünür", () => {
     setup(false, { filter: { open: false, onToggle: vi.fn(), panelId: "panel-1", label: "Filtreler", count: 3 } });
     expect(screen.getByRole("button", { name: /Filtreler/ })).toHaveTextContent("3");

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installAuthorCards } from "./fixtures/author-cards";
 
 // Yalnız test fixture'ı: bu kayıtlar uygulamaya veya gerçek veritabanına girmez. Fiyat/stok alanı yoktur.
 type Typed = Record<string, { number?: number; text?: string; unit?: string }>;
@@ -18,11 +19,13 @@ const catalog = [
   product(6, "STORAGE", "990 PRO", "Samsung", { storageType: { text: "SSD" }, capacityGb: { number: 2000, unit: "GB" }, interfaceType: { text: "M.2 PCIe 4.0 X4" }, formFactor: { text: "M.2-2280" }, cacheMb: { number: 2048, unit: "MB" } })
 ];
 const now = "2026-11-07T00:00:00Z";
-const review = { id: uid(70), productId: uid(1), body: "Oyunlarda ve derlemede tutarlı performans verdi.", rating: 5, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
+const review = { id: uid(70), productId: uid(1), authorId: uid(80), body: "Oyunlarda ve derlemede tutarlı performans verdi.", rating: 5, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
 const paged = (items: unknown[]) => ({ items, page: 0, size: 12, totalElements: items.length, totalPages: items.length ? 1 : 0 });
 
 async function install(page: Page, reviews: unknown[] = [review]) {
   const calls: Array<{ method: string; path: string; query: string }> = [];
+  // Yazar adı User toplu kart ucundan gelir; fixture yalnız değerlendirme yazarının kartını döner.
+  await installAuthorCards(page, [{ userId: uid(80), username: "deneme", displayName: "Deneme Oyuncu" }]);
   await page.route("**/api/v1/hardware/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1/hardware", "");
@@ -109,6 +112,12 @@ test("tümleşik grafik onay kutusu yalnız işlemcide görünür ve API paramet
   await page.getByRole("button", { name: "Filtreleri uygula" }).click();
   await expect(page).toHaveURL(/integratedGraphics=true/);
   await expect.poll(() => calls.some((call) => call.path === "/catalog/products" && call.query.includes("integratedGraphics=true"))).toBe(true);
+  // Uygulayınca panel kapanır, düğme etkin filtre sayısını taşır; kaldırmak için panel yeniden açılır ve seçim korunmuştur.
+  const toggle = page.locator('button[aria-controls="catalog-filter-panel"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toContainText("1");
+  await toggle.click();
+  await expect(page.getByRole("checkbox", { name: "Tümleşik grafik" })).toBeChecked();
   await page.getByRole("checkbox", { name: "Tümleşik grafik" }).uncheck();
   await page.getByRole("button", { name: "Filtreleri uygula" }).click();
   await expect(page).not.toHaveURL(/integratedGraphics/);
@@ -129,6 +138,7 @@ for (const [index, [category]] of tabs.entries()) {
     await expect(page.getByRole("link", { name: /Tüm donanımlar|Kataloğa dön/ }).first()).toBeVisible();
     if (index === 0) {
       await expect(page.getByText("Oyunlarda ve derlemede tutarlı performans verdi.")).toBeVisible();
+      await expect(page.locator("#reviews").getByText("Deneme Oyuncu")).toBeVisible();
       await expect(table).toContainText("—");
     }
     await page.screenshot({ path: `test-results/catalog-categories/detail-${category.toLowerCase()}-1440-dark.png`, fullPage: true });

@@ -1,6 +1,7 @@
 package com.ltz.hardware.domain.entity;
 
 import com.ltz.hardware.domain.enums.ComponentCategory;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -13,9 +14,15 @@ import java.util.UUID;
  * olduğunun kanıtı değildir. Şema sürümü 1, en çok 32 bileşen, bileşen anahtarları benzersizdir.
  */
 public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component> components) {
+    public static final int MAX_COMPONENTS = 32;
+    /** Tarama zamanı geçmişte en çok bu kadar eski olabilir. */
+    private static final Duration MAX_AGE = Duration.ofHours(24);
+    /** İstemci saat farkı için gelecekte izin verilen pay. */
+    private static final Duration MAX_FUTURE_SKEW = Duration.ofMinutes(5);
+
     public HardwareScan {
         if (schemaVersion != 1 || capturedAt == null || components == null || components.isEmpty()
-                || components.size() > 32 || components.stream().anyMatch(Objects::isNull)) {
+                || components.size() > MAX_COMPONENTS || components.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Geçersiz tarama");
         }
         components = components.stream().sorted(Comparator.comparing(Component::componentKey)).toList();
@@ -29,8 +36,8 @@ public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component
      * Tarama zamanı geçmişte en çok 24 saat, gelecekte en çok 5 dakika (saat farkı payı) olabilir.
      */
     public void validateTime(Instant now) {
-        if (capturedAt.isBefore(now.minus(24, ChronoUnit.HOURS))
-                || capturedAt.isAfter(now.plus(5, ChronoUnit.MINUTES))) {
+        if (capturedAt.isBefore(now.minus(MAX_AGE))
+                || capturedAt.isAfter(now.plus(MAX_FUTURE_SKEW))) {
             throw new IllegalArgumentException("Geçersiz tarama zamanı");
         }
     }
@@ -42,7 +49,7 @@ public record HardwareScan(int schemaVersion, Instant capturedAt, List<Component
     public record Component(UUID componentKey, ComponentCategory category, String modelName,
             String brandName, int quantity, HardwareSpecifications specifications) {
         public Component {
-            if (componentKey == null || category == null || quantity < 1 || quantity > 128) {
+            if (componentKey == null || category == null || quantity < 1 || quantity > HardwareComponent.MAX_QUANTITY) {
                 throw new IllegalArgumentException("Geçersiz tarama bileşeni");
             }
             modelName = CatalogText.clean(modelName, 160);

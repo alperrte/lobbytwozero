@@ -15,7 +15,9 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 
 /**
  * Kampanya görselini sunucuda doğrular: dosya adı/Content-Type yerine içeriğin gerçek biçimine (magic byte) bakar,
@@ -24,9 +26,23 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class DealImageSanitizer {
-    public static final int MAX_SIZE_BYTES = 2 * 1024 * 1024;
     public static final int MAX_SIDE_PIXELS = 6000;
     public static final int MAX_PIXELS = 12_000_000;
+
+    private final int maxBytes;
+
+    /**
+     * Dosya sınırının tek kaynağı {@code spring.servlet.multipart.max-file-size} değeridir; multipart
+     * ayrıştırıcısı, istek filtresi ve bu sınıf aynı değeri kullanır. Sınırsız ({@code -1}) kabul edilmez.
+     */
+    public DealImageSanitizer(@Value("${spring.servlet.multipart.max-file-size}") DataSize maxFileSize) {
+        long bytes = maxFileSize.toBytes();
+        if (bytes <= 0 || bytes > Integer.MAX_VALUE) throw new IllegalStateException("Görsel boyut sınırı geçersiz");
+        this.maxBytes = (int) bytes;
+    }
+
+    /** Kabul edilen en büyük görsel boyutu (bayt); yüklenen ve yeniden kodlanan içerik için geçerlidir. */
+    public int maxBytes() { return maxBytes; }
 
     public record SanitizedImage(byte[] content, String mimeType, int width, int height) {
         @Override
@@ -50,7 +66,7 @@ public class DealImageSanitizer {
 
     public SanitizedImage sanitize(byte[] upload) {
         if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(HardwareInvalidImageReason.EMPTY);
-        if (upload.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
+        if (upload.length > maxBytes) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
         try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(upload))) {
             ImageReader reader = pickReader(input);
             try {
@@ -65,7 +81,7 @@ public class DealImageSanitizer {
         }
     }
 
-    private static SanitizedImage readAndEncode(ImageInputStream input, ImageReader reader) throws IOException {
+    private SanitizedImage readAndEncode(ImageInputStream input, ImageReader reader) throws IOException {
         reader.setInput(input, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
@@ -73,7 +89,7 @@ public class DealImageSanitizer {
         boolean png = "png".equalsIgnoreCase(reader.getFormatName());
         BufferedImage decoded = reader.read(0);
         byte[] encoded = png ? encodePng(decoded) : encodeJpeg(decoded);
-        if (encoded.length > MAX_SIZE_BYTES) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
+        if (encoded.length > maxBytes) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
         return new SanitizedImage(encoded, png ? "image/png" : "image/jpeg", width, height);
     }
 

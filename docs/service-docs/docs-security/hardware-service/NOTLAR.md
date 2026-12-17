@@ -5,6 +5,16 @@
 
 ## Bilinen durumlar
 
+- 2026-12-17 (son kalite turu): Senkron parmak izi artık kanonik biçimde (sıralı anahtarlar, metin UUID, ISO zaman,
+  sekiz donanım özelliğinin tamamı) hesaplanır; Jackson alan sırasından etkilenmez. Yan etki: dağıtımdan önce
+  saklanan makbuzlar (24 sa TTL) eski biçimde hash taşır, aynı anahtarla 24 sa içinde yapılan tekrar 409 alabilir
+  (yalnız geliştirme verisi). Senkron izin ver/geri al kendi `sync-consent` kovasını (20/dk) kullanır; önizleme
+  kovası tükense de engellenmez. Görsel yükleme sınırı tek kaynaktan gelir: dosya `spring.servlet.multipart.max-file-size`,
+  istek `max-request-size`; chunked (Content-Length'siz) yükleme de multipart sınırına takılır ve
+  `HardwareChunkedUploadIntegrationTest` gerçek Tomcat ile kapsar. Gateway'de (WebMVC) ayrı gövde sınırı yoktur;
+  gateway değişikliği ayrı karar ister. `conflicts()` GTIN sorgusu JSON dizisi parametresiyle çalışır (virgül/tırnak
+  içeren GTIN güvenli), gerçek PostgreSQL testiyle kapsanır. Icecat aktarımı 2026-11-07 kararıyla iptal edildi
+  (`docs-hardware/decisions/pc-part-dataset-import.md`); kod uyumluluk için korunur, zamanlayıcıya bağlanmaz.
 - 2026-12-17: Süresi dolmuş erişim çerezi ile gelen güvenli olmayan istekler (POST/PUT/DELETE; gateway
   `Authorization` başlığını iletmez) CSRF filtresine takılıp 403 `ACCESS_DENIED` dönüyordu; istemci yalnız 401'de
   yenilediği için "işleme izin verilmedi" görünüyordu. `Authorization` başlığı olmayan `CsrfException` artık her uçta

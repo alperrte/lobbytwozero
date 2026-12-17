@@ -26,15 +26,20 @@ import tools.jackson.databind.ObjectMapper;
   * diye
  * tamponlanıp sarmalanır. Tek istisna fırsat görselidir (PUT multipart): gövdesi okunmadan
  * konteynere geçer ve boyutu spring.servlet.multipart ayarları sınırlar; burada yalnız
- * Content-Length en çok 2,5 MiB olabilir. Filtre CSRF filtresinden önce çalışır.
+ * Content-Length en çok {@code spring.servlet.multipart.max-request-size} olabilir (tek kaynak bu ayardır).
+ * Filtre CSRF filtresinden önce çalışır.
  */
 final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
     private static final int MAX_BYTES = 16 * 1024;
-    private static final long MAX_IMAGE_REQUEST_BYTES = 2560 * 1024L;
     private static final Pattern IMAGE_PATH = Pattern.compile("^/api/v1/hardware/deal-posts/[0-9a-fA-F-]{36}/image$");
     private final ObjectMapper mapper;
+    private final long maxImageRequestBytes;
 
-    HardwareRequestBodyLimitFilter(ObjectMapper mapper) { this.mapper = mapper; }
+    HardwareRequestBodyLimitFilter(ObjectMapper mapper, long maxImageRequestBytes) {
+        if (maxImageRequestBytes <= 0) throw new IllegalArgumentException("Görsel istek sınırı geçersiz");
+        this.mapper = mapper;
+        this.maxImageRequestBytes = maxImageRequestBytes;
+    }
 
     @Override
     /** Yalnız {@code /api/v1/hardware/} altındaki POST, PUT ve DELETE istekleri sınırlanır. */
@@ -58,8 +63,8 @@ final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         if (imageUpload(request)) {
-            if (request.getContentLengthLong() > MAX_IMAGE_REQUEST_BYTES) {
-                reject(response, "Görsel isteği en fazla 2,5 MiB olabilir.");
+            if (request.getContentLengthLong() > maxImageRequestBytes) {
+                reject(response, "Görsel isteği en fazla " + (maxImageRequestBytes / 1024) + " KiB olabilir.");
             } else {
                 chain.doFilter(request, response);
             }

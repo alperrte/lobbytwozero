@@ -7,30 +7,43 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Senkronizasyon önizleme ve uygulama için hız sınırları (dakika penceresi, {@code
-  * hardware_write_limits}):
-  * önizleme kullanıcı başına 20/dk; uygulama kullanıcı başına 30/dk ve cihaz başına 10/dk; bağlantı
-  * ucu (özetlenmiş) 120/dk.
+  * Senkronizasyon önizleme, izin değişikliği ve uygulama için hız sınırları (dakika penceresi,
+  * {@code hardware_write_limits}): önizleme kullanıcı başına 20/dk; izin verme/iptal ayrı kovada
+  * kullanıcı başına 20/dk (yoğun önizleme izin iptalini engellemez); uygulama kullanıcı başına 30/dk
+  * ve cihaz başına 10/dk; bağlantı ucu (özetlenmiş) 120/dk.
  */
 @Repository
 public class HardwareSyncLimits {
+    private static final int PREVIEW_PER_USER = 20;
+    private static final int CONSENT_PER_USER = 20;
+    private static final int APPLY_PER_USER = 30;
+    private static final int APPLY_PER_DEVICE = 10;
+    private static final int PER_PEER = 120;
+    private static final int MAX_PEER_LENGTH = 128;
+
     private final JdbcTemplate jdbc;
     public HardwareSyncLimits(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public void preview(UUID userId, String peer) {
-        acquire("sync-user:" + userId, 20);
+        acquire("sync-user:" + userId, PREVIEW_PER_USER);
+        peer(peer);
+    }
+
+    /** Senkronizasyon izni verme ve iptal etme; önizleme kovasından bağımsızdır. */
+    public void consent(UUID userId, String peer) {
+        acquire("sync-consent:" + userId, CONSENT_PER_USER);
         peer(peer);
     }
 
     public void apply(UUID userId, UUID deviceId, String peer) {
-        acquire("sync-apply-user:" + userId, 30);
-        acquire("sync-device:" + userId + ":" + deviceId, 10);
+        acquire("sync-apply-user:" + userId, APPLY_PER_USER);
+        acquire("sync-device:" + userId + ":" + deviceId, APPLY_PER_DEVICE);
         peer(peer);
     }
 
     private void peer(String peer) {
-        if (peer == null || peer.isBlank() || peer.length() > 128) throw new IllegalArgumentException("Geçersiz bağlantı");
-        acquire("sync-peer:" + HardwareSyncDigest.hash(peer), 120);
+        if (peer == null || peer.isBlank() || peer.length() > MAX_PEER_LENGTH) throw new IllegalArgumentException("Geçersiz bağlantı");
+        acquire("sync-peer:" + HardwareSyncDigest.hash(peer), PER_PEER);
     }
 
     /**

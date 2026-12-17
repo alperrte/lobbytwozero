@@ -53,13 +53,13 @@ public final class IcecatXmlReader {
             }
         } finally { reader.close(); }
         if (!result.values().containsAll(java.util.List.of(ComponentCategory.CPU, ComponentCategory.MOTHERBOARD,
-                ComponentCategory.RAM, ComponentCategory.STORAGE))) throw new XMLStreamException("Incomplete category mapping");
+                ComponentCategory.RAM, ComponentCategory.STORAGE))) throw new XMLStreamException("Kategori eşlemesi eksik");
         return Map.copyOf(result);
     }
 
     private static int next(XMLStreamReader reader) throws XMLStreamException {
         int event = reader.next();
-        if (event == XMLStreamConstants.DTD) throw new XMLStreamException("DTD not allowed");
+        if (event == XMLStreamConstants.DTD) throw new XMLStreamException("DTD kabul edilmez");
         return event;
     }
 
@@ -112,7 +112,7 @@ public final class IcecatXmlReader {
                     if (pageFull(entries.size(), limit, row - start)) return new Batch(generated, row, false, entries);
                 }
             }
-            if (generated == null) throw new XMLStreamException("Missing index generation");
+            if (generated == null) throw new XMLStreamException("Dizin üretim zamanı eksik");
             return new Batch(generated, row, true, entries);
         } finally { reader.close(); }
     }
@@ -125,7 +125,7 @@ public final class IcecatXmlReader {
 
     private static String generation(XMLStreamReader reader) throws XMLStreamException {
         String value = reader.getAttributeValue(null, "Generated");
-        if (value == null || !value.matches("\\d{14}")) throw new XMLStreamException("Invalid index generation");
+        if (value == null || !value.matches("\\d{14}")) throw new XMLStreamException("Dizin üretim zamanı geçersiz");
         return value;
     }
 
@@ -138,7 +138,7 @@ public final class IcecatXmlReader {
         if (category == null || "Yes".equalsIgnoreCase(reader.getAttributeValue(null, "Limited"))
                 || !(removed || "ICECAT".equals(quality) || "SUPPLIER".equals(quality))) return null;
         String id = reader.getAttributeValue(null, "Product_ID");
-        if (id == null || !id.matches("\\d{1,20}")) throw new XMLStreamException("Invalid source identity");
+        if (id == null || !id.matches("\\d{1,20}")) throw new XMLStreamException("Kaynak kimliği geçersiz");
         return new Entry(id, category, timestamp(reader.getAttributeValue(null, "Updated")), removed, row);
     }
 

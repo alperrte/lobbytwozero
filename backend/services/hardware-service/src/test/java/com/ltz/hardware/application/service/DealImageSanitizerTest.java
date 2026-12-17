@@ -12,9 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
 
 public class DealImageSanitizerTest {
-    private final DealImageSanitizer sanitizer = new DealImageSanitizer();
+    private final DealImageSanitizer sanitizer = new DealImageSanitizer(DataSize.ofMegabytes(2));
 
     public static byte[] image(String format, int width, int height) throws IOException {
         var out = new ByteArrayOutputStream();
@@ -50,8 +51,16 @@ public class DealImageSanitizerTest {
         assertReason("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8), HardwareInvalidImageReason.UNSUPPORTED_TYPE);
         assertReason(image("gif", 5, 5), HardwareInvalidImageReason.UNSUPPORTED_TYPE);
         assertReason(new byte[] {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3}, HardwareInvalidImageReason.UNSUPPORTED_TYPE);
-        assertReason(new byte[DealImageSanitizer.MAX_SIZE_BYTES + 1], HardwareInvalidImageReason.TOO_LARGE);
+        assertReason(new byte[sanitizer.maxBytes() + 1], HardwareInvalidImageReason.TOO_LARGE);
         assertReason(image("png", DealImageSanitizer.MAX_SIDE_PIXELS + 1, 1), HardwareInvalidImageReason.DIMENSIONS_EXCEEDED);
+    }
+
+    @Test
+    void sizeLimitComesFromConfiguredFileSizeAndMustBePositive() {
+        assertThat(new DealImageSanitizer(DataSize.ofKilobytes(512)).maxBytes()).isEqualTo(512 * 1024);
+        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofBytes(-1))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofBytes(0))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofGigabytes(4))).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

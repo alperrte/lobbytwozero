@@ -14,6 +14,8 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class HardwareCatalogAuditRepository {
+    private static final int MAX_WRITES_PER_MINUTE = 60;
+
     private final JdbcTemplate jdbc;
 
     public HardwareCatalogAuditRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -26,7 +28,7 @@ public class HardwareCatalogAuditRepository {
                 SELECT count(*) FROM hardware_catalog_audit
                 WHERE actor_id = ? AND created_at > now() - interval '1 minute'
                 """, Long.class, actorId);
-        if (recent != null && recent >= 60) throw new HardwareRateLimitException();
+        if (recent != null && recent >= MAX_WRITES_PER_MINUTE) throw new HardwareRateLimitException();
         jdbc.update("INSERT INTO hardware_catalog_audit(id,actor_id,action,target_id,reason) VALUES (?,?,?,?,?)",
                 UUID.randomUUID(), actorId, action, targetId, safeReason);
     }

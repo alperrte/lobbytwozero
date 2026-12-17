@@ -32,6 +32,9 @@ import java.util.EnumMap;
 @Entity
 @Table(name = "hardware_profiles")
 public class HardwareProfile {
+    /** Bir profilde elle girilen ve masaüstü taramasından gelen bileşenlerin toplam üst sınırı. */
+    public static final int MAX_COMPONENTS = 200;
+
     @Id
     private UUID id;
     @Column(name = "user_id", nullable = false, updatable = false)
@@ -139,8 +142,7 @@ public class HardwareProfile {
 
     /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     public void touch() {
-        var now = Instant.now();
-        updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 
     public void update(String name, DeviceType deviceType) {

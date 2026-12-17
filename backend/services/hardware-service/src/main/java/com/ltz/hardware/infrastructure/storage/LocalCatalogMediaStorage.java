@@ -52,7 +52,7 @@ public class LocalCatalogMediaStorage implements CatalogMediaStorage {
         requireDimensions(width, height);
         var pixels = reader.read(0);
         var buffer = new ByteArrayOutputStream();
-        if (!ImageIO.write(pixels, "png", buffer)) throw new IOException("PNG encoder unavailable");
+        if (!ImageIO.write(pixels, "png", buffer)) throw new IOException("PNG kodlayıcı kullanılamıyor");
         var output = buffer.toByteArray();
         if (output.length > 5_000_000) throw new IllegalArgumentException("MEDIA_ENCODED_LIMIT");
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(output));

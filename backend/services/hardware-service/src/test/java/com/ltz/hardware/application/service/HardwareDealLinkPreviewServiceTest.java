@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -44,7 +45,7 @@ class HardwareDealLinkPreviewServiceTest {
                 // Hız sınırı bu testin konusu değil; ön izleme akışı sınırsız çalışır.
             }
         };
-        return new HardwareDealLinkPreviewService(source, new DealImageSanitizer(), writes, UUID::randomUUID);
+        return new HardwareDealLinkPreviewService(source, new DealImageSanitizer(DataSize.ofMegabytes(2)), writes, UUID::randomUUID);
     }
 
     @Test

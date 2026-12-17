@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { installAuthorCards } from "./fixtures/author-cards";
 import { chooseOption } from "./fixtures/select";
 
 // Test-only backend fixtures. No fixture is imported by the application.
@@ -18,7 +19,8 @@ const workshopParts = [
 ];
 const seededComponents = () => workshopParts.slice(0, 5).map((item, index) => ({ id: `00000000-0000-0000-0000-0000000001${index}0`, category: item.category, productId: item.id, modelName: item.model, brandName: null, brandId: null, quantity: 1, source: "MANUAL", version: 0, specifications: specs }));
 const deal = { id: secondId, category: "HARDWARE", title: "Fixture deal", body: "Fixture deal description", sourceName: "Fixture store", sourceUrl: "https://store.example.test/offer", oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: null, expired: false, status: "VISIBLE", upvoteCount: 2, downvoteCount: 1, commentCount: 0, viewerVoted: false, viewerVote: null, image: null, mine: false, version: 0, createdAt: now, updatedAt: now };
-const review = { id: secondId, productId: firstId, body: "Fixture experience", rating: 4, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
+const reviewerId = "00000000-0000-0000-0000-000000000020";
+const review = { id: secondId, productId: firstId, authorId: reviewerId, body: "Fixture experience", rating: 4, status: "VISIBLE", version: 0, ownedByActor: false, createdAt: now, updatedAt: now };
 const paged = (items: unknown[], page = 0) => ({ items, page, size: 12, totalElements: items.length, totalPages: items.length ? 1 : 0 });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHDsAAAAASUVORK5CYII=", "base64");
 
@@ -46,6 +48,8 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
   async function respond(route: Route, value: unknown, status = 200) {
     await route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" }, ...(status === 204 ? {} : { body: JSON.stringify(value) }) });
   }
+  // Değerlendirme yazarının adı User toplu kart ucundan gelir; yalnız yabancı yazarın kartı döner.
+  await installAuthorCards(page, [{ userId: reviewerId, username: "fixture", displayName: "Fixture Oyuncu" }]);
   await page.route("**/api/v1/hardware/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -60,6 +64,8 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
     if (path === "/catalog/products") return respond(route, paged(options.workshop ? workshopParts.filter((item) => item.category === url.searchParams.get("category")) : options.empty ? [] : products));
     if (/^\/catalog\/products\/[^/]+$/.test(path)) return respond(route, catalog.find((item) => path.endsWith(item.id)) ?? {}, catalog.some((item) => path.endsWith(item.id)) ? 200 : 404);
     if (path === "/comparisons/catalog-products") return respond(route, { left: { ...products[0], modelName: products[0].model }, right: { ...products[1], modelName: products[1].model } });
+    // Öneri ucu: fixture ürünlerinde güvenilir ölçüt yok; gerçek uç gibi yalnız yetersiz veri sonucu döner.
+    if (path === "/comparisons/catalog-products/insights") return respond(route, { category: "CPU", productIds: products.slice(0, 2).map((item) => item.id), overall: "INSUFFICIENT_DATA", criteria: [] });
     if (path === "/comparisons/components") return respond(route, { left: { ...products[0], modelName: products[0].model }, right: { ...products[1], modelName: products[1].model } });
     if (path === "/profiles/statistics") return respond(route, { totalProfiles: computer ? 1 : 0, profilesByDeviceType: {}, totalComponentEntries: components.length, totalComponentUnits: components.reduce((sum, item) => sum + Number(item.quantity), 0), componentsByCategory: {}, recordedRamCapacityGb: 0, ramUnitsWithoutCapacity: 0, recordedStorageCapacityGb: 0, storageUnitsWithoutCapacity: 0 });
     if (path === "/profiles" && method === "GET") return respond(route, paged(computer ? [computer] : []));
@@ -89,7 +95,7 @@ async function installHardware(page: Page, options: { empty?: boolean; status?: 
     if (path === "/reviews/mine") return respond(route, paged(reviews.filter((item) => item.ownedByActor)));
     if (path.endsWith("/reports")) return respond(route, { id: firstId, deliveryStatus: "PENDING" }, 201);
     if (path === `/catalog/products/${firstId}/reviews`) {
-      if (method === "POST") { reviews.push({ ...review, id: firstId, body: body.body, rating: body.rating, ownedByActor: true }); return respond(route, reviews.at(-1), 201); }
+      if (method === "POST") { reviews.push({ ...review, id: firstId, authorId: profileId, body: body.body, rating: body.rating, ownedByActor: true }); return respond(route, reviews.at(-1), 201); }
       return respond(route, { ...paged(options.empty ? [] : reviews), summary: { ratedReviews: reviews.length, averageRating: 4 } });
     }
     if (path.startsWith("/reviews/")) {
@@ -150,13 +156,17 @@ test("katalog arama/filtre URL'si, karşılaştırma ve dil değişimi", async (
   await expect(view.getByRole("columnheader", { name: /Fixture CPU 1/ })).toBeVisible();
   await expect(view.getByRole("status")).toContainText("aynı");
   await expect(view.getByRole("button", { name: "Yalnız farklıları göster" })).toBeVisible();
+  await expect(page.getByTestId("comparison-insights")).toBeVisible();
+  await expect(page.getByTestId("insights-error")).toHaveCount(0);
   await page.getByRole("link", { name: "Fixture CPU 1", exact: true }).click();
   await expect(page).toHaveURL(`/tr/donanimlar/${firstId}`);
   await expect(page.getByRole("heading", { name: "Fixture CPU 1", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dil: Türkçe" }).click();
   await page.getByRole("menuitemradio", { name: "English" }).click();
-  await expect(page).toHaveURL(`/en/hardware/${firstId}`);
-  await expect(page.getByRole("heading", { name: "Technical specifications" })).toBeVisible();
+  // Ortak dil menüsü boş sorguyu da taşıdığı için adres sonunda tek bir `?` kalabilir; yol aynıdır.
+  await expect(page).toHaveURL(new RegExp(`/en/hardware/${firstId}\\??$`));
+  // Dil değişimi tam belge yüklemesidir; paralel koşuda ilk boyama 5 sn'yi aşabildiği için bekleme uzatıldı.
+  await expect(page.getByRole("heading", { name: "Technical specifications" })).toBeVisible({ timeout: 15_000 });
 });
 
 test("bekleyen katalog araması kategori seçimine eklenir, geri dönünce yeniden uygulanmaz", async ({ page }) => {
@@ -457,16 +467,27 @@ test("boş katalog, bilgisayar ve kampanya kayıtları örnek veriye dönüşmez
   }
 });
 
-test("mobil filtre diyaloğu Escape ile kapanır ve odağı tetikleyiciye verir", async ({ page }) => {
+test("mobil filtre paneli diyalog değil satır içi açılır; kapanınca alanlar odak almaz, odak düğmede kalır", async ({ page }) => {
   await installHardware(page);
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto("/tr/donanimlar");
+  await page.goto("/tr/donanimlar?category=CPU");
   const opener = page.getByRole("button", { name: "Filtreler", exact: true });
-  await opener.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).not.toBeVisible();
+  const panel = page.locator("#catalog-filter-panel");
+  await expect(panel).toBeHidden();
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await panel.getByRole("combobox", { name: "Marka", exact: true }).focus();
+  await expect(panel.getByRole("combobox", { name: "Marka", exact: true })).toBeFocused();
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+  await expect(panel).toHaveAttribute("inert", "");
   await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("yorum oluşturma, owner düzenleme/silme ve yabancı yorum raporu", async ({ page }) => {
@@ -492,6 +513,7 @@ test("yorum oluşturma, owner düzenleme/silme ve yabancı yorum raporu", async 
   await page.getByRole("article").filter({ hasText: "Updated experience" }).getByRole("button", { name: "Sil", exact: true }).click();
   await page.getByRole("button", { name: "Silmeyi onayla" }).click();
   await expect(page.getByText("Updated experience", { exact: true })).not.toBeVisible();
+  await expect(page.getByRole("article").filter({ hasText: "Fixture experience" })).toContainText("Fixture Oyuncu");
   await page.getByRole("article").filter({ hasText: "Fixture experience" }).getByRole("button", { name: "Raporla" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Raporla" }).click();
   await expect(page.getByRole("dialog")).toContainText("teslimi henüz doğrulanmadı");
@@ -722,3 +744,81 @@ for (const width of [375, 768, 1440]) for (const theme of ["dark", "light"]) for
     expect(errors).toEqual([]);
   });
 }
+
+// WCAG 1.4.10: 320 CSS px genişlikte Hardware ekranları yatay kaydırma olmadan yeniden akar.
+test.describe("320px yeniden akış", () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  test("katalog, ürün detayı, karşılaştırma, kampanyalar ve kampanya detayı yatay taşmaz", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("ltz-transition", "minimal"));
+    await installHardware(page);
+    for (const [path, ready] of [
+      ["/tr/donanimlar?category=CPU", "Fixture CPU 1"],
+      [`/tr/donanimlar/${firstId}`, "Fixture CPU 1"],
+      [`/tr/donanimlar/karsilastir?ids=${firstId},${secondId}`, "Fixture CPU 2"],
+      ["/tr/donanimlar/kampanyalar", "Fixture deal"],
+      [`/tr/donanimlar/kampanyalar/${secondId}`, "Fixture deal"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.locator("main").getByText(ready, { exact: true }).first()).toBeVisible();
+      expect(await overflow(page), path).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("kategori şeridi tarayıcı kaydırma çubuğunu kullanır; Tab ile odaklanan kategori tam görünür", async ({ page }) => {
+    await installHardware(page);
+    await page.goto("/tr/donanimlar");
+    const strip = page.getByRole("navigation", { name: "Donanım kategorileri" });
+    // Chromium'da scrollbar-width verilirse ::-webkit-scrollbar LTZ stili yok sayılır; bu yüzden değer auto kalır.
+    expect(await strip.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe("auto");
+    const buttons = strip.getByRole("button");
+    await buttons.first().focus();
+    for (let index = 0; index < await buttons.count(); index++) {
+      await expect(buttons.nth(index)).toBeFocused();
+      const visible = await buttons.nth(index).evaluate((button) => {
+        const box = button.getBoundingClientRect(); const frame = button.parentElement!.getBoundingClientRect();
+        return box.left >= frame.left - 1 && box.right <= frame.right + 1;
+      });
+      expect(visible, `kategori ${index}`).toBe(true);
+      await page.keyboard.press("Tab");
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("filtre paneli Escape ile kapanır ve odak Filtreler düğmesine döner", async ({ page }) => {
+    await installHardware(page);
+    await page.goto("/tr/donanimlar?category=CPU");
+    const opener = page.locator('button[aria-controls="catalog-filter-panel"]');
+    const panel = page.locator("#catalog-filter-panel");
+    await opener.click();
+    await expect(panel).toBeVisible();
+    const brand = panel.getByRole("combobox", { name: "Marka", exact: true });
+    await brand.focus();
+    await page.keyboard.press("Escape");
+    await expect(opener).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("Bilgisayarlarım: sahne etiketleri ve ipucu 3B modelin üstüne binmez, sayfa taşmaz", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => localStorage.setItem("ltz-transition", "minimal"));
+    await installHardware(page, { workshop: true, seeded: true });
+    await page.goto("/tr/profil/bilgisayarlarim");
+    const stage = page.getByTestId("workshop-stage");
+    await expect(stage).toHaveAttribute("data-stage-mode", /3d|image/, { timeout: 30_000 });
+    const layout = await stage.evaluate((element) => {
+      const rect = (selector: string) => { const node = element.querySelector(selector); return node ? node.getBoundingClientRect() : null; };
+      const model = element.dataset.stageMode === "3d" ? rect(".workshopStage__canvas") : rect(".workshopStage__poster");
+      return { chips: rect(".workshopStage__chips"), model, hint: rect(".workshopStage__hint"), stage: element.getBoundingClientRect() };
+    });
+    expect(layout.model!.height).toBeGreaterThan(150);
+    expect(layout.chips!.bottom).toBeLessThanOrEqual(layout.model!.top + 1);
+    if (layout.hint) expect(layout.hint.top).toBeGreaterThanOrEqual(layout.model!.bottom - 1);
+    expect(layout.model!.right).toBeLessThanOrEqual(layout.stage.right + 1);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});

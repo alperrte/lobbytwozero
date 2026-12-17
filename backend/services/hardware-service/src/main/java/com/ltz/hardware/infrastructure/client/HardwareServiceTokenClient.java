@@ -37,7 +37,7 @@ public class HardwareServiceTokenClient {
 
     /** Performance token'ı daima bir hesaba bağlanır. */
     private String performanceToken(UUID accountId, String scope) {
-        if (accountId == null) throw new IllegalArgumentException("Account binding required");
+        if (accountId == null) throw new IllegalArgumentException("Hesap bağlantısı gerekli");
         return issue("performance-service", scope, accountId);
     }
 
@@ -48,7 +48,7 @@ public class HardwareServiceTokenClient {
       * olmalıdır.
      */
     private String issue(String audience, String scope, UUID accountId) {
-        if (!properties.configured()) throw new IllegalStateException("Hardware service credential unavailable");
+        if (!properties.configured()) throw new IllegalStateException("Hardware servis kimlik bilgisi tanımlı değil");
         var request = new HardwareServiceTokenRequest("hardware-service", properties.clientSecret(), audience, accountId);
         JsonNode reply = mapper.readTree(http.post(auth.serviceUrl().resolve("/internal/v1/service-tokens"), request, null));
         String token = text(reply, "accessToken");
@@ -57,7 +57,7 @@ public class HardwareServiceTokenClient {
                 && token.chars().noneMatch(Character::isWhitespace)
                 && expires != null && expires.isIntegralNumber() && expires.asLong() >= 1 && expires.asLong() <= 60
                 && Arrays.asList(text(reply, "scope").split(" +")).contains(scope);
-        if (!valid) throw new IllegalArgumentException("Invalid service token response");
+        if (!valid) throw new IllegalArgumentException("Servis jetonu yanıtı geçersiz");
         return "Bearer " + token;
     }
 

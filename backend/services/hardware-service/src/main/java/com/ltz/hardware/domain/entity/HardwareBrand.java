@@ -71,7 +71,6 @@ public class HardwareBrand {
 
     /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
-        Instant now = Instant.now();
-        updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 }

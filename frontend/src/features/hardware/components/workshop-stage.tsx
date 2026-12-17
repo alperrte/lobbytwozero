@@ -191,7 +191,7 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
     sceneRef.current.play();
   }
 
-  return <section aria-labelledby="workshop-stage-title" className="min-w-0 space-y-3">
+  return <section aria-labelledby="workshop-stage-title" className="workshopStageFrame min-w-0 space-y-3">
     <h2 id="workshop-stage-title" className="sr-only">{t("workshop.stage.title")}</h2>
     <div className="workshopStage" data-testid="workshop-stage" data-stage-mode={preferImage && mode === "3d" ? "image" : mode} data-quality={mode === "3d" ? quality : undefined}
       data-assembly={complete ? assembly : "incomplete"} data-case-color={build.caseColor} data-ram-sticks={build.ramSticks}

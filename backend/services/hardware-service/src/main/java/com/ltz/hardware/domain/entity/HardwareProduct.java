@@ -30,6 +30,9 @@ import lombok.Getter;
 @Table(name = "hardware_products")
 @Getter
 public class HardwareProduct {
+    /** Bir ürüne bağlanabilecek en çok marka. */
+    private static final int MAX_BRANDS = 100;
+
     @Id private UUID id;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
@@ -100,7 +103,7 @@ public class HardwareProduct {
      */
     public void update(String model, HardwareSpecifications specifications, Set<HardwareBrand> brands) {
         requireActive();
-        if (brands == null || brands.size() > 100) throw new IllegalArgumentException("Geçersiz marka seçenekleri");
+        if (brands == null || brands.size() > MAX_BRANDS) throw new IllegalArgumentException("Geçersiz marka seçenekleri");
         brands.forEach(HardwareBrand::requireActive);
         this.model = CatalogText.clean(model, 160);
         normalizedModel = CatalogText.normalize(model, 160);
@@ -118,7 +121,6 @@ public class HardwareProduct {
 
     /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
-        Instant now = Instant.now();
-        updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 }

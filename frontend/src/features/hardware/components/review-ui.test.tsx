@@ -231,6 +231,16 @@ describe("Ürün sayfası: yazar, rozet ve kaldırılan Değerlendirmelerim", ()
     expect(card.textContent).not.toContain(GONE);
   });
 
+  it("authorId taşımayan kayıt sayfayı çökertmez; yazar nötr etiketle gösterilir", async () => {
+    const legacy = { ...other, id: "r4", authorId: undefined, body: "Yazar kimliği olmayan eski kayıt." } as unknown as Review;
+    api.reviews.mockResolvedValue({ items: [legacy], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: { ratedReviews: 1, averageRating: 4 } });
+    wrap(<ProductReviews productId="p1" />);
+    const card = (await screen.findByText(legacy.body)).closest("article") as HTMLElement;
+    expect(await within(card).findByText("Silinmiş veya erişilemeyen kullanıcı")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(cards).not.toHaveBeenCalled();
+  });
+
   it("toplu istek hata verirse tüm yazarlar nötr etiketle gösterilir, sayfa çalışmaya devam eder", async () => {
     cards.mockRejectedValue(new Error("down"));
     wrap(<ProductReviews productId="p1" />);
