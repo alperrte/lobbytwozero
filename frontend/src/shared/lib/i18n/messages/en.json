@@ -2869,6 +2869,7 @@
     "errors": {
       "displayName": "Display name must be 2 to 15 characters.",
       "displayNameNotAllowed": "The display name contains a word that isn't allowed.",
+      "bioNotAllowed": "The biography contains a word that isn't allowed.",
       "country": "Country code must be two letters.",
       "conflict": "Your profile changed elsewhere. Reload the page and try again; what you typed is still on this page.",
       "tooLarge": "The file is too large.",

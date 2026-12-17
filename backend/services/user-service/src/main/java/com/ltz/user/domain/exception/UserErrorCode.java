@@ -5,6 +5,7 @@ public enum UserErrorCode {
     INVALID_DISPLAY_NAME(400, "The display name is invalid."),
     DISPLAY_NAME_NOT_ALLOWED(400, "The display name contains words that are not allowed."),
     INVALID_BIO(400, "The biography is invalid."),
+    BIO_NOT_ALLOWED(400, "The biography contains words that are not allowed."),
     INVALID_PLAYER_TYPES(400, "The player types are invalid."),
     INVALID_FAVORITE_GENRES(400, "The favorite genres are invalid."),
     INVALID_FAVORITE_PLATFORMS(400, "The favorite platforms are invalid."),
