@@ -114,6 +114,8 @@ describe("Oyun modülleri", () => {
     load.mockResolvedValue({ kind: "community", items: [], totalElements: 0, page: 0, size: 20 });
     fireEvent.click(screen.getByRole("button", { name: "Oyuncu deneyimleri" }));
     expect(await screen.findByText(`performans:${gameId}`)).toBeInTheDocument();
+    expect(screen.queryByText(messages.Game.emptyModule)).toBeNull();
+    expect(screen.queryByText(/^0 /)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Rehberler" }));
     await waitFor(() => expect(screen.queryByText(`performans:${gameId}`)).toBeNull());
   });

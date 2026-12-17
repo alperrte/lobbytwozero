@@ -2547,7 +2547,7 @@ Filtreler AND ile birleşir. İlgili metadata bilinmiyorsa o filtreye eşleşmez
 
 #### Response — 200
 - items: her elemanda `game` (ortak GameCardResponse), nullable `releaseDate`, nullable `earlyAccess`, nullable `free`, nullable `comingSoon`, nullable `adult` (Steam yetişkin içerik işareti; null = bilinmiyor), `languages`, nullable `editorialRank`, nullable `popularityUpdatedAt`, `rating`. `earlyAccess`, `free` (ücretsiz oyun) ve `comingSoon` (henüz çıkmamış) Steam'in mağaza bilgisidir; **null = bilinmiyor** (Steam oyunu tanımadı veya henüz taranmadı), false değildir. Yeni alanlar eklenmiştir (geriye dönük uyumlu); keşif filtresi yoktur.
-- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (1–10) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
+- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (0,5–10; yarım yıldız desteğiyle, V179) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
 - **`includeAdultApplied`** (boolean): +18 oyunlar bu yanıta katıldı mı. Yalnız istek `includeAdult=true` gönderdi **ve** kullanıcı doğrulanmışsa `true`; aksi halde (gönderilmediyse de) `false`. İstemci `includeAdult=true` isteyip `false` alırsa "yaşını doğrula" ipucunu gösterir. `includeAdult=true` istenen yanıtlarda `Cache-Control: private, no-store` ve `Vary: Authorization, Cookie` gönderilir (kullanıcıya göre değişebilen yanıt aracı önbellekte paylaşılmasın); diğer yanıtların başlıkları değişmez.
 - page, size, totalElements; sort, direction; popularityBasis=EDITORIAL; `ratingsSyncedAt`: puan projeksiyonunun son hatasız tamamlanan tarama zamanı (ISO-8601 UTC) veya hiç tamamlanmadıysa `null`.
 - Kayıt yoksa boş items ve gerçek totalElements. Aynı veri kümesinde kararlı sayfalama; farklı istekler arasında katalog değişirse snapshot devamlılığı garanti edilmez.
@@ -4126,6 +4126,36 @@ Frontend Gateway üzerinden aynı path; yalnız library_db transaction'ı.
 INTEGRATION — LibraryApiTest: gerçek PostgreSQL üzerinde iki kullanıcı izolasyonu,
 iki bayrakla birlikte silme, tekrar, anonim erişim ve geçersiz UUID.
 
+### LIBRARY — Tek oyunun kendi durumu (oyun sayfası favori yıldızı)
+
+Durum: IMPLEMENTED (17 Aralık 2026)
+Sorumlu: Hamza
+Tüketici servisler: Frontend (oyun detay sayfasındaki favori yıldızı)
+
+#### Endpoint
+GET /api/v1/library/entries/{gameId}/state
+
+#### Yetkilendirme
+Korumalı; kullanıcı JWT'si ve izinli kullanıcı rolü. Kullanıcı yalnız `sub`'dan alınır; başkasının durumu okunamaz (IDOR yok).
+
+#### Path/Query Parameters
+- gameId: zorunlu kanonik UUID. Query/body yoktur.
+
+#### Response — 200
+`{gameId, inCollection, favorite, completed}`. Kullanıcının bu oyun için kaydı yoksa 404 değil, hepsi `false` olan durum döner ("kayıt yok" ≠ hata). Yanıt `Cache-Control: no-store, private`. Game Service çağrılmaz.
+
+#### Hata Durumları
+- 400: Geçersiz yol UUID'si.
+- 401: Kimlik yok/geçersiz kullanıcı token'ı.
+- 403: İzin verilen kullanıcı rolü yok.
+- 500: Beklenmeyen hata. Yanıtlar ProblemDetail.
+
+#### Bağlantı
+`LibraryController → LibraryService.state → LibraryEntryReader → LibraryEntryRepository.find` (yalnız `library_db`). Frontend yıldıza basınca mevcut `PUT/DELETE /entries/{gameId}/favorite` uçlarını kullanır; oyuna sahip olmak gerekmez, favori işareti kaydı otomatik oluşturur (LIB-15).
+
+#### Test Durumu
+INTEGRATION — `LibraryApiTest.gameStateReportsOnlyOwnFlagsWithoutCatalogCallAndRequiresUserJwt` (kayıt yok → hepsi false, yalnız kendi bayrakları, katalog çağrısı yok, JWT zorunlu); gerçek PostgreSQL.
+
 ### LIBRARY — Favori işaretiyle otomatik koleksiyon kaydı (LIB-03, LIB-15)
 
 Durum: IMPLEMENTED
@@ -4518,9 +4548,9 @@ Owner — Korumalı; yalnız kendi puanı, `userId=sub`.
 #### Path/Query Parameters
 `gameId` zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
-`{"rating":7}`; zorunlu 1–10 tam sayı. Ondalık ve null reddedilir.
+`{"rating":7.5}`; zorunlu, 0,5–10 arası ve **0,5 adımlı** sayı (örn. 0.5, 7, 7.5, 10). 0,5 adımına uymayan (7.3), aralık dışı (0, 10.5), metin ve null reddedilir (17 Aralık 2026: yarım yıldız desteği; eskiden yalnız 1–10 tam sayı).
 #### Response
-200; `gameId`, `rating`, `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
+200; `gameId`, `rating` (ondalık sayı, örn. `7.5`), `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
 #### Hata Durumları
 ortak 400/401/403/404/503/500.
 #### Bağlantı
@@ -4528,7 +4558,7 @@ ortak 400/401/403/404/503/500.
 #### Test Durumu
 UNIT + INTEGRATION — PostgreSQL/Flyway; sınırlar, aynı/farklı kullanıcı, tekrar, eşzamanlılık; gerçek imza/JWKS HTTP güvenlik doğrulaması.
 
-Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE ve `rating BETWEEN 1 AND 10` CHECK V51'de korunur. Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
+Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE V51'de; puan kolonu **V199** ile `numeric(3,1)` olup `rating BETWEEN 0.5 AND 10 AND rating*2 = trunc(rating*2)` CHECK'i korur (eski tam sayı puanlar aynen geçerlidir). Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
 
 ### REVIEW — REV-01 — Kendi puanını okuma
 
@@ -4566,7 +4596,7 @@ Korumalı ve kullanıcıya özel. Review mevcut kullanıcı JWT doğrulaması ve
 `size` isteğe bağlı, 1–50 tam sayı (varsayılan 50). `after` yalnız önceki yanıtın `nextCursor` değeriyle gönderilir. İlk istekte `after` yoktur. İmleç hesapla ilişkilidir ve en çok 200 karakterdir. Boş, tekrarlı veya tanınmayan parametreler reddedilir. İstek gövdesi yoktur.
 
 #### Response
-200 `{items:[{gameId,rating,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` mevcut Review kuralına göre 1–10 tam sayı, `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
+200 `{items:[{gameId,rating,score,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` **geriye uyumlu tam sayı kovasıdır** (1–10; kesin puanın yukarı yuvarlanmışı, örn. 7.5 → 8, 0.5 → 1) ve Recommendation'ın `isIntegralNumber` 1–10 doğrulamasını bozmaz; `score` kesin 0,5 adımlı puandır (örn. `7.5`, 17 Aralık 2026'da eklendi; Recommendation isterse ağırlıkta bunu kullanabilir). `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
 
 - Oyun UUID'sine göre artan keyset sırası kullanılır. İlk sayfa, hesap yazmalarıyla eşgüdümlü olarak pencerenin başlangıç anını belirler. İzleyen sayfalar bu andan önce oluşturulmuş kayıtları okur. Güncellemeler sırayı değiştirmez. Sonraki okumalar güncel puanı kullanır ve silinmiş satırı atlar.
 - Puan yoksa `items:[]`, `nextCursor:null` ve `truncated:false` döner. Hesap silme sonrasında eski erişim token'ı hâlâ geçerliyse okuma boş döner.
@@ -4936,7 +4966,7 @@ gameId zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
 Yok.
 #### Response
-200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP; ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
+200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP (yarım yıldız nedeniyle 1'den küçük olabilir; alt sınır 0,5); ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
 #### Hata Durumları
 400 geçersiz UUID (ProblemDetail), 401 kimlik yok/geçersiz/servis token'ı, 403 izinli kullanıcı rolü yok, 500 beklenmeyen hata.
 #### Bağlantı
@@ -5042,7 +5072,7 @@ Authenticated — Mevcut kullanıcı at+jwt ve PLAYER/CONTENT_CREATOR/GAME_DEVEL
   }
 }
 ```
-  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir, boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
+  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir; yarım yıldız nedeniyle kova *n*, `(n-1, n]` aralığındaki puanları sayar (örn. 7.5 → kova 8, 0.5 → kova 1); boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
   - `reviews.activeCount`: yalnız `VISIBLE` metin incelemeleri. Silinmişler sayılmaz; puan veren veya tavsiye veren kullanıcı sayısıyla ilgisi yoktur (puan/tavsiye verip metin yazmayan kullanıcı bu sayıya girmez).
   - `recommendations`: yalnız `game_recommendations`. `totalCount = recommendedCount + notRecommendedCount`. Yüzde = `100 × sayı / totalCount`, iki ondalık, HALF_UP, **0–100 ölçeği**; payda `totalCount`'tur (tavsiye vermeyen veya yalnız puan veren kullanıcılar paydaya girmez). `totalCount=0` ise iki yüzde de `null` (0 değil). Her yüzde bağımsız yuvarlandığından tam eşitlik durumlarında toplam 100,01 veya 99,99 olabilir (örn. 1/800 → 0,13 ve 99,88).
   - Boş oyun (bilinmeyen UUID dahil): tüm sayılar 0, `averageRating=null`, 10 sıfırlı kova, yüzdeler `null`; HTTP 200, Game kataloğu çağrılmaz ve oyun varlığı doğrulanmaz (REV-08 ile aynı politika).

@@ -30,7 +30,7 @@ export function GameMetadataDetails({ game }: { game: GameDetail }) {
     <dt className="text-sm text-text-secondary">{label}</dt>
     <dd className="mt-2 flex flex-wrap gap-2">{values?.length ? values.map((term) => link && term.code
       ? <Link key={term.id} href={{ pathname: "/games", query: { [link]: term.code } }} className="inline-flex min-h-9 items-center rounded-full border border-control-border px-3 text-sm hover:border-primary hover:text-brand-text">{termName(term)}</Link>
-      : <span key={term.id} className="inline-flex min-h-9 items-center rounded-full border border-control-border px-3 text-sm">{termName(term)}</span>) : <span>{t("unknown")}</span>}</dd>
+      : <span key={term.id} className="inline-flex min-h-9 items-center rounded-full border border-control-border px-3 text-sm transition-colors hover:border-primary hover:text-brand-text">{termName(term)}</span>) : <span>{t("unknown")}</span>}</dd>
   </div>;
   const requirementsByPlatform = new Map<string, NonNullable<GameDetail["metadata"]["systemRequirements"]>>();
   for (const value of metadata.systemRequirements ?? []) requirementsByPlatform.set(value.platform, [...(requirementsByPlatform.get(value.platform) ?? []), value]);

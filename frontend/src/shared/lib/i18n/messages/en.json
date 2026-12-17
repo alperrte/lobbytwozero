@@ -29,26 +29,11 @@
     "cover": "Game cover for {title}",
     "titles": {
       "all": "My Game Library",
-      "favorites": "My Favorite Games",
-      "completed": "My Completed Games",
       "add": "Add a Game to Your Library",
-      "privacy": "Library Privacy",
-      "profile": "Player Library"
-    },
-    "descriptions": {
-      "all": "Keep your games together, choose favorites and track the games you finish.",
-      "favorites": "Games you want to return to. Removing a favorite keeps it in your collection.",
-      "completed": "The games you have finished. Completion is independent of favorites.",
-      "add": "Choose a game from the LTZ catalogue for your collection.",
-      "privacy": "Choose who can see your library.",
-      "profile": "Only collection information you are allowed to access is displayed."
+      "profile": "Player's Library"
     },
     "tabs": {
-      "all": "All games",
-      "favorites": "Favorites",
-      "completed": "Completed",
-      "add": "Add game",
-      "privacy": "Privacy"
+      "all": "All games"
     },
     "navigation": "Library navigation",
     "addGame": "Add Game",
@@ -87,8 +72,8 @@
     "metadataPartial": "Some game information is missing or uses last known details. Your library entries are preserved.",
     "filters": {
       "all": "All",
-      "yes": "Marked",
-      "no": "Unmarked"
+      "favorites": "Favorites",
+      "completed": "Completed"
     },
     "sort": "Sort by",
     "sorting": {
@@ -116,19 +101,6 @@
     "automaticCollection": "Marking a game as favorite or completed also adds it to your collection. Selecting it again does not create a duplicate entry.",
     "addFailureHint": "Part of the operation may have been saved. Check your collection before submitting again.",
     "checkCollection": "Check my library",
-    "visibility": "Library visibility",
-    "save": "Save",
-    "privacyHint": "User Service manages this setting. Your other privacy preferences are preserved. Viewing a library requires a session; public visibility does not grant anonymous access.",
-    "privacyReloaded": "The latest privacy settings have been reloaded.",
-    "privacySaved": "Library privacy saved.",
-    "privacy": {
-      "PUBLIC": "Public",
-      "FRIENDS": "Friends",
-      "PRIVATE": "Only me",
-      "PUBLICHint": "Signed-in players can view your library when backend access checks allow it.",
-      "FRIENDSHint": "Friends can view your library when friendship and blocking checks allow it.",
-      "PRIVATEHint": "Only you can view your collection."
-    },
     "errors": {
       "400": "The request or page information is invalid. Check your selections.",
       "401": "Your session has expired. Sign in to continue.",
@@ -142,7 +114,11 @@
       "private": "You cannot view this library. Visibility or relationship settings restrict access.",
       "decision": "Library visibility cannot be verified right now. Information is hidden to protect privacy.",
       "network": "Could not connect or the request timed out. If you made a change, check the current state before submitting again."
-    }
+    },
+    "list": "List",
+    "favoriteAdded": "Added to favorites.",
+    "favoriteRemoved": "Removed from favorites.",
+    "favoriteFailed": "Could not update the favorite. Try again."
   },
   "Review": {
     "meta": {
@@ -231,30 +207,29 @@
       "overview": "Overview",
       "reviewsLink": "Game reviews",
       "mineTitle": "Your assessment",
-      "mineDescription": "Your rating and recommendation are separate records, independent of each other and of any review text; each is saved on its own.",
-      "openMine": "Open your review"
+      "mineDescription": "Your rating and recommendation appear here. Open the write page to change them.",
+      "openMine": "Open your review",
+      "mineNone": "You have not given a rating or recommendation yet.",
+      "mineEdit": "Edit your evaluation",
+      "mineGive": "Give a rating and recommendation"
     },
     "rating": {
       "title": "Your rating",
-      "description": "A whole number from 1 to 10. You can give it without writing text.",
+      "description": "Out of 10 stars, in half-star steps. You can leave it empty.",
       "label": "Game rating",
-      "option": "{value} points",
-      "none": "You have not rated this game yet.",
-      "saved": "Your saved rating: {value} / 10",
-      "save": "Save rating",
-      "done": "Your rating was saved."
+      "none": "You have not rated this game yet",
+      "value": "{value, number} / {max, number}",
+      "clear": "Clear rating"
     },
     "recommendation": {
       "title": "Your recommendation",
-      "description": "Would you recommend this game to others? It is independent of your rating.",
+      "description": "Would you recommend this game to others? It is independent of your rating; you can leave it empty.",
       "label": "Game recommendation",
       "yes": "I recommend it",
       "no": "I don't recommend it",
       "none": "You have not given a recommendation yet.",
       "savedYes": "Your saved recommendation: I recommend it",
-      "savedNo": "Your saved recommendation: I don't recommend it",
-      "save": "Save recommendation",
-      "done": "Your recommendation was saved."
+      "savedNo": "Your saved recommendation: I don't recommend it"
     },
     "featured": {
       "title": "Featured reviews",
@@ -298,22 +273,24 @@
         "required": "The review cannot be empty.",
         "tooLong": "A review can be at most {max} characters.",
         "invalidCharacters": "The review contains unsupported control characters."
-      }
+      },
+      "optionalLabel": "Review text (optional)"
     },
     "write": {
       "title": "Write a review",
-      "description": "You can write one review for this game. You can edit or delete it later.",
+      "description": "Rating, recommendation and review text are sent together from one form. All three are optional; fill in at least one.",
       "summary": "LTZ rating {average} / 10 · {count} ratings",
       "summaryNone": "This game has not been rated yet.",
-      "submit": "Publish review",
+      "submit": "Submit evaluation",
       "duplicateHint": "You can edit your existing review instead of writing a new one.",
       "foundMine": "Open and edit my review",
       "asideTitle": "Good to know",
-      "asideIndependent": "Your rating and recommendation are independent of this text; you give them separately on the game reviews page.",
       "asideDelete": "If you delete the review, only the text is removed. Your rating and recommendation stay.",
       "asidePlain": "Reviews are shown as plain text; links and formatting do not work.",
-      "asideLink": "Give a rating and recommendation",
       "alreadyHave": "You already have a review for this game.",
+      "asideOptional": "Your rating, recommendation and text are stored independently. You can give a rating or recommendation without writing any text.",
+      "needOne": "Fill in at least one of rating, recommendation or review text.",
+      "partial": "The earlier steps were saved. If you submit again, only the remaining part is sent.",
       "draftKept": "Your draft stays on this page; it is not submitted as a new review."
     },
     "detail": {
@@ -5536,7 +5513,11 @@
     "label": "Pages",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page number"
+    "page": "Page number",
+    "first": "First",
+    "last": "Last",
+    "firstLabel": "Go to first page",
+    "lastLabel": "Go to last page"
   },
   "Lfp": {
     "meta": {

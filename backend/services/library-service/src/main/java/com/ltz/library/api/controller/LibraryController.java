@@ -3,6 +3,7 @@ package com.ltz.library.api.controller;
 import com.ltz.library.api.dto.request.AddLibraryEntryRequest;
 import com.ltz.library.api.dto.response.LibraryEntryResponse;
 import com.ltz.library.api.dto.response.LibraryEntryPageResponse;
+import com.ltz.library.api.dto.response.LibraryGameStateResponse;
 import com.ltz.library.application.service.LibraryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -38,6 +39,11 @@ public class LibraryController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(@AuthenticationPrincipal Jwt token, @PathVariable UUID gameId) {
         library.remove(UUID.fromString(token.getSubject()), gameId);
+    }
+
+    @GetMapping("/{gameId}/state")
+    public LibraryGameStateResponse state(@AuthenticationPrincipal Jwt token, @PathVariable UUID gameId) {
+        return library.state(UUID.fromString(token.getSubject()), gameId);
     }
 
     @PutMapping("/{gameId}/favorite")

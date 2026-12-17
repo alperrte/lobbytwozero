@@ -7,6 +7,7 @@ import com.ltz.library.domain.enums.SortDirection;
 import com.ltz.library.api.dto.response.LibraryEntryResponse;
 import com.ltz.library.api.dto.response.LibraryStatisticsResponse;
 import java.util.List;
+import java.util.Optional;
 import com.ltz.library.infrastructure.persistence.repository.LibraryEntryRepository;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,12 @@ public class LibraryEntryReader {
     public LibraryEntryPageResponse collection(UUID userId, Boolean favorite, Boolean completed, SortDirection direction, int page, int size) {
         var items = entries.findCollection(userId, favorite, completed, direction, page, size).stream().map(LibraryEntryMapper::response).toList();
         return new LibraryEntryPageResponse(items, page, size, entries.countCollection(userId, favorite, completed));
+    }
+
+    /** Tek oyunun kişisel durumu; kayıt yoksa boş döner (favori/bitirildi işareti yok demektir). */
+    @Transactional(readOnly = true, timeout = 4)
+    public Optional<LibraryEntryResponse> find(UUID userId, UUID gameId) {
+        return entries.find(userId, gameId).map(LibraryEntryMapper::response);
     }
 
     @Transactional(readOnly = true, timeout = 4)

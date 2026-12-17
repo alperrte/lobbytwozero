@@ -148,111 +148,32 @@ describe("Yazar satırı", () => {
   });
 });
 
-describe("Kendi puanım", () => {
-  it("kayıt yoksa 'puan vermedin' der; hiçbir seçenek işaretli değildir (0 puan yok)", async () => {
+describe("Kendi değerlendirmem (salt okunur)", () => {
+  it("kayıt yoksa 'henüz vermedin' der; kaydetme düğmesi ve seçici yoktur, yazma sayfasına bağlanır", async () => {
     await open();
-    expect(await screen.findByText("Henüz puan vermedin.")).toBeVisible();
-    const group = screen.getByRole("radiogroup", { name: "Oyun puanı" });
-    expect(within(group).getAllByRole("radio")).toHaveLength(10);
-    expect(within(group).getAllByRole("radio").filter((radio) => radio.getAttribute("aria-checked") === "true")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Puanı kaydet" })).toBeDisabled();
-  });
-
-  it("mevcut puanı gösterir; değiştirmeden kaydetmeye izin vermez", async () => {
-    world.ownRating = { gameId, rating: 8, version: 1, createdAt: "", updatedAt: "" };
-    await open();
-    expect(await screen.findByText("Kayıtlı puanın: 8 / 10")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "8 puan" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("button", { name: "Puanı kaydet" })).toBeDisabled();
-  });
-
-  it("1–10 sınırında kalır, ok tuşlarıyla seçilir ve sunucu yanıtıyla kaydeder", async () => {
-    rate.mockResolvedValue({ gameId, rating: 10, version: 0, createdAt: "", updatedAt: "" });
-    await open();
-    await screen.findByText("Henüz puan vermedin.");
-    const first = screen.getByRole("radio", { name: "1 puan" });
-    first.focus();
-    fireEvent.keyDown(first, { key: "ArrowLeft" });
-    expect(first).toHaveAttribute("aria-checked", "true");
-    fireEvent.keyDown(first, { key: "End" });
-    expect(screen.getByRole("radio", { name: "10 puan" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.keyDown(screen.getByRole("radio", { name: "10 puan" }), { key: "ArrowRight" });
-    expect(screen.getByRole("radio", { name: "10 puan" })).toHaveAttribute("aria-checked", "true");
-    // Tek sekme durağı: yalnız seçili düğme tabIndex=0.
-    expect(screen.getAllByRole("radio", { name: /puan$/ }).filter((radio) => radio.tabIndex === 0)).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Puanı kaydet" }));
-    expect(await screen.findByText("Puanın kaydedildi.")).toBeVisible();
-    expect(rate).toHaveBeenCalledExactlyOnceWith(gameId, 10, expect.any(AbortSignal));
-    expect(screen.getByText("Kayıtlı puanın: 10 / 10")).toBeVisible();
-    expect(recommend).not.toHaveBeenCalled();
-    // Özet sayılar sunucudan yeniden okunur.
-    await waitFor(() => expect(load.mock.calls.filter(([resource]) => resource.kind === "statistics").length).toBeGreaterThan(1));
-  });
-
-  it("kayıt sırasında düğme kapanır ve çift gönderim olmaz", async () => {
-    let finish: (value: unknown) => void = () => undefined;
-    rate.mockImplementation(() => new Promise((resolve) => { finish = resolve as (value: unknown) => void; }) as never);
-    await open();
-    await screen.findByText("Henüz puan vermedin.");
-    fireEvent.click(screen.getByRole("radio", { name: "6 puan" }));
-    const save = screen.getByRole("button", { name: "Puanı kaydet" });
-    fireEvent.click(save);
-    fireEvent.click(save);
-    const busy = await screen.findByRole("button", { name: "Kaydediliyor…" });
-    expect(busy).toBeDisabled();
-    expect(rate).toHaveBeenCalledTimes(1);
-    finish({ gameId, rating: 6, version: 0, createdAt: "", updatedAt: "" });
-    expect(await screen.findByText("Puanın kaydedildi.")).toBeVisible();
-  });
-
-  it("hata durumunda seçimi korur ve başarı mesajı göstermez", async () => {
-    rate.mockRejectedValue(new ApiHttpError(503));
-    await open();
-    await screen.findByText("Henüz puan vermedin.");
-    fireEvent.click(screen.getByRole("radio", { name: "4 puan" }));
-    fireEvent.click(screen.getByRole("button", { name: "Puanı kaydet" }));
-    expect(await screen.findByText("Servis geçici olarak kullanılamıyor. Biraz sonra tekrar dene.")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "4 puan" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByText("Puanın kaydedildi.")).toBeNull();
-    expect(screen.getByRole("button", { name: "Puanı kaydet" })).toBeEnabled();
-  });
-
-  it("oturum süresi dolduysa giriş bağlantısı sunar", async () => {
-    rate.mockRejectedValue(new ApiHttpError(401));
-    await open();
-    await screen.findByText("Henüz puan vermedin.");
-    fireEvent.click(screen.getByRole("radio", { name: "9 puan" }));
-    fireEvent.click(screen.getByRole("button", { name: "Puanı kaydet" }));
-    expect(await screen.findByRole("link", { name: "Giriş yap" })).toBeVisible();
-  });
-});
-
-describe("Kendi tavsiyem", () => {
-  it("kayıt yokluğu 'önermiyorum' değildir: hiçbir seçenek işaretli görünmez", async () => {
-    await open();
-    expect(await screen.findByText("Henüz tavsiye vermedin.")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "Öneriyorum" })).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByRole("radio", { name: "Önermiyorum" })).toHaveAttribute("aria-checked", "false");
-  });
-
-  it("false değerini kaydeder ve puandan bağımsız çalışır", async () => {
-    recommend.mockResolvedValue({ gameId, recommended: false, version: 0, createdAt: "", updatedAt: "" });
-    await open();
-    await screen.findByText("Henüz tavsiye vermedin.");
-    fireEvent.click(screen.getByRole("radio", { name: "Önermiyorum" }));
-    fireEvent.click(screen.getByRole("button", { name: "Tavsiyeyi kaydet" }));
-    expect(await screen.findByText("Tavsiyen kaydedildi.")).toBeVisible();
-    expect(recommend).toHaveBeenCalledExactlyOnceWith(gameId, false, expect.any(AbortSignal));
+    expect(await screen.findByText("Henüz puan veya tavsiye vermedin.")).toBeVisible();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("button", { name: /kaydet/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Puan ve tavsiye ver" })).toHaveAttribute("href", `/reviews/games/${gameId}/write`);
     expect(rate).not.toHaveBeenCalled();
-    expect(screen.getByText("Kayıtlı tavsiyen: Önermiyorum")).toBeVisible();
+    expect(recommend).not.toHaveBeenCalled();
   });
 
-  it("kayıtlı olumsuz tavsiyeyi olumsuz olarak gösterir (false ≠ kayıt yok)", async () => {
+  it("buçuklu puanı yıldız olarak ve kayıtlı tavsiyeyi metin olarak gösterir; düzenleme yazma sayfasındadır", async () => {
+    world.ownRating = { gameId, rating: 7.5, version: 1, createdAt: "", updatedAt: "" };
     world.ownRecommendation = { gameId, recommended: false, version: 1, createdAt: "", updatedAt: "" };
     await open();
-    expect(await screen.findByText("Kayıtlı tavsiyen: Önermiyorum")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "Önermiyorum" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByRole("img", { name: "7,5 / 10" })).toBeVisible();
+    expect(screen.getByText("Kayıtlı tavsiyen: Önermiyorum")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Değerlendirmeni düzenle" })).toHaveAttribute("href", `/reviews/games/${gameId}/write`);
+  });
+
+  it("yalnız tavsiye varsa puan için 'henüz puan vermedin' gösterir (false ve 0 uydurulmaz)", async () => {
+    world.ownRecommendation = { gameId, recommended: true, version: 1, createdAt: "", updatedAt: "" };
+    await open();
+    expect(await screen.findByText("Kayıtlı tavsiyen: Öneriyorum")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Henüz puan vermedin" })).toBeVisible();
   });
 });
 
@@ -400,7 +321,7 @@ describe("Oturum ve dil", () => {
   it("İngilizce metinleri kullanır", async () => {
     render(wrap(<ReviewGamePage gameId={gameId} />, "en"));
     expect(await screen.findByRole("link", { name: "Write a review" })).toBeVisible();
-    expect(await screen.findByText("You have not rated this game yet.")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "I recommend it" })).toBeVisible();
+    expect(await screen.findByText("You have not given a rating or recommendation yet.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Give a rating and recommendation" })).toBeVisible();
   });
 });

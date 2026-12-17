@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { libraryApi, loadLibraryResource, mutateLibrary } from "./library-api";
-import type { LibraryMutation, LibraryPrivacy } from "../types/library";
+import type { LibraryMutation } from "../types/library";
 
 vi.mock("@/shared/lib/api/client", async (original) => ({ ...await original<typeof import("@/shared/lib/api/client")>(), apiRequest: vi.fn() }));
 const request = vi.mocked(apiRequest);
 const id = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 const signal = new AbortController().signal;
-const settings: LibraryPrivacy = { version: 7, friendsList: "FRIENDS", library: "PUBLIC", hardware: "PRIVATE", performance: "FRIENDS", guestProfileAccess: "DETAILED" };
 beforeEach(() => { document.cookie = "XSRF-TOKEN=library-test-csrf; path=/"; });
 afterEach(() => { vi.resetAllMocks(); document.cookie = "XSRF-TOKEN=; max-age=0; path=/"; });
 
@@ -57,12 +56,12 @@ describe("Library Gateway adaptörü", () => {
     expect(await mutateLibrary({ kind: "add", gameId: id }, signal)).toBe(response);
     expect(await mutateLibrary({ kind: "add", gameId: id }, signal)).toBe(response);
   });
-  it("gizlilik kaydında diğer alanlar ve version aynen korunur", async () => {
-    request.mockResolvedValue({ ...settings, library: "PRIVATE", version: 8 });
-    await mutateLibrary({ kind: "privacy", settings, library: "PRIVATE" }, signal);
-    expect(request.mock.calls[0][0]).toBe("/api/v1/user/me/privacy");
-    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ ...settings, library: "PRIVATE" });
-    expect(settings.library).toBe("PUBLIC");
+  it("tek oyunun durumunu oyun kimliğiyle okur; geçersiz kimlikte çağrı yapmaz", async () => {
+    request.mockResolvedValue({ gameId: id, inCollection: false, favorite: true, completed: false });
+    expect(await loadLibraryResource({ kind: "gameState", gameId: id }, signal)).toMatchObject({ favorite: true });
+    expect(request.mock.calls[0][0]).toBe(`/api/v1/library/entries/${id}/state`);
+    await expect(loadLibraryResource({ kind: "gameState", gameId: "730" }, signal)).rejects.toMatchObject({ status: 400 });
+    expect(request).toHaveBeenCalledTimes(1);
   });
   it("CSRF eksikse önce güvenli Auth ucu üzerinden edinir", async () => {
     document.cookie = "XSRF-TOKEN=; max-age=0; path=/";

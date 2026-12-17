@@ -25,7 +25,7 @@ import org.springframework.web.client.RestClientResponseException;
 public class ReviewRatingClient implements ReviewRatingPort {
 
     private final String path;
-    private static final BigDecimal MIN_AVERAGE = BigDecimal.ONE;
+    private static final BigDecimal MIN_AVERAGE = new BigDecimal("0.5");
     private static final BigDecimal MAX_AVERAGE = BigDecimal.TEN;
     private static final int MAX_SCALE = 2;
     private static final int MAX_PAGE = 500;

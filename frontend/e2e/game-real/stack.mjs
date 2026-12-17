@@ -115,7 +115,7 @@ export async function startStack(log = console.log) {
     const gatewayOrigin = `http://localhost:${gatewayPort}`;
     const props = (db) => ({ POSTGRES_HOST: "127.0.0.1", POSTGRES_PORT: db.ports[5432], POSTGRES_USER: "fixture", POSTGRES_PASSWORD: dbPassword, DB_AUTH_NAME: "fixture", DB_GAME_NAME: "fixture", DB_COMMUNITY_NAME: "fixture" });
     await launch("auth-service", authPort, { ...props(authDb), SPRING_PROFILES_ACTIVE: "dev", AUTH_JWT_PRIVATE_KEY: privateKey, AUTH_OTP_HMAC_KEY: hmac, AUTH_TOTP_ENCRYPTION_KEY: totp, AUTH_PUBLIC_BASE_URL: gatewayOrigin, FRONTEND_PUBLIC_URL: frontendOrigin, LTZ_AUTH_MAIL_DEVSMTP_HOST: "127.0.0.1", LTZ_AUTH_MAIL_DEVSMTP_PORT: mail.ports[1025] });
-    await launch("game-service", gamePort, { ...props(gameDb), AUTH_SERVICE_URL: origin(authPort), GAME_CATALOG_SYNC_ENABLED: "false" });
+    await launch("game-service", gamePort, { ...props(gameDb), AUTH_SERVICE_URL: origin(authPort), GAME_CATALOG_SYNC_ENABLED: "false", LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED: "false" });
     await launch("community-service", communityPort, { ...props(communityDb), AUTH_SERVICE_URL: origin(authPort), GAME_SERVICE_URL: origin(gamePort) });
     await launch("api-gateway", gatewayPort, { AUTH_SERVICE_URL: origin(authPort), GAME_SERVICE_URL: origin(gamePort), COMMUNITY_SERVICE_URL: origin(communityPort), CORS_ALLOWED_ORIGINS: frontendOrigin, GATEWAY_AUTH_RATE_LIMIT_PER_MINUTE: process.env.GAME_REAL_AUTH_RATE_LIMIT ?? "3000" });
 

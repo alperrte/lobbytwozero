@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { Icon } from "./icons";
 import { cn } from "@/shared/utils/cn";
 import { Select } from "./select";
+import { ovalControlClass, ovalControlSize } from "./styles";
 
 /**
  * LTZ ortak tarih seçici (metinler `labels` ile verilir; i18n sahibi çağıran özelliktir). Değer her zaman ISO (`yyyy-mm-dd`) tutulur; ekranda yerel biçimde (tr: gg.aa.yyyy) gösterilir.
@@ -35,6 +36,8 @@ export type DatePickerProps = {
   describedBy?: string;
   /** Alanın köşe ve zemin sınıfları; verilmezse `rounded-control bg-surface`. */
   className?: string;
+  /** Ortak LTZ ovali (SearchField/Select ile aynı yüzey, 40px); verilirse `className` kullanılmaz. */
+  oval?: boolean;
 };
 
 /** Takvimin yaklaşık yüksekliği ve yüzen navbar payı (px); altta yer yoksa takvim yukarı açılır. */
@@ -105,7 +108,7 @@ function parseText(text: string, locale: string): string | null {
   return fromIso(iso) ? iso : null;
 }
 
-export function DatePicker({ labels, id, name, value, defaultValue = "", onValueChange, min, max, disabled = false, invalid, describedBy, className }: DatePickerProps) {
+export function DatePicker({ labels, id, name, value, defaultValue = "", onValueChange, min, max, disabled = false, invalid, describedBy, className, oval = false }: DatePickerProps) {
   const t = (key: keyof DatePickerLabels, values?: { example: string }) => (key === "invalid" ? labels.invalid.replace("{example}", values?.example ?? "") : labels[key]);
   const locale = useLocale();
   const dialogId = useId();
@@ -227,7 +230,7 @@ export function DatePicker({ labels, id, name, value, defaultValue = "", onValue
           if (parsed && !outside(parsed)) { setText(formatIso(parsed, locale)); setTextInvalid(false); } else setTextInvalid(true);
         }}
         onKeyDown={(event) => { if (event.key === "ArrowDown" && event.altKey && !disabled) { event.preventDefault(); openCalendar(); } }}
-        className={cn(controlClass, "w-full min-w-0 cursor-text pe-11 hover:border-primary/60 focus-visible:border-primary", className ?? "rounded-control bg-surface")} />
+        className={oval ? cn(ovalControlClass, ovalControlSize.md, "cursor-text pe-11", invalid && "border-brand-text") : cn(controlClass, "w-full min-w-0 cursor-text pe-11 hover:border-primary/60 focus-visible:border-primary", className ?? "rounded-control bg-surface")} />
       <button type="button" disabled={disabled} aria-label={t("open")} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined} onClick={() => (open ? setOpen(false) : openCalendar())}
         className="absolute end-1 top-1/2 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40">
         <Icon name="calendar" width={18} height={18} aria-hidden="true" />

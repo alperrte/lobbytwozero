@@ -97,7 +97,7 @@ class GameIdentityParticipantTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
-    private void rating(UUID gameId) { ratings.put(UUID.randomUUID(), gameId, 4); }
+    private void rating(UUID gameId) { ratings.put(UUID.randomUUID(), gameId, java.math.BigDecimal.valueOf(4)); }
 
     private long references() {
         return jdbc.queryForObject("SELECT (SELECT count(*) FROM game_ratings) + (SELECT count(*) FROM reviews)"
@@ -255,7 +255,7 @@ class GameIdentityParticipantTest {
         UUID operation = UUID.randomUUID();
         prepare(operation, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
         for (UUID blocked : List.of(SOURCE, TARGET)) {
-            for (Runnable path : List.<Runnable>of(() -> ratings.put(UUID.randomUUID(), blocked, 5),
+            for (Runnable path : List.<Runnable>of(() -> ratings.put(UUID.randomUUID(), blocked, java.math.BigDecimal.valueOf(5)),
                     () -> recommendations.put(UUID.randomUUID(), blocked, true),
                     () -> reviews.create(UUID.randomUUID(), blocked, "Engelli oyuna inceleme yazılamaz."))) {
                 var error = assertThrows(GameIdentityException.class, path::run);
@@ -274,7 +274,7 @@ class GameIdentityParticipantTest {
         UUID user = UUID.randomUUID();
         UUID unrelated = UUID.randomUUID();
         var review = reviews.create(user, unrelated, "Silme yolu engellenmemeli ve sayıyı yalnız azaltmalı.");
-        ratings.put(user, unrelated, 3);
+        ratings.put(user, unrelated, java.math.BigDecimal.valueOf(3));
         prepare(UUID.randomUUID(), "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
         reviews.delete(user, review.id(), review.version()); // engel yalnız yeni ilişkiyi durdurur
         erasure.erase(user); // hesap silme referansları azaltır ve açık operasyonda da çalışır

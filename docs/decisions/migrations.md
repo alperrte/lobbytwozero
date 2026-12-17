@@ -14,10 +14,11 @@
 
 ## HAMZA
 - V31–V40      → GAME-SERVICE (aktif başlangıç zinciri, 10 migration; tamamı kullanıldı)
-- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V177 kullanıldı, V178–V180 boş)
+- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V179 kullanıldı; V178 Steam başarımları, V179 yarım yıldız puan projeksiyonu; V180 boş)
 - V41–V50      → LIBRARY-SERVICE (V41–V44 kullanıldı; V44 GAME-26 katılımcı kaydı, V45–V50 boş)
 - V51–V60      → REVIEW-SERVICE (V51–V60 dolu)
 - V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
+- V199        → REVIEW-SERVICE (2026-12-17 açık kullanıcı onayı; `V199__allow_half_star_ratings.sql` — oyun puanı 0,5 adımlı `numeric(3,1)` oldu, 0,5–10 CHECK). **Uyarı:** Review'un sonraki migration'ı V199'dan büyük olmalıdır (Flyway `outOfOrder` kapalı); V200 ve sonrası için tahsis verilmedi
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)

@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,9 +25,28 @@ public class NotificationRepository {
                       boolean read, Instant createdAt, Instant updatedAt) {
     }
 
+    private static final String RECIPIENT = "recipient";
+
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
             + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at "
             + "from notifications where user_id = :recipient";
+    private static final String UNREAD = " and read_at is null";
+    private static final String KEYSET = " and (updated_at, id) < (:beforeAt, :beforeId)";
+    private static final String NEWEST_FIRST = " order by updated_at desc, id desc limit :limit";
+    private static final String PAGE_ALL = SELECT + NEWEST_FIRST;
+    private static final String PAGE_UNREAD = SELECT + UNREAD + NEWEST_FIRST;
+    private static final String PAGE_ALL_AFTER = SELECT + KEYSET + NEWEST_FIRST;
+    private static final String PAGE_UNREAD_AFTER = SELECT + UNREAD + KEYSET + NEWEST_FIRST;
+
+    private static final String MESSAGE_PARAMS =
+            "jsonb_build_object('conversationType', cast(:conversationType as text), 'count', 1)";
+    private static final String FRIEND_PARAMS = "jsonb_build_object('count', 1)";
+    private static final String ADD_MESSAGE = addSql(MESSAGE_PARAMS);
+    private static final String ADD_FRIEND = addSql(FRIEND_PARAMS);
+
+    private static final String MARK_ALL_READ = "update notifications set read_at = :now "
+            + "where user_id = :recipient and read_at is null";
+    private static final String MARK_ALL_READ_FOR_SUBJECT = MARK_ALL_READ + " and target_id = :subject";
 
     private final JdbcClient jdbc;
 
@@ -55,47 +75,52 @@ public class NotificationRepository {
     }
 
     public boolean isErased(UUID accountId) {
-        return jdbc.sql("select exists (select 1 from erased_accounts where user_id = :id)")
+        return Boolean.TRUE.equals(jdbc.sql("select exists (select 1 from erased_accounts where user_id = :id)")
                 .param("id", accountId)
                 .query(Boolean.class)
-                .single();
+                .single());
     }
 
     /** Sohbet için okunmamış satır varsa sayacı artırır, yoksa yeni satır açar; silinmiş alıcı atlanır. */
     public void addMessage(UUID recipientId, UUID conversationId, String conversationType, UUID actorId, UUID eventId,
                            Instant now) {
-        add(recipientId, "MESSAGE", "notification.message",
-                "jsonb_build_object('conversationType', cast(:conversationType as text), 'count', 1)",
-                "CONVERSATION", conversationId, actorId, eventId, now,
-                Map.of("conversationType", conversationType));
+        add(recipientId, new Draft(ADD_MESSAGE, "MESSAGE", "notification.message", "CONVERSATION", conversationId,
+                Map.of("conversationType", conversationType)), actorId, eventId, now);
     }
 
     /** Arkadaşlık bildirimi; hedef karşı tarafın hesabıdır. */
     public void addFriend(UUID recipientId, boolean accepted, UUID actorId, UUID eventId, Instant now) {
-        add(recipientId, accepted ? "FRIEND_REQUEST_ACCEPTED" : "FRIEND_REQUEST",
-                accepted ? "notification.friendRequestAccepted" : "notification.friendRequest",
-                "jsonb_build_object('count', 1)", "USER", actorId, actorId, eventId, now, Map.of());
+        add(recipientId, new Draft(ADD_FRIEND, accepted ? "FRIEND_REQUEST_ACCEPTED" : "FRIEND_REQUEST",
+                accepted ? "notification.friendRequestAccepted" : "notification.friendRequest", "USER", actorId,
+                Map.of()), actorId, eventId, now);
     }
 
-    /** {@code params} yalnız bu sınıftaki sabit SQL parçalarıdır; değerler her zaman bağlanır. */
-    private void add(UUID recipientId, String type, String titleKey, String params, String targetType, UUID targetId,
-                     UUID actorId, UUID eventId, Instant now, Map<String, ?> extra) {
-        jdbc.sql("insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
-                        + "source_event_id, actor_id, created_at, updated_at) "
-                        + "select :id, :recipient, :type, :titleKey, " + params + ", :targetType, :target, :event, "
-                        + ":actor, :now, :now "
-                        + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
-                        + "on conflict (user_id, type, target_id) where read_at is null "
-                        + "do update set params = jsonb_set(notifications.params, '{count}', "
-                        + "to_jsonb((notifications.params ->> 'count')::int + 1)), actor_id = excluded.actor_id, "
-                        + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
-                .params(extra)
+    /** Eklenecek bildirimin sabit SQL'i ve bağlanacak alanları; SQL yalnız bu sınıftaki sabitlerden gelir. */
+    private record Draft(String sql, String type, String titleKey, String targetType, UUID targetId,
+                         Map<String, ?> extra) {
+    }
+
+    private static String addSql(String params) {
+        return "insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
+                + "source_event_id, actor_id, created_at, updated_at) "
+                + "select :id, :recipient, :type, :titleKey, " + params + ", :targetType, :target, :event, "
+                + ":actor, :now, :now "
+                + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
+                + "on conflict (user_id, type, target_id) where read_at is null "
+                + "do update set params = jsonb_set(notifications.params, '{count}', "
+                + "to_jsonb((notifications.params ->> 'count')::int + 1)), actor_id = excluded.actor_id, "
+                + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at";
+    }
+
+    private void add(UUID recipientId, Draft draft, UUID actorId, UUID eventId, Instant now) {
+        jdbc.sql(draft.sql())
+                .params(draft.extra())
                 .param("id", UUID.randomUUID())
-                .param("recipient", recipientId)
-                .param("type", type)
-                .param("titleKey", titleKey)
-                .param("targetType", targetType)
-                .param("target", targetId)
+                .param(RECIPIENT, recipientId)
+                .param("type", draft.type())
+                .param("titleKey", draft.titleKey())
+                .param("targetType", draft.targetType())
+                .param("target", draft.targetId())
                 .param("actor", actorId)
                 .param("event", eventId)
                 .param("now", utc(now))
@@ -107,18 +132,20 @@ public class NotificationRepository {
         jdbc.sql("update notifications set read_at = :now where user_id = :recipient and type = 'FRIEND_REQUEST' "
                         + "and target_id = :sender and read_at is null")
                 .param("now", utc(now))
-                .param("recipient", recipientId)
+                .param(RECIPIENT, recipientId)
                 .param("sender", senderId)
                 .update();
     }
 
     /** En yeniden eskiye; {@code beforeAt} verilirse ondan sonrakiler (keyset). */
     public List<Row> page(UUID recipientId, boolean unreadOnly, Instant beforeAt, UUID beforeId, int limit) {
-        String sql = SELECT
-                + (unreadOnly ? " and read_at is null" : "")
-                + (beforeAt != null ? " and (updated_at, id) < (:beforeAt, :beforeId)" : "")
-                + " order by updated_at desc, id desc limit :limit";
-        var query = jdbc.sql(sql).param("recipient", recipientId).param("limit", limit);
+        String sql;
+        if (beforeAt == null) {
+            sql = unreadOnly ? PAGE_UNREAD : PAGE_ALL;
+        } else {
+            sql = unreadOnly ? PAGE_UNREAD_AFTER : PAGE_ALL_AFTER;
+        }
+        var query = jdbc.sql(sql).param(RECIPIENT, recipientId).param("limit", limit);
         if (beforeAt != null) {
             query = query.param("beforeAt", utc(beforeAt)).param("beforeId", beforeId);
         }
@@ -126,10 +153,11 @@ public class NotificationRepository {
     }
 
     public int unreadCount(UUID recipientId) {
-        return jdbc.sql("select count(*) from notifications where user_id = :recipient and read_at is null")
-                .param("recipient", recipientId)
+        Integer count = jdbc.sql("select count(*) from notifications where user_id = :recipient and read_at is null")
+                .param(RECIPIENT, recipientId)
                 .query(Integer.class)
                 .single();
+        return Objects.requireNonNull(count, "count");
     }
 
     /** @return satır bu kullanıcınınsa {@code true}; zaten okunmuşsa da {@code true} */
@@ -138,14 +166,13 @@ public class NotificationRepository {
                         + "where id = :id and user_id = :recipient")
                 .param("now", utc(now))
                 .param("id", id)
-                .param("recipient", recipientId)
+                .param(RECIPIENT, recipientId)
                 .update() == 1;
     }
 
     public void markAllRead(UUID recipientId, UUID subjectId, Instant now) {
-        String sql = "update notifications set read_at = :now where user_id = :recipient and read_at is null"
-                + (subjectId != null ? " and target_id = :subject" : "");
-        var query = jdbc.sql(sql).param("now", utc(now)).param("recipient", recipientId);
+        var query = jdbc.sql(subjectId != null ? MARK_ALL_READ_FOR_SUBJECT : MARK_ALL_READ)
+                .param("now", utc(now)).param(RECIPIENT, recipientId);
         if (subjectId != null) {
             query = query.param("subject", subjectId);
         }

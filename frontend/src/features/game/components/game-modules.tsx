@@ -14,6 +14,7 @@ import { useGameResource } from "../hooks/use-game-resource";
 import { moduleTypes, type Achievement, type CommunityDetail, type ModulePage, type ModuleType } from "../types/game";
 import { isGameId, publishEasterEgg } from "../services/game-api";
 import { controlClass, GameStatus } from "./game-status";
+import { ovalChoiceClass, Pagination } from "./game-ui";
 
 function EasterEggImage({ path }: { path: `/api/v1/community/${string}` }) {
   const t = useTranslations("Game.easterEgg");
@@ -137,11 +138,11 @@ function ModuleContent({ gameId, type }: { gameId: string; type: ModuleType }) {
       onPublished={() => { if (page === 0) result.reload(); else setPage(0); }} />}
     <GameStatus {...result} onRetry={result.reload} />
     {result.data && <>
-      {(!notice || sync === "EMPTY" || result.data.totalElements > 0) &&
+      {(!notice || sync === "EMPTY" || result.data.totalElements > 0) && !(type === "EXPERIENCES" && result.data.totalElements === 0) &&
         <p className="mb-4 text-sm text-text-secondary">{t("total", { count: result.data.totalElements })}</p>}
       {notice && (result.data.totalElements === 0 || sync === "STALE" || sync === "UNAVAILABLE") &&
         <p role="status" className="py-4 text-text-secondary">{notice}</p>}
-      {result.data.items.length === 0 ? (!notice || result.data.totalElements > 0) &&
+      {result.data.items.length === 0 ? (!notice || result.data.totalElements > 0) && type !== "EXPERIENCES" &&
         <p className="py-8 text-text-secondary">{t(type === "EASTER_EGGS" ? "easterEgg.empty" : "emptyModule")}</p> :
         <ul className="divide-y divide-border">
           {result.data.kind === "community" ? result.data.items.map((item) => <li key={item.id} className="py-5">
@@ -149,11 +150,7 @@ function ModuleContent({ gameId, type }: { gameId: string; type: ModuleType }) {
             {type !== "EASTER_EGGS" && <p className="mt-2 max-w-prose whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{item.excerpt}</p>}
           </li>) : result.data.items.map((item) => <AchievementItem key={item.id} item={item} />)}
         </ul>}
-      <nav aria-label={t("pagination")} className="mt-6 flex flex-wrap items-center gap-3">
-        <button type="button" className={controlClass} disabled={page === 0} onClick={() => setPage(page - 1)}>{t("previous")}</button>
-        <span>{t("page", { page: page + 1 })}</span>
-        <button type="button" className={controlClass} disabled={(page + 1) * result.data.size >= result.data.totalElements || page >= 10000} onClick={() => setPage(page + 1)}>{t("next")}</button>
-      </nav>
+      <Pagination page={page} size={result.data.size} totalElements={result.data.totalElements} onChange={setPage} />
     </>}
   </div>;
 }
@@ -164,7 +161,7 @@ export function GameModules({ gameId }: { gameId: string }) {
   return <section aria-labelledby="game-modules" className="border-t border-border pt-8">
     <h2 id="game-modules" className="font-display text-2xl font-semibold">{t("modules")}</h2>
     <div role="group" aria-label={t("modules")} className="my-6 flex flex-wrap gap-2">
-      {moduleTypes.map((value) => <button key={value} type="button" aria-pressed={type === value} className={`${controlClass} aria-pressed:border-brand-text aria-pressed:bg-surface-elevated aria-pressed:text-brand-text`} onClick={() => setType(value)}>{t(`types.${value}`)}</button>)}
+      {moduleTypes.map((value) => <button key={value} type="button" aria-pressed={type === value} className={ovalChoiceClass} onClick={() => setType(value)}>{t(`types.${value}`)}</button>)}
     </div>
     {type === "EXPERIENCES" ? <GameExperiences gameId={gameId} /> : null}
     <ModuleContent key={`${gameId}/${type}`} gameId={gameId} type={type} />

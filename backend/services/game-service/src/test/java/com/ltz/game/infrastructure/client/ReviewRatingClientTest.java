@@ -190,7 +190,7 @@ class ReviewRatingClientTest {
                 "{\"items\":null,\"nextAfter\":null}",
                 page(null, item(B, "5.00", 1), item(A, "5.00", 1)),                 // azalan sıra
                 page(null, item(A, "5.00", 1), item(A, "5.00", 1)),                 // tekrar
-                page(null, item(A, "0.99", 1)),                                      // ölçek altı
+                page(null, item(A, "0.49", 1)),                                      // ölçek altı
                 page(null, item(A, "10.01", 1)),                                     // ölçek üstü
                 page(null, item(A, "5.555", 1)),                                     // üç ondalık
                 page(null, item(A, "5.00", 0)),                                      // sayı 0

@@ -66,16 +66,17 @@ class MigrationArchitectureTest {
         expected.add("176");
         expected.add("177");
         expected.add("178");
+        expected.add("179");
         try (var paths = Files.list(CURRENT)) {
             var files = paths.filter(p -> p.toString().endsWith(".sql")).toList();
-            assertEquals(18, files.size());
+            assertEquals(19, files.size());
             var versions = new ArrayList<String>();
             for (Path file : files) {
                 String sql = Files.readString(file);
                 // V174 (DLC ana oyun ilişkisi) gerçek bir şema yükseltmesidir: mevcut tabloyu değiştirir. Başlangıç zinciri (V31–V40, V171–V173) ALTER içermez;
                 // Steam durum kolonları (V31) ve fiyat kaynağı kısıtı (V173) bu yüzden tablo tanımlarının içindedir (kullanıcı onaylı tek seferlik istisna).
                 String name = file.getFileName().toString();
-                if (!name.startsWith("V174__") && !name.startsWith("V178__"))
+                if (!name.startsWith("V174__") && !name.startsWith("V178__") && !name.startsWith("V179__"))
                     assertFalse(ALTER_TABLE.matcher(sql).find(), file.toString());
                 versions.add(VERSION_SEPARATOR.split(file.getFileName().toString())[0].substring(1));
             }
@@ -173,7 +174,7 @@ class MigrationArchitectureTest {
                 String fileName = file.getFileName().toString();
                 if (source.equals(CURRENT) && (fileName.startsWith("V171__") || fileName.startsWith("V172__") || fileName.startsWith("V173__")
                         || fileName.startsWith("V174__") || fileName.startsWith("V175__") || fileName.startsWith("V176__")
-                        || fileName.startsWith("V177__") || fileName.startsWith("V178__"))) continue;
+                        || fileName.startsWith("V177__") || fileName.startsWith("V178__") || fileName.startsWith("V179__"))) continue;
                 Files.copy(file, destination.resolve(file.getFileName()));
             }
         }

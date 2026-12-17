@@ -29,26 +29,11 @@
     "cover": "{title} oyun kapağı",
     "titles": {
       "all": "Oyun Kütüphanem",
-      "favorites": "Favori Oyunlarım",
-      "completed": "Bitirdiğim Oyunlar",
       "add": "Kütüphaneye Oyun Ekle",
-      "privacy": "Kütüphane Gizliliği",
       "profile": "Oyuncunun Kütüphanesi"
     },
-    "descriptions": {
-      "all": "Oyunlarını bir arada tut, favorilerini seç ve bitirdiğin oyunları takip et.",
-      "favorites": "Tekrar dönmek istediğin oyunlar. Favoriden çıkarmak koleksiyonunu etkilemez.",
-      "completed": "Tamamladığın oyunlar bir arada. Bitirildi işareti favorilerinden bağımsızdır.",
-      "add": "LTZ kataloğundan bir oyun seçerek kendi koleksiyonuna ekle.",
-      "privacy": "Kütüphaneni kimlerin görebileceğini belirle.",
-      "profile": "Yalnız erişimine izin verilen koleksiyon bilgileri gösterilir."
-    },
     "tabs": {
-      "all": "Tüm oyunlar",
-      "favorites": "Favoriler",
-      "completed": "Bitirilenler",
-      "add": "Oyun ekle",
-      "privacy": "Gizlilik"
+      "all": "Tüm oyunlar"
     },
     "navigation": "Kütüphane gezinmesi",
     "addGame": "Oyun Ekle",
@@ -87,8 +72,8 @@
     "metadataPartial": "Bazı oyun bilgileri eksik veya son bilinen bilgilerden gösteriliyor. Kütüphane kayıtların korunuyor.",
     "filters": {
       "all": "Tümü",
-      "yes": "İşaretli",
-      "no": "İşaretsiz"
+      "favorites": "Favoriler",
+      "completed": "Bitirilenler"
     },
     "sort": "Sıralama",
     "sorting": {
@@ -116,19 +101,6 @@
     "automaticCollection": "Favori veya bitirildi seçimi oyunu otomatik olarak koleksiyonuna da ekler. Aynı oyunu tekrar seçmek yeni kayıt oluşturmaz.",
     "addFailureHint": "İşlemin bir bölümü kaydedilmiş olabilir. Yeniden göndermeden önce koleksiyonunu kontrol et.",
     "checkCollection": "Kütüphanemi kontrol et",
-    "visibility": "Kütüphane görünürlüğü",
-    "save": "Kaydet",
-    "privacyHint": "Bu ayar User Service tarafından yönetilir. Diğer gizlilik tercihlerin korunur. Library görüntülemek için oturum gerekir; herkese açık seçimi anonim erişim sağlamaz.",
-    "privacyReloaded": "Güncel gizlilik ayarları yeniden yüklendi.",
-    "privacySaved": "Kütüphane gizliliğin kaydedildi.",
-    "privacy": {
-      "PUBLIC": "Herkese açık",
-      "FRIENDS": "Arkadaşlar",
-      "PRIVATE": "Yalnız ben",
-      "PUBLICHint": "Giriş yapmış oyuncular, backend erişim izni verdiğinde görüntüleyebilir.",
-      "FRIENDSHint": "Arkadaşların, arkadaşlık ve engel kontrolleri izin verdiğinde görüntüleyebilir.",
-      "PRIVATEHint": "Koleksiyonunu yalnız sen görüntüleyebilirsin."
-    },
     "errors": {
       "400": "İstek veya sayfa bilgisi geçersiz. Seçimlerini kontrol et.",
       "401": "Oturumun sona erdi. Devam etmek için giriş yap.",
@@ -142,7 +114,11 @@
       "private": "Bu kütüphaneyi görüntüleme iznin yok. Görünürlük veya ilişki ayarları erişimi sınırlıyor.",
       "decision": "Kütüphane görünürlüğü şu anda doğrulanamıyor. Gizlilik için bilgiler gösterilmiyor.",
       "network": "Bağlantı kurulamadı veya istek zaman aşımına uğradı. İşlem yaptıysan tekrar göndermeden önce güncel durumu kontrol et."
-    }
+    },
+    "list": "Liste",
+    "favoriteAdded": "Favorilere eklendi.",
+    "favoriteRemoved": "Favorilerden çıkarıldı.",
+    "favoriteFailed": "Favori durumu güncellenemedi. Tekrar dene."
   },
   "Review": {
     "meta": {
@@ -231,30 +207,29 @@
       "overview": "Özet",
       "reviewsLink": "Oyun incelemeleri",
       "mineTitle": "Senin değerlendirmen",
-      "mineDescription": "Puan ve tavsiye birbirinden ve inceleme metninden bağımsız kayıtlardır; her biri ayrı kaydedilir.",
-      "openMine": "İncelemeni aç"
+      "mineDescription": "Puanın ve tavsiyen burada görünür. Değiştirmek için inceleme yazma sayfasını aç.",
+      "openMine": "İncelemeni aç",
+      "mineNone": "Henüz puan veya tavsiye vermedin.",
+      "mineEdit": "Değerlendirmeni düzenle",
+      "mineGive": "Puan ve tavsiye ver"
     },
     "rating": {
       "title": "Puanın",
-      "description": "1–10 arası tam sayı. Metin yazmadan da verebilirsin.",
+      "description": "10 yıldız üzerinden, 0,5 adımlarla. İstersen boş bırakabilirsin.",
       "label": "Oyun puanı",
-      "option": "{value} puan",
-      "none": "Henüz puan vermedin.",
-      "saved": "Kayıtlı puanın: {value} / 10",
-      "save": "Puanı kaydet",
-      "done": "Puanın kaydedildi."
+      "none": "Henüz puan vermedin",
+      "value": "{value, number} / {max, number}",
+      "clear": "Puanı temizle"
     },
     "recommendation": {
       "title": "Tavsiyen",
-      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır.",
+      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır; boş bırakabilirsin.",
       "label": "Oyun tavsiyesi",
       "yes": "Öneriyorum",
       "no": "Önermiyorum",
       "none": "Henüz tavsiye vermedin.",
       "savedYes": "Kayıtlı tavsiyen: Öneriyorum",
-      "savedNo": "Kayıtlı tavsiyen: Önermiyorum",
-      "save": "Tavsiyeyi kaydet",
-      "done": "Tavsiyen kaydedildi."
+      "savedNo": "Kayıtlı tavsiyen: Önermiyorum"
     },
     "featured": {
       "title": "Öne çıkan incelemeler",
@@ -298,22 +273,24 @@
         "required": "İnceleme boş olamaz.",
         "tooLong": "İnceleme en fazla {max} karakter olabilir.",
         "invalidCharacters": "İnceleme desteklenmeyen denetim karakterleri içeriyor."
-      }
+      },
+      "optionalLabel": "İnceleme metni (isteğe bağlı)"
     },
     "write": {
       "title": "İnceleme yaz",
-      "description": "Bu oyun için tek bir inceleme yazabilirsin. Sonradan düzenleyebilir ya da silebilirsin.",
+      "description": "Puan, tavsiye ve inceleme metni tek formdan, tek seferde gönderilir. Üçü de isteğe bağlıdır; en az birini doldurman yeterli.",
       "summary": "LTZ puanı {average} / 10 · {count} puan",
       "summaryNone": "Bu oyun henüz puanlanmadı.",
-      "submit": "İncelemeyi yayınla",
+      "submit": "Değerlendirmeyi gönder",
       "duplicateHint": "Yeni inceleme yazmak yerine mevcut incelemeni düzenleyebilirsin.",
       "foundMine": "İncelemeni aç ve düzenle",
       "asideTitle": "Bilmen gerekenler",
-      "asideIndependent": "Puanın ve tavsiyen bu metinden bağımsızdır; onları oyun incelemeleri sayfasından ayrıca verirsin.",
       "asideDelete": "İncelemeyi silersen yalnız metin kalkar. Puanın ve tavsiyen korunur.",
       "asidePlain": "İnceleme düz metin olarak gösterilir; bağlantılar ve biçimlendirme çalışmaz.",
-      "asideLink": "Puan ve tavsiye ver",
       "alreadyHave": "Bu oyun için zaten bir incelemen var.",
+      "asideOptional": "Puan, tavsiye ve metin birbirinden bağımsız kaydedilir. Metin yazmadan da puan veya tavsiye verebilirsin.",
+      "needOne": "Puan, tavsiye veya inceleme metninden en az birini doldur.",
+      "partial": "Önceki adımlar kaydedildi. Yeniden gönderirsen yalnız kalan kısım gönderilir.",
       "draftKept": "Yazdığın taslak bu sayfada duruyor; yeni inceleme olarak gönderilmez."
     },
     "detail": {
@@ -5536,7 +5513,11 @@
     "label": "Sayfalar",
     "previous": "Önceki",
     "next": "Sonraki",
-    "page": "Sayfa numarası"
+    "page": "Sayfa numarası",
+    "first": "İlk",
+    "last": "Son",
+    "firstLabel": "İlk sayfaya git",
+    "lastLabel": "Son sayfaya git"
   },
   "Lfp": {
     "meta": {

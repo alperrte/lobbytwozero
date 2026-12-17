@@ -7,6 +7,7 @@ import com.ltz.library.domain.enums.SortDirection;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -48,6 +49,11 @@ public class LibraryEntryRepository {
                 .setParameter(USER_ID, userId).setParameter(GAME_ID, gameId)
                 .setParameter("favorite", action == LibraryAction.FAVORITE)
                 .setParameter("completed", action == LibraryAction.COMPLETE).getSingleResult();
+    }
+
+    public Optional<LibraryEntry> find(UUID userId, UUID gameId) {
+        return entities.createNativeQuery("SELECT * FROM library_entries WHERE user_id = :userId AND game_id = :gameId", LibraryEntry.class)
+                .setParameter(USER_ID, userId).setParameter(GAME_ID, gameId).getResultStream().findFirst().map(LibraryEntry.class::cast);
     }
 
     public void remove(UUID userId, UUID gameId) {

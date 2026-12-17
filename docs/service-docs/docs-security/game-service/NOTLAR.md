@@ -11,6 +11,10 @@
 - Onaylı ortamda tek Game Service örneğinde etkinleştirin. İlk tur 60 saniye sonra başlar. Varsayılan 10 saniyelik turda bir aday işlenir. Başarım paneli ve oyun detayı dış sağlayıcıyı beklemeden sınırlı yerel sıraya talep ekler. Yeni panel ve detay taleplerini editör sıralı oyunlar ve eski talepler izler. Her dört işte bir sıra katalogdaki en eski uygun adaya ayrılır. Kesinti sonrası süreli iş kilidi dolduğunda iş tekrar alınabilir.
 - Başarılı şema 30 gün, doğrulanmış boş şema 90 gün sonra yeniden aday olur. Global yüzdeler şema turunda güncellenir. Yüzde isteği başarısızsa önceki değer korunur. Geçici hatalarda artan bekleme ve Steam `Retry-After` dikkate alınır.
 
+## 17 Aralık 2026 — DEV'de Steam başarım eşitlemesi açıldı
+
+Kullanıcı onayıyla DEV Game servisinde worker açıldı. Compose artık `GAME_ACHIEVEMENTS_SYNC_ENABLED` (varsayılan `false`) ve `GAME_ACHIEVEMENTS_SYNC_STEAM_APP_IDS` (boş = uygun tüm oyunlar) değerlerini `LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED` ve `LTZ_GAME_ACHIEVEMENTS_SYNC_STEAM_APP_IDS` olarak Game konteynerine geçirir; `.env.example` iki anahtarı kapalı varsayılanla belgeler. Yerel/izole başlatmalar (`ops/dev.mjs`, `ops/game26-integration.mjs`, `frontend/e2e/game-real/stack.mjs`) bayrağı açıkça `false` yapar, böylece test ve yerel koşular Steam'e çağrı yapmaz. Şema bilgisi olmayan oyunlarda Steam `INVALID_PROVIDER_RESPONSE` benzeri boş yanıt döndürür; worker bu oyunları artan bekleme ile `UNAVAILABLE` işaretler, mevcut tanımları silmez. Kapatmak için `GAME_ACHIEVEMENTS_SYNC_ENABLED=false` yapıp Game konteynerini yeniden oluşturun.
+
 ## 16 Aralık 2026 — GAME-11 talep odaklı yerel çalışma
 
 Yerel Game örneğinde `LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED=true` ile worker açıldı ve `LTZ_GAME_ACHIEVEMENTS_SYNC_STEAM_APP_IDS` boş bırakıldı. Kodun varsayılanı kapalıdır. PostgreSQL'de tek Steam eşlemesi olan 274.904 aktif oyun uygun bulundu. V178 başarıyla doğrulandı ve önceki 177 Steam satırı korundu. Son ölçümde 25 oyun `AVAILABLE`, 1 oyun `EMPTY`, 45 oyun `UNAVAILABLE` ve toplam 1.953 gerçek Steam başarımı kayıtlıydı.

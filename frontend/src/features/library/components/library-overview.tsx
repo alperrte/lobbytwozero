@@ -9,7 +9,7 @@ import { buttonClass } from "@/shared/components/ui/button-styles";
 import { useLibrary } from "../hooks/use-library";
 import { useLibraryMutation } from "../hooks/use-library-mutation";
 import { libraryQuery } from "../schemas/library-query";
-import type { LibraryItem, LibraryMutation, LibraryPage, LibraryStatistics, LibraryView } from "../types/library";
+import type { LibraryItem, LibraryMutation, LibraryPage, LibraryStatistics } from "../types/library";
 import { LibraryBoundary, LibraryShell, libraryPaths } from "./library-shell";
 import { LibraryStats } from "./library-stats";
 import { LibraryLoading, LibraryStatus } from "./library-status";
@@ -17,11 +17,11 @@ import { LibraryFilters, LibraryPagination } from "./library-filters";
 import { LibraryGameCard } from "./library-game-card";
 import { LibraryEmptyState } from "./library-empty-state";
 
-function Overview({ view }: { view: LibraryView }) {
+function Overview() {
   const t = useTranslations("Library");
   const params = useSearchParams();
   const router = useRouter();
-  const query = libraryQuery(new URLSearchParams(params.toString()), view);
+  const query = libraryQuery(new URLSearchParams(params.toString()));
   const collection = useLibrary<LibraryPage>({ kind: "collection", query });
   const statistics = useLibrary<LibraryStatistics>({ kind: "statistics" });
   const mutation = useLibraryMutation();
@@ -29,7 +29,7 @@ function Overview({ view }: { view: LibraryView }) {
   function navigate(changes: Record<string, string>) {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(changes)) { if (value) next.set(key, value); else next.delete(key); }
-    router.push({ pathname: libraryPaths[view], query: Object.fromEntries(next) }, { scroll: false });
+    router.push({ pathname: libraryPaths.all, query: Object.fromEntries(next) }, { scroll: false });
   }
   function reload() { collection.reload(); statistics.reload(); }
   async function act(action: LibraryMutation) {
@@ -41,10 +41,10 @@ function Overview({ view }: { view: LibraryView }) {
   const data = collection.data;
   const filtered = query.favorite !== undefined || query.completed !== undefined;
   const reset = () => navigate({ favorite: "", completed: "", page: "" });
-  return <LibraryShell section={view}>
+  return <LibraryShell section="all">
     {statistics.data && <LibraryStats data={statistics.data} />}
     <LibraryStatus error={statistics.error} onRetry={statistics.reload} />
-    <LibraryFilters query={query} view={view} onChange={navigate} />
+    <LibraryFilters query={query} onChange={navigate} />
     <div className="space-y-3" aria-live="polite" aria-atomic="true">
       {mutation.pending && <p role="status" className="text-sm text-text-secondary">{t("saving")}</p>}
       {mutation.saved && <p role="status" className="text-sm text-success">{t("saved")}</p>}
@@ -64,6 +64,6 @@ function Overview({ view }: { view: LibraryView }) {
     {removing && <ConfirmDialog tone="danger" title={t("removeTitle")} description={t("removeHint", { title: removing.game.title || t("unknownTitle") })} confirmLabel={t("remove")} cancelLabel={t("cancel")} busy={mutation.pending} onCancel={() => setRemoving(undefined)} onConfirm={() => act({ kind: "remove", gameId: removing.entry.gameId })}><LibraryStatus error={mutation.error} /></ConfirmDialog>}
   </LibraryShell>;
 }
-export function LibraryOverview({ view = "all" }: { view?: LibraryView }) {
-  return <LibraryBoundary><Overview key={view} view={view} /></LibraryBoundary>;
+export function LibraryOverview() {
+  return <LibraryBoundary><Overview /></LibraryBoundary>;
 }
