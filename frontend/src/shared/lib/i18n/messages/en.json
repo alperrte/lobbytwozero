@@ -749,8 +749,83 @@
   "Home": {
     "title": "LobbyTwoZero",
     "description": "A game-focused social platform where players discover, talk and play together.",
-    "statusTitle": "Foundation is ready",
-    "statusBody": "The shared shell, theme and language support are working. Hardware and other pages will follow in later steps."
+    "feed": {
+      "title": "Live feed",
+      "lead": "Latest from the community, refreshed every minute.",
+      "filters": "Filter the feed",
+      "loading": "Loading feed",
+      "kinds": {
+        "all": "All",
+        "post": "Post",
+        "news": "News",
+        "event": "Event",
+        "listing": "Listing",
+        "deal": "Deal"
+      },
+      "looking": "{count, plural, one {# player wanted} other {# players wanted}}",
+      "emptyTitle": "The feed is quiet right now",
+      "emptyBody": "New posts, news and listings will show up here as they arrive.",
+      "emptyAction": "Browse the community",
+      "guestHint": "To see events, team listings and hardware deals,",
+      "login": "log in"
+    },
+    "hero": {
+      "eyebrow": "A game-focused social platform",
+      "title": "Gather your library, find your squad.",
+      "lead": "Bring your games, your hardware and your gaming friends together in one place. Discover, review, play together.",
+      "primary": "Sign up for free",
+      "secondary": "Explore games",
+      "haveAccount": "Already have an account?",
+      "login": "Log in"
+    },
+    "welcome": {
+      "title": "Welcome back",
+      "lead": "Pick up where you left off.",
+      "library": "My library",
+      "games": "Games",
+      "news": "News",
+      "community": "Community"
+    },
+    "features": {
+      "title": "What can you do with LTZ?",
+      "lead": "Move your gaming life out of scattered apps and into one place.",
+      "library": {
+        "title": "Library and reviews",
+        "body": "List your games, track their status, rate what you play and write reviews."
+      },
+      "hardware": {
+        "title": "Hardware and performance",
+        "body": "Add your PC and compare games with their system requirements. Desktop app coming soon."
+      },
+      "recommendation": {
+        "title": "Picks for you",
+        "body": "Discover games that match your preferences and your hardware."
+      },
+      "social": {
+        "title": "Friends and play listings",
+        "body": "Chat with friends and join listings from players looking for a team."
+      }
+    },
+    "popular": {
+      "title": "Editor's picks",
+      "lead": "Games highlighted by the LTZ editors.",
+      "all": "All games",
+      "loading": "Loading editor's picks",
+      "previous": "Previous games",
+      "next": "Next games",
+      "list": "Editor's picked games"
+    },
+    "news": {
+      "title": "News and announcements",
+      "lead": "Latest from the gaming world and the LTZ team.",
+      "all": "All news",
+      "loading": "Loading news"
+    },
+    "cta": {
+      "title": "Ready? Step into the lobby.",
+      "lead": "Creating an account is free and takes a few minutes.",
+      "action": "Sign up"
+    }
   },
   "About": {
     "hero": {
