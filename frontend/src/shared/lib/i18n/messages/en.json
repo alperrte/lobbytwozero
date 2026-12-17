@@ -2193,7 +2193,6 @@
       "observed": "Observed",
       "validity": "Valid",
       "product": "View product",
-      "visitSource": "Visit source",
       "unsafeUrl": "The source link cannot be opened safely.",
       "clearProduct": "Clear product filter",
       "results": "{count, number} valid campaigns",
@@ -2432,7 +2431,8 @@
         "limitDescription": "No more replies can be added to this comment.",
         "mine": "Your comment",
         "writeReply": "Write a reply",
-        "placeholder": "What do you think about this deal?"
+        "placeholder": "What do you think about this deal?",
+        "replyPlaceholder": "Write your reply to this comment"
       },
       "report": {
         "action": "Report",
@@ -2461,9 +2461,9 @@
         "restored": "Your unfinished draft was restored (last saved: {time}).",
         "discard": "Discard draft"
       },
-      "headerDescription": "Discover deals and discounts shared by players.",
       "discount": "{percent}% off",
       "opensNewTab": "opens in a new tab",
+      "visitStore": "Go to {domain}",
       "clearFilters": "Clear filters",
       "viewLabel": "View",
       "viewGrid": "Grid view",

@@ -7,9 +7,14 @@ import { Link } from "@/shared/lib/i18n/navigation";
 import { Icon } from "@/shared/components/ui/icons";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
+import { cn } from "@/shared/utils/cn";
 import { hardwareButtonClass } from "./hardware-button";
 
 export const panel = "rounded-panel border border-border bg-surface";
+/** Kampanya formu ve yorum alanları: `SearchField`/`Select` ile aynı LTZ oval kontrol yüzeyi; tek satırlı alan 40px. */
+export const ovalInput = cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary aria-invalid:border-primary");
+export const ovalTextarea = cn(ovalControlClass, "block resize-y px-3.5 py-2.5 text-sm leading-6 placeholder:text-text-secondary aria-invalid:border-primary");
 export const ovalPanel = "rounded-2xl border border-border bg-surface";
 export const input = "min-h-11 w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
 /**

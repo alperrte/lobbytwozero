@@ -14,9 +14,8 @@ import { safeExternalUrl } from "../schemas/hardware";
 import { dealCategories, dealCurrencies, dealReportReasons, type DealCategory, type DealCurrency, type DealLinkPreview, type DealPost, type DealPostInput } from "../types/hardware";
 import { DealCard } from "./deal-card";
 import { DealImageField, useObjectUrl } from "./deal-image-field";
-import { input, ovalButton, ovalPrimaryButton, Field, HardwareDialog, HardwareError } from "./hardware-ui";
+import { ovalButton, ovalInput, ovalPrimaryButton, ovalTextarea, Field, HardwareDialog, HardwareError } from "./hardware-ui";
 
-const ovalInput = `${input} rounded-xl px-4 py-3`;
 function toLocalInput(iso: string | null | undefined) {
   if (!iso) return "";
   const date = new Date(iso);
@@ -43,7 +42,7 @@ type Snapshot = { title: string; body: string; oldPrice: string; newPrice: strin
 type BodyProps = { post?: DealPost; initial?: DealDraft; onChanged?: () => void; onDiscard?: () => void; onDone: () => void; onCancel: () => void };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <fieldset className="min-w-0 space-y-4 rounded-panel border border-border p-4 sm:p-5">
+  return <fieldset className="min-w-0 space-y-4 rounded-panel border border-border bg-surface p-4 sm:p-5">
     <legend className="px-2 font-display text-base font-semibold">{title}</legend>
     {children}
   </fieldset>;
@@ -288,7 +287,7 @@ function DealPostFormBody({ post, initial, onChanged, onDiscard, onDone, onCance
           <input required name="title" minLength={3} maxLength={160} defaultValue={post?.title ?? initial?.title} className={ovalInput} disabled={frozen} />
         </Field>
         <Field label={t("deals.form.body")} hint={t("deals.form.bodyHint")}>
-          <textarea required name="body" minLength={10} maxLength={5000} rows={6} defaultValue={post?.body ?? initial?.body} className={`${ovalInput} resize-y`} disabled={frozen} />
+          <textarea required name="body" minLength={10} maxLength={5000} rows={6} defaultValue={post?.body ?? initial?.body} className={ovalTextarea} disabled={frozen} />
         </Field>
       </Section>
       <Section title={t("deals.form.infoSection")}>
@@ -388,7 +387,7 @@ export function DealReportForm({ postId, commentId, onClose }: { postId: string;
         <Select options={dealReportReasons.map((value) => ({ value, label: t(`deals.report.reasons.${value}`) }))} value={reason} onChange={setReason} disabled={mutation.pending} />
       </Field>
       <Field label={t("deals.report.details")}>
-        <textarea name="details" maxLength={500} rows={3} className={`${ovalInput} resize-y`} disabled={mutation.pending} />
+        <textarea name="details" maxLength={500} rows={3} className={ovalTextarea} disabled={mutation.pending} />
       </Field>
       <HardwareError error={mutation.error} messages={{
         400: { title: t("deals.report.ownTitle"), description: t("deals.report.ownDescription") },

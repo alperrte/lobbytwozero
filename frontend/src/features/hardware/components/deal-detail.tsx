@@ -5,17 +5,21 @@ import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
+import { useAuthorProfiles, type AuthorProfile } from "../hooks/use-author-profiles";
 import { hardwareApi } from "../services/hardware-api";
 import { safeExternalUrl } from "../schemas/hardware";
 import { dealDiscountPercent, hasDealPrice } from "../services/deal-price";
+import { AuthorByline } from "./author-byline";
+import { DealSourceLink } from "./deal-card";
 import { DealImage } from "./deal-image";
 import { DealVoteControl, useDealVote } from "./deal-vote";
 import type { DealComment, DealPost } from "../types/hardware";
 import { DealReportForm } from "./deal-form";
-import { input, ovalButton, ovalPrimaryButton, HardwareDialog, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
+import { hardwareButtonClass } from "./hardware-button";
+import { ovalButton, ovalPrimaryButton, ovalTextarea, HardwareDialog, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
 const chip = "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
-const quiet = "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus";
+const quiet = hardwareButtonClass({ variant: "quiet", size: "compact" });
 
 function QuietButton({ icon, label, onClick, expanded }: { icon: IconName; label: string; onClick: () => void; expanded?: boolean }) {
   return <button type="button" className={quiet} aria-expanded={expanded} onClick={onClick}><Icon name={icon} className="size-4" />{label}</button>;
@@ -67,11 +71,8 @@ function DealPostArticle({ post, onReport, onDelete }: { post: DealPost; onRepor
         {post.endsAt ? <p className={`flex items-center gap-2 text-sm ${post.expired ? "text-warning" : "text-text-primary"}`}>
           <Icon name="clock" className="size-4 shrink-0" />{t(post.expired ? "deals.endedAt" : "deals.endsAt", { date: date(post.endsAt) })}
         </p> : null}
-        {post.sourceUrl ? <div className="mt-auto space-y-2">
-          {url ? <>
-            <a className={`${ovalPrimaryButton} w-full`} href={url} rel="nofollow ugc noopener noreferrer" target="_blank">{t("campaigns.visitSource")}<span className="sr-only"> ({t("deals.opensNewTab")})</span></a>
-            <p className="truncate text-center text-xs text-text-secondary">{new URL(url).hostname.replace(/^www\./, "")}</p>
-          </> : <p className="text-sm text-warning">{t("campaigns.unsafeUrl")}</p>}
+        {post.sourceUrl ? <div className="mt-auto">
+          {url ? <DealSourceLink url={url} variant="primary" size="default" className="w-full" /> : <p className="text-sm text-warning">{t("campaigns.unsafeUrl")}</p>}
         </div> : null}
       </div>
     </div>
@@ -112,7 +113,7 @@ function CommentComposer({ postId, parentId, onChanged, onClose }: { postId: str
   }
   return <form className="space-y-3" onSubmit={submit}>
     <label htmlFor={fieldId} className={parentId ? "block text-sm font-medium" : "sr-only"}>{t(parentId ? "deals.comments.writeReply" : "deals.comments.write")}</label>
-    <textarea ref={field} id={fieldId} name="body" required maxLength={2000} rows={3} placeholder={t("deals.comments.placeholder")} className={`${input} resize-y rounded-xl px-4 py-3`} disabled={mutation.pending} />
+    <textarea ref={field} id={fieldId} name="body" required maxLength={2000} rows={3} placeholder={t(parentId ? "deals.comments.replyPlaceholder" : "deals.comments.placeholder")} className={ovalTextarea} disabled={mutation.pending} />
     <HardwareError error={mutation.error} messages={{
       409: { title: t("deals.comments.limitTitle"), description: t("deals.comments.limitDescription") },
       429: { title: t("deals.errors.limitTitle"), description: t("deals.errors.limitDescription") }
@@ -124,21 +125,24 @@ function CommentComposer({ postId, parentId, onChanged, onClose }: { postId: str
   </form>;
 }
 
-type CommentProps = { postId: string; comment: DealComment; reply?: boolean; replying?: boolean; onChanged: () => void; onReply?: (id: string | undefined) => void; onReport: (id: string) => void };
+type Authors = { profiles: ReadonlyMap<string, AuthorProfile>; resolved: boolean };
+type CommentProps = { postId: string; comment: DealComment; authors: Authors; reply?: boolean; replying?: boolean; onChanged: () => void; onReply?: (id: string | undefined) => void; onReport: (id: string) => void };
 
-function CommentItem({ postId, comment, reply = false, replying = false, onChanged, onReply, onReport }: CommentProps) {
+/** Silinmiş yorumda yazar gösterilmez; kimliği olmayan ya da çözülemeyen yazar için `AuthorByline` nötr yedeği çizer. */
+function CommentItem({ postId, comment, authors, reply = false, replying = false, onChanged, onReply, onReport }: CommentProps) {
   const t = useTranslations("Hardware");
   const format = useFormatter();
   const mutation = useHardwareMutation(onChanged);
   const [confirm, setConfirm] = useState(false);
   const gone = comment.deleted || comment.body === null;
   return <li className={reply ? "" : "px-5 py-5 sm:px-7"}>
-    <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-      {comment.mine ? <span className={`${chip} border-control-border text-text-primary`}>{t("deals.comments.mine")}</span> : null}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-secondary">
+      {gone ? null : <AuthorByline profile={comment.authorId ? authors.profiles.get(comment.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={comment.mine} />}
+      {comment.mine && !gone ? <span className={`${chip} border-border text-text-secondary`}>{t("deals.comments.mine")}</span> : null}
       <time dateTime={comment.createdAt}>{format.dateTime(new Date(comment.createdAt), { dateStyle: "medium", timeStyle: "short" })}</time>
     </div>
     <p className={`mt-2 max-w-[75ch] whitespace-pre-wrap break-words text-sm leading-6 ${gone ? "italic text-text-secondary" : ""}`}>{gone ? t("deals.comments.deleted") : comment.body}</p>
-    {gone ? null : <div className="-ms-3 mt-1 flex flex-wrap items-center">
+    {gone ? null : <div className="-ms-3 mt-1 flex flex-wrap items-center gap-1">
       {onReply ? <QuietButton icon="reply" label={t("deals.comments.reply")} expanded={replying} onClick={() => onReply(replying ? undefined : comment.id)} /> : null}
       {comment.mine ? <QuietButton icon="trash" label={t("common.delete")} onClick={() => setConfirm(true)} />
         : <QuietButton icon="ban" label={t("deals.report.action")} onClick={() => onReport(comment.id)} />}
@@ -148,7 +152,7 @@ function CommentItem({ postId, comment, reply = false, replying = false, onChang
       <CommentComposer postId={postId} parentId={comment.id} onChanged={onChanged} onClose={() => onReply?.(undefined)} />
     </div> : null}
     {comment.replies.length ? <ul className="mt-4 space-y-5 border-s-2 border-border ps-4 sm:ps-6">
-      {comment.replies.map((item) => <CommentItem key={item.id} postId={postId} comment={item} reply onChanged={onChanged} onReport={onReport} />)}
+      {comment.replies.map((item) => <CommentItem key={item.id} postId={postId} comment={item} authors={authors} reply onChanged={onChanged} onReport={onReport} />)}
     </ul> : null}
     {confirm ? <ConfirmDialog tone="danger" title={t("deals.comments.deleteTitle")} description={t("deals.comments.deleteDescription")}
       confirmLabel={t(mutation.pending ? "common.deleting" : "common.confirmDelete")} cancelLabel={t("common.cancel")} busy={mutation.pending}
@@ -165,6 +169,8 @@ function Comments({ postId, count, onCountChanged }: { postId: string; count: nu
   const [reporting, setReporting] = useState<string>();
   // Yenilemede eski liste ekranda kalır; yazılan yanıt kutusu ve kaydırma konumu bozulmaz.
   const result = useHardwareQuery(`deal-comments:${postId}:${page}:${revision}`, (signal) => hardwareApi.dealComments(postId, page, signal), true, `deal-comments:${postId}`);
+  // Sayfadaki yorum ve yanıt yazarları tek toplu istekle çözülür.
+  const authors = useAuthorProfiles(result.data?.items.flatMap((comment) => [comment.authorId, ...comment.replies.map((item) => item.authorId)]) ?? []);
   const changed = () => { setRevision((value) => value + 1); onCountChanged(); };
   return <section id="yorumlar" className="scroll-mt-24 overflow-hidden rounded-float border border-border bg-surface" aria-labelledby={`comments-${postId}`}>
     <div className="space-y-4 p-5 sm:p-7">
@@ -178,7 +184,7 @@ function Comments({ postId, count, onCountChanged }: { postId: string; count: nu
       <p className="mt-1 text-sm text-text-secondary">{t("deals.comments.emptyDescription")}</p>
     </div> : null}
     {result.data?.items.length ? <ul className="divide-y divide-border border-t border-border">
-      {result.data.items.map((comment) => <CommentItem key={comment.id} postId={postId} comment={comment} replying={replyTo === comment.id} onChanged={changed} onReply={setReplyTo} onReport={setReporting} />)}
+      {result.data.items.map((comment) => <CommentItem key={comment.id} postId={postId} comment={comment} authors={authors} replying={replyTo === comment.id} onChanged={changed} onReply={setReplyTo} onReport={setReporting} />)}
     </ul> : null}
     {result.data && result.data.totalPages > 1 ? <div className="border-t border-border px-5 pb-5 sm:px-7"><HardwarePagination page={page} totalPages={result.data.totalPages} onPage={setPage} /></div> : null}
     {reporting ? <DealReportForm postId={postId} commentId={reporting} onClose={() => setReporting(undefined)} /> : null}
@@ -207,6 +213,8 @@ export function DealDetailScreen({ postId }: { postId: string }) {
       <span aria-hidden="true">/</span>
       <span aria-current="page" className="min-w-0 truncate text-text-primary">{post?.title ?? t("deals.detail")}</span>
     </nav>
+    {/* Gönderi başlığı gelmeden (yükleniyor, hata, oturum gerekli) sayfa yine tek h1 taşır. */}
+    {post ? null : <h1 className="sr-only">{t("deals.detail")}</h1>}
     {result.loading && !post ? <HardwareLoading /> : null}
     {post ? null : <HardwareError error={result.error} retry={result.reload} messages={{ 404: { title: t("deals.errors.goneTitle"), description: t("deals.errors.goneDescription") } }} />}
     {post ? <>

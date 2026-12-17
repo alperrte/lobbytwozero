@@ -39,7 +39,8 @@ export function HardwareToolbar({ filter, search, views, actions, panel }: {
         </button>
         <div className="min-w-0 flex-1 sm:max-w-sm">{search}</div>
       </div>
-      {hasRight ? <div className="ms-auto flex shrink-0 items-center gap-3">
+      {/* 320px gibi dar ekranda eylem ve görünüm seçici yan yana sığmaz; taşmak yerine sağa yaslı alt satıra iner. */}
+      {hasRight ? <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
         {actions}
         {views}
       </div> : null}

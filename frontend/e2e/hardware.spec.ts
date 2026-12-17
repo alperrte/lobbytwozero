@@ -513,7 +513,7 @@ test("kampanya kartı tam sayfa detaya açılır; kapakta yeşil/kırmızı oy v
   await page.getByRole("link", { name: "Fixture deal" }).click();
   await expect(page).toHaveURL(new RegExp(`/tr/donanimlar/kampanyalar/${secondId}$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const source = page.getByRole("link", { name: /Kaynağa git/ });
+  const source = page.getByRole("link", { name: /sitesine git/ });
   await expect(source).toHaveAttribute("href", deal.sourceUrl);
   await expect(source).toHaveAttribute("rel", /nofollow ugc noopener noreferrer/);
   await expect(page.getByText(/kullanıcı beyanı/)).toHaveCount(0);

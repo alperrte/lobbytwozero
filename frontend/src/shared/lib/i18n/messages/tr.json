@@ -2193,7 +2193,6 @@
       "observed": "Gözlem zamanı",
       "validity": "Geçerlilik",
       "product": "Ürünü incele",
-      "visitSource": "Kaynağa git",
       "unsafeUrl": "Kaynak bağlantısı güvenle açılamıyor.",
       "clearProduct": "Ürün filtresini kaldır",
       "results": "{count, number} geçerli kampanya",
@@ -2432,7 +2431,8 @@
         "limitDescription": "Bu yoruma daha fazla yanıt eklenemez.",
         "mine": "Senin yorumun",
         "writeReply": "Yanıt yaz",
-        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?"
+        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?",
+        "replyPlaceholder": "Bu yoruma yanıtını yaz"
       },
       "report": {
         "action": "Bildir",
@@ -2461,9 +2461,9 @@
         "restored": "Yarım kalan taslağın geri yüklendi (son kayıt: {time}).",
         "discard": "Taslağı sil"
       },
-      "headerDescription": "Oyuncuların paylaştığı fırsatları ve indirimleri keşfet.",
       "discount": "%{percent} indirim",
       "opensNewTab": "yeni sekmede açılır",
+      "visitStore": "{domain} sitesine git",
       "clearFilters": "Filtreleri temizle",
       "viewLabel": "Görünüm",
       "viewGrid": "Kart görünümü",

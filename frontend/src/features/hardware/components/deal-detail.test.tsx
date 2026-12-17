@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
+import { getProfileCards } from "@/features/user/services/profile-api";
 import { hardwareApi } from "../services/hardware-api";
 import type { DealComment, DealPost } from "../types/hardware";
 import { DealDetailScreen } from "./deal-detail";
@@ -12,12 +13,14 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: unknown; children: React.ReactNode }) => <a href={typeof href === "string" ? href : "/detay"} {...rest}>{children}</a>,
   useRouter: () => ({ push })
 }));
+vi.mock("@/features/user/services/profile-api", () => ({ getProfileCards: vi.fn() }));
 vi.mock("../services/hardware-api", () => ({
   dealImageUrl: (post: { id: string; image: unknown }) => (post.image ? `/img/${post.id}` : undefined),
   hardwareApi: { dealPost: vi.fn(), dealComments: vi.fn(), createDealComment: vi.fn(), deleteDealComment: vi.fn(), deleteDealPost: vi.fn(), voteDealPost: vi.fn(), unvoteDealPost: vi.fn(), reportDealPost: vi.fn(), reportDealComment: vi.fn() }
 }));
 
 const api = vi.mocked(hardwareApi);
+const cards = vi.mocked(getProfileCards);
 const post: DealPost = {
   id: "d1", category: "GAMES", title: "Oyun indirimi", body: "Büyük oyun indirimi başladı.", sourceName: null, sourceUrl: "https://www.shop.example/deal",
   oldPrice: 200, newPrice: 150, currency: "TRY", endsAt: "2030-01-01T10:00:00Z", expired: false, status: "ACTIVE", upvoteCount: 3, downvoteCount: 1, commentCount: 1,
@@ -41,8 +44,10 @@ describe("Kampanya detayı", () => {
     expect(title.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", { name: "Yukarı oy, 3" })).toBeEnabled();
     expect(screen.getByText("%25 indirim")).toBeInTheDocument();
-    expect(screen.getByText("shop.example")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Kaynağa git/ }).getAttribute("rel")).toContain("noopener");
+    const source = screen.getByRole("link", { name: /^shop\.example sitesine git\s*\(yeni sekmede açılır\)$/ });
+    expect(source).toHaveAttribute("href", post.sourceUrl);
+    expect(source).toHaveAttribute("target", "_blank");
+    expect(source.getAttribute("rel")).toBe("nofollow ugc noopener noreferrer");
     expect(screen.getByRole("heading", { level: 2, name: "Kampanya detayı" })).toBeInTheDocument();
     const box = within(comments).getByRole("textbox");
     expect(box.compareDocumentPosition(await within(comments).findByText("Fiyat iyi.")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -97,9 +102,38 @@ describe("Kampanya detayı", () => {
     fireEvent.click(within(dialog).getByText(tr.Hardware.common.confirmDelete));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/hardware/campaigns"));
   });
+  it("yorum ve yanıt yazarları TEK toplu istekle çözülür; kendi yorumu profile bağlanır, erişilemeyen yazar nötr kalır", async () => {
+    const ME = "11111111-1111-4111-8111-111111111111";
+    const OTHER = "22222222-2222-4222-8222-222222222222";
+    const GONE = "33333333-3333-4333-8333-333333333333";
+    const reply = { ...comment, id: "r1", parentId: "c2", authorId: GONE, body: "Bence de.", mine: false } as DealComment;
+    api.dealComments.mockResolvedValue(pageOf([
+      { ...comment, authorId: ME } as DealComment,
+      { ...comment, id: "c2", authorId: OTHER.toUpperCase(), body: "Stok az.", mine: false, replies: [reply] } as DealComment
+    ]));
+    cards.mockResolvedValue([
+      { userId: ME, displayName: "Ada", username: "ada", avatar: null },
+      { userId: OTHER, displayName: "Grace", username: "grace", avatar: null }
+    ] as never);
+    show();
+    const own = (await screen.findByText("Ada")).closest("a")!;
+    expect(own).toHaveAttribute("href", "/detay");
+    expect(screen.getByText("@grace")).toBeInTheDocument();
+    expect(screen.getByText("Senin yorumun")).toBeInTheDocument();
+    expect(screen.getByText(tr.Hardware.author.unavailable).closest("a")).toBeNull();
+    expect(cards).toHaveBeenCalledTimes(1);
+    expect(cards.mock.calls[0][0]).toEqual([ME, OTHER, GONE].sort());
+  });
+  it("yanıt kutusu yorum metnini değil yanıt yönlendirmesini gösterir", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Yanıtla" }));
+    expect(screen.getByLabelText("Yanıt yaz")).toHaveAttribute("placeholder", tr.Hardware.deals.comments.replyPlaceholder);
+    expect(screen.getByLabelText("Yorum yaz")).toHaveAttribute("placeholder", tr.Hardware.deals.comments.placeholder);
+  });
   it("bulunamayan gönderi anlaşılır mesaj verir", async () => {
     api.dealPost.mockRejectedValue(new ApiHttpError(404));
     show();
     expect(await screen.findByText(tr.Hardware.deals.errors.goneTitle)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: tr.Hardware.deals.detail })).toHaveClass("sr-only");
   });
 });
