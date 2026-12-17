@@ -17,3 +17,9 @@ export function GuestOnly({ children }: { children: ReactNode }) {
   const session = useSession();
   return session.status === "authenticated" ? null : children;
 }
+
+/** İçerik yalnız oturumu doğrulanmış kullanıcıya gösterilir (kişisel veri çeken bölümler yüklenmeden istek atmaz). */
+export function MemberOnly({ children }: { children: ReactNode }) {
+  const session = useSession();
+  return session.status === "authenticated" ? children : null;
+}

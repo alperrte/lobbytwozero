@@ -784,7 +784,17 @@
       "library": "Kütüphanem",
       "games": "Oyunlar",
       "news": "Haberler",
-      "community": "Topluluk"
+      "community": "Topluluk",
+      "greeting": "Tekrar hoş geldin, {name}",
+      "libraryLabel": "Kütüphanendeki oyunlar",
+      "libraryHint": "{favorites} favori · {completed} bitirilen",
+      "messages": "Mesajlar",
+      "unreadMessages": "{count} okunmamış mesaj",
+      "noMessages": "Yeni mesaj yok",
+      "notifications": "Bildirimler",
+      "unreadNotifications": "{count} okunmamış bildirim, çan simgesinde",
+      "noNotifications": "Yeni bildirim yok",
+      "findTeam": "Takım bul"
     },
     "features": {
       "title": "LTZ ile neler yapabilirsin?",
@@ -825,6 +835,16 @@
       "title": "Hazırsan lobiye gir.",
       "lead": "Hesap açmak ücretsiz ve birkaç dakika sürer.",
       "action": "Kayıt ol"
+    },
+    "forYou": {
+      "title": "Sana özel",
+      "lead": "Son önerilerinden en uygun oyunlar.",
+      "all": "Tümünü gör",
+      "list": "Sana özel oyun listesi",
+      "previous": "Önceki oyunlar",
+      "next": "Sonraki oyunlar",
+      "inviteLead": "Oyun zevkine göre öneriler al: kütüphaneni ve tercihlerini kullanıp sana uyanları sıralıyoruz.",
+      "inviteAction": "Önerilerimi aç"
     }
   },
   "About": {

@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/shared/lib/i18n/messages/en.json";
 import tr from "@/shared/lib/i18n/messages/tr.json";
-import { GuestOnly, HomeTop } from "./home-session";
+import { GuestOnly, HomeTop, MemberOnly } from "./home-session";
+import { HomeForYou } from "./home-for-you";
 import { HomeCta } from "./home-cta";
 import { HomeFeed } from "./home-feed";
 import { HomeFeatures } from "./home-features";
@@ -52,7 +53,25 @@ function provide(node: ReactNode) {
   );
 }
 
+const library = vi.hoisted(() => ({ result: {} as { data?: unknown; error?: unknown; loading?: boolean } }));
+vi.mock("@/features/library/hooks/use-library", () => ({ useLibrary: () => library.result }));
+const unread = vi.hoisted(() => ({ value: 0 }));
+vi.mock("@/features/messaging/hooks/use-unread-total", () => ({ useUnreadTotal: () => unread.value }));
+const shell = vi.hoisted(() => ({
+  user: null as { displayName: string; hideInitials?: boolean } | null,
+  notifications: [] as { id: string; title: string; read: boolean }[]
+}));
+vi.mock("@/shared/hooks/use-shell-user", () => ({ useShellUser: () => shell.user }));
+vi.mock("@/shared/hooks/use-shell-notifications", () => ({ useShellNotifications: () => ({ items: shell.notifications }) }));
+const forYou = vi.hoisted(() => ({ value: { status: "loading" } as { status: string; gameIds?: string[] } }));
+vi.mock("../hooks/use-home-for-you", () => ({ useHomeForYou: () => forYou.value }));
+
 beforeEach(() => {
+  library.result = { loading: true };
+  unread.value = 0;
+  shell.user = null;
+  shell.notifications = [];
+  forYou.value = { status: "loading" };
   activeMessages = tr;
   session.status = "guest";
   game.result = { loading: true };
@@ -85,12 +104,114 @@ describe("HomeHero", () => {
 });
 
 describe("HomeWelcome", () => {
-  it("girişli kullanıcıya dört kısayol verir", async () => {
-    render(provide(await HomeWelcome()));
+  const stats = { totalGames: 12, favoriteGames: 3, completedGames: 5 };
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tekrar hoş geldin");
+  it("adıyla selamlar ve kütüphane sayısını favori ve bitirilen kırılımıyla gösterir", () => {
+    shell.user = { displayName: "Ada" };
+    library.result = { data: stats };
+    render(provide(<HomeWelcome />));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tekrar hoş geldin, Ada");
+    const library_ = screen.getByRole("link", { name: /Kütüphanem/ });
+    expect(library_).toHaveAttribute("href", "/tr/kutuphane");
+    expect(library_).toHaveTextContent("12");
+    expect(library_).toHaveTextContent("3 favori · 5 bitirilen");
+  });
+
+  it("gerçek bir ad yoksa adsız selam kullanır", () => {
+    shell.user = { displayName: "Hesabım", hideInitials: true };
+    render(provide(<HomeWelcome />));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Tekrar hoş geldin$/);
+  });
+
+  it("kütüphane sayısı yüklenirken iskelet, hatada tire gösterir; sahte sayı üretmez", () => {
+    const { container, rerender } = render(provide(<HomeWelcome />));
+    expect(container.querySelector("span[aria-hidden='true']")).not.toBeNull();
+
+    library.result = { error: new Error("hata") };
+    rerender(provide(<HomeWelcome />));
+    expect(screen.getByRole("link", { name: /Kütüphanem/ })).toHaveTextContent("–");
+  });
+
+  it("okunmamış mesaj ve bildirim sayılarını gösterir; yoksa bunu söyler", () => {
+    const { rerender } = render(provide(<HomeWelcome />));
+    expect(screen.getByText("Yeni mesaj yok")).toBeInTheDocument();
+    expect(screen.getByText("Yeni bildirim yok")).toBeInTheDocument();
+
+    unread.value = 4;
+    shell.notifications = [
+      { id: "1", title: "a", read: false },
+      { id: "2", title: "b", read: true },
+      { id: "3", title: "c", read: false }
+    ];
+    rerender(provide(<HomeWelcome />));
+    expect(screen.getByRole("link", { name: /Mesajlar/ })).toHaveTextContent("4 okunmamış mesaj");
+    expect(screen.getByText(/2 okunmamış bildirim/)).toBeInTheDocument();
+  });
+
+  it("sık kullanılan yerlere dört bağlantı verir", () => {
+    render(provide(<HomeWelcome />));
+
     const links = within(screen.getByRole("list")).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Kütüphanem", "Oyunlar", "Haberler", "Topluluk"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Oyunlar", "Haberler", "Topluluk", "Takım bul"]);
+  });
+
+  it("İngilizce metin kullanır", () => {
+    activeMessages = en;
+    shell.user = { displayName: "Ada" };
+    unread.value = 1;
+    render(provide(<HomeWelcome />));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome back, Ada");
+    expect(screen.getByText("1 unread message")).toBeInTheDocument();
+  });
+});
+
+describe("HomeForYou", () => {
+  const cards = (titles: string[]) => ({ items: titles.map((title) => ({ gameId: title.toLowerCase(), title })), unavailable: [] });
+
+  it("yüklenirken başlığı ve gizli iskeleti gösterir", () => {
+    const { container } = render(provide(<HomeForYou />));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Sana özel" })).toBeInTheDocument();
+    expect(container.querySelector("ul[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("kayıtlı öneri yoksa öneri sayfasına davet eder", () => {
+    forYou.value = { status: "invite" };
+    render(provide(<HomeForYou />));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Sana özel" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önerilerimi aç" })).toHaveAttribute("href", "/tr/sana-ozel/oyunlar");
+  });
+
+  it("önerilen oyunları öneri sırasıyla listeler ve öneri sayfasına bağlanır", () => {
+    forYou.value = { status: "ready", gameIds: ["b", "a"] };
+    game.result = { data: cards(["A", "B"]) };
+    render(provide(<HomeForYou />));
+
+    const list = screen.getByRole("list", { name: "Sana özel oyun listesi" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["B", "A"]);
+    expect(screen.getByRole("link", { name: "Tümünü gör" })).toHaveAttribute("href", "/tr/sana-ozel/oyunlar");
+  });
+
+  it("öneri okunamazsa bölümü gizler", () => {
+    forYou.value = { status: "failed" };
+    const { container } = render(provide(<HomeForYou />));
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("oyun kartları yüklenemezse ya da boş gelirse bölümü gizler", () => {
+    forYou.value = { status: "ready", gameIds: ["a"] };
+    game.result = { error: new Error("ağ hatası") };
+    const { container, rerender } = render(provide(<HomeForYou />));
+    expect(container).toBeEmptyDOMElement();
+
+    game.result = { data: cards([]) };
+    rerender(provide(<HomeForYou />));
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -139,6 +260,26 @@ describe("HomeTop ve GuestOnly", () => {
       </GuestOnly>
     );
     expect(screen.queryByText("kayıt çağrısı")).not.toBeInTheDocument();
+  });
+});
+
+describe("MemberOnly", () => {
+  it("içeriği yalnız oturumu doğrulanmış kullanıcıya gösterir", () => {
+    const view = () => (
+      <MemberOnly>
+        <p>kişisel bölüm</p>
+      </MemberOnly>
+    );
+    const { rerender } = render(view());
+    expect(screen.queryByText("kişisel bölüm")).not.toBeInTheDocument();
+
+    session.status = "loading";
+    rerender(view());
+    expect(screen.queryByText("kişisel bölüm")).not.toBeInTheDocument();
+
+    session.status = "authenticated";
+    rerender(view());
+    expect(screen.getByText("kişisel bölüm")).toBeInTheDocument();
   });
 });
 

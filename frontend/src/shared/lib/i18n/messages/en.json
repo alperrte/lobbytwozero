@@ -784,7 +784,17 @@
       "library": "My library",
       "games": "Games",
       "news": "News",
-      "community": "Community"
+      "community": "Community",
+      "greeting": "Welcome back, {name}",
+      "libraryLabel": "Games in your library",
+      "libraryHint": "{favorites} favorites · {completed} completed",
+      "messages": "Messages",
+      "unreadMessages": "{count} unread {count, plural, one {message} other {messages}}",
+      "noMessages": "No new messages",
+      "notifications": "Notifications",
+      "unreadNotifications": "{count} unread {count, plural, one {notification} other {notifications}}, in the bell",
+      "noNotifications": "No new notifications",
+      "findTeam": "Find a team"
     },
     "features": {
       "title": "What can you do with LTZ?",
@@ -825,6 +835,16 @@
       "title": "Ready? Step into the lobby.",
       "lead": "Creating an account is free and takes a few minutes.",
       "action": "Sign up"
+    },
+    "forYou": {
+      "title": "For you",
+      "lead": "The best fits from your latest recommendations.",
+      "all": "See all",
+      "list": "Games picked for you",
+      "previous": "Previous games",
+      "next": "Next games",
+      "inviteLead": "Get game recommendations based on your taste: we use your library and preferences to rank what fits you.",
+      "inviteAction": "Open my recommendations"
     }
   },
   "About": {
