@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class ModerationDeliveryStore {
     public record Pending(UUID id, UUID caseId, UUID postId, String action, Instant createdAt, long version) { }
 
-    private final JdbcTemplate jdbc;
+    private static final Logger LOG = LoggerFactory.getLogger(ModerationDeliveryStore.class);
 
-    public ModerationDeliveryStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JdbcTemplate jdbc;
+    private final int maxAttempts;
+
+    public ModerationDeliveryStore(JdbcTemplate jdbc,
+            @Value("${ltz.admin.moderation.max-attempts:20}") int maxAttempts) {
+        this.jdbc = jdbc;
+        this.maxAttempts = Math.max(1, maxAttempts);
+    }
+
+    /** Teslim edilmeyi bekleyen ve zamanı gelmiş en az bir karar var mı (sır eksikliği uyarısı için). */
+    public boolean hasDue() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from moderation_actions
+                              where apply_status='PENDING_APPLY' and next_attempt_at<=now())
+                """, Boolean.class));
+    }
 
     @Transactional
     public Optional<Pending> claim() {
@@ -47,7 +65,18 @@ public class ModerationDeliveryStore {
         }
     }
 
+    /** Her claim version'ı artırır; version bu karar için yapılan deneme sayısıdır. Sınır aşılırsa karar FAILED olur. */
     public void defer(Pending pending) {
+        if (pending.version() >= maxAttempts) {
+            if (jdbc.update("""
+                    update moderation_actions set apply_status='FAILED',version=version+1
+                    where id=? and version=? and apply_status='PENDING_APPLY'
+                    """, pending.id(), pending.version()) == 1) {
+                LOG.error("Community moderation decision {} failed after {} attempts; the case accepts a new decision",
+                        pending.id(), pending.version());
+            }
+            return;
+        }
         long seconds = 30L << Math.min(7L, pending.version() - 1);
         jdbc.update("""
                 update moderation_actions set next_attempt_at=?

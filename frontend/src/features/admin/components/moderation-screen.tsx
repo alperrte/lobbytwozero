@@ -16,12 +16,13 @@ type Case = {
   reportCount: number;
   status: "OPEN" | "RESOLVED";
   pendingAction: "HIDE" | "RESTORE" | null;
+  failedAction: "HIDE" | "RESTORE" | null;
 };
 
 const casesPath = "/api/v1/admin/moderation/cases";
 const button = "min-h-11 rounded-control border border-control-border px-3 text-sm font-semibold disabled:opacity-50";
 
-function CaseActions({ item, onSubmitted }: { item: Case; onSubmitted: () => void }) {
+function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: string; onSubmitted: () => void }) {
   const t = useTranslations("AdminModeration");
   const community = useTranslations("Community.post.contentType");
   const [post, setPost] = useState<PostView | null>(null);
@@ -29,6 +30,7 @@ function CaseActions({ item, onSubmitted }: { item: Case; onSubmitted: () => voi
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<"accepted" | "failed" | null>(null);
   const action = item.status === "OPEN" ? "HIDE" : "RESTORE";
+  const ownContent = item.authorId === accountId;
 
   async function reveal() {
     setPreview("loading");
@@ -78,7 +80,8 @@ function CaseActions({ item, onSubmitted }: { item: Case; onSubmitted: () => voi
         <p className="whitespace-pre-wrap break-words">{post.body}</p>
       </div>}
     </div>}
-    {item.pendingAction ? <p role="status">{t("queued")}</p> :
+    {item.failedAction && !item.pendingAction && <p role="alert">{t("deliveryFailed")}</p>}
+    {item.pendingAction ? <p role="status">{t("queued")}</p> : ownContent ? <p role="status">{t("ownContent")}</p> :
       <form onSubmit={decide} className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">{t("reason")}
           <input name="reason" required maxLength={500} className="min-h-11 rounded-control border border-control-border bg-background px-2" />
@@ -89,7 +92,7 @@ function CaseActions({ item, onSubmitted }: { item: Case; onSubmitted: () => voi
   </li>;
 }
 
-function Queue() {
+function Queue({ accountId }: { accountId: string }) {
   const t = useTranslations("AdminModeration");
   const [items, setItems] = useState<Case[]>();
   const [failed, setFailed] = useState(false);
@@ -107,7 +110,7 @@ function Queue() {
     <button onClick={refresh} className={button}>{t("refresh")}</button>
     {failed ? <p role="alert">{t("loadFailed")}</p> : !items ? <p role="status">{t("loading")}</p> :
       items.length === 0 ? <p>{t("empty")}</p> :
-        <ul className="space-y-3">{items.map(item => <CaseActions key={`${item.id}:${item.status}`} item={item} onSubmitted={refresh} />)}</ul>}
+        <ul className="space-y-3">{items.map(item => <CaseActions key={`${item.id}:${item.status}`} item={item} accountId={accountId} onSubmitted={refresh} />)}</ul>}
     <nav aria-label={t("pagination")} className="flex gap-2">
       <button className={button} disabled={request.page === 0}
         onClick={() => setRequest(value => ({ ...value, page: value.page - 1 }))}>{t("previous")}</button>
@@ -123,6 +126,6 @@ export function ModerationScreen() {
   return <section className="space-y-5">
     <h1 className="font-display text-3xl font-semibold">{t("title")}</h1>
     {session.status === "authenticated" &&
-      (session.me.roles.some(role => role === "ADMIN" || role === "MODERATOR") ? <Queue /> : <p>{t("forbidden")}</p>)}
+      (session.me.roles.some(role => role === "ADMIN" || role === "MODERATOR") ? <Queue accountId={session.me.accountId} /> : <p>{t("forbidden")}</p>)}
   </section>;
 }

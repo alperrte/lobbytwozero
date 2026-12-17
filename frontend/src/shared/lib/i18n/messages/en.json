@@ -11,6 +11,8 @@
     "RESTORE": "Restore post",
     "reason": "Decision reason",
     "queued": "Waiting for Community to apply the decision.",
+    "deliveryFailed": "The last decision could not be delivered to Community and was cancelled. You can decide again.",
+    "ownContent": "You cannot decide on your own post.",
     "accepted": "Decision recorded.",
     "failed": "The decision could not be recorded. Refresh and try again.",
     "refresh": "Refresh cases",

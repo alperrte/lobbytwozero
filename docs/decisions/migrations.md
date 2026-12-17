@@ -39,7 +39,7 @@
 
 ## ORTAK SERVİSLER
 - V151–V160    → NOTIFICATION-SERVICE
-- V161–V170    → ADMIN-SERVICE
+- V161–V170    → ADMIN-SERVICE (V161–V162 kullanıldı; V162 teslimat deneme sınırı ve vaka sıralaması, V163–V170 boş)
 
 Bu iki ortak servisin migration sorumlusu,
 geliştirmeye başlanmadan önce belirlenmelidir.

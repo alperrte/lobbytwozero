@@ -11,6 +11,8 @@
     "RESTORE": "Gönderiyi geri aç",
     "reason": "Karar gerekçesi",
     "queued": "Community kararın uygulanmasını bekliyor.",
+    "deliveryFailed": "Son karar Community'ye iletilemedi ve iptal edildi. Yeniden karar verebilirsiniz.",
+    "ownContent": "Kendi gönderiniz için karar veremezsiniz.",
     "accepted": "Karar kaydedildi.",
     "failed": "Karar kaydedilemedi. Listeyi yenileyip tekrar deneyin.",
     "refresh": "Listeyi yenile",

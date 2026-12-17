@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/auth", () => ({
-  useRequireSession: () => ({ status: "authenticated", me: { roles: mocks.roles } })
+  useRequireSession: () => ({ status: "authenticated", me: { accountId: "moderator-1", roles: mocks.roles } })
 }));
 vi.mock("@/shared/lib/api/client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/lib/api/client")>(),
@@ -23,7 +23,7 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: { pathname: string } }) => <a href={href.pathname}>{children}</a>
 }));
 
-const caseRow = { id: "case-1", postId: "post-1", authorId: "author-1", reportCount: 2, status: "OPEN", pendingAction: null };
+const caseRow = { id: "case-1", postId: "post-1", authorId: "author-1", reportCount: 2, status: "OPEN", pendingAction: null, failedAction: null };
 
 function mount() {
   render(<NextIntlClientProvider locale="en" messages={en}><ModerationScreen /></NextIntlClientProvider>);
@@ -113,5 +113,19 @@ describe("Community moderation screen", () => {
     expect(mocks.api.mock.calls.filter(([, options]) => options.method === "POST")
       .map(([, options]) => options.headers["X-XSRF-TOKEN"])).toEqual(["test-csrf", "refreshed-csrf"]);
     expect(button).toBeEnabled();
+  });
+
+  it("tells the moderator when the last decision could not be delivered and still offers a new decision", async () => {
+    mocks.api.mockResolvedValueOnce([{ ...caseRow, failedAction: "HIDE" }]);
+    mount();
+    expect(await screen.findByText(/could not be delivered to Community/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide post" })).toBeEnabled();
+  });
+
+  it("offers no decision form on the moderator's own post", async () => {
+    mocks.api.mockResolvedValueOnce([{ ...caseRow, authorId: "moderator-1" }]);
+    mount();
+    expect(await screen.findByText("You cannot decide on your own post.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide post" })).not.toBeInTheDocument();
   });
 });
