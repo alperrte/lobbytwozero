@@ -121,6 +121,7 @@ public class AuthRecipientResolver implements RecipientResolverPort {
     private String token() {
         Instant now = clock.instant();
         CachedToken current = cached.get();
+        // Her e-postada yeni token istenmez; süresi yeten token tekrar kullanılır.
         if (current != null && now.isBefore(current.refreshAt())) {
             return current.value();
         }
@@ -130,6 +131,7 @@ public class AuthRecipientResolver implements RecipientResolverPort {
         }
         Duration lifetime = Duration.ofSeconds(Math.max(0, response.expiresIn()));
         Duration usable = lifetime.compareTo(MAX_CACHE) > 0 ? MAX_CACHE : lifetime;
+        // Ömrü yenileme payından kısa token saklanmaz, yalnız bu istekte kullanılır.
         cached.set(usable.compareTo(REFRESH_MARGIN) > 0
                 ? new CachedToken(response.accessToken(), now.plus(usable).minus(REFRESH_MARGIN))
                 : null);

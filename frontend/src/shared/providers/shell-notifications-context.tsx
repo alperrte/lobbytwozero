@@ -1,54 +1,27 @@
 "use client";
 
-import { createContext, type ComponentProps } from "react";
-import type { Link } from "@/shared/lib/i18n/navigation";
+import { createContext } from "react";
 
 /**
- * Kabuğun (navbar bildirim menüsü) bildirim sınırı. Kabuk `features/*` içeriğini import edemez; bildirim katmanı
- * (`features/notification` NotificationProvider) bu bağlamı gerçek API verisiyle doldurur. Sağlayıcı yoksa (testler,
- * oturum katmanı olmayan sayfalar) liste boş, sayaç sıfırdır; sahte bildirim veya sayaç üretilmez.
+ * Kabuğun (navbar zili) bildirim sınırı. Kabuk `features/*` import edemez; `features/notification`
+ * NotificationProvider bu bağlamı doldurur, kabuk `useShellNotifications()` ile okur. Sağlayıcı yoksa liste boştur.
  */
 export type ShellNotification = {
   id: string;
   title: string;
   body?: string;
   read: boolean;
-  /** Bildirim zamanı, kullanıcının dilinde biçimlendirilmiş kısa metin. */
+  /** Bildirim zamanı (kısa, kullanıcının dilinde); `body` zaman dışında bir metin taşıdığında doludur. */
   time?: string;
-  /** Tıklanınca açılacak sayfa (ör. etkinlik detayı). */
-  href?: ComponentProps<typeof Link>["href"];
 };
-
-export type ShellNotificationStatus = "signedOut" | "idle" | "loading" | "ready" | "error";
 
 export type ShellNotifications = {
   items: readonly ShellNotification[];
-  /** Okunmamış sayısı (sunucuda 100'de kesilir). */
-  unreadCount: number;
-  status: ShellNotificationStatus;
-  hasMore: boolean;
-  loadingMore: boolean;
-  /** Panel açıldı: liste ve sayaç tazelenir. */
-  onOpen: () => void;
-  loadMore: () => void;
-  markRead: (id: string) => void;
-  markAllRead: () => void;
-  retry: () => void;
+  /** Bildirime tıklandı: okundu yapılır ve ilgili yere gidilir. */
+  select?: (id: string) => void;
+  readAll?: () => void;
+  /** Zil açıldı: tarayıcı bildirimi izni yalnız bir kullanıcı hareketiyle istenebilir. */
+  opened?: () => void;
 };
 
-const noop = () => undefined;
-
-export const EMPTY_SHELL_NOTIFICATIONS: ShellNotifications = {
-  items: [],
-  unreadCount: 0,
-  status: "signedOut",
-  hasMore: false,
-  loadingMore: false,
-  onOpen: noop,
-  loadMore: noop,
-  markRead: noop,
-  markAllRead: noop,
-  retry: noop
-};
-
-export const ShellNotificationsContext = createContext<ShellNotifications>(EMPTY_SHELL_NOTIFICATIONS);
+export const ShellNotificationsContext = createContext<ShellNotifications>({ items: [] });

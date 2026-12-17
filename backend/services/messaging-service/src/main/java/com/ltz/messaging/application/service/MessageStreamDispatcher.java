@@ -18,6 +18,7 @@ public class MessageStreamDispatcher {
 
     private final MessageStreamPort streams;
 
+    /** Mesaj kalıcı olduktan sonra alıcıların canlı akışına iletir. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMessageCreated(MessageCreated event) {
         streams.publish(event.perRecipient());

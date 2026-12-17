@@ -31,16 +31,17 @@ public class AccountErasureService {
     private final InviteCodeRepository inviteCodes;
     private final OutboxEventRepository outbox;
 
+    /** Hesaba ait olayları, istekleri, arkadaşlıkları, engelleri ve davet kodlarını siler. */
     @Transactional
     public void erase(UUID accountId) {
         // Olay yükleri kimlik taşıdığından önce silinir; istek/arkadaşlık/engel kayıtlarından bağımsızdır.
-        int events = outbox.deleteReferencing(accountId.toString());
-        int requests = friendRequests.deleteAllOf(accountId);
-        int friends = friendships.deleteAllOf(accountId);
-        int blockRows = blocks.deleteAllOf(accountId);
-        int codes = inviteCodes.deleteAllOf(accountId);
+        int removedEvents = outbox.deleteReferencing(accountId.toString());
+        int removedRequests = friendRequests.deleteAllOf(accountId);
+        int removedFriendships = friendships.deleteAllOf(accountId);
+        int removedBlocks = blocks.deleteAllOf(accountId);
+        int removedInviteCodes = inviteCodes.deleteAllOf(accountId);
         // Yalnız hesap kimliği ve sayılar loglanır; içerik/ilişki ayrıntısı yazılmaz.
         log.info("Account data erased: accountId={}, requests={}, friendships={}, blocks={}, inviteCodes={}, events={}",
-                accountId, requests, friends, blockRows, codes, events);
+                accountId, removedRequests, removedFriendships, removedBlocks, removedInviteCodes, removedEvents);
     }
 }

@@ -1,32 +1,31 @@
 package com.ltz.notification.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ltz.notification.infrastructure.persistence.repository.NotificationJdbcRepository;
-import com.ltz.notification.infrastructure.persistence.repository.NotificationPreferenceJdbcRepository;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 
-/**
- * Auth'un hesap silme saga'sı (D4): kullanıcının bildirimleri ve tercihleri kalıcı olarak silinir. Tekrar çağrı
- * zararsızdır. Inbox kayıtları kişisel veri taşımaz (yalnız olay kimliği/türü) ve saklama süresiyle temizlenir.
- */
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/** Auth'un hesap silme çağrısı (D4): hesabın bildirimleri tek transaction'da silinir; tekrar çağrı zararsızdır. */
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class AccountErasureService {
 
-	private final NotificationJdbcRepository notifications;
-	private final NotificationPreferenceJdbcRepository preferences;
+    private final NotificationRepository notifications;
+    private final Clock clock;
 
-	public AccountErasureService(NotificationJdbcRepository notifications,
-			NotificationPreferenceJdbcRepository preferences) {
-		this.notifications = notifications;
-		this.preferences = preferences;
-	}
-
-	@Transactional
-	public void erase(UUID accountId) {
-		notifications.deleteByUser(accountId);
-		preferences.deleteByUser(accountId);
-	}
+    @Transactional
+    public void erase(UUID accountId) {
+        notifications.lockForErasure();
+        notifications.erase(accountId, Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
+        log.info("Notification data erased for account {}", accountId);
+    }
 }

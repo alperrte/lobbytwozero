@@ -4,10 +4,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,8 +35,10 @@ import com.ltz.lfp.infrastructure.persistence.repository.ListingSpecifications;
 @Service
 public class ListingQueryService {
 
-    /** Engellenen sahipler atlandığında sayfayı doldurmak için en fazla bu kadar parti okunur. */
-    static final int MAX_FILL_ROUNDS = 3;
+    /** social-service tek engel sorgusunda en çok bu kadar kullanıcı kabul eder. */
+    private static final int BLOCK_CHECK_BATCH = 100;
+
+    private static final int MAX_PAGE = 10_000;
 
     private final ListingRepository listings;
     private final ListingProperties properties;
@@ -51,29 +57,63 @@ public class ListingQueryService {
     }
 
     /**
-     * LFP-10/11/17: aktif ilanlar, isteğe bağlı süzgeçlerle; engelli sahiplerin ilanları atlanır. Sayfa bu yüzden
-     * {@code limit}'ten kısa olabilir; {@code nextCursor} doluysa devamı vardır.
+     * LFP-10/11/17: aktif ilanlar, isteğe bağlı süzgeçlerle, numaralı sayfalar. Engelli sahipler sorgunun dışında
+     * bırakılır; son sayfa dışında her sayfa {@code limit} kadar ilan taşır ve {@code total} görünen ilan sayısıdır.
+     *
+     * @param page 1'den başlar; verilmezse ilk sayfa. Son sayfadan sonrası boştur
      */
-    public ListingPageView search(UUID viewerId, ListingSearch search, Integer limit, String cursor) {
+    public ListingPageView search(UUID viewerId, ListingSearch search, Integer limit, Integer page) {
         ListingSearch filters = search.normalized();
         int size = pageSize(limit);
-        KeysetCursor after = cursor == null ? null : KeysetCursor.decode(cursor);
+        int number = pageNumber(page);
         Instant now = now();
         List<Specification<Listing>> base = new ArrayList<>();
         base.add(ListingSpecifications.openAt(now));
         addFilters(base, filters);
 
-        List<ListingView> items = new ArrayList<>();
-        boolean more = true;
-        for (int round = 0; round < MAX_FILL_ROUNDS && more && items.size() < size; round++) {
-            Batch batch = fetch(base, after, size, now);
-            Set<UUID> blocked = blockGuard.blockedOwners(viewerId,
-                    batch.items().stream().map(ListingView::ownerId).toList());
-            Fill fill = fill(items, batch.items(), blocked, size);
-            after = fill.last() == null ? after : fill.last();
-            more = batch.hasMore() || fill.leftOver();
+        Map<UUID, Long> perOwner = readOnly.execute(status ->
+                listings.countByOwner(ListingSpecifications.allOf(base)));
+        Set<UUID> blocked = blockedAmong(viewerId, perOwner.keySet());
+        long total = visibleTotal(perOwner, blocked);
+        if (!blocked.isEmpty()) {
+            base.add(ListingSpecifications.ownerNotIn(blocked));
         }
-        return new ListingPageView(items, more && after != null ? after.encode() : null);
+        List<ListingView> items = loadPage(base, number, size, now);
+        return new ListingPageView(withoutLateBlocked(viewerId, items, perOwner.keySet()), null, total);
+    }
+
+    /** Engelli sahiplerin ilanları sayılmadan toplam ilan sayısı. */
+    private static long visibleTotal(Map<UUID, Long> perOwner, Set<UUID> blocked) {
+        return perOwner.entrySet().stream()
+                .filter(entry -> !blocked.contains(entry.getKey()))
+                .mapToLong(Map.Entry::getValue)
+                .sum();
+    }
+
+    /** İstenen numaralı sayfa, yeniden eskiye. */
+    private List<ListingView> loadPage(List<Specification<Listing>> specifications, int number, int size, Instant now) {
+        return readOnly.execute(status -> listings.findBy(ListingSpecifications.allOf(specifications),
+                        query -> query.page(PageRequest.of(number - 1, size, ListingSpecifications.NEWEST_FIRST)))
+                .stream().map(listing -> ListingMapper.toView(listing, now)).toList());
+    }
+
+    /** Sayım ile okuma arasında ilan açan sahip de engel denetiminden geçer. */
+    private List<ListingView> withoutLateBlocked(UUID viewerId, List<ListingView> items, Set<UUID> checkedOwners) {
+        List<UUID> late = items.stream().map(ListingView::ownerId).filter(owner -> !checkedOwners.contains(owner))
+                .toList();
+        Set<UUID> blockedLate = blockedAmong(viewerId, late);
+        return items.stream().filter(item -> !blockedLate.contains(item.ownerId())).toList();
+    }
+
+    /** social-service tek sorguda sınırlı sayıda kullanıcı kabul eder; liste gruplara bölünür. */
+    private Set<UUID> blockedAmong(UUID viewerId, Collection<UUID> owners) {
+        List<UUID> distinct = owners.stream().distinct().toList();
+        Set<UUID> blocked = new HashSet<>();
+        for (int start = 0; start < distinct.size(); start += BLOCK_CHECK_BATCH) {
+            blocked.addAll(blockGuard.blockedOwners(viewerId,
+                    distinct.subList(start, Math.min(start + BLOCK_CHECK_BATCH, distinct.size()))));
+        }
+        return blocked;
     }
 
     /** Sahibin tüm ilanları (açık, kapalı, süresi dolmuş); isteğe bağlı okuma anındaki duruma göre süzgeç. */
@@ -90,7 +130,7 @@ public class ListingQueryService {
         String nextCursor = batch.hasMore()
                 ? new KeysetCursor(batch.items().getLast().createdAt(), batch.items().getLast().id()).encode()
                 : null;
-        return new ListingPageView(batch.items(), nextCursor);
+        return new ListingPageView(batch.items(), nextCursor, null);
     }
 
     /** İlan detayı; her durumdaki ilan görülebilir. Yoksa ya da sahibiyle aralarında engel varsa 404. */
@@ -121,6 +161,7 @@ public class ListingQueryService {
         return new ContactView(listing.id(), listing.ownerId());
     }
 
+    /** İlanı kısa bir okuma transaction'ında yükler; yoksa 404. */
     private ListingView load(UUID listingId) {
         Instant now = now();
         return readOnly.execute(status -> listings.findById(listingId)
@@ -143,27 +184,7 @@ public class ListingQueryService {
         });
     }
 
-    /**
-     * Partideki ilanları sırayla inceler, engelli olmayanları sayfaya ekler; sayfa dolunca durur.
-     *
-     * @return son incelenen ilanın imleci ve partide incelenmemiş ilan kalıp kalmadığı
-     */
-    private static Fill fill(List<ListingView> page, List<ListingView> candidates, Set<UUID> blocked, int size) {
-        KeysetCursor last = null;
-        int examined = 0;
-        for (ListingView candidate : candidates) {
-            if (page.size() >= size) {
-                break;
-            }
-            examined++;
-            last = new KeysetCursor(candidate.createdAt(), candidate.id());
-            if (!blocked.contains(candidate.ownerId())) {
-                page.add(candidate);
-            }
-        }
-        return new Fill(last, examined < candidates.size());
-    }
-
+    /** Dolu olan her arama süzgecini sorgu koşuluna çevirir. */
     private static void addFilters(List<Specification<Listing>> specifications, ListingSearch filters) {
         if (filters.gameId() != null) {
             specifications.add(ListingSpecifications.gameIs(filters.gameId()));
@@ -183,6 +204,10 @@ public class ListingQueryService {
         if (filters.playFrom() != null || filters.playTo() != null) {
             specifications.add(ListingSpecifications.playTimeBetween(filters.playFrom(), filters.playTo()));
         }
+        if (filters.hourFrom() != null || filters.hourTo() != null) {
+            specifications.add(ListingSpecifications.startsBetweenHours(filters.hourFrom(), filters.hourTo(),
+                    filters.timeZone()));
+        }
         if (filters.query() != null) {
             specifications.add(ListingSpecifications.textMatches(filters.query()));
         }
@@ -199,6 +224,17 @@ public class ListingQueryService {
         return requested;
     }
 
+    /** Verilmezse ilk sayfa; aralık dışı 400 {@code INVALID_FILTER}. */
+    private static int pageNumber(Integer requested) {
+        if (requested == null) {
+            return 1;
+        }
+        if (requested < 1 || requested > MAX_PAGE) {
+            throw new LfpException(LfpErrorCode.INVALID_FILTER);
+        }
+        return requested;
+    }
+
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
@@ -206,6 +242,4 @@ public class ListingQueryService {
     private record Batch(List<ListingView> items, boolean hasMore) {
     }
 
-    private record Fill(KeysetCursor last, boolean leftOver) {
-    }
 }

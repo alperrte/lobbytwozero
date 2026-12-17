@@ -13,7 +13,8 @@ import tools.jackson.databind.ObjectMapper;
  * Arkadaşlık ve engel olaylarını user-service'in {@code POST /internal/events} ucuna iletir (Auth: social-service →
  * user-service, {@code events:ingest}). user-service bunlarla gizlilik kararlarında kullandığı arkadaş/engel
  * projeksiyonunu tutar. Yükler user-service'in beklediği alanlardır: {@code FriendshipChanged {userLowId, userHighId,
- * change}}, {@code UserBlocked/UserUnblocked {blockerId, blockedId}}. Gönderim kuralları {@link ServiceEventPublisher}'dadır.
+ * change}}, {@code UserBlocked/UserUnblocked {blockerId, blockedId}}. Gönderim kuralları {@link
+ * ServiceEventPublisher}'dadır.
  */
 public class UserEventPublisher extends ServiceEventPublisher {
 

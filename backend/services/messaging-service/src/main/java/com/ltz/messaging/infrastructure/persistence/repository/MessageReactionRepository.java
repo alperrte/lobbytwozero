@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.messaging.domain.entity.MessageReaction;
 import com.ltz.messaging.domain.entity.MessageReactionId;
 
+/** Mesaj tepkileri (kullanıcı başına mesajda bir tane). */
 public interface MessageReactionRepository extends JpaRepository<MessageReaction, MessageReactionId> {
 
     /** Sayfadaki mesajların tepki özeti (tek sorgu): {@code [messageId, emoji, count, min(reactedAt)]}. */

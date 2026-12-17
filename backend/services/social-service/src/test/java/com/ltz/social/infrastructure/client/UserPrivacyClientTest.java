@@ -49,7 +49,7 @@ class UserPrivacyClientTest {
         server = MockRestServiceServer.bindTo(builder).build();
         client = new UserPrivacyClient(builder, tokens, new ServiceClientProperties(
                 "http://auth-service:8080", "/internal/v1/service-tokens", "social-service", "secret",
-                "http://community-service:8080", "http://user-service:8080"));
+                "http://community-service:8080", "http://user-service:8080", "http://notification-service:8080"));
     }
 
     private static String decision(UUID ownerId, String setting) {

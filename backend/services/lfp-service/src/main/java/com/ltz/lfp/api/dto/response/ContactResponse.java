@@ -10,6 +10,7 @@ import com.ltz.lfp.application.service.ContactView;
  */
 public record ContactResponse(UUID listingId, UUID recipientId) {
 
+    /** Servis görünümünden HTTP yanıtı üretir. */
     public static ContactResponse from(ContactView view) {
         return new ContactResponse(view.listingId(), view.recipientId());
     }

@@ -1,6 +1,8 @@
 package com.ltz.social.domain.exception;
 
-/** Auth'tan servis token'ı alınamadı (gizli anahtar yok, Auth reddetti ya da ulaşılamadı). İletide token/anahtar yoktur. */
+/**
+ * Auth'tan servis token'ı alınamadı (gizli anahtar yok, Auth reddetti ya da ulaşılamadı). İletide token/anahtar yoktur.
+ */
 public class ServiceTokenUnavailableException extends RuntimeException {
 
     public ServiceTokenUnavailableException(String message) {

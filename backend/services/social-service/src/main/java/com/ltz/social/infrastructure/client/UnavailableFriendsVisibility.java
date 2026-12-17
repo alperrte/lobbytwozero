@@ -7,9 +7,9 @@ import com.ltz.social.application.port.FriendsVisibilityPort;
 import com.ltz.social.application.port.PrivacyUnavailableException;
 
 /**
- * Varsayılan uygulama: gizlilik tercihi okunamaz. user-service henüz bir görünürlük ucu sunmuyor ve servisler
- * arası kimlik (D4) hazır değil; kimliksiz iç çağrı yapılmaz. Bu yüzden tercih bilinmez ve çağıran fail-closed
- * davranır (başkasının arkadaş listesi gösterilmez). Gerçek adaptör eklenince bu bean devre dışı kalır.
+ * Varsayılan uygulama: gizlilik tercihi okunmaz. Tercih bilinmediği için çağıran fail-closed davranır (başkasının
+ * arkadaş listesi gösterilmez). {@code ltz.social.privacy.adapter=user} ayarıyla yerine {@code UserPrivacyClient}
+ * geçer.
  */
 public class UnavailableFriendsVisibility implements FriendsVisibilityPort {
 

@@ -1,50 +1,42 @@
--- notification-service ilk şeması (docs/database.md §3.17, §2.4). Diğer servislerin POST /internal/events ile
--- ilettiği olaylar uygulama içi (IN_APP) bildirime çevrilir. Kullanıcı ve kaynak kimlikleri başka servislerin
--- verisidir: FK değil REF sütunudur.
-
--- Gelen olayların tekilleştirilmesi: aynı event_id ikinci kez işlenmez.
-create table inbox_events (
-    event_id     uuid         not null,
-    event_type   varchar(128) not null,
-    producer     varchar(64)  not null,
-    processed_at timestamptz  not null,
-    constraint pk_inbox_events primary key (event_id)
-);
-
-create index ix_inbox_events_processed_at on inbox_events (processed_at);
-
--- Alıcı başına bir bildirim. (user_id, source_event_id) tekildir: aynı olay aynı kullanıcıya iki kez bildirim üretmez.
--- params yalnız şablon değişkenlerini taşır (ör. etkinlik adı, başlangıç zamanı); metin istemcide çevrilir.
-create table notifications (
-    id              uuid         not null,
-    user_id         uuid         not null,
-    type            varchar(64)  not null,
-    title_key       varchar(128) not null,
-    params          jsonb        not null default '{}'::jsonb,
-    target_type     varchar(32),
-    target_id       uuid,
-    source_event_id uuid         not null,
+-- Uygulama içi bildirimler (FR-NOT; docs/database.md §3.17). Mesaj içeriği ya da kişisel metin saklanmaz: yalnız
+-- kimlikler (başka servislerin REF'leri) ve çeviri anahtarı + parametre.
+CREATE TABLE notifications (
+    id              uuid         PRIMARY KEY,
+    user_id         uuid         NOT NULL,
+    type            varchar(32)  NOT NULL CHECK (type IN ('MESSAGE')),
+    title_key       varchar(128) NOT NULL,
+    params          jsonb        NOT NULL,
+    target_type     varchar(32)  NOT NULL CHECK (target_type IN ('CONVERSATION')),
+    target_id       uuid         NOT NULL,
+    source_event_id uuid         NOT NULL,
+    -- Bildirimi doğuran hesap; hesap silinince onun adına kalan bildirim de silinir.
+    actor_id        uuid         NOT NULL,
     read_at         timestamptz,
-    created_at      timestamptz  not null,
-    constraint pk_notifications primary key (id),
-    constraint uq_notifications_user_source unique (user_id, source_event_id),
-    constraint ck_notifications_type check (type ~ '^[A-Z][A-Z0-9_]{0,63}$'),
-    constraint ck_notifications_params check (jsonb_typeof(params) = 'object' and pg_column_size(params) <= 4096),
-    constraint ck_notifications_target check ((target_type is null) = (target_id is null))
+    created_at      timestamptz  NOT NULL,
+    -- Okunmamış satıra yeni olay eklenince ilerler; liste sırası budur.
+    updated_at      timestamptz  NOT NULL,
+    CONSTRAINT uq_notifications_user_event UNIQUE (user_id, source_event_id)
 );
 
--- Kullanıcının listesi (created_at desc, id desc) ve okunmamış sayısı için.
-create index ix_notifications_user_created on notifications (user_id, created_at desc, id desc);
-create index ix_notifications_user_unread on notifications (user_id) where read_at is null;
+-- Bir hedef için okunmamış tek satır: yeni olay sayacı artırır.
+CREATE UNIQUE INDEX ux_notifications_unread_target ON notifications (user_id, type, target_id)
+    WHERE read_at IS NULL;
+CREATE INDEX ix_notifications_user_read ON notifications (user_id, read_at, created_at DESC);
+CREATE INDEX ix_notifications_user_updated ON notifications (user_id, updated_at DESC, id DESC);
+CREATE INDEX ix_notifications_actor ON notifications (actor_id);
+CREATE INDEX ix_notifications_updated ON notifications (updated_at);
 
--- Kullanıcı tercihleri: kayıt yoksa bildirim türü açıktır (varsayılan enabled).
-create table notification_preferences (
-    user_id    uuid        not null,
-    type       varchar(64) not null,
-    channel    varchar(16) not null,
-    enabled    boolean     not null,
-    updated_at timestamptz not null,
-    version    bigint      not null default 0,
-    constraint pk_notification_preferences primary key (user_id, type, channel),
-    constraint ck_notification_preferences_channel check (channel in ('IN_APP', 'EMAIL'))
+-- Inbox (docs/database.md §2.4): olaylar en az bir kez teslim edilir, eventId ile tekilleştirilir.
+CREATE TABLE inbox_events (
+    event_id     uuid         PRIMARY KEY,
+    event_type   varchar(128) NOT NULL,
+    producer     varchar(64)  NOT NULL,
+    processed_at timestamptz  NOT NULL
+);
+CREATE INDEX ix_inbox_events_processed ON inbox_events (processed_at);
+
+-- Silinen hesaplar: silmeden sonra gelen gecikmiş olay veriyi geri getirmez.
+CREATE TABLE erased_accounts (
+    user_id   uuid        PRIMARY KEY,
+    erased_at timestamptz NOT NULL
 );

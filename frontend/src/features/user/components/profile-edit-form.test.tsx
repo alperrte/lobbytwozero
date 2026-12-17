@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiHttpError } from "@/shared/lib/api/client";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import type { MyProfile } from "../types/profile.types";
 
@@ -131,6 +132,39 @@ describe("ProfileEditForm", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("yeni ad 15 karakteri geçemez; eski uzun ad değişmeden kalırsa diğer alanlar kaydedilir", () => {
+    renderForm();
+    expect(nameInput()).toHaveAttribute("maxLength", "15");
+    fireEvent.change(nameInput(), { target: { value: "a".repeat(16) } });
+    fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Görünen ad 2 ile 15 karakter arasında olmalı.");
+    expect(nameInput()).toHaveAttribute("aria-invalid", "true");
+    expect(nameInput()).toHaveAccessibleDescription("Görünen ad 2 ile 15 karakter arasında olmalı.");
+    fireEvent.change(nameInput(), { target: { value: "Ada" } });
+    expect(nameInput()).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    cleanup();
+
+    profileRef.current = { ...base, displayName: "Eski Uzun Gorunen Adim" };
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Biyografi"), { target: { value: "Yeni biyografi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("sunucunun ad hatası ad alanının altında gösterilir, alan hatalı işaretlenir ve odak alana gelir", async () => {
+    api.updateMyProfile.mockRejectedValue(new ApiHttpError(400, { code: "DISPLAY_NAME_NOT_ALLOWED" }));
+    renderForm();
+    fireEvent.change(nameInput(), { target: { value: "Yeni Ad" } });
+    fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Evet, kaydet" }));
+    expect(await screen.findByText("Görünen ad uygun olmayan bir kelime içeriyor.")).toBeInTheDocument();
+    expect(nameInput()).toHaveAttribute("aria-invalid", "true");
+    expect(nameInput()).toHaveAccessibleDescription("Görünen ad uygun olmayan bir kelime içeriyor.");
+    await waitFor(() => expect(nameInput()).toHaveFocus());
+  });
+
   it("sunucu hatasında pencere kapanır ve hata mesajı gösterilir", async () => {
     api.updateMyProfile.mockRejectedValue(new Error("boom"));
     renderForm();
@@ -185,6 +219,32 @@ describe("ProfileEditForm", () => {
     renderForm();
     const nav = screen.getByRole("navigation", { name: "Düzenleme bölümleri" });
     const hrefs = within(nav).getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["#images", "#info", "#prefs"]);
+    expect(hrefs).toEqual(["#gorseller", "#bilgiler", "#oyun-tercihleri"]);
+  });
+});
+
+describe("ProfileEditForm yerleşimi", () => {
+  const saveBar = () => screen.getByRole("button", { name: "Değişiklikleri kaydet" }).parentElement!.parentElement!;
+
+  it("kaydet çubuğu yalnız değişiklik varken ekrana sabitlenir", () => {
+    renderForm();
+    expect(saveBar()).not.toHaveClass("sticky");
+    fireEvent.change(nameInput(), { target: { value: "Yeni Ad" } });
+    expect(saveBar()).toHaveClass("sticky");
+  });
+
+  it("ayar kartları açılır listeyi kırpmaz", () => {
+    renderForm();
+    for (const id of ["gorseller", "bilgiler", "oyun-tercihleri"]) {
+      expect(document.getElementById(id)).not.toBeNull();
+      expect(document.getElementById(id)).not.toHaveClass("overflow-hidden");
+    }
+  });
+
+  it("görsel kartlarının başlığı düğme yazısını tekrarlamaz", () => {
+    renderForm();
+    expect(screen.getByText("Kapak görseli")).toBeInTheDocument();
+    expect(screen.getByText("Profil fotoğrafı")).toBeInTheDocument();
+    expect(screen.getAllByText("Kapağı değiştir")).toHaveLength(1);
   });
 });

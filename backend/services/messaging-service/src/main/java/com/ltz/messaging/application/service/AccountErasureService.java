@@ -28,6 +28,7 @@ public class AccountErasureService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
+    /** Hesabın verisini siler ve akışların kapatılması için olay yayınlar. */
     @Transactional
     public void erase(UUID accountId) {
         eraser.erase(accountId, Instant.now(clock).truncatedTo(ChronoUnit.MICROS));

@@ -6,6 +6,9 @@ import { ApiHttpError } from "@/shared/lib/api/client";
  */
 export type MessagingErrorKey =
   | "conversationNotFound"
+  | "pinLimit"
+  | "invalidAudio"
+  | "voiceTooShort"
   | "messageNotFound"
   | "notAllowed"
   | "blockCheckUnavailable"
@@ -47,6 +50,10 @@ export type MessagingErrorKey =
 
 const byCode: Readonly<Record<string, MessagingErrorKey>> = {
   CONVERSATION_NOT_FOUND: "conversationNotFound",
+  PINNED_CONVERSATION_LIMIT_REACHED: "pinLimit",
+  INVALID_AUDIO: "invalidAudio",
+  AUDIO_DURATION_OUT_OF_RANGE: "voiceTooShort",
+  AUDIO_TOO_LARGE: "payloadTooLarge",
   MESSAGE_NOT_FOUND: "messageNotFound",
   MESSAGING_NOT_ALLOWED: "notAllowed",
   BLOCK_CHECK_UNAVAILABLE: "blockCheckUnavailable",

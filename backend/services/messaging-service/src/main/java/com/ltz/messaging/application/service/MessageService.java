@@ -32,7 +32,8 @@ import com.ltz.messaging.infrastructure.persistence.repository.MessageRepository
 import lombok.RequiredArgsConstructor;
 
 /**
- * Mesaj gönderme (metin MSG-06, görsel MSG-17, emoji MSG-18, platform GIF'i MSG-22, sesli mesaj MSG-21), mesaj geçmişi (MSG-07, MSG-10), okuma işaretçisi (MSG-13) ve okuma saati (MSG-11).
+ * Mesaj gönderme (metin MSG-06, görsel MSG-17, emoji MSG-18, platform GIF'i MSG-22, sesli mesaj MSG-21), mesaj geçmişi
+ * (MSG-07, MSG-10), okuma işaretçisi (MSG-13) ve okuma saati (MSG-11).
  * <p>
  * Gönderim sırası: aynı {@code clientMessageId} ile daha önce kaydedilmiş mesaj varsa o döner (yeniden deneme, yan etki
  * yok) → yazma yetkisi (aktif üye; birebirde engel yok, MSG-14/15; engel sorgusu transaction dışında) → sohbet satırı
@@ -50,6 +51,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MessageService {
 
+    private static final List<MessageType> MEDIA_TYPES = List.of(MessageType.IMAGE, MessageType.GIF, MessageType.VOICE);
+    private static final int MIN_SEARCH_LENGTH = 2;
+    private static final int MAX_SEARCH_LENGTH = 100;
+
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
     private final MessageRepository messages;
@@ -64,6 +69,7 @@ public class MessageService {
     private final TransactionTemplate transactions;
     private final Clock clock;
 
+    /** Mesaj gönderir. Aynı {@code clientMessageId} ile yeniden deneme ilk mesajı döner, ikinci kez yazmaz. */
     public SendMessageResult send(UUID sender, UUID conversationId, String clientMessageId, MessageDraft draft) {
         Optional<MessageView> replay = Objects.requireNonNull(
                 transactions.execute(status -> findRetry(sender, conversationId, clientMessageId, draft)));
@@ -99,9 +105,47 @@ public class MessageService {
         if (after != null) {
             rows = messages.findNewer(conversationId, after, fromSeq, viewer, fetch);
         } else {
-            long upperBound = before == null ? Long.MAX_VALUE : before;
-            rows = messages.findOlder(conversationId, upperBound, fromSeq, viewer, fetch);
+            rows = messages.findOlder(conversationId, upperBound(before), fromSeq, viewer, fetch);
         }
+        return page(viewer, member, rows, size);
+    }
+
+    /**
+     * Medya galerisi: görsel, GIF ve sesli mesajlar, yeniden eskiye; {@code type} ile tek kategori, {@code before} ile
+     * devam edilir.
+     */
+    @Transactional(readOnly = true)
+    public MessagePageView media(UUID viewer, UUID conversationId, MessageType type, Long before, Integer limit) {
+        ConversationMember member = access.requireMember(conversationId, viewer);
+        if (type != null && !MEDIA_TYPES.contains(type)) {
+            throw new MessagingException(MessagingErrorCode.INVALID_MEDIA_TYPE);
+        }
+        int size = PageSizes.resolve(limit, properties.defaultPageSize(), properties.maxPageSize());
+        return page(viewer, member, messages.findMedia(conversationId, upperBound(before), member.getVisibleFromSeq(),
+                viewer, type == null ? MEDIA_TYPES : List.of(type), Limit.of(size + 1)), size);
+    }
+
+    /** Sohbette arama (büyük/küçük harf ayırmaz), yeniden eskiye; {@code %} ve {@code _} düz metindir. */
+    @Transactional(readOnly = true)
+    public MessagePageView search(UUID viewer, UUID conversationId, String query, Long before, Integer limit) {
+        ConversationMember member = access.requireMember(conversationId, viewer);
+        String text = query == null ? "" : query.strip();
+        if (text.length() < MIN_SEARCH_LENGTH || text.length() > MAX_SEARCH_LENGTH) {
+            throw new MessagingException(MessagingErrorCode.INVALID_SEARCH_QUERY);
+        }
+        String pattern = "%" + text.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        int size = PageSizes.resolve(limit, properties.defaultPageSize(), properties.maxPageSize());
+        return page(viewer, member, messages.searchBody(conversationId, upperBound(before), member.getVisibleFromSeq(),
+                viewer, pattern, Limit.of(size + 1)), size);
+    }
+
+    private static long upperBound(Long before) {
+        return before == null ? Long.MAX_VALUE : before;
+    }
+
+    /** Sorgunun bir fazlasıyla getirdiği satırlardan sayfayı kurar (okundu durumu ve ek bilgilerle). */
+    private MessagePageView page(UUID viewer, ConversationMember member, List<Message> rows, int size) {
+        UUID conversationId = member.getId().getConversationId();
         List<Message> page = rows.stream().limit(size).toList();
         // Üye listesi yalnız sayfada isteyenin kendi mesajı varsa, bir kez çekilir.
         boolean hasOwn = page.stream().anyMatch(message -> message.getSenderId().equals(viewer));
@@ -132,6 +176,7 @@ public class MessageService {
         return new ReadStateView(conversationId, member.getLastReadSeq(), unread);
     }
 
+    /** Bu {@code clientMessageId} ile daha önce yazılmış aynı mesaj varsa döner; farklı içerikle kullanılmışsa hata. */
     private Optional<MessageView> findRetry(UUID sender, UUID conversationId, String clientMessageId,
                                             MessageDraft draft) {
         ConversationMember member = access.requireMember(conversationId, sender);
@@ -183,6 +228,7 @@ public class MessageService {
         return MessageType.VOICE;
     }
 
+    /** Sohbet kilidi altında sıra numarası verip mesajı yazar. */
     private SendMessageResult insert(UUID sender, UUID conversationId, String clientMessageId, MessageDraft draft,
                                      GifSnapshot gif) {
         Conversation conversation = conversations.findByIdForUpdate(conversationId)

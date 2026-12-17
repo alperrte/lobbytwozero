@@ -4,6 +4,7 @@ import type {
   FriendRequestView,
   FriendView,
   InviteCode,
+  Relationship,
   PageQuery,
   SocialCount,
   SocialCounts,
@@ -11,22 +12,15 @@ import type {
   UserId
 } from "../types/social.types";
 import { socialApi as source } from "./social-api";
-import { previewMutualFriends, previewPresence } from "./social-preview";
-import { fetchProfileCards } from "./user-profiles";
+import { fetchProfileCards, searchProfileCards } from "./user-profiles";
 
 /**
  * Sosyal özelliğin tek veri girişi: hook'lar yalnız buradaki fonksiyonları çağırır (component → hook → service).
  *
  * - Kayıtlar (arkadaş, istek, engel, davet kodu) social-service'ten gelir (`social-api.ts`).
  * - Ad, kullanıcı adı ve avatar user-service toplu kartından eklenir (`user-profiles.ts`).
- * - Durum, oynanan oyun ve ortak arkadaş sayısının kaynağı yoktur; önizleme verisidir (`social-preview.ts`).
+ * - Kaynağı olmayan bilgi (çevrimiçi durumu, oynanan oyun, ortak arkadaş) gösterilmez (web-rules §1 "Dürüst veri").
  */
-
-/**
- * Ekranda önizleme verisi bulunduğunu belirtir; başlıkta "Önizleme verisi" rozeti gösterilir (web-rules §1 "Dürüst veri").
- * Durum/oyun/ortak arkadaş gerçek kaynaklara bağlanınca `false` yapılır.
- */
-export const SOCIAL_PREVIEW_DATA = true;
 
 /** Sekme rozetleri için okunan en çok kayıt (servisin sayfa sınırı). Fazlası "50+" gösterilir. */
 export const COUNT_LIMIT = 50;
@@ -41,7 +35,6 @@ async function resolvePeople(
   withProfiles = true
 ): Promise<Map<UserId, SocialPerson>> {
   const cards = withProfiles ? await fetchProfileCards(userIds, signal) : new Map<UserId, never>();
-  const now = Date.now();
   return new Map(
     userIds.map((userId) => {
       const card = cards.get(userId);
@@ -53,10 +46,8 @@ async function resolvePeople(
             displayName: card?.displayName ?? null,
             username: card?.username ?? null,
             avatarPath: card?.avatarPath ?? null,
-            avatarSeed: userId,
-            mutualFriends: previewMutualFriends(userId)
-          },
-          presence: previewPresence(userId, now)
+            avatarSeed: userId
+          }
         }
       ];
     })
@@ -122,8 +113,18 @@ export async function getCounts(signal?: AbortSignal): Promise<SocialCounts> {
   return { friends: count(friends), incoming: count(incoming), outgoing: count(outgoing), blocked: count(blocked) };
 }
 
+export function getRelationship(userId: UserId, signal?: AbortSignal): Promise<Relationship> {
+  return source.getRelationship(userId, signal);
+}
+
 export function getInviteCode(signal?: AbortSignal): Promise<InviteCode> {
   return source.getInviteCode(signal);
+}
+
+/** Kullanıcı adı ya da görünen ad önekiyle oyuncu araması (arkadaş eklemek için). */
+export async function searchPeople(query: string, signal?: AbortSignal): Promise<SocialPerson[]> {
+  const cards = await searchProfileCards(query, signal);
+  return cards.map((card) => ({ profile: { ...card, avatarSeed: card.userId } }));
 }
 
 export const socialActions = {
@@ -131,6 +132,7 @@ export const socialActions = {
   rejectRequest: (requestId: string) => source.rejectRequest(requestId),
   cancelRequest: (requestId: string) => source.cancelRequest(requestId),
   sendRequestByCode: (code: string) => source.sendRequestByCode(code),
+  sendRequest: (receiverId: UserId) => source.sendRequest(receiverId),
   removeFriend: (friendId: UserId) => source.removeFriend(friendId),
   blockUser: (userId: UserId) => source.blockUser(userId),
   unblockUser: (userId: UserId) => source.unblockUser(userId),

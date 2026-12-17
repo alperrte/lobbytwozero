@@ -11,11 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.user.domain.entity.UserPreferences;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
 import com.ltz.user.infrastructure.persistence.repository.UserPreferencesRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class PreferencesService {
 
     private final UserPreferencesRepository preferences;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -52,16 +50,18 @@ public class PreferencesService {
         Instant now = clock.instant();
         UserPreferences current = preferences.findById(userId).orElse(null);
         long version = current == null ? 0 : current.getVersion();
+        // İyimser kilit: istemci eski bir sürümün üzerine yazamaz.
         if (version != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
         if (current == null) {
-            profiles.insertIfAbsent(userId, AccountStatus.ACTIVE.name(), null, now);
+            provisioner.provisionOrReject(userId, now);
             current = UserPreferences.newRow(userId);
             apply(current, command, locale, now);
             try {
                 preferences.saveAndFlush(current);
             } catch (DataIntegrityViolationException _) {
+                // İki "ilk kayıt" yarışırsa birincil anahtar ikincisini reddeder.
                 throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
             }
             return PreferencesView.of(current);

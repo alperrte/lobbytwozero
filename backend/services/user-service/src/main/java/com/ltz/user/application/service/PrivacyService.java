@@ -9,11 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.user.domain.entity.PrivacySettings;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
 import com.ltz.user.infrastructure.persistence.repository.PrivacySettingsRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class PrivacyService {
 
     private final PrivacySettingsRepository settings;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -43,8 +41,9 @@ public class PrivacyService {
         if (version != command.expectedVersion()) {
             throw new UserException(UserErrorCode.CONCURRENT_MODIFICATION);
         }
+        // Ayar ilk kez kaydediliyorsa önce profil satırı açılır (yabancı anahtar).
         if (current == null) {
-            profiles.insertIfAbsent(userId, AccountStatus.ACTIVE.name(), null, now);
+            provisioner.provisionOrReject(userId, now);
             current = PrivacySettings.newRow(userId);
             apply(current, command, now);
             try {

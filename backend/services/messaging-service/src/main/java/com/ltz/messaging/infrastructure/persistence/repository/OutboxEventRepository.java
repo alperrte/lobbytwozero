@@ -11,11 +11,12 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.messaging.domain.entity.OutboxEvent;
 
+/** Diğer servislere gönderilecek olaylar (outbox). */
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> {
 
     /**
-     * Zamanı gelmiş bekleyen olayları kilitleyerek okur. {@code SKIP LOCKED}, birden fazla örneğin relay'inin aynı olayı
-     * aynı anda almasını önler.
+     * Zamanı gelmiş bekleyen olayları kilitleyerek okur. {@code SKIP LOCKED}, birden fazla örneğin relay'inin aynı
+     * olayı aynı anda almasını önler.
      */
     @Query(value = """
             select * from outbox_events

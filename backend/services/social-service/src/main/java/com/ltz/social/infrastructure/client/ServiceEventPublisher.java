@@ -21,10 +21,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Olayları bir tüketici servisin {@code POST /internal/events} ucuna iletir. Her çağrı Auth'tan alınan, hedefe bağlı
- * ({@code aud=<hedef>}) 60 sn'lik servis token'ıyla yapılır ({@code scope=events:ingest}, {@code sub=svc:social-service}).
- * Hedefin işlemediği türler {@link EventDeliveryException} ile reddedilir. Zaman aşımı/yönlendirme ayarları
- * {@code spring.http.clients.*} ile gelir; yeniden deneme relay'dedir. Loglara/iletilere token, gizli anahtar, yük ya
- * da yanıt gövdesi yazılmaz.
+ * ({@code aud=<hedef>}) 60 sn'lik servis token'ıyla yapılır ({@code scope=events:ingest}, {@code
+ * sub=svc:social-service}). Hedefin işlemediği türler {@link EventDeliveryException} ile reddedilir. Zaman
+ * aşımı/yönlendirme ayarları {@code spring.http.clients.*} ile gelir; yeniden deneme relay'dedir. Loglara/iletilere
+ * token, gizli anahtar, yük ya da yanıt gövdesi yazılmaz.
  */
 public class ServiceEventPublisher implements SocialEventPublisher {
 
@@ -56,6 +56,11 @@ public class ServiceEventPublisher implements SocialEventPublisher {
         return eventTypes.contains(eventType);
     }
 
+    @Override
+    public Set<String> deliverableEventTypes() {
+        return eventTypes;
+    }
+
     /** Gizli anahtar yoksa hiçbir olay denenmez; deneme hakkı yanmaz. */
     @Override
     public boolean isReady() {
@@ -68,12 +73,20 @@ public class ServiceEventPublisher implements SocialEventPublisher {
             throw new EventDeliveryException("No delivery target for this event type");
         }
         OutboundEvent body = toBody(envelope);
-        String token;
+        send(body, serviceToken());
+    }
+
+    /** Bu hedef için Auth'tan servis token'ı. */
+    private String serviceToken() {
         try {
-            token = serviceTokens.tokenFor(audience);
+            return serviceTokens.tokenFor(audience);
         } catch (ServiceTokenUnavailableException exception) {
             throw new EventDeliveryException("Service token is unavailable", exception);
         }
+    }
+
+    /** Olayı hedefe POST eder; 2xx gelmezse teslim edilmemiş sayılır. */
+    private void send(OutboundEvent body, String token) {
         try {
             var response = restClient.post()
                     .uri(EVENTS_PATH)
@@ -92,6 +105,7 @@ public class ServiceEventPublisher implements SocialEventPublisher {
         }
     }
 
+    /** Outbox'taki metin yükü JSON nesnesine çevirip tüketicinin beklediği zarfı kurar. */
     private OutboundEvent toBody(EventEnvelope envelope) {
         try {
             return new OutboundEvent(envelope.eventId(), envelope.eventType(), envelope.eventVersion(),

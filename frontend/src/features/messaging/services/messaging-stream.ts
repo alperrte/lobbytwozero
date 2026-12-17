@@ -18,7 +18,7 @@ export type StreamHandlers = {
 };
 
 const STREAM_PATH = "/api/v1/messaging/stream" as const;
-const EVENT_TYPES = ["message", "read", "message_deleted", "reaction", "message_hidden"] as const;
+const EVENT_TYPES = ["message", "read", "message_deleted", "reaction", "message_hidden", "pins", "conversation", "typing"] as const;
 const MIN_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 30_000;
 /** Bu kadar ardışık başarısız açılıştan sonra durum "bağlantı yok" olur (denemeler sürer). */

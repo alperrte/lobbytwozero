@@ -1,4 +1,2 @@
-/**
- * `features/notification` açık export'u. Sayfa düzenleri (`src/app`) özelliğe yalnız buradan erişir.
- */
+/** `features/notification` açık export'u. */
 export { NotificationProvider } from "./components/notification-provider";

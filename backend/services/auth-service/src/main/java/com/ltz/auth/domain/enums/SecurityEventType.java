@@ -1,6 +1,8 @@
 package com.ltz.auth.domain.enums;
 
+/** Denetim kaydına yazılan güvenlik olayları. Adlar veritabanında metin olarak durur; yeniden adlandırılmaz. */
 public enum SecurityEventType {
+    // Kayıt ve e-posta doğrulama
     ACCOUNT_REGISTERED,
     REGISTRATION_EMAIL_CONFLICT,
     VERIFICATION_CODE_ISSUED,
@@ -8,6 +10,7 @@ public enum SecurityEventType {
     VERIFICATION_CODE_DELIVERY_FAILED,
     EMAIL_VERIFIED,
     EMAIL_VERIFICATION_FAILED,
+    // Giriş, hız sınırı ve iki adımlı doğrulama
     LOGIN_SUCCEEDED,
     LOGIN_FAILED,
     LOGIN_REJECTED_ACCOUNT_STATUS,
@@ -20,11 +23,13 @@ public enum SecurityEventType {
     TWO_FACTOR_SETUP_STARTED,
     TWO_FACTOR_ENABLED,
     TWO_FACTOR_DISABLED,
+    // Oturum
     SESSION_REFRESHED,
     REFRESH_TOKEN_REUSE_DETECTED,
     SESSION_REJECTED,
     LOGOUT,
     LOGOUT_ALL,
+    // Google/Steam
     EXTERNAL_LOGIN_FAILED,
     EXTERNAL_ACCOUNT_CREATED,
     EXTERNAL_LINK_CONFLICT,
@@ -33,12 +38,14 @@ public enum SecurityEventType {
     EXTERNAL_IDENTITY_LINK_REJECTED,
     STEAM_REGISTRATION_STARTED,
     GOOGLE_REGISTRATION_STARTED,
+    // Parola
     PASSWORD_CHANGED,
     PASSWORD_CHANGE_FAILED,
     PASSWORD_RESET_REQUESTED,
     PASSWORD_RESET_COMPLETED,
     PASSWORD_RESET_FAILED,
     PASSWORD_RESET_DELIVERY_FAILED,
+    // Yönetim ve hesap silme
     ACCOUNT_STATUS_CHANGED,
     ACCOUNT_ROLE_GRANTED,
     ACCOUNT_ROLE_REVOKED,
@@ -51,6 +58,7 @@ public enum SecurityEventType {
     ACCOUNT_DELETION_IDENTITY_ERASED,
     ACCOUNT_DELETION_COMPLETED,
     PENDING_ACCOUNT_EXPIRED,
+    // E-posta değişikliği ve ilk parola
     EMAIL_CHANGE_REQUESTED,
     EMAIL_CHANGE_CONFLICT,
     EMAIL_CHANGE_REJECTED,
@@ -60,6 +68,7 @@ public enum SecurityEventType {
     PASSWORD_SET_REJECTED,
     PASSWORD_SET_FAILED,
     PASSWORD_SET,
+    // Cihaz bağlama, silme desteği ve yaş doğrulama
     DEVICE_BOUND,
     DEVICE_BIND_REJECTED,
     DEVICE_REVOKED,

@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url';
 import { sha } from './secrets.mjs';
 import { readModules, repositoryRoot } from '../../lib/quality-tools.mjs';
 
+// No module depends on another through Maven, but some contract tests compile another service's real sources by
+// name (e.g. auth-service token classes). A changed source must also run the modules whose tests compile it.
+export function sourceConsumers(owner, file, available, root = repositoryRoot) {
+  const sources = owner.split('/')[1] + '/src/main';
+  const named = new RegExp('["/]' + path.basename(file, '.java') + '"');
+  const compiles = directory => fs.existsSync(directory) && fs.readdirSync(directory, { recursive: true })
+    .filter(name => name.endsWith('.java'))
+    .some(name => { const text = fs.readFileSync(path.join(directory, name), 'utf8'); return text.includes(sources) && named.test(text); });
+  return available.filter(module => module !== owner && compiles(path.join(root, 'backend', module, 'src', 'test')));
+}
+
 export function selectScope(files, available = readModules(repositoryRoot)) {
   const scope = { backend: false, frontend: false, config: false, modules: [] };
   const selected = new Set();
@@ -23,12 +34,12 @@ export function selectScope(files, available = readModules(repositoryRoot)) {
       if (!available.includes(service[1])) { allBackend = true; scope.config = true; continue; }
       selected.add(service[1]);
       if (/Dockerfile$/.test(file)) scope.config = true;
-      // Services reach each other only through their public API and the gateway. Only changes another service can
-      // feel expand to the whole backend: the gateway, a service pom.xml and the exposed api/ package (controllers,
-      // DTOs). Internal code, own configuration and own migrations (one database per service) stay in their module,
-      // so one team's pull request is never judged by another team's modules.
-      if (service[1] === 'services/api-gateway' || service[2] === 'pom.xml'
-        || /^src\/main\/java\/.*\/api\//.test(service[2])) allBackend = true;
+      // Services call each other over HTTP, so no other module's tests can observe a change except through compiled
+      // sources. Only the gateway and a service pom.xml expand to the whole backend.
+      if (service[1] === 'services/api-gateway' || service[2] === 'pom.xml') allBackend = true;
+      else if (/^src\/main\/java\/.*\.java$/.test(service[2])) {
+        for (const consumer of sourceConsumers(service[1], service[2], available)) selected.add(consumer);
+      }
     } else if (file.startsWith('backend/')) {
       scope.backend = true; allBackend = true;
     } else if (file.startsWith('frontend/')) scope.frontend = true;

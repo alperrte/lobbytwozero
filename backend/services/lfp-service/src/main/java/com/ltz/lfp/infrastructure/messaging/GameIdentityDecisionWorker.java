@@ -8,7 +8,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Açık kalan kimlik operasyonları için Game kararını periyodik sorgular. Kapatmak engeli kaldırmaz; yalnız kurtarmayı durdurur. */
+/**
+ * Açık kalan kimlik operasyonları için Game kararını periyodik sorgular. Kapatmak engeli kaldırmaz; yalnız kurtarmayı
+ * durdurur.
+ */
 @Component
 @EnableScheduling
 @ConditionalOnProperty(name = "ltz.lfp.game-identity.resolver.enabled", havingValue = "true", matchIfMissing = true)
@@ -18,6 +21,7 @@ public class GameIdentityDecisionWorker {
 
     public GameIdentityDecisionWorker(GameIdentityDecisionResolver resolver) { this.resolver = resolver; }
 
+    /** Bir kurtarma turu; hata olursa sonraki turda yeniden denenir. */
     @Scheduled(fixedDelayString = "${ltz.lfp.game-identity.resolver.poll-interval:PT30S}",
             initialDelayString = "${ltz.lfp.game-identity.resolver.initial-delay:PT45S}")
     void run() {

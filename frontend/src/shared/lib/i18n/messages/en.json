@@ -434,7 +434,6 @@
     "news": "News",
     "forYou": "For You",
     "community": "Community",
-    "friends": "Friends",
     "messages": "Messages",
     "findTeam": "Find a Team",
     "events": "Events",
@@ -483,15 +482,10 @@
       "labelWithCount": "Notifications, {count} unread",
       "title": "Notifications",
       "emptyTitle": "No notifications yet",
-      "emptyBody": "Notifications about events you registered for appear here.",
-      "signedOutBody": "Sign in to see your notifications.",
-      "markAllRead": "Mark all as read",
-      "close": "Close notifications",
-      "loadMore": "Show more",
-      "loading": "Loading notifications…",
-      "error": "Notifications could not be loaded.",
-      "retry": "Try again",
-      "unread": "unread"
+      "emptyBody": "Your new notifications will appear here.",
+      "unreadOnly": "Unread only",
+      "readAll": "Mark all as read",
+      "close": "Close notifications"
     },
     "profile": {
       "label": "Profile menu",
@@ -504,6 +498,7 @@
       "items": {
         "info": "Profile info",
         "profile": "My profile",
+        "friends": "Friends",
         "account": "Account settings",
         "logout": "Log out",
         "computers": "My computers"
@@ -1001,7 +996,8 @@
   "Errors": {
     "title": "Something went wrong",
     "description": "The page hit a problem while loading. You can try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "reference": "Error code"
   },
   "NotFound": {
     "title": "Page not found",
@@ -1537,6 +1533,7 @@
         "required": "Choose a username.",
         "pattern": "3–20 characters; letters, digits and underscore only.",
         "taken": "This username is already taken.",
+        "notAllowed": "This username contains a word that isn't allowed.",
         "invalid": "The username is not valid."
       },
       "email": {
@@ -2573,6 +2570,8 @@
     "editTitle": "Edit profile",
     "editDescription": "Shape your profile to reflect you.",
     "back": "Back to profile",
+    "breadcrumb": "Breadcrumb",
+    "profileCrumb": "My profile",
     "add": "Add",
     "sectionsNav": "Edit sections",
     "sections": {
@@ -2612,6 +2611,8 @@
       "cancel": "Cancel"
     },
     "images": "Profile images",
+    "coverLabel": "Cover image",
+    "avatarLabel": "Profile photo",
     "changeCover": "Change cover",
     "changeAvatar": "Change photo",
     "remove": "Remove",
@@ -2619,11 +2620,11 @@
     "imageHint": "JPEG, PNG or GIF. Photo up to 2 MB, cover up to 4 MB.",
     "info": "Profile details",
     "displayName": "Display name",
-    "displayNameHint": "Between 2 and 32 characters.",
+    "displayNameHint": "Between 2 and 15 characters.",
     "bio": "Bio",
     "bioCount": "{count} / 500 characters. Plain text only.",
     "countryHint": "Pick a country from the list; type a name or code to search.",
-    "playerTypesHint": "Up to 2 types that describe you best.",
+    "playerTypesHint": "Up to {max} types that describe you best.",
     "genresHint": "Pick the genres you love to play.",
     "platformsHint": "Pick the stores, devices and services you play on.",
     "countryPicker": {
@@ -2772,7 +2773,8 @@
     "saved": "Your profile was saved.",
     "cancel": "Cancel",
     "errors": {
-      "displayName": "Display name must be 2 to 32 characters.",
+      "displayName": "Display name must be 2 to 15 characters.",
+      "displayNameNotAllowed": "The display name contains a word that isn't allowed.",
       "country": "Country code must be two letters.",
       "conflict": "Your profile changed elsewhere. Reload the page and try again; what you typed is still on this page.",
       "tooLarge": "The file is too large.",
@@ -2790,15 +2792,68 @@
       "retry": "Try again"
     },
     "activity": {
-      "title": "Recent posts",
-      "all": "All my posts",
-      "empty": "You have no posts yet.",
-      "write": "Write a post",
-      "untitled": "Post without text",
-      "repost": "Repost",
-      "hidden": "Hidden (only you can see it)",
+      "title": "My activity",
+      "kindsLabel": "Activity type",
+      "kinds": {
+        "posts": "Posts",
+        "news": "News",
+        "reviews": "Reviews",
+        "hardwareReviews": "Hardware reviews",
+        "listings": "Listings",
+        "events": "Events"
+      },
+      "all": {
+        "posts": "All my posts",
+        "news": "All my content",
+        "reviews": "All my reviews",
+        "hardwareReviews": "Go to hardware",
+        "listings": "All my listings",
+        "events": "All my events"
+      },
+      "empty": {
+        "posts": "You have no posts yet.",
+        "news": "You haven't written any news or content yet.",
+        "reviews": "You haven't written a game review yet.",
+        "hardwareReviews": "You haven't reviewed any hardware yet.",
+        "listings": "You haven't opened a team listing yet.",
+        "events": "You haven't joined an event yet."
+      },
+      "start": {
+        "posts": "Write a post",
+        "news": "Write news",
+        "reviews": "Browse reviews",
+        "hardwareReviews": "Browse hardware",
+        "listings": "Create a listing",
+        "events": "Browse events"
+      },
+      "total": "{count, plural, other {# in total}}",
+      "untitled": "Untitled",
+      "badges": {
+        "hidden": "Hidden (only you can see it)",
+        "repost": "Repost",
+        "draft": "Draft",
+        "removed": "Removed by a moderator",
+        "archived": "Archived",
+        "closed": "Closed",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      },
       "likes": "{count, plural, one {# like} other {# likes}}",
-      "comments": "{count, plural, one {# comment} other {# comments}}"
+      "comments": "{count, plural, one {# comment} other {# comments}}",
+      "rating": "Rating: {rating}/5",
+      "startsAt": "Starts: {date}",
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmDelete": {
+        "title": "Delete this?",
+        "body": "This can't be undone.",
+        "confirm": "Yes, delete",
+        "busy": "Deleting…",
+        "cancel": "Cancel"
+      },
+      "deleted": "Deleted.",
+      "deleteBlocked": "This item can't be deleted right now: it may be under moderation or changed elsewhere. Reload the page and try again.",
+      "deleteFailed": "Couldn't delete. Check your connection and try again."
     },
     "games": {
       "title": "My game collection",
@@ -2843,7 +2898,9 @@
     },
     "title": "Account settings",
     "description": "Manage who can see your profile, your account preferences and how your data is used.",
-    "back": "← Back to my profile",
+    "back": "Back to my profile",
+    "breadcrumb": "Breadcrumb",
+    "profileCrumb": "My profile",
     "navLabel": "Settings sections",
     "groups": {
       "profile": "Profile",
@@ -3094,6 +3151,7 @@
       "errorBody": "The profile could not be loaded right now. Try again shortly.",
       "retry": "Try again",
       "ownProfile": "Go to my profile",
+      "emptyBio": "This player hasn't added a bio yet.",
       "posts": "Posts",
       "detailsTitle": "Details",
       "detailsGuest": "Sign in to see this player's details.",
@@ -4108,18 +4166,10 @@
     },
     "hero": {
       "friendsTitle": "My Friends",
-      "friendsSubtitle": "Your squad is here. Jump into the next match together.",
       "requestsTitle": "Friend Requests",
-      "requestsSubtitle": "Manage new connections and grow your squad.",
       "sentTitle": "Sent Requests",
-      "sentSubtitle": "Keep track of invites waiting for an answer.",
       "blockedTitle": "Blocked Users",
-      "blockedSubtitle": "You stay in control of your social experience.",
       "addFriend": "Add Friend"
-    },
-    "preview": {
-      "badge": "Preview data",
-      "description": "Status, current game and mutual friend details are still sample data; your friends, requests, blocks and invite code are real."
     },
     "tabs": {
       "label": "Friend sections",
@@ -4130,49 +4180,25 @@
     },
     "friends": {
       "listLabel": "Friend list",
+      "asideLabel": "Friend suggestions",
       "searchLabel": "Search your friends",
       "searchPlaceholder": "Search your friends…",
-      "filterLabel": "Filter by status",
-      "filterAll": "All",
-      "filterOnline": "Online",
-      "filterInGame": "In game",
-      "showing": "Showing {shown} of {total} friends",
       "loadMore": "Load more",
       "loadingMore": "Loading…",
       "emptyTitle": "No friends yet",
       "emptyBody": "Share your invite code or enter a friend's code to send your first request.",
       "noMatchTitle": "No matching friends",
-      "noMatchBody": "Try a different search or filter.",
-      "partialResults": "Search and filters only cover the {loaded} friends loaded so far. Load more below to widen them."
-    },
-    "presence": {
-      "online": "Online",
-      "inGame": "In game",
-      "offline": "Offline",
-      "lastSeen": "Last seen {time}"
-    },
-    "activity": {
-      "ranked": "Playing ranked",
-      "competitive": "Playing competitive",
-      "story": "In story mode",
-      "exploring": "Out exploring",
-      "coop": "Playing co-op",
-      "casual": "Playing casually"
-    },
-    "game": {
-      "playing": "Playing this game",
-      "lastPlayed": "Last played",
-      "none": "Not in a game right now"
+      "noMatchBody": "Try a different search or filter."
     },
     "card": {
       "message": "Send Message",
       "messageNamed": "Message {name}",
       "moreActions": "More actions for {name}",
       "viewProfile": "View Profile",
-      "soon": "Soon",
       "removeFriend": "Remove Friend",
       "block": "Block",
-      "mutual": "{count, plural, =0 {No mutual friends} one {# mutual friend} other {# mutual friends}}"
+      "online": "Online",
+      "offline": "Offline"
     },
     "requests": {
       "incomingTitle": "Incoming Requests",
@@ -4212,7 +4238,7 @@
       "lfpTitle": "Block rules apply to listings",
       "lfpBody": "Block rules also apply to looking-for-party listings.",
       "privacyTitle": "Profile privacy settings",
-      "privacyBody": "You'll be able to control in more detail who can reach you."
+      "privacyBody": "You can choose who sees your friends list in your account settings."
     },
     "invite": {
       "title": "Your Invite Code",
@@ -4248,8 +4274,8 @@
     },
     "privacy": {
       "title": "Social privacy settings",
-      "body": "Control who can send you requests and see your profile.",
-      "soon": "Soon"
+      "body": "Choose who can see your friends list, library and hardware.",
+      "open": "Open settings"
     },
     "dialogs": {
       "close": "Close",
@@ -4307,6 +4333,19 @@
     "person": {
       "unknownPlayer": "Unknown player",
       "blockedPlayer": "Blocked player"
+    },
+    "addByName": {
+      "sent": "Sent",
+      "alreadyFriend": "Friend",
+      "title": "Add by username",
+      "label": "Username or display name",
+      "placeholder": "Search players…",
+      "submit": "Search",
+      "tooShort": "Type at least 2 characters.",
+      "empty": "No matching players.",
+      "results": "Search results",
+      "send": "Send Request",
+      "sendNamed": "Send a request to {name}"
     }
   },
   "Performance": {
@@ -5105,7 +5144,8 @@
     },
     "person": {
       "deletedAccount": "Deleted account",
-      "unknown": "Player"
+      "unknown": "Player",
+      "openProfile": "Open {name} profile"
     },
     "snippet": {
       "deleted": "This message was deleted",
@@ -5128,19 +5168,23 @@
     },
     "list": {
       "title": "Messages",
-      "new": "New Chat",
       "search": "Search chats",
-      "searchPlaceholder": "Search people or groups",
+      "searchPlaceholder": "Search by name or username",
       "untitled": "Chat",
       "noMatchTitle": "No matching chats",
-      "noMatchBody": "Try a different name.",
+      "noMatchBody": "Try a different name or username.",
       "emptyTitle": "No chats yet",
-      "emptyBody": "Start a direct chat with a friend or create a group for your team.",
+      "emptyBody": "Friends you add show up here; you can also create a group for your team.",
       "loadMore": "More chats",
       "you": "You",
       "members": "{count} members",
       "noMessages": "No messages yet",
-      "unread": "{count} unread messages"
+      "unread": "{count} unread messages",
+      "newGroup": "New Group",
+      "friends": "Your friends",
+      "pin": "Pin chat with {name}",
+      "unpin": "Unpin chat with {name}",
+      "muted": "Muted"
     },
     "states": {
       "loading": "Loading…",
@@ -5186,9 +5230,14 @@
       "timeout": "The server didn't respond in time.",
       "network": "Couldn't connect. Check your internet connection.",
       "generic": "Something went wrong. Try again.",
-      "unsupportedImage": "You can only send PNG, JPEG and GIF images.",
+      "unsupportedImage": "You can only send PNG, JPEG, GIF and WebP images.",
       "imageTooLargeClient": "The image couldn't be reduced below 1 MB.",
-      "invalidImageClient": "The image couldn't be read."
+      "invalidImageClient": "The image couldn't be read.",
+      "pinLimit": "You can pin at most 3 chats.",
+      "micDenied": "Couldn't access the microphone. Check your browser's microphone permission.",
+      "voiceTooShort": "The recording is too short.",
+      "invalidAudio": "The recording couldn't be sent.",
+      "voiceSilent": "No sound came from the microphone. Check that it's on and the right device is selected."
     },
     "emoji": {
       "groups": "Emoji groups",
@@ -5228,7 +5277,13 @@
         "tooLong": "A message can be at most 4000 characters.",
         "invalidCharacters": "The message contains unsupported characters."
       },
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "record": "Record voice message",
+      "recording": "Recording",
+      "recordReady": "Recording ready",
+      "discardRecording": "Delete recording",
+      "sendRecording": "Send voice message",
+      "sendingRecording": "Sending…"
     },
     "bubble": {
       "label": "{name}, {time}",
@@ -5240,11 +5295,16 @@
       "discard": "Delete",
       "replyUnavailable": "You can't see this message",
       "jumpToReply": "Go to the replied message",
-      "openImage": "Open image in a new tab",
+      "openImage": "View image",
+      "viewer": "Image viewer",
       "imageAlt": "Sent image",
       "gifAlt": "GIF",
       "voice": "Voice message, {seconds} seconds",
-      "voiceDuration": "{minutes}:{seconds}"
+      "pinned": "Pinned",
+      "play": "Play",
+      "pause": "Pause",
+      "seek": "Seek in recording",
+      "playFailed": "Can't play"
     },
     "menu": {
       "open": "Actions for {name}'s message",
@@ -5258,7 +5318,9 @@
       "info": "Message info",
       "reactions": "See reactions",
       "deleteForMe": "Delete for me",
-      "deleteForEveryone": "Delete for everyone"
+      "deleteForEveryone": "Delete for everyone",
+      "pin": "Pin",
+      "unpin": "Unpin"
     },
     "delete": {
       "meTitle": "Delete this message for you?",
@@ -5295,15 +5357,9 @@
       "nobody": "No one has read it yet."
     },
     "new": {
-      "title": "New chat",
-      "mode": "Chat type",
-      "direct": "Direct",
-      "group": "Group",
-      "searchFriends": "Search friends",
+      "title": "Create group",
       "friendsFailed": "Friends list couldn't be loaded.",
-      "noMatch": "No matching friends.",
-      "noFriends": "You have no friends yet. You can add friends on the Friends page.",
-      "start": "Chat"
+      "noFriends": "You have no friends yet. You can add friends on the Friends page."
     },
     "group": {
       "titleLabel": "Group name",
@@ -5328,15 +5384,29 @@
       "demote": "Remove admin",
       "remove": "Remove",
       "removeNamed": "Remove {name} from the group",
-      "addTitle": "Add members",
       "noCandidates": "No friends left to add.",
-      "addSubmit": "Add {count}",
       "add": "Add Members",
       "leave": "Leave Group",
       "leaveTitle": "Leave this group?",
       "leaveBody": "After leaving you won't see this group's messages.",
       "leaveOwnerBody": "If you leave a group you founded, ownership passes to the longest-standing admin, or the longest-standing member if there is no admin. You won't see its messages anymore.",
-      "leaveConfirm": "Leave"
+      "leaveConfirm": "Leave",
+      "rename": "Rename group",
+      "name": "Group name",
+      "save": "Save",
+      "searchLabel": "Search players",
+      "searchPlaceholder": "Name or username",
+      "search": "Search",
+      "tooShort": "Type at least 2 characters.",
+      "searchFailed": "Search failed. Try again.",
+      "noResults": "No matching players.",
+      "addList": "Players you can add",
+      "inGroup": "In group",
+      "addNamed": "Add {name} to the group",
+      "addOne": "Add",
+      "full": "The group reached its member limit.",
+      "added": "Added",
+      "removeSelected": "Remove {name} from selection"
     },
     "thread": {
       "back": "Back to chats",
@@ -5350,8 +5420,67 @@
       "newMessages": "{count, plural, one {# new message} other {# new messages}}",
       "replyNotLoaded": "The replied message is older; scroll up to see it.",
       "pickTitle": "Pick a chat",
-      "pickBody": "Open a chat from the list or start a new one."
+      "pickBody": "Pick a chat or a friend from the list.",
+      "pinNotLoaded": "The pinned message is older; scroll up to see it.",
+      "pinned": "Message pinned",
+      "unpinned": "Message unpinned",
+      "youPinned": "You pinned a message",
+      "someonePinned": "{name} pinned a message",
+      "online": "Online",
+      "onlineCount": "{count} online",
+      "typing": "typing…",
+      "someoneTyping": "{name} is typing…",
+      "severalTyping": "Several people are typing…"
+    },
+    "pins": {
+      "title": "Pinned messages",
+      "unpin": "Unpin"
+    },
+    "details": {
+      "open": "Conversation details",
+      "title": "Details",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "mutedHint": "This conversation sends no notifications and is not counted as unread.",
+      "search": "Search in conversation",
+      "noResults": "No results.",
+      "pins": "Pinned messages",
+      "noPins": "No pinned messages.",
+      "media": "Media",
+      "more": "Show more",
+      "delete": "Delete conversation",
+      "deleteTitle": "Delete this conversation?",
+      "deleteBody": "The conversation and its messages are removed only for you; others keep them. It comes back if a new message arrives.",
+      "deleteConfirm": "Delete",
+      "photos": "Photos",
+      "gifs": "GIFs",
+      "voices": "Voice",
+      "noPhotos": "No photos yet.",
+      "noGifs": "No GIFs yet.",
+      "noVoices": "No voice messages yet.",
+      "back": "Back to chat",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockTitle": "Block {name}?",
+      "blockBody": "You will not be able to message each other and your friendship ends. You can unblock at any time.",
+      "unblockTitle": "Unblock {name}?",
+      "unblockBody": "You can message each other again. The friendship is not restored automatically.",
+      "blockDone": "{name} is blocked",
+      "unblockDone": "{name} is unblocked",
+      "blockFailed": "That did not work. Try again shortly."
+    },
+    "window": {
+      "minimize": "Minimize chat",
+      "close": "Close chat",
+      "openNamed": "Open chat with {name}, {count} unread",
+      "closeNamed": "Close chat with {name}"
     }
+  },
+  "Pager": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page number"
   },
   "Lfp": {
     "meta": {
@@ -5392,6 +5521,7 @@
       "EXPIRED": "Expired"
     },
     "card": {
+      "contactDraft": "I'm writing about your {game} listing.",
       "player": "Player",
       "anyTime": "No time set",
       "details": "Listing details",
@@ -5401,49 +5531,63 @@
       "micOptional": "Mic optional",
       "expires": "Ends: {time}"
     },
+    "view": {
+      "label": "View",
+      "grid": "Grid",
+      "list": "List"
+    },
+    "detail": {
+      "players": "Looking for",
+      "playTime": "Play time",
+      "mic": "Microphone",
+      "expires": "Listing ends"
+    },
     "filters": {
+      "more": "More filters",
+      "less": "Fewer filters",
       "title": "Filters",
       "clear": "Clear",
-      "show": "Show",
-      "hide": "Hide",
       "game": "Game",
-      "allGames": "All games",
+      "allGames": "Search games",
       "selectedGame": "Selected game",
       "clearGame": "Remove game filter",
-      "pickGame": "Pick a game",
       "close": "Close",
       "platform": "Platform",
       "all": "All",
       "skill": "Level",
-      "skillPlaceholder": "e.g. Gold, Diamond",
+      "skillPlaceholder": "All levels",
       "role": "Role",
-      "rolePlaceholder": "e.g. Support, Sniper",
+      "rolePlaceholder": "All roles",
       "when": "Play time",
-      "anyTime": "Any date",
+      "anyTime": "Any time",
       "whenOptions": {
         "today": "Today",
         "tomorrow": "Tomorrow",
-        "week": "Next 7 days"
+        "week": "Next 7 days",
+        "month": "This month"
       },
+      "hourAny": "All hours",
       "mic": "Microphone",
-      "micAny": "Any",
+      "micAny": "All",
       "micRequired": "Required",
-      "micOptional": "Not required"
+      "micOptional": "Not required",
+      "pickDay": "Pick a day…",
+      "hourFrom": "From hour",
+      "hourTo": "To hour"
     },
     "active": {
       "title": "Find a Teammate",
-      "subtitle": "Pick your game. Find your squad. Join the lobby.",
       "loadingCount": "Loading listings",
-      "count": "{more, select, more {{count}+ active listings} other {{count} active listings}}",
+      "count": "{count, plural, one {# active listing} other {# active listings}}",
       "search": "Search listings",
-      "searchPlaceholder": "Search game name or description",
+      "searchPlaceholder": "Search descriptions",
       "emptyTitle": "No open listings right now",
       "emptyBody": "Open the first listing and let players find you.",
       "noMatchTitle": "No matching listings",
-      "noMatchBody": "Loosen the filters or try a different search.",
-      "loadMore": "More listings"
+      "noMatchBody": "Loosen the filters or try a different search."
     },
     "errors": {
+      "inappropriate": "The description, level or role contains inappropriate language. Please fix it and try again.",
       "listingNotFound": "Listing not found or no longer visible.",
       "notOwner": "This listing isn't yours.",
       "notOpen": "The listing is closed or expired.",
@@ -5469,7 +5613,6 @@
       "generic": "Something went wrong. Try again."
     },
     "form": {
-      "breadcrumb": "Location",
       "createTitle": "Create Listing",
       "createSubtitle": "Bring the squad you're looking for together in a few steps.",
       "editTitle": "Edit Listing",
@@ -5482,7 +5625,6 @@
         "description": "Listing Description"
       },
       "game": "Game",
-      "pickGame": "Pick a game",
       "changeGame": "Change",
       "gameLocked": "To change the game, open a new listing.",
       "platform": "Platform",
@@ -5526,6 +5668,7 @@
         "rolesRequired": "Add at least one role.",
         "playersRange": "Players needed must be between 1 and 50.",
         "descriptionRequired": "Write a description.",
+        "descriptionTooShort": "The description must be at least 10 characters.",
         "descriptionTooLong": "Description can be at most {max} characters.",
         "endNeedsStart": "Pick a start before the end.",
         "startInPast": "The start can't be in the past.",
@@ -5543,17 +5686,25 @@
       "previewGame": "No game selected",
       "previewRole": "Role",
       "previewDescription": "Your description will appear here.",
-      "you": "You"
+      "you": "You",
+      "picker": {
+        "placeholder": "mm/dd/yyyy",
+        "open": "{field}: open calendar",
+        "dialog": "Pick a date",
+        "today": "Today",
+        "clear": "Clear",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "month": "Month",
+        "year": "Year",
+        "invalid": "Enter a valid date (e.g. {example}).",
+        "hour": "{field}: hour",
+        "minute": "{field}: minute"
+      },
+      "back": "Back"
     },
     "mine": {
       "title": "My Listings",
-      "subtitle": "Update your listings and close them when you've found your team.",
-      "summary": "Listing statuses",
-      "countLabel": {
-        "OPEN": "active",
-        "CLOSED": "closed",
-        "EXPIRED": "expired"
-      },
       "filter": "Filter by status",
       "all": "All",
       "emptyTitle": "You have no listings yet",
@@ -5576,8 +5727,14 @@
       "closed": "The {game} listing was closed.",
       "detailTitle": "Listing details",
       "closedAt": "Closed: {time}",
-      "expiryNote": "Expired listings are removed from the active list automatically.",
       "truncated": "Only the latest 200 listings are shown."
+    },
+    "gameSearch": {
+      "placeholder": "Type a game name",
+      "short": "Type at least 2 letters.",
+      "loading": "Searching…",
+      "empty": "No game starts with that name.",
+      "error": "Could not load games."
     }
   },
   "Event": {
@@ -6072,5 +6229,12 @@
       "hours": "{count, plural, one {# hour} other {# hours}}",
       "minutes": "{count, plural, one {# minute} other {# minutes}}"
     }
+  },
+  "Notifications": {
+    "directMessage": "{count, plural, one {{name} sent you a message} other {{name} sent you # messages}}",
+    "groupMessage": "{count, plural, one {{name} sent a message in a group} other {# new messages in a group, the latest from {name}}}",
+    "someone": "Someone",
+    "friendRequest": "{name} sent you a friend request",
+    "friendRequestAccepted": "{name} accepted your friend request"
   }
 }

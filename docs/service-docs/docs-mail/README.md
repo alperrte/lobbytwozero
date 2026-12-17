@@ -16,6 +16,7 @@ Görev kimlikleri: `LTZ-KER-MAIL-01..03` (MAIL-01..16). Tek API sözleşmesi [do
 
 ## Dizin
 
+- [AKIS.md](AKIS.md) — akış özeti: giriş noktaları, ana akışlar, önemli sınıflar
 - [MEMORY.md](MEMORY.md) — bağlam özeti, kurallar, boşluklar (clear sonrası başlangıç noktası)
 - [decisions/kararlar.md](decisions/kararlar.md) — açık sorular ve önerilen kararlar
 - [integration/README.md](integration/README.md) — kimden ne bekleniyor, önerilen sözleşmeler, gönderilecek mesajlar
@@ -23,5 +24,5 @@ Görev kimlikleri: `LTZ-KER-MAIL-01..03` (MAIL-01..16). Tek API sözleşmesi [do
 
 ## Servis sınırı (kısa)
 
-**Mail'e yalnız Auth istek atar; Mail Auth'un portlarına uyar** ([kararlar](decisions/kararlar.md)). Auth kod/token üretir, Mail yalnız teslim eder. Mail uygulama içi bildirim üretmez (notification) ve tercih tutmaz.
+**Bugün Mail'e yalnız Auth istek atar; Mail Auth'un portlarına uyar** ([kararlar](decisions/kararlar.md)). Auth kod/token üretir, Mail yalnız teslim eder. Diğer servisler için duyuru ucu (`POST /internal/v1/mail/notices`) hazırdır ama izin tablosu boş olduğu için varsayılan olarak kapalıdır ([entegrasyon rehberi](entegrasyon-rehberi.md)). Mail uygulama içi bildirim üretmez (notification) ve tercih tutmaz.
 Mail kimseyi senkron çağırmaz (varsayılan); gelen istek kuyruğa yazılıp `202` dönülür, SMTP ana akışı bloke etmez.

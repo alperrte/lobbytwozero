@@ -57,7 +57,8 @@ class SocialBlockCheckClientTest {
 
     private static ServiceClientProperties properties() {
         return new ServiceClientProperties("http://auth-service:8080", "/internal/v1/service-tokens",
-                "messaging-service", "test-only-secret", "http://social-service:8080", "/internal/v1/blocks/check");
+                "messaging-service", "test-only-secret", "http://social-service:8080", "/internal/v1/blocks/check",
+                "/internal/v1/friends/check");
     }
 
     private static String results(String... entries) {

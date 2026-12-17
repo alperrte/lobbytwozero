@@ -124,6 +124,7 @@ Gösterim: **PK** birincil anahtar, **FK** servis içi yabancı anahtar, **REF**
 | `refresh_tokens` | id, account_id FK, family_id, token_hash, issued_at, expires_at, revoked_at, replaced_by, user_agent_hash, ip_hash | Rotation + replay tespiti (family iptali) |
 | `account_status_history` | id, account_id FK, from_status, to_status, reason, actor_id REF, until, created_at | Askı süresi `until` |
 | `security_events` | id, account_id FK nullable, type, ip_hash, created_at | AUTH-15; parola/token yok |
+| `auth_notification_outbox` | id, account_id FK (CASCADE), idempotency_key, notification_type, recipient_ciphertext, recipient_nonce, key_version, request_locale, attempts, next_attempt_at, last_error, occurred_at, created_at | B12; alıcı AES-256-GCM (AAD = account_id); teslim edilince ya da 7 gün dolunca silinir |
 | `audit_logs`, `outbox_events`, `idempotency_records` | §2.4 | |
 
 ### 3.2 user_db — user-service (Kerem)
@@ -134,6 +135,9 @@ Gösterim: **PK** birincil anahtar, **FK** servis içi yabancı anahtar, **REF**
 - `user_media` (faz 1b ile kullanımda): `kind` (`AVATAR|COVER`), `storage_key` (rastgele 128 bit, tekil), `content_type`, `byte_size` (iki sürümün toplamı), `width`, `height` (büyük sürüm), `frame_count`, `status` (`CURRENT|PENDING_DELETE`). `user_id` FK **`ON DELETE CASCADE`**; kullanıcı başına her tür için tek `CURRENT` satır (kısmi tekil indeks). Dosyalar diskte (`user_media` volume'ü): `<anahtar>.<uzantı>` ve `<anahtar>-s.<uzantı>`. `PENDING_DELETE` satırları yükleme sayacı penceresi (1 saat) dolana kadar tutulur çünkü saatlik yükleme sınırı bu satırlardan hesaplanır.
 - `inbox_events`: `event_id` PK, `event_type`, `producer`, `processed_at`. Olay yükü ve hesap kimliği saklanmaz.
 - `outbox_events` bu serviste henüz yoktur: giden olay üreten bir tüketici talebi çıkınca eklenir.
+- `inbox_events` satırları §5'teki 30 günlük süre dolunca zamanlanmış işle silinir (`ltz.user.inbox.retention`, en az 1 gün).
+
+**Uygulanan (2026-12-12): `V77__create_erased_accounts.sql`** — `erased_accounts`: `user_id` PK (Auth REF, FK yok), `erased_at`. Verisi silinen hesabın profilinin, kalan token ömründeki istekler ya da gecikmiş olaylarla yeniden oluşmasını engeller. Kişisel veri tutmaz.
 
 **Uygulanan (2026-10-30, LTZ-KER-USER-04): `V73__create_user_preferences.sql`** — `user_preferences`: `user_id` PK/FK (`ON DELETE CASCADE`), `locale` (`tr|en`), `theme` (`LIGHT|DARK|SYSTEM`), `reduced_motion`, `compact_layout` (sınırlı arayüz tercihleri; taslaktaki `favorite_genres`/`platforms` profilde durur), `updated_at`, `version`. Satır yoksa varsayılanlar geçerlidir. Onboarding durumu ayrı tablo değil, `user_profiles.onboarding_completed_at` sütunudur.
 
@@ -160,11 +164,14 @@ Gösterim: **PK** birincil anahtar, **FK** servis içi yabancı anahtar, **REF**
 
 | Tablo | Önemli sütunlar | Kısıtlar / not |
 | --- | --- | --- |
-| `mail_templates` | id, code, locale, subject, body_html, body_text, version, active | UQ (code, locale, version) |
 | `mail_messages` | id, idempotency_key, request_hash, type, recipient_user_id REF, recipient_email (terminalde NULL), recipient_masked, locale (NULL = TR+EN), payload_encrypted bytea, payload_key_version, status, attempts, next_attempt_at, lease_until, expires_at, last_error_code, created_at, updated_at, sent_at, version | UQ idempotency_key; status ∈ PENDING, PROCESSING, SENT, FAILED; type CHECK |
 | `mail_delivery_attempts` | id, message_id FK (ON DELETE CASCADE), attempt_no, attempted_at, result, smtp_code, error_code, duration_ms | Hata metni ve adres saklanmaz |
 
-> Gerçek şema `V81__create_mail_tables.sql`. Mail olay tüketmediği için `inbox_events` bu serviste **yoktur**; ayrı `idempotency_records` da yoktur (tekillik `uq_mail_messages_idempotency_key`).
+> Şablonlar veritabanında değil kaynak dosyalarındadır (`V86` `mail_templates` tablosunu kaldırdı).
+
+**Uygulanan (2026-12-12): `V89__create_erased_accounts.sql`** — `erased_accounts`: `user_id` PK (Auth REF, FK yok), `erased_at`. Verisi silinen hesap için sonradan gelen bilgilendirme isteklerinin kuyruğa yazılmasını engeller. Kişisel veri tutmaz.
+
+> Gerçek şema `V81__create_mail_tables.sql` ve sonrasıdır. Mail olay tüketmediği için `inbox_events` bu serviste **yoktur**; ayrı `idempotency_records` da yoktur (tekillik `uq_mail_messages_idempotency_key`).
 
 > Doğrulama kodu/sıfırlama linki gibi hassas değişkenler `payload_encrypted` içinde AES-256-GCM ile şifreli tutulur; terminal durumda payload silinir, tam adres NULL olur ve yalnız maskeli kopya kalır.
 
@@ -313,7 +320,7 @@ Game Service GAME-04/05/15 LTZ puan projeksiyonu (aktif V172, 2026-11-05; V171�
 | `message_hidden_for_users` | user_id REF, message_id FK (ON DELETE CASCADE), hidden_at | **V135 ile uygulandı** (MSG-25 benden sil). PK (user_id, message_id) (geçmiş, son mesaj ve okunmamış sorgularındaki `not exists`); ix (message_id) (olay alıcıları, cascade). Satır yalnız kullanıcının eylemiyle oluşur; idempotent `on conflict do nothing` |
 | `rate_limit_windows` | user_id REF, bucket, window_start, hits | **V137 ile uygulandı** (LTZ-UMT-MSG-07). Kullanıcı başına dakikalık oran sayacı (GIF arama `gif-search`, tepki `reaction`); PK (user_id, bucket, window_start), CHECK hits ≥ 1, ix (bucket, window_start) temizlik için. Tek atomik `insert … on conflict do update … where hits < sınır returning`; tüm örnekler ortak sınır. Eski pencereler dakikada bir silinir; hesap silmede kullanıcının satırları silinir |
 | `stream_relay_events` | id (bigserial), created_at, payload (text) | **V137 ile uygulandı** (LTZ-UMT-MSG-07, ADR 0001). Canlı akış olaylarının örnekler arası aktarımı: alıcı başına JSON yükleri tek satırda, kimlik `pg_notify('ltz_messaging_stream', id)` ile duyurulur. ix (created_at); 5 dakikadan eski kayıtlar dakikada bir silinir. Akış kapatma bildirimi satır yazmaz |
-| `outbox_events` | §2.4 — **V132 ile uygulandı** (olay: `MessageSent`; bkz. `docs/api.md` → MESSAGING → Giden olay sözleşmeleri). **V138 (LTZ-UMT-MSG-08):** ix (occurred_at) — saklama temizliği. Relay `FOR UPDATE SKIP LOCKED` ile alır, `attempts`/`next_attempt_at`/`sent_at` kullanılır (`SENT`, 10. denemede `FAILED`); teslim hedefi (notification) yokken adaptör `unavailable`, olaylar `PENDING` bekler. 7 günden eski olaylar durumdan bağımsız silinir | `inbox_events` Messaging bir olay tüketmediği için yok (Social olayları yerine engel `blocks/check` ile senkron sorulur) |
+| `outbox_events` | §2.4 — **V132 ile uygulandı** (olay: `MessageSent`; bkz. `docs/api.md` → MESSAGING → Giden olay sözleşmeleri). **V138 (LTZ-UMT-MSG-08):** ix (occurred_at) — saklama temizliği. Relay `FOR UPDATE SKIP LOCKED` ile alır, `attempts`/`next_attempt_at`/`sent_at` kullanılır (`SENT`, 10. denemede `FAILED`); teslim hedefi notification-service (adaptör `notification`, varsayılan). 7 günden eski olaylar durumdan bağımsız silinir | `inbox_events` Messaging bir olay tüketmediği için yok (Social olayları yerine engel `blocks/check` ile senkron sorulur) |
 
 ### 3.9 lfp_db — lfp-service (Umut)
 
@@ -659,11 +666,12 @@ testler gerçek PostgreSQL constraint/FK'larını ve Hibernate validate'ı ayrı
 
 | Tablo | Önemli sütunlar | Kısıtlar / not |
 | --- | --- | --- |
-| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, read_at, created_at | UQ (user_id, source_event_id) — tekrar bildirim yok; ix (user_id, read_at, created_at desc) |
+| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, actor_id REF, read_at, created_at, updated_at | **V151 ile uygulandı** (V152: arkadaşlık türleri ve `USER` hedefi; V153: etkinlik türleri `EVENT_REMINDER/EVENT_CANCELLED/EVENT_UPDATED` ve `EVENT` hedefi, etkinlik bilgisi `params` içinde). UQ (user_id, source_event_id) — tekrar bildirim yok; kısmi UQ (user_id, type, target_id) `read_at IS NULL` — hedef başına okunmamış tek satır (`params.count` artar); ix (user_id, read_at, created_at desc), (user_id, updated_at desc, id desc). `actor_id` hesap silme içindir. Saklama 30 gün |
 | `notification_preferences` | user_id REF, type, channel (IN_APP, EMAIL), enabled | PK (user_id, type, channel) |
 | `announcements` | id, title_tr, title_en, body_tr, body_en, audience, published_at, expires_at, created_by REF | FR-NOT duyurular |
 | `announcement_reads` | announcement_id FK, user_id REF, read_at | PK (announcement_id, user_id) |
-| `inbox_events` | §2.4 | |
+| `inbox_events` | §2.4 | V151 ile uygulandı; 30 gün sonra silinir |
+| `erased_accounts` | user_id PK REF, erased_at | V151; silinen hesaba gecikmiş olayla veri yazılmaz |
 
 ## 4. İndeks ve sorgu kuralları
 

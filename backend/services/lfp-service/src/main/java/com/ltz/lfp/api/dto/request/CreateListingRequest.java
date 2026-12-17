@@ -37,6 +37,7 @@ public record CreateListingRequest(
         /** LFP-15: geçerlilik süresi (saat, 1–168); verilmezse 24 saat. */
         @Min(1) @Max(168) Integer durationHours) {
 
+    /** HTTP gövdesini servis komutuna çevirir. */
     public CreateListingCommand toCommand() {
         return new CreateListingCommand(gameId, platform, skillLevel, roles, playersNeeded, playTimeStart,
                 playTimeEnd, micRequired, description, durationHours);

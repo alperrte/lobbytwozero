@@ -29,6 +29,12 @@ public interface MessageStreamPort {
     String REACTION_EVENT = "reaction";
     /** Benden sil olayı (MSG-25), yalnız silenin kendi akışlarına. */
     String HIDDEN_EVENT = "message_hidden";
+    /** Sohbetin sabit mesajları değişti; istemci listeyi yeniden çeker. */
+    String PINS_EVENT = "pins";
+    /** Grup bilgisi (ad) değişti; istemci sohbeti yeniden okur. */
+    String CONVERSATION_EVENT = "conversation";
+    /** Bir üye yazıyor; kalıcı değildir. */
+    String TYPING_EVENT = "typing";
 
     /**
      * Mesajı alıcıların açık akışlarına {@code message} olayı olarak iletir; her alıcı kendi yükünü alır. Teslim en iyi
@@ -37,9 +43,9 @@ public interface MessageStreamPort {
     void publish(Map<UUID, MessageView> perRecipient);
 
     /**
-     * Mesaj değişikliği olayını ({@link #DELETED_EVENT}, {@link #REACTION_EVENT}, {@link #HIDDEN_EVENT}) alıcıların açık
-     * akışlarına iletir. Olay {@code id} taşımaz; kaçıran istemci yeniden bağlanınca açık sohbetin son sayfasını yeniden
-     * çeker (ADR 0001).
+     * Mesaj değişikliği olayını ({@link #DELETED_EVENT}, {@link #REACTION_EVENT}, {@link #HIDDEN_EVENT}, {@link
+     * #PINS_EVENT}) alıcıların açık akışlarına iletir. Olay {@code id} taşımaz; kaçıran istemci yeniden bağlanınca açık
+     * sohbetin son sayfasını yeniden çeker (ADR 0001).
      */
     void publishEvent(String eventName, Map<UUID, ?> payloadByRecipient);
 

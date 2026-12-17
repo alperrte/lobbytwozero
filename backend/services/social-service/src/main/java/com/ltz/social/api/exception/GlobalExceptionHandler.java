@@ -39,6 +39,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String CODE = "code";
 
+    /** İş kuralı hatası: durum ve kod {@code SocialErrorCode} içindedir. */
     @ExceptionHandler(SocialException.class)
     ResponseEntity<ProblemDetail> handleSocial(SocialException exception) {
         SocialErrorCode errorCode = exception.errorCode();
@@ -67,6 +68,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access to this resource is denied.");
     }
 
+    /** Beklenmeyen hata: ayrıntı loga yazılır, istemciye sızdırılmaz. */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);

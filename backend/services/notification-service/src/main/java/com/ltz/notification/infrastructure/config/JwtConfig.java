@@ -5,9 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -26,104 +24,94 @@ import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import com.ltz.notification.infrastructure.security.TokenClaims;
-import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 
 /**
- * Kullanıcı access token'larını Auth Service'in JWKS anahtarıyla bu serviste yeniden doğrular (Gateway'e
- * güvenilmez). Yalnız RS256 kabul edilir ({@code alg=none} ve HS256 reddedilir). Kurallar Auth'un kendi
- * doğrulayıcısıyla aynıdır (docs/AUTH_SERVICE_ENTEGRASYON_REHBERI.md §3.2): {@code typ=at+jwt}, {@code iss},
- * {@code aud}, {@code exp/nbf/iat/sub}. Fazladan kural eklenmez. JWKS ilk doğrulamada Auth'tan çekilir ve
- * önbelleğe alınır (bilinmeyen {@code kid} için yenilenir). Servisler arası ({@code svc+jwt}) token'lar yalnız
- * {@code /internal/**} uçlarında ve ayrı bir çözücüyle kabul edilir.
+ * Auth Service'in token'larını bu serviste JWKS anahtarıyla yeniden doğrular (Gateway'e güvenilmez); yalnız RS256.
+ * <ul>
+ *   <li><b>Kullanıcı access token'ı</b> ({@code /api/v1/notification/**}): docs-auth/entegrasyon/README.md bölüm 1;
+ *       {@code typ=at+jwt}, {@code iss=ltz-auth}, {@code aud} içinde {@code ltz-api}; {@code exp}, {@code nbf},
+ *       {@code iat}, {@code sub} zorunlu.</li>
+ *   <li><b>Servis token'ı</b> ({@code /internal/**}, docs-auth/servis-sozlesmeleri.md §3): {@code typ=svc+jwt},
+ *       {@code iss=ltz-auth}, {@code aud} bu servisin adı, {@code sub=svc:<çağıran>}, {@code jti} zorunlu, ömür en çok
+ *       60 sn. Kapsam ({@code scope}) yetkilendirme kuralında, {@code sub} tam eşleşmesi ve {@code account_id} uçta
+ *       denetlenir.</li>
+ * </ul>
+ * Saat farkı payı 30 sn. İki token türü birbirinin uçlarında geçmez.
  */
 @Configuration(proxyBeanMethods = false)
 public class JwtConfig {
 
-	/** Küçük saat sapması toleransı (rehber: en fazla 60 sn). */
-	private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
+    private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
-	/** Auth'un her token'ında bulunan, ham JWT'de zorunlu tutulan alanlar (rehber §3.2). */
-	private static final Set<String> REQUIRED_CLAIMS = Set.of("exp", "nbf", "iat", "sub");
+    @Bean
+    JwtDecoder userTokenDecoder(AuthProperties properties, Clock clock) {
+        return decoder(properties.jwksUri(), accessTokenValidator(properties.issuer(), properties.audience(), clock));
+    }
 
-	@Bean
-	JwtDecoder userTokenDecoder(@Value("${ltz.notification.auth.jwks-uri}") String jwksUri,
-			@Value("${ltz.notification.auth.issuer}") String issuer,
-			@Value("${ltz.notification.auth.audience}") String audience) {
-		return decoder(jwksUri, accessTokenValidator(issuer, audience, Clock.systemUTC()));
-	}
+    @Bean
+    JwtDecoder serviceTokenDecoder(AuthProperties properties, Clock clock) {
+        return decoder(properties.jwksUri(),
+                serviceTokenValidator(properties.issuer(), properties.serviceAudience(), clock));
+    }
 
-	@Bean
-	JwtDecoder serviceTokenDecoder(@Value("${ltz.notification.auth.jwks-uri}") String jwksUri,
-			@Value("${ltz.notification.auth.issuer}") String issuer,
-			@Value("${ltz.notification.auth.service-audience}") String serviceAudience) {
-		return decoder(jwksUri, serviceTokenValidator(issuer, serviceAudience, Clock.systemUTC()));
-	}
+    private static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
+                .jwsAlgorithm(SignatureAlgorithm.RS256)
+                // typ, doğrulayıcı içinde açıkça denetlenir (at+jwt / svc+jwt).
+                .validateType(false)
+                .build();
+        decoder.setJwtValidator(validator);
+        return decoder;
+    }
 
-	private static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
-		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
-				.jwsAlgorithm(SignatureAlgorithm.RS256)
-				// typ, doğrulayıcı içinde açıkça denetlenir (at+jwt / svc+jwt).
-				.validateType(false)
-				// iat/exp/sub bulunmayan token imza doğrulamasından hemen sonra, Spring bu alanları kendiliğinden
-				// türetmeden (iat yoksa exp-1 sn atar) ham haliyle reddedilir.
-				.jwtProcessorCustomizer(processor -> processor.setJWTClaimsSetVerifier(
-						new DefaultJWTClaimsVerifier<>(null, REQUIRED_CLAIMS)))
-				.build();
-		decoder.setJwtValidator(validator);
-		return decoder;
-	}
+    /** İmza dışındaki tüm kullanıcı token kuralları; JWKS sunucusu olmadan da test edilebilsin diye ayrıdır. */
+    public static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuer, String audience, Clock clock) {
+        List<OAuth2TokenValidator<Jwt>> rules = new ArrayList<>(
+                commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
+        rules.add(new JwtClaimValidator<Object>(JwtClaimNames.NBF, Objects::nonNull));
+        return new DelegatingOAuth2TokenValidator<>(rules);
+    }
 
-	/** İmza dışındaki tüm kullanıcı token kuralları; JWKS'siz de test edilebilsin diye ayrıdır. */
-	public static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuer, String audience, Clock clock) {
-		return new DelegatingOAuth2TokenValidator<>(commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
-	}
+    /** Servis token'ı kuralları (imza dışında). */
+    public static OAuth2TokenValidator<Jwt> serviceTokenValidator(String issuer, String serviceAudience, Clock clock) {
+        List<OAuth2TokenValidator<Jwt>> rules = new ArrayList<>(
+                commonRules(issuer, serviceAudience, clock, TokenClaims.SERVICE_TOKEN_TYPE));
+        rules.add(new JwtClaimValidator<String>(JwtClaimNames.SUB,
+                subject -> subject != null && subject.startsWith(TokenClaims.SERVICE_SUBJECT_PREFIX)));
+        rules.add(new JwtClaimValidator<Object>(JwtClaimNames.JTI, Objects::nonNull));
+        rules.add(maxLifetime(TokenClaims.SERVICE_TOKEN_MAX_LIFETIME, clock));
+        return new DelegatingOAuth2TokenValidator<>(rules);
+    }
 
-	/**
-	 * Servis token'ı kuralları (docs-auth/servis-sozlesmeleri.md §3): {@code typ=svc+jwt}, {@code aud} bu servisin adı,
-	 * {@code sub=svc:<çağıran>}, {@code jti} zorunlu ve ömür en fazla 60 sn. Kapsam ve çağıranın kimliği yetkilendirme
-	 * kuralında/denetleyicide ayrıca doğrulanır.
-	 */
-	public static OAuth2TokenValidator<Jwt> serviceTokenValidator(String issuer, String serviceAudience, Clock clock) {
-		List<OAuth2TokenValidator<Jwt>> rules = new ArrayList<>(
-				commonRules(issuer, serviceAudience, clock, TokenClaims.SERVICE_TOKEN_TYPE));
-		rules.add(new JwtClaimValidator<String>(JwtClaimNames.SUB,
-				subject -> subject != null && subject.startsWith(TokenClaims.SERVICE_SUBJECT_PREFIX)));
-		// Servis token'ı yalnız bu servise düzenlenir; çoklu alıcılı token başka servisler için de geçerli olacağından reddedilir.
-		rules.add(new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, audience -> List.of(serviceAudience).equals(audience)));
-		rules.add(new JwtClaimValidator<Object>(JwtClaimNames.JTI, Objects::nonNull));
-		rules.add(maxLifetime(TokenClaims.SERVICE_TOKEN_MAX_LIFETIME, clock));
-		return new DelegatingOAuth2TokenValidator<>(rules);
-	}
+    private static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock,
+                                                              String tokenType) {
+        JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
+        timestamps.setClock(clock);
+        return List.of(
+                timestamps,
+                new JwtIssuerValidator(issuer),
+                new JwtTypeValidator(tokenType),
+                new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
+                        values -> values != null && values.contains(audience)),
+                new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
+                new JwtClaimValidator<Object>(JwtClaimNames.IAT, Objects::nonNull),
+                new JwtClaimValidator<Object>(JwtClaimNames.SUB, Objects::nonNull));
+    }
 
-	private static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock,
-			String tokenType) {
-		JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
-		timestamps.setClock(clock);
-		return List.of(
-				timestamps,
-				new JwtIssuerValidator(issuer),
-				new JwtTypeValidator(tokenType),
-				new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
-						tokenAudience -> tokenAudience != null && tokenAudience.contains(audience)),
-				new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
-				new JwtClaimValidator<Object>(JwtClaimNames.IAT, Objects::nonNull),
-				new JwtClaimValidator<Object>(JwtClaimNames.SUB, Objects::nonNull));
-	}
-
-	/**
-	 * Token'ın ömrü {@code limit}'i aşamaz. Spring {@code iat} yoksa kendiliğinden {@code exp - 1 sn} atadığı için
-	 * bitiş zamanı şimdiden en fazla {@code limit} (+ saat sapması) ileride olmalıdır.
-	 */
-	private static OAuth2TokenValidator<Jwt> maxLifetime(Duration limit, Clock clock) {
-		OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(
-				new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Token lifetime is too long", null));
-		return jwt -> {
-			if (jwt.getIssuedAt() == null || jwt.getExpiresAt() == null) {
-				return failure;
-			}
-			boolean lifetimeOk = Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()).compareTo(limit) <= 0;
-			boolean expiresSoon = !jwt.getExpiresAt().isAfter(clock.instant().plus(limit).plus(CLOCK_SKEW));
-			return lifetimeOk && expiresSoon ? OAuth2TokenValidatorResult.success() : failure;
-		};
-	}
+    /**
+     * Ömür {@code limit}'i aşamaz. Spring {@code iat} yoksa kendiliğinden {@code exp - 1 sn} atadığından yalnız
+     * {@code exp - iat} yetmez: bitiş zamanı da şimdiden en çok {@code limit} (+ saat payı) ileride olmalıdır.
+     */
+    private static OAuth2TokenValidator<Jwt> maxLifetime(Duration limit, Clock clock) {
+        OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(
+                new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Token lifetime is too long", null));
+        return jwt -> {
+            if (jwt.getIssuedAt() == null || jwt.getExpiresAt() == null) {
+                return failure;
+            }
+            boolean lifetimeOk = Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()).compareTo(limit) <= 0;
+            boolean expiresSoon = !jwt.getExpiresAt().isAfter(clock.instant().plus(limit).plus(CLOCK_SKEW));
+            return lifetimeOk && expiresSoon ? OAuth2TokenValidatorResult.success() : failure;
+        };
+    }
 }

@@ -434,7 +434,6 @@
     "news": "Haberler",
     "forYou": "Sana Özel",
     "community": "Topluluk",
-    "friends": "Arkadaşlar",
     "messages": "Mesajlar",
     "findTeam": "Takım Bul",
     "events": "Etkinlikler",
@@ -483,15 +482,10 @@
       "labelWithCount": "Bildirimler, {count} okunmamış",
       "title": "Bildirimler",
       "emptyTitle": "Henüz bildirim yok",
-      "emptyBody": "Kayıtlı olduğun etkinliklerle ilgili bildirimler burada görünür.",
-      "signedOutBody": "Bildirimlerini görmek için giriş yap.",
-      "markAllRead": "Tümünü okundu say",
-      "close": "Bildirimleri kapat",
-      "loadMore": "Daha fazla göster",
-      "loading": "Bildirimler yükleniyor…",
-      "error": "Bildirimler yüklenemedi.",
-      "retry": "Tekrar dene",
-      "unread": "okunmadı"
+      "emptyBody": "Yeni bildirimlerin burada görünecek.",
+      "unreadOnly": "Yalnız okunmamış",
+      "readAll": "Tümünü okundu yap",
+      "close": "Bildirimleri kapat"
     },
     "profile": {
       "label": "Profil menüsü",
@@ -504,13 +498,14 @@
       "items": {
         "info": "Profil bilgisi",
         "profile": "Profilim",
+        "friends": "Arkadaşlar",
         "account": "Hesap ayarları",
         "logout": "Çıkış yap",
         "computers": "Bilgisayarlarım"
       },
       "logoutConfirm": {
-        "title": "Çıkış yapıyorsunuz",
-        "description": "Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?",
+        "title": "Çıkış yapıyorsun",
+        "description": "Hesabından çıkış yapıyorsun. Emin misin?",
         "confirm": "Evet, çıkış yap",
         "cancel": "Vazgeç"
       }
@@ -1001,7 +996,8 @@
   "Errors": {
     "title": "Beklenmeyen bir hata oluştu",
     "description": "Sayfa yüklenirken bir sorun çıktı. Yeniden deneyebilirsin.",
-    "retry": "Tekrar dene"
+    "retry": "Tekrar dene",
+    "reference": "Hata kodu"
   },
   "NotFound": {
     "title": "Sayfa bulunamadı",
@@ -1537,6 +1533,7 @@
         "required": "Bir kullanıcı adı belirle.",
         "pattern": "3–20 karakter; yalnız harf, rakam ve alt çizgi.",
         "taken": "Bu kullanıcı adı kullanılıyor.",
+        "notAllowed": "Bu kullanıcı adı uygun olmayan bir kelime içeriyor.",
         "invalid": "Kullanıcı adı geçersiz."
       },
       "email": {
@@ -2573,6 +2570,8 @@
     "editTitle": "Profili düzenle",
     "editDescription": "Profilini seni yansıtacak şekilde düzenle.",
     "back": "Profilime dön",
+    "breadcrumb": "Sayfa yolu",
+    "profileCrumb": "Profilim",
     "add": "Ekle",
     "sectionsNav": "Düzenleme bölümleri",
     "sections": {
@@ -2612,6 +2611,8 @@
       "cancel": "Vazgeç"
     },
     "images": "Profil görselleri",
+    "coverLabel": "Kapak görseli",
+    "avatarLabel": "Profil fotoğrafı",
     "changeCover": "Kapağı değiştir",
     "changeAvatar": "Fotoğrafı değiştir",
     "remove": "Kaldır",
@@ -2619,11 +2620,11 @@
     "imageHint": "JPEG, PNG veya GIF. Fotoğraf en çok 2 MB, kapak en çok 4 MB.",
     "info": "Profil bilgileri",
     "displayName": "Görünen ad",
-    "displayNameHint": "2 ile 32 karakter arasında.",
+    "displayNameHint": "2 ile 15 karakter arasında.",
     "bio": "Biyografi",
     "bioCount": "{count} / 500 karakter. Yalnız düz metin.",
     "countryHint": "Listeden bir ülke seç; aramak için ad ya da kod yazabilirsin.",
-    "playerTypesHint": "Seni en iyi anlatan en çok 2 tip.",
+    "playerTypesHint": "Seni en iyi anlatan en çok {max} tip.",
     "genresHint": "Oynamayı sevdiğin türleri seç.",
     "platformsHint": "Oyun oynadığın mağaza, cihaz ve servisleri seç.",
     "countryPicker": {
@@ -2772,7 +2773,8 @@
     "saved": "Profilin kaydedildi.",
     "cancel": "Vazgeç",
     "errors": {
-      "displayName": "Görünen ad 2 ile 32 karakter arasında olmalı.",
+      "displayName": "Görünen ad 2 ile 15 karakter arasında olmalı.",
+      "displayNameNotAllowed": "Görünen ad uygun olmayan bir kelime içeriyor.",
       "country": "Ülke kodu iki harf olmalı.",
       "conflict": "Profil başka bir yerde değişti. Sayfayı yenileyip tekrar dene; yazdıkların bu sayfada duruyor.",
       "tooLarge": "Dosya çok büyük.",
@@ -2790,15 +2792,68 @@
       "retry": "Tekrar dene"
     },
     "activity": {
-      "title": "Son gönderiler",
-      "all": "Tüm gönderilerim",
-      "empty": "Henüz gönderin yok.",
-      "write": "Gönderi yaz",
-      "untitled": "Metinsiz gönderi",
-      "repost": "Yeniden paylaşım",
-      "hidden": "Gizlendi (yalnız sen görürsün)",
+      "title": "Aktivitem",
+      "kindsLabel": "Aktivite türü",
+      "kinds": {
+        "posts": "Gönderiler",
+        "news": "Haberler",
+        "reviews": "İncelemeler",
+        "hardwareReviews": "Donanım yorumları",
+        "listings": "İlanlar",
+        "events": "Etkinlikler"
+      },
+      "all": {
+        "posts": "Tüm gönderilerim",
+        "news": "Tüm içeriklerim",
+        "reviews": "Tüm incelemelerim",
+        "hardwareReviews": "Donanımlara git",
+        "listings": "Tüm ilanlarım",
+        "events": "Tüm katılımlarım"
+      },
+      "empty": {
+        "posts": "Henüz gönderin yok.",
+        "news": "Henüz haber ya da içerik yazmadın.",
+        "reviews": "Henüz oyun incelemesi yazmadın.",
+        "hardwareReviews": "Henüz donanım yorumu yazmadın.",
+        "listings": "Henüz takım ilanı açmadın.",
+        "events": "Henüz bir etkinliğe katılmadın."
+      },
+      "start": {
+        "posts": "Gönderi yaz",
+        "news": "Haber yaz",
+        "reviews": "İncelemelere göz at",
+        "hardwareReviews": "Donanımlara göz at",
+        "listings": "İlan oluştur",
+        "events": "Etkinliklere göz at"
+      },
+      "total": "{count, plural, other {Toplam #}}",
+      "untitled": "Başlıksız",
+      "badges": {
+        "hidden": "Gizlendi (yalnız sen görürsün)",
+        "repost": "Yeniden paylaşım",
+        "draft": "Taslak",
+        "removed": "Moderatörce kaldırıldı",
+        "archived": "Arşivlendi",
+        "closed": "Kapandı",
+        "expired": "Süresi doldu",
+        "cancelled": "İptal edildi"
+      },
       "likes": "{count, plural, other {# beğeni}}",
-      "comments": "{count, plural, other {# yorum}}"
+      "comments": "{count, plural, other {# yorum}}",
+      "rating": "Puan: {rating}/5",
+      "startsAt": "Başlangıç: {date}",
+      "edit": "Düzenle",
+      "delete": "Sil",
+      "confirmDelete": {
+        "title": "Silinsin mi?",
+        "body": "Bu işlem geri alınamaz.",
+        "confirm": "Evet, sil",
+        "busy": "Siliniyor…",
+        "cancel": "Vazgeç"
+      },
+      "deleted": "Silindi.",
+      "deleteBlocked": "Bu kayıt şu an silinemiyor: moderasyon altında olabilir ya da başka bir yerde değişmiş olabilir. Sayfayı yenileyip tekrar dene.",
+      "deleteFailed": "Silinemedi. Bağlantını kontrol edip tekrar dene."
     },
     "games": {
       "title": "Oyun koleksiyonum",
@@ -2843,7 +2898,9 @@
     },
     "title": "Hesap ayarları",
     "description": "Profilinin kimlere görüneceğini, hesap tercihlerini ve verilerinin nasıl kullanılacağını buradan yönetirsin.",
-    "back": "← Profilime dön",
+    "back": "Profilime dön",
+    "breadcrumb": "Sayfa yolu",
+    "profileCrumb": "Profilim",
     "navLabel": "Ayar bölümleri",
     "groups": {
       "profile": "Profil",
@@ -3094,6 +3151,7 @@
       "errorBody": "Profil şu an alınamadı. Biraz sonra tekrar dene.",
       "retry": "Tekrar dene",
       "ownProfile": "Profilime git",
+      "emptyBio": "Bu oyuncu henüz biyografi eklemedi.",
       "posts": "Gönderileri",
       "detailsTitle": "Ayrıntılar",
       "detailsGuest": "Bu oyuncunun ayrıntılarını görmek için giriş yapmalısın.",
@@ -4108,18 +4166,10 @@
     },
     "hero": {
       "friendsTitle": "Arkadaşlarım",
-      "friendsSubtitle": "Ekibin burada. Bir sonraki oyuna birlikte girin.",
       "requestsTitle": "Arkadaşlık İstekleri",
-      "requestsSubtitle": "Yeni bağlantıları yönet, ekibini büyüt.",
       "sentTitle": "Gönderilen İstekler",
-      "sentSubtitle": "Yanıt bekleyen davetlerini takip et.",
       "blockedTitle": "Engellenen Kullanıcılar",
-      "blockedSubtitle": "Sosyal deneyiminin kontrolü sende.",
       "addFriend": "Arkadaş Ekle"
-    },
-    "preview": {
-      "badge": "Önizleme verisi",
-      "description": "Durum, oynanan oyun ve ortak arkadaş bilgileri henüz örnek veridir; arkadaşlık, istek, engel ve davet kodu kayıtların gerçektir."
     },
     "tabs": {
       "label": "Arkadaşlık bölümleri",
@@ -4130,49 +4180,25 @@
     },
     "friends": {
       "listLabel": "Arkadaş listesi",
+      "asideLabel": "Arkadaş önerileri",
       "searchLabel": "Arkadaşlarında ara",
       "searchPlaceholder": "Arkadaşlarında ara…",
-      "filterLabel": "Duruma göre süz",
-      "filterAll": "Tümü",
-      "filterOnline": "Çevrimiçi",
-      "filterInGame": "Oyunda",
-      "showing": "{shown} / {total} arkadaş gösteriliyor",
       "loadMore": "Daha fazla yükle",
       "loadingMore": "Yükleniyor…",
       "emptyTitle": "Henüz arkadaşın yok",
       "emptyBody": "Davet kodunu paylaş ya da bir arkadaşının kodunu girerek ilk isteğini gönder.",
       "noMatchTitle": "Eşleşen arkadaş yok",
-      "noMatchBody": "Aramayı ya da filtreyi değiştirmeyi dene.",
-      "partialResults": "Arama ve süzgeç yalnız şu ana kadar yüklenen {loaded} arkadaşına uygulanıyor. Aşağıdan daha fazlasını yükleyerek kapsamı genişletebilirsin."
-    },
-    "presence": {
-      "online": "Çevrimiçi",
-      "inGame": "Oyunda",
-      "offline": "Çevrimdışı",
-      "lastSeen": "Son görülme: {time}"
-    },
-    "activity": {
-      "ranked": "Dereceli oynuyor",
-      "competitive": "Rekabetçi oynuyor",
-      "story": "Hikâye modunda",
-      "exploring": "Keşfe çıkmış",
-      "coop": "Arkadaşıyla oynuyor",
-      "casual": "Gündelik oynuyor"
-    },
-    "game": {
-      "playing": "Bu oyunu oynuyor",
-      "lastPlayed": "En son oynadığı",
-      "none": "Şu an bir oyunda değil"
+      "noMatchBody": "Aramayı ya da filtreyi değiştirmeyi dene."
     },
     "card": {
       "message": "Mesaj Gönder",
       "messageNamed": "{name} ile mesajlaş",
       "moreActions": "{name} için diğer işlemler",
       "viewProfile": "Profili Gör",
-      "soon": "Yakında",
       "removeFriend": "Arkadaşlıktan Çıkar",
       "block": "Engelle",
-      "mutual": "{count, plural, =0 {Ortak arkadaş yok} other {# ortak arkadaş}}"
+      "online": "Çevrimiçi",
+      "offline": "Çevrimdışı"
     },
     "requests": {
       "incomingTitle": "Gelen İstekler",
@@ -4212,7 +4238,7 @@
       "lfpTitle": "İlan etkileşimlerinde engel kuralları uygulanır",
       "lfpBody": "Oyun arkadaşı ilanlarında da engel kuralları geçerlidir.",
       "privacyTitle": "Profil gizlilik ayarları",
-      "privacyBody": "Kimlerin sana ulaşabileceğini daha ayrıntılı yönetebileceksin."
+      "privacyBody": "Arkadaş listeni kimlerin görebileceğini hesap ayarlarından belirleyebilirsin."
     },
     "invite": {
       "title": "Davet Kodun",
@@ -4248,8 +4274,8 @@
     },
     "privacy": {
       "title": "Sosyal gizlilik ayarları",
-      "body": "Kimlerin sana istek gönderebileceğini ve profilini görebileceğini yönet.",
-      "soon": "Yakında"
+      "body": "Arkadaş listeni, kütüphaneni ve donanımını kimlerin görebileceğini yönet.",
+      "open": "Ayarlara git"
     },
     "dialogs": {
       "close": "Kapat",
@@ -4307,6 +4333,19 @@
     "person": {
       "unknownPlayer": "Bilinmeyen oyuncu",
       "blockedPlayer": "Engellenen oyuncu"
+    },
+    "addByName": {
+      "sent": "Gönderildi",
+      "alreadyFriend": "Arkadaşın",
+      "title": "Kullanıcı adıyla ekle",
+      "label": "Kullanıcı adı ya da görünen ad",
+      "placeholder": "Oyuncu ara…",
+      "submit": "Ara",
+      "tooShort": "En az 2 karakter yaz.",
+      "empty": "Eşleşen oyuncu yok.",
+      "results": "Arama sonuçları",
+      "send": "İstek Gönder",
+      "sendNamed": "{name} kullanıcısına istek gönder"
     }
   },
   "Performance": {
@@ -5105,7 +5144,8 @@
     },
     "person": {
       "deletedAccount": "Silinmiş hesap",
-      "unknown": "Oyuncu"
+      "unknown": "Oyuncu",
+      "openProfile": "{name} profilini aç"
     },
     "snippet": {
       "deleted": "Bu mesaj silindi",
@@ -5128,19 +5168,23 @@
     },
     "list": {
       "title": "Mesajlar",
-      "new": "Yeni Sohbet",
       "search": "Sohbetlerde ara",
-      "searchPlaceholder": "Kişi ya da grup ara",
+      "searchPlaceholder": "İsim veya kullanıcı adı ara",
       "untitled": "Sohbet",
       "noMatchTitle": "Eşleşen sohbet yok",
-      "noMatchBody": "Farklı bir ad deneyin.",
+      "noMatchBody": "Farklı bir isim ya da kullanıcı adı dene.",
       "emptyTitle": "Henüz sohbetin yok",
-      "emptyBody": "Bir arkadaşınla birebir sohbet başlat ya da takımın için grup kur.",
+      "emptyBody": "Arkadaş ekleyince burada görünür; takımın için grup da kurabilirsin.",
       "loadMore": "Daha fazla sohbet",
       "you": "Sen",
       "members": "{count} üye",
       "noMessages": "Henüz mesaj yok",
-      "unread": "{count} okunmamış mesaj"
+      "unread": "{count} okunmamış mesaj",
+      "newGroup": "Grup Oluştur",
+      "friends": "Arkadaşların",
+      "pin": "{name} sohbetini sabitle",
+      "unpin": "{name} sohbetinin sabitini kaldır",
+      "muted": "Sessizde"
     },
     "states": {
       "loading": "Yükleniyor…",
@@ -5186,9 +5230,14 @@
       "timeout": "Sunucu zamanında yanıt vermedi.",
       "network": "Bağlantı kurulamadı. İnternetini kontrol et.",
       "generic": "Bir şeyler ters gitti. Tekrar dene.",
-      "unsupportedImage": "Yalnız PNG, JPEG ve GIF gönderebilirsin.",
+      "unsupportedImage": "Yalnız PNG, JPEG, GIF ve WebP gönderebilirsin.",
       "imageTooLargeClient": "Görsel 1 MB sınırının altına küçültülemedi.",
-      "invalidImageClient": "Görsel okunamadı."
+      "invalidImageClient": "Görsel okunamadı.",
+      "pinLimit": "En fazla 3 sohbet sabitleyebilirsin.",
+      "micDenied": "Mikrofona erişilemedi. Tarayıcının mikrofon iznini kontrol et.",
+      "voiceTooShort": "Kayıt çok kısa.",
+      "invalidAudio": "Ses kaydı gönderilemedi.",
+      "voiceSilent": "Mikrofondan ses gelmedi. Mikrofonun açık ve doğru aygıtın seçili olduğunu kontrol et."
     },
     "emoji": {
       "groups": "Emoji grupları",
@@ -5228,7 +5277,13 @@
         "tooLong": "Mesaj en fazla 4000 karakter olabilir.",
         "invalidCharacters": "Mesajda desteklenmeyen karakter var."
       },
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "record": "Sesli mesaj kaydet",
+      "recording": "Kaydediliyor",
+      "recordReady": "Kayıt hazır",
+      "discardRecording": "Kaydı sil",
+      "sendRecording": "Sesli mesajı gönder",
+      "sendingRecording": "Gönderiliyor…"
     },
     "bubble": {
       "label": "{name}, {time}",
@@ -5240,11 +5295,16 @@
       "discard": "Sil",
       "replyUnavailable": "Bu mesajı göremiyorsun",
       "jumpToReply": "Yanıtlanan mesaja git",
-      "openImage": "Görseli yeni sekmede aç",
+      "openImage": "Görseli büyüt",
+      "viewer": "Görsel görüntüleyici",
       "imageAlt": "Gönderilen görsel",
       "gifAlt": "GIF",
       "voice": "Sesli mesaj, {seconds} saniye",
-      "voiceDuration": "{minutes}:{seconds}"
+      "pinned": "Sabitlenmiş",
+      "play": "Oynat",
+      "pause": "Duraklat",
+      "seek": "Kayıtta ileri sar",
+      "playFailed": "Çalınamadı"
     },
     "menu": {
       "open": "{name} mesajı için işlemler",
@@ -5258,7 +5318,9 @@
       "info": "Mesaj bilgisi",
       "reactions": "Tepkileri gör",
       "deleteForMe": "Benden sil",
-      "deleteForEveryone": "Herkesten sil"
+      "deleteForEveryone": "Herkesten sil",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi kaldır"
     },
     "delete": {
       "meTitle": "Mesaj senden silinsin mi?",
@@ -5295,15 +5357,9 @@
       "nobody": "Henüz okuyan yok."
     },
     "new": {
-      "title": "Yeni sohbet",
-      "mode": "Sohbet türü",
-      "direct": "Birebir",
-      "group": "Grup",
-      "searchFriends": "Arkadaş ara",
+      "title": "Grup oluştur",
       "friendsFailed": "Arkadaş listesi yüklenemedi.",
-      "noMatch": "Eşleşen arkadaş yok.",
-      "noFriends": "Henüz arkadaşın yok. Arkadaşlar sayfasından arkadaş ekleyebilirsin.",
-      "start": "Sohbet et"
+      "noFriends": "Henüz arkadaşın yok. Arkadaşlar sayfasından arkadaş ekleyebilirsin."
     },
     "group": {
       "titleLabel": "Grup adı",
@@ -5328,15 +5384,29 @@
       "demote": "Yöneticiliği al",
       "remove": "Çıkar",
       "removeNamed": "{name} kişisini gruptan çıkar",
-      "addTitle": "Üye ekle",
       "noCandidates": "Eklenebilecek arkadaşın yok.",
-      "addSubmit": "{count} kişiyi ekle",
       "add": "Üye Ekle",
       "leave": "Gruptan Ayrıl",
       "leaveTitle": "Gruptan ayrılmak istiyor musun?",
       "leaveBody": "Ayrıldıktan sonra bu grubun mesajlarını göremezsin.",
       "leaveOwnerBody": "Kurucusu olduğun gruptan ayrılırsan kuruculuk en eski yöneticiye, yönetici yoksa en eski üyeye geçer. Mesajları artık göremezsin.",
-      "leaveConfirm": "Ayrıl"
+      "leaveConfirm": "Ayrıl",
+      "rename": "Grup adını değiştir",
+      "name": "Grup adı",
+      "save": "Kaydet",
+      "searchLabel": "Oyuncu ara",
+      "searchPlaceholder": "Ad ya da kullanıcı adı",
+      "search": "Ara",
+      "tooShort": "En az 2 karakter yaz.",
+      "searchFailed": "Arama yapılamadı. Tekrar dene.",
+      "noResults": "Eşleşen oyuncu yok.",
+      "addList": "Eklenebilecek oyuncular",
+      "inGroup": "Grupta",
+      "addNamed": "{name} kişisini gruba ekle",
+      "addOne": "Ekle",
+      "full": "Grup üye sınırına ulaştı.",
+      "added": "Eklendi",
+      "removeSelected": "{name} kişisini seçimden çıkar"
     },
     "thread": {
       "back": "Sohbet listesine dön",
@@ -5350,8 +5420,67 @@
       "newMessages": "{count, plural, one {# yeni mesaj} other {# yeni mesaj}}",
       "replyNotLoaded": "Yanıtlanan mesaj daha eski; görmek için yukarı kaydır.",
       "pickTitle": "Bir sohbet seç",
-      "pickBody": "Soldaki listeden bir sohbet aç ya da yeni bir sohbet başlat."
+      "pickBody": "Soldaki listeden bir sohbet ya da arkadaş seç.",
+      "pinNotLoaded": "Sabit mesaj daha eski; görmek için yukarı kaydır.",
+      "pinned": "Mesaj sabitlendi",
+      "unpinned": "Sabitleme kaldırıldı",
+      "youPinned": "Bir mesaj sabitledin",
+      "someonePinned": "{name} bir mesaj sabitledi",
+      "online": "Çevrimiçi",
+      "onlineCount": "{count} çevrimiçi",
+      "typing": "yazıyor…",
+      "someoneTyping": "{name} yazıyor…",
+      "severalTyping": "Birkaç kişi yazıyor…"
+    },
+    "pins": {
+      "title": "Sabit mesajlar",
+      "unpin": "Sabitlemeyi kaldır"
+    },
+    "details": {
+      "open": "Sohbet ayrıntıları",
+      "title": "Ayrıntılar",
+      "mute": "Sessize al",
+      "unmute": "Sesi aç",
+      "mutedHint": "Bu sohbet bildirim göndermez ve okunmamış sayısına eklenmez.",
+      "search": "Sohbette ara",
+      "noResults": "Sonuç bulunamadı.",
+      "pins": "Sabit mesajlar",
+      "noPins": "Sabit mesaj yok.",
+      "media": "Medya",
+      "more": "Daha fazla",
+      "delete": "Sohbeti sil",
+      "deleteTitle": "Sohbet silinsin mi?",
+      "deleteBody": "Sohbet ve mesajlar yalnız senden silinir; diğerleri görmeye devam eder. Yeni mesaj gelirse sohbet geri döner.",
+      "deleteConfirm": "Sil",
+      "photos": "Fotoğraflar",
+      "gifs": "GIF",
+      "voices": "Sesler",
+      "noPhotos": "Henüz fotoğraf yok.",
+      "noGifs": "Henüz GIF yok.",
+      "noVoices": "Henüz sesli mesaj yok.",
+      "back": "Sohbete dön",
+      "block": "Engelle",
+      "unblock": "Engeli kaldır",
+      "blockTitle": "{name} engellensin mi?",
+      "blockBody": "Birbirinize mesaj gönderemezsiniz ve arkadaşlığınız sona erer. Engeli istediğin zaman kaldırabilirsin.",
+      "unblockTitle": "{name} engeli kaldırılsın mı?",
+      "unblockBody": "Yeniden mesajlaşabilirsiniz. Arkadaşlık kendiliğinden geri gelmez.",
+      "blockDone": "{name} engellendi",
+      "unblockDone": "{name} engeli kaldırıldı",
+      "blockFailed": "İşlem yapılamadı. Biraz sonra tekrar dene."
+    },
+    "window": {
+      "minimize": "Sohbeti küçült",
+      "close": "Sohbeti kapat",
+      "openNamed": "{name} sohbetini aç, {count} okunmamış",
+      "closeNamed": "{name} sohbetini kapat"
     }
+  },
+  "Pager": {
+    "label": "Sayfalar",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "page": "Sayfa numarası"
   },
   "Lfp": {
     "meta": {
@@ -5392,6 +5521,7 @@
       "EXPIRED": "Süresi Dolmuş"
     },
     "card": {
+      "contactDraft": "{game} ilanın için yazıyorum.",
       "player": "Oyuncu",
       "anyTime": "Zaman belirtilmedi",
       "details": "İlan bilgileri",
@@ -5401,49 +5531,63 @@
       "micOptional": "Mikrofon isteğe bağlı",
       "expires": "Bitiş: {time}"
     },
+    "view": {
+      "label": "Görünüm",
+      "grid": "Izgara",
+      "list": "Liste"
+    },
+    "detail": {
+      "players": "Aranan",
+      "playTime": "Oyun zamanı",
+      "mic": "Mikrofon",
+      "expires": "İlan bitişi"
+    },
     "filters": {
+      "more": "Daha fazla filtre",
+      "less": "Daha az filtre",
       "title": "Filtreler",
       "clear": "Temizle",
-      "show": "Göster",
-      "hide": "Gizle",
       "game": "Oyun",
-      "allGames": "Tüm oyunlar",
+      "allGames": "Oyun ara",
       "selectedGame": "Seçili oyun",
-      "clearGame": "Oyun süzgecini kaldır",
-      "pickGame": "Oyun seç",
+      "clearGame": "Oyun filtresini kaldır",
       "close": "Kapat",
       "platform": "Platform",
       "all": "Tümü",
       "skill": "Seviye",
-      "skillPlaceholder": "Ör. Altın, Elmas",
+      "skillPlaceholder": "Tüm seviyeler",
       "role": "Rol",
-      "rolePlaceholder": "Ör. Destek, Nişancı",
+      "rolePlaceholder": "Tüm roller",
       "when": "Oyun zamanı",
-      "anyTime": "Tüm tarihler",
+      "anyTime": "Tüm zamanlar",
       "whenOptions": {
         "today": "Bugün",
         "tomorrow": "Yarın",
-        "week": "Önümüzdeki 7 gün"
+        "week": "Önümüzdeki 7 gün",
+        "month": "Bu ay"
       },
+      "hourAny": "Tüm saatler",
       "mic": "Mikrofon",
-      "micAny": "Fark etmez",
+      "micAny": "Tümü",
       "micRequired": "Gerekli",
-      "micOptional": "Gerekmeyen"
+      "micOptional": "Gerekmeyen",
+      "pickDay": "Takvimden gün seç…",
+      "hourFrom": "Saatten",
+      "hourTo": "Saate"
     },
     "active": {
       "title": "Oyun Arkadaşı Bul",
-      "subtitle": "Oyununu seç. Ekibini bul. Lobiye katıl.",
       "loadingCount": "İlanlar yükleniyor",
-      "count": "{more, select, more {{count}+ aktif ilan} other {{count} aktif ilan}}",
+      "count": "{count} aktif ilan",
       "search": "İlanlarda ara",
-      "searchPlaceholder": "Oyun adı ya da açıklamada ara",
+      "searchPlaceholder": "Açıklamada ara",
       "emptyTitle": "Şu an açık ilan yok",
       "emptyBody": "İlk ilanı sen aç; aradığın oyuncular seni bulsun.",
       "noMatchTitle": "Eşleşen ilan yok",
-      "noMatchBody": "Süzgeçleri gevşet ya da farklı bir arama dene.",
-      "loadMore": "Daha fazla ilan"
+      "noMatchBody": "Filtreleri gevşet ya da farklı bir arama dene."
     },
     "errors": {
+      "inappropriate": "Açıklama, seviye ya da rolde uygunsuz bir ifade var. Düzeltip tekrar dene.",
       "listingNotFound": "İlan bulunamadı ya da artık görüntülenemiyor.",
       "notOwner": "Bu ilan sana ait değil.",
       "notOpen": "İlan kapatılmış ya da süresi dolmuş.",
@@ -5455,7 +5599,7 @@
       "catalogUnavailable": "Oyun kataloğuna şu an ulaşılamıyor. Biraz sonra tekrar dene.",
       "blockCheckUnavailable": "Gizlilik denetimi şu an yapılamıyor. Biraz sonra tekrar dene.",
       "cannotContactSelf": "Kendi ilanına mesaj gönderemezsin.",
-      "invalidFilter": "Süzgeç değerlerinden biri geçersiz.",
+      "invalidFilter": "Filtre değerlerinden biri geçersiz.",
       "invalidPlayTime": "Oyun zamanı geçersiz.",
       "playTimeAfterExpiry": "Oyun, ilan bitmeden başlamalı.",
       "invalidField": "Bazı alanlar geçersiz. İşaretli alanları kontrol et.",
@@ -5469,7 +5613,6 @@
       "generic": "Bir şeyler ters gitti. Tekrar dene."
     },
     "form": {
-      "breadcrumb": "Konum",
       "createTitle": "İlan Oluştur",
       "createSubtitle": "Aradığın ekibi birkaç adımda bir araya getir.",
       "editTitle": "İlanı Düzenle",
@@ -5482,7 +5625,6 @@
         "description": "İlan Açıklaması"
       },
       "game": "Oyun",
-      "pickGame": "Oyun seç",
       "changeGame": "Değiştir",
       "gameLocked": "Oyunu değiştirmek için yeni ilan aç.",
       "platform": "Platform",
@@ -5526,6 +5668,7 @@
         "rolesRequired": "En az bir rol ekle.",
         "playersRange": "Oyuncu sayısı 1 ile 50 arasında olmalı.",
         "descriptionRequired": "Açıklama yaz.",
+        "descriptionTooShort": "Açıklama en az 10 karakter olmalı.",
         "descriptionTooLong": "Açıklama en fazla {max} karakter olabilir.",
         "endNeedsStart": "Bitiş için önce başlangıç seç.",
         "startInPast": "Başlangıç geçmişte olamaz.",
@@ -5543,17 +5686,25 @@
       "previewGame": "Oyun seçilmedi",
       "previewRole": "Rol",
       "previewDescription": "Açıklaman burada görünecek.",
-      "you": "Sen"
+      "you": "Sen",
+      "picker": {
+        "placeholder": "gg.aa.yyyy",
+        "open": "{field}: takvimi aç",
+        "dialog": "Tarih seç",
+        "today": "Bugün",
+        "clear": "Temizle",
+        "prevMonth": "Önceki ay",
+        "nextMonth": "Sonraki ay",
+        "month": "Ay",
+        "year": "Yıl",
+        "invalid": "Geçerli bir tarih yaz (ör. {example}).",
+        "hour": "{field}: saat",
+        "minute": "{field}: dakika"
+      },
+      "back": "Geri"
     },
     "mine": {
       "title": "İlanlarım",
-      "subtitle": "İlanlarını güncelle, arayışını tamamladığında kapat.",
-      "summary": "İlan durumları",
-      "countLabel": {
-        "OPEN": "aktif ilan",
-        "CLOSED": "kapalı ilan",
-        "EXPIRED": "süresi dolmuş ilan"
-      },
       "filter": "Duruma göre süz",
       "all": "Tümü",
       "emptyTitle": "Henüz ilanın yok",
@@ -5576,8 +5727,14 @@
       "closed": "{game} ilanı kapatıldı.",
       "detailTitle": "İlan detayı",
       "closedAt": "Kapatıldı: {time}",
-      "expiryNote": "Süresi dolan ilanlar aktif listeden otomatik kaldırılır.",
       "truncated": "Yalnız son 200 ilan gösteriliyor."
+    },
+    "gameSearch": {
+      "placeholder": "Oyun adı yaz",
+      "short": "En az 2 harf yaz.",
+      "loading": "Aranıyor…",
+      "empty": "Bu adla başlayan oyun yok.",
+      "error": "Oyunlar getirilemedi."
     }
   },
   "Event": {
@@ -6072,5 +6229,12 @@
       "hours": "{count} saat",
       "minutes": "{count} dakika"
     }
+  },
+  "Notifications": {
+    "directMessage": "{count, plural, one {{name} sana mesaj gönderdi} other {{name} sana # mesaj gönderdi}}",
+    "groupMessage": "{count, plural, one {{name} bir grupta mesaj gönderdi} other {Bir grupta # yeni mesaj, sonuncusu {name}}}",
+    "someone": "Bir kullanıcı",
+    "friendRequest": "{name} sana arkadaşlık isteği gönderdi",
+    "friendRequestAccepted": "{name} arkadaşlık isteğini kabul etti"
   }
 }

@@ -243,7 +243,7 @@ function InfoBody({
 function PersonLine({ person, detail }: Readonly<{ person: ReturnType<ReturnType<typeof usePeople>>; detail: string }>) {
   return (
     <li className="flex items-center gap-3">
-      <Avatar seed={person.userId} imageUrl={person.avatarUrl} size="sm" />
+      <Avatar seed={person.userId} imageUrl={person.avatarUrl} name={person.name} size="sm" />
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{person.name}</span>
       <span className="shrink-0 text-sm text-text-secondary">{detail}</span>
     </li>

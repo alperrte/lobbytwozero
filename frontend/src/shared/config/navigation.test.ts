@@ -25,15 +25,15 @@ describe("navigationGroups", () => {
     ]);
   });
 
-  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 14)", () => {
+  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 13)", () => {
     expect(
       navigationGroups.map((group) => group.items.map((item) => item.labelKey))
     ).toEqual([
       ["home", "games", "library", "reviews", "news", "forYou"],
-      ["community", "friends", "messages", "findTeam", "events"],
+      ["community", "findTeam", "events"],
       ["hardware", "campaigns", "performance"]
     ]);
-    expect(primaryNavigation).toHaveLength(14);
+    expect(primaryNavigation).toHaveLength(13);
   });
 
   it("öğe kimlikleri tekildir", () => {
@@ -53,7 +53,6 @@ describe("navigationGroups", () => {
       news: "content-service",
       forYou: "recommendation-service",
       community: "community-service",
-      friends: "social-service",
       messages: "messaging-service",
       findTeam: "lfp-service",
       events: "event-service",
@@ -78,9 +77,9 @@ describe("navigationGroups", () => {
 });
 
 describe("primaryNavigation", () => {
-  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Sana Özel, Topluluk, Arkadaşlar, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
+  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Sana Özel, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
     const available = primaryNavigation.filter(isNavItemAvailable);
-    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "forYou", "community", "friends", "messages", "findTeam", "events", "hardware", "campaigns", "performance"]);
+    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "forYou", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
     expect(available.find((item) => item.id === "library")?.href).toBe("/library");
     expect(available.find((item) => item.id === "reviews")?.href).toBe("/reviews");
     expect(available.find((item) => item.id === "news")?.href).toBe("/news");
@@ -98,7 +97,7 @@ describe("primaryNavigation", () => {
 
   it("Yakında öğeleri href taşımaz (kırık link ve sahte rota yok)", () => {
     for (const item of primaryNavigation) {
-      if (!["home", "games", "library", "reviews", "news", "forYou", "community", "friends", "messages", "findTeam", "events", "hardware", "campaigns", "performance"].includes(item.id)) {
+      if (!["home", "games", "library", "reviews", "news", "forYou", "community", "messages", "findTeam", "events", "hardware", "campaigns", "performance"].includes(item.id)) {
         expect(item.href).toBeUndefined();
       }
     }

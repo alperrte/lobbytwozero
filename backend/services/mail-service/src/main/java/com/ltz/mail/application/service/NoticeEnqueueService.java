@@ -19,6 +19,7 @@ import com.ltz.mail.domain.exception.MailErrorCode;
 import com.ltz.mail.domain.exception.MailException;
 import com.ltz.mail.infrastructure.config.PlatformProperties;
 import com.ltz.mail.infrastructure.config.WorkerProperties;
+import com.ltz.mail.infrastructure.persistence.repository.ErasedAccountRepository;
 import com.ltz.mail.infrastructure.persistence.repository.MailMessageRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,8 @@ import lombok.extern.slf4j.Slf4j;
  * <ul>
  *   <li>alıcı adresi YAZILMAZ: yalnız {@code accountId} saklanır, adres gönderim anında Auth'tan çözülür;</li>
  *   <li>içerik doğrulanır (kontrol ve çift yönlü yönlendirme karakterleri yok, düğme adresi izinli host + https);</li>
- *   <li>çağıran başına ve hesap başına saatlik hız sınırı uygulanır (aşılırsa {@code 429}).</li>
+ *   <li>çağıran başına ve hesap başına saatlik hız sınırı uygulanır (aşılırsa {@code 429});</li>
+ *   <li>verisi silinmiş hesaba ait istek kabul edilir ({@code 202}) ama kaydedilmez.</li>
  * </ul>
  * Hız sınırı yaklaşıktır: sayım ve yazım aynı işlemde yapılır, eşzamanlı çok istekte sınır kısa süre küçük farkla
  * aşılabilir; amaç kötüye kullanımı ve hatalı döngüyü durdurmaktır, kesin kota değildir.
@@ -53,6 +55,7 @@ public class NoticeEnqueueService {
     private final LinkPolicy linkPolicy;
     private final WorkerProperties worker;
     private final RecipientResolverPort resolver;
+    private final ErasedAccountRepository erased;
     private final Clock clock;
 
     @Transactional
@@ -61,10 +64,16 @@ public class NoticeEnqueueService {
             throw new MailException(MailErrorCode.PLATFORM_NOT_CONFIGURED);
         }
         validate(command.content());
+        erased.lock(command.accountId());
+        if (erased.isErased(command.accountId())) {
+            log.debug("Notice dropped for an erased account caller={}", caller);
+            return;
+        }
         Instant now = clock.instant();
         MailLocale locale = command.locale() == null ? MailLocale.TR : command.locale();
         String fingerprint = cipher.fingerprint(canonical(caller, command, locale));
 
+        // Tekrar kontrolü hız sınırından önce: aynı isteğin yeniden denenmesi kotadan düşmez.
         if (isRepeat(command.idempotencyKey(), fingerprint)) {
             return;
         }
@@ -108,6 +117,7 @@ public class NoticeEnqueueService {
     }
 
     private void validate(NoticeContent content) {
+        // Düğme yazısı ve adresi ya birlikte gelir ya hiç gelmez.
         boolean hasLabel = content.actionLabel() != null && !content.actionLabel().isBlank();
         boolean hasLink = content.actionLink() != null && !content.actionLink().isBlank();
         if (hasLabel != hasLink

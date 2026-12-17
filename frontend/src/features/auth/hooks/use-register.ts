@@ -10,7 +10,7 @@ import { useCooldown } from "./use-cooldown";
 
 /** Sunucunun alana bağladığı hatalar (istemci doğrulamasını aşan ya da yalnız sunucunun bildiği). */
 export type RegisterServerErrors = {
-  username?: "taken" | "invalid";
+  username?: "taken" | "notAllowed" | "invalid";
   email?: "invalid";
   password?: "weak" | "invalid";
 };
@@ -60,6 +60,8 @@ export function useRegister(api: RegistrationApi = authApi) {
       const code = authErrorCode(error);
       if (code === "USERNAME_TAKEN") {
         setServerErrors({ username: "taken" });
+      } else if (code === "USERNAME_NOT_ALLOWED") {
+        setServerErrors({ username: "notAllowed" });
       } else if (code === "WEAK_PASSWORD") {
         setServerErrors({ password: "weak" });
       } else if (code === "VALIDATION_FAILED") {

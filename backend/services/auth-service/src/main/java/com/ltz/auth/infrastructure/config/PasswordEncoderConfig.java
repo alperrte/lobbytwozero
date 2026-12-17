@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.ltz.auth.infrastructure.security.BoundedPasswordEncoder;
 
+/** Parola hash'leme: Argon2id, eşzamanlı hash sayısı sınırlı. */
 @Configuration(proxyBeanMethods = false)
 public class PasswordEncoderConfig {
 
@@ -29,6 +30,7 @@ public class PasswordEncoderConfig {
         // Hash önekine algoritma kimliği yazılır; ileride parametre/algoritma geçişi yeniden hash ile yapılabilir.
         PasswordEncoder delegating = new DelegatingPasswordEncoder(
                 ARGON2_ENCODING_ID, Map.of(ARGON2_ENCODING_ID, argon2));
+        // Her hash 19 MiB bellek ister; sınır olmazsa toplu giriş denemeleri belleği tüketir.
         return new BoundedPasswordEncoder(
                 delegating, properties.maxConcurrentHashes(), properties.acquireTimeout());
     }

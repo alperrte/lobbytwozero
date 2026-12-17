@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { editHref, type EditSection } from "./edit-sections";
 
@@ -48,13 +48,14 @@ export function Chips({ items, addSection }: { items: string[]; addSection?: Edi
 /** Boş değer. `addSection` verilirse (yalnız kendi profilinde) doğrudan ilgili düzenleme bölümüne giden "Ekle" bağlantısı gösterilir. */
 export function Empty({ addSection }: { addSection?: EditSection }) {
   const t = useTranslations("Profile");
+  const locale = useLocale();
   return (
     <span className="inline-flex items-center gap-2 text-text-secondary">
       {t("none")}
       {addSection ? (
         <>
           <span aria-hidden="true">·</span>
-          <Link href={editHref(addSection)} className="text-brand-text hover:underline">
+          <Link href={editHref(addSection, locale)} className="text-brand-text hover:underline">
             {t("add")}
           </Link>
         </>

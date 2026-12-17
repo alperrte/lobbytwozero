@@ -19,6 +19,7 @@ import com.ltz.mail.domain.entity.MailDeliveryAttempt;
 import com.ltz.mail.domain.entity.MailMessage;
 import com.ltz.mail.domain.enums.AttemptResult;
 import com.ltz.mail.domain.enums.MailLocale;
+import com.ltz.mail.domain.enums.MailStatus;
 import com.ltz.mail.infrastructure.config.WorkerProperties;
 import com.ltz.mail.infrastructure.persistence.repository.MailDeliveryAttemptRepository;
 import com.ltz.mail.infrastructure.persistence.repository.MailMessageRepository;
@@ -75,6 +76,7 @@ public class MailDispatchService {
 
     /** @return bu turda işlenen kayıt sayısı */
     public int dispatchDue() {
+        // İki aşama: önce kayıtlar kısa bir işlemde kiralanır, sonra her biri işlem dışında gönderilir.
         List<MailMessage> claimed = claim(clock.instant());
         for (MailMessage message : claimed) {
             process(message);
@@ -85,6 +87,7 @@ public class MailDispatchService {
     private List<MailMessage> claim(Instant now) {
         // execute(...) callback sonucunu olduğu gibi döndürür; lambda her yolda liste verdiği için sonuç null olamaz.
         return transaction.execute(status -> {
+            // Satır kilidi yalnız bu işlem boyunca sürer; sonrasında kaydı kiralama süresi korur.
             List<UUID> ids = messages.lockDueIds(now, worker.batchSize());
             if (ids.isEmpty()) {
                 return List.<MailMessage>of();
@@ -101,6 +104,7 @@ public class MailDispatchService {
         long startNanos = System.nanoTime();
         Outcome outcome;
         try {
+            // Süresi geçmiş kod veya bağlantı hiç gönderilmez.
             outcome = message.isExpired(startedAt) ? Outcome.expired() : send(message, startNanos);
         } catch (RuntimeException exception) {
             // İçerik/adres taşıyabilecek hata mesajı yazılmaz; yalnız tür loglanır.
@@ -163,6 +167,9 @@ public class MailDispatchService {
     }
 
     private void recordOutcome(MailMessage message, Outcome outcome, Instant now) {
+        // Sonuca göre kaydın durumu değişir, ayrıca her deneme geçmiş tablosuna yazılır.
+        // SMTP gönderimi ile bu kayıt tek işlem olamaz: arada çökülürse kira dolunca mail yeniden gönderilir
+        // (en az bir kez teslim).
         int attemptNo = message.getAttempts();
         switch (outcome.result()) {
             case SENT -> message.markSent(now);
@@ -179,6 +186,10 @@ public class MailDispatchService {
             });
             log.info("Mail attempt recorded messageId={} attempt={} result={} status={}", message.getId(), attemptNo,
                     outcome.result(), message.getStatus());
+            if (message.getStatus() == MailStatus.FAILED) {
+                log.warn("Mail permanently failed messageId={} type={} error={}", message.getId(), message.getType(),
+                        message.getLastErrorCode());
+            }
         } catch (DataAccessException exception) {
             // Kayıt yeniden kiralandı (iyimser kilit) ya da hesap silindi; sonuç atılır, e-posta tekrar denenebilir.
             log.warn("Mail attempt result discarded messageId={} cause={}", message.getId(),
@@ -191,6 +202,7 @@ public class MailDispatchService {
             message.markFailed(now, RETRIES_EXHAUSTED);
             return;
         }
+        // Bir sonraki deneme son geçerlilik anını aşacaksa beklemenin anlamı yok.
         Duration delay = retryPolicy.delayAfter(message.getAttempts(), message.getId());
         Instant next = now.plus(delay);
         if (!next.isBefore(message.getExpiresAt())) {

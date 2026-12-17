@@ -1,15 +1,22 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import type { Consents, Preferences, PrivacySettings } from "../types/settings.types";
 
+const deletionMounts = vi.hoisted(() => vi.fn());
 const session = { status: "authenticated" as "authenticated" | "guest" | "loading" };
 vi.mock("@/features/auth", () => ({
   useRequireSession: () => ({ status: session.status }),
-  AccountDeletionSection: () => null,
-  AccountSecuritySection: () => null,
+  AccountDeletionSection: () => {
+    useEffect(() => { deletionMounts(); }, []);
+    return null;
+  },
+  AccountSecuritySection: ({ onChanged }: { onChanged?: () => void }) => (
+    <button type="button" onClick={onChanged}>güvenlik-değişti</button>
+  ),
   AccountAgeSection: () => <div data-testid="age-section" />
 }));
 
@@ -214,10 +221,22 @@ describe("AccountSettings", () => {
     renderPage();
     const nav = await screen.findByRole("navigation", { name: "Ayar bölümleri" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["#privacy", "#consents", "#preferences", "#steam", "#security", "#age", "#deletion"]);
+    // Türkçe sayfada çapalar Türkçedir (İngilizcede #privacy … #deletion).
+    expect(hrefs).toEqual(["#gizlilik", "#rizalar", "#tercihler", "#steam", "#guvenlik", "#yas", "#silme"]);
     expect(nav).toHaveTextContent("Tehlikeli bölge");
     for (const href of hrefs) {
       expect(document.getElementById((href ?? "").slice(1))).not.toBeNull();
     }
+  });
+});
+
+describe("AccountSettings güvenlik → silme bölümü", () => {
+  it("güvenlik ayarı değişince silme bölümü hesap bilgisini yeniden okur", async () => {
+    deletionMounts.mockClear();
+    renderPage();
+    const change = await screen.findByRole("button", { name: "güvenlik-değişti" });
+    expect(deletionMounts).toHaveBeenCalledTimes(1);
+    fireEvent.click(change);
+    await waitFor(() => expect(deletionMounts).toHaveBeenCalledTimes(2));
   });
 });

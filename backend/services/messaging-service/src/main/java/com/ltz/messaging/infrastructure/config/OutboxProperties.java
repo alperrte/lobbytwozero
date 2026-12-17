@@ -11,9 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Outbox teslimi (MSG-16) ve saklama süresi. Teslim hedefi {@code adapter} ile seçilir: {@code unavailable}
- * (varsayılan; notification-service alıcı ucu ve Auth'ta messaging → notification çifti yok, olaylar bekler) ya da
- * {@code notification}. Adres ortak {@code NOTIFICATION_SERVICE_URL} değerinden gelir; yeni ENV yoktur.
+ * Outbox teslimi (MSG-16) ve saklama süresi. Teslim hedefi {@code adapter} ile seçilir: {@code notification}
+ * (varsayılan) ya da {@code unavailable} (olaylar gönderilmeden bekler). Adres ortak {@code NOTIFICATION_SERVICE_URL}
+ * değerinden gelir; yeni ENV yoktur.
  */
 @Validated
 @ConfigurationProperties("ltz.messaging.outbox")

@@ -48,6 +48,8 @@ export function summary(overrides: Partial<ConversationSummary> = {}): Conversat
     lastActivityAt: "2026-11-20T10:00:00.000Z",
     lastMessage: null,
     unreadCount: 0,
+    pinned: false,
+    muted: false,
     ...overrides
   };
 }
@@ -60,6 +62,7 @@ export function conversation(overrides: Partial<Conversation> = {}): Conversatio
     createdBy: ME,
     createdAt: "2026-11-20T09:00:00.000Z",
     myRole: "MEMBER",
+    muted: false,
     members: [
       { userId: ME, role: "MEMBER", joinedAt: "2026-11-20T09:00:00.000Z" },
       { userId: PEER, role: "MEMBER", joinedAt: "2026-11-20T09:00:00.000Z" }

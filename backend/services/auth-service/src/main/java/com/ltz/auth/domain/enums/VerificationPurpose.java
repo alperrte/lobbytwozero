@@ -1,5 +1,6 @@
 package com.ltz.auth.domain.enums;
 
+/** E-posta kodunun amacı; kod yalnız üretildiği amaç için kullanılabilir. */
 public enum VerificationPurpose {
     EMAIL_VERIFICATION,
     EMAIL_CHANGE,

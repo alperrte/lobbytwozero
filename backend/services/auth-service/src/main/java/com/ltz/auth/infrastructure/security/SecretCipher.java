@@ -58,6 +58,7 @@ public class SecretCipher {
         return keyVersion == currentVersion;
     }
 
+    // Her şifrelemede yeni nonce üretilir; GCM'de aynı anahtarla nonce tekrarı güvenliği bozar.
     public EncryptedSecret encrypt(byte[] plaintext, UUID accountId) {
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);

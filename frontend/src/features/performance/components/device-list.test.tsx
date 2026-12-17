@@ -8,7 +8,7 @@ import { DeviceList } from "./device-list";
 const { devices, session } = vi.hoisted(() => ({ devices: vi.fn(), session: { status: "authenticated", me: { accountId: "owner" } } }));
 vi.mock("@/features/auth", () => ({ useSession: () => session }));
 vi.mock("../services/performance-api", () => ({ performanceApi: { devices } }));
-vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href={String("/login")}>{children}</a> }));
+vi.mock("@/shared/lib/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 const setup = () => render(<NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul"><DeviceList /></NextIntlClientProvider>);
 
 describe("Performance devices", () => {

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.ltz.user.domain.entity.UserConsents;
 
+/** Açık rızalar; satırı olmayan kullanıcıda rıza yoktur. */
 public interface UserConsentsRepository extends JpaRepository<UserConsents, UUID> {
 
     List<UserConsents> findByUserIdIn(Collection<UUID> userIds);

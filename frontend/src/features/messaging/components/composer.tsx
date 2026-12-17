@@ -2,11 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
+import { takeMessageDraft } from "@/shared/lib/messaging/draft";
 import { Icon } from "@/shared/components/ui/icons";
 import { iconButtonClass } from "@/shared/components/ui/styles";
 import { usePopover } from "@/shared/hooks/use-popover";
 import { cn } from "@/shared/utils/cn";
 import { useMessaging } from "../hooks/use-messaging";
+import { useVoiceRecorder } from "../hooks/use-voice-recorder";
 import type { PersonView } from "../hooks/use-people";
 import { BODY_COUNTER_FROM, MAX_BODY_LENGTH, validateBody, type BodyIssue } from "../schemas/message-body";
 import { ImagePrepareError, prepareImage, ACCEPTED_IMAGE_TYPES } from "../services/image-prepare";
@@ -16,6 +18,7 @@ import type { Attachment, ConversationId, GifItem, Message } from "../types/mess
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker } from "./gif-picker";
 import { useMessageSnippet } from "./message-parts";
+import { VoiceBar } from "./voice-bar";
 
 type Upload =
   | { state: "preparing"; previewUrl: string }
@@ -25,6 +28,8 @@ type Upload =
 
 type ComposerProps = {
   conversationId: ConversationId;
+  /** Birebir sohbette karşı taraf; grupta yoktur. */
+  peerId?: string | null;
   replyTo: Message | null;
   replyAuthor: PersonView | null;
   onCancelReply: () => void;
@@ -32,12 +37,16 @@ type ComposerProps = {
   onSent: () => void;
 };
 
+const TYPING_SIGNAL_MS = 3_000;
+
 /**
  * Mesaj yazma alanı (MSG-06, MSG-17, MSG-18, MSG-19, MSG-22). Enter gönderir, Shift+Enter satır ekler (IME bileşimi sırasında
  * gönderilmez). Görsel seçilince istemcide küçültülür (≤1600 px, ≤1 MB) ve hemen yüklenir; ilerleme ve iptal gösterilir
- * (web-rules §7.2). Yüklenen görsel isteğe bağlı açıklamayla gönderilir; GIF seçilince doğrudan gönderilir.
+ * (web-rules §7.2). Yüklenen görsel isteğe bağlı açıklamayla gönderilir; GIF seçilince doğrudan gönderilir. Kutu boşken
+ * gönder düğmesinin yerinde mikrofon durur (MSG-21). Sohbet başına ayrı örnektir (`key`): taslak, yükleme ve kayıt
+ * başka sohbete taşınmaz.
  */
-export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, onSent }: ComposerProps) {
+export function Composer({ conversationId, peerId, replyTo, replyAuthor, onCancelReply, onSent }: ComposerProps) {
   const t = useTranslations("Messaging");
   const { api, send } = useMessaging();
   const snippet = useMessageSnippet();
@@ -46,19 +55,31 @@ export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, 
   const [upload, setUpload] = useState<Upload | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const typingSentAt = useRef(0);
+
+  /** En çok 3 sn'de bir "yazıyor" sinyali; gitmezse sohbet etkilenmez. */
+  function signalTyping(value: string) {
+    if (!value.trim() || Date.now() - typingSentAt.current < TYPING_SIGNAL_MS) return;
+    typingSentAt.current = Date.now();
+    api.typing(conversationId).catch(() => undefined);
+  }
   const errorId = useId();
   const counterId = useId();
   const { open: emojiOpen, setOpen: setEmojiOpen, close: closeEmoji, rootRef: emojiRoot, triggerRef: emojiTrigger } = usePopover();
   const { open: gifOpen, setOpen: setGifOpen, close: closeGif, rootRef: gifRoot, triggerRef: gifTrigger } = usePopover();
 
-  // Sohbet değişince taslak ve yükleme sıfırlanır (başka sohbete yanlışlıkla gönderilmez).
-  const [shownFor, setShownFor] = useState(conversationId);
-  if (shownFor !== conversationId) {
-    setShownFor(conversationId);
-    setBody("");
-    setIssue(null);
-    setUpload(null);
-  }
+  // Başka ekrandan hazır metinle gelindiyse (ör. ilan kartı) kutu onunla açılır; yazılmış metin ezilmez.
+  useEffect(() => {
+    if (!peerId) return;
+    // Zamanlayıcı: sohbet değişimindeki sıfırlamadan sonra uygulanır; erken sökülürse metin depoda kalır.
+    const timer = setTimeout(() => {
+      const draft = takeMessageDraft(peerId);
+      if (!draft) return;
+      setBody((current) => current || draft);
+      textareaRef.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [conversationId, peerId]);
 
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus();
@@ -147,6 +168,13 @@ export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, 
     textareaRef.current?.focus();
   }
 
+  const voice = useVoiceRecorder(conversationId, (attachment, voiceUrl) => {
+    send(conversationId, { attachment, previewUrl: voiceUrl, replyTo: replyTo ?? undefined });
+    onCancelReply();
+    onSent();
+  });
+  const recording = voice.status === "recording" || voice.status === "ready" || voice.status === "sending";
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     submit();
@@ -215,7 +243,17 @@ export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, 
         </div>
       ) : null}
 
-      <div className="flex items-end gap-1.5">
+      {voice.errorKey ? (
+        <p role="alert" className="mb-2 px-1 text-xs text-brand-text">
+          {t(`errors.${voice.errorKey}`)}
+        </p>
+      ) : null}
+
+      {recording ? (
+        <VoiceBar status={voice.status} seconds={voice.seconds} onCancel={voice.cancel} onSend={() => void voice.send()} />
+      ) : null}
+
+      <div className={cn("flex items-end gap-1.5", recording && "hidden")}>
         <div ref={emojiRoot} className="relative">
           <button
             ref={emojiTrigger}
@@ -296,12 +334,25 @@ export function Composer({ conversationId, replyTo, replyAuthor, onCancelReply, 
           onChange={(event) => {
             setBody(event.target.value);
             if (issue) setIssue(null);
+            signalTyping(event.target.value);
           }}
           onKeyDown={onKeyDown}
           className="max-h-40 min-h-10 flex-1 resize-none rounded-xl border border-transparent bg-surface-elevated px-3.5 py-2 text-sm text-text-primary [field-sizing:content] placeholder:text-text-secondary hover:border-control-border focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-invalid:border-primary"
         />
+        {voice.supported && !canSend && !upload ? (
+          <button
+            type="button"
+            onClick={() => void voice.start()}
+            disabled={voice.status === "starting"}
+            aria-label={t("composer.record")}
+            className={cn(iconButtonClass, "disabled:opacity-50")}
+          >
+            <Icon name="mic" />
+          </button>
+        ) : null}
         <button
           type="submit"
+          hidden={voice.supported && !canSend && !upload}
           disabled={!canSend}
           aria-label={t("composer.send")}
           className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"

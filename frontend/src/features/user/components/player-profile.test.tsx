@@ -7,6 +7,8 @@ import type { PublicProfile } from "../types/players.types";
 
 const session = { value: { status: "guest" } as unknown };
 vi.mock("@/features/auth", () => ({ useSession: () => session.value, useRequireSession: () => session.value }));
+// Sosyal düğmeler kendi testlerinde (features/social) doğrulanır.
+vi.mock("@/features/social", () => ({ ProfileSocialActions: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/tr/oyuncular/x",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
@@ -56,6 +58,20 @@ describe("PlayerProfile", () => {
     expect(await screen.findByText("Ali")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: tr.Players.profile.signIn })).toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("biyografisi boş başka oyuncuda üçüncü kişi metni, kendi açık profilinde 'sen' metni çıkar", async () => {
+    const details = { bio: null, country: null, playerTypes: [], favoriteGenres: [], favoritePlatforms: [], steam: null };
+    session.value = { status: "authenticated", me: { accountId: "11111111-1111-4111-8111-111111111111" } };
+    getPublicProfile.mockResolvedValue(profile({ details }));
+    renderIt();
+    expect(await screen.findByText(tr.Players.profile.emptyBio)).toBeInTheDocument();
+    expect(screen.queryByText(tr.Profile.emptyBio)).not.toBeInTheDocument();
+    cleanup();
+
+    session.value = { status: "authenticated", me: { accountId: ID } };
+    renderIt();
+    expect(await screen.findByText(tr.Profile.emptyBio)).toBeInTheDocument();
   });
 
   it("Steam bağlantısını güvenli dış bağlantı olarak açar", async () => {

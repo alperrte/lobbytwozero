@@ -2,11 +2,9 @@
 
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { GameCover } from "@/features/game/components/game-cover";
-import { GamePicker } from "@/features/game/components/game-picker";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
-import { ModalDialog } from "@/shared/components/ui/modal-dialog";
+import { DateTimePicker } from "@/shared/components/ui/date-time-picker";
 import { Select } from "@/shared/components/ui/select";
 import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
@@ -18,6 +16,7 @@ import {
   addRole,
   emptyForm,
   formFromListing,
+  isoToLocal,
   length,
   localToIso,
   toCreateInput,
@@ -30,6 +29,7 @@ import {
 import { lfpApi } from "../services/lfp-api";
 import { fieldErrorsOf, lfpErrorKey } from "../services/lfp-errors";
 import { PLATFORMS, type Listing, type Platform } from "../types/lfp.types";
+import { GameCombobox } from "./game-combobox";
 import { ListingCard } from "./listing-card";
 import { LfpSessionGate, usePlatformLabel } from "./listing-parts";
 
@@ -93,7 +93,7 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
   const router = useRouter();
   const platformLabel = usePlatformLabel();
   const mode = listing ? "edit" : "create";
-  const visuals = useListingVisuals(useMemo(() => (listing ? [listing] : []), [listing]));
+  const visuals = useListingVisuals(useMemo(() => (listing ? [listing] : []), [listing]), meId);
   const [form, setForm] = useState<ListingFormState>(() => (listing ? formFromListing(listing, null) : emptyForm()));
   const [issues, setIssues] = useState<FormIssues>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -110,6 +110,12 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
+
+  // Geldiği sayfaya döner; adres doğrudan açıldıysa (geçmiş yoksa) ilgili listeye gider.
+  function goBack() {
+    if (window.history.length > 1) router.back();
+    else router.push(mode === "edit" ? "/find-team/mine" : "/find-team");
+  }
 
   const update = (patch: Partial<ListingFormState>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -179,7 +185,8 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
     ownerId: meId,
     gameId: form.gameId || "preview",
     gameTitle: form.gameTitle || t("form.previewGame"),
-    platform: (form.platform || "PC") as Platform,
+    // Seçilmeden boş kalır; kart platform etiketini çizmez.
+    platform: form.platform as Platform,
     skillLevel: form.skillLevel.trim() || null,
     roles: form.roles.length ? form.roles : [t("form.previewRole")],
     playersNeeded: form.playersNeeded,
@@ -196,14 +203,11 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
   };
 
   return (
-    <div className="space-y-5">
-      <nav aria-label={t("form.breadcrumb")} className="text-sm text-text-secondary">
-        <ol className="flex flex-wrap items-center gap-1.5">
-          <li><Link href="/find-team" className="hover:text-text-primary hover:underline">{t("active.title")}</Link></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" className="text-text-primary">{mode === "edit" ? t("form.editTitle") : t("form.createTitle")}</li>
-        </ol>
-      </nav>
+    <div className="ltz-rounded space-y-5">
+      <button type="button" onClick={goBack} className={buttonClass("secondary", "md")}>
+        <Icon name="chevron" className="size-4 rotate-90" />
+        {t("form.back")}
+      </button>
       <header>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{mode === "edit" ? t("form.editTitle") : t("form.createTitle")}</h1>
         <p className="mt-1.5 text-text-secondary">{mode === "edit" ? t("form.editSubtitle") : t("form.createSubtitle")}</p>
@@ -222,25 +226,26 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
               <div className="flex flex-col gap-1.5">
                 <span id={`${field("gameId")}-label`} className="text-sm font-medium">{t("form.game")} <Required /></span>
-                {form.gameId ? (
+                {form.gameId && !picking ? (
                   <div className="flex items-center gap-3 rounded-xl bg-surface-elevated p-2">
-                    <GameCover url={coverUrl} title={form.gameTitle} className="w-16 shrink-0 rounded-control" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{form.gameTitle}</span>
+                    <span className="min-w-0 flex-1 px-1.5 text-sm font-semibold [overflow-wrap:anywhere]">{form.gameTitle}</span>
                     {mode === "create" ? (
                       <button type="button" onClick={() => setPicking(true)} className={buttonClass("ghost", "sm")}>{t("form.changeGame")}</button>
                     ) : null}
                   </div>
                 ) : (
-                  <button
+                  <GameCombobox
                     id={field("gameId")}
-                    type="button"
-                    onClick={() => setPicking(true)}
-                    aria-describedby={describe("gameId")}
-                    className={cn(ovalControlClass, ovalControlSize.md, "flex items-center gap-2 text-start text-text-secondary", issues.gameId && "border-primary")}
-                  >
-                    <Icon name="search" className="size-4" />
-                    {t("form.pickGame")}
-                  </button>
+                    labelledBy={`${field("gameId")}-label`}
+                    describedBy={describe("gameId")}
+                    invalid={Boolean(issues.gameId)}
+                    autoFocus={picking}
+                    onCancel={() => setPicking(false)}
+                    onPick={(game) => {
+                      setPicking(false);
+                      update({ gameId: game.gameId, gameTitle: game.title, gameCoverUrl: game.coverUrl ?? null });
+                    }}
+                  />
                 )}
                 {mode === "edit" ? <p className="text-xs text-text-secondary">{t("form.gameLocked")}</p> : null}
                 <Issue id={`${field("gameId")}-issue`} text={issueText("gameId")} />
@@ -305,7 +310,7 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
                     inputMode="numeric"
                     min={LIMITS.playersMin}
                     max={LIMITS.playersMax}
-                    value={form.playersNeeded}
+                    value={form.playersNeeded || ""}
                     aria-invalid={issues.playersNeeded ? true : undefined}
                     aria-describedby={describe("playersNeeded")}
                     onChange={(event) => update({ playersNeeded: Number.parseInt(event.target.value, 10) || 0 })}
@@ -341,7 +346,7 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
           <FormSection icon="calendar" title={t("form.sections.time")}>
             <div className="grid gap-4 md:grid-cols-2">
               <DateTimeField id={field("playTimeStart")} label={t("form.playStart")} optional={t("form.optional")} value={form.playTimeStart} issue={issueText("playTimeStart")} onChange={(value) => update({ playTimeStart: value, ...(value ? {} : { playTimeEnd: "" }) })} />
-              <DateTimeField id={field("playTimeEnd")} label={t("form.playEnd")} optional={t("form.optional")} value={form.playTimeEnd} issue={issueText("playTimeEnd")} disabled={!form.playTimeStart} onChange={(value) => update({ playTimeEnd: value })} />
+              <DateTimeField id={field("playTimeEnd")} label={t("form.playEnd")} optional={t("form.optional")} value={form.playTimeEnd} issue={issueText("playTimeEnd")} disabled={!form.playTimeStart} key={form.playTimeStart ? "end" : "end-empty"} onChange={(value) => update({ playTimeEnd: value })} />
               <p className="-mt-2 text-xs text-text-secondary md:col-span-2">{t("form.playHint")}</p>
 
               <div className="flex flex-col gap-1.5">
@@ -417,7 +422,7 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
           </h2>
           <ListingCard
             listing={preview}
-            owner={{ userId: meId, name: t("form.you"), handle: null, avatarUrl: null }}
+            owner={visuals.self(t("form.you"))}
             game={{ title: preview.gameTitle, coverUrl }}
             mine={false}
             contacting={false}
@@ -428,16 +433,6 @@ function ListingFormScreen({ meId, listing }: Readonly<{ meId: string; listing?:
         </aside>
       </div>
 
-      {picking ? (
-        <ModalDialog title={t("form.pickGame")} onClose={() => setPicking(false)} closeLabel={t("filters.close")}>
-          <GamePicker
-            onPick={(game) => {
-              setPicking(false);
-              update({ gameId: game.gameId, gameTitle: game.title, gameCoverUrl: game.coverUrl ?? null });
-            }}
-          />
-        </ModalDialog>
-      ) : null}
     </div>
   );
 }
@@ -488,20 +483,32 @@ function ChoiceChip({ name, checked, onChange, label, icon }: Readonly<{ name: s
 }
 
 function DateTimeField({ id, label, optional, value, issue, disabled = false, onChange }: Readonly<{ id: string; label: string; optional: string; value: string; issue: string | null; disabled?: boolean; onChange: (value: string) => void }>) {
+  const t = useTranslations("Lfp.form.picker");
+  // Düzenlemede kayıtlı başlangıç geçmiş bir gün olabilir; takvim onu geçersiz saymasın (sunucu kuralıyla aynı).
+  const [earliest] = useState(() => {
+    const today = isoToLocal(new Date().toISOString()).slice(0, 10);
+    const saved = value.slice(0, 10);
+    return saved && saved < today ? saved : today;
+  });
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 md:col-span-2">
       <label htmlFor={id} className="text-sm font-medium">
         {label} <span className="font-normal text-text-secondary">{optional}</span>
       </label>
-      <input
+      <DateTimePicker
         id={id}
-        type="datetime-local"
-        value={value}
+        defaultValue={value}
+        defaultTime="20:00"
+        min={earliest}
         disabled={disabled}
-        aria-invalid={issue ? true : undefined}
-        aria-describedby={issue ? `${id}-issue` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(ovalControlClass, ovalControlSize.md, "[color-scheme:light_dark] aria-invalid:border-primary")}
+        invalid={Boolean(issue)}
+        describedBy={issue ? `${id}-issue` : undefined}
+        onValueChange={onChange}
+        labels={{
+          placeholder: t("placeholder"), open: t("open", { field: label }), dialog: t("dialog"), today: t("today"), clear: t("clear"),
+          prevMonth: t("prevMonth"), nextMonth: t("nextMonth"), month: t("month"), year: t("year"),
+          invalid: t.raw("invalid") as string, hour: t("hour", { field: label }), minute: t("minute", { field: label })
+        }}
       />
       <Issue id={`${id}-issue`} text={issue} />
     </div>

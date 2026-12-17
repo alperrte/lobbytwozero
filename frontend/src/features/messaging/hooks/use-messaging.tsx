@@ -12,6 +12,7 @@ import {
   type ReactNode
 } from "react";
 import { messagingApi, type MessagingSource } from "../services/messaging-api";
+import { useTypingSignals } from "./use-typing";
 import { isAbort, messagingErrorKey } from "../services/messaging-errors";
 import { openMessagingStream } from "../services/messaging-stream";
 import { newClientMessageId } from "../schemas/message-body";
@@ -29,6 +30,7 @@ import type {
   UserId
 } from "../types/messaging.types";
 import { initialMessagingState, latestSeq, messagingReducer, type MessagingState } from "./messaging-reducer";
+import { announceUnreadChanged } from "./use-unread-total";
 
 /**
  * Mesajlaşma ekranının veri katmanı (component → hook → service). Tek bir canlı akış açar, sohbet listesini ve açık sohbetleri
@@ -51,6 +53,8 @@ export type SendDraft = {
 
 type MessagingContextValue = {
   state: MessagingState;
+  /** Sohbet başına şu an yazanlar. */
+  typing: ReadonlyMap<ConversationId, readonly UserId[]>;
   streamStatus: StreamStatus;
   api: MessagingSource;
   reloadList: () => void;
@@ -65,6 +69,10 @@ type MessagingContextValue = {
   react: (conversationId: ConversationId, messageId: MessageId, emoji: string | null) => Promise<void>;
   remove: (conversationId: ConversationId, messageId: MessageId, scope: DeleteScope) => Promise<void>;
   forward: (conversationId: ConversationId, messageId: MessageId, targets: ConversationId[]) => Promise<void>;
+  pinConversation: (conversationId: ConversationId, pinned: boolean) => Promise<void>;
+  pinMessage: (conversationId: ConversationId, messageId: MessageId, pinned: boolean) => Promise<void>;
+  muteConversation: (conversationId: ConversationId, muted: boolean) => Promise<void>;
+  clearConversation: (conversationId: ConversationId) => Promise<void>;
   openDirect: (userId: UserId) => Promise<Conversation>;
   createGroup: (title: string, memberIds: UserId[]) => Promise<Conversation>;
   conversationChanged: (conversation: Conversation) => void;
@@ -76,6 +84,8 @@ const MessagingContext = createContext<MessagingContextValue | null>(null);
 const LIST_PAGE = 20;
 const HISTORY_PAGE = 30;
 const SYNC_PAGE = 100;
+/** Arama ve "henüz yazışmadığın arkadaşlar" listesi tam olsun diye kalan sayfalar kendiliğinden bu kadar sohbete dek çekilir. */
+const AUTO_LOAD_LIMIT = 200;
 
 function emptyMessage(conversationId: ConversationId, meId: UserId, clientMessageId: string): Message {
   return {
@@ -151,6 +161,7 @@ export function MessagingProvider({
   });
 
   const listRequest = useRef<AbortController | null>(null);
+  const { typing, started: typingStarted, stopped: typingStopped } = useTypingSignals();
 
   const loadList = useCallback(
     (append: boolean) => {
@@ -186,6 +197,17 @@ export function MessagingProvider({
     [api]
   );
 
+  const loadPins = useCallback(
+    (conversationId: ConversationId) => {
+      api.pins(conversationId).then(
+        (page) => dispatch({ type: "pinsLoaded", conversationId, messages: page.items, marks: page.marks ?? [] }),
+        // En iyi çaba: sohbet açılışında ve sonraki değişiklikte yeniden denenir.
+        () => undefined
+      );
+    },
+    [api]
+  );
+
   /** Kaçırılan yeni mesajları `after` ile kayıpsız çeker; ardından son sayfayı yeniler (silme/tepki olayları `id` taşımaz). */
   const resyncThread = useCallback(
     async (conversationId: ConversationId) => {
@@ -209,19 +231,37 @@ export function MessagingProvider({
   useEffect(() => {
     loadList(false);
     const stop = stream({
-      onEvent: (event) => dispatch({ type: "stream", event }),
+      onEvent: (event) => {
+        if (event.type === "message") typingStopped(event.data.conversationId, event.data.senderId);
+        if (event.type === "typing") typingStarted(event.data.conversationId, event.data.userId);
+        else if (event.type === "pins") loadPins(event.data.conversationId);
+        else if (event.type === "conversation") {
+          api.getConversation(event.data.conversationId).then(
+            (conversation) => dispatch({ type: "conversationUpdated", conversation }),
+            () => undefined // Bir sonraki liste yenilemesi güncel adı getirir.
+          );
+        } else dispatch({ type: "stream", event });
+      },
       onStatus: setStreamStatus,
       onResync: () => {
         loadList(false);
         const active = stateRef.current.activeId;
-        if (active) void resyncThread(active);
+        if (active) {
+          void resyncThread(active);
+          loadPins(active);
+        }
       }
     });
     return () => {
       stop();
       listRequest.current?.abort();
     };
-  }, [loadList, resyncThread, stream]);
+  }, [api, loadList, loadPins, resyncThread, stream, typingStarted, typingStopped]);
+
+  useEffect(() => {
+    const more = state.listStatus === "ready" && state.nextCursor !== null && !state.listError;
+    if (more && state.conversations.length < AUTO_LOAD_LIMIT) loadList(true);
+  }, [state.listStatus, state.nextCursor, state.listError, state.conversations.length, loadList]);
 
   // Bilinmeyen sohbetten mesaj geldi (ör. biri bizi gruba ekledi): listeyi sunucudan yenile.
   useEffect(() => {
@@ -246,12 +286,21 @@ export function MessagingProvider({
     lastMarked.current.set(conversationId, activeSeq);
     const timer = setTimeout(() => {
       api.markRead(conversationId, activeSeq).then(
-        (marker) => dispatch({ type: "markedRead", conversationId, unreadCount: marker.unreadCount }),
+        (marker) => {
+          dispatch({ type: "markedRead", conversationId, unreadCount: marker.unreadCount });
+          announceUnreadChanged();
+        },
         () => lastMarked.current.delete(conversationId)
       );
     }, 250);
     return () => clearTimeout(timer);
   }, [api, state.activeId, activeSeq, visible]);
+
+  // Yeni mesaj gelince kenar menüsü rozeti yoklamayı beklemeden yenilensin.
+  const unreadSum = state.conversations.reduce((sum, item) => sum + item.unreadCount, 0);
+  useEffect(() => {
+    if (unreadSum > 0) announceUnreadChanged();
+  }, [unreadSum]);
 
   const submit = useCallback(
     (conversationId: ConversationId, clientMessageId: string, input: SendMessageInput) => {
@@ -267,6 +316,7 @@ export function MessagingProvider({
   const value = useMemo<MessagingContextValue>(
     () => ({
       state,
+      typing,
       streamStatus,
       api,
       reloadList: () => loadList(false),
@@ -275,6 +325,7 @@ export function MessagingProvider({
         const thread = stateRef.current.threads[conversationId];
         if (!thread) loadThread(conversationId);
         else void resyncThread(conversationId);
+        loadPins(conversationId);
       },
       reloadThread: loadThread,
       loadOlder: (conversationId) => {
@@ -328,6 +379,25 @@ export function MessagingProvider({
           dispatch({ type: "stream", event: { type: "message", data: message } });
         }
       },
+      pinConversation: async (conversationId, pinned) => {
+        await api.pinConversation(conversationId, pinned);
+        dispatch({ type: "conversationPinned", conversationId, pinned });
+      },
+      pinMessage: async (conversationId, messageId, pinned) => {
+        await api.pinMessage(conversationId, messageId, pinned);
+        loadPins(conversationId);
+      },
+      muteConversation: async (conversationId, muted) => {
+        await api.muteConversation(conversationId, muted);
+        dispatch({ type: "conversationMuted", conversationId, muted });
+        announceUnreadChanged();
+      },
+      clearConversation: async (conversationId) => {
+        await api.clearConversation(conversationId);
+        lastMarked.current.delete(conversationId);
+        dispatch({ type: "conversationRemoved", conversationId });
+        announceUnreadChanged();
+      },
       openDirect: async (userId) => {
         const conversation = await api.openDirect(userId);
         dispatch({ type: "conversationOpened", conversation });
@@ -341,7 +411,7 @@ export function MessagingProvider({
       conversationChanged: (conversation) => dispatch({ type: "conversationUpdated", conversation }),
       conversationLeft: (conversationId) => dispatch({ type: "conversationRemoved", conversationId })
     }),
-    [state, streamStatus, api, loadList, loadThread, resyncThread, submit, meId]
+    [state, typing, streamStatus, api, loadList, loadPins, loadThread, resyncThread, submit, meId]
   );
 
   return <MessagingContext.Provider value={value}>{children}</MessagingContext.Provider>;

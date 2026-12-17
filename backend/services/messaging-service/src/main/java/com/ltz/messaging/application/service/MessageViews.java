@@ -50,8 +50,8 @@ public class MessageViews {
     }
 
     /**
-     * {@code viewer} için süsler. {@code membershipByConversation}, mesajların sohbetlerindeki izleyen üyeliğidir; üyeliği
-     * olmayan sohbetin mesajına alıntı "görüntülenemiyor" ve silme hakkı boş döner.
+     * {@code viewer} için süsler. {@code membershipByConversation}, mesajların sohbetlerindeki izleyen üyeliğidir;
+     * üyeliği olmayan sohbetin mesajına alıntı "görüntülenemiyor" ve silme hakkı boş döner.
      */
     public List<MessageView> decorate(UUID viewer, Map<UUID, ConversationMember> membershipByConversation,
                                       List<MessageView> views) {
@@ -81,6 +81,7 @@ public class MessageViews {
                 .toList();
     }
 
+    /** Tek mesaj görünümünü alıcıya özel alanlarla (alıntı, ek, tepki, silme süresi) tamamlar. */
     public MessageView decorate(UUID viewer, ConversationMember membership, MessageView view) {
         return decorate(viewer, Map.of(view.conversationId(), membership), List.of(view)).getFirst();
     }
@@ -137,6 +138,7 @@ public class MessageViews {
         return target.isDeleted() ? ReplyPreview.deleted(target) : ReplyPreview.visible(target);
     }
 
+    /** Alıntılanan mesajların önizlemeleri; alıcının göremediği "erişilemiyor" olur. */
     private Map<UUID, ReplyPreview> replyPreviews(UUID viewer, Map<UUID, ConversationMember> memberships,
                                                   List<MessageView> views) {
         Set<UUID> replyIds = views.stream()
@@ -155,6 +157,7 @@ public class MessageViews {
                 }));
     }
 
+    /** Mesajların tepki sayıları ve kullanıcının kendi tepkisi. */
     private Map<UUID, ReactionsView> reactionsOf(UUID viewer, List<MessageView> views) {
         List<UUID> ids = views.stream().map(MessageView::id).toList();
         if (ids.isEmpty()) {

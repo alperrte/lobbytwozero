@@ -52,8 +52,8 @@ public class MessageAppender {
     }
 
     /**
-     * {@code conversation} satırı kilitli olmalıdır. {@code afterSave} mesaj kaydedildikten sonra, yayından önce çalışır
-     * (ör. görsel bağlantısı); hata fırlatırsa transaction ile birlikte mesaj ve sıra da geri alınır.
+     * {@code conversation} satırı kilitli olmalıdır. {@code afterSave} mesaj kaydedildikten sonra, yayından önce
+     * çalışır (ör. görsel bağlantısı); hata fırlatırsa transaction ile birlikte mesaj ve sıra da geri alınır.
      *
      * @return gönderenin yükü, {@code SENT} durumuyla
      */
@@ -67,7 +67,8 @@ public class MessageAppender {
         List<ConversationMember> recipients = members.findActiveMembers(conversation.getId());
         Map<UUID, MessageView> payloads = views.forRecipients(MessageView.of(message), recipients);
         outbox.messageSent(new MessageSentEvent(message.getId(), conversation.getId(), conversation.getType(), seq,
-                senderId, recipients.stream().map(ConversationMember::getUserId)
+                senderId, recipients.stream().filter(recipient -> !recipient.isMuted())
+                        .map(ConversationMember::getUserId)
                         .filter(recipient -> !recipient.equals(senderId)).toList()), now);
         events.publishEvent(new MessageCreated(payloads));
         // Yeni mesajı henüz kimse okumadı; akış olayı durumsuz kalır (gönderene hub SENT ekler).

@@ -42,6 +42,7 @@ public class InternalEventController {
     }
 
     private static void authorize(EventEnvelopeRequest request, Jwt token) {
+        // Token'daki çağıran, zarfta yazan üreticiyle aynı olmalıdır.
         boolean callerMatchesProducer =
                 (TokenClaims.SERVICE_SUBJECT_PREFIX + request.producer()).equals(token.getSubject());
         boolean accountBound = !AUTH_PRODUCER.equals(request.producer())

@@ -98,10 +98,11 @@ describe("ProfileMenu oturum katmanı", () => {
     expect(screen.queryByRole("menuitem", { name: /Profil bilgisi/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Profilim" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Arkadaşlar" })).toHaveAttribute("href", "/tr/arkadaslar");
     expect(screen.getByRole("menuitem", { name: "Hesap ayarları" })).toBeInTheDocument();
     fireEvent.click(item);
 
-    expect(screen.getByText("Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?")).toBeInTheDocument();
+    expect(screen.getByText("Hesabından çıkış yapıyorsun. Emin misin?")).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
     expect(logout).not.toHaveBeenCalled();
   });
@@ -116,7 +117,7 @@ describe("ProfileMenu oturum katmanı", () => {
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/tr/giris"));
-    expect(screen.queryByText("Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?")).toBeNull();
+    expect(screen.queryByText("Hesabından çıkış yapıyorsun. Emin misin?")).toBeNull();
   });
 
   it("vazgeçilirse çıkış yapılmaz ve yönlendirme olmaz", () => {
@@ -129,7 +130,7 @@ describe("ProfileMenu oturum katmanı", () => {
 
     expect(logout).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.queryByText("Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?")).toBeNull();
+    expect(screen.queryByText("Hesabından çıkış yapıyorsun. Emin misin?")).toBeNull();
   });
 
   it("sunucu çıkışı reddederse giriş ekranına yönlendirilmez", async () => {
@@ -141,7 +142,7 @@ describe("ProfileMenu oturum katmanı", () => {
     fireEvent.click(screen.getByRole("button", { name: "Evet, çıkış yap" }));
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText("Hesabınızdan çıkış yapıyorsunuz. Emin misiniz?")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Hesabından çıkış yapıyorsun. Emin misin?")).toBeNull());
     expect(replace).not.toHaveBeenCalled();
   });
 

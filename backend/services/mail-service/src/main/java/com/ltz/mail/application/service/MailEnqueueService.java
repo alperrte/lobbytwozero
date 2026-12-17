@@ -15,6 +15,7 @@ import com.ltz.mail.domain.enums.MailType;
 import com.ltz.mail.domain.exception.MailErrorCode;
 import com.ltz.mail.domain.exception.MailException;
 import com.ltz.mail.infrastructure.config.WorkerProperties;
+import com.ltz.mail.infrastructure.persistence.repository.ErasedAccountRepository;
 import com.ltz.mail.infrastructure.persistence.repository.MailMessageRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,10 @@ import lombok.extern.slf4j.Slf4j;
  * kesintisinde istek kaybolmaz. Kod/bağlantı şifreli yazılır, düz hâli hiçbir yerde tutulmaz ve loglanmaz.
  *
  * <p>Idempotency: aynı {@code idempotencyKey} + aynı içerik ikinci kez e-posta üretmez (sessizce kabul); aynı anahtar
- * farklı içerikle gelirse {@code 409}. İçerik karşılaştırması anahtarlı parmak iziyledir (düz özet değil).
+ * farklı içerikle gelirse {@code 409}. İçerik karşılaştırması anahtarlı parmak iziyledir (düz özet değil). Dil içeriğe
+ * dahil değildir: çağıran yeniden denemede dili farklı çözebilir, ilk kaydedilen dil geçerli kalır.
+ *
+ * <p>Verisi silinmiş hesaba geç ulaşan istek kabul edilir ({@code 202}) ama kaydedilmez; adres yeniden yazılmaz.
  */
 @Slf4j
 @Service
@@ -40,14 +44,23 @@ public class MailEnqueueService {
     private final PayloadCipherPort cipher;
     private final LinkPolicy linkPolicy;
     private final WorkerProperties worker;
+    private final ErasedAccountRepository erased;
     private final Clock clock;
 
     @Transactional
     public void enqueue(MailCommand command) {
         Instant now = clock.instant();
         validate(command, now);
+        // Kilit, aynı hesabın silinmesiyle yarışı önler: önce kilitle, sonra silinmiş mi bak.
+        erased.lock(command.accountId());
+        if (erased.isErased(command.accountId())) {
+            log.debug("Mail dropped for an erased account type={}", command.type());
+            return;
+        }
         String email = command.recipientEmail().strip();
+        // Parmak izi, aynı idempotency anahtarıyla gelen ikinci isteğin aynı içerik olup olmadığını anlamak için.
         String fingerprint = cipher.fingerprint(canonical(command, email));
+        // Kimlik şifrelemeden önce üretilir: şifreli içerik bu kayda bağlanır (AAD).
         UUID messageId = UUID.randomUUID();
         byte[] encrypted = cipher.encrypt(messageId, PayloadCodec.encode(command.payload()));
         Instant expiresAt = now.plus(lifetime(command.payload()));
@@ -60,6 +73,7 @@ public class MailEnqueueService {
             log.info("Mail queued messageId={} type={}", messageId, command.type());
             return;
         }
+        // Buraya düşüldüyse anahtar daha önce kullanılmış; içerik aynıysa sessizce kabul, farklıysa 409.
         String existing = messages.findRequestHashByIdempotencyKey(command.idempotencyKey())
                 .orElseThrow(() -> new MailException(MailErrorCode.TEMPORARILY_UNAVAILABLE));
         if (!MessageDigest.isEqual(existing.getBytes(StandardCharsets.UTF_8), fingerprint.getBytes(StandardCharsets.UTF_8))) {
@@ -73,6 +87,7 @@ public class MailEnqueueService {
         if (payload.link() != null) {
             linkPolicy.requireAllowed(payload.link());
         }
+        // Süresi olmayan istek güvenlik bildirimidir; olay zamanı zorunlu ve gelecekte olamaz (küçük saat farkı hariç).
         boolean notification = payload.validitySeconds() == null;
         if (notification && (payload.occurredAt() == null || payload.occurredAt().isAfter(now.plus(MAX_FUTURE_SKEW)))) {
             throw new MailException(MailErrorCode.INVALID_OCCURRED_AT);
@@ -89,10 +104,10 @@ public class MailEnqueueService {
     private static String canonical(MailCommand command, String email) {
         MailPayload payload = command.payload();
         MailType type = command.type();
+        // Alanlar ayırıcıyla birleştirilir; yoksa "ab"+"c" ile "a"+"bc" aynı parmak izini verirdi.
         StringBuilder canonical = new StringBuilder();
         for (String part : new String[] {
                 type.name(), command.accountId().toString(), email,
-                command.locale() == null ? "" : command.locale().code(),
                 payload.code() == null ? "" : payload.code(),
                 payload.link() == null ? "" : payload.link(),
                 payload.validitySeconds() == null ? "" : payload.validitySeconds().toString(),

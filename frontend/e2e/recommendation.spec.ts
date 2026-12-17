@@ -134,7 +134,7 @@ test("oyun önerisi: filtresiz istek boş döndüğünde oyun tercihlerine yönl
   await results.getByRole("link", { name: "Profili düzenle" }).click();
   await expect(page).toHaveURL("/tr/profil/duzenle");
   await main.getByRole("link", { name: "Oyun tercihleri" }).click();
-  await expect(page).toHaveURL("/tr/profil/duzenle#prefs");
+  await expect(page).toHaveURL("/tr/profil/duzenle#oyun-tercihleri");
   await expect(main.getByRole("heading", { name: "Oyun tercihleri" })).toBeInViewport();
 });
 

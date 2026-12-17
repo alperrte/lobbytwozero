@@ -1,14 +1,14 @@
 /**
  * Gönderim öncesi görsel hazırlığı (MSG-17, web-rules §7.2). Nihai doğrulama sunucudadır (magic byte, boyut, EXIF temizliği);
  * istemci yalnız gereksiz yüklemeyi önler:
- * - Yalnız PNG, JPEG ve GIF kabul edilir (sunucunun izin listesi).
+ * - PNG, JPEG, GIF ve WebP seçilebilir. Sunucunun izin listesinde WebP yoktur; tarayıcıda PNG'ye (büyükse JPEG'e) çevrilir.
  * - GIF yeniden kodlanmaz (animasyon korunur); 1 MB'ı aşarsa reddedilir.
  * - PNG/JPEG uzun kenarı 1600 px'i ya da boyutu 1 MB'ı aşıyorsa tuvalde küçültülür (sunucu işi ve veri kullanımı azalır).
  *   PNG küçültmeden sonra hâlâ büyükse JPEG'e çevrilir. Hâlâ 1 MB'ı aşarsa reddedilir.
  */
 export const MAX_UPLOAD_BYTES = 1_048_576;
 export const MAX_EDGE_PX = 1600;
-export const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"] as const;
+export const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
 export type PreparedImage = { blob: Blob; width: number | null; height: number | null };
 
@@ -78,7 +78,9 @@ export async function prepareImage(file: File, codec: ImageCodec = browserCodec)
   try {
     const target = fitWithin(decoded.width, decoded.height);
     const needsResize = target.width !== decoded.width || target.height !== decoded.height;
-    if (!needsResize && file.size <= MAX_UPLOAD_BYTES) {
+    // Sunucu WebP kabul etmez: küçük olsa da yeniden kodlanır.
+    const outputType = file.type === "image/webp" ? "image/png" : file.type;
+    if (!needsResize && file.size <= MAX_UPLOAD_BYTES && outputType === file.type) {
       return { blob: file, width: decoded.width, height: decoded.height };
     }
     const canvas = document.createElement("canvas");
@@ -86,7 +88,7 @@ export async function prepareImage(file: File, codec: ImageCodec = browserCodec)
     canvas.height = target.height;
     decoded.draw(canvas);
 
-    let blob = await codec.encode(canvas, file.type, file.type === "image/jpeg" ? 0.85 : undefined);
+    let blob = await codec.encode(canvas, outputType, outputType === "image/jpeg" ? 0.85 : undefined);
     if (!blob || blob.size > MAX_UPLOAD_BYTES) {
       blob = await codec.encode(canvas, "image/jpeg", 0.8);
     }

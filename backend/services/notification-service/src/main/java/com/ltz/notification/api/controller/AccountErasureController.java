@@ -14,28 +14,23 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ltz.notification.application.service.AccountErasureService;
 import com.ltz.notification.infrastructure.security.TokenClaims;
 
-/**
- * Auth → notification hesap verisi silme (iç uç). Yalnız {@code scope=account:erase} taşıyan servis token'ıyla çağrılır;
- * çağıran tam olarak {@code svc:auth-service} olmalı ve {@code account_id} claim'i yoldaki hesapla aynı olmalıdır.
- * İşlem idempotenttir: veri olmasa da {@code 204} döner.
- */
+import lombok.RequiredArgsConstructor;
+
+/** Auth → Notification hesap verisi silme (iç uç). Çağıran Auth olmalı ve token yoldaki hesaba bağlı olmalıdır. */
 @RestController
+@RequiredArgsConstructor
 public class AccountErasureController {
 
-	private final AccountErasureService erasureService;
+    private final AccountErasureService erasure;
 
-	public AccountErasureController(AccountErasureService erasureService) {
-		this.erasureService = erasureService;
-	}
-
-	@DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {
-		boolean fromAuth = TokenClaims.AUTH_SERVICE_SUBJECT.equals(token.getSubject());
-		boolean boundToThisAccount = accountId.toString().equals(token.getClaimAsString(TokenClaims.ACCOUNT_ID));
-		if (!fromAuth || !boundToThisAccount) {
-			throw new AccessDeniedException("Service token is not valid for this erasure");
-		}
-		erasureService.erase(accountId);
-	}
+    @DeleteMapping("/internal/v1/accounts/{accountId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {
+        boolean fromAuth = TokenClaims.AUTH_SERVICE_SUBJECT.equals(token.getSubject());
+        boolean boundToThisAccount = accountId.toString().equals(token.getClaimAsString(TokenClaims.ACCOUNT_ID));
+        if (!fromAuth || !boundToThisAccount) {
+            throw new AccessDeniedException("Service token is not valid for this erasure");
+        }
+        erasure.erase(accountId);
+    }
 }

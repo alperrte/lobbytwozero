@@ -44,6 +44,7 @@ public class AttemptThrottleService {
         AtomicBoolean lockEngaged = new AtomicBoolean();
         Duration remainingLock = transactionTemplate.execute(status -> {
             Instant now = clock.instant();
+            // Sayaç doğrulamadan ÖNCE artırılır: paralel istekler sınırı aşamaz.
             repository.insertIfAbsent(keyHash, now);
             AttemptThrottle throttle = repository.findByKeyHashForUpdate(keyHash).orElseThrow();
             if (throttle.isLockedAt(now)) {
@@ -62,6 +63,7 @@ public class AttemptThrottleService {
         }
     }
 
+    /** Başarılı doğrulamadan sonra sayacı sıfırlar. */
     public void clear(String keyHash) {
         transactionTemplate.executeWithoutResult(status -> repository.findByKeyHashForUpdate(keyHash)
                 .ifPresent(throttle -> throttle.reset(clock.instant())));

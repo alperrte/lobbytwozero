@@ -31,8 +31,8 @@ import com.ltz.messaging.domain.exception.MessagingException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Tüm hatalar RFC 9457 ProblemDetail + {@code code} döner. Gövdeye gönderilen değer, istenen yol, stack trace, SQL ya da
- * mesaj içeriği yazılmaz; doğrulama hatalarında yalnız alan adı ve kural kodu bulunur.
+ * Tüm hatalar RFC 9457 ProblemDetail + {@code code} döner. Gövdeye gönderilen değer, istenen yol, stack trace, SQL ya
+ * da mesaj içeriği yazılmaz; doğrulama hatalarında yalnız alan adı ve kural kodu bulunur.
  */
 @Slf4j
 @RestControllerAdvice

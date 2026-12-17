@@ -25,5 +25,8 @@ public record OutboxProperties(
         @NotNull Duration baseBackoff,
         @NotNull Duration maxBackoff,
         /** FAILED olay bu aralikla yavas kurtarma denemesine alinir (otomatik kurtarma; olay kaybolmaz). */
-        @NotNull Duration failedRetryInterval) {
+        @NotNull Duration failedRetryInterval,
+        /** Teslim edilmiş olayların ve eskiyen bildirim olaylarının saklanma süresi. */
+        @NotNull Duration retention,
+        @NotNull Duration cleanupInterval) {
 }

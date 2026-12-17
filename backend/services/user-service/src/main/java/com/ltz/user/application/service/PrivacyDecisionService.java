@@ -78,6 +78,7 @@ public class PrivacyDecisionService {
 
         return ids.stream().map(owner -> {
             UserProfile profile = found.get(owner);
+            // Hiç ayar kaydetmemiş kullanıcı için varsayılanlar geçerlidir.
             PrivacySettings privacy = stored.getOrDefault(owner, PrivacySettings.defaults(owner));
             boolean visibleAccount = profile == null || profile.isPubliclyVisible();
             Optional<PrivacyField> section = field.profileField();
@@ -85,6 +86,7 @@ public class PrivacyDecisionService {
                     : section.map(privacy::visibilityOf).orElse(Visibility.PUBLIC);
             boolean isFriend = friends.contains(owner);
             ViewerRelation relation = relation(viewer, owner, isFriend);
+            // Sahip hep görür; diğerleri için veri güvenilir, hesap görünür, engelsiz ve kurala uygun olmalı.
             boolean allowed = relation == ViewerRelation.OWNER
                     || (trusted && profile != null && visibleAccount && !blocked.contains(owner)
                         && (section.isEmpty()

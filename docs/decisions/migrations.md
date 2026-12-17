@@ -20,8 +20,8 @@
 - V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
 
 ## KEREM
-- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`; sıradaki boş V70)
-- V71–V80      → USER-SERVICE
+- V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
+- V71–V80      → USER-SERVICE (V71–V78 kullanıldı; V78 oyuncu türü sınırı 5, V79–V80 boş)
 - V81–V90      → MAIL-SERVICE
 
 ## NISA
@@ -37,7 +37,7 @@
 - V141–V150    → LFP-SERVICE (V141–V142 kullanıldı; V142 GAME-26 katılımcı kaydı, V143–V150 boş)
 
 ## ORTAK SERVİSLER
-- V151–V160    → NOTIFICATION-SERVICE (V151 kullanıldı: bildirim, tercih ve inbox tabloları)
+- V151–V160    → NOTIFICATION-SERVICE (V151–V153 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa); V154–V160 boş)
 - V161–V170    → ADMIN-SERVICE
 
 Bu iki ortak servisin migration sorumlusu,
@@ -46,6 +46,12 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 ---
 
 ## Migration Kuralları
+
+### User V78 — oyuncu türü sınırı 5, 2026-12-14
+
+- `V78__allow_five_player_types.sql`, V71'deki `ck_user_profiles_player_types` kısıtını kaldırıp `cardinality(player_types) <= 5`
+  ile yeniden ekler (önceki sınır 2). Kayıtlı profiller en çok 2 tür taşıdığı için veri değişmez. V71 dosyası korunur.
+  Uygulama tarafı: `PlayerType.MAX_PER_PROFILE = 5`, frontend `MAX_PLAYER_TYPES = 5`. Kalan boş numaralar V79–V80.
 
 ### Recommendation V13 — katalogdan oyun önerileri, 2026-11-30
 
@@ -93,12 +99,14 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 - **Gelecek için ilke:** uygulanmış migration değişikliği yeniden yapılmaz; yeni şema değişikliği yeni numarayla yazılır. Migration sayısını azaltmanın doğru yolu canlıya
   çıkmadan hemen önce tek başlangıç dosyasına indirmektir (baseline squash).
 
-### Event → Notification bildirim entegrasyonu — Event V120 ve Notification V151, 2026-12-15
+### Event → Notification bildirim entegrasyonu — Event V120 ve Notification V153, 2026-12-15 (main birleşmesiyle 2026-12-17 güncellendi)
 
 - Kullanıcı (Nisa) Event ve Notification servislerinde bu entegrasyon için değişiklik yetkisini açıkça verdi; Notification yalnız V151–V160 aralığını kullanır.
 - **Event V120** (`V120__create_outbox_and_event_reminders.sql`, Event aralığının SON numarası): yeni tablolar `outbox_events` (docs/database.md §2.4; durumlara ek olarak `DISCARDED`: teslim anında geçersizleşen hatırlatma gönderilmeden kapatılır) ve `event_reminders` (PK `(event_id, user_id, starts_at)`, FK `events` on delete cascade). ALTER yok. **Event aralığı V111–V120 artık dolu:** sonraki Event şema değişikliği için ekip kararıyla yeni aralık gerekir.
-- **Notification V151** (`V151__create_notification_tables.sql`): `inbox_events`, `notifications` (UQ `(user_id, source_event_id)`, params jsonb ≤ 4 KB), `notification_preferences` (PK `(user_id, type, channel)`, kanal `IN_APP | EMAIL`). database.md §3.17'deki `announcements`/`announcement_reads` bu görevin kapsamında değildir, oluşturulmadı.
-- Uygulanmış hiçbir migration değiştirilmedi.
+- **Notification V151 çakışması (2026-12-17):** Event dalında bağımsız yazılmış bir `V151__create_notification_tables.sql` (`inbox_events`, `notifications`, `notification_preferences`) vardı; main'de aynı numarayla Umut'un ortak bildirim şeması (mesaj bildirimleri) ve V152 (arkadaşlık türleri) birleşti. Birleşmede **main'in V151 ve V152'si aynen korundu**; Event dalındaki V151 ve tercih tablosu (`notification_preferences`) kaldırıldı. Event bildirimleri main şemasına yeni migration ile eklendi.
+- **Notification V153** (`V153__add_event_notification_types.sql`): yalnız `notifications` CHECK kısıtlarını genişletir — tür `EVENT_REMINDER | EVENT_CANCELLED | EVENT_UPDATED`, hedef türü `EVENT`. Yeni tablo/kolon yok; etkinlik bilgisi mevcut `params` jsonb kolonunda tutulur.
+- **DEV notu:** DEV `notification_db` Event dalının eski V151'ini (checksum farklı) uyguladı. Main şemasıyla açılmadan önce yalnız bu veritabanı için sahibin onayıyla bir düzeltme gerekir (Flyway checksum uyuşmazlığı); onay alınmadan `flyway repair` veya sıfırlama yapılmaz.
+- Main'de uygulanmış hiçbir migration değiştirilmedi.
 
 ### GAME-26 kimlik koordinasyonu — Event ve LFP katılımcı migration'ları, 2026-12-11 (tam entegrasyon turu)
 

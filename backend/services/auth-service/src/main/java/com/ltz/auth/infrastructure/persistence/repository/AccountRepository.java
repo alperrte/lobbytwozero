@@ -18,6 +18,7 @@ import com.ltz.auth.domain.enums.AccountStatus;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+/** Hesaplar. {@code WithRoles} sorguları rolleri tek sorguda getirir; {@code ForUpdate} sorguları satır kilitler. */
 public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     boolean existsByUsernameNormalized(String usernameNormalized);

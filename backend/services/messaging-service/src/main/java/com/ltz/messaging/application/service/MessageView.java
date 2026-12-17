@@ -8,9 +8,9 @@ import com.ltz.messaging.domain.enums.MessageType;
 import com.ltz.messaging.domain.enums.ReadStatus;
 
 /**
- * Mesajın okuma modeli (geçmiş, sohbet listesi, gönderim yanıtı, SSE). İzleyene göre değişen alanlar ({@code readStatus},
- * {@code replyTo}, {@code reactions.mine}, {@code deletableForEveryoneUntil}) {@link MessageViews} ile eklenir.
- * {@code replyToMessageId} yalnız iç kullanım içindir; dışarıya {@code replyTo} önizlemesi çıkar.
+ * Mesajın okuma modeli (geçmiş, sohbet listesi, gönderim yanıtı, SSE). İzleyene göre değişen alanlar ({@code
+ * readStatus}, {@code replyTo}, {@code reactions.mine}, {@code deletableForEveryoneUntil}) {@link MessageViews} ile
+ * eklenir. {@code replyToMessageId} yalnız iç kullanım içindir; dışarıya {@code replyTo} önizlemesi çıkar.
  */
 public record MessageView(UUID id, UUID conversationId, long seq, UUID senderId, MessageType type, String body,
                           String clientMessageId, Instant createdAt, ReadStatus readStatus, AttachmentView attachment,

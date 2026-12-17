@@ -39,17 +39,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String CODE = "code";
 
+    /** İş kuralı hatalarını kendi HTTP kodu ve iletisiyle döner. */
     @ExceptionHandler(LfpException.class)
     ResponseEntity<ProblemDetail> handleLfp(LfpException exception) {
         LfpErrorCode errorCode = exception.errorCode();
         return respond(HttpStatus.valueOf(errorCode.httpStatus()), errorCode.name(), errorCode.detail());
     }
 
-    /** GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında da kodlu döner. */
+    /**
+     * GAME-26 yazma engeli (409 GAME_IDENTITY_OPERATION_IN_PROGRESS) ve koordinasyon hatası (503); kullanıcı uçlarında
+     * da kodlu döner.
+     */
     @ExceptionHandler(com.ltz.lfp.domain.exception.GameIdentityException.class)
     ResponseEntity<ProblemDetail> handleGameIdentity(com.ltz.lfp.domain.exception.GameIdentityException exception) {
         ProblemDetail problem = GameIdentityExceptionHandler.problem(exception);
-        return ResponseEntity.status(problem.getStatus()).contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return ResponseEntity.status(problem.getStatus())
+                .contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     /** İstek satırı başka bir işlem tarafından değiştirildi (@Version); istemci tekrar deneyebilir. */
@@ -74,6 +80,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access to this resource is denied.");
     }
 
+    /** Beklenmeyen hata loglanır; istemciye ayrıntı verilmez. */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);

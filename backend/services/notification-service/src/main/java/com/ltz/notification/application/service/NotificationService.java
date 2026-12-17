@@ -3,99 +3,87 @@ package com.ltz.notification.application.service;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import com.ltz.notification.api.dto.response.NotificationPageResponse;
-import com.ltz.notification.api.dto.response.NotificationResponse;
-import com.ltz.notification.application.port.CurrentUserPort;
-import com.ltz.notification.domain.exception.InvalidRequestException;
-import com.ltz.notification.domain.exception.InvalidRequestException.Code;
-import com.ltz.notification.domain.exception.NotificationNotFoundException;
-import com.ltz.notification.infrastructure.persistence.repository.NotificationJdbcRepository;
-import com.ltz.notification.infrastructure.persistence.repository.NotificationJdbcRepository.NotificationRow;
+import com.ltz.notification.domain.exception.NotificationErrorCode;
+import com.ltz.notification.domain.exception.NotificationException;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 
-/**
- * Kullanıcının kendi bildirimleri: liste (keyset), okunmamış sayısı, okundu işaretleme. Kullanıcı kimliği yalnız
- * doğrulanmış token'dan gelir; başka kullanıcının bildirimi 404 döner (varlığı sızdırılmaz).
- */
+import lombok.RequiredArgsConstructor;
+
+/** Kullanıcının kendi bildirimleri (FR-NOT): listeleme, okunmamış sayısı, okundu işaretleme. */
 @Service
+@RequiredArgsConstructor
 public class NotificationService {
 
-	static final int DEFAULT_LIMIT = 20;
-	static final int MAX_LIMIT = 50;
-	private static final int MAX_CURSOR_LENGTH = 128;
-	private static final String SEPARATOR = "|";
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final String SEPARATOR = "_";
 
-	private final NotificationJdbcRepository notifications;
-	private final CurrentUserPort currentUser;
-	private final Clock clock;
+    private final NotificationRepository notifications;
+    private final Clock clock;
 
-	public NotificationService(NotificationJdbcRepository notifications, CurrentUserPort currentUser, Clock clock) {
-		this.notifications = notifications;
-		this.currentUser = currentUser;
-		this.clock = clock;
-	}
+    /** İmleç: son satırın {@code updatedAt_id} bilgisinin Base64 hali; istemci için opaktır. */
+    private record Cursor(Instant at, UUID id) {
 
-	public NotificationPageResponse list(Integer limit, String cursor) {
-		UUID userId = currentUser.requireUserId();
-		int size = limit == null ? DEFAULT_LIMIT : limit;
-		if (size < 1 || size > MAX_LIMIT) {
-			throw new InvalidRequestException(Code.INVALID_PAGE_SIZE);
-		}
-		Instant afterCreatedAt = null;
-		UUID afterId = null;
-		if (cursor != null) {
-			String[] parts = decodeCursor(cursor);
-			afterCreatedAt = Instant.parse(parts[0]);
-			afterId = UUID.fromString(parts[1]);
-		}
-		List<NotificationRow> rows = notifications.page(userId, afterCreatedAt, afterId, size);
-		boolean hasMore = rows.size() > size;
-		List<NotificationRow> page = hasMore ? rows.subList(0, size) : rows;
-		String nextCursor = hasMore ? encodeCursor(page.getLast()) : null;
-		return new NotificationPageResponse(page.stream().map(NotificationResponse::from).toList(), nextCursor);
-	}
+        static Cursor parse(String value) {
+            try {
+                String text = new String(Base64.getUrlDecoder().decode(value), StandardCharsets.US_ASCII);
+                int split = text.indexOf(SEPARATOR);
+                return new Cursor(Instant.parse(text.substring(0, split)),
+                        UUID.fromString(text.substring(split + 1)));
+            } catch (RuntimeException exception) {
+                throw new NotificationException(NotificationErrorCode.INVALID_CURSOR, exception);
+            }
+        }
 
-	public int unreadCount() {
-		return notifications.countUnread(currentUser.requireUserId());
-	}
+        String encode() {
+            return Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString((at + SEPARATOR + id).getBytes(StandardCharsets.US_ASCII));
+        }
+    }
 
-	public void markRead(UUID notificationId) {
-		if (!notifications.markRead(currentUser.requireUserId(), notificationId, clock.instant())) {
-			throw new NotificationNotFoundException();
-		}
-	}
+    @Transactional(readOnly = true)
+    public NotificationPage list(UUID userId, boolean unreadOnly, String cursor, int limit) {
+        if (limit < 1 || limit > MAX_PAGE_SIZE) {
+            throw new NotificationException(NotificationErrorCode.INVALID_LIMIT);
+        }
+        Cursor before = cursor == null ? null : Cursor.parse(cursor);
+        List<NotificationRepository.Row> rows = notifications.page(userId, unreadOnly,
+                before == null ? null : before.at(), before == null ? null : before.id(), limit + 1);
+        if (rows.size() <= limit) {
+            return new NotificationPage(rows, null);
+        }
+        List<NotificationRepository.Row> page = rows.subList(0, limit);
+        NotificationRepository.Row last = page.getLast();
+        return new NotificationPage(page, new Cursor(last.updatedAt(), last.id()).encode());
+    }
 
-	public void markAllRead() {
-		notifications.markAllRead(currentUser.requireUserId(), clock.instant());
-	}
+    @Transactional(readOnly = true)
+    public int unreadCount(UUID userId) {
+        return notifications.unreadCount(userId);
+    }
 
-	static String encodeCursor(NotificationRow last) {
-		String raw = last.createdAt() + SEPARATOR + last.id();
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-	}
+    @Transactional
+    public void markRead(UUID userId, UUID id) {
+        if (!notifications.markRead(userId, id, now())) {
+            // Başkasının bildirimi de "yok" sayılır: varlığı açığa vurulmaz.
+            throw new NotificationException(NotificationErrorCode.NOTIFICATION_NOT_FOUND);
+        }
+    }
 
-	/** İmleç opaktır ve sıkı doğrulanır; bozuk/uzun imleç 400 {@code INVALID_CURSOR}. */
-	static String[] decodeCursor(String encoded) {
-		if (encoded.isEmpty() || encoded.length() > MAX_CURSOR_LENGTH) {
-			throw new InvalidRequestException(Code.INVALID_CURSOR);
-		}
-		try {
-			String raw = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
-			String[] parts = raw.split("\\" + SEPARATOR, -1);
-			if (parts.length != 2) {
-				throw new InvalidRequestException(Code.INVALID_CURSOR);
-			}
-			Instant.parse(parts[0]);
-			UUID.fromString(parts[1]);
-			return parts;
-		} catch (IllegalArgumentException | DateTimeParseException exception) {
-			throw new InvalidRequestException(Code.INVALID_CURSOR, exception);
-		}
-	}
+    /** {@code subjectId} verilirse yalnız o sohbetin bildirimleri okunur. */
+    @Transactional
+    public void markAllRead(UUID userId, UUID subjectId) {
+        notifications.markAllRead(userId, subjectId, now());
+    }
+
+    private Instant now() {
+        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
 }

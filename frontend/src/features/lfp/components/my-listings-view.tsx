@@ -13,7 +13,7 @@ import { useListingVisuals, useMyListings } from "../hooks/use-lfp-data";
 import { lfpApi } from "../services/lfp-api";
 import { lfpErrorKey } from "../services/lfp-errors";
 import type { Listing, ListingStatus } from "../types/lfp.types";
-import { ListingCard } from "./listing-card";
+import { ListingDetail } from "./listing-detail";
 import { LfpSessionGate, LfpShell, StatusBadge, useListingTime, usePlatformLabel } from "./listing-parts";
 
 type StatusTab = "ALL" | ListingStatus;
@@ -30,7 +30,7 @@ export function MyListingsView() {
 function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
   const t = useTranslations("Lfp");
   const mine = useMyListings();
-  const visuals = useListingVisuals(mine.items);
+  const visuals = useListingVisuals(mine.items, meId);
   const platform = usePlatformLabel();
   const time = useListingTime();
   const [tab, setTab] = useState<StatusTab>("ALL");
@@ -59,21 +59,8 @@ function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
     }
   }
 
-  const summary = (
-    <ul aria-label={t("mine.summary")} className="flex flex-wrap gap-2">
-      {(["OPEN", "CLOSED", "EXPIRED"] as const).map((status) => (
-        <li key={status} className="flex items-center gap-2.5 rounded-panel border border-border bg-surface px-3.5 py-2">
-          <StatusBadge status={status} className="sr-only" />
-          <span aria-hidden="true" className={cn("size-2 rounded-full", status === "OPEN" ? "bg-success" : status === "EXPIRED" ? "bg-warning" : "bg-text-secondary")} />
-          <span className="font-display text-lg font-bold tabular-nums">{mine.loading ? "–" : mine.counts[status]}</span>
-          <span className="text-xs text-text-secondary">{t(`mine.countLabel.${status}`)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-
   return (
-    <LfpShell section="mine" title={t("mine.title")} subtitle={t("mine.subtitle")} aside={summary}>
+    <LfpShell section="mine" title={t("mine.title")}>
       <div className="space-y-4">
         <div role="tablist" aria-label={t("mine.filter")} className="flex flex-wrap gap-2">
           {STATUS_TABS.map((value) => (
@@ -112,10 +99,6 @@ function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
             <Icon name="fileText" className="size-8 text-text-secondary" />
             <h2 className="mt-3 font-display text-lg font-semibold">{tab === "ALL" ? t("mine.emptyTitle") : t("mine.emptyTabTitle")}</h2>
             <p className="mt-1.5 max-w-sm text-sm text-text-secondary">{t("mine.emptyBody")}</p>
-            <Link href="/find-team/new" className={buttonClass("primary", "md", "mt-5")}>
-              <Icon name="plus" className="size-4" />
-              {t("actions.create")}
-            </Link>
           </div>
         ) : (
           <div className="overflow-hidden rounded-panel border border-border bg-surface">
@@ -200,11 +183,7 @@ function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
                 ))}
               </tbody>
             </table>
-            <p className="flex items-center gap-2 border-t border-border px-4 py-3 text-xs text-text-secondary">
-              <Icon name="clock" className="size-4" />
-              {t("mine.expiryNote")}
-              {mine.truncated ? ` ${t("mine.truncated")}` : null}
-            </p>
+            {mine.truncated ? <p className="border-t border-border px-4 py-3 text-xs text-text-secondary">{t("mine.truncated")}</p> : null}
           </div>
         )}
       </div>
@@ -225,18 +204,8 @@ function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
       ) : null}
 
       {detail ? (
-        <ModalDialog title={t("mine.detailTitle")} onClose={() => setDetail(null)} closeLabel={t("filters.close")}>
-          <ListingCard
-            listing={detail}
-            owner={{ userId: meId, name: t("form.you"), handle: null, avatarUrl: null }}
-            game={visuals.game(detail)}
-            mine={false}
-            contacting={false}
-            contactError={null}
-            onContact={() => undefined}
-            variant="static"
-          />
-          {detail.closedAt ? <p className="text-xs text-text-secondary">{t("mine.closedAt", { time: time.short(detail.closedAt) })}</p> : null}
+        <ModalDialog title={t("mine.detailTitle")} onClose={() => setDetail(null)} closeLabel={t("filters.close")} size="lg">
+          <ListingDetail listing={detail} owner={visuals.self(t("form.you"))} game={visuals.game(detail)} />
         </ModalDialog>
       ) : null}
     </LfpShell>

@@ -52,6 +52,7 @@ public class ReactionService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
+    /** Tepki koyar ya da değiştirir; güncel tepki sayılarını döner. */
     @Transactional
     public ReactionsView react(UUID user, UUID conversationId, UUID messageId, String emoji) {
         String valid = ReactionEmoji.validate(emoji);
@@ -63,6 +64,7 @@ public class ReactionService {
         return new ReactionsView(publish(message), valid);
     }
 
+    /** Kendi tepkini kaldırır. */
     @Transactional
     public void unreact(UUID user, UUID conversationId, UUID messageId) {
         Message message = lockLive(user, conversationId, messageId);
@@ -71,6 +73,7 @@ public class ReactionService {
         }
     }
 
+    /** Kimin hangi tepkiyi koyduğu. */
     @Transactional(readOnly = true)
     public MessageReactionsView list(UUID viewer, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, viewer);
@@ -83,6 +86,7 @@ public class ReactionService {
         return new MessageReactionsView(message.getId(), entries);
     }
 
+    /** Silinmemiş ve görülebilen mesaj; değilse hata. */
     private Message lockLive(UUID user, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, user);
         return VisibleMessages.requireNotDeleted(visible.check(member,

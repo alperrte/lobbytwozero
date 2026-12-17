@@ -9,6 +9,7 @@ final class PageSizes {
     private PageSizes() {
     }
 
+    /** Sayfa boyutu: verilmezse varsayılan, aralık dışıysa hata. */
     static int resolve(Integer requested, int defaultSize, int maxSize) {
         if (requested == null) {
             return defaultSize;

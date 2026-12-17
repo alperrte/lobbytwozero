@@ -10,6 +10,7 @@
 
 | Ben kimim | Oku |
 |---|---|
+| **Kodu anlamak istiyorum** (akış, önemli sınıflar) | [`AKIS.md`](AKIS.md) |
 | **Servis sahibiyim, Auth'a bağlanacağım** | [`AUTH_REHBERI.md`](AUTH_REHBERI.md), sonra [`entegrasyon/`](entegrasyon/README.md) içinde kendi servisinin dosyası |
 | **Auth'tan bir şey istedim ya da sordum** | [`verilen-cevaplar/`](verilen-cevaplar/README.md) içinde kendi servisinin klasörü |
 | **Frontend geliştiriciyim** | [`../docs/EKIP_AUTH_GATEWAY_ENTEGRASYON_NOTLARI.md`](../docs/EKIP_AUTH_GATEWAY_ENTEGRASYON_NOTLARI.md), [`../docs/api.md`](../docs/api.md) içinde `## AUTH` |

@@ -49,6 +49,7 @@ public class RegistrationService {
      * yanıt süresi e-postanın kayıtlı olup olmadığını belli etmez.
      */
     public void register(String email, String username, String password) {
+        Profanity.requireAllowedUsername(username);
         if (accountRepository.existsByUsernameNormalized(Account.normalizeUsername(username))) {
             throw new UsernameAlreadyTakenException();
         }
@@ -67,7 +68,7 @@ public class RegistrationService {
 
     private VerificationCodeMail createPendingAccount(String email, String username, String passwordHash) {
         Role initialRole = roleRepository.findByCode(INITIAL_ROLE)
-                .orElseThrow(() -> new IllegalStateException("Initial role seed is missing: " + INITIAL_ROLE));
+                .orElseThrow(() -> new IllegalStateException(missingRoleSeed(INITIAL_ROLE)));
         Instant now = clock.instant();
         Account account = accountRepository.saveAndFlush(
                 Account.registerPending(email, username, passwordHash, initialRole, now));
@@ -91,7 +92,13 @@ public class RegistrationService {
         log.info("Registration rejected for an already registered email accountId={}", existingAccountId);
     }
 
-    private static String violatedConstraint(DataIntegrityViolationException exception) {
+    /** Rol migration ile eklenir; bulunamaması veritabanının eksik kurulduğunu gösterir. */
+    static String missingRoleSeed(RoleCode role) {
+        return "Initial role seed is missing: " + role;
+    }
+
+    /** Hangi benzersizlik kuralının çiğnendiğini bulur; sosyal giriş servisleri de kullanır. */
+    static String violatedConstraint(DataIntegrityViolationException exception) {
         for (Throwable current = exception; current != null; current = current.getCause()) {
             if (current instanceof ConstraintViolationException violation) {
                 return violation.getConstraintName();

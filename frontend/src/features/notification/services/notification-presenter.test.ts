@@ -1,29 +1,36 @@
 import { describe, expect, it } from "vitest";
-import type { NotificationItem } from "../types/notification.types";
-import { presentNotification, remainingText, type NotificationTexts } from "./notification-presenter";
+import type { NotificationRecord } from "../types/notification.types";
+import {
+  isEventNotification,
+  presentEventNotification,
+  remainingText,
+  type EventNotificationTexts
+} from "./notification-presenter";
 
-const texts: NotificationTexts = {
+const texts: EventNotificationTexts = {
   reminderTitle: () => "Etkinliğin yaklaşıyor",
-  reminderBody: (title, remaining) => `Kayıtlı olduğun ${title} etkinliğinin başlamasına ${remaining} kaldı.`,
+  reminderBody: (title, remaining) => `“${title}” etkinliğinin başlamasına ${remaining} kaldı.`,
   cancelledTitle: () => "Etkinlik iptal edildi",
-  cancelledBody: (title) => `Kayıtlı olduğun ${title} etkinliği iptal edildi.`,
+  cancelledBody: (title) => `“${title}” etkinliği iptal edildi.`,
   updatedTitle: () => "Etkinlik güncellendi",
-  updatedBody: (title) => `Kayıtlı olduğun ${title} etkinliğinin bilgileri güncellendi.`,
+  updatedBody: (title) => `“${title}” etkinliğinin bilgileri güncellendi.`,
   updatedSchedule: (start) => `Yeni başlangıç: ${start}.`,
   hours: (count) => `${count} saat`,
   minutes: (count) => `${count} dakika`,
-  dateTime: (iso) => `[${iso}]`,
-  relativeTime: () => "az önce"
+  dateTime: (iso) => `[${iso}]`
 };
 
-function item(type: string, params: Record<string, unknown>): NotificationItem {
+function item(type: NotificationRecord["type"], event?: NotificationRecord["event"]): NotificationRecord {
   return {
     id: "n-1",
     type,
-    params: { eventTitle: "Turnuva", ...params },
-    target: { type: "EVENT", id: "e-1" },
+    subjectId: "e-1",
+    actorId: "u-1",
+    count: 1,
     read: false,
-    createdAt: "2026-12-15T10:00:00Z"
+    createdAt: "2026-12-15T10:00:00Z",
+    updatedAt: "2026-12-15T10:00:00Z",
+    event
   };
 }
 
@@ -37,33 +44,33 @@ describe("remainingText", () => {
   });
 });
 
-describe("presentNotification", () => {
-  it("hatırlatmayı gerçek kalan süreyle ve etkinlik bağlantısıyla gösterir", () => {
-    const shown = presentNotification(item("EVENT_REMINDER", { minutesUntilStart: 80 }), texts);
-    expect(shown).toMatchObject({
+describe("presentEventNotification", () => {
+  it("hatırlatmayı gerçek kalan süreyle gösterir", () => {
+    expect(presentEventNotification(item("EVENT_REMINDER", { title: "Turnuva", minutesUntilStart: 80 }), texts)).toEqual({
       title: "Etkinliğin yaklaşıyor",
-      body: "Kayıtlı olduğun Turnuva etkinliğinin başlamasına 1 saat 20 dakika kaldı.",
-      read: false,
-      time: "az önce",
-      href: { pathname: "/events/[eventId]", params: { eventId: "e-1" } }
+      body: "“Turnuva” etkinliğinin başlamasına 1 saat 20 dakika kaldı."
     });
   });
 
   it("iptali ve güncellemeyi gösterir; zaman değiştiyse yeni başlangıcı ekler", () => {
-    expect(presentNotification(item("EVENT_CANCELLED", {}), texts)?.body).toBe(
-      "Kayıtlı olduğun Turnuva etkinliği iptal edildi."
-    );
-    expect(presentNotification(item("EVENT_UPDATED", { scheduleChanged: false }), texts)?.body).toBe(
-      "Kayıtlı olduğun Turnuva etkinliğinin bilgileri güncellendi."
+    expect(presentEventNotification(item("EVENT_CANCELLED", { title: "Turnuva" }), texts)?.body).toBe(
+      "“Turnuva” etkinliği iptal edildi."
     );
     expect(
-      presentNotification(item("EVENT_UPDATED", { scheduleChanged: true, startsAt: "2026-12-20T18:00:00Z" }), texts)?.body
-    ).toBe("Kayıtlı olduğun Turnuva etkinliğinin bilgileri güncellendi. Yeni başlangıç: [2026-12-20T18:00:00Z].");
+      presentEventNotification(item("EVENT_UPDATED", { title: "Turnuva", scheduleChanged: false }), texts)?.body
+    ).toBe("“Turnuva” etkinliğinin bilgileri güncellendi.");
+    expect(
+      presentEventNotification(
+        item("EVENT_UPDATED", { title: "Turnuva", scheduleChanged: true, startsAt: "2026-12-20T18:00:00Z" }),
+        texts
+      )?.body
+    ).toBe("“Turnuva” etkinliğinin bilgileri güncellendi. Yeni başlangıç: [2026-12-20T18:00:00Z].");
   });
 
-  it("bilinmeyen türü ya da adı olmayan kaydı göstermez", () => {
-    expect(presentNotification(item("POST_LIKED", {}), texts)).toBeNull();
-    expect(presentNotification({ ...item("EVENT_CANCELLED", {}), params: {} }, texts)).toBeNull();
-    expect(presentNotification({ ...item("EVENT_CANCELLED", {}), target: null }, texts)?.href).toBeUndefined();
+  it("etkinlik dışı ya da adı olmayan kaydı çevirmez", () => {
+    expect(presentEventNotification(item("MESSAGE"), texts)).toBeNull();
+    expect(presentEventNotification(item("EVENT_CANCELLED"), texts)).toBeNull();
+    expect(isEventNotification(item("EVENT_UPDATED"))).toBe(true);
+    expect(isEventNotification(item("FRIEND_REQUEST"))).toBe(false);
   });
 });

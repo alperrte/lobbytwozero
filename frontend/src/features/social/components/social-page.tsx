@@ -1,67 +1,64 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import type { IconName } from "@/shared/components/ui/icons";
+import { buttonClass } from "@/shared/components/ui/button-styles";
+import { Icon } from "@/shared/components/ui/icons";
+import { cn } from "@/shared/utils/cn";
 import { useSocialCounts } from "../hooks/use-social-data";
+import { AddFriendDialog } from "./add-friend-dialog";
 import { SocialAnnouncerProvider } from "./social-announcer";
-import { SocialHero } from "./social-hero";
 import { SocialTabs, type SocialSection } from "./social-tabs";
 
 type SocialPageProps = {
   section: SocialSection;
-  icon: IconName;
   title: string;
-  subtitle: string;
-  figures?: 1 | 2;
-  heroAction?: ReactNode;
-  /** Örnek veri uyarısı gösterilsin mi (`SOCIAL_PREVIEW_DATA`). */
-  preview: boolean;
-  /** Sağ sütun (masaüstü) / ana içeriğin altı (mobil). */
-  aside: ReactNode;
-  asideLabel: string;
+  /** Sağ sütun (masaüstü) / ana içeriğin altı (mobil). Verilmezse içerik tam genişliktedir. */
+  aside?: ReactNode;
+  asideLabel?: string;
   children: ReactNode;
 };
 
+const OpenAddFriendContext = createContext<() => void>(() => undefined);
+
+/** Sayfa içinden (ör. boş liste) "Arkadaş Ekle" penceresini açar. */
+export function useOpenAddFriend(): () => void {
+  return useContext(OpenAddFriendContext);
+}
+
 /**
- * Dört sosyal sayfanın ortak iskeleti: başlık kartı (tam genişlik), altında iki sütun.
- * Sol: sekmeler + sayfa içeriği; sağ: yardımcı paneller. `lg` altında sağ sütun içeriğin altına iner (yatay taşma yok).
+ * Dört sosyal sayfanın ortak iskeleti: görünmez başlık, sekmeler ve yanında "Arkadaş Ekle", altında sayfa içeriği.
+ * `aside` varsa iki sütun olur; `lg` altında sağ sütun içeriğin altına iner (yatay taşma yok).
  */
-export function SocialPage({
-  section,
-  icon,
-  title,
-  subtitle,
-  figures,
-  heroAction,
-  preview,
-  aside,
-  asideLabel,
-  children
-}: SocialPageProps) {
-  const t = useTranslations("Social.preview");
+export function SocialPage({ section, title, aside, asideLabel, children }: SocialPageProps) {
+  const t = useTranslations("Social");
   const counts = useSocialCounts();
+  const [adding, setAdding] = useState(false);
   return (
     <SocialAnnouncerProvider>
-      <div className="space-y-5">
-        <SocialHero
-          icon={icon}
-          title={title}
-          subtitle={subtitle}
-          figures={figures}
-          action={heroAction}
-          preview={preview ? { badge: t("badge"), description: t("description") } : undefined}
-        />
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]">
-          <div className="min-w-0 space-y-4">
-            <SocialTabs active={section} counts={counts.data} />
-            {children}
+      <OpenAddFriendContext.Provider value={() => setAdding(true)}>
+        <div className="ltz-rounded space-y-5">
+          <h1 className="sr-only">{title}</h1>
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-start">
+            <div className="min-w-0 flex-1">
+              <SocialTabs active={section} counts={counts.data} />
+            </div>
+            <button type="button" onClick={() => setAdding(true)} className={buttonClass("primary", "md", "h-12 shrink-0 px-5")}>
+              <Icon name="userPlus" className="size-5" />
+              {t("hero.addFriend")}
+            </button>
           </div>
-          <aside aria-label={asideLabel} className="min-w-0 space-y-5">
-            {aside}
-          </aside>
+          <div className={cn("grid items-start gap-5", aside ? "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]" : "")}>
+            <div className="min-w-0 space-y-4">{children}</div>
+            {aside ? (
+              <aside aria-label={asideLabel} className="min-w-0 space-y-5">
+                {aside}
+              </aside>
+            ) : null}
+          </div>
+          {adding ? <AddFriendDialog onClose={() => setAdding(false)} /> : null}
         </div>
-      </div>
+      </OpenAddFriendContext.Provider>
     </SocialAnnouncerProvider>
   );
 }

@@ -12,6 +12,7 @@ import com.ltz.auth.domain.entity.AttemptThrottle;
 
 import jakarta.persistence.LockModeType;
 
+/** Hatalı deneme sayaçları. Anahtar hash'lidir: tabloda e-posta ya da kullanıcı adı görünmez. */
 public interface AttemptThrottleRepository extends JpaRepository<AttemptThrottle, String> {
 
     /** Eşzamanlı ilk denemelerde tek satır oluşur; ardından satır kilitlenerek güncellenir. */

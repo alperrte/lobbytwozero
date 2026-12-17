@@ -1,78 +1,66 @@
 package com.ltz.notification.api.controller;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ltz.notification.api.dto.request.NotificationPreferenceUpdateRequest;
 import com.ltz.notification.api.dto.response.NotificationPageResponse;
-import com.ltz.notification.api.dto.response.NotificationPreferenceResponse;
 import com.ltz.notification.api.dto.response.UnreadCountResponse;
-import com.ltz.notification.application.service.NotificationPreferenceService;
+import com.ltz.notification.application.service.NotificationPage;
 import com.ltz.notification.application.service.NotificationService;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 
-import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
-/**
- * Giriş yapmış kullanıcının kendi bildirimleri ve tercihleri. Kimlik yalnız token'dan gelir; yolda veya gövdede
- * kullanıcı kimliği alınmaz.
- */
+/** Oturumdaki kullanıcının bildirimleri. Başkasının bildirimi okunamaz ve değiştirilemez. */
 @RestController
-@RequestMapping(NotificationController.BASE_PATH)
+@RequestMapping("/api/v1/notification/notifications")
+@RequiredArgsConstructor
 public class NotificationController {
 
-	public static final String BASE_PATH = "/api/v1/notification";
+    private final NotificationService notifications;
 
-	private final NotificationService notificationService;
-	private final NotificationPreferenceService preferenceService;
+    @GetMapping
+    public NotificationPageResponse list(@AuthenticationPrincipal Jwt token,
+                                         @RequestParam(defaultValue = "false") boolean unread,
+                                         @RequestParam(required = false) String cursor,
+                                         @RequestParam(defaultValue = "20") int limit) {
+        NotificationPage page = notifications.list(AuthenticatedUser.id(token), unread, cursor, limit);
+        return new NotificationPageResponse(page.items().stream()
+                .map(row -> new NotificationPageResponse.Item(row.id(), row.type(), row.subjectId(),
+                        row.conversationType(), row.actorId(), row.count(), row.read(), row.createdAt(),
+                        row.updatedAt(), event(row.event())))
+                .toList(), page.nextCursor());
+    }
 
-	public NotificationController(NotificationService notificationService,
-			NotificationPreferenceService preferenceService) {
-		this.notificationService = notificationService;
-		this.preferenceService = preferenceService;
-	}
+    private static NotificationPageResponse.Event event(NotificationRepository.EventDetails details) {
+        return details == null ? null : new NotificationPageResponse.Event(details.title(), details.startsAt(),
+                details.endsAt(), details.minutesUntilStart(), details.scheduleChanged());
+    }
 
-	@GetMapping("/notifications")
-	public NotificationPageResponse list(@RequestParam(required = false) Integer limit,
-			@RequestParam(required = false) String cursor) {
-		return notificationService.list(limit, cursor);
-	}
+    @GetMapping("/unread-count")
+    public UnreadCountResponse unreadCount(@AuthenticationPrincipal Jwt token) {
+        return new UnreadCountResponse(notifications.unreadCount(AuthenticatedUser.id(token)));
+    }
 
-	@GetMapping("/notifications/unread-count")
-	public UnreadCountResponse unreadCount() {
-		return new UnreadCountResponse(notificationService.unreadCount());
-	}
+    @PostMapping("/{id}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markRead(@AuthenticationPrincipal Jwt token, @PathVariable UUID id) {
+        notifications.markRead(AuthenticatedUser.id(token), id);
+    }
 
-	@PostMapping("/notifications/{notificationId}/read")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void markRead(@PathVariable UUID notificationId) {
-		notificationService.markRead(notificationId);
-	}
-
-	@PostMapping("/notifications/read-all")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void markAllRead() {
-		notificationService.markAllRead();
-	}
-
-	@GetMapping("/preferences")
-	public List<NotificationPreferenceResponse> preferences() {
-		return preferenceService.list();
-	}
-
-	@PutMapping("/preferences/{type}")
-	public NotificationPreferenceResponse updatePreference(@PathVariable String type,
-			@Valid @RequestBody NotificationPreferenceUpdateRequest request) {
-		return preferenceService.update(type, request.enabled());
-	}
+    @PostMapping("/read-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markAllRead(@AuthenticationPrincipal Jwt token, @RequestParam(required = false) UUID subjectId) {
+        notifications.markAllRead(AuthenticatedUser.id(token), subjectId);
+    }
 }

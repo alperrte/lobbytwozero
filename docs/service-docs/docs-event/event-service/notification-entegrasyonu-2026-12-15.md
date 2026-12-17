@@ -27,12 +27,14 @@ Event transaction (iptal / güncelleme / hatırlatma turu)
 - **Kayıp yok:** Notification veya token yoksa olay `PENDING` kalır. Token alınamazsa deneme sayısı tüketilmez, relay 60 sn bekler. Geçici hatada üstel geri çekilme (10 sn → en çok 1 sa, 30 deneme), `400` kalıcı red → `FAILED`.
 - **Tekrar yok:** Notification `inbox_events` ile olay kimliğine, `uq_notifications_user_source` ile (kullanıcı, olay) çiftine göre tekilleştirir. Hatırlatma `event_reminders` PK'si `(event_id, user_id, starts_at)` ile yeniden başlatmada da bir kez üretilir.
 - **Süresi geçmiş hatırlatma gönderilmez:** teslim anında etkinlik iptal edilmiş, başlamış, başlangıcı değişmiş ya da alıcı artık katılımcı değilse olay `DISCARDED` olur.
-- **Hesap silme:** hatırlatma kayıtları silinir, kimlik outbox yüklerinden çıkarılır; alıcısı kalmayan bekleyen olay `DISCARDED` olur. Notification tarafı `DELETE /internal/v1/accounts/{id}` ile bildirim ve tercihleri siler.
+- **Hesap silme:** hatırlatma kayıtları silinir, kimlik outbox yüklerinden çıkarılır; alıcısı kalmayan bekleyen olay `DISCARDED` olur. Notification tarafı `DELETE /internal/v1/accounts/{accountId}` ile bildirimleri siler ve hesabı `erased_accounts`'a yazar (gecikmiş olay veri üretmez).
 
 ## 3. Migration
 
 - Event **V120** `create_outbox_and_event_reminders` (Event aralığı V111–V120 bununla **doldu**; yeni Event migration'ı ekip kararı ister).
-- Notification **V151** `create_notification_tables`.
+- Notification **V153** `add_event_notification_types` (yalnız `notifications` tür/hedef CHECK kısıtlarını genişletir). Tablolar main'in V151'inden (Umut) gelir.
+- **2026-12-17 main birleşmesi:** Event dalındaki ayrı Notification altyapısı (kendi V151'i, `notification_preferences`, çevirici sınıfları) kaldırıldı; Event olayları main'in ortak yapısında `EventNotificationHandler` ile işlenir. Aynı etkinliğe ait okunmamış güncellemeler tek satırda birleşir; saklama 30 gün. Alım yanıtı `200 {eventId,outcome}` yerine `204`; Event istemcisi gövdeyi okumadığı için değişiklik gerekmez. DEV `notification_db` eski V151'i uyguladığı için yeniden derlemeden önce onaylı bir düzeltme gerekir (bkz. `docs/decisions/migrations.md`).
+- Bu belgenin §4'teki DEV doğrulaması birleşme öncesi altyapıyla yapıldı. **2026-12-17 birleşme sonrası DEV yeniden doğrulandı:** DEV `notification_db` yalnız test verisi içerdiği doğrulanıp yedeklendikten sonra (kullanıcı onayıyla) tabloları silindi, V151–V153 temiz uygulandı; Event ve Notification `--no-deps` ile yeniden derlendi (Auth derlenmedi: main'in V70'i `auth_db`'ye uygulanırdı, mevcut izin yeterli). Yeni izole etkinlikler (`NTF-TEST Birleşme Hatırlatma/İptal/Güncelleme`) ile üç bildirim, menü (kompakt başlık, kırmızı çarpı, okundu, etkinlik detayına yönlendirme, TR/EN) ve outbox/inbox eşleşmesi doğrulandı; eski 15 `SENT` olay yeniden gönderilmedi.
 
 ## 4. DEV canlı doğrulama (2026-12-15)
 

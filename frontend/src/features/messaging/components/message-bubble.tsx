@@ -11,7 +11,10 @@ import type { PersonView } from "../hooks/use-people";
 import type { DeleteScope, Message, ThreadMessage } from "../types/messaging.types";
 import { QUICK_REACTIONS } from "./emoji-picker";
 import { isSafeGifUrl } from "./gif-picker";
+import { ImageViewer } from "./image-viewer";
 import { DeliveryStatus, typeLabel } from "./message-parts";
+import { ProfileLink } from "./profile-link";
+import { VoicePlayer } from "./voice-player";
 
 export type BubbleActions = {
   onReply: (message: Message) => void;
@@ -20,6 +23,7 @@ export type BubbleActions = {
   onDelete: (message: Message, scope: DeleteScope) => void;
   onReact: (message: Message, emoji: string | null) => void;
   onMoreReactions: (message: Message) => void;
+  onPin: (message: Message, pinned: boolean) => void;
   onRetry: (message: ThreadMessage) => void;
   onDiscard: (message: ThreadMessage) => void;
   onJump: (messageId: string) => void;
@@ -33,6 +37,7 @@ type MessageBubbleProps = {
   /** Grupta ardışık mesajların ilkinde gönderen adı gösterilir. */
   showSender: boolean;
   highlighted: boolean;
+  pinned: boolean;
   actions: BubbleActions;
 };
 
@@ -50,7 +55,7 @@ export function canDeleteForEveryone(message: Message, now = Date.now()): boolea
   return !message.deleted && message.deletableForEveryoneUntil !== null && Date.parse(message.deletableForEveryoneUntil) > now;
 }
 
-function MessageBubbleView({ message, mine, sender, replySender, showSender, highlighted, actions }: MessageBubbleProps) {
+function MessageBubbleView({ message, mine, sender, replySender, showSender, highlighted, pinned, actions }: MessageBubbleProps) {
   const t = useTranslations("Messaging");
   const format = useFormatter();
   const local = message.local;
@@ -66,7 +71,7 @@ function MessageBubbleView({ message, mine, sender, replySender, showSender, hig
     >
       <div className={cn("relative flex max-w-[min(85%,36rem)] flex-col", mine ? "items-end" : "items-start")}>
         {showSender && !mine ? (
-          <span className={cn("mb-0.5 px-1 text-xs font-semibold", sender.deleted ? "text-text-secondary" : "text-brand-text")}>{sender.name}</span>
+          <ProfileLink person={sender} className={cn("mb-0.5 px-1 text-xs font-semibold", sender.deleted ? "text-text-secondary" : "text-brand-text")}>{sender.name}</ProfileLink>
         ) : null}
         <div className={cn("flex items-start gap-1", mine && "flex-row-reverse")}>
           <article
@@ -90,11 +95,17 @@ function MessageBubbleView({ message, mine, sender, replySender, showSender, hig
             ) : null}
             <BubbleContent message={message} />
             <span className="float-end ms-3 mt-1 inline-flex translate-y-0.5 items-center gap-1 text-[0.6875rem] text-text-secondary">
+              {pinned ? (
+                <>
+                  <Icon name="pin" className="size-3" />
+                  <span className="sr-only">{t("bubble.pinned")}</span>
+                </>
+              ) : null}
               <time dateTime={message.createdAt}>{time}</time>
               {mine ? <DeliveryStatus message={message} /> : null}
             </span>
           </article>
-          {!local ? <MessageMenu handle={menu} message={message} mine={mine} senderName={sender.name} actions={actions} /> : null}
+          {!local ? <MessageMenu handle={menu} message={message} mine={mine} pinned={pinned} senderName={sender.name} actions={actions} /> : null}
         </div>
 
         {message.reactions.summary.length > 0 ? (
@@ -168,6 +179,7 @@ function ReplyQuote({ message, author, mine, onJump }: { message: Message; autho
 
 function BubbleContent({ message }: { message: ThreadMessage }) {
   const t = useTranslations("Messaging");
+  const [viewing, setViewing] = useState<string | null>(null);
   if (message.deleted) {
     return (
       <p className="flex items-center gap-1.5 italic text-text-secondary">
@@ -182,12 +194,12 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
       if (!src) return null;
       const { width, height } = message.attachment;
       return (
-        <a
-          href={message.local ? undefined : src}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          disabled={Boolean(message.local)}
+          onClick={() => setViewing(src)}
           aria-label={t("bubble.openImage")}
-          className="-mx-1 -mt-0.5 mb-1 block overflow-hidden rounded-panel focus-visible:outline-2 focus-visible:outline-focus"
+          className="-mx-1 -mt-0.5 mb-1 block cursor-zoom-in overflow-hidden rounded-panel focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- yetkili ek (no-store), Next görsel optimizasyonundan geçemez */}
           <img
@@ -198,7 +210,7 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
             loading="lazy"
             className={cn("max-h-80 w-auto max-w-full object-contain", message.local && "opacity-70")}
           />
-        </a>
+        </button>
       );
     }
     if (message.type === "GIF" && message.gif && isSafeGifUrl(message.gif.url)) {
@@ -218,19 +230,14 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
     if (message.type === "VOICE" && message.attachment) {
       const src = attachmentSrc(message.attachment.url);
       if (!src) return null;
-      const seconds = Math.round((message.attachment.durationMs ?? 0) / 1000);
-      return (
-        <div className="flex flex-col gap-1">
-          <audio controls preload="none" src={src} className="h-10 max-w-64" aria-label={t("bubble.voice", { seconds })} />
-          <span className="text-xs text-text-secondary">{t("bubble.voiceDuration", { minutes: Math.floor(seconds / 60), seconds: String(seconds % 60).padStart(2, "0") })}</span>
-        </div>
-      );
+      return <VoicePlayer src={src} durationMs={message.attachment.durationMs ?? 0} />;
     }
     return null;
   })();
   return (
     <>
       {media}
+      {viewing ? <ImageViewer src={viewing} onClose={() => setViewing(null)} /> : null}
       {message.body ? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</p> : null}
     </>
   );
@@ -243,7 +250,7 @@ function BubbleContent({ message }: { message: ThreadMessage }) {
 type MenuHandle = { show: () => void };
 
 const MENU_WIDTH = 240;
-const MENU_HEIGHT = 340;
+const MENU_HEIGHT = 380;
 const EDGE = 8;
 
 /**
@@ -264,12 +271,14 @@ export function menuPosition(rect: Pick<DOMRect, "top" | "bottom" | "left" | "ri
 function MessageMenu({
   message,
   mine,
+  pinned,
   senderName,
   actions,
   handle
 }: {
   message: Message;
   mine: boolean;
+  pinned: boolean;
   senderName: string;
   actions: BubbleActions;
   handle: Ref<MenuHandle>;
@@ -381,6 +390,7 @@ function MessageMenu({
             <>
               <MenuItem icon="reply" label={t("reply")} onSelect={() => choose(() => actions.onReply(message))} />
               <MenuItem icon="forward" label={t("forward")} onSelect={() => choose(() => actions.onForward(message))} />
+              <MenuItem icon="pin" label={pinned ? t("unpin") : t("pin")} onSelect={() => choose(() => actions.onPin(message, !pinned))} />
               {message.body ? (
                 <MenuItem
                   icon="copy"
@@ -437,7 +447,7 @@ function useLongPress(onLongPress: () => void) {
   };
 }
 
-function MenuItem({ icon, label, danger = false, onSelect }: { icon: "reply" | "forward" | "copy" | "info" | "trash"; label: string; danger?: boolean; onSelect: () => void }) {
+function MenuItem({ icon, label, danger = false, onSelect }: { icon: "reply" | "forward" | "pin" | "copy" | "info" | "trash"; label: string; danger?: boolean; onSelect: () => void }) {
   return (
     <button type="button" role="menuitem" onClick={onSelect} className={cn(menuItemClass, danger && "text-brand-text hover:text-brand-text")}>
       <Icon name={icon} className="size-4" />

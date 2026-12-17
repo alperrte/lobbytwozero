@@ -35,6 +35,36 @@ describe("messagingApi uç eşlemesi (docs/api.md → MESSAGING)", () => {
     ]);
   });
 
+  it("sohbet ayarları uçları: sessiz, sil, medya, arama", async () => {
+    await messagingApi.muteConversation(C, true);
+    await messagingApi.muteConversation(C, false);
+    await messagingApi.clearConversation(C);
+    await messagingApi.media(C, { type: "GIF", before: 9 });
+    await messagingApi.search(C, { q: "lobi 4" });
+    expect(calls()).toEqual([
+      `PUT /api/v1/messaging/conversations/${C}/mute`,
+      `DELETE /api/v1/messaging/conversations/${C}/mute`,
+      `DELETE /api/v1/messaging/conversations/${C}`,
+      `GET /api/v1/messaging/conversations/${C}/media?type=GIF&before=9`,
+      `GET /api/v1/messaging/conversations/${C}/search?q=lobi+4`
+    ]);
+  });
+
+  it("sabitleme uçları sohbet ve mesaj için PUT/DELETE kullanır", async () => {
+    await messagingApi.pinConversation(C, true);
+    await messagingApi.pinConversation(C, false);
+    await messagingApi.pinMessage(C, M, true);
+    await messagingApi.pinMessage(C, M, false);
+    await messagingApi.pins(C);
+    expect(calls()).toEqual([
+      `PUT /api/v1/messaging/conversations/${C}/pin`,
+      `DELETE /api/v1/messaging/conversations/${C}/pin`,
+      `PUT /api/v1/messaging/conversations/${C}/messages/${M}/pin`,
+      `DELETE /api/v1/messaging/conversations/${C}/messages/${M}/pin`,
+      `GET /api/v1/messaging/conversations/${C}/pins`
+    ]);
+  });
+
   it("sohbet ve grup yönetimi uçları doğru yöntem ve gövdeyle gider", async () => {
     await messagingApi.openDirect(U);
     await messagingApi.createGroup("Takım", [U]);

@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Temel yapılandırma: ayar sınıflarını kaydeder ve ortak saat bean'ini verir. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
         VerificationProperties.class,
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Configuration;
 })
 public class AuthApplicationConfig {
 
+    // Saat enjekte edilir; testler süre dolumlarını beklemeden deneyebilir.
     @Bean
     Clock clock() {
         return Clock.systemUTC();

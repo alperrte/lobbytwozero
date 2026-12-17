@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
+/** Açık oturumun uçları: CSRF çerezi, "ben kimim", token yenileme ve çıkış. */
 @RestController
 @RequiredArgsConstructor
 public class SessionController {
@@ -71,6 +72,7 @@ public class SessionController {
         return values == null ? List.of() : List.copyOf(values);
     }
 
+    /** Refresh çereziyle yeni token çifti alır; kullanılan refresh token bir daha geçmez. */
     @PostMapping(AuthApiPaths.SESSION_REFRESH)
     public SessionStatusResponse refresh(HttpServletRequest request, HttpServletResponse response) {
         try {
@@ -80,6 +82,7 @@ public class SessionController {
             sessionCookies.write(response, session, clock.instant());
             return SessionStatusResponse.authenticated(session.accessTokenExpiresAt());
         } catch (AuthException exception) {
+            // Geçersiz oturumun çerezleri silinir, tarayıcı aynı ölü token'ı tekrar tekrar göndermesin.
             if (exception.errorCode() == AuthErrorCode.SESSION_INVALID) {
                 sessionCookies.clear(response);
             }
@@ -95,6 +98,7 @@ public class SessionController {
         sessionCookies.clear(response);
     }
 
+    /** Hesabın bütün cihazlardaki oturumlarını kapatır. */
     @PostMapping(AuthApiPaths.SESSION_LOGOUT_ALL)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logoutAll(@AuthenticationPrincipal Jwt jwt, HttpServletResponse response) {

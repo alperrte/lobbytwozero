@@ -83,6 +83,27 @@ public class Message {
     @Column(name = "deleted_by")
     private UUID deletedBy;
 
+    @Column(name = "pinned_at")
+    private Instant pinnedAt;
+
+    @Column(name = "pinned_by")
+    private UUID pinnedBy;
+
+    public boolean isPinned() {
+        return pinnedAt != null;
+    }
+
+    /** Mesajı sohbetin herkesine sabitler. */
+    public void pin(UUID actor, Instant now) {
+        this.pinnedBy = Objects.requireNonNull(actor);
+        this.pinnedAt = Objects.requireNonNull(now);
+    }
+
+    public void unpin() {
+        this.pinnedBy = null;
+        this.pinnedAt = null;
+    }
+
     /** Herkesten silinmiş mi (MSG-26)? Satır kalır (sıra ve okundu bilgisi için), içerik temizlenmiştir. */
     public boolean isDeleted() {
         return deletedAt != null;
@@ -95,6 +116,7 @@ public class Message {
     public void deleteForEveryone(UUID actor, Instant now) {
         this.body = null;
         this.gif = null;
+        unpin();
         this.deletedBy = Objects.requireNonNull(actor);
         this.deletedAt = Objects.requireNonNull(now);
     }

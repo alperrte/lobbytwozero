@@ -107,6 +107,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
             source.setReadListener(listener);
         }
 
+        /** Okunan baytı bütçeden düşer; aşılırsa 413. */
         private void spend(long bytes) {
             budget -= bytes;
             if (budget < 0) {

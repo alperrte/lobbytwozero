@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.ltz.social.application.service.BlockCheckResult;
 
+/** Engel sorgusunun yanıtı (iç uç). */
 public record BlocksCheckResponse(List<Item> results) {
 
     /** {@code userId}: sorgulanan diğer kullanıcı; {@code blocked}: sorgulayan kullanıcıyla arasında engel var mı. */

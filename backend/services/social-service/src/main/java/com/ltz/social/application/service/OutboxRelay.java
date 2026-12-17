@@ -29,7 +29,7 @@ public class OutboxRelay {
             log.debug("Event publisher is not ready; outbox delivery skipped");
             return 0;
         }
-        List<EventEnvelope> claimed = store.claimDue();
+        List<EventEnvelope> claimed = store.claimDue(publisher.deliverableEventTypes());
         int delivered = 0;
         for (EventEnvelope envelope : claimed) {
             try {

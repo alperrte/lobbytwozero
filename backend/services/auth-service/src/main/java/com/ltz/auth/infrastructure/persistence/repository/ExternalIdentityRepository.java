@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.ltz.auth.domain.entity.ExternalIdentity;
 import com.ltz.auth.domain.enums.ExternalProvider;
 
+/** Hesaba bağlı Google/Steam kimlikleri. */
 public interface ExternalIdentityRepository extends JpaRepository<ExternalIdentity, UUID> {
 
     Optional<ExternalIdentity> findByProviderAndProviderSubject(ExternalProvider provider, String providerSubject);

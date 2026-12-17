@@ -18,14 +18,12 @@ import com.ltz.user.application.port.ImageInspectorPort.ProcessedImage;
 import com.ltz.user.application.port.MediaStorageException;
 import com.ltz.user.application.port.MediaStoragePort;
 import com.ltz.user.domain.entity.UserMedia;
-import com.ltz.user.domain.enums.AccountStatus;
 import com.ltz.user.domain.enums.MediaKind;
 import com.ltz.user.domain.enums.MediaStatus;
 import com.ltz.user.domain.exception.UserErrorCode;
 import com.ltz.user.domain.exception.UserException;
 import com.ltz.user.infrastructure.config.MediaProperties;
 import com.ltz.user.infrastructure.persistence.repository.UserMediaRepository;
-import com.ltz.user.infrastructure.persistence.repository.UserProfileRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +50,7 @@ public class MediaService {
     private final ImageInspectorPort inspector;
     private final MediaStoragePort storage;
     private final UserMediaRepository media;
-    private final UserProfileRepository profiles;
+    private final ProfileProvisioner provisioner;
     private final ProfileService profileService;
     private final TransactionTemplate transactions;
     private final Clock clock;
@@ -61,11 +59,13 @@ public class MediaService {
     /** Görseli doğrular, kaydeder ve güncel profili döner. */
     public ProfileView replace(UUID userId, MediaKind kind, byte[] content, String declaredContentType) {
         Instant now = clock.instant();
+        // Sınır, pahalı görsel işlemeden önce denetlenir.
         requireWithinUploadLimit(userId, now);
         ProcessedImage image = inspector.process(kind, content, declaredContentType);
         UserMedia created = UserMedia.create(userId, kind, new UserMedia.Upload(newKey(), image.contentType(),
                 size(image), image.width(), image.height(), image.frameCount()), now);
 
+        // Önce dosyalar, sonra veritabanı satırı: satır hiçbir zaman olmayan bir dosyayı göstermez.
         List<String> written = writeFiles(created, image);
         List<UserMedia> replaced;
         try {
@@ -78,6 +78,7 @@ public class MediaService {
             deleteQuietly(written);
             throw exception;
         }
+        // Eski dosyalar ancak yeni kayıt commit edildikten sonra silinir.
         deleteFiles(replaced);
         return profileService.getOrProvision(userId);
     }
@@ -94,7 +95,7 @@ public class MediaService {
     }
 
     private List<UserMedia> swap(UserMedia created, Instant now) {
-        profiles.insertIfAbsent(created.getUserId(), AccountStatus.ACTIVE.name(), null, now);
+        provisioner.provisionOrReject(created.getUserId(), now);
         List<UserMedia> current = media.findByUserIdAndKindAndStatus(created.getUserId(), created.getKind(),
                 MediaStatus.CURRENT);
         current.forEach(UserMedia::markPendingDelete);
@@ -106,6 +107,7 @@ public class MediaService {
     }
 
     private void requireWithinUploadLimit(UUID userId, Instant now) {
+        // Yaklaşık sınır: aynı anda gelen istekler sayacı birlikte okuyup birkaç fazla geçebilir.
         if (media.countUploadsSince(userId, now.minus(UPLOAD_WINDOW)) >= properties.uploadLimitPerHour()) {
             throw new UserException(UserErrorCode.MEDIA_RATE_LIMITED);
         }
@@ -153,6 +155,7 @@ public class MediaService {
     }
 
     private static String newKey() {
+        // 128 bit rastgele ad: adres tahmin edilemez ve kullanıcının dosya adı hiç kullanılmaz.
         byte[] bytes = new byte[KEY_BYTES];
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);

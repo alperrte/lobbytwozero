@@ -87,8 +87,11 @@ public class CommentFeedService {
 		List<CommentResponse> items = comments.stream()
 				.map(comment -> commentMapper.toResponse(comment, replyCounts.getOrDefault(comment.getId(), 0)))
 				.toList();
-		Comment last = comments.isEmpty() ? null : comments.getLast();
-		String nextCursor = hasMore ? TimeIdCursor.encode(last.getCreatedAt(), last.getId()) : null;
+		String nextCursor = null;
+		if (hasMore) {
+			Comment last = comments.getLast();
+			nextCursor = TimeIdCursor.encode(last.getCreatedAt(), last.getId());
+		}
 		return new CommentPageResponse(items, nextCursor);
 	}
 }

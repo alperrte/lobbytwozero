@@ -6,7 +6,6 @@ import {
   type ListingInput,
   type ListingUpdate,
   type Platform,
-  type WhenPreset
 } from "../types/lfp.types";
 
 /**
@@ -18,6 +17,7 @@ export const LIMITS = {
   skillLevel: 50,
   role: 30,
   roles: 5,
+  descriptionMin: 10,
   description: 1000,
   playersMin: 1,
   playersMax: 50,
@@ -119,6 +119,7 @@ export function validateForm(
   }
   const description = form.description.trim();
   if (!description) issues.description = "descriptionRequired";
+  else if (length(description) < LIMITS.descriptionMin) issues.description = "descriptionTooShort";
   else if (length(description) > LIMITS.description) issues.description = "descriptionTooLong";
   else if (DESCRIPTION_CONTROL.test(description)) issues.description = "invalidCharacters";
 
@@ -191,6 +192,24 @@ const text = (value: string | null, max: number) => {
 };
 
 /** Adres parametrelerinden süzgeç okur; geçersiz değer sessizce atlanır (sunucuya bozuk süzgeç gitmez). */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Zaman süzgeci: bilinen ön ayar ya da gerçek bir takvim günü; aksi hâlde yok sayılır. */
+function whenValue(raw: string | null): ListingFilters["when"] {
+  if (raw === null) return undefined;
+  if ((WHEN_PRESETS as readonly string[]).includes(raw)) return raw;
+  const time = DAY.test(raw) ? Date.parse(`${raw}T00:00:00Z`) : Number.NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(raw) ? raw : undefined;
+}
+
+/** Saat süzgeci: her sınır ayrı okunur; geçersiz saat ve aynı iki saat yok sayılır. */
+function hourRange(from: string | null, to: string | null): Pick<ListingFilters, "hourFrom" | "hourTo"> {
+  const hour = (value: string | null) => (value !== null && /^([01]?\d|2[0-3])$/.test(value) ? Number(value) : undefined);
+  const hourFrom = hour(from);
+  const hourTo = hour(to);
+  return hourFrom !== undefined && hourFrom === hourTo ? {} : { hourFrom, hourTo };
+}
+
 export function filtersFromParams(params: URLSearchParams): ListingFilters {
   const platform = params.get("platform");
   const when = params.get("when");
@@ -203,7 +222,8 @@ export function filtersFromParams(params: URLSearchParams): ListingFilters {
     skillLevel: text(params.get("skill"), LIMITS.skillLevel),
     role: text(params.get("role"), LIMITS.role),
     micRequired: mic === "required" ? true : mic === "optional" ? false : undefined,
-    when: (WHEN_PRESETS as readonly string[]).includes(when ?? "") ? (when as WhenPreset) : undefined
+    when: whenValue(when),
+    ...hourRange(params.get("hourFrom"), params.get("hourTo"))
   };
 }
 
@@ -216,9 +236,12 @@ export function filtersToQuery(filters: ListingFilters): Record<string, string> 
   if (filters.role) query.role = filters.role;
   if (filters.micRequired !== undefined) query.mic = filters.micRequired ? "required" : "optional";
   if (filters.when) query.when = filters.when;
+  if (filters.hourFrom !== undefined) query.hourFrom = String(filters.hourFrom);
+  if (filters.hourTo !== undefined) query.hourTo = String(filters.hourTo);
   return query;
 }
 
 export function activeFilterCount(filters: ListingFilters): number {
-  return Object.values(filtersToQuery(filters)).length - (filters.q ? 1 : 0);
+  // İki saat sınırı adreste iki anahtardır ama tek süzgeç sayılır.
+  return Object.values(filtersToQuery(filters)).length - (filters.q ? 1 : 0) - (filters.hourFrom !== undefined && filters.hourTo !== undefined ? 1 : 0);
 }

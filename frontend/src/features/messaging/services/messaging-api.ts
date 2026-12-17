@@ -6,11 +6,13 @@ import type {
   DeleteScope,
   GifPage,
   MemberRole,
+  MediaKind,
   Message,
   MessageId,
   MessagePage,
   MessageReactions,
   MessageReads,
+  PinMark,
   ReactionSummary,
   ReadMarker,
   SendMessageInput,
@@ -52,6 +54,11 @@ export const messagingApi = {
     );
   },
 
+  /** Tüm sohbetlerdeki okunmamış toplamı; `100` "100 ya da daha fazla" demektir. */
+  unreadTotal(signal?: AbortSignal) {
+    return messagingRequest<{ unreadCount: number }>(`${BASE}/unread-count`, { signal });
+  },
+
   getConversation(conversationId: ConversationId, signal?: AbortSignal) {
     return messagingRequest<Conversation>(`${BASE}${conversation(conversationId)}`, { signal });
   },
@@ -79,6 +86,24 @@ export const messagingApi = {
     return messagingRequest<void>(`${BASE}${conversation(conversationId)}/members/${id(userId)}`, { method: "DELETE" });
   },
 
+  /** Sohbetin şu an çevrimiçi olan diğer üyeleri (engel varsa boş). */
+  presence(conversationId: ConversationId) {
+    return messagingRequest<{ online: UserId[] }>(`${BASE}${conversation(conversationId)}/presence`);
+  },
+
+  /** "Yazıyor" sinyali; metin gönderilmez. */
+  typing(conversationId: ConversationId) {
+    return messagingRequest<void>(`${BASE}${conversation(conversationId)}/typing`, { method: "POST" });
+  },
+
+  /** Grup adını değiştirir (sahip ya da yönetici). */
+  renameGroup(conversationId: ConversationId, title: string) {
+    return messagingRequest<Conversation>(`${BASE}${conversation(conversationId)}/title`, {
+      method: "PUT",
+      body: { title }
+    });
+  },
+
   changeRole(conversationId: ConversationId, userId: UserId, role: Exclude<MemberRole, "OWNER">) {
     return messagingRequest<Conversation>(`${BASE}${conversation(conversationId)}/members/${id(userId)}/role`, {
       method: "PUT",
@@ -88,6 +113,36 @@ export const messagingApi = {
 
   leave(conversationId: ConversationId) {
     return messagingRequest<void>(`${BASE}${conversation(conversationId)}/leave`, { method: "POST" });
+  },
+
+  pinConversation(conversationId: ConversationId, pinned: boolean) {
+    return messagingRequest<void>(`${BASE}${conversation(conversationId)}/pin`, { method: pinned ? "PUT" : "DELETE" });
+  },
+
+  muteConversation(conversationId: ConversationId, muted: boolean) {
+    return messagingRequest<void>(`${BASE}${conversation(conversationId)}/mute`, { method: muted ? "PUT" : "DELETE" });
+  },
+
+  /** Sohbeti yalnız kendi görünümünden siler; yeni mesaj gelince boş geçmişle geri döner. */
+  clearConversation(conversationId: ConversationId) {
+    return messagingRequest<void>(`${BASE}${conversation(conversationId)}`, { method: "DELETE" });
+  },
+
+  /** Görsel, GIF ve sesli mesajlar, yeniden eskiye. */
+  media(conversationId: ConversationId, query: { type?: MediaKind; before?: number } = {}, signal?: AbortSignal) {
+    return messagingRequest<MessagePage>(withQuery(`${conversation(conversationId)}/media`, query), { signal });
+  },
+
+  search(conversationId: ConversationId, query: { q: string; before?: number }, signal?: AbortSignal) {
+    return messagingRequest<MessagePage>(withQuery(`${conversation(conversationId)}/search`, query), { signal });
+  },
+
+  pins(conversationId: ConversationId, signal?: AbortSignal) {
+    return messagingRequest<{ items: Message[]; marks?: PinMark[] }>(`${BASE}${conversation(conversationId)}/pins`, { signal });
+  },
+
+  pinMessage(conversationId: ConversationId, messageId: MessageId, pinned: boolean) {
+    return messagingRequest<void>(`${BASE}${message(conversationId, messageId)}/pin`, { method: pinned ? "PUT" : "DELETE" });
   },
 
   history(conversationId: ConversationId, query: HistoryQuery = {}, signal?: AbortSignal) {
@@ -132,8 +187,10 @@ export const messagingApi = {
     });
   },
 
-  upload(conversationId: ConversationId, file: Blob, onProgress: (fraction: number) => void) {
-    return uploadRequest<Attachment>(`${BASE}${conversation(conversationId)}/attachments`, file, onProgress);
+  /** `waveform` yalnız sesli mesajda verilir (64 adet 0–100). */
+  upload(conversationId: ConversationId, file: Blob, onProgress: (fraction: number) => void, waveform?: number[]) {
+    const path = withQuery(`${conversation(conversationId)}/attachments`, { waveform: waveform?.join(",") });
+    return uploadRequest<Attachment>(path, file, onProgress);
   },
 
   gifTrending(query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) {

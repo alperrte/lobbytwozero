@@ -40,17 +40,20 @@ public class JwtConfig {
     /** Küçük saat sapması toleransı (rehber: en fazla 60 sn). */
     static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
+    /** Kullanıcı token'larını doğrular. */
     @Bean
     JwtDecoder userTokenDecoder(AuthProperties properties, Clock clock) {
         return decoder(properties.jwksUri(), accessTokenValidator(properties.issuer(), properties.audience(), clock));
     }
 
+    /** Servis token'larını (iç uçlar) doğrular. */
     @Bean
     JwtDecoder serviceTokenDecoder(AuthProperties properties, Clock clock) {
         return decoder(properties.jwksUri(),
                 serviceTokenValidator(properties.issuer(), properties.serviceAudience(), clock));
     }
 
+    /** RS256 imzayı Auth'un anahtarlarıyla doğrulayan ortak kurulum. */
     static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -63,7 +66,8 @@ public class JwtConfig {
 
     /** Signature dışındaki tüm kullanıcı token kuralları; JWKS'siz de test edilebilsin diye ayrıdır. */
     public static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuer, String audience, Clock clock) {
-        return new DelegatingOAuth2TokenValidator<>(commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
+        return new DelegatingOAuth2TokenValidator<>(
+                commonRules(issuer, audience, clock, TokenClaims.ACCESS_TOKEN_TYPE));
     }
 
     /**
@@ -76,13 +80,16 @@ public class JwtConfig {
                 commonRules(issuer, serviceAudience, clock, TokenClaims.SERVICE_TOKEN_TYPE));
         rules.add(new JwtClaimValidator<String>(JwtClaimNames.SUB,
                 subject -> subject != null && subject.startsWith(TokenClaims.SERVICE_SUBJECT_PREFIX)));
-        // Servis token'ı yalnız bu servise düzenlenir; çoklu alıcılı token başka servisler için de geçerli olacağından reddedilir.
-        rules.add(new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, audience -> List.of(serviceAudience).equals(audience)));
+        // Servis token'ı yalnız bu servise düzenlenir; çoklu alıcılı token başka servisler için de geçerli olacağından
+        // reddedilir.
+        rules.add(new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
+                audience -> List.of(serviceAudience).equals(audience)));
         rules.add(new JwtClaimValidator<Object>(JwtClaimNames.JTI, Objects::nonNull));
         rules.add(maxLifetime(TokenClaims.SERVICE_TOKEN_MAX_LIFETIME, clock));
         return new DelegatingOAuth2TokenValidator<>(rules);
     }
 
+    /** Her iki token türünde ortak kurallar: süre, issuer, tür ve alıcı. */
     static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock, String tokenType) {
         JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
         timestamps.setClock(clock);

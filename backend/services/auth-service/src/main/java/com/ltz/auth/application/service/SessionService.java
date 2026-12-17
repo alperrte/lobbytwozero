@@ -68,6 +68,7 @@ public class SessionService {
         return issued;
     }
 
+    /** Refresh token'ı yenisiyle değiştirir. Hata, işlem kapandıktan sonra fırlatılır: iptal kaydı geri alınmasın. */
     public IssuedSession refresh(String rawRefreshToken) {
         RefreshOutcome outcome = transactionTemplate.execute(status -> rotate(rawRefreshToken));
         return switch (outcome) {
@@ -100,6 +101,7 @@ public class SessionService {
         securityEventRecorder.recordEvent(SecurityEventType.LOGOUT_ALL, accountId);
     }
 
+    // İki satır da kilitlenir: aynı token ile gelen eşzamanlı istekler sırayla işlenir.
     private RefreshOutcome rotate(String rawRefreshToken) {
         Instant now = clock.instant();
         RefreshToken token = refreshTokenRepository.findByTokenHashForUpdate(secureTokens.sha256Hex(rawRefreshToken))
@@ -112,9 +114,11 @@ public class SessionService {
             return reject(session);
         }
         if (token.isRotated()) {
+            // Kısa sürede ikinci kez gelmesi normaldir (çift sekme, ağ tekrarı): oturum kapatılmaz, istek reddedilir.
             if (token.wasRotatedWithin(properties.refreshReuseGrace(), now)) {
                 return new Conflict();
             }
+            // Süre dışında tekrar kullanım token'ın çalındığını gösterebilir: bütün oturum iptal edilir.
             session.revoke(SessionRevokeReason.REFRESH_REUSE, now);
             securityEventRecorder.recordEvent(SecurityEventType.REFRESH_TOKEN_REUSE_DETECTED, session.getAccountId());
             return new Rejected();
@@ -138,6 +142,7 @@ public class SessionService {
         return new Rejected();
     }
 
+    // Refresh token rastgele bir değerdir; veritabanına yalnız SHA-256 özeti yazılır. Ömrü oturumu aşamaz.
     private IssuedSession issueTokens(Account account, AuthSession session, Instant now) {
         String rawRefreshToken = secureTokens.newOpaqueToken();
         Instant refreshExpiresAt = earliest(now.plus(properties.refreshTokenTtl()), session.getExpiresAt());
@@ -155,6 +160,7 @@ public class SessionService {
         return first.isBefore(second) ? first : second;
     }
 
+    // İşlem içinden sonucu taşımak için: üç durumun hepsi switch içinde ele alınmak zorundadır.
     private sealed interface RefreshOutcome permits Rotated, Conflict, Rejected {
     }
 

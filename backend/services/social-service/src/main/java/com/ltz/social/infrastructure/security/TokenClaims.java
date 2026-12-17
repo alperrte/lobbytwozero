@@ -22,6 +22,8 @@ public final class TokenClaims {
     public static final String AUTH_SERVICE_SUBJECT = "svc:auth-service";
     /** Engel sorgusunu yalnız bu iki servis çağırabilir. */
     public static final Set<String> BLOCKS_CHECK_SUBJECTS = Set.of("svc:messaging-service", "svc:lfp-service");
+    /** Arkadaşlık sorgusunu yalnız messaging çağırabilir (çevrimiçi durumu). */
+    public static final Set<String> FRIENDS_CHECK_SUBJECTS = Set.of("svc:messaging-service");
     /** Silme token'ının bağlı olduğu hesap: yoldaki {@code accountId} ile aynı olmalıdır. */
     public static final String ACCOUNT_ID = "account_id";
     /** Rol listesi, öneksiz ad ({@code PLAYER}, {@code ADMIN} ...). */

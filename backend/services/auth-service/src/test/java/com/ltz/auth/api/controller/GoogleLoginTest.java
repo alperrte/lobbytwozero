@@ -149,6 +149,8 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
 
         completeExternal(AuthApiPaths.GOOGLE_COMPLETE, token, taken.toUpperCase()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"));
+        completeExternal(AuthApiPaths.GOOGLE_COMPLETE, token, "SiktirGit_42").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("USERNAME_NOT_ALLOWED"));
         assertThat(accountCount(email)).isZero();
 
         completeExternal(AuthApiPaths.GOOGLE_COMPLETE, token, uniqueUsername()).andExpect(status().isOk())

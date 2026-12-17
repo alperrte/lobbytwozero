@@ -9,8 +9,7 @@ import { useSocialMutations } from "../hooks/use-social-mutations";
 import { validateInviteCode } from "../schemas/invite-code";
 import { useAnnounce, useClearAnnouncement } from "./social-announcer";
 
-/** Sayfa başlığındaki "Arkadaş Ekle" düğmesinin odaklayacağı alanın kimliği. */
-export const ADD_BY_CODE_INPUT_ID = "social-add-by-code";
+const ADD_BY_CODE_INPUT_ID = "social-add-by-code";
 
 /**
  * Arkadaşının davet kodunu girerek istek gönderme (`POST /friend-requests/by-code`). Biçim hatası alanın altında, sunucu hatası

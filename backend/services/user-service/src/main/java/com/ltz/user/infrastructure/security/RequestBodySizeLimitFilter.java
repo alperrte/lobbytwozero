@@ -111,6 +111,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
         }
 
         private void spend(long bytes) {
+            // Content-Length bildirilmese de sınır, gövde okunurken uygulanır.
             budget -= bytes;
             if (budget < 0) {
                 throw new ContentTooLargeException(null);

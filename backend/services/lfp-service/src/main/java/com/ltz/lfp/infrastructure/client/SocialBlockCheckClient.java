@@ -58,12 +58,14 @@ public class SocialBlockCheckClient implements BlockCheckPort {
     public Set<UUID> blockedAmong(UUID userId, Collection<UUID> otherUsers) {
         List<UUID> others = List.copyOf(new LinkedHashSet<>(otherUsers));
         if (others.isEmpty() || others.size() > MAX_USERS_PER_CALL) {
-            throw new IllegalArgumentException("Between 1 and " + MAX_USERS_PER_CALL + " users can be checked at once.");
+            throw new IllegalArgumentException(
+                    "Between 1 and " + MAX_USERS_PER_CALL + " users can be checked at once.");
         }
         CheckResponse response = call(new CheckRequest(userId, others));
         return blockedFrom(response, others);
     }
 
+    /** social-service iç ucuna servis token'ıyla sorar. */
     private CheckResponse call(CheckRequest request) {
         try {
             String token = serviceTokens.tokenFor(SOCIAL_AUDIENCE);

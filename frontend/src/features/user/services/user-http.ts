@@ -7,6 +7,8 @@ import { CSRF_HEADER, CSRF_PATH, readCsrfCookie } from "@/shared/lib/session/csr
  * ağ hatasının `NETWORK` kodlu `ApiHttpError(0)` olması vardır. Mutasyon otomatik tekrarlanmaz. `AbortError` olduğu gibi bırakılır.
  */
 export type UserPath = `/api/v1/user/${string}`;
+/** Profilin Aktivite sekmesinden sahibinin silebildiği içerikler (Community gönderisi, Content haberi, Review incelemesi). */
+export type OwnContentPath = `/api/v1/${"community" | "content" | "review"}/${string}`;
 
 export type UserRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -15,7 +17,7 @@ export type UserRequestOptions = {
   signal?: AbortSignal;
 };
 
-export async function userRequest<T>(path: UserPath, options: UserRequestOptions = {}): Promise<T> {
+export async function userRequest<T>(path: UserPath | OwnContentPath, options: UserRequestOptions = {}): Promise<T> {
   const mutation = (options.method ?? "GET") !== "GET";
   let csrfRetried = false;
 
@@ -34,7 +36,7 @@ export async function userRequest<T>(path: UserPath, options: UserRequestOptions
   }
 }
 
-async function send<T>(path: UserPath, options: UserRequestOptions): Promise<T> {
+async function send<T>(path: UserPath | OwnContentPath, options: UserRequestOptions): Promise<T> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
   let body: BodyInit | undefined;

@@ -20,6 +20,7 @@ export function useSocialMutations() {
     block: (userId: UserId) => run(`block:${userId}`, () => socialActions.blockUser(userId)),
     unblock: (userId: UserId) => run(`unblock:${userId}`, () => socialActions.unblockUser(userId)),
     sendByCode: (code: string) => run("send-code", () => socialActions.sendRequestByCode(code)),
+    sendTo: (userId: UserId) => run(`send:${userId}`, () => socialActions.sendRequest(userId)),
     createInviteCode: () => run("invite-create", () => socialActions.createInviteCode()),
     regenerateInviteCode: () => run("invite-regenerate", () => socialActions.regenerateInviteCode())
   };

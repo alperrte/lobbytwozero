@@ -48,7 +48,7 @@ class AuthServiceTokenClientTest {
     private AuthServiceTokenClient client(String secret) {
         return new AuthServiceTokenClient(builder, clock, new ServiceClientProperties("http://auth-service:8080",
                 "/internal/v1/service-tokens", "messaging-service", secret, "http://social-service:8080",
-                "/internal/v1/blocks/check"));
+                "/internal/v1/blocks/check", "/internal/v1/friends/check"));
     }
 
     private static String token(String value, long expiresIn) {
@@ -133,7 +133,7 @@ class AuthServiceTokenClientTest {
     @Test
     void ozellikMetniGizliAnahtariGostermez() {
         assertThat(new ServiceClientProperties("http://auth-service:8080", "/t", "messaging-service", SECRET,
-                "http://social-service:8080", "/internal/v1/blocks/check").toString()).doesNotContain(SECRET);
+                "http://social-service:8080", "/internal/v1/blocks/check", "/internal/v1/friends/check").toString()).doesNotContain(SECRET);
     }
 
     private static final class MutableClock extends Clock {

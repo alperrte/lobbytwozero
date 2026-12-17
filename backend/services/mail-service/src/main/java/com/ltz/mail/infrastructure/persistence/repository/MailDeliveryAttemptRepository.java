@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.ltz.mail.domain.entity.MailDeliveryAttempt;
 
+/** Gönderim denemesi geçmişi. */
 public interface MailDeliveryAttemptRepository extends JpaRepository<MailDeliveryAttempt, UUID> {
 
     List<MailDeliveryAttempt> findByMessageIdOrderByAttemptNoAsc(UUID messageId);

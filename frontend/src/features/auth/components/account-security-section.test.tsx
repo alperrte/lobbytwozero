@@ -42,11 +42,11 @@ const base: AuthMe = {
   registrationMethod: "PASSWORD"
 };
 
-function renderSection(me: Partial<AuthMe> = {}) {
+function renderSection(me: Partial<AuthMe> = {}, onChanged?: () => void) {
   api.getMe.mockResolvedValue({ ...base, ...me });
   return render(
     <NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul">
-      <AccountSecuritySection />
+      <AccountSecuritySection onChanged={onChanged} />
     </NextIntlClientProvider>
   );
 }
@@ -95,7 +95,8 @@ describe("AccountSecuritySection", () => {
 
   it("2FA kapatma: parola + 6 haneli kod `code`, diğer her şey `recoveryCode` olarak gider", async () => {
     api.disableTotp.mockResolvedValue(undefined);
-    renderSection({ accountTier: "B", totpEnabled: true });
+    const onChanged = vi.fn();
+    renderSection({ accountTier: "B", totpEnabled: true }, onChanged);
 
     // Aynı etiket 2FA kapatma, bağlama ve e-posta formlarında da var; ilki 2FA kapatma panelidir.
     fireEvent.change((await screen.findAllByLabelText("Parolan"))[0], { target: { value: "gizli-parola-123456" } });
@@ -105,6 +106,7 @@ describe("AccountSecuritySection", () => {
     await waitFor(() =>
       expect(api.disableTotp).toHaveBeenCalledWith({ password: "gizli-parola-123456", recoveryCode: "abcd-efgh" })
     );
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
   it("2FA hatası (rol zorunlu) kullanıcıya anlaşılır mesajla gösterilir", async () => {
@@ -127,6 +129,17 @@ describe("AccountSecuritySection", () => {
     expect(screen.getByRole("heading", { name: "Parola belirle" })).toBeInTheDocument();
     expect(screen.getByText("Bağlı")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bağla" })).toBeDisabled();
+  });
+
+  it("Hesap bağla paneli verilen çapayı taşır (profildeki Steam adımı doğrudan buraya gelir)", async () => {
+    api.getMe.mockResolvedValue(base);
+    render(
+      <NextIntlClientProvider locale="tr" messages={tr} timeZone="Europe/Istanbul">
+        <AccountSecuritySection linkAnchorId="hesap-bagla" />
+      </NextIntlClientProvider>
+    );
+    const heading = await screen.findByRole("heading", { name: tr.AccountSettings.security.link.title });
+    expect(heading.parentElement).toHaveAttribute("id", "hesap-bagla");
   });
 
   it("parolası olan hesapta bağlama, parola ile başlar ve dönen adrese yönlendirir", async () => {

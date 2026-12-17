@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,7 +53,6 @@ import lombok.RequiredArgsConstructor;
 public class SteamLoginService {
 
     private static final String IDENTIFIER_SELECT = "http://specs.openid.net/auth/2.0/identifier_select";
-    private static final String UNIQUE_USERNAME = "uq_accounts_username_normalized";
 
     private final OAuthProperties properties;
     private final OAuthFlowService flowService;
@@ -150,6 +148,7 @@ public class SteamLoginService {
                         .findByTokenHashForUpdate(secureTokens.sha256Hex(registrationToken))
                         .filter(candidate -> candidate.isUsableAt(now, SteamProofPurpose.REGISTRATION))
                         .orElseThrow(() -> new AuthException(AuthErrorCode.REGISTRATION_TOKEN_INVALID));
+                Profanity.requireAllowedUsername(username);
                 if (accountRepository.existsByUsernameNormalized(Account.normalizeUsername(username))) {
                     throw new UsernameAlreadyTakenException();
                 }
@@ -161,7 +160,7 @@ public class SteamLoginService {
                     return linked.get().getAccountId();
                 }
                 var role = roleRepository.findByCode(RoleCode.PLAYER).orElseThrow(
-                        () -> new IllegalStateException("Initial role seed is missing: " + RoleCode.PLAYER));
+                        () -> new IllegalStateException(RegistrationService.missingRoleSeed(RoleCode.PLAYER)));
                 Account account = accountRepository.saveAndFlush(Account.registerSteam(username, role, now));
                 identityRepository.saveAndFlush(
                         ExternalIdentity.link(account.getId(), ExternalProvider.STEAM, registration.getSteamId(), now));
@@ -171,7 +170,8 @@ public class SteamLoginService {
                 return account.getId();
             });
         } catch (DataIntegrityViolationException exception) {
-            if (UNIQUE_USERNAME.equalsIgnoreCase(violatedConstraint(exception))) {
+            if (RegistrationService.USERNAME_UNIQUE_CONSTRAINT
+                    .equalsIgnoreCase(RegistrationService.violatedConstraint(exception))) {
                 throw new UsernameAlreadyTakenException(RedactedCause.of(exception));
             }
             // SteamID eşzamanlı olarak başka bir kayıtla alındı: yeniden Steam ile giriş yapmak mevcut hesaba götürür.
@@ -216,14 +216,5 @@ public class SteamLoginService {
     private static String single(Map<String, String[]> params, String name) {
         String[] values = params.get(name);
         return values != null && values.length == 1 ? values[0] : null;
-    }
-
-    private static String violatedConstraint(DataIntegrityViolationException exception) {
-        for (Throwable current = exception; current != null; current = current.getCause()) {
-            if (current instanceof ConstraintViolationException violation) {
-                return violation.getConstraintName();
-            }
-        }
-        return null;
     }
 }

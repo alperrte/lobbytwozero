@@ -27,6 +27,7 @@ public class InviteCodeController {
 
     private final InviteCodeService inviteCodes;
 
+    /** Etkin davet kodun; yoksa 404. */
     @GetMapping(SocialApiPaths.INVITE_CODE)
     public InviteCodeResponse current(@AuthenticationPrincipal Jwt jwt) {
         return InviteCodeResponse.from(inviteCodes.find(AuthenticatedUser.id(jwt)));
@@ -40,12 +41,14 @@ public class InviteCodeController {
                 .body(InviteCodeResponse.from(result.code()));
     }
 
+    /** Davet kodunu iptal eder (204). */
     @DeleteMapping(SocialApiPaths.INVITE_CODE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@AuthenticationPrincipal Jwt jwt) {
         inviteCodes.revoke(AuthenticatedUser.id(jwt));
     }
 
+    /** Başkasının davet kodunu girerek ona arkadaşlık isteği gönderir (201). */
     @PostMapping(SocialApiPaths.FRIEND_REQUESTS_BY_CODE)
     @ResponseStatus(HttpStatus.CREATED)
     public FriendRequestResponse redeem(@AuthenticationPrincipal Jwt jwt,

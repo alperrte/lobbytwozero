@@ -21,6 +21,7 @@ public class MessageStreamService {
 
     private final MessageStreamPort streams;
 
+    /** Canlı akış bağlantısı açar; token süresi dolunca kapanır. */
     public SseEmitter open(UUID userId, Instant tokenExpiresAt) {
         return streams.open(userId, tokenExpiresAt);
     }

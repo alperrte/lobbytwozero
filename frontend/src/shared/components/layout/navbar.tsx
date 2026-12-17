@@ -65,7 +65,12 @@ export function Navbar({ menuOpen, onOpenMenu, menuButtonRef }: NavbarProps) {
         <NavbarSearch />
 
         <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5 md:ms-0">
-          <NotificationMenu notifications={notifications} />
+          <NotificationMenu
+            notifications={notifications.items}
+            onSelect={notifications.select}
+            onReadAll={notifications.readAll}
+            onOpen={notifications.opened}
+          />
           <LanguageMenu />
           <ThemeSwitch />
           <ProfileMenu user={user} />

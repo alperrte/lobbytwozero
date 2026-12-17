@@ -5,11 +5,13 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Avatar } from "@/shared/components/ui/avatar";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
+import { SOCIAL_FETCH_SIZE, useNumberedPages } from "../hooks/use-numbered-pages";
 import { useBlocks } from "../hooks/use-social-data";
-import { EmptyState, ErrorState, ListSkeleton, LoadMore } from "./list-states";
+import { EmptyState, ErrorState, ListSkeleton } from "./list-states";
 import { PersonActionDialog, type PersonAction } from "./person-action-dialog";
 import { BlockingInfoPanel } from "./side-panels";
 import { SocialPage } from "./social-page";
+import { SocialPager } from "./social-pager";
 import { usePerson } from "./use-person";
 
 /**
@@ -22,11 +24,7 @@ export function BlockedView() {
   return (
     <SocialPage
       section="blocked"
-      icon="shield"
-      figures={1}
       title={t("hero.blockedTitle")}
-      subtitle={t("hero.blockedSubtitle")}
-      preview={false}
       asideLabel={t("howBlocking.title")}
       aside={<BlockingInfoPanel />}
     >
@@ -38,7 +36,8 @@ export function BlockedView() {
 function BlockedList() {
   const t = useTranslations("Social");
   const format = useFormatter();
-  const blocks = useBlocks();
+  const blocks = useBlocks(SOCIAL_FETCH_SIZE);
+  const paging = useNumberedPages(blocks, blocks.items);
   const describe = usePerson();
   const [action, setAction] = useState<PersonAction | null>(null);
 
@@ -52,14 +51,14 @@ function BlockedList() {
         <EmptyState icon="shield" title={t("blocked.emptyTitle")} body={t("blocked.emptyBody")} />
       ) : (
         <ul aria-label={t("blocked.listLabel")} className="space-y-3">
-          {blocks.items.map((view) => {
+          {paging.visible.map((view) => {
             const person = describe(view.profile, "blocked");
             return (
               <li
                 key={view.block.blockedUserId}
                 className="flex flex-wrap items-center gap-4 rounded-panel border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/35 motion-reduce:transition-none"
               >
-                <Avatar seed={view.profile.avatarSeed} imageUrl={person.avatarUrl} size="lg" ring />
+                <Avatar seed={view.profile.avatarSeed} imageUrl={person.avatarUrl} name={person.name} size="lg" ring />
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate font-display text-xl font-semibold text-text-primary">{person.name}</p>
                   {person.handle ? <p className="truncate text-sm text-text-secondary">{person.handle}</p> : null}
@@ -86,14 +85,7 @@ function BlockedList() {
         </ul>
       )}
 
-      {blocks.hasMore ? (
-        <LoadMore
-          label={t("blocked.loadMore")}
-          loading={blocks.loadingMore}
-          failed={Boolean(blocks.loadMoreError)}
-          onLoad={blocks.loadMore}
-        />
-      ) : null}
+      <SocialPager list={blocks} count={paging.count} page={paging.page} pageCount={paging.pageCount} onChange={paging.setPage} retryLabel={t("blocked.loadMore")} />
 
       <PersonActionDialog action={action} onClose={() => setAction(null)} />
     </section>

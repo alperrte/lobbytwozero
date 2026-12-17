@@ -68,6 +68,7 @@ public class OutboxEvent {
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    /** Henüz gönderilmemiş, hemen denenebilir olay kaydı. */
     public static OutboxEvent pending(SocialEvent event, String payloadJson, Instant now) {
         OutboxEvent outbox = new OutboxEvent();
         outbox.aggregateType = event.aggregateType();
@@ -87,6 +88,7 @@ public class OutboxEvent {
         nextAttemptAt = now.plus(leaseDuration);
     }
 
+    /** Teslim başarılı: bir daha denenmez. */
     public void markSent(Instant now) {
         status = OutboxStatus.SENT;
         sentAt = now;
@@ -95,7 +97,8 @@ public class OutboxEvent {
 
     /**
      * Başarısız teslim: deneme sayısı artar. En fazla deneme aşılırsa {@code FAILED} olur (el ile müdahale);
-     * aksi halde üstel geri çekilmeyle ({@code baseBackoff * 2^(attempts-1)}, {@code maxBackoff} ile sınırlı) yeniden denenir.
+     * aksi halde üstel geri çekilmeyle ({@code baseBackoff * 2^(attempts-1)}, {@code maxBackoff} ile sınırlı) yeniden
+     * denenir.
      */
     public void markAttemptFailed(Instant now, int maxAttempts, Duration baseBackoff, Duration maxBackoff) {
         markAttemptFailed(now, maxAttempts, baseBackoff, maxBackoff, null);

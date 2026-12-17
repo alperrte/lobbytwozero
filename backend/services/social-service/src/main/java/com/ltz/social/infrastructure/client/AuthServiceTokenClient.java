@@ -73,6 +73,12 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
         if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
             throw new ServiceTokenUnavailableException("Auth returned no service token.");
         }
+        remember(audience, response, now);
+        return response.accessToken();
+    }
+
+    /** Token yeterince uzun yaşıyorsa hedefi için saklar; çok kısa ömürlüyse saklamaz. */
+    private void remember(String audience, TokenResponse response, Instant now) {
         Duration lifetime = Duration.ofSeconds(Math.max(0, response.expiresIn()));
         Duration usable = lifetime.compareTo(MAX_CACHE) > 0 ? MAX_CACHE : lifetime;
         if (usable.compareTo(REFRESH_MARGIN) > 0) {
@@ -80,9 +86,9 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
         } else {
             cache.remove(audience);
         }
-        return response.accessToken();
     }
 
+    /** Auth'a istek atar; her türlü hata {@code ServiceTokenUnavailableException} olur. */
     private TokenResponse request(String audience) {
         try {
             return restClient.post()

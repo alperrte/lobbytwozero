@@ -11,7 +11,9 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.lfp.domain.entity.Listing;
 
-public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing> {
+/** İlanların veritabanı erişimi. */
+public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing>,
+        ListingOwnerCounts {
 
     /** Sahibin hâlâ geçerli açık ilanları; süresi geçmiş ama henüz işaretlenmemiş ilan sayılmaz. */
     @Query("select count(l) from Listing l where l.ownerId = :ownerId "
@@ -36,7 +38,8 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 
     /**
      * Hesap silme (LFP-18): sahibin tüm ilanları, her durumda. Roller {@code fk_lfp_listing_roles_listing}
-     * {@code ON DELETE CASCADE} ile aynı ifadede silinir (native sorgu; JPA bulk silme koleksiyon tablosunu atlayabilirdi).
+     * {@code ON DELETE CASCADE} ile aynı ifadede silinir (native sorgu; JPA bulk silme koleksiyon tablosunu
+     * atlayabilirdi).
      *
      * @return silinen ilan sayısı
      */

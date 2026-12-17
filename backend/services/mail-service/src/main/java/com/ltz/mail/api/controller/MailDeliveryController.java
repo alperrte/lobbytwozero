@@ -56,6 +56,7 @@ public class MailDeliveryController {
         return accept(request.accountId(), token, MailRequestMapper.toCommand(request));
     }
 
+    /** Dört ucun ortak yolu: token bu hesaba mı ait, sonra kuyruğa yaz, 202 dön. */
     private ResponseEntity<Void> accept(UUID accountId, Jwt token, MailCommand command) {
         ServiceCallerGuard.requireAuthForAccount(token, accountId);
         enqueue.enqueue(command);
