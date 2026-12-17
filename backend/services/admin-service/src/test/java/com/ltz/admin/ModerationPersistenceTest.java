@@ -33,10 +33,11 @@ class ModerationPersistenceTest {
         assertThat(moderation.report(event, report, post, author, Instant.now())).isTrue();
         assertThat(moderation.report(event, report, post, author, Instant.now())).isFalse();
         var target = moderation.cases(0).getFirst();
+        UUID caseId = target.id();
         assertThat(target.reportCount()).isEqualTo(1);
 
-        var hide = moderation.decide(target.id(), moderator, "MODERATOR", Action.HIDE, "Reviewed the report");
-        assertThatThrownBy(() -> moderation.decide(target.id(), moderator, "MODERATOR", Action.HIDE, "Duplicate"))
+        var hide = moderation.decide(caseId, moderator, "MODERATOR", Action.HIDE, "Reviewed the report");
+        assertThatThrownBy(() -> moderation.decide(caseId, moderator, "MODERATOR", Action.HIDE, "Duplicate"))
                 .isInstanceOf(ResponseStatusException.class);
         var hideDelivery = deliveries.claim().orElseThrow();
         assertThat(hideDelivery.id()).isEqualTo(hide.id());

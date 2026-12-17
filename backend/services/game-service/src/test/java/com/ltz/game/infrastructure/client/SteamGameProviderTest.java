@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -45,7 +46,7 @@ class SteamGameProviderTest {
     @Test void readsSteamSchemaAndJoinsPublicPercentagesByExternalId() {
         var builder = RestClient.builder();
         var http = MockRestServiceServer.bindTo(builder).build();
-        var budget = org.mockito.Mockito.mock(SteamRequestBudget.class);
+        var budget = mock(SteamRequestBudget.class);
         var adapter = new SteamGameProvider(builder.build(), TEST_KEY, false, budget);
         http.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
                 "https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?appid=42&l=english"))
@@ -65,7 +66,7 @@ class SteamGameProviderTest {
                     {"game":{"availableGameStats":{"achievements":[{"name":"A","displayName":"İlk","hidden":0}]}}}
                     """, MediaType.APPLICATION_JSON));
         var configuredProvider = new DetailEnrichedGameProvider(adapter,
-                org.mockito.Mockito.mock(com.ltz.game.application.port.GameDetailSource.class));
+                mock(com.ltz.game.application.port.GameDetailSource.class));
         assertTrue(configuredProvider.achievementsEnabled());
         var item = configuredProvider.achievements("42").getFirst();
         assertEquals("İlk",item.titleTr());

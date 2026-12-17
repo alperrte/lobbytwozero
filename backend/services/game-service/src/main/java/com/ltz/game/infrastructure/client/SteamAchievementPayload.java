@@ -18,8 +18,8 @@ final class SteamAchievementPayload {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int MAX_BYTES = 8_388_608;
     private static final int MAX_DEFINITIONS = 20_000;
-    private static final Pattern DECIMAL_PERCENT = Pattern.compile("[0-9]{1,3}(?:[.][0-9]{1,12})?");
-    private static final Pattern APP_ID = Pattern.compile("[1-9][0-9]{0,9}");
+    private static final Pattern DECIMAL_PERCENT = Pattern.compile("\\d{1,3}(?:[.]\\d{1,12})?");
+    private static final Pattern APP_ID = Pattern.compile("[1-9]\\d{0,9}");
     private static final Set<String> IMAGE_HOSTS = Set.of("cdn.cloudflare.steamstatic.com",
             "cdn.akamai.steamstatic.com", "shared.akamai.steamstatic.com", "shared.fastly.steamstatic.com",
             "media.steampowered.com", "steamcdn-a.akamaihd.net", "avatars.steamstatic.com");

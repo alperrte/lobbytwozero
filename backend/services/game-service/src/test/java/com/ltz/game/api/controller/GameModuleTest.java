@@ -3,6 +3,8 @@ import com.ltz.game.AuthenticatedApiTest;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,15 +26,15 @@ class GameModuleTest extends AuthenticatedApiTest {
         jdbc.update("insert into game_external_refs(id,game_id,provider,external_id) values (?,?,'STEAM','812345')",
                 UUID.randomUUID(), id);
         send(get(path),null,null).andExpect(jsonPath("$.achievementSync.state").value("UNAVAILABLE"));
-        var steam = org.mockito.Mockito.mock(com.ltz.game.application.port.GameProvider.class);
-        org.mockito.Mockito.when(steam.achievementsEnabled()).thenReturn(true);
-        org.mockito.Mockito.when(steam.backgroundWorkAllowed()).thenReturn(true);
+        var steam = mock(com.ltz.game.application.port.GameProvider.class);
+        when(steam.achievementsEnabled()).thenReturn(true);
+        when(steam.backgroundWorkAllowed()).thenReturn(true);
         var worker = new com.ltz.game.application.service.GameAchievementSyncService(
                 steam,sync,games,guard,java.time.Clock.systemUTC(),manager,
                 new com.ltz.game.application.service.AchievementDemand(java.time.Clock.systemUTC()));
         var items = java.util.List.of(new com.ltz.game.application.port.GameProvider.Achievement(
                 "SECRET","Hidden","Spoiler",null,null,true,12.5));
-        org.mockito.Mockito.when(steam.achievements("812345")).thenReturn(items, items)
+        when(steam.achievements("812345")).thenReturn(items, items)
                 .thenThrow(new com.ltz.game.domain.exception.ProviderException("RATE_LIMITED"));
         worker.refreshNext();
         dueAgain(id);

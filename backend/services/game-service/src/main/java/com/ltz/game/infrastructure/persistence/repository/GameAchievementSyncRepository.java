@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class GameAchievementSyncRepository {
+    private static final String EXTERNAL_ID = "external_id";
     public record Target(UUID gameId, String externalId, int failures) { }
     public record Status(String externalId, String outcome, Instant lastSuccess, Instant nextAttempt, boolean leased) { }
 
@@ -56,7 +57,7 @@ public class GameAchievementSyncRepository {
               and (not ? or g.editor_rank is not null)
               and (not ? or s.outcome='UNAVAILABLE')
             order by coalesce(s.next_attempt_at,g.created_at),g.id limit 1
-            """, (rs, _) -> new Target(rs.getObject("id", UUID.class), rs.getString("external_id"), rs.getInt("failures")),
+            """, (rs, _) -> new Target(rs.getObject("id", UUID.class), rs.getString(EXTERNAL_ID), rs.getInt("failures")),
                 Timestamp.from(now), steamAppIds, steamAppIds, popularOnly, retryOnly).stream().findFirst();
     }
 
@@ -73,7 +74,7 @@ public class GameAchievementSyncRepository {
             group by g.id,s.failures,requested.priority
             having count(*)=1 and (? = '' or min(r.external_id) = any(string_to_array(?, ',')))
             order by requested.priority limit 1
-            """, (rs, _) -> new Target(rs.getObject("id", UUID.class), rs.getString("external_id"), rs.getInt("failures")),
+            """, (rs, _) -> new Target(rs.getObject("id", UUID.class), rs.getString(EXTERNAL_ID), rs.getInt("failures")),
                 order, Timestamp.from(now), steamAppIds, steamAppIds).stream().findFirst();
     }
 
@@ -91,7 +92,7 @@ public class GameAchievementSyncRepository {
             select external_id,outcome,last_success_at,next_attempt_at,lease is not null as leased from game_achievement_sync where game_id=?
             """, (rs, _) -> {
                 Timestamp success = rs.getTimestamp("last_success_at");
-                return new Status(rs.getString("external_id"), rs.getString("outcome"), success == null ? null : success.toInstant(),
+                return new Status(rs.getString(EXTERNAL_ID), rs.getString("outcome"), success == null ? null : success.toInstant(),
                         rs.getTimestamp("next_attempt_at").toInstant(), rs.getBoolean("leased"));
             }, gameId).stream().findFirst();
     }

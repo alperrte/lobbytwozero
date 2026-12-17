@@ -17,7 +17,7 @@ public class GameAchievementSchedulingConfiguration {
             @Value("${ltz.game.achievements.sync.steam-app-ids:}") String steamAppIds) {
         this.sync = sync;
         this.steamAppIds = steamAppIds.strip();
-        if (!this.steamAppIds.matches("(?:[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9}){0,49})?")) {
+        if (!this.steamAppIds.matches("(?:[1-9]\\d{0,9}(?:,[1-9]\\d{0,9}){0,49})?")) {
             throw new IllegalArgumentException("Invalid Steam achievement pilot App IDs");
         }
     }

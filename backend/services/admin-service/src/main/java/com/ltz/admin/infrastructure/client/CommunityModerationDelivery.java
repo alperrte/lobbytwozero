@@ -9,12 +9,14 @@ import com.ltz.admin.infrastructure.persistence.ModerationDeliveryStore.Pending;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Component
+@EnableScheduling
 public class CommunityModerationDelivery {
     private static final Logger LOG = LoggerFactory.getLogger(CommunityModerationDelivery.class);
     private final ModerationDeliveryStore deliveries;

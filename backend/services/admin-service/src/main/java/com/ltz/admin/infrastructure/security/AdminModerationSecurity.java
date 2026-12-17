@@ -84,7 +84,7 @@ public class AdminModerationSecurity {
         try {
             java.util.UUID.fromString(token.getSubject());
             return OAuth2TokenValidatorResult.success();
-        } catch (IllegalArgumentException ignored) {
+        } catch (IllegalArgumentException _) {
             return invalidToken();
         }
     }

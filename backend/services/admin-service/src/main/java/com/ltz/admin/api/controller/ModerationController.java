@@ -41,7 +41,8 @@ public class ModerationController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Decision decide(@PathVariable UUID caseId, @Valid @RequestBody DecisionRequest request,
             @AuthenticationPrincipal Jwt user) {
-        String role = user.getClaimAsStringList("roles").contains("ADMIN") ? "ADMIN" : "MODERATOR";
+        var roles = user.getClaimAsStringList("roles");
+        String role = roles != null && roles.contains("ADMIN") ? "ADMIN" : "MODERATOR";
         return moderation.decide(caseId, UUID.fromString(user.getSubject()), role, request.action(), request.reason().strip());
     }
 

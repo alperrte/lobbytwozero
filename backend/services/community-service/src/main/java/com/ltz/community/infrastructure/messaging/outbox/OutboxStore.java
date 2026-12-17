@@ -33,11 +33,15 @@ public class OutboxStore {
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil) {
-		return claimDue(now, batchSize, leaseUntil, "");
+		return leaseDue(now, batchSize, leaseUntil, "");
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil, String eventType) {
+		return leaseDue(now, batchSize, leaseUntil, eventType);
+	}
+
+	private List<OutboxRecord> leaseDue(Instant now, int batchSize, Instant leaseUntil, String eventType) {
 		return jdbc.sql("""
 				update outbox_events set next_attempt_at = :leaseUntil
 				where id in (
