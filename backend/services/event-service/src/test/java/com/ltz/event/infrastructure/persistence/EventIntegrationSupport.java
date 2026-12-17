@@ -55,7 +55,7 @@ abstract class EventIntegrationSupport extends PostgreSqlIntegrationTest {
 
 	@BeforeEach
 	void emptyTables() {
-		jdbc.execute("truncate table events cascade");
+		jdbc.execute("truncate table events, outbox_events cascade");
 	}
 
 	/** Commit edilen satırlar, boş veritabanı varsayan diğer testlere sızmaz. */

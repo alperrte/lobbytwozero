@@ -17,6 +17,7 @@ import com.ltz.notification.api.dto.response.NotificationPageResponse;
 import com.ltz.notification.api.dto.response.UnreadCountResponse;
 import com.ltz.notification.application.service.NotificationPage;
 import com.ltz.notification.application.service.NotificationService;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,8 +38,13 @@ public class NotificationController {
         return new NotificationPageResponse(page.items().stream()
                 .map(row -> new NotificationPageResponse.Item(row.id(), row.type(), row.subjectId(),
                         row.conversationType(), row.actorId(), row.count(), row.read(), row.createdAt(),
-                        row.updatedAt()))
+                        row.updatedAt(), event(row.event())))
                 .toList(), page.nextCursor());
+    }
+
+    private static NotificationPageResponse.Event event(NotificationRepository.EventDetails details) {
+        return details == null ? null : new NotificationPageResponse.Event(details.title(), details.startsAt(),
+                details.endsAt(), details.minutesUntilStart(), details.scheduleChanged());
     }
 
     @GetMapping("/unread-count")

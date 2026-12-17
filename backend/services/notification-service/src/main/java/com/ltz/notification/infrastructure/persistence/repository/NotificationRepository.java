@@ -2,6 +2,7 @@ package com.ltz.notification.infrastructure.persistence.repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -19,14 +20,33 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class NotificationRepository {
 
-    /** Bir bildirim satırı. */
+    /** Bir bildirim satırı; {@code event} yalnız etkinlik bildirimlerinde doludur. */
     public record Row(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
-                      boolean read, Instant createdAt, Instant updatedAt) {
+                      boolean read, Instant createdAt, Instant updatedAt, EventDetails event) {
     }
 
+    /**
+     * Etkinlik bildiriminin anlık görüntüsü (event-service). {@code minutesUntilStart} yalnız hatırlatmada,
+     * {@code scheduleChanged} yalnız güncellemede; zamanlar hatırlatmada ve tarihi değişen güncellemede doludur.
+     */
+    public record EventDetails(String title, Instant startsAt, Instant endsAt, Integer minutesUntilStart,
+                               Boolean scheduleChanged) {
+    }
+
+    private static final String EVENT_PREFIX = "EVENT_";
+
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
-            + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at "
+            + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at, "
+            + "params ->> 'eventTitle' as event_title, params ->> 'startsAt' as event_starts_at, "
+            + "params ->> 'endsAt' as event_ends_at, (params ->> 'minutesUntilStart')::int as event_minutes, "
+            + "(params ->> 'scheduleChanged')::boolean as event_schedule_changed "
             + "from notifications where user_id = :recipient";
+
+    /** Boş alanlar saklanmaz; {@code count} diğer bildirimlerle aynı anlamdadır (okunmadan biriken olay sayısı). */
+    private static final String EVENT_PARAMS = "jsonb_strip_nulls(jsonb_build_object("
+            + "'eventTitle', cast(:title as text), 'startsAt', cast(:startsAt as text), "
+            + "'endsAt', cast(:endsAt as text), 'minutesUntilStart', cast(:minutes as integer), "
+            + "'scheduleChanged', cast(:scheduleChanged as boolean), 'count', 1))";
 
     private final JdbcClient jdbc;
 
@@ -98,6 +118,37 @@ public class NotificationRepository {
                 .param("target", targetId)
                 .param("actor", actorId)
                 .param("event", eventId)
+                .param("now", utc(now))
+                .update();
+    }
+
+    /**
+     * Etkinlik bildirimi; hedef etkinliktir. Aynı etkinlik için aynı türde okunmamış satır varsa yeni satır açılmaz: en
+     * son olayın bilgisi yazılır ve sayaç artar. Silinmiş alıcı atlanır; değerler her zaman bağlanır.
+     */
+    public void addEvent(UUID recipientId, String type, String titleKey, UUID eventId, EventDetails details,
+                         UUID actorId, UUID sourceEventId, Instant now) {
+        jdbc.sql("insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
+                        + "source_event_id, actor_id, created_at, updated_at) "
+                        + "select :id, :recipient, :type, :titleKey, " + EVENT_PARAMS + ", 'EVENT', :target, "
+                        + ":event, :actor, :now, :now "
+                        + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
+                        + "on conflict (user_id, type, target_id) where read_at is null "
+                        + "do update set params = excluded.params || jsonb_build_object('count', "
+                        + "(notifications.params ->> 'count')::int + 1), actor_id = excluded.actor_id, "
+                        + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
+                .param("id", UUID.randomUUID())
+                .param("recipient", recipientId)
+                .param("type", type)
+                .param("titleKey", titleKey)
+                .param("title", details.title())
+                .param("startsAt", details.startsAt() == null ? null : details.startsAt().toString(), Types.VARCHAR)
+                .param("endsAt", details.endsAt() == null ? null : details.endsAt().toString(), Types.VARCHAR)
+                .param("minutes", details.minutesUntilStart(), Types.INTEGER)
+                .param("scheduleChanged", details.scheduleChanged(), Types.BOOLEAN)
+                .param("target", eventId)
+                .param("actor", actorId)
+                .param("event", sourceEventId)
                 .param("now", utc(now))
                 .update();
     }
@@ -177,11 +228,23 @@ public class NotificationRepository {
     }
 
     private static Row row(ResultSet set, int index) throws SQLException {
-        return new Row(set.getObject("id", UUID.class), set.getString("type"),
+        String type = set.getString("type");
+        return new Row(set.getObject("id", UUID.class), type,
                 set.getObject("target_id", UUID.class), set.getString("conversation_type"),
                 set.getObject("actor_id", UUID.class), set.getInt("item_count"),
                 set.getObject("read_at", OffsetDateTime.class) != null,
                 set.getObject("created_at", OffsetDateTime.class).toInstant(),
-                set.getObject("updated_at", OffsetDateTime.class).toInstant());
+                set.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                type.startsWith(EVENT_PREFIX) ? event(set) : null);
+    }
+
+    private static EventDetails event(ResultSet set) throws SQLException {
+        return new EventDetails(set.getString("event_title"), instant(set.getString("event_starts_at")),
+                instant(set.getString("event_ends_at")), set.getObject("event_minutes", Integer.class),
+                set.getObject("event_schedule_changed", Boolean.class));
+    }
+
+    private static Instant instant(String value) {
+        return value == null ? null : Instant.parse(value);
     }
 }

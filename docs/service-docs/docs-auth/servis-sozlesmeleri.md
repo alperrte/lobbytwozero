@@ -147,6 +147,7 @@ olur (kimlik doğrulaması önce yapılır; yanlış gizli anahtar yine `401 INV
 | 14 | `svc:game-service` | `library-service` | `game-references:read` | GAME-26: dış kimlik taşıma/ayırma öncesi oyun için referans var mı (yalnız sayı) |
 | 15 | `svc:recommendation-service` | `performance-service` | `reference:read` (**hesaba bağlı**) | Tek hesabın oyun performans referansını okuma (PERF-21) |
 | 16 | `svc:messaging-service` | `user-service` | `users:status:read` | Hedef hesabın kullanılabilirliği (`POST /internal/v1/users/status`, en çok 100 kimlik; yalnız `ACTIVE`/`UNAVAILABLE`, profil verisi yok). Social da aynı kapsamı satır 7'de alır |
+| 17 | `svc:event-service` | `notification-service` | `events:ingest` | Katılımcı bildirimleri (`EventReminderDue`, `EventCancelled`, `EventUpdated`); alıcı Notification `POST /internal/events`. docs-event req-02, Kerem onayı (2026-12-15); mevcut `AUTH_EVENT_SERVICE_CLIENT_SECRET` kullanılır, yeni ENV yok |
 
 Satır 5 ve 6 için gizli anahtarlar `AUTH_MESSAGING_SERVICE_CLIENT_SECRET` ve `AUTH_LFP_SERVICE_CLIENT_SECRET` (yeni, boşsa istemci kapalı).
 Satır 7–11 için (2026-10-30, boşsa kapalı): social satır 2'deki `AUTH_SOCIAL_SERVICE_CLIENT_SECRET`'i kullanır; ayrıca `AUTH_LIBRARY_SERVICE_CLIENT_SECRET`,

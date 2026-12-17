@@ -484,7 +484,8 @@
       "emptyTitle": "No notifications yet",
       "emptyBody": "Your new notifications will appear here.",
       "unreadOnly": "Unread only",
-      "readAll": "Mark all as read"
+      "readAll": "Mark all as read",
+      "close": "Close notifications"
     },
     "profile": {
       "label": "Profile menu",
@@ -6304,6 +6305,25 @@
         "left": "You cancelled",
         "eventCancelled": "Registration dropped"
       }
+    }
+  },
+  "Notification": {
+    "eventReminder": {
+      "title": "Your event is coming up",
+      "body": "“{title}” starts in {remaining}."
+    },
+    "eventCancelled": {
+      "title": "Event cancelled",
+      "body": "“{title}” has been cancelled."
+    },
+    "eventUpdated": {
+      "title": "Event updated",
+      "body": "The details of “{title}” have been updated.",
+      "schedule": "New start: {start}."
+    },
+    "duration": {
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}"
     }
   },
   "Notifications": {

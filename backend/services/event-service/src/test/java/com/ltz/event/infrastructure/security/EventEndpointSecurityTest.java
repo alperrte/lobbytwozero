@@ -48,6 +48,7 @@ import com.ltz.event.api.controller.EventController;
 import com.ltz.event.application.service.AccountErasureService;
 import com.ltz.event.application.service.EventWriter;
 import com.ltz.event.application.service.GameIdentityGuard;
+import com.ltz.event.infrastructure.persistence.repository.EventNotificationStore;
 import com.ltz.event.infrastructure.persistence.repository.EventParticipationRepository;
 import com.ltz.event.application.mapper.EventMapper;
 import com.ltz.event.application.service.EventService;
@@ -85,6 +86,9 @@ class EventEndpointSecurityTest {
 
 	@MockitoBean
 	private EventParticipationRepository participationRepository;
+
+	@MockitoBean
+	private EventNotificationStore notificationStore;
 
 	@MockitoBean
 	private GameCatalogPort gameCatalog;

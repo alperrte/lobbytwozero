@@ -100,6 +100,30 @@ describe("NotificationProvider", () => {
     expect(push.mock.calls[1]?.[0]).toBe("/tr/arkadaslar");
   });
 
+  it("etkinlik bildirimi kendi metniyle gösterilir; tıklayınca okundu yapıp etkinlik detayına götürür", async () => {
+    api.list.mockResolvedValue({
+      items: [
+        record({
+          id: "n4",
+          type: "EVENT_CANCELLED",
+          subjectId: "e-1",
+          conversationType: undefined,
+          actorId: "u-organizer",
+          count: 1,
+          event: { title: "Turnuva" }
+        })
+      ]
+    });
+    renderBell();
+    await openBell();
+    expect(screen.getByText("“Turnuva” etkinliği iptal edildi.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Etkinlik iptal edildi/ }));
+
+    expect(api.markRead).toHaveBeenCalledWith("n4");
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/etkinlikler/e-1");
+  });
+
   it("grup bildirimi ve tekil mesaj ayrı metinle gösterilir; tümü okundu yapılır", async () => {
     api.list.mockResolvedValue({ items: [record({ conversationType: "GROUP", count: 1 })] });
     renderBell();
