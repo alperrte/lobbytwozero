@@ -2,7 +2,7 @@ import type { ReactNode, SVGProps } from "react";
 import type { Category } from "../types/hardware";
 
 // Same 24px grid and 1.75px square-ended strokes as the LTZ icon registry.
-const paths: Record<Category | "cube" | "filter" | "grid" | "list" | "compare" | "arrow" | "detail", ReactNode> = {
+const paths: Record<Category | "cube" | "filter" | "grid" | "list" | "compare" | "arrow" | "back" | "detail", ReactNode> = {
   CPU: <><rect x="6" y="6" width="12" height="12" rx="1" /><path d="M9 9h6v6H9zM9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4M18 9h4m-4 6h4" /></>,
   GPU: <><rect x="2" y="5" width="20" height="13" rx="1" /><circle cx="8" cy="11.5" r="3.5" /><circle cx="16" cy="11.5" r="3.5" /><path d="M5 18v3m3-3v3m5-3v2m3-2v2" /></>,
   RAM: <><path d="M2 5h20v13H2zM5 18v3m4-3v3m4-3v3m4-3v3m4-3v3M5 8h5v6H5zM14 8h5v6h-5z" /></>,
@@ -21,6 +21,7 @@ const paths: Record<Category | "cube" | "filter" | "grid" | "list" | "compare" |
   list: <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" />,
   compare: <><path d="m7 3-4 4 4 4M3 7h14m0 14 4-4-4-4m4 4H7M7 14v3m10-7V7" /></>,
   arrow: <path d="M3 12h17m-6-6 6 6-6 6" />,
+  back: <path d="M21 12H4m6-6-6 6 6 6" />,
   detail: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>
 };
 

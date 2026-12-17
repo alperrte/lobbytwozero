@@ -74,9 +74,9 @@ for (const [category, label] of tabs) {
     const cards = page.getByTestId("catalog-product");
     await expect(cards.first()).toBeVisible();
     for (const card of await cards.all()) await expect(card).toContainText(/\d|DDR|AM5|SSD|ATX/);
-    await expect(page.locator("main aside")).toBeHidden();
+    await expect(page.locator("#catalog-filter-panel")).toBeHidden();
     await page.getByRole("button", { name: "Filtreler", exact: true }).click();
-    await expect(page.getByRole("group", { name: "Teknik filtreler" }).or(page.locator("main aside"))).toBeVisible();
+    await expect(page.locator("#catalog-filter-panel")).toBeVisible();
     expect(calls.some((call) => call.path === "/catalog/products" && call.query.includes(`category=${category}`))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/catalog-categories/catalog-${category.toLowerCase()}-1440-dark.png` });

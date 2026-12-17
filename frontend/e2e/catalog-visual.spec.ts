@@ -63,15 +63,15 @@ for (const viewport of viewports) for (const theme of ["dark", "light"]) for (co
       for (const control of [toggle, page.locator("main input[type=search]"), page.getByRole("group").filter({ has: page.getByRole("button", { name: locale === "tr" ? "Izgara" : "Grid" }) })]) {
         expect(await control.evaluate((element) => parseFloat(getComputedStyle(element).borderTopLeftRadius))).toBeGreaterThanOrEqual(12);
       }
-      await expect(page.locator("main aside")).toBeHidden();
+      await expect(page.locator("#catalog-filter-panel")).toBeHidden();
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await expect(page.locator("main aside")).toBeVisible();
+      await expect(page.locator("#catalog-filter-panel")).toBeVisible();
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await expect(page.locator("main aside")).toBeHidden();
+      await expect(page.locator("#catalog-filter-panel")).toBeHidden();
       await toggle.click();
-      await expect(page.locator("main aside")).toBeVisible();
+      await expect(page.locator("#catalog-filter-panel")).toBeVisible();
       // Banner kartı kaldırıldı; sayfa başlığı yalnız ekran okuyucu için kalır.
       await expect(page.locator("main header")).toHaveCount(0);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -136,7 +136,7 @@ test("catalog category overflow and mobile technical filters preserve the API co
   await categories.getByRole("button", { name: "İşlemci" }).click();
   await expect(page).toHaveURL(/category=CPU/);
   await page.getByRole("button", { name: "Filtreler", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator("#catalog-filter-panel");
   await dialog.getByRole("combobox", { name: "Çekirdek sayısı", exact: true }).click();
   await dialog.getByRole("option", { name: "8", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -183,6 +183,6 @@ test("catalog main error retries without duplicating the manufacturer failure", 
   await expect(error).toHaveCount(0);
   await page.getByRole("button", { name: "Filtreler", exact: true }).click();
   await expect(page.getByText("Seçenekler yüklenemedi; filtreler şimdilik kullanılamıyor.")).toBeVisible();
-  await page.locator("main aside").getByRole("button", { name: "Yeniden yükle" }).click();
-  await expect(page.locator("main aside").getByRole("combobox", { name: "Marka", exact: true })).toBeEnabled();
+  await page.locator("#catalog-filter-panel").getByRole("button", { name: "Yeniden yükle" }).click();
+  await expect(page.locator("#catalog-filter-panel").getByRole("combobox", { name: "Marka", exact: true })).toBeEnabled();
 });

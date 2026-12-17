@@ -6,6 +6,7 @@ import { Checkbox } from "@/shared/components/ui/checkbox";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
 import type { SelectOption } from "@/shared/components/ui/select";
 import { Field } from "./hardware-ui";
+import { hardwareButtonClass } from "./hardware-button";
 import { CatalogIcon } from "./catalog-icons";
 import styles from "./catalog-styles";
 
@@ -17,9 +18,9 @@ export type FilterOptionsState = { data?: FilterOptions; loading: boolean; error
 export type FilterValues = Record<string, string | string[]>;
 
 /** Seçili değer seçenekler arasında yoksa (eski bağlantı) kaybolmasın diye listenin başına eklenir; marka kimliği hariç. */
-function selectOptions(name: string, options: FilterOption[], current: string[], locale: string): SelectOption[] {
+function selectOptions(name: string, options: FilterOption[], current: string[], locale: string, category?: Category): SelectOption[] {
   const legacy = name === "brandId" ? [] : current.filter((value) => !options.some((option) => option.value === value)).map((value) => ({ value, label: value }));
-  return [...legacy, ...options.map((option) => ({ value: option.value, label: filterOptionLabel(name, option, locale) }))];
+  return [...legacy, ...options.map((option) => ({ value: option.value, label: filterOptionLabel(name, option, locale, category) }))];
 }
 
 /**
@@ -61,13 +62,13 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
   }}>
     <div className={styles.filterHeader}>
       <h2><CatalogIcon name="filter" />{t("catalog.filters")}</h2>
-      <button type="button" className={styles.clear} onClick={() => onApply({ ...clearValues, page: "0" })}>{t("visual.clearFilters")}</button>
+      <button type="button" className={hardwareButtonClass({ variant: "ghost", size: "compact", className: "underline underline-offset-4" })} onClick={() => onApply({ ...clearValues, page: "0" })}>{t("visual.clearFilters")}</button>
     </div>
     <Field label={t("catalog.brand")}>
       <MultiSelect key={filterOptions.loading ? "loading" : "ready"} name="brandId" defaultValue={search.getAll("brandId")} disabled={filterOptions.loading} placeholder={t("catalog.anyValue")}
         options={selectOptions("brandId", options.brandId ?? [], search.getAll("brandId"), locale)} />
     </Field>
-    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
+    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact", className: "ms-2" })} onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
     {fields.length ? <h3 className={styles.filterGroup}>{t("catalog.technical")}</h3> : null}
     {fields.map((field) => {
       if (field.kind === "range") {
@@ -86,10 +87,10 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
       const current = search.getAll(field.key);
       return <Field key={field.key} label={listLabel(field)}>
         <MultiSelect key={filterOptions.loading ? "loading" : "ready"} name={field.key} defaultValue={current} disabled={filterOptions.loading} placeholder={t("catalog.anyValue")}
-          options={selectOptions(name, options[name] ?? [], current, locale)} />
+          options={selectOptions(name, options[name] ?? [], current, locale, category)} />
       </Field>;
     })}
     {category ? null : <p className={styles.filterHint}>{t("visual.chooseCategory")}</p>}
-    <button type="submit" className={styles.apply}>{t("catalog.apply")}</button>
+    <div className={styles.submitRow}><button type="submit" className={hardwareButtonClass({ variant: "primary", className: "w-full sm:w-auto sm:min-w-40" })}>{t("catalog.apply")}</button></div>
   </form>;
 }
