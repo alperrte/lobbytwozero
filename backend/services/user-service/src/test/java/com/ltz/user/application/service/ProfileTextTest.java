@@ -52,6 +52,17 @@ class ProfileTextTest {
     }
 
     @Test
+    void yeniBiyografiKufurIcermez() {
+        for (String value : List.of("Ben bir orospu cocuguyum", "SİKTİR git", "what the fuck", "s.i.k")) {
+            assertThatCode(value, UserErrorCode.BIO_NOT_ALLOWED, () -> ProfileText.requireNewBio(value));
+        }
+        // Kelime bazlı: masum kelimeler ve çok satırlı düz metin yakalanmaz.
+        for (String value : List.of("Klasik oyunları severim", "Amasya'dan\nGöktuğ", "SIK SIK oynarım")) {
+            ProfileText.requireNewBio(value);
+        }
+    }
+
+    @Test
     void yeniGorunenAdKufurIcermez() {
         for (String value : List.of("Orospu Cocugu", "SİKTİR", "s.i.k", "5iktir", "fuckboy", "Big Shiiit")) {
             assertThatCode(value, UserErrorCode.DISPLAY_NAME_NOT_ALLOWED, () -> ProfileText.requireNewDisplayName(value));

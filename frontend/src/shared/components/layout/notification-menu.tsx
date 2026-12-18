@@ -28,7 +28,7 @@ const headerButtonClass =
 export function NotificationMenu({ notifications, onSelect, onReadAll, onOpen }: NotificationMenuProps) {
   const t = useTranslations("Navbar.notifications");
   const panelId = useId();
-  const { open, setOpen, rootRef, triggerRef } = usePopover();
+  const { open, setOpen, close, rootRef, triggerRef } = usePopover();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const unread = notifications.filter((item) => !item.read).length;
   const shown = unreadOnly ? notifications.filter((item) => !item.read) : notifications;
@@ -63,8 +63,8 @@ export function NotificationMenu({ notifications, onSelect, onReadAll, onOpen }:
           aria-label={t("title")}
           className={cn(popoverPanelClass, "p-0 sm:w-96")}
         >
-          <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-2">
-            <h2 className="me-auto py-1 font-display text-sm font-semibold">{t("title")}</h2>
+          <div className="flex min-h-9 flex-wrap items-center gap-1 border-b border-border py-0.5 ps-4 pe-1.5">
+            <h2 className="me-auto font-display text-xs font-semibold">{t("title")}</h2>
             {notifications.length > 0 ? (
               <button
                 type="button"
@@ -80,6 +80,15 @@ export function NotificationMenu({ notifications, onSelect, onReadAll, onOpen }:
                 {t("readAll")}
               </button>
             ) : null}
+            {/* Yalnız paneli kapatır; bildirimleri okundu işaretlemez. */}
+            <button
+              type="button"
+              aria-label={t("close")}
+              onClick={() => close(true)}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Icon name="close" className="size-4" />
+            </button>
           </div>
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
@@ -110,8 +119,16 @@ export function NotificationMenu({ notifications, onSelect, onReadAll, onOpen }:
                         {item.title}
                       </span>
                       {item.body ? (
-                        <span className="block text-xs text-text-secondary">{item.body}</span>
+                        <span
+                          className={cn(
+                            "block text-text-secondary",
+                            item.time ? "mt-0.5 break-words text-sm" : "text-xs"
+                          )}
+                        >
+                          {item.body}
+                        </span>
                       ) : null}
+                      {item.time ? <span className="mt-1 block text-xs text-text-secondary">{item.time}</span> : null}
                     </span>
                   </button>
                 </li>

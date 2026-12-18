@@ -11,6 +11,8 @@ export type ShellNotification = {
   title: string;
   body?: string;
   read: boolean;
+  /** Bildirim zamanı (kısa, kullanıcının dilinde); `body` zaman dışında bir metin taşıdığında doludur. */
+  time?: string;
 };
 
 export type ShellNotifications = {

@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import type { NotificationRecord } from "../types/notification.types";
+import {
+  isEventNotification,
+  presentEventNotification,
+  remainingText,
+  type EventNotificationTexts
+} from "./notification-presenter";
+
+const texts: EventNotificationTexts = {
+  reminderTitle: () => "Etkinliğin yaklaşıyor",
+  reminderBody: (title, remaining) => `“${title}” etkinliğinin başlamasına ${remaining} kaldı.`,
+  cancelledTitle: () => "Etkinlik iptal edildi",
+  cancelledBody: (title) => `“${title}” etkinliği iptal edildi.`,
+  updatedTitle: () => "Etkinlik güncellendi",
+  updatedBody: (title) => `“${title}” etkinliğinin bilgileri güncellendi.`,
+  updatedSchedule: (start) => `Yeni başlangıç: ${start}.`,
+  hours: (count) => `${count} saat`,
+  minutes: (count) => `${count} dakika`,
+  dateTime: (iso) => `[${iso}]`
+};
+
+function item(type: NotificationRecord["type"], event?: NotificationRecord["event"]): NotificationRecord {
+  return {
+    id: "n-1",
+    type,
+    subjectId: "e-1",
+    actorId: "u-1",
+    count: 1,
+    read: false,
+    createdAt: "2026-12-15T10:00:00Z",
+    updatedAt: "2026-12-15T10:00:00Z",
+    event
+  };
+}
+
+describe("remainingText", () => {
+  it("3 saat ve üstünü '3 saat', altını saat ve dakika olarak yazar", () => {
+    expect(remainingText(180, texts)).toBe("3 saat");
+    expect(remainingText(80, texts)).toBe("1 saat 20 dakika");
+    expect(remainingText(120, texts)).toBe("2 saat");
+    expect(remainingText(45, texts)).toBe("45 dakika");
+    expect(remainingText(0, texts)).toBe("1 dakika");
+  });
+});
+
+describe("presentEventNotification", () => {
+  it("hatırlatmayı gerçek kalan süreyle gösterir", () => {
+    expect(presentEventNotification(item("EVENT_REMINDER", { title: "Turnuva", minutesUntilStart: 80 }), texts)).toEqual({
+      title: "Etkinliğin yaklaşıyor",
+      body: "“Turnuva” etkinliğinin başlamasına 1 saat 20 dakika kaldı."
+    });
+  });
+
+  it("iptali ve güncellemeyi gösterir; zaman değiştiyse yeni başlangıcı ekler", () => {
+    expect(presentEventNotification(item("EVENT_CANCELLED", { title: "Turnuva" }), texts)?.body).toBe(
+      "“Turnuva” etkinliği iptal edildi."
+    );
+    expect(
+      presentEventNotification(item("EVENT_UPDATED", { title: "Turnuva", scheduleChanged: false }), texts)?.body
+    ).toBe("“Turnuva” etkinliğinin bilgileri güncellendi.");
+    expect(
+      presentEventNotification(
+        item("EVENT_UPDATED", { title: "Turnuva", scheduleChanged: true, startsAt: "2026-12-20T18:00:00Z" }),
+        texts
+      )?.body
+    ).toBe("“Turnuva” etkinliğinin bilgileri güncellendi. Yeni başlangıç: [2026-12-20T18:00:00Z].");
+  });
+
+  it("etkinlik dışı ya da adı olmayan kaydı çevirmez", () => {
+    expect(presentEventNotification(item("MESSAGE"), texts)).toBeNull();
+    expect(presentEventNotification(item("EVENT_CANCELLED"), texts)).toBeNull();
+    expect(isEventNotification(item("EVENT_UPDATED"))).toBe(true);
+    expect(isEventNotification(item("FRIEND_REQUEST"))).toBe(false);
+  });
+});

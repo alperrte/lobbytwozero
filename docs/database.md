@@ -666,7 +666,7 @@ testler gerçek PostgreSQL constraint/FK'larını ve Hibernate validate'ı ayrı
 
 | Tablo | Önemli sütunlar | Kısıtlar / not |
 | --- | --- | --- |
-| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, actor_id REF, read_at, created_at, updated_at | **V151 ile uygulandı** (V152: arkadaşlık türleri ve `USER` hedefi). UQ (user_id, source_event_id) — tekrar bildirim yok; kısmi UQ (user_id, type, target_id) `read_at IS NULL` — hedef başına okunmamış tek satır (`params.count` artar); ix (user_id, read_at, created_at desc), (user_id, updated_at desc, id desc). `actor_id` hesap silme içindir. Saklama 30 gün |
+| `notifications` | id, user_id REF, type, title_key, params jsonb, target_type, target_id, source_event_id, actor_id REF, read_at, created_at, updated_at | **V151 ile uygulandı** (V152: arkadaşlık türleri ve `USER` hedefi; V153: etkinlik türleri `EVENT_REMINDER/EVENT_CANCELLED/EVENT_UPDATED` ve `EVENT` hedefi, etkinlik bilgisi `params` içinde). UQ (user_id, source_event_id) — tekrar bildirim yok; kısmi UQ (user_id, type, target_id) `read_at IS NULL` — hedef başına okunmamış tek satır (`params.count` artar); ix (user_id, read_at, created_at desc), (user_id, updated_at desc, id desc). `actor_id` hesap silme içindir. Saklama 30 gün |
 | `notification_preferences` | user_id REF, type, channel (IN_APP, EMAIL), enabled | PK (user_id, type, channel) |
 | `announcements` | id, title_tr, title_en, body_tr, body_en, audience, published_at, expires_at, created_by REF | FR-NOT duyurular |
 | `announcement_reads` | announcement_id FK, user_id REF, read_at | PK (announcement_id, user_id) |

@@ -25,7 +25,8 @@ import com.ltz.event.infrastructure.persistence.repository.EventRepository;
 
 /**
  * Organizatörün kendi etkinliğini yönetmesi: güncelleme (EVT-14) ve iptal (EVT-15). Mevcut oluşturma, katılma ve
- * listeleme akışlarını değiştirmez. Yönetici/moderatör müdahalesi ortak Admin aşamasındadır.
+ * listeleme akışlarını değiştirmez. Katılımcılara giden iptal/güncelleme bildirimleri aynı transaction'da outbox'a
+ * yazılır ({@link EventNotifications}). Yönetici/moderatör müdahalesi ortak Admin aşamasındadır.
  */
 @Service
 public class EventManagementService {
@@ -38,10 +39,11 @@ public class EventManagementService {
 	private final TransactionOperations transactions;
 	private final Clock clock;
 	private final GameIdentityGuard gameIdentityGuard;
+	private final EventNotifications notifications;
 
 	public EventManagementService(EventRepository eventRepository, EventAccess eventAccess, EventMapper eventMapper,
 			CurrentUserPort currentUser, GameCatalogPort gameCatalog, TransactionOperations transactions, Clock clock,
-			GameIdentityGuard gameIdentityGuard) {
+			GameIdentityGuard gameIdentityGuard, EventNotifications notifications) {
 		this.eventRepository = eventRepository;
 		this.eventAccess = eventAccess;
 		this.eventMapper = eventMapper;
@@ -50,6 +52,7 @@ public class EventManagementService {
 		this.transactions = transactions;
 		this.clock = clock;
 		this.gameIdentityGuard = gameIdentityGuard;
+		this.notifications = notifications;
 	}
 
 	/**
@@ -71,13 +74,17 @@ public class EventManagementService {
 			Instant now = Instant.now(clock);
 			requireNotStarted(event, now);
 			UUID previousGameId = event.getGameId();
+			EventChanges before = EventChanges.of(event);
 			event.revise(new Event.Options(request.gameId(), platformsOf(request.platforms()), request.capacity()),
 					request.title().strip(), request.description().strip(),
 					new Event.Period(request.startsAt(), request.endsAt()), now);
 			if (event.getGameId() != null && !Objects.equals(event.getGameId(), previousGameId)) {
 				gameIdentityGuard.requireWritable(event.getGameId());
 			}
-			return eventMapper.toResponse(eventRepository.saveAndFlush(event));
+			Event saved = eventRepository.saveAndFlush(event);
+			// NOT-EVT-03: yalnız gerçek değişiklikte, aynı transaction'da (geri alınırsa bildirim de yok).
+			notifications.eventUpdated(saved, before.changedTo(EventChanges.of(saved)), userId, now);
+			return eventMapper.toResponse(saved);
 		});
 	}
 
@@ -95,6 +102,8 @@ public class EventManagementService {
 				throw new EventStateConflictException(EventStateConflictException.Reason.EVENT_ENDED);
 			}
 			if (state != EventStatus.CANCELLED) {
+				// NOT-EVT-02: alıcılar toplu iptalden ÖNCE, satır kilitliyken belirlenir; tekrar iptal bildirim üretmez.
+				notifications.eventCancelled(event, userId, now);
 				eventRepository.cancelParticipationsOfEvent(eventId, now);
 				eventRepository.markCancelled(eventId, now);
 			}

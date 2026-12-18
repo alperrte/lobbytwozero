@@ -17,7 +17,7 @@ test("Ana sayfa acilir ve varsayilan dil Turkcedir", async ({
   await expect(page).toHaveTitle("LTZ | Anasayfa");
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
   await expect(
-    page.getByRole("heading", { name: "LobbyTwoZero" })
+    page.getByRole("heading", { level: 1, name: "Kütüphaneni topla, ekibini bul." })
   ).toBeVisible();
 });
 
@@ -32,9 +32,7 @@ test("Dil Ingilizceye degistirilebilir ve ayni rotada kalir", async ({
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(
-    page.getByText(
-      "A game-focused social platform where players discover, talk and play together."
-    )
+    page.getByRole("heading", { level: 1, name: "Gather your library, find your squad." })
   ).toBeVisible();
   await expect(page).toHaveURL(/\/en\/?$/);
 });

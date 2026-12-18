@@ -1122,7 +1122,7 @@ Metinler Unicode NFC'ye çevrilir ve kırpılır; denetim, biçim (bidi/sıfır 
 `GET /me` ile aynı gövde (güncel `version` dahil). Değişiklik yoksa `version` artmaz.
 
 #### Hata Durumları
-- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `DISPLAY_NAME_NOT_ALLOWED`, `INVALID_BIO`, `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
+- 400: Doğrulama (`VALIDATION_FAILED`, `INVALID_DISPLAY_NAME`, `DISPLAY_NAME_NOT_ALLOWED`, `INVALID_BIO`, `BIO_NOT_ALLOWED` (2026-12-17: yeni ya da değişen biyografi küfür içeremez; kelime bazlı, görünen adla aynı liste; kayıtlı biyografi değişmeden gönderilirse denetlenmez), `INVALID_COUNTRY`, `INVALID_PLAYER_TYPES`, `INVALID_FAVORITE_GENRES`, `INVALID_FAVORITE_PLATFORMS`), bozuk JSON, tanımsız alan
 - 401: Token yok/geçersiz
 - 409: `CONCURRENT_MODIFICATION`: `version` güncel değil ya da eşzamanlı güncelleme
 - 413: Gövde 16 KB'ı aşıyor (`PAYLOAD_TOO_LARGE`)
@@ -10680,7 +10680,7 @@ UNIT + INTEGRATION — `GameIdentityParticipantTest` (17), `GameIdentityDecision
 
 Sorumlu: Nisa · Gateway: `/api/v1/event/**` · Görevler: EVT-
 
-> **Güncel kapsam (2026-12-01):** mevcut entegrasyonlar ve başlangıç sözleşmesi korunur; takvim, güncelleme, organizatör iptali, katılımcı listesi, geçmiş ve oylama **yalnız yeni uç** olarak eklendi. Ceza (EVT-10/11), otomatik durum geçişi (EVT-16) ve hatırlatma (EVT-21) **uygulanmadı** (PLANNED). Bkz. [kapsam ve entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md), [hesap silme](service-docs/docs-event/event-service/hesap-silme-entegrasyonu.md).
+> **Güncel kapsam (2026-12-01):** mevcut entegrasyonlar ve başlangıç sözleşmesi korunur; takvim, güncelleme, organizatör iptali, katılımcı listesi, geçmiş ve oylama **yalnız yeni uç** olarak eklendi. Ceza (EVT-10/11) ve otomatik durum geçişi (EVT-16) **uygulanmadı** (PLANNED). **2026-12-15:** katılımcı bildirimleri (NOT-EVT-01 hatırlatma, NOT-EVT-02 iptal, NOT-EVT-03 güncelleme) outbox ile Notification'a eklendi; DEV teslimi Auth izni bekliyor ([req-02](service-docs/docs-event/auth-service/talep/req-02.md)). Bkz. [kapsam ve entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md), [hesap silme](service-docs/docs-event/event-service/hesap-silme-entegrasyonu.md).
 
 ### EVENT — Etkinlik Oluşturma (EVT-01)
 
@@ -11187,7 +11187,7 @@ Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (`features/event`: düzenleme formu `/events/[eventId]/edit`)
 
-> Katılımcılara değişiklik bildirimi henüz gitmez (ortak Notification aşaması).
+> Gerçek bir alan değiştiyse geçerli katılımcılara tek bir `EventUpdated` bildirimi, aynı transaction'da outbox'a yazılır (NOT-EVT-03; bkz. "Giden olaylar").
 
 #### Endpoint
 PUT /api/v1/event/events/{eventId}
@@ -11212,7 +11212,7 @@ Etkinlik detayıyla aynı biçim.
 - 503: veritabanı ya da Game Service erişilemiyor; `GAME_IDENTITY_COORDINATION_UNAVAILABLE` (oyun kilidi zamanında alınamadı; güvenle yeniden denenebilir)
 
 #### Bağlantı
-Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yeni `gameId` için Game `POST /api/v1/game/games/batch`.
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yeni `gameId` için Game `POST /api/v1/game/games/batch`; değişiklikte outbox → Notification `EventUpdated`.
 
 #### Test Durumu
 SLICE + gerçek PostgreSQL (eşzamanlı katılımla kapasite dahil) + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
@@ -11223,7 +11223,7 @@ Durum: IMPLEMENTED
 Sorumlu: Nisa
 Tüketici servisler: Frontend (`features/event`: detaydaki düzenleyici "Etkinliği iptal et" (onaylı)); durum değişikliğini mevcut detay ve liste uçları gösterir
 
-> Yönetici/moderatör iptali ortak Admin aşamasındadır. Katılımcılara bildirim henüz gitmez.
+> Yönetici/moderatör iptali ortak Admin aşamasındadır. İptal anındaki geçerli katılımcılara `EventCancelled` bildirimi aynı transaction'da outbox'a yazılır (NOT-EVT-02; bkz. "Giden olaylar").
 
 #### Endpoint
 POST /api/v1/event/events/{eventId}/cancel
@@ -11243,7 +11243,7 @@ Etkinlik detayıyla aynı biçim, `status: CANCELLED`. Geçerli katılımlar `CA
 - 503
 
 #### Bağlantı
-Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: yok.
+Frontend: API Gateway üzerinden aynı yol. Diğer mikroservisler: outbox → Notification `EventCancelled`.
 
 #### Test Durumu
 SLICE + gerçek PostgreSQL (eşzamanlı katılma ve ayrılmayla) + yalıtılmış gerçek servis. Doğrulama ve sonuçlar: [entegrasyon raporu](service-docs/docs-event/event-service/evt-entegrasyon-raporu-2026-12-01.md) §4 (2026-12-11).
@@ -11385,6 +11385,52 @@ ENV: yeni değişken `AUTH_EVENT_SERVICE_CLIENT_SECRET` (Event → Auth `game-se
 
 #### Test Durumu
 UNIT + INTEGRATION — `GameIdentityParticipantTest` (gerçek PostgreSQL/Flyway ve güvenlik zinciri; yazma-hazırlık yarışı ×25, eşzamanlı prepare ×15), `GameIdentityDecisionClientTest`, `AuthServiceTokenClientTest`. Gerçek Auth + Game + diğer katılımcılarla ortak koşu `node ops/game26-integration.mjs`. Sonar ve DEV dağıtımı NOT VERIFIED.
+
+### EVENT — Giden olaylar: katılımcı bildirimleri (NOT-EVT-01/02/03)
+
+Durum: IMPLEMENTED · DEV uçtan uca doğrulandı (2026-12-15)
+Sorumlu: Nisa
+Tüketici servisler: notification-service (`POST /internal/events`)
+
+> Yeni kullanıcı ucu yoktur. Olaylar iş işlemiyle **aynı transaction'da** `outbox_events`'e yazılır (V120) ve zamanlanmış relay ile teslim edilir. Ceza (EVT-10/11), yeni etkinlik duyurusu, katılım/ayrılma ve oylama bildirimleri kapsam dışıdır.
+
+#### Endpoint
+Outbox → POST /internal/events (notification-service)
+
+#### Yetkilendirme
+Internal. Her çağrı `AuthServiceTokenClient` ile Auth'tan alınan `aud=notification-service`, `scope=events:ingest` servis token'ıyla yapılır. Çift Auth'ta tanımlı (`servis-sozlesmeleri.md` §3.5 satır 17; [req-02](service-docs/docs-event/auth-service/talep/req-02.md), Kerem onayı 2026-12-15).
+
+#### Request Body
+Ortak zarf (`producer=event-service`, `aggregateId`=etkinlik, `eventVersion=1`). Yük:
+```json
+{
+  "EventReminderDue": { "eventId": "UUID", "title": "…", "startsAt": "ISO", "recipientIds": ["UUID"] },
+  "EventCancelled": { "eventId": "UUID", "title": "…", "actorId": "UUID", "recipientIds": ["UUID"] },
+  "EventUpdated": { "eventId": "UUID", "title": "yeni ad", "actorId": "UUID", "startsAt": "ISO", "endsAt": "ISO", "changedFields": ["title", "startsAt"], "recipientIds": ["UUID"] }
+}
+```
+
+#### Response — 204
+notification-service gövdesiz 204 döner (tekrar teslim de 204); 2xx → `SENT`.
+
+#### Hata Durumları
+- Token alınamaz (Auth kapalı / çift yok): olay `PENDING` kalır, deneme sayısı **tüketilmez**, relay 60 sn bekler.
+- Bağlantı/zaman aşımı/5xx/401/403: üstel geri çekilme (10 sn × 2^n, en çok 1 saat), 30 denemede `FAILED`.
+- 400: kalıcı red → `FAILED`.
+- 422 `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm): kabul edilmemiş sayılır, olay kaybolmaz; 5xx gibi yeniden denenir.
+- Teslim anında geçersiz hatırlatma (etkinlik iptal/başlamış/başlangıcı değişmiş ya da alıcı artık katılımcı değil) → gönderilmeden `DISCARDED`.
+
+#### Bağlantı
+Kurallar:
+- **Alıcılar:** yalnız o anki `ACTIVE` katılımcılar; işlemi yapan (`actorId`) hariç. 500'den fazla alıcı birden çok olaya bölünür.
+- **İptal (EVT-15):** alıcılar toplu `CANCELLED_BY_EVENT` güncellemesinden ÖNCE, etkinlik satırı kilitliyken belirlenir; tekrar iptal ve başarısız iptal olay üretmez.
+- **Güncelleme (EVT-14):** yalnız `title, description, startsAt, endsAt, game, platforms, capacity` gerçekten değiştiyse tek olay; değişiklik yoksa ya da işlem geri alınırsa olay yok.
+- **Hatırlatma:** dakikada bir; başlangıcına ≤ 3 saat kalan, iptal edilmemiş etkinliklerin geçerli katılımcıları için `(event_id, user_id, starts_at)` başına bir kez (`event_reminders`, V120). Başlangıç değişirse yeni zamana göre yeniden planlanır. Kalan süre Notification'da teslim anına göre hesaplanır.
+- **Hesap silme (EVT-24):** silinen hesabın hatırlatma kayıtları silinir ve kimliği outbox yüklerinden çıkarılır (`recipientIds`, `actorId`); alıcısı kalmayan bekleyen olay `DISCARDED` olur, silinen hesaba sonradan bildirim yazılmaz.
+- Yapılandırma: `ltz.event.notifications.*`, `ltz.clients.notification-service.url=${NOTIFICATION_SERVICE_URL}` (yeni ENV yok).
+
+#### Test Durumu
+INTEGRATION — `EventNotificationFlowTest` (gerçek PostgreSQL; iptal/güncelleme/hatırlatma kuralları, yeniden planlama, teslimde düşürme, token yokken bekletme, geçici/kalıcı hata, hesap silme), `NotificationEventClientTest`, `NotificationSchedulersTest`. DEV canlı (2026-12-15, izole test hesapları ve `NTF-TEST` etkinlikleri): V120 uygulandı; değişiklik olmayan güncelleme outbox kaydı üretmedi, başlık değişikliği tek `EventUpdated` (`changedFields=["title"]`), iki kez iptal tek `EventCancelled`, 3 saatten az kala katılım tek `EventReminderDue` + `event_reminders` satırı üretti (her biri 1 alıcı; organizatör hariç). Auth izni yokken relay bekledi (`PENDING`, `attempts=0`); izin tanımlanıp auth-service yeniden başlatılınca üç olay ilk denemede `SENT` oldu, Notification inbox'ına yazıldı ve katılımcıya 3 bildirim düştü. Ek canlı senaryolar: 4 alan birden değişen güncelleme tek `EventUpdated` (`scheduleChanged=true`); başlangıç değişince hatırlatma yeni saate göre yeniden planlandı; katılıp ayrılan kullanıcıya ve hemen iptal edilen etkinliğe hatırlatma üretilmedi; mükerrer bildirim yok. Frontend menüsünde 6 bildirim, sayaç, tıklayınca detay, okundu/tümünü okundu ve yenileme sonrası kalıcılık doğrulandı. Başlamış etkinlik hatırlatması canlıda kurulamadı (geçmiş başlangıçlı etkinlik oluşturulamaz); entegrasyon testleriyle doğrulandı.
 
 ## HARDWARE
 
@@ -15912,7 +15958,7 @@ düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı
 
 ## NOTIFICATION
 
-Sorumlu: Ortak (mesaj bildirimleri: Umut, ekip onayıyla) · Gateway: `/api/v1/notification/**`
+Sorumlu: Ortak (mesaj ve arkadaşlık bildirimleri: Umut; etkinlik bildirimleri: Nisa; ekip onayıyla) · Gateway: `/api/v1/notification/**`
 
 Ortak kurallar: kimlik yalnız token sahibidir (`sub`); başkasının bildirimi okunamaz ve değiştirilemez. Durum değiştiren istekler Gateway CSRF denetimine tabidir. Hatalar `ProblemDetail` + `code`. Mesaj içeriği saklanmaz ve dönmez. Saklama 30 gün.
 
@@ -15951,6 +15997,18 @@ Sıra: `updatedAt` yeniden eskiye. `nextCursor` son sayfada yoktur.
     }
   ],
   "nextCursor": "string"
+}
+```
+Etkinlik bildirimlerinde (`EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`) `subjectId` etkinliğin kimliğidir, `conversationType` `null` döner ve ek olarak `event` nesnesi gelir (diğer türlerde gövdede yer almaz; boş alanlar yazılmaz):
+```json
+{
+  "event": {
+    "title": "string — olay anındaki etkinlik adı",
+    "startsAt": "ISO-8601 — hatırlatmada ve tarihi değişen güncellemede",
+    "endsAt": "ISO-8601 — yalnız tarihi değişen güncellemede",
+    "minutesUntilStart": "int 1–180 — yalnız hatırlatmada, teslim anına göre",
+    "scheduleChanged": "boolean — yalnız güncellemede"
+  }
 }
 ```
 
@@ -16022,7 +16080,7 @@ INTEGRATION PASS
 
 Durum: IMPLEMENTED
 Sorumlu: Umut
-Tüketici servisler: messaging-service
+Tüketici servisler: messaging-service, social-service, event-service
 
 #### Endpoint
 POST /internal/events (Gateway'e kapalı)
@@ -16031,13 +16089,14 @@ POST /internal/events (Gateway'e kapalı)
 Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
 
 #### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`). Yükler için bkz. MESSAGING ve SOCIAL → Giden olay sözleşmeleri.
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa). Yükler için bkz. MESSAGING, SOCIAL ve EVENT → Giden olay sözleşmeleri.
 
 #### Response — 204
 `eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
 - `FriendRequestSent`: alıcıya `FRIEND_REQUEST`.
 - `FriendRequestAccepted`: isteği gönderene `FRIEND_REQUEST_ACCEPTED`; alıcıdaki okunmamış istek bildirimi okunmuş olur.
 - Bildirim listesinde bu iki türde `subjectId` karşı hesabın kimliğidir, `conversationType` `null` döner.
+- Etkinlik olayları (NOT-EVT-01/02/03): `recipientIds` içindeki katılımcılara sırasıyla `EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`; hedef etkinliktir. İşlemi yapan (`actorId`) alıcılardan çıkarılır. Başlamış etkinliğin hatırlatması işlenmiş sayılır ama bildirim üretmez. Aynı etkinliğin okunmamış aynı tür bildirimi yeni olayda tekrar açılmaz: son olayın bilgisi yazılır ve `count` artar.
 
 #### Hata Durumları
 - 400: `INVALID_EVENT`, `VALIDATION_FAILED`
@@ -16045,10 +16104,10 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
 
 #### Bağlantı
-Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community, content ve event olayları **henüz desteklenmiyor** (422).
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community ve content olayları **henüz desteklenmiyor** (422).
 
 #### Test Durumu
-INTEGRATION PASS
+INTEGRATION PASS (mesaj ve arkadaşlık). Etkinlik olayları: `EventNotificationTest` (INTEGRATION, 9) ve `EventNotificationHandlerTest` (UNIT, 1) PASS (2026-12-17, main birleşmesi sonrası modül `clean verify`: 29 test, Checkstyle/PMD/coverage geçti). DEV uçtan uca (2026-12-17): gerçek Gateway → Event outbox → Notification ile hatırlatma (120 dk), iptal (iki iptal isteğinde tek bildirim) ve güncelleme (iki değişiklik tek okunmamış satırda, `count` 2, `scheduleChanged` true) doğrulandı; outbox/inbox kimlikleri birebir eşleşti, organizatöre bildirim gitmedi. Mesaj ve arkadaşlık bildirimleri DEV'de canlı doğrulanmadı: DEV messaging/social konteynerleri main öncesi derleme (yalnız entegrasyon testleriyle doğrulandı).
 
 ### NOTIFICATION — Hesap verisi silme (iç uç, D4)
 

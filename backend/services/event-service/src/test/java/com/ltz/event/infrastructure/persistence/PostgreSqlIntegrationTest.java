@@ -78,6 +78,9 @@ public abstract class PostgreSqlIntegrationTest {
 
 	@DynamicPropertySource
 	static void configurePostgres(DynamicPropertyRegistry registry) {
+		// Zamanlanmış bildirim işleri testlerde kendiliğinden çalışmaz; onları sınayan testler servisi doğrudan çağırır.
+		registry.add("ltz.event.notifications.relay.enabled", () -> "false");
+		registry.add("ltz.event.notifications.reminders.enabled", () -> "false");
 		if (SCRATCH_URL != null) {
 			registry.add("spring.datasource.url", () -> SCRATCH_URL);
 			return;

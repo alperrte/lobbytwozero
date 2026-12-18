@@ -1,32 +1,31 @@
-import { getTranslations } from "next-intl/server";
+import { GuestOnly, HomeCta, HomeFeatures, HomeFeed, HomeForYou, HomeHero, HomeNews, HomePopular, HomeTop, HomeWelcome, MemberOnly } from "@/features/home";
 import { buildPageMetadata } from "@/shared/lib/seo/page-metadata";
 
 export const generateMetadata = () => buildPageMetadata("home");
 
-export default async function HomePage() {
-  const t = await getTranslations("Home");
-
+/**
+ * Ana sayfa (herkese açık, indekslenebilir). Solda ana içerik, geniş ekranda sağda yapışkan "Canlı akış" sütunu; dar ekranda
+ * akış ana içeriğin altına iner. Hero ve özellikler sunucuda üretilir; oyun, haber ve akış kendi verisini okur ve boş/hatalıysa
+ * kendiliğinden düşer. Girişli kullanıcıda hero yerine kişisel şerit ve "Sana özel" şeridi gelir; tanıtım blokları ve kapanış çağrısı yalnız misafire gösterilir.
+ */
+export default function HomePage() {
   return (
-    <div className="w-full">
-      <h1 className="font-display text-4xl font-bold tracking-tight text-text-primary sm:text-5xl">
-        {t("title")}
-      </h1>
-      <p className="mt-4 max-w-prose text-lg text-text-secondary">
-        {t("description")}
-      </p>
-
-      <section
-        aria-labelledby="status-title"
-        className="mt-10 max-w-prose rounded-panel border border-border bg-surface p-5 sm:p-6"
-      >
-        <h2
-          id="status-title"
-          className="font-display text-lg font-semibold text-text-primary"
-        >
-          {t("statusTitle")}
-        </h2>
-        <p className="mt-2 text-text-secondary">{t("statusBody")}</p>
-      </section>
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0 space-y-12 sm:space-y-16">
+        <HomeTop guest={<HomeHero />} member={<HomeWelcome />} />
+        <GuestOnly>
+          <HomeFeatures />
+        </GuestOnly>
+        <MemberOnly>
+          <HomeForYou />
+        </MemberOnly>
+        <HomePopular />
+        <HomeNews />
+        <GuestOnly>
+          <HomeCta />
+        </GuestOnly>
+      </div>
+      <HomeFeed />
     </div>
   );
 }

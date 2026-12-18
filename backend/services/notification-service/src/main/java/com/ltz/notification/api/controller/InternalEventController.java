@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.notification.api.dto.request.InboundEventRequest;
+import com.ltz.notification.application.service.EventNotificationHandler;
 import com.ltz.notification.application.service.FriendEventHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
@@ -38,6 +39,7 @@ public class InternalEventController {
 
     private final MessageSentEventHandler messageSent;
     private final FriendEventHandler friendEvents;
+    private final EventNotificationHandler eventNotifications;
 
     @PostMapping("/internal/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -51,6 +53,9 @@ public class InternalEventController {
         } else if (event.eventVersion() == 1 && SOCIAL.equals(event.producer())
                 && FRIEND_EVENTS.contains(event.eventType())) {
             friendEvents.handle(event.eventId(), event.eventType(), event.payload());
+        } else if (event.eventVersion() == 1 && EventNotificationHandler.PRODUCER.equals(event.producer())
+                && EventNotificationHandler.EVENT_TYPES.contains(event.eventType())) {
+            eventNotifications.handle(event.eventId(), event.eventType(), event.aggregateId(), event.payload());
         } else {
             throw new NotificationException(NotificationErrorCode.UNSUPPORTED_EVENT);
         }

@@ -209,6 +209,20 @@ class MeControllerTest extends IntegrationTestSupport {
     }
 
     @Test
+    void yeniBiyografiKufurIcermezAmaKayitliOlanKilitlemez() throws Exception {
+        UUID user = newUser();
+
+        patch(user, "{\"version\":0,\"bio\":\"Orospu Cocugu\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BIO_NOT_ALLOWED"));
+        patch(user, "{\"version\":0,\"bio\":\"Klasik oyunları severim\"}")
+                .andExpect(status().isOk());
+        // Değişmeyen biyografi tekrar gönderilirken başka alan güncellenebilir.
+        patch(user, "{\"version\":1,\"bio\":\"Klasik oyunları severim\",\"country\":\"TR\"}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void yeniGorunenAdEnCok15KarakterVeKufursuzOlur() throws Exception {
         UUID user = newUser();
 

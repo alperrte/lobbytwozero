@@ -30,7 +30,7 @@
 - V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
 - V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
 - V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
-- V111–V120    → EVENT-SERVICE (V111–V119 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 boş)
+- V111–V120    → EVENT-SERVICE (V111–V120 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 outbox + hatırlatma kayıtları (NOT-EVT); **aralık DOLU**)
 
 ## UMUT
 - V121–V130    → SOCIAL-SERVICE
@@ -38,7 +38,7 @@
 - V141–V150    → LFP-SERVICE (V141–V142 kullanıldı; V142 GAME-26 katılımcı kaydı, V143–V150 boş)
 
 ## ORTAK SERVİSLER
-- V151–V160    → NOTIFICATION-SERVICE
+- V151–V160    → NOTIFICATION-SERVICE (V151–V153 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa); V154–V160 boş)
 - V161–V170    → ADMIN-SERVICE (V161–V162 kullanıldı; V162 teslimat deneme sınırı ve vaka sıralaması, V163–V170 boş)
 
 Bu iki ortak servisin migration sorumlusu,
@@ -99,6 +99,15 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   `MigrationArchitectureTest`, `MigrationTransferTest`, `MigrationTransferApplicationTest`.
 - **Gelecek için ilke:** uygulanmış migration değişikliği yeniden yapılmaz; yeni şema değişikliği yeni numarayla yazılır. Migration sayısını azaltmanın doğru yolu canlıya
   çıkmadan hemen önce tek başlangıç dosyasına indirmektir (baseline squash).
+
+### Event → Notification bildirim entegrasyonu — Event V120 ve Notification V153, 2026-12-15 (main birleşmesiyle 2026-12-17 güncellendi)
+
+- Kullanıcı (Nisa) Event ve Notification servislerinde bu entegrasyon için değişiklik yetkisini açıkça verdi; Notification yalnız V151–V160 aralığını kullanır.
+- **Event V120** (`V120__create_outbox_and_event_reminders.sql`, Event aralığının SON numarası): yeni tablolar `outbox_events` (docs/database.md §2.4; durumlara ek olarak `DISCARDED`: teslim anında geçersizleşen hatırlatma gönderilmeden kapatılır) ve `event_reminders` (PK `(event_id, user_id, starts_at)`, FK `events` on delete cascade). ALTER yok. **Event aralığı V111–V120 artık dolu:** sonraki Event şema değişikliği için ekip kararıyla yeni aralık gerekir.
+- **Notification V151 çakışması (2026-12-17):** Event dalında bağımsız yazılmış bir `V151__create_notification_tables.sql` (`inbox_events`, `notifications`, `notification_preferences`) vardı; main'de aynı numarayla Umut'un ortak bildirim şeması (mesaj bildirimleri) ve V152 (arkadaşlık türleri) birleşti. Birleşmede **main'in V151 ve V152'si aynen korundu**; Event dalındaki V151 ve tercih tablosu (`notification_preferences`) kaldırıldı. Event bildirimleri main şemasına yeni migration ile eklendi.
+- **Notification V153** (`V153__add_event_notification_types.sql`): yalnız `notifications` CHECK kısıtlarını genişletir — tür `EVENT_REMINDER | EVENT_CANCELLED | EVENT_UPDATED`, hedef türü `EVENT`. Yeni tablo/kolon yok; etkinlik bilgisi mevcut `params` jsonb kolonunda tutulur.
+- **DEV notu:** DEV `notification_db` Event dalının eski V151'ini (checksum farklı) uyguladı. Main şemasıyla açılmadan önce yalnız bu veritabanı için sahibin onayıyla bir düzeltme gerekir (Flyway checksum uyuşmazlığı); onay alınmadan `flyway repair` veya sıfırlama yapılmaz.
+- Main'de uygulanmış hiçbir migration değiştirilmedi.
 
 ### GAME-26 kimlik koordinasyonu — Event ve LFP katılımcı migration'ları, 2026-12-11 (tam entegrasyon turu)
 

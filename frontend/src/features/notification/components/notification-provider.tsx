@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/features/auth";
 import { fetchProfileCards } from "@/features/social";
 import { useRouter } from "@/shared/lib/i18n/navigation";
@@ -9,6 +9,11 @@ import { isViewingConversation, subscribeViewing, viewingVersion } from "@/share
 import { ShellNotificationsContext, type ShellNotifications } from "@/shared/providers/shell-notifications-context";
 import { askPermission, claimAlert, playChime, showBrowserNotification } from "../services/alerts";
 import { notificationApi } from "../services/notification-api";
+import {
+  isEventNotification,
+  presentEventNotification,
+  type EventNotificationTexts
+} from "../services/notification-presenter";
 import type { NotificationRecord } from "../types/notification.types";
 
 /** Yeni bildirim en geç bu sürede görünür (FR-NOT: gerçek zamana yakın). */
@@ -19,6 +24,9 @@ type Loaded = { owner: string; items: readonly NotificationRecord[] };
 
 const ignore = () => undefined;
 
+/** Etkinlik bildirimi kişi adı göstermez; yalnız mesaj ve arkadaşlık bildirimleri için ad çekilir. */
+const needsName = (item: NotificationRecord) => !isEventNotification(item);
+
 const onScreen = (item: NotificationRecord) =>
   document.visibilityState === "visible" && isViewingConversation(item.subjectId);
 
@@ -27,6 +35,8 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   const session = useSession();
   const meId = session.status === "authenticated" ? session.me.accountId : null;
   const t = useTranslations("Notifications");
+  const tEvent = useTranslations("Notification");
+  const locale = useLocale();
   const format = useFormatter();
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -73,7 +83,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   }, [items, viewing, markLocally]);
 
   useEffect(() => {
-    const missing = [...new Set(items.map((item) => item.actorId))].filter((id) => !names.has(id));
+    const missing = [...new Set(items.filter(needsName).map((item) => item.actorId))].filter((id) => !names.has(id));
     if (missing.length === 0) return;
     let active = true;
     const remember = (name: (id: string) => string) => {
@@ -93,20 +103,40 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     };
   }, [items, names]);
 
+  const eventTexts = useMemo<EventNotificationTexts>(
+    () => ({
+      reminderTitle: () => tEvent("eventReminder.title"),
+      reminderBody: (title, remaining) => tEvent("eventReminder.body", { title, remaining }),
+      cancelledTitle: () => tEvent("eventCancelled.title"),
+      cancelledBody: (title) => tEvent("eventCancelled.body", { title }),
+      updatedTitle: () => tEvent("eventUpdated.title"),
+      updatedBody: (title) => tEvent("eventUpdated.body", { title }),
+      updatedSchedule: (start) => tEvent("eventUpdated.schedule", { start }),
+      hours: (count) => tEvent("duration.hours", { count }),
+      minutes: (count) => tEvent("duration.minutes", { count }),
+      dateTime: (iso) =>
+        new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso))
+    }),
+    [tEvent, locale]
+  );
+
   const titleOf = useCallback(
     (item: NotificationRecord) => {
+      const event = presentEventNotification(item, eventTexts);
+      if (event) return event.title;
       const values = { name: names.get(item.actorId) || t("someone"), count: item.count };
       if (item.type === "FRIEND_REQUEST") return t("friendRequest", values);
       if (item.type === "FRIEND_REQUEST_ACCEPTED") return t("friendRequestAccepted", values);
       return t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", values);
     },
-    [names, t]
+    [names, t, eventTexts]
   );
 
   /** Bildirimin ait olduğu sayfayı açar. */
   const openTarget = useCallback(
     (item: NotificationRecord) => {
-      if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
+      if (isEventNotification(item)) router.push({ pathname: "/events/[eventId]", params: { eventId: item.subjectId } });
+      else if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
       else if (item.type === "FRIEND_REQUEST_ACCEPTED") router.push("/friends");
       else router.push({ pathname: "/messages", query: { c: item.subjectId } });
     },
@@ -116,7 +146,9 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   // Uyarı yalnız sonradan gelen bildirim içindir: ilk yüklemedeki okunmamışlar ses çıkarmaz.
   const alerted = useRef<{ owner: string; counts: Map<string, number> } | null>(null);
   useEffect(() => {
-    if (!loaded || loaded.owner !== meId || loaded.items.some((item) => !names.has(item.actorId))) return;
+    if (!loaded || loaded.owner !== meId || loaded.items.some((item) => needsName(item) && !names.has(item.actorId))) {
+      return;
+    }
     const previous = alerted.current?.owner === meId ? alerted.current.counts : null;
     alerted.current = { owner: meId, counts: new Map(loaded.items.map((item) => [item.id, item.count])) };
     if (!previous) return;
@@ -135,12 +167,13 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   const value = useMemo<ShellNotifications>(() => {
     const now = new Date();
     return {
-      items: items.map((item) => ({
-        id: item.id,
-        title: titleOf(item),
-        body: format.relativeTime(new Date(item.updatedAt), now),
-        read: item.read
-      })),
+      items: items.flatMap((item) => {
+        const time = format.relativeTime(new Date(item.updatedAt), now);
+        if (!isEventNotification(item)) return [{ id: item.id, title: titleOf(item), body: time, read: item.read }];
+        // Etkinlik bildiriminde metin etkinliği anlatır; zaman ayrı satırda gösterilir.
+        const event = presentEventNotification(item, eventTexts);
+        return event ? [{ id: item.id, title: event.title, body: event.body, time, read: item.read }] : [];
+      }),
       select: (id) => {
         const chosen = items.find((item) => item.id === id);
         if (!chosen) return;
@@ -156,7 +189,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
         notificationApi.markAllRead().catch(ignore);
       }
     };
-  }, [items, titleOf, openTarget, format, markLocally]);
+  }, [items, titleOf, openTarget, format, markLocally, eventTexts]);
 
   return <ShellNotificationsContext.Provider value={value}>{children}</ShellNotificationsContext.Provider>;
 }

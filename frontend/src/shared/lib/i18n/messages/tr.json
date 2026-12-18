@@ -489,7 +489,8 @@
       "emptyTitle": "Henüz bildirim yok",
       "emptyBody": "Yeni bildirimlerin burada görünecek.",
       "unreadOnly": "Yalnız okunmamış",
-      "readAll": "Tümünü okundu yap"
+      "readAll": "Tümünü okundu yap",
+      "close": "Bildirimleri kapat"
     },
     "profile": {
       "label": "Profil menüsü",
@@ -754,8 +755,103 @@
   "Home": {
     "title": "LobbyTwoZero",
     "description": "Oyuncuların keşfettiği, konuştuğu ve birlikte oynadığı oyun odaklı sosyal platform.",
-    "statusTitle": "Temel kurulum hazır",
-    "statusBody": "Ortak kabuk, tema ve dil altyapısı çalışıyor. Donanım ve diğer sayfalar sonraki adımlarda eklenecek."
+    "feed": {
+      "title": "Canlı akış",
+      "lead": "Topluluktan son gelişmeler, dakikada bir yenilenir.",
+      "filters": "Akışı filtrele",
+      "loading": "Akış yükleniyor",
+      "kinds": {
+        "all": "Hepsi",
+        "post": "Gönderi",
+        "news": "Haber",
+        "event": "Etkinlik",
+        "listing": "İlan",
+        "deal": "Fırsat"
+      },
+      "looking": "{count, plural, one {# kişi aranıyor} other {# kişi aranıyor}}",
+      "emptyTitle": "Akış şu an sessiz",
+      "emptyBody": "Yeni gönderi, haber ve ilanlar geldikçe burada görünecek.",
+      "emptyAction": "Topluluğa göz at",
+      "guestHint": "Etkinlik, takım ilanı ve donanım fırsatlarını görmek için",
+      "login": "giriş yap"
+    },
+    "hero": {
+      "eyebrow": "Oyun odaklı sosyal platform",
+      "title": "Kütüphaneni topla, ekibini bul.",
+      "lead": "Oyunlarını, donanımını ve oyun arkadaşlarını tek yerde bir araya getir. Keşfet, incele, birlikte oyna.",
+      "primary": "Ücretsiz kayıt ol",
+      "secondary": "Oyunları keşfet",
+      "haveAccount": "Zaten hesabın var mı?",
+      "login": "Giriş yap"
+    },
+    "welcome": {
+      "title": "Tekrar hoş geldin",
+      "lead": "Kaldığın yerden devam et.",
+      "library": "Kütüphanem",
+      "games": "Oyunlar",
+      "news": "Haberler",
+      "community": "Topluluk",
+      "greeting": "Tekrar hoş geldin, {name}",
+      "libraryLabel": "Kütüphanendeki oyunlar",
+      "libraryHint": "{favorites} favori · {completed} bitirilen",
+      "messages": "Mesajlar",
+      "unreadMessages": "{count} okunmamış mesaj",
+      "noMessages": "Yeni mesaj yok",
+      "notifications": "Bildirimler",
+      "unreadNotifications": "{count} okunmamış bildirim, çan simgesinde",
+      "noNotifications": "Yeni bildirim yok",
+      "findTeam": "Takım bul"
+    },
+    "features": {
+      "title": "LTZ ile neler yapabilirsin?",
+      "lead": "Oyun hayatını dağınık uygulamalardan çıkarıp tek yerde topla.",
+      "library": {
+        "title": "Kütüphane ve incelemeler",
+        "body": "Oyunlarını listele, durumunu takip et, oynadıklarını puanla ve incele."
+      },
+      "hardware": {
+        "title": "Donanım ve performans",
+        "body": "Bilgisayarını tanıt, oyunları sistem gereksinimleriyle karşılaştır. Masaüstü uygulaması yakında."
+      },
+      "recommendation": {
+        "title": "Sana göre öneriler",
+        "body": "Oyun tercihlerine ve donanımına uygun oyunları keşfet."
+      },
+      "social": {
+        "title": "Arkadaşlar ve oyun ilanları",
+        "body": "Arkadaşlarınla yaz, birlikte oynayacak ekip arayan ilanlara katıl."
+      }
+    },
+    "popular": {
+      "title": "Editörün seçtikleri",
+      "lead": "LTZ editörlerinin öne çıkardığı oyunlar.",
+      "all": "Tüm oyunlar",
+      "loading": "Editörün seçtikleri yükleniyor",
+      "previous": "Önceki oyunlar",
+      "next": "Sonraki oyunlar",
+      "list": "Editörün seçtiği oyunlar"
+    },
+    "news": {
+      "title": "Haberler ve duyurular",
+      "lead": "Oyun dünyasından ve LTZ ekibinden son gelişmeler.",
+      "all": "Tüm haberler",
+      "loading": "Haberler yükleniyor"
+    },
+    "cta": {
+      "title": "Hazırsan lobiye gir.",
+      "lead": "Hesap açmak ücretsiz ve birkaç dakika sürer.",
+      "action": "Kayıt ol"
+    },
+    "forYou": {
+      "title": "Sana özel",
+      "lead": "Son önerilerinden en uygun oyunlar.",
+      "all": "Tümünü gör",
+      "list": "Sana özel oyun listesi",
+      "previous": "Önceki oyunlar",
+      "next": "Sonraki oyunlar",
+      "inviteLead": "Oyun zevkine göre öneriler al: kütüphaneni ve tercihlerini kullanıp sana uyanları sıralıyoruz.",
+      "inviteAction": "Önerilerimi aç"
+    }
   },
   "About": {
     "hero": {
@@ -2806,6 +2902,7 @@
     "errors": {
       "displayName": "Görünen ad 2 ile 15 karakter arasında olmalı.",
       "displayNameNotAllowed": "Görünen ad uygun olmayan bir kelime içeriyor.",
+      "bioNotAllowed": "Biyografi uygun olmayan bir kelime içeriyor.",
       "country": "Ülke kodu iki harf olmalı.",
       "conflict": "Profil başka bir yerde değişti. Sayfayı yenileyip tekrar dene; yazdıkların bu sayfada duruyor.",
       "tooLarge": "Dosya çok büyük.",
@@ -6248,6 +6345,25 @@
         "left": "Kaydını iptal ettin",
         "eventCancelled": "Kayıt düştü"
       }
+    }
+  },
+  "Notification": {
+    "eventReminder": {
+      "title": "Etkinliğin yaklaşıyor",
+      "body": "“{title}” etkinliğinin başlamasına {remaining} kaldı."
+    },
+    "eventCancelled": {
+      "title": "Etkinlik iptal edildi",
+      "body": "“{title}” etkinliği iptal edildi."
+    },
+    "eventUpdated": {
+      "title": "Etkinlik güncellendi",
+      "body": "“{title}” etkinliğinin bilgileri güncellendi.",
+      "schedule": "Yeni başlangıç: {start}."
+    },
+    "duration": {
+      "hours": "{count} saat",
+      "minutes": "{count} dakika"
     }
   },
   "Notifications": {
