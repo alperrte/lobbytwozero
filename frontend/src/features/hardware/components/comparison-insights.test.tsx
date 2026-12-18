@@ -106,6 +106,18 @@ describe("ComparisonInsights", () => {
     expect(within(block).getByText("Kayıtlı gerçek gecikme (CL × 2000 / MT/s) değeri daha düşük: Alfa (10,001 ns)")).toBeInTheDocument();
     expect(within(block).getByText("Kayıtlı değerler: Alfa: 10,001 ns · Beta: 10,004 ns")).toBeInTheDocument();
   });
+  it("DDR4 ve DDR5 farklıyken MISMATCH satırı da MT/s ve ns birimini korur", async () => {
+    insightsCall.mockResolvedValue(response([
+      criterion({ criterion: "dataRateMts", unit: "MHz", preference: "HIGHER", status: "MISMATCH", values: [{ productId: A, number: 3200, text: null }, { productId: B, number: 6000, text: null }] }),
+      criterion({ criterion: "trueLatencyNs", unit: "ns", preference: "LOWER", status: "MISMATCH", values: [{ productId: A, number: 10, text: null }, { productId: B, number: 10.001, text: null }] }),
+      criterion({ criterion: "memoryType", preference: "MATCH", status: "MISMATCH", values: [{ productId: A, number: null, text: "DDR4" }, { productId: B, number: null, text: "DDR5" }] })
+    ]));
+    show();
+    const block = await screen.findByTestId("comparison-insights");
+    expect(within(block).getByText("Veri hızı: ürünler farklı (Alfa: 3.200 MT/s · Beta: 6.000 MT/s); sayısal karşılaştırma yapılmadı")).toBeInTheDocument();
+    expect(block.textContent).toContain("Alfa: 10 ns · Beta: 10,001 ns");
+    expect(within(block).getByText("Bellek türü: ürünler farklı (Alfa: DDR4 · Beta: DDR5); sayısal karşılaştırma yapılmadı")).toBeInTheDocument();
+  });
   it("yüklenirken iskelet gösterir", () => {
     insightsCall.mockReturnValue(new Promise(() => undefined));
     show();

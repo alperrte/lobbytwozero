@@ -14,7 +14,9 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -48,14 +50,20 @@ public class ComparisonInsightEvaluator {
                 decisive ? ComparisonOverall.NO_SINGLE_WINNER : ComparisonOverall.INSUFFICIENT_DATA, criteria);
     }
 
-    /** Tek ölçüt için her ürünün değerini çözer; lider yalnız LEADER durumunda, eksik ürünler ise her durumda listelenir. */
+    /**
+     * Tek ölçüt için her ürünün değerini çözer; lider yalnız LEADER durumunda, eksik ürünler ise her durumda listelenir.
+     * Nesle bağlı ölçütte nesli eksik ürün, kendi hız/CL değeri dolu olsa bile eksik sayılır: INCOMPLETE'in nedeni odur.
+     */
     private CriterionInsight insight(ComparisonCriterion criterion, Map<UUID, List<CatalogSourceSpecs>> sources,
-            MemoryGenerations generations) {
+            MemoryCheck generations) {
         var resolved = new LinkedHashMap<UUID, ComparisonResolvedValue>();
         sources.forEach((id, specs) -> resolved.put(id, ComparisonValueResolver.resolve(criterion, specs)));
-        var status = status(criterion, resolved, generations);
+        var status = status(criterion, resolved, generations.state());
         var leaders = status == ComparisonInsightStatus.LEADER ? leaders(criterion.preference(), resolved) : List.<UUID>of();
-        var missing = resolved.entrySet().stream().filter(entry -> entry.getValue().isMissing()).map(Map.Entry::getKey).toList();
+        boolean typeBound = criterion.generationBound() && generations.state() == MemoryGenerations.UNKNOWN;
+        var missing = resolved.entrySet().stream()
+                .filter(entry -> entry.getValue().isMissing() || typeBound && generations.untyped().contains(entry.getKey()))
+                .map(Map.Entry::getKey).toList();
         var values = resolved.entrySet().stream()
                 .map(entry -> new ProductValue(entry.getKey(), entry.getValue().number(), entry.getValue().text())).toList();
         return new CriterionInsight(criterion.key(), criterion.unit().isEmpty() ? null : criterion.unit(),
@@ -108,20 +116,25 @@ public class ComparisonInsightEvaluator {
         UNKNOWN
     }
 
+    /** Nesil durumu ve bellek nesli eksik (güvenilir değeri olmayan) ürünler; `untyped` yalnız UNKNOWN durumunda dolu olabilir. */
+    private record MemoryCheck(MemoryGenerations state, Set<UUID> untyped) { }
+
     /**
      * RAM için nesil durumunu hesaplar. Bilinen nesiller farklıysa diğer ürünlerin verisi ne olursa olsun kesin
      * uyuşmazlıktır (DIFFER). Aksi halde nesli çelişkili veya eksik tek bir ürün bile varsa karşılaştırma güvenilmez
      * olur: DDR5 ile nesli bilinmeyen ürünün hız ve gecikme değerleri aynı nesilde kıyaslanamaz.
      */
-    private MemoryGenerations memoryGenerations(ComponentCategory category, Map<UUID, List<CatalogSourceSpecs>> sources) {
-        if (category != ComponentCategory.RAM) return MemoryGenerations.VERIFIED;
-        var types = sources.values().stream()
-                .map(specs -> ComparisonValueResolver.resolve(ComparisonCriterion.RAM_MEMORY_TYPE, specs)).toList();
+    private MemoryCheck memoryGenerations(ComponentCategory category, Map<UUID, List<CatalogSourceSpecs>> sources) {
+        if (category != ComponentCategory.RAM) return new MemoryCheck(MemoryGenerations.VERIFIED, Set.of());
+        var typeByProduct = new LinkedHashMap<UUID, ComparisonResolvedValue>();
+        sources.forEach((id, specs) -> typeByProduct.put(id, ComparisonValueResolver.resolve(ComparisonCriterion.RAM_MEMORY_TYPE, specs)));
+        var types = typeByProduct.values();
         long known = types.stream().filter(value -> value.text() != null)
                 .map(value -> ComparisonValueResolver.normalizeText(value.text())).distinct().count();
-        if (known > 1) return MemoryGenerations.DIFFER;
-        if (types.stream().anyMatch(ComparisonResolvedValue::conflict)) return MemoryGenerations.CONFLICTING;
-        if (types.stream().anyMatch(ComparisonResolvedValue::isMissing)) return MemoryGenerations.UNKNOWN;
-        return MemoryGenerations.VERIFIED;
+        if (known > 1) return new MemoryCheck(MemoryGenerations.DIFFER, Set.of());
+        if (types.stream().anyMatch(ComparisonResolvedValue::conflict)) return new MemoryCheck(MemoryGenerations.CONFLICTING, Set.of());
+        var untyped = typeByProduct.entrySet().stream().filter(entry -> entry.getValue().isMissing())
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        return new MemoryCheck(untyped.isEmpty() ? MemoryGenerations.VERIFIED : MemoryGenerations.UNKNOWN, untyped);
     }
 }

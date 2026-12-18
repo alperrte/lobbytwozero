@@ -12777,7 +12777,7 @@ hesaplanır; CAS tek başına asla karşılaştırılmaz. Kaynakta `firstWordLat
 ayrışması CONFLICT'tir. Ürünlerin `memoryType` değerleri bilinen biçimde farklıysa (DDR4/DDR5) `dataRateMts` ve
 `trueLatencyNs` MISMATCH olur, lider çıkmaz; değerler bilgi amaçlı yine döner. Bütün ürünlerin bellek nesli
 doğrulanmadan hız ve gecikme karşılaştırılmaz: bir ürünün `memoryType` değeri eksikse bu iki ölçüt INCOMPLETE,
-kaynakları çelişiyorsa CONFLICT olur ve lider çıkmaz (`memoryType` ölçütü de aynı durumu gösterir). İstemci
+kaynakları çelişiyorsa CONFLICT olur ve lider çıkmaz (`memoryType` ölçütü de aynı durumu gösterir). Nesli eksik ürün, hız ve CL değeri dolu olsa bile bu ölçütlerin `missingProductIds` listesinde yer alır. `MISMATCH` satırlarında da `unit` korunur; istemci değerleri MT/s ve ns birimiyle gösterir. İstemci
 `trueLatencyNs` değerini en az 3 ondalıkla göstermelidir; aksi halde 10,001 ve 10,004 ns aynı görünür.
 
 ```json

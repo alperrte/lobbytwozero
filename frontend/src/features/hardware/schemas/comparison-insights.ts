@@ -4,7 +4,7 @@ import type { ComparisonInsights, CriterionInsight, InsightValue } from "../type
 export type InsightLine =
   | { kind: "leader"; criterion: string; direction: "higher" | "lower"; leaderIds: string[]; value: number; unit: string | null; values: InsightValue[] }
   | { kind: "tie"; criterion: string; value: number; unit: string | null; values: InsightValue[] }
-  | { kind: "mismatch"; criterion: string; values: InsightValue[] }
+  | { kind: "mismatch"; criterion: string; unit: string | null; values: InsightValue[] }
   | { kind: "match"; criterion: string; value: string };
 
 export type InsightSummary = {
@@ -34,7 +34,7 @@ function lineFor(insight: CriterionInsight): InsightLine | undefined {
       const value = insight.values.find((item) => item.number !== null)?.number;
       return value === null || value === undefined ? undefined : { kind: "tie", criterion: insight.criterion, value, unit, values: insight.values };
     }
-    case "MISMATCH": return { kind: "mismatch", criterion: insight.criterion, values: insight.values };
+    case "MISMATCH": return { kind: "mismatch", criterion: insight.criterion, unit, values: insight.values };
     case "MATCH": {
       const first = insight.values.find((item) => item.text !== null || item.number !== null);
       const text = first?.text ?? (first?.number !== null && first?.number !== undefined ? String(first.number) : undefined);

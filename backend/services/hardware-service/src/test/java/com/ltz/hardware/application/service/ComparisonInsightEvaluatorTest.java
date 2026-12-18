@@ -353,8 +353,12 @@ class ComparisonInsightEvaluatorTest {
             var item = insight(response, key);
             assertThat(item.status()).as(key).isEqualTo(ComparisonInsightStatus.INCOMPLETE);
             assertThat(item.leaderProductIds()).as(key).isEmpty();
+            // Nesli eksik ürün, hız/CL değeri dolu olsa bile eksik listede olmalı (api.md: INCOMPLETE için dolu).
+            assertThat(item.missingProductIds()).as(key).containsExactly(B);
         }
+        assertThat(insight(response, "memoryType").missingProductIds()).containsExactly(B);
         assertThat(insight(response, "capacityGb").status()).isEqualTo(ComparisonInsightStatus.LEADER);
+        assertThat(insight(response, "capacityGb").missingProductIds()).isEmpty();
     }
 
     @Test
