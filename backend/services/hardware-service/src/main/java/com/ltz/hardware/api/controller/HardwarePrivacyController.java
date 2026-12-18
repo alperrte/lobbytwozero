@@ -1,6 +1,5 @@
 package com.ltz.hardware.api.controller;
 
-import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.UpdateHardwarePrivacyRequest;
 import com.ltz.hardware.api.dto.response.HardwarePrivacyResponse;
 import com.ltz.hardware.api.dto.response.SharedHardwareProfileResponse;
@@ -48,8 +47,8 @@ public class HardwarePrivacyController {
     @GetMapping("/shared")
     @Operation(summary = "HW-08: Yerel kurallar ve güvenilir dış kararla filtrelenmiş paylaşım")
     public ResponseEntity<SharedHardwareProfileResponse> shared(@PathVariable UUID profileId,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.shared(profileId, page, size));
     }
 }

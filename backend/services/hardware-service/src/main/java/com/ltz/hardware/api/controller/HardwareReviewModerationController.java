@@ -1,7 +1,6 @@
 package com.ltz.hardware.api.controller;
 
 import com.ltz.hardware.api.dto.request.ModerateHardwareReviewRequest;
-import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.response.HardwareReviewModerationDetailResponse;
 import com.ltz.hardware.api.dto.response.HardwareReviewModerationResponse;
 import com.ltz.hardware.application.service.HardwareReviewModerationService;
@@ -34,8 +33,8 @@ public class HardwareReviewModerationController {
     @GetMapping
     @Operation(summary = "HW-13: Yetkili moderatör için kaynak hedefi ve sayfalı raporlar")
     public ResponseEntity<HardwareReviewModerationDetailResponse> detail(@PathVariable UUID reviewId,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.detail(reviewId, page, size));
     }
 

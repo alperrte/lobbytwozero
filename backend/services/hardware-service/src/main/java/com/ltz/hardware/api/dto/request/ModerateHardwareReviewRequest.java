@@ -8,4 +8,4 @@ import jakarta.validation.constraints.Size;
 
 /** Moderasyon kararı: yorum sürümü, aksiyon (HIDE/RESTORE) ve denetim gerekçesi. */
 public record ModerateHardwareReviewRequest(@NotNull @PositiveOrZero Long reviewVersion,
-        @NotNull HardwareReviewModerationAction action, @NotBlank @Size(max = RequestText.AUDIT_REASON_MAX_LENGTH) String reason) { }
+        @NotNull HardwareReviewModerationAction action, @NotBlank @Size(max = 500) String reason) { }

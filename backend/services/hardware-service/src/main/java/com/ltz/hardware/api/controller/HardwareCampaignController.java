@@ -1,7 +1,6 @@
 package com.ltz.hardware.api.controller;
 
 import com.ltz.hardware.api.dto.request.ArchiveCatalogEntryRequest;
-import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.SaveHardwareCampaignRequest;
 import com.ltz.hardware.api.dto.response.HardwareCampaignResponse;
 import com.ltz.hardware.api.dto.response.HardwareCatalogPageResponse;
@@ -68,8 +67,8 @@ public class HardwareCampaignController {
     @Operation(summary = "HW-14: Geçerli yerel kampanyaları gözlem zamanlarıyla sayfalar")
     public ResponseEntity<HardwareCatalogPageResponse<HardwareCampaignResponse>> list(
             @RequestParam(required = false) UUID productId,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
-            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.list(productId, page, size));
     }
 }
