@@ -31,6 +31,11 @@ describe("yanıt doğrulayıcıları", () => {
 
   it("geçmiş sayfası ve geri bildirim", () => {
     expect(parseRunPage({ items: [{ runId: "r", algorithmVersion: "v", createdAt: "t", resultCount: 3 }], nextCursor: "c" }).nextCursor).toBe("c");
+    expect(parseRunPage({ items: [{ runId: "r", algorithmVersion: "v", createdAt: "t", genre: "rpg", platform: "pc", resultCount: 3 }], nextCursor: null }).items[0])
+      .toMatchObject({ genre: "rpg", platform: "pc" });
+    expect(parseRunPage({ items: [{ runId: "r", algorithmVersion: "v", createdAt: "t", resultCount: 3 }], nextCursor: null }).items[0])
+      .toMatchObject({ genre: null, platform: null });
+    expectInvalid(() => parseRunPage({ items: [{ runId: "r", algorithmVersion: "v", createdAt: "t", genre: 5, resultCount: 3 }], nextCursor: null }));
     expect(parseFeedback({ itemId: "i", value: null, version: 0 })).toEqual({ itemId: "i", value: null, version: 0 });
     expectInvalid(() => parseFeedback({ itemId: "i", value: "DISLIKE", version: 1 }));
   });

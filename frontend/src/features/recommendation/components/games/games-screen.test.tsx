@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +28,7 @@ vi.mock("./game-run-view", () => ({
 
 const api = vi.mocked(recommendationApi);
 const games = tr.Recommendation.games;
+const common = tr.Recommendation.common;
 const run = (runId: string): RecommendationRun => ({ runId, algorithmVersion: "v", createdAt: "2026-11-20T10:00:00Z", status: "PARTIAL", genre: null, platform: null, items: [], limitations: [] });
 
 function renderScreen() {
@@ -36,20 +37,32 @@ function renderScreen() {
   </NextIntlClientProvider>);
 }
 
+/** Pencereyi açar; açan düğmeye odak verir (gerçek tıklamada odak zaten oradadır). */
+function openDialog() {
+  const opener = screen.getByRole("button", { name: games.generateTitle });
+  opener.focus();
+  fireEvent.click(opener);
+  return { opener, dialog: screen.getByRole("dialog", { name: games.generateTitle }) };
+}
+
 afterEach(() => {
   vi.clearAllMocks();
   recommendationCache.clear();
 });
 
 describe("GamesScreen", () => {
-  it("açılışta yalnız son çalışmayı okur; POST /games göndermez", async () => {
-    api.listRuns.mockResolvedValue({ items: [{ runId: "r-1", algorithmVersion: "v", createdAt: "t", resultCount: 3 }], nextCursor: null });
+  it("açılışta yalnız son çalışmayı okur; POST /games göndermez ve form kartı görünmez", async () => {
+    api.listRuns.mockResolvedValue({ items: [{ runId: "r-1", algorithmVersion: "v", createdAt: "t", genre: null, platform: null, resultCount: 3 }], nextCursor: null });
     api.getRun.mockResolvedValue(run("r-1"));
     renderScreen();
     expect(await screen.findByText("liste:r-1:kayitli")).toBeInTheDocument();
     expect(api.listRuns).toHaveBeenCalledWith({ size: 1 }, expect.any(AbortSignal));
     expect(api.generateGames).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: games.latestTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "filtre-sec" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: games.generateTitle })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("link", { name: games.openHistory })).toHaveAttribute("href", "/for-you/history");
   });
 
   it("hiç çalışma yoksa dürüst boş durum gösterir", async () => {
@@ -59,36 +72,99 @@ describe("GamesScreen", () => {
     expect(api.getRun).not.toHaveBeenCalled();
   });
 
-  it("profil okunamazsa favori türlerin eksik olduğunu varsaymaz", async () => {
+  it("pencereyi açmak istek göndermez; Escape kapatır ve odak açan düğmeye döner", async () => {
     api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
-    vi.mocked(enrichmentApi.hasFavoriteGenres).mockRejectedValueOnce(new ApiHttpError(503));
     renderScreen();
-    expect(await screen.findByRole("button", { name: games.generate })).toBeEnabled();
-    expect(screen.queryByText(games.missingFavoriteGenres)).not.toBeInTheDocument();
+    await screen.findByText(games.noRunTitle);
+    const { opener, dialog } = openDialog();
+    expect(within(dialog).getByRole("button", { name: "filtre-sec" })).toBeInTheDocument();
+    expect(api.generateGames).not.toHaveBeenCalled();
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(api.generateGames).not.toHaveBeenCalled();
   });
 
-  it("'Öneri oluştur' seçili filtrelerle tek POST atar ve yeni listeyi gösterir", async () => {
+  it("'Vazgeç' pencereyi kapatır ve istek atmaz; filtre seçimi yeniden açılışta korunur", async () => {
     api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
     api.generateGames.mockResolvedValue(run("r-new"));
     renderScreen();
     await screen.findByText(games.noRunTitle);
-    fireEvent.click(screen.getByRole("button", { name: "filtre-sec" }));
-    const generate = screen.getByRole("button", { name: games.generate });
+    let { dialog } = openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "filtre-sec" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: common.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.generateGames).not.toHaveBeenCalled();
+    ({ dialog } = openDialog());
+    fireEvent.click(within(dialog).getByRole("button", { name: games.generate }));
+    await screen.findByText("liste:r-new:yeni");
+    expect(api.generateGames).toHaveBeenCalledWith({ genre: "rpg", platform: "pc", size: 6 });
+  });
+
+  it("profil okunamazsa favori türlerin eksik olduğunu varsaymaz", async () => {
+    api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
+    vi.mocked(enrichmentApi.hasFavoriteGenres).mockRejectedValueOnce(new ApiHttpError(503));
+    renderScreen();
+    await screen.findByText(games.noRunTitle);
+    const { dialog } = openDialog();
+    expect(within(dialog).getByRole("button", { name: games.generate })).toBeEnabled();
+    expect(screen.queryByText(games.missingFavoriteGenres)).not.toBeInTheDocument();
+  });
+
+  it("favori tür yoksa pencerede profil düzenleme ipucu gösterir", async () => {
+    api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
+    vi.mocked(enrichmentApi.hasFavoriteGenres).mockResolvedValueOnce(false);
+    renderScreen();
+    await screen.findByText(games.noRunTitle);
+    const { dialog } = openDialog();
+    expect(await within(dialog).findByText(games.missingFavoriteGenres)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: games.editProfile })).toHaveAttribute("href", "/profile/edit");
+  });
+
+  it("'Oluştur' seçili filtrelerle tek POST atar, pencereyi kapatır ve sonuç alanına odaklanır", async () => {
+    api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
+    api.generateGames.mockResolvedValue(run("r-new"));
+    renderScreen();
+    await screen.findByText(games.noRunTitle);
+    const { dialog } = openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "filtre-sec" }));
+    const generate = within(dialog).getByRole("button", { name: games.generate });
     fireEvent.click(generate);
     fireEvent.click(generate);
     expect(await screen.findByText("liste:r-new:yeni")).toBeInTheDocument();
     expect(api.generateGames).toHaveBeenCalledTimes(1);
     expect(api.generateGames).toHaveBeenCalledWith({ genre: "rpg", platform: "pc", size: 6 });
-    expect(screen.getByRole("heading", { name: games.freshTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: games.freshTitle });
+    expect(heading).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("region", { name: games.freshTitle })).toHaveFocus());
   });
 
-  it("geçmiş sınırı dolunca açıklayıcı hata gösterir", async () => {
+  it("üretim sürerken gönder ve vazgeç düğmeleri kilitlidir, pencere Escape ile kapanmaz", async () => {
+    api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
+    let finish: (value: RecommendationRun) => void = () => undefined;
+    api.generateGames.mockReturnValue(new Promise<RecommendationRun>((resolve) => { finish = resolve; }));
+    renderScreen();
+    await screen.findByText(games.noRunTitle);
+    const { dialog } = openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: games.generate }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: common.working })).toBeDisabled());
+    expect(within(dialog).getByRole("button", { name: common.cancel })).toBeDisabled();
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await act(async () => finish(run("r-late")));
+    expect(await screen.findByText("liste:r-late:yeni")).toBeInTheDocument();
+  });
+
+  it("geçmiş sınırı dolunca pencere açık kalır ve açıklayıcı hata gösterir", async () => {
     api.listRuns.mockResolvedValue({ items: [], nextCursor: null });
     api.generateGames.mockRejectedValue(new ApiHttpError(429, { code: "HISTORY_LIMIT_REACHED" }));
     renderScreen();
     await screen.findByText(games.noRunTitle);
-    fireEvent.click(screen.getByRole("button", { name: games.generate }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(tr.Recommendation.errors.codes.HISTORY_LIMIT_REACHED.title);
+    const { dialog } = openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: games.generate }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(tr.Recommendation.errors.codes.HISTORY_LIMIT_REACHED.title);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("son çalışma okunamazsa bölüm hatası ve tekrar dene sunar", async () => {

@@ -18,7 +18,6 @@ export const SIZE_LIMITS = {
 } as const;
 
 export const GAME_SIZE_OPTIONS = [6, 12, 20, 30, 50] as const;
-export const COMPATIBLE_SIZE_OPTIONS = [5, 10, 20] as const;
 export const RESOLUTION_OPTIONS = ["1280x720", "1920x1080", "2560x1440", "3840x2160"] as const;
 
 export function clampSize(kind: keyof typeof SIZE_LIMITS, value: number | undefined): number {

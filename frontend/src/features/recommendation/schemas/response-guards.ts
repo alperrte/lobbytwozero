@@ -105,7 +105,7 @@ export function parseRunPage(value: unknown): RunPage {
   return {
     items: arr(r.items, (entry) => {
       const item = obj(entry);
-      return { runId: str(item.runId), algorithmVersion: str(item.algorithmVersion), createdAt: str(item.createdAt), resultCount: int(item.resultCount) };
+      return { runId: str(item.runId), algorithmVersion: str(item.algorithmVersion), createdAt: str(item.createdAt), genre: optStr(item.genre), platform: optStr(item.platform), resultCount: int(item.resultCount) };
     }),
     nextCursor: optStr(r.nextCursor)
   };

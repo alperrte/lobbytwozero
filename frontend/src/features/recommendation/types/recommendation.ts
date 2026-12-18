@@ -29,7 +29,7 @@ export type RecommendationRun = {
   limitations: string[];
 };
 
-export type RunSummary = { runId: string; algorithmVersion: string; createdAt: string; resultCount: number };
+export type RunSummary = { runId: string; algorithmVersion: string; createdAt: string; genre: string | null; platform: string | null; resultCount: number };
 export type RunPage = { items: RunSummary[]; nextCursor: string | null };
 
 export type ItemFeedback = { itemId: string; value: FeedbackValue | null; version: number };

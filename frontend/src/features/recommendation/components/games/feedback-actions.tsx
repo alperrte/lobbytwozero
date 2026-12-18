@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
-import { cn } from "@/shared/utils/cn";
 import type { FeedbackEntry } from "../../hooks/use-item-feedback";
 import type { FeedbackValue } from "../../types/recommendation";
 
@@ -17,7 +17,7 @@ const options: { value: FeedbackValue; icon: IconName }[] = [
  */
 export function FeedbackActions({ gameTitle, entry, pending, onSelect }: { gameTitle: string; entry: FeedbackEntry; pending: boolean; onSelect: (value: FeedbackValue) => void }) {
   const t = useTranslations("Recommendation.feedback");
-  return <div role="group" aria-label={t("groupLabel", { game: gameTitle })} aria-busy={pending} className="grid grid-cols-2 gap-2">
+  return <div role="group" aria-label={t("groupLabel", { game: gameTitle })} aria-busy={pending} className="flex flex-wrap gap-2">
     {options.map((option) => {
       const selected = entry.value === option.value;
       return <button
@@ -26,13 +26,12 @@ export function FeedbackActions({ gameTitle, entry, pending, onSelect }: { gameT
         aria-pressed={selected}
         disabled={pending}
         onClick={() => onSelect(option.value)}
-        className={cn(
-          "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-control border px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
-          selected ? "border-primary bg-primary/12 text-text-primary" : "border-border bg-surface-elevated text-text-secondary hover:border-primary/60 hover:text-text-primary"
-        )}
+        // Seçili hâl dolgulu (primary), seçilmemiş yüzey düğmesi: renk dışında aria-pressed da durumu bildirir.
+        // Düğmeler metne göre genişler; iki düğme sığmayan dar kartta (320px) metni kesmek yerine alt satıra geçer.
+        className={hardwareButtonClass({ variant: selected ? "primary" : "secondary", size: "compact", className: "grow" })}
       >
         <Icon name={option.icon} className="size-4 shrink-0" />
-        <span className="truncate">{t(option.value)}</span>
+        <span className="whitespace-nowrap">{t(option.value)}</span>
       </button>;
     })}
   </div>;

@@ -503,10 +503,11 @@
       "items": {
         "info": "Profile info",
         "profile": "My profile",
-        "friends": "Friends",
+        "friends": "My friends",
         "account": "Account settings",
         "logout": "Log out",
-        "computers": "My computers"
+        "computers": "My computers",
+        "forYou": "For You"
       },
       "logoutConfirm": {
         "title": "You are signing out",
@@ -4733,32 +4734,25 @@
     },
     "sections": {
       "overview": {
-        "title": "For You",
-        "description": "Suggestions based on your preferences, ratings and hardware. New recommendations are only created when you ask."
+        "title": "For You"
       },
       "games": {
-        "title": "Games for you",
-        "description": "Personal game recommendations based on the genres of the games you rated."
+        "title": "Games for you"
       },
       "hardware": {
-        "title": "Games for your hardware",
-        "description": "The CPU, GPU and RAM declared on your saved computer are compared with each game's minimum requirements."
+        "title": "Games for your hardware"
       },
       "friends": {
-        "title": "Friend suggestions",
-        "description": "Players you might get along with, based on shared genres, platforms and player types."
+        "title": "Friend suggestions"
       },
       "players": {
-        "title": "Similar players",
-        "description": "Players whose gaming preferences match yours. Your friends are not included."
+        "title": "Similar players"
       },
       "events": {
-        "title": "Events for you",
-        "description": "Upcoming events open to join that match your interests."
+        "title": "Events for you"
       },
       "history": {
-        "title": "Recommendation history",
-        "description": "Game recommendations you created in the last 30 days and the feedback you gave."
+        "title": "Recommendation history"
       }
     },
     "guide": {
@@ -4831,7 +4825,8 @@
       "retryIn": "Try again in {seconds}s",
       "retry": "Try again",
       "rank": "Rank {rank}",
-      "close": "Close"
+      "close": "Close",
+      "cancel": "Cancel"
     },
     "consent": {
       "title": "Personal recommendations need your permission",
@@ -4845,24 +4840,14 @@
     },
     "overview": {
       "gamesTitle": "Your latest game recommendations",
-      "gamesDescription": "The first games from the most recent list you created.",
       "openGames": "All game recommendations",
       "noRunTitle": "No game recommendations yet",
       "noRunDescription": "Game recommendations are only created when you ask. Pick a genre and platform to create your first list.",
       "createFirst": "Create recommendations",
       "friendsTitle": "Players you might know",
-      "friendsDescription": "Friend suggestions based on shared interests.",
       "openFriends": "All friend suggestions",
       "eventsTitle": "Events for you",
-      "eventsDescription": "Events open to join that match your interests.",
-      "openEvents": "All events",
-      "moreTitle": "More suggestions",
-      "hardwareTitle": "Games for your hardware",
-      "hardwareDescription": "Pick your computer and see games that meet the minimum requirements.",
-      "playersTitle": "Similar players",
-      "playersDescription": "Discover players with gaming taste like yours.",
-      "historyTitle": "Recommendation history",
-      "historyDescription": "Go back to lists from the last 30 days and give feedback."
+      "openEvents": "All events"
     },
     "filters": {
       "genre": "Genre",
@@ -4871,19 +4856,20 @@
       "allGenres": "All genres",
       "allPlatforms": "All platforms",
       "sizeOption": "{count, plural, one {# game} other {# games}}",
-      "termsUnavailable": "Genres and platforms could not be loaded; you can still create recommendations without filters."
+      "termsUnavailable": "Genres and platforms could not be loaded; you can still create recommendations without filters.",
+      "toolbar": "Filters"
     },
     "games": {
       "generateTitle": "Create new recommendations",
       "generateDescription": "Optionally pick a genre and platform. The list is ranked by the genres of the games you rated.",
-      "generate": "Create recommendations",
+      "generate": "Create",
       "generateNote": "Every list is saved to your history. You can make up to 10 recommendation requests per minute.",
       "missingFavoriteGenres": "You haven’t chosen a favorite genre yet. Recommendations come from the catalog. Add genres to your profile for personalized results.",
       "freshTitle": "Your new recommendations",
       "latestTitle": "Your latest recommendations",
       "openHistory": "History",
       "noRunTitle": "You have not created recommendations yet",
-      "noRunDescription": "Pick your filters and press “Create recommendations” to see your list here.",
+      "noRunDescription": "Your list appears here after you create new recommendations. Genre and platform filters are optional.",
       "emptyRunTitle": "This list has no games",
       "emptyRunDescription": "Recommendations use the favorite genres saved in your profile. Add a favorite genre from the catalog or clear the genre and platform filters and try again.",
       "editProfile": "Edit profile",
@@ -4896,7 +4882,7 @@
       "reason": "Matches genres you rated highly: {genres}.",
       "reasonGeneric": "Ranked by the overall genre trend of games you rated.",
       "reasonCatalog": "Selected by popularity in the catalog.",
-      "alsoGenres": "Genres: {genres}",
+      "alsoGenres": "Other genres: {genres}",
       "unavailable": "This game is no longer in the catalog.",
       "unknownTitle": "Unknown game",
       "detailsUnavailable": "Game details are unavailable right now; the ranking is still accurate."
@@ -4923,41 +4909,6 @@
       "detailTitle": "Recommendation list",
       "notFoundTitle": "This recommendation list was not found",
       "notFoundDescription": "The list passed its 30-day retention, was deleted or does not belong to you."
-    },
-    "hardware": {
-      "filtersTitle": "Computer and platform",
-      "filtersDescription": "The comparison uses the hardware you declared on your computer profile.",
-      "profile": "Computer",
-      "platform": "Platform",
-      "fetch": "Find matching games",
-      "fetchNote": "This result is not an FPS or performance guarantee.",
-      "manageProfiles": "Manage my computers",
-      "noProfileTitle": "You have no saved computers",
-      "noProfileDescription": "Add a computer profile first to see games that fit your hardware.",
-      "addProfile": "Add a computer",
-      "idleTitle": "Pick your computer",
-      "idleDescription": "Pick a computer and platform, then press “Find matching games”.",
-      "resultsTitle": "Results",
-      "resultsFor": "{profile} · {platform}",
-      "excluded": "{count, plural, one {# game known to fall below the minimum was removed from the list.} other {# games known to fall below the minimum were removed from the list.}}",
-      "emptyTitle": "No games to show",
-      "emptyDescription": "No games could be suggested for this computer and platform. Try another genre or platform.",
-      "listLabel": "Games for your hardware",
-      "detailsUnavailable": "Game details are unavailable right now.",
-      "why": "Why?",
-      "reason": "Matches genres you are interested in: {genres}.",
-      "assess": "Detailed assessment",
-      "unavailable": "This game is no longer in the catalog.",
-      "unknownTitle": "Unknown game",
-      "compatibility": {
-        "MEETS_MINIMUM_COMPUTE": "Meets minimum CPU/GPU/RAM",
-        "UNKNOWN": "Could not verify"
-      },
-      "compatibilityReason": {
-        "MINIMUM_CPU_GPU_RAM_PROVEN": "Only the declared CPU, GPU and RAM were compared with the minimum; operating system, drivers and free space were not verified.",
-        "MINIMUM_NOT_PROVEN": "The declared details could not prove whether your computer meets the minimum. This does not mean the game will not run.",
-        "REQUIREMENTS_MISSING": "The game's minimum requirements are not in the catalog."
-      }
     },
     "assessment": {
       "title": "{game} — hardware assessment",
@@ -5204,7 +5155,6 @@
       },
       "friends": {
         "title": "Players you might know",
-        "description": "Ranked by shared genres, platforms and player types.",
         "compactTitle": "Friend suggestions",
         "compactDescription": "Based on shared interests.",
         "seeAll": "See all",
@@ -5214,7 +5164,6 @@
       },
       "players": {
         "title": "Players like you",
-        "description": "Your friends are not included in this list.",
         "platformFilter": "Platform",
         "emptyTitle": "No similar players found",
         "emptyDescription": "Change the filters or add gaming preferences to your profile.",
@@ -5223,7 +5172,6 @@
     },
     "events": {
       "title": "Event suggestions",
-      "description": "Events open to join that match your interests. Events you joined are not listed.",
       "emptyTitle": "No events to suggest right now",
       "emptyDescription": "No upcoming events match your interests. Check back later.",
       "listLabel": "Suggested events",
