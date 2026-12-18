@@ -1,11 +1,11 @@
 import type { AppPathname } from "@/shared/lib/i18n/routing";
-import { primaryNavigation, type NavLabelKey } from "./navigation";
+import { forYouNavigation, primaryNavigation, type NavLabelKey } from "./navigation";
 import { findPageById, type PageId } from "./pages";
 
 /**
  * Footer ürün navigasyonu: dört grup, her grupta üç öğe.
  *
- * - Ürün öğeleri (`source: "navigation"`) sidebar ile AYNI kaynaktan (`primaryNavigation`) okunur:
+ * - Ürün öğeleri (`source: "navigation"`) sidebar ile AYNI kaynaktan (`primaryNavigation`; kenar çubuğunda olmayan Sana Özel için `forYouNavigation`) okunur:
  *   isim ve `href` oradan gelir. Bir özelliğin rotası `navigation.ts` içinde yazıldığında footer'daki
  *   öğe de kendiliğinden bağlantıya dönüşür; burada ayrıca bir değişiklik gerekmez.
  * - `href` olmayan öğe henüz yayınlanmamıştır: footer'da adı görünür ama bağlantı olmaz
@@ -25,7 +25,7 @@ export type FooterGroup = {
 };
 
 function fromNavigation(id: NavLabelKey): FooterEntry {
-  const item = primaryNavigation.find((candidate) => candidate.id === id);
+  const item = [...primaryNavigation, forYouNavigation].find((candidate) => candidate.id === id);
   if (!item) {
     throw new Error(`Footer için bilinmeyen gezinme öğesi: ${id}`);
   }

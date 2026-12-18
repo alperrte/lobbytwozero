@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { footerGroups } from "./footer-navigation";
-import { primaryNavigation } from "./navigation";
+import { forYouNavigation, primaryNavigation } from "./navigation";
 import { pages } from "./pages";
 
 describe("footerGroups", () => {
@@ -29,7 +29,7 @@ describe("footerGroups", () => {
     for (const group of footerGroups) {
       for (const entry of group.entries) {
         if (entry.source === "navigation") {
-          const item = primaryNavigation.find((candidate) => candidate.id === entry.id);
+          const item = [...primaryNavigation, forYouNavigation].find((candidate) => candidate.id === entry.id);
           expect(item).toBeDefined();
           expect(entry.href).toBe(item?.href);
         }

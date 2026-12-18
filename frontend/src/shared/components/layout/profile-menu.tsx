@@ -26,9 +26,17 @@ type ProfileMenuProps = {
   user: ShellUser | null;
 };
 
-const items: ReadonlyArray<{ id: "profile" | "friends" | "account"; icon: IconName; href: AppPathname }> = [
+type MenuItemId = "profile" | "friends" | "computers" | "forYou" | "account";
+
+/**
+ * Menü sırası: Profilim, Arkadaşlarım, Bilgisayarlarım, Sana Özel, Hesap ayarları. `always`: misafire de gerçek bağlantı
+ * olarak açılan öğe (sayfa kendi oturum korumasıyla girişe yönlendirir); diğerleri misafirde "Yakında" kalır.
+ */
+const items: ReadonlyArray<{ id: MenuItemId; icon: IconName; href: AppPathname; always?: boolean }> = [
   { id: "profile", icon: "user", href: "/profile" },
   { id: "friends", icon: "userCheck", href: "/friends" },
+  { id: "computers", icon: "desktop", href: "/profile/computers", always: true },
+  { id: "forYou", icon: "sparkles", href: "/for-you", always: true },
   { id: "account", icon: "settings", href: "/profile/settings" }
 ];
 
@@ -183,13 +191,8 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
           </div>
           <div role="separator" className="my-1 h-px bg-border" />
 
-          <Link href="/profile/computers" role="menuitem" className={menuItemClass} onClick={() => setOpen(false)}>
-            <Icon name="desktop" className="size-[18px] shrink-0" />
-            <span className="flex-1">{t("items.computers")}</span>
-          </Link>
-
-          {items.map(({ id, icon, href }) =>
-            user ? (
+          {items.map(({ id, icon, href, always }) =>
+            user || always ? (
               <Link
                 key={id}
                 href={href}

@@ -25,15 +25,15 @@ describe("navigationGroups", () => {
     ]);
   });
 
-  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 13)", () => {
+  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 12)", () => {
     expect(
       navigationGroups.map((group) => group.items.map((item) => item.labelKey))
     ).toEqual([
-      ["home", "games", "library", "reviews", "news", "forYou"],
+      ["home", "games", "library", "reviews", "news"],
       ["community", "findTeam", "events"],
       ["hardware", "campaigns", "performance"]
     ]);
-    expect(primaryNavigation).toHaveLength(13);
+    expect(primaryNavigation).toHaveLength(12);
   });
 
   it("öğe kimlikleri tekildir", () => {
@@ -51,7 +51,6 @@ describe("navigationGroups", () => {
       library: "library-service",
       reviews: "review-service",
       news: "content-service",
-      forYou: "recommendation-service",
       community: "community-service",
       messages: "messaging-service",
       findTeam: "lfp-service",
@@ -77,14 +76,13 @@ describe("navigationGroups", () => {
 });
 
 describe("primaryNavigation", () => {
-  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Sana Özel, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
+  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
     const available = primaryNavigation.filter(isNavItemAvailable);
-    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "forYou", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
+    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
     expect(available.find((item) => item.id === "library")?.href).toBe("/library");
     expect(available.find((item) => item.id === "reviews")?.href).toBe("/reviews");
     expect(available.find((item) => item.id === "news")?.href).toBe("/news");
     expect(available.find((item) => item.id === "performance")?.href).toBe("/performance");
-    expect(available.find((item) => item.id === "forYou")?.href).toBe("/for-you");
     expect(available.find((item) => item.id === "messages")?.href).toBe("/messages");
     expect(available.find((item) => item.id === "findTeam")?.href).toBe("/find-team");
     expect(available.find((item) => item.id === "events")?.href).toBe("/events");
@@ -97,15 +95,15 @@ describe("primaryNavigation", () => {
 
   it("Yakında öğeleri href taşımaz (kırık link ve sahte rota yok)", () => {
     for (const item of primaryNavigation) {
-      if (!["home", "games", "library", "reviews", "news", "forYou", "community", "messages", "findTeam", "events", "hardware", "campaigns", "performance"].includes(item.id)) {
+      if (!["home", "games", "library", "reviews", "news", "community", "messages", "findTeam", "events", "hardware", "campaigns", "performance"].includes(item.id)) {
         expect(item.href).toBeUndefined();
       }
     }
   });
 
-  it("Profil ve Bilgisayarlarım ana menüde yer almaz", () => {
+  it("Profil, Bilgisayarlarım ve Sana Özel ana menüde yer almaz", () => {
     const ids = primaryNavigation.map((item) => item.id);
-    for (const removed of ["profile", "myComputers"]) {
+    for (const removed of ["profile", "myComputers", "forYou"]) {
       expect(ids).not.toContain(removed);
     }
   });
@@ -139,7 +137,8 @@ describe("isActivePath / findActiveItem", () => {
     expect(findActiveItem("/")?.id).toBe("home");
     expect(findActiveItem("/hardware/campaigns")?.id).toBe("campaigns");
     expect(findActiveItem("/hardware/123")?.id).toBe("hardware");
-    expect(findActiveItem("/for-you/history/0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66")?.id).toBe("forYou");
+    // Sana Özel kullanıcı menüsüne taşındı; kenar çubuğunda aktif öğe vurgusu yoktur.
+    expect(findActiveItem("/for-you/history/0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66")).toBeUndefined();
     expect(findActiveItem("/bilinmeyen")).toBeUndefined();
   });
 

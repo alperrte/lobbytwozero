@@ -61,6 +61,7 @@ async function installFixture(page: Page, options: Options = {}) {
     }
     if (path === "/api/v1/recommendation/friends") return options.friendsStatus ? reply({ type: "about:blank", title: "Unavailable", status: options.friendsStatus }, options.friendsStatus) : reply({ kind: "FRIEND_SUGGESTIONS", algorithmVersion: "rec-v1", createdAt: now, items: [{ userId: friendId, score: 5, sharedGenres: ["rpg"], sharedPlatforms: ["pc"], sharedPlayerTypes: [] }], limitations: [] });
     if (path === "/api/v1/recommendation/players") return reply({ kind: "SIMILAR_PLAYERS", algorithmVersion: "rec-v1", createdAt: now, items: [{ userId: friendId, score: 5, sharedGenres: ["rpg"], sharedPlatforms: [], sharedPlayerTypes: [] }], limitations: [] });
+    if (path === "/api/v1/recommendation/assistant") return reply({ contractVersion: "assistant-v1", algorithmVersion: "rec-v1", topic: body.topic, intent: body.intent, locale: body.locale, status: "GUIDANCE", template: "history", message: "Geçmiş listelerin Öneri geçmişi ekranında.", steps: ["OPEN_RECOMMENDATION_HISTORY"], missingFields: [] });
     if (path === "/api/v1/recommendation/events") return reply({ algorithmVersion: "rec-v1", createdAt: now, items: [{ eventId, type: "TOURNAMENT", title: "Kış Kupası", startsAt: "2026-12-05T17:00:00Z", endsAt: "2026-12-05T20:00:00Z", gameId: gameA, score: 3, sharedGenres: ["rpg"], sharedPlatforms: [] }], limitations: [] });
 
     if (path === "/api/v1/game/terms") return reply({ items: url.searchParams.get("kind") === "GENRE" ? [{ code: "rpg", nameTr: "Rol yapma", nameEn: "Role-playing", gameCount: 2 }] : [{ code: "pc", nameTr: "PC", nameEn: "PC", gameCount: 2 }] });
@@ -74,13 +75,25 @@ async function installFixture(page: Page, options: Options = {}) {
   return requests;
 }
 
+/** "Yeni öneri oluştur" penceresini açar; açmak istek göndermez. */
+async function openGenerateDialog(page: Page) {
+  await page.getByRole("main").getByRole("button", { name: "Yeni öneri oluştur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Yeni öneri oluştur" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 const generationPosts = (requests: Logged[]) => requests.filter((entry) => entry.method === "POST" && entry.path === "/api/v1/recommendation/games");
 
-test("kenar çubuğu Sana Özel'i açar; açılışta öneri üretilmez", async ({ page }) => {
+test("kullanıcı menüsü Sana Özel'i açar (kenar çubuğunda yok); açılışta öneri üretilmez", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const requests = await installFixture(page);
   await page.goto("/tr");
-  await page.getByRole("navigation", { name: "Ana gezinme" }).getByRole("link", { name: "Sana Özel", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Ana gezinme" }).getByRole("link", { name: "Sana Özel", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Fixture player/ }).first().click();
+  const menu = page.getByRole("menu");
+  expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual(["Profilim", "Arkadaşlarım", "Bilgisayarlarım", "Sana Özel", "Hesap ayarları", "Çıkış yap"]);
+  await menu.getByRole("menuitem", { name: "Sana Özel", exact: true }).click();
   await expect(page).toHaveURL(/\/tr\/sana-ozel$/);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Sana Özel" })).toBeVisible();
@@ -98,8 +111,10 @@ test("oyun önerisi: filtreyle oluştur, beğen (CSRF) ve geçmişte aç", async
   await expect(main.getByRole("heading", { name: "Son önerilerin" })).toBeVisible();
   expect(generationPosts(requests)).toHaveLength(0);
 
-  await chooseOption(main.getByRole("combobox", { name: "Tür" }), "rpg");
-  await main.getByRole("button", { name: "Öneri oluştur", exact: true }).click();
+  const dialog = await openGenerateDialog(page);
+  await chooseOption(dialog.getByRole("combobox", { name: "Tür" }), "rpg");
+  await dialog.getByRole("button", { name: "Oluştur", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Yeni önerilerin" })).toBeFocused();
   const [post] = generationPosts(requests);
   expect(post?.body).toMatchObject({ genre: "rpg" });
@@ -124,7 +139,8 @@ test("oyun önerisi: filtresiz istek boş döndüğünde oyun tercihlerine yönl
   await page.goto("/tr/sana-ozel/oyunlar");
   const main = page.getByRole("main");
 
-  await main.getByRole("button", { name: "Öneri oluştur", exact: true }).click();
+  const dialog = await openGenerateDialog(page);
+  await dialog.getByRole("button", { name: "Oluştur", exact: true }).click();
 
   const results = main.getByRole("region", { name: "Yeni önerilerin" });
   await expect(results).toBeFocused();
@@ -144,9 +160,10 @@ test("oyun önerisi: favori tür yoksa tüm kategorilerden katalog kartları olu
   const gamesUrl = "/tr/sana-ozel/oyunlar";
   await page.goto(gamesUrl);
   const main = page.getByRole("main");
-  const generate = main.getByRole("button", { name: "Öneri oluştur", exact: true });
+  const dialog = await openGenerateDialog(page);
+  const generate = dialog.getByRole("button", { name: "Oluştur", exact: true });
 
-  await expect(main.getByText(/Henüz favori oyun türü seçmedin/)).toBeVisible();
+  await expect(dialog.getByText(/Henüz favori oyun türü seçmedin/)).toBeVisible();
   await expect(generate).toBeEnabled();
   await generate.click();
   const results = main.getByRole("region", { name: "Yeni önerilerin" });
@@ -213,18 +230,87 @@ test("bir bölüm düşerse yalnız o bölüm hata gösterir", async ({ page }) 
   await expect(main.getByRole("link", { name: "Kuzey Yolu" }).first()).toBeVisible();
 });
 
-test("LTZ Rehber kapalıyken öneri sayfaları açılır ve rehber isteği gönderilmez", async ({ page }) => {
+test("oyun önerisi penceresi: açmak istek atmaz, Escape kapatır ve odak düğmeye döner", async ({ page }) => {
   const requests = await installFixture(page);
-  for (const [path, guideLabel, gamesPath] of [
-    ["/tr/sana-ozel", "LTZ Rehber", "/tr/sana-ozel/oyunlar"],
-    ["/en/for-you", "LTZ Guide", "/en/for-you/games"]
-  ]) {
-    await page.goto(path);
-    await expect(page.getByRole("main").locator(`a[href="${gamesPath}"]`).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: guideLabel, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: guideLabel })).toHaveCount(0);
-  }
-  expect(requests.some((entry) => entry.path === "/api/v1/recommendation/assistant")).toBe(false);
+  await page.goto("/tr/sana-ozel/oyunlar");
+  const opener = page.getByRole("main").getByRole("button", { name: "Yeni öneri oluştur" });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Yeni öneri oluştur" })).toBeVisible();
+  expect(generationPosts(requests)).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(generationPosts(requests)).toHaveLength(0);
+});
+
+test("320px: oyun önerisi penceresi, filtre paneli ve LTZ Rehber yatay taşma yapmaz", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await installFixture(page);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await page.goto("/tr/sana-ozel/oyunlar");
+  // Dar kartta geri bildirim düğmeleri metni kesmez ("Beğend…" regresyonu); sığmazsa alt satıra geçer.
+  const feedback = page.getByRole("group", { name: /için geri bildirim$/ }).first().getByRole("button");
+  await expect(feedback).toHaveCount(2);
+  expect(await feedback.evaluateAll((buttons) => buttons.every((button) => [button, button.lastElementChild as HTMLElement].every((el) => el.scrollWidth <= el.clientWidth)))).toBe(true);
+  const dialog = await openGenerateDialog(page);
+  const box = await dialog.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+  expect(await fits()).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.goto("/tr/sana-ozel/oyuncular");
+  await page.getByRole("main").getByRole("button", { name: "Filtreler" }).click();
+  await expect(page.getByRole("main").getByRole("combobox", { name: "Platform" })).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.getByRole("button", { name: "LTZ Rehber" }).first().click();
+  await expect(page.getByRole("dialog", { name: "LTZ Rehber" })).toBeVisible();
+  expect(await fits()).toBe(true);
+});
+
+test("benzer oyuncular: filtreler düğmeyle açılan panelde, arama kutusu yok", async ({ page }) => {
+  await installFixture(page);
+  await page.goto("/tr/sana-ozel/oyuncular");
+  const main = page.getByRole("main");
+  const toggle = main.getByRole("button", { name: "Filtreler" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(main.getByRole("searchbox")).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(main.getByRole("combobox", { name: "Tür" })).toBeVisible();
+  await expect(main.getByRole("combobox", { name: "Platform" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+});
+
+test("LTZ Rehber: kuralla çalışan akış sabit sözleşmeyle istek atar ve geçmişe götürür", async ({ page }) => {
+  const requests = await installFixture(page);
+  await page.goto("/tr/sana-ozel");
+  const opener = page.getByRole("button", { name: "LTZ Rehber" }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "LTZ Rehber" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await dialog.getByText("Eski önerilerimi görmek istiyorum", { exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: /Eski önerilerimi görmek istiyorum/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Yol göster" }).click();
+  await expect(dialog.getByText("Geçmiş listelerin Öneri geçmişi ekranında.")).toBeVisible();
+  const post = requests.find((entry) => entry.method === "POST" && entry.path === "/api/v1/recommendation/assistant");
+  expect(post?.body).toEqual({ contractVersion: "assistant-v1", topic: "LTZ_USAGE", intent: "VIEW_HISTORY", locale: "tr" });
+  await dialog.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/tr\/sana-ozel\/gecmis$/);
+});
+
+test("LTZ Rehber: Escape paneli kapatır ve odak açan düğmeye döner", async ({ page }) => {
+  await installFixture(page);
+  await page.goto("/tr/sana-ozel");
+  const opener = page.getByRole("button", { name: "LTZ Rehber" }).first();
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "LTZ Rehber" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
