@@ -1,6 +1,7 @@
 package com.ltz.hardware.application.service;
 
 import com.ltz.hardware.application.port.DealLinkSource.Page;
+import com.ltz.hardware.domain.entity.HardwareDealPost;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -14,21 +15,33 @@ import org.springframework.web.util.HtmlUtils;
 /**
  * Sayfanın yalnız meta/title etiketlerini okur, betik çalıştırmaz ve DOM kurmaz. Çıktı düz metindir:
  * işaretleme ve kontrol karakterleri atılır, uzunluk gönderi sınırlarına kesilir.
+ *
+ * <p>Öncelik sırası: başlık için og:title, twitter:title, sonra {@code <title>}; açıklama için og:description,
+ * twitter:description, description; görsel için og:image:secure_url, og:image, twitter:image. Aynı ada sahip ilk
+ * etiket geçerlidir. Tüm desenlerin tekrar sayıları sınırlıdır; böylece kötü niyetli sayfa regex'i yavaşlatamaz.
  */
 final class DealLinkMetaParser {
+    /** Content-Type başlığında karakter kümesi yoksa, {@code <meta charset>} aranacak ilk bayt sayısı. */
     private static final int SNIFF_BYTES = 4096;
-    private static final int TITLE_LIMIT = 160;
+    /** Önizleme başlığı, gönderi başlığı sınırıyla aynıdır; kullanıcı başlığı doğrudan kullanabilsin. */
+    private static final int TITLE_LIMIT = HardwareDealPost.TITLE_MAX_LENGTH;
+    /** Önizleme açıklaması sınırı; gönderi gövdesi sınırından (5000) küçüktür, yalnız kısa özet alınır. */
     private static final int DESCRIPTION_LIMIT = 1000;
+    /** Tek bir {@code <meta ...>} etiketinde kapanış {@code >} aranacak en çok karakter sayısı. */
     private static final int TAG_LIMIT = 8192;
     private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([a-z0-9_-]{1,40})", Pattern.CASE_INSENSITIVE);
+    /** Grup 1 öznitelik adı; değer grup 2 (çift tırnak), grup 3 (tek tırnak) veya grup 4 (tırnaksız). */
     private static final Pattern ATTRIBUTE = Pattern.compile(
             "([A-Za-z:_-]{1,40})\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))");
+    private static final Pattern META_OPEN = Pattern.compile("<meta", Pattern.CASE_INSENSITIVE);
     private static final Pattern TITLE = Pattern.compile("<title[^>]{0,200}>([^<]{1,1000})", Pattern.CASE_INSENSITIVE);
 
+    /** Düz metne çevrilmiş önizleme alanları; bulunamayan alan null'dır. Görsel adresi henüz doğrulanmamıştır. */
     record Meta(String title, String description, String image) { }
 
     private DealLinkMetaParser() { }
 
+    /** Sayfadan başlık, açıklama ve görsel adresi çıkarır; karakter kümesi bulunamazsa UTF-8 varsayılır. */
     static Meta parse(Page page) {
         var html = new String(page.body(), charset(page));
         var tags = metaTags(html);
@@ -41,19 +54,19 @@ final class DealLinkMetaParser {
                 DESCRIPTION_LIMIT), address(first(tags, "og:image:secure_url", "og:image", "twitter:image")));
     }
 
+    /** Tüm meta etiketlerini {@code property/name -> content} olarak toplar; aynı ada ilk gelen kazanır. */
     private static Map<String, String> metaTags(String html) {
         var tags = new HashMap<String, String>();
-        var lower = html.toLowerCase(Locale.ROOT);
-        // Küçük harfe çevirme bazı karakterlerde uzunluğu değiştirir; konumlar kaymasın diye aynı metin taranır.
-        var source = lower.length() == html.length() ? html : lower;
-        for (int at = lower.indexOf("<meta"); at >= 0; at = lower.indexOf("<meta", at + 5)) {
-            int end = tagEnd(source, at);
-            if (end > 0) collect(tags, source.substring(at + 5, end));
+        // Büyük/küçük harf duyarsız eşleşme özgün metin üzerinde yapılır; toLowerCase uzunluğu değiştirebilir (İ gibi).
+        var opening = META_OPEN.matcher(html);
+        while (opening.find()) {
+            int end = tagEnd(html, opening.start());
+            if (end > 0) collect(tags, html.substring(opening.end(), end));
         }
         return tags;
     }
 
-    /** Tırnak içindeki > etiketi bitirmez. */
+    /** Tırnak içindeki {@code >} etiketi bitirmez. */
     private static int tagEnd(String html, int from) {
         char quote = 0;
         for (int i = from; i < Math.min(html.length(), from + TAG_LIMIT); i++) {
@@ -69,6 +82,7 @@ final class DealLinkMetaParser {
         return -1;
     }
 
+    /** Etiketin ad (property/name) ve content özniteliklerini okur; boş content kaydedilmez. */
     private static void collect(Map<String, String> tags, String attributes) {
         String name = null;
         String content = null;
@@ -81,6 +95,7 @@ final class DealLinkMetaParser {
         if (name != null && content != null && !content.isBlank()) tags.putIfAbsent(name, content);
     }
 
+    /** Eşleşen öznitelik değerini hangi tırnak biçiminde yakalandıysa o gruptan okur (grup 2, 3 veya 4). */
     private static String value(Matcher matcher) {
         if (matcher.group(2) != null) return matcher.group(2);
         return matcher.group(matcher.group(3) != null ? 3 : 4);
@@ -93,6 +108,10 @@ final class DealLinkMetaParser {
         return null;
     }
 
+    /**
+     * Ham değeri güvenli düz metne çevirir: HTML varlıkları çözülür, NFKC ile normalize edilir, etiket ve kontrol
+     * karakterleri boşluğa dönüştürülür. Kesim noktasında yüksek vekil (surrogate) karakter ikiye bölünmez.
+     */
     private static String text(String raw, int limit) {
         if (raw == null) return null;
         var plain = Normalizer.normalize(HtmlUtils.htmlUnescape(raw), Normalizer.Form.NFKC)
@@ -103,10 +122,12 @@ final class DealLinkMetaParser {
         return plain.substring(0, end).strip();
     }
 
+    /** Görsel adresi yalnız varlıkları çözülüp kırpılır; şema/ana makine doğrulaması indirme katmanındadır. */
     private static String address(String raw) {
         return raw == null ? null : HtmlUtils.htmlUnescape(raw).strip();
     }
 
+    /** Öncelik: Content-Type başlığı, sonra gövdenin ilk {@value #SNIFF_BYTES} baytı, sonra UTF-8. */
     private static Charset charset(Page page) {
         var declared = CHARSET.matcher(page.contentType());
         if (declared.find()) return named(declared.group(1));

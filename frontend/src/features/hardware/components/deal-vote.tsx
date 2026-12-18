@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useHardwareMutation } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
+import { cn } from "@/shared/utils/cn";
+import { hardwareButtonFrame } from "./hardware-button";
 import type { DealPost, DealVote, DealVoteDirection } from "../types/hardware";
 
 /**
@@ -24,7 +26,8 @@ export function useDealVote(post: DealPost) {
 
 type Props = { vote: ReturnType<typeof useDealVote>; own: boolean; disabled?: boolean; className?: string };
 
-const base = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed";
+/** Ortak düğme sisteminin 40px boyutu; yön rengi yalnız semantik tokenlardan (`success`, `primary`) gelir. */
+const base = cn(hardwareButtonFrame("compact"), "tabular-nums");
 const idle = "bg-surface text-text-primary enabled:hover:bg-surface-elevated";
 
 function Arrow({ down = false, filled, className }: { down?: boolean; filled: boolean; className?: string }) {
@@ -32,7 +35,7 @@ function Arrow({ down = false, filled, className }: { down?: boolean; filled: bo
     className={`size-4 ${down ? "rotate-180" : ""} ${className ?? ""}`}><path d="M12 3.5 20.5 13H16v7.5H8V13H3.5z" /></svg>;
 }
 
-/** Gönderi oyları: yeşil yukarı, kırmızı aşağı. Seçili değilken içi boş, seçilince dolu. */
+/** Gönderi oyları: yeşil yukarı, kırmızı aşağı. Seçili değilken içi boş, seçilince dolu ikon ve `aria-pressed`. */
 export function DealVoteControl({ vote, own, disabled = false, className = "" }: Props) {
   const t = useTranslations("Hardware.deals");
   const up = vote.viewerVote === "UP";
@@ -41,11 +44,11 @@ export function DealVoteControl({ vote, own, disabled = false, className = "" }:
   const title = own ? t("voteOwn") : undefined;
   return <div role="group" aria-label={t("vote.label")} className={`inline-flex gap-1.5 ${own ? "opacity-75" : ""} ${className}`}>
     <button type="button" aria-pressed={up} aria-label={t("vote.up", { count: vote.upvoteCount })} title={title} disabled={blocked} onClick={() => vote.cast("UP")}
-      className={`${base} border-success ${up ? "bg-success text-background" : idle}`}>
+      className={cn(base, "border-success", up ? "bg-success text-background hover:bg-success" : idle)}>
       <Arrow filled={up} className={up ? "" : "text-success"} />{vote.upvoteCount}
     </button>
     <button type="button" aria-pressed={down} aria-label={t("vote.down", { count: vote.downvoteCount })} title={title} disabled={blocked} onClick={() => vote.cast("DOWN")}
-      className={`${base} border-primary ${down ? "bg-primary text-primary-foreground" : idle}`}>
+      className={cn(base, "border-primary", down ? "bg-primary text-primary-foreground hover:bg-primary" : idle)}>
       <Arrow down filled={down} className={down ? "" : "text-primary"} />{vote.downvoteCount}
     </button>
   </div>;

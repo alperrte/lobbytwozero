@@ -29,6 +29,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.DeleteMapping;
 
+/**
+ * HW-01/HW-03/HW-04/HW-05/HW-15/HW-16: Bilgisayar profili CRUD, istatistik ve
+ * Performance servisinden alınan oturum özeti.
+ * Doğrulanmış kullanıcı ister; profil sahipliği kontrolü servis katmanındadır.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles")
 public class HardwareProfileController {

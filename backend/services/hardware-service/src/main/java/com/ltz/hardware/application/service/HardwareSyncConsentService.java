@@ -15,6 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Senkronizasyon izni (consent) yönetimi. Profil kilitlenip sürümü doğrulanır; izin verirken açık onay ve
+ * cihazın hesaba ait aktif cihaz olması şarttır. Her değişiklik profil sürümünü artırır. Yetkisiz profil 404 döner.
+ */
 @Service
 public class HardwareSyncConsentService {
     private final CurrentActor actor;
@@ -30,12 +34,17 @@ public class HardwareSyncConsentService {
         this.policy = policy; this.mapper = mapper; this.limits = limits;
     }
 
+    /** İzin durumunu profil sahibine döner; kayıt yoksa {@code NOT_GRANTED}. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareSyncConsentResponse get(UUID profileId) {
         var profile = profiles.findByIdAndUserId(profileId, actor.requireUserId()).orElseThrow(HardwareNotFoundException::new);
         return mapper.consent(profile, consents.findByProfileId(profileId).orElse(null));
     }
 
+    /**
+     * İzin verir: profil kilitlenir, sürüm ve açık onay doğrulanır, cihaz hesaba ait aktif bir cihaz olmalıdır, ardından hız sınırı.
+     * Yeni izin kaydı açılır ya da var olan kayıt yeniden verilir; profil sürümü artar ki istemci eski görünümle yazamasın.
+     */
     @Transactional
     public HardwareSyncConsentResponse grant(UUID profileId, GrantHardwareSyncRequest request, String peer) {
         var userId = actor.requireUserId();
@@ -43,7 +52,7 @@ public class HardwareSyncConsentService {
         profile.requireVersion(request.profileVersion());
         if (!Boolean.TRUE.equals(request.accepted())) throw new IllegalArgumentException("Açık onay gerekli");
         HardwareSyncDevicePolicy.requireActiveOwnedDevice(policy, userId, request.deviceId());
-        limits.preview(userId, peer);
+        limits.consent(userId, peer);
         var state = consents.findByProfileId(profileId).orElse(null);
         if (state == null) state = consents.save(new HardwareSyncConsent(profileId, request.deviceId()));
         else state.grant(request.deviceId());
@@ -52,12 +61,13 @@ public class HardwareSyncConsentService {
         return mapper.consent(profile, state);
     }
 
+    /** İzni geri alır. Zaten verilmemiş izin için değişiklik yapılmaz (idempotent); yalnız gerçek geri almada profil sürümü artar. */
     @Transactional
     public HardwareSyncConsentResponse revoke(UUID profileId, long version, String peer) {
         var userId = actor.requireUserId();
         var profile = profiles.findOwnedForUpdate(profileId, userId).orElseThrow(HardwareNotFoundException::new);
         profile.requireVersion(version);
-        limits.preview(userId, peer);
+        limits.consent(userId, peer);
         var state = consents.findByProfileId(profileId).orElse(null);
         if (state != null && "GRANTED".equals(state.getStatus())) {
             state.revoke();

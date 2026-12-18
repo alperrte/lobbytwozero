@@ -42,6 +42,16 @@ describe("CatalogFilters", () => {
     expect(onApply.mock.calls[0][0]).not.toHaveProperty("minCoreCount");
   });
 
+  it("tek satır düzen: ara başlık yok, aralık kutuları yer tutucu ve alan adını taşıyan erişilebilir adla gelir", () => {
+    show("CPU", ready({ brandId: [], coreCount: [] }));
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    const min = screen.getByRole("spinbutton", { name: "Taban hızı En az" });
+    expect(min).toHaveAttribute("placeholder", "Min");
+    expect(min).toHaveAttribute("name", "minClockMhz");
+    expect(screen.getByRole("spinbutton", { name: "TDP En fazla" })).toHaveAttribute("name", "maxPowerWatts");
+    expect(screen.getByRole("group", { name: "Taban hızı (MHz)" })).toBeInTheDocument();
+  });
+
   it("seçili değerler tetikleyicide özetlenir ve URL'deki tekrarlanan parametreler seçili gelir", () => {
     show("MOTHERBOARD", ready({ brandId: [], socket: [option("AM5"), option("AM4"), option("LGA1700")] }), "socket=AM5&socket=LGA1700");
     expect(select("İşlemci soketi").textContent).toContain("AM5");
@@ -94,7 +104,7 @@ describe("CatalogFilters", () => {
 
   it("RAM: bellek türü, kapasite, hız ve CAS açılır listeleri gelir", () => {
     show("RAM", ready({ brandId: [], memoryType: [option("DDR5")], capacityGb: [option("32")], clockMhz: [option("6000")], casLatency: [option("30")] }));
-    expect(optionLabels("Hız")).toContain("6.000 MHz");
+    expect(optionLabels("Hız")).toContain("6.000 MT/s");
     expect(optionLabels("CAS gecikmesi")).toContain("CL30");
     expect(select("Toplam kapasite")).toBeDefined();
     expect(select("Bellek türü")).toBeDefined();
@@ -151,6 +161,61 @@ describe("CatalogFilters", () => {
 
   it("kategori yokken kategori seçme yönlendirmesi gösterilir", () => {
     show(undefined, ready({ brandId: [] }));
+    expect(screen.getByText(/bir kategori seç/)).toBeDefined();
+  });
+});
+
+describe("CatalogFilters: ilk açılış ve kategori geçişi (GPU regresyonu)", () => {
+  const gpuNames = ["Marka", "Üretici", "Model", "Video belleği"];
+  const names = () => screen.getAllByRole("combobox").map((box) => box.getAttribute("aria-label") ?? box.textContent);
+  const frame = (category: Category | undefined, state: FilterOptionsState) => (
+    <NextIntlClientProvider locale="tr" messages={tr}><CatalogFilters category={category} search={new URLSearchParams()} filterOptions={state} onApply={vi.fn()} /></NextIntlClientProvider>
+  );
+  const gpuOptions: FilterOptions = { brandId: [option("b1", "ASUS")], gpuVendor: [option("NVIDIA")], chipset: [option("GeForce RTX 4070")], capacityGb: [option("8")] };
+
+  it("GPU doğrudan açılınca seçenekler yüklenirken bile dört alanın hepsi çizilir", () => {
+    show("GPU", { loading: true, reload: vi.fn() });
+    for (const name of gpuNames) expect(screen.getByRole("combobox", { name })).toBeDefined();
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    expect(screen.queryByText(/bir kategori seç/)).toBeNull();
+  });
+
+  it("GPU doğrudan açılınca seçenekler yüklendikten sonra da aynı dört alan vardır", () => {
+    show("GPU", ready(gpuOptions));
+    for (const name of gpuNames) expect((screen.getByRole("combobox", { name }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+  });
+
+  it("yavaş (hâlâ bekleyen) seçenekler alanları gizlemez; yüklenince yalnız etkinleşir", () => {
+    const { rerender } = render(frame("GPU", { loading: true, reload: vi.fn() }));
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    for (const box of screen.getAllByRole("combobox")) expect((box as HTMLButtonElement).disabled).toBe(true);
+    rerender(frame("GPU", ready(gpuOptions)));
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    for (const box of screen.getAllByRole("combobox")) expect((box as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("CPU'dan GPU'ya geçince yalnız GPU alanları gösterilir; CPU alanı ve sayı girişleri kalmaz", () => {
+    const { rerender } = render(frame("CPU", ready({ brandId: [], coreCount: [option("6")] })));
+    expect(screen.getByRole("combobox", { name: "Çekirdek sayısı" })).toBeDefined();
+    rerender(frame("GPU", { loading: true, reload: vi.fn() }));
+    expect(screen.queryByRole("combobox", { name: "Çekirdek sayısı" })).toBeNull();
+    expect(screen.queryAllByRole("spinbutton")).toHaveLength(0);
+    for (const name of gpuNames) expect(screen.getByRole("combobox", { name })).toBeDefined();
+    rerender(frame("GPU", ready(gpuOptions)));
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    expect(names().length).toBe(4);
+  });
+
+  it("kategori seçiliyken yalnız Marka + kategori ipucu görünmez; ipucu yalnız kategorisiz durumdadır", () => {
+    show("GPU", ready(gpuOptions));
+    expect(screen.queryByText(/bir kategori seç/)).toBeNull();
+  });
+
+  it("kategori yokken yalnız Marka ve kategori seçme ipucu görünür", () => {
+    show(undefined, ready({ brandId: [option("b1", "ASUS")] }));
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getByRole("combobox", { name: "Marka" })).toBeDefined();
     expect(screen.getByText(/bir kategori seç/)).toBeDefined();
   });
 });

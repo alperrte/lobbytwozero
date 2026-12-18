@@ -74,6 +74,16 @@ describe("PlayerProfile", () => {
     expect(await screen.findByText(tr.Profile.emptyBio)).toBeInTheDocument();
   });
 
+  it("başkasının profilinde sekme çubuğu ve Donanım Değerlendirmelerim sekmesi yoktur", async () => {
+    session.value = { status: "authenticated", me: { accountId: "11111111-1111-4111-8111-111111111111" } };
+    getPublicProfile.mockResolvedValue(profile());
+    renderIt();
+    expect(await screen.findByText("Ali")).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tab", { name: tr.Profile.tabs.hardwareReviews })).toBeNull();
+    expect(screen.queryByText(tr.Hardware.myReviews.title)).toBeNull();
+  });
+
   it("Steam bağlantısını güvenli dış bağlantı olarak açar", async () => {
     getPublicProfile.mockResolvedValue(
       profile({

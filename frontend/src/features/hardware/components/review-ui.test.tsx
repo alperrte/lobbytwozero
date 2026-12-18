@@ -4,17 +4,29 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
+import { getProfileCards } from "@/features/user/services/profile-api";
 import { hardwareApi } from "../services/hardware-api";
 import type { Review } from "../types/hardware";
 import { ProductReviews } from "./product-reviews";
 import { ReviewForm } from "./review-form";
 
+vi.mock("@/shared/lib/i18n/navigation", () => ({
+  Link: ({ href, children, ...rest }: { href: string | { pathname: string; params?: Record<string, string> }; children: React.ReactNode }) => {
+    const target = typeof href === "string" ? href : Object.entries(href.params ?? {}).reduce((path, [key, value]) => path.replace(`[${key}]`, value), href.pathname);
+    return <a href={target} {...rest}>{children}</a>;
+  }
+}));
+vi.mock("@/features/user/services/profile-api", () => ({ getProfileCards: vi.fn() }));
 vi.mock("../services/hardware-api", () => ({
   hardwareApi: { saveReview: vi.fn(), deleteReview: vi.fn(), reviews: vi.fn(), myReviews: vi.fn(), reportReview: vi.fn() }
 }));
 
 const api = vi.mocked(hardwareApi);
-const mine: Review = { id: "r1", productId: "p1", body: "Sessiz ve serin çalışıyor.", rating: 4, status: "VISIBLE", version: 2, ownedByActor: true, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z" };
+const cards = vi.mocked(getProfileCards);
+const ME = "0b5d6f0e-1c2d-4e3f-8a9b-0c1d2e3f4a5b";
+const OTHER = "1c6e7a1f-2d3e-4f5a-9b0c-1d2e3f4a5b6c";
+const GONE = "2d7f8b2a-3e4f-4a6b-8c1d-2e3f4a5b6c7d";
+const mine: Review = { id: "r1", productId: "p1", authorId: ME, body: "Sessiz ve serin çalışıyor.", rating: 4, status: "VISIBLE", version: 2, ownedByActor: true, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z" };
 const wrap = (node: React.ReactNode) => render(<NextIntlClientProvider locale="tr" messages={tr}>{node}</NextIntlClientProvider>);
 
 function trackOf(slider: HTMLElement) {
@@ -142,7 +154,7 @@ describe("Değerlendirme listesi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.reviews.mockResolvedValue({ items: [mine], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: { ratedReviews: 1, averageRating: 4 } });
-    api.myReviews.mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    cards.mockResolvedValue([]);
   });
 
   it("başlığın altında ortalama puanı yıldızla, kaç kişinin değerlendirdiğini yazıyla gösterir", async () => {
@@ -154,7 +166,6 @@ describe("Değerlendirme listesi", () => {
   });
 
   it("ürünü zaten değerlendirdiysen ana düğme düzenlemeye götürür, yeni yorum açmaz", async () => {
-    api.myReviews.mockResolvedValue({ items: [mine], page: 0, size: 20, totalElements: 1, totalPages: 1 });
     wrap(<ProductReviews productId="p1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Değerlendirmeni düzenle" }));
     expect(screen.getByRole("dialog", { name: tr.Hardware.reviews.edit })).toBeInTheDocument();
@@ -177,5 +188,71 @@ describe("Değerlendirme listesi", () => {
     fireEvent.click(screen.getByRole("button", { name: "Silmeyi onayla" }));
     await waitFor(() => expect(api.deleteReview).toHaveBeenCalledWith(mine));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: tr.Hardware.reviews.deleteTitle })).toBeNull());
+  });
+});
+
+describe("Ürün sayfası: yazar, rozet ve kaldırılan Değerlendirmelerim", () => {
+  const other: Review = { ...mine, id: "r2", authorId: OTHER, ownedByActor: false, body: "Isınıyor ama idare eder." };
+  const ghost: Review = { ...mine, id: "r3", authorId: GONE, ownedByActor: false, body: "Gizli kullanıcının yorumu." };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.reviews.mockResolvedValue({ items: [mine, other, ghost], page: 0, size: 10, totalElements: 3, totalPages: 1, summary: { ratedReviews: 3, averageRating: 4 } });
+    cards.mockResolvedValue([
+      { userId: ME, displayName: "Ada", username: "ada", avatar: null },
+      { userId: OTHER, displayName: "Grace", username: "grace", avatar: "/api/v1/user/media/a.png" }
+    ]);
+  });
+
+  it("sayfadaki tüm yazarlar TEK toplu istekle çözülür; kart avatar, ad ve @kullanıcı adı gösterir, profile bağlanır", async () => {
+    wrap(<ProductReviews productId="p1" />);
+    const graceCard = (await screen.findByText("Isınıyor ama idare eder.")).closest("article") as HTMLElement;
+    expect(await within(graceCard).findByText("Grace")).toBeInTheDocument();
+    expect(within(graceCard).getByText("@grace")).toBeInTheDocument();
+    expect(within(graceCard).getByRole("link", { name: /Grace/ })).toHaveAttribute("href", `/players/${OTHER}`);
+    expect(graceCard.querySelector("img")).toHaveAttribute("src", "/api/v1/user/media/a.png");
+    expect(cards).toHaveBeenCalledTimes(1);
+    expect(cards.mock.calls[0][0]).toEqual([ME, OTHER, GONE].sort());
+  });
+
+  it("kendi değerlendirmen 'Senin değerlendirmen' rozetini taşır ve kendi profiline bağlanır; başkasında rozet yoktur", async () => {
+    wrap(<ProductReviews productId="p1" />);
+    const own = (await screen.findByText(mine.body)).closest("article") as HTMLElement;
+    expect(within(own).getByText("Senin değerlendirmen")).toBeInTheDocument();
+    expect(await within(own).findByRole("link", { name: /Ada/ })).toHaveAttribute("href", "/profile");
+    const foreign = screen.getByText(other.body).closest("article") as HTMLElement;
+    expect(within(foreign).queryByText("Senin değerlendirmen")).toBeNull();
+  });
+
+  it("yanıtta olmayan yazar nötr etiketle gösterilir: bağlantı yok, kimlik metni yok", async () => {
+    wrap(<ProductReviews productId="p1" />);
+    const card = (await screen.findByText(ghost.body)).closest("article") as HTMLElement;
+    expect(await within(card).findByText("Silinmiş veya erişilemeyen kullanıcı")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(card.textContent).not.toContain(GONE);
+  });
+
+  it("authorId taşımayan kayıt sayfayı çökertmez; yazar nötr etiketle gösterilir", async () => {
+    const legacy = { ...other, id: "r4", authorId: undefined, body: "Yazar kimliği olmayan eski kayıt." } as unknown as Review;
+    api.reviews.mockResolvedValue({ items: [legacy], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: { ratedReviews: 1, averageRating: 4 } });
+    wrap(<ProductReviews productId="p1" />);
+    const card = (await screen.findByText(legacy.body)).closest("article") as HTMLElement;
+    expect(await within(card).findByText("Silinmiş veya erişilemeyen kullanıcı")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(cards).not.toHaveBeenCalled();
+  });
+
+  it("toplu istek hata verirse tüm yazarlar nötr etiketle gösterilir, sayfa çalışmaya devam eder", async () => {
+    cards.mockRejectedValue(new Error("down"));
+    wrap(<ProductReviews productId="p1" />);
+    expect(await screen.findAllByText("Silinmiş veya erişilemeyen kullanıcı")).toHaveLength(3);
+    expect(screen.getByText(other.body)).toBeInTheDocument();
+  });
+
+  it("'Değerlendirmelerim' düğmesi ve satır içi listesi yoktur; kendi değerlendirmelerim ucu ürün sayfasında çağrılmaz", async () => {
+    wrap(<ProductReviews productId="p1" />);
+    await screen.findByText(mine.body);
+    expect(screen.queryByRole("button", { name: "Değerlendirmelerim" })).toBeNull();
+    expect(screen.queryByText("Değerlendirmelerim")).toBeNull();
+    expect(api.myReviews).not.toHaveBeenCalled();
   });
 });

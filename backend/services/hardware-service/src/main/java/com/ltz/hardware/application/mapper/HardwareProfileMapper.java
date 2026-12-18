@@ -4,6 +4,7 @@ import com.ltz.hardware.api.dto.response.HardwareProfileResponse;
 import com.ltz.hardware.domain.entity.HardwareProfile;
 import org.springframework.stereotype.Component;
 
+/** Bilgisayar profilini liste/detay DTO'larına çevirir. */
 @Component
 public class HardwareProfileMapper {
     public HardwareProfileResponse toResponse(HardwareProfile profile) {

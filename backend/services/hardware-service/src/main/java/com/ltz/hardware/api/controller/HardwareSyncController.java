@@ -24,6 +24,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-07: Sürekli donanım senkronizasyonu için izin (consent) yönetimi ve
+ * cihazdan gelen idempotent snapshot uygulaması.
+ * İzin uç noktaları doğrulanmış profil sahibi içindir. {@code sync/snapshots} ise kullanıcı oturumuyla değil,
+ * senkron iznine sahip cihaz token'ıyla çağrılır; profil sahipliği ve aktif izin servis katmanında doğrulanır.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/{profileId}")
 public class HardwareSyncController {
@@ -53,6 +59,10 @@ public class HardwareSyncController {
         return privateResponse(consents.revoke(profileId, profileVersion, servlet.getRemoteAddr()));
     }
 
+    /**
+     * Cihazın tam otomatik donanım kümesini uygular. Aynı {@code Idempotency-Key} ile aynı içerik yeniden
+     * gönderilirse kayıtlı yanıt döner; aynı anahtarla farklı içerik veya geriye giden sıra numarası çakışmadır.
+     */
     @PostMapping("/sync/snapshots")
     @Operation(summary = "HW-07: Yalnız doğrulanmış cihaz + aktif yerel izin; idempotent tam otomatik küme")
     public ResponseEntity<HardwareSyncReceiptResponse> apply(@PathVariable UUID profileId,

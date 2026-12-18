@@ -9,8 +9,11 @@ import { useHardwareQuery } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import type { Product } from "../types/hardware";
 import { MAX_COMPARISON, useComparison } from "./comparison-provider";
+import { ComparisonInsights } from "./comparison-insights";
 import { ComparisonView } from "./comparison-view";
-import { button, HardwareEmpty, HardwareError, HardwareHeading, HardwareLoading } from "./hardware-ui";
+import { CatalogIcon } from "./catalog-icons";
+import { hardwareButtonClass } from "./hardware-button";
+import { HardwareEmpty, HardwareError, HardwareLoading } from "./hardware-ui";
 
 /** `?ids=a,b,c` değerinden geçerli, tekrarsız ve en çok dört kimliği çıkarır. */
 export function parseComparisonIds(raw: string | null): string[] {
@@ -39,13 +42,15 @@ export function ComparisonScreen() {
   }
 
   return <>
-    <HardwareHeading title={t("comparison.title")} description={t("comparison.facts")}>
-      <Link href="/hardware" className={button}>{t("detail.backToCatalog")}</Link>
-    </HardwareHeading>
+    <h1 className="sr-only">{t("comparison.title")}</h1>
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <Link href="/hardware" className={hardwareButtonClass({ variant: "ghost", size: "compact", className: "-ms-2" })}><CatalogIcon name="back" className="size-4 rtl:rotate-180" />{t("detail.backToCatalog")}</Link>
+    </div>
     {!enabled ? <HardwareEmpty title={t("comparison.needTwoTitle")} description={t("comparison.needTwo")} /> : null}
     {enabled && result.loading ? <HardwareLoading /> : null}
     {enabled ? <HardwareError error={result.error} retry={result.reload} /> : null}
     {enabled && products && !sameCategory ? <HardwareEmpty title={t("comparison.mixedTitle")} description={t("comparison.mixed")} /> : null}
+    {enabled && products && sameCategory ? <div className="mb-4"><ComparisonInsights products={products} /></div> : null}
     {enabled && products && sameCategory ? <ComparisonView products={products} onRemove={remove} /> : null}
   </>;
 }

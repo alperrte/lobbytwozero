@@ -19,8 +19,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Birden çok profilin bileşenlerini tek istekte sayfalı okur. En fazla toplam {@value #MAX_TOTAL_ROWS} satır ve
+ * tekil profil kimliği gerekir; tüm profiller isteyen kullanıcıya ait olmalıdır, biri bile değilse 404 döner (IDOR).
+ * Tek REPEATABLE_READ anlık görüntüsü kullanıldığından profil sürümü, toplamlar ve sayfa içeriği tutarlıdır.
+ */
 @Service
 public class HardwareBatchService {
+    /** Tek istekte okunabilecek toplam satır sayısı. */
+    static final int MAX_TOTAL_ROWS = 200;
+
     private final HardwareProfileRepository profiles;
     private final HardwareComponentRepository components;
     private final HardwareBatchQuery query;
@@ -36,13 +44,18 @@ public class HardwareBatchService {
         this.mapper = mapper;
     }
 
+    /**
+     * Veri kaynakları: profiller (sahiplik), bileşen toplamları (profil başına sayım), {@code HardwareBatchQuery}
+     * (profil başına sayfa penceresindeki bileşen kimlikleri) ve bileşen kayıtları. Salt okunur ve
+     * REPEATABLE_READ'dir; dört sorgu aynı anlık görüntüyü gördüğü için toplam ile sayfa içeriği çelişmez.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareBatchResponse read(HardwareBatchRequest request) {
         var userId = actor.requireUserId();
         var ids = request.profiles().stream().map(HardwareBatchRequest.ProfilePage::profileId).toList();
         if (new HashSet<>(ids).size() != ids.size()
-                || request.profiles().stream().mapToInt(HardwareBatchRequest.ProfilePage::size).sum() > 200) {
-            throw new IllegalArgumentException("Tekil profiller ve toplam en fazla 200 satır gerekli");
+                || request.profiles().stream().mapToInt(HardwareBatchRequest.ProfilePage::size).sum() > MAX_TOTAL_ROWS) {
+            throw new IllegalArgumentException("Tekil profiller ve toplam en fazla " + MAX_TOTAL_ROWS + " satır gerekli");
         }
         var owned = profiles.findAllByIdInAndUserId(ids, userId).stream()
                 .collect(Collectors.toMap(HardwareProfile::getId, Function.identity()));
@@ -60,6 +73,8 @@ public class HardwareBatchService {
             var items = selected.getOrDefault(p.profileId(), List.of()).stream()
                     .map(records::get).map(mapper::toResponse).toList();
             long total = totals.getOrDefault(p.profileId(), 0L);
+            // Sayfa sayısı yukarı yuvarlanır; sayfalar 0'dan başladığı için
+            // page + 1 < totalPages ise sonraki sayfa vardır.
             long totalPages = (total + p.size() - 1) / p.size();
             boolean hasNext = (long) p.page() + 1 < totalPages;
             return new HardwareBatchResponse.Profile(p.profileId(), profile.getVersion(), profile.getDeviceType(), items,

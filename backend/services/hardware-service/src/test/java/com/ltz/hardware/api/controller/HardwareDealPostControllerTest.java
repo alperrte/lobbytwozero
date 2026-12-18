@@ -246,14 +246,19 @@ class HardwareDealPostControllerTest extends PostgresIntegrationSupport {
         mvc.perform(get(BASE + "/" + id + "/comments").with(actor(other))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].mine").value(true))
                 .andExpect(jsonPath("$.items[0].replies[0].body").value("Yanıt"))
-                .andExpect(jsonPath("$.items[0].replies[0].mine").value(false));
+                .andExpect(jsonPath("$.items[0].replies[0].mine").value(false))
+                .andExpect(jsonPath("$.items[0].authorId").value(other.toString()))
+                .andExpect(jsonPath("$.items[0].replies[0].authorId").value(author.toString()));
         mvc.perform(delete(BASE + "/" + id + "/comments/" + root).param("commentVersion", "0").with(actor(author))
                 .with(csrf())).andExpect(status().isNotFound());
         mvc.perform(delete(BASE + "/" + id + "/comments/" + root).param("commentVersion", "0").with(actor(other))
                 .with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get(BASE + "/" + id + "/comments").with(actor(other)))
                 .andExpect(jsonPath("$.items[0].deleted").value(true)).andExpect(jsonPath("$.items[0].body").isEmpty())
-                .andExpect(jsonPath("$.items[0].replies.length()").value(1));
+                .andExpect(jsonPath("$.items[0].authorId").isEmpty())
+                .andExpect(jsonPath("$.items[0].mine").value(false))
+                .andExpect(jsonPath("$.items[0].replies.length()").value(1))
+                .andExpect(jsonPath("$.items[0].replies[0].authorId").value(author.toString()));
         mvc.perform(get(BASE + "/" + id).with(actor(other))).andExpect(jsonPath("$.commentCount").value(1));
     }
 

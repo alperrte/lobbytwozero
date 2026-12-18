@@ -23,6 +23,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-14: Katalog ürünleri için yetkili kişilerin girdiği yerel kampanya kayıtlarının yönetimi ve listelenmesi.
+ * Okuma (GET) her doğrulanmış kullanıcıya açıktır; oluşturma, güncelleme ve arşivleme katalog yazma yetkisi
+ * ({@code hardware:catalog:write}) ister. Bu ayrım güvenlik yapılandırmasında HTTP yöntemine göre yapılır.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/campaigns")
 public class HardwareCampaignController {

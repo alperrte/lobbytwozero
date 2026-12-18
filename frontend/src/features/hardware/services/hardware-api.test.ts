@@ -13,6 +13,15 @@ describe("Hardware HTTP sözleşmeleri", () => {
     expect(options).toMatchObject({ cache: "no-store", credentials: "include" });
     controller.abort(); expect(options.signal.aborted).toBe(true);
   });
+  it("kendi değerlendirmelerimi sayfa/boyutla ister; ürün özeti ve yazar kimliği yanıttan olduğu gibi gelir", async () => {
+    const item = { id: "r1", productId: "p1", authorId: "u1", body: "İyi", rating: 4, status: "VISIBLE", version: 1, ownedByActor: true, createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z", product: { productName: "RTX 5070", brandName: "Nvidia", category: "GPU" } };
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [item], page: 2, size: 10, totalElements: 21, totalPages: 3 })));
+    vi.stubGlobal("fetch", fetch);
+    const page = await hardwareApi.myReviews(2);
+    expect(String(fetch.mock.calls[0][0])).toContain("/api/v1/hardware/reviews/mine?page=2&size=10");
+    expect(fetch.mock.calls[0][1]).toMatchObject({ cache: "no-store", credentials: "include" });
+    expect(page.items[0]).toMatchObject({ authorId: "u1", product: { productName: "RTX 5070", brandName: "Nvidia", category: "GPU" } });
+  });
   it("facet seçeneklerini kategoriyle ister; kategori yoksa yalnız üretici listesini döndürür", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ category: "RAM", facets: { casLatency: [{ value: "30", label: "30", count: 2 }] } })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ items: [{ id: "b1", name: "Maker", status: "ACTIVE", version: 0 }], page: 0, size: 100, totalElements: 1, totalPages: 1 })));
@@ -29,6 +38,7 @@ describe("Hardware HTTP sözleşmeleri", () => {
     ["saveComponent", () => hardwareApi.saveComponent("pc", { profileVersion: 8, category: "GPU", quantity: 1, productId: "product" }, "part"), "/profiles/pc/components/part", "PUT", { profileVersion: 8, category: "GPU", quantity: 1, productId: "product" }],
     ["deleteComponent", () => hardwareApi.deleteComponent("pc", "part", 9), "/profiles/pc/components/part?profileVersion=9", "DELETE", undefined],
     ["compareProducts", () => hardwareApi.compareProducts("a", "b"), "/comparisons/catalog-products", "POST", { leftId: "a", rightId: "b" }],
+    ["comparisonInsights", () => hardwareApi.comparisonInsights(["a", "b"]), "/comparisons/catalog-products/insights", "POST", { productIds: ["a", "b"] }],
     ["compareProfiles", () => hardwareApi.compareProfiles("a", "b"), "/comparisons/profiles", "POST", { leftId: "a", rightId: "b" }],
     ["compareComponents", () => hardwareApi.compareComponents("pc", "a", "b"), "/comparisons/components", "POST", { left: { profileId: "pc", componentId: "a" }, right: { profileId: "pc", componentId: "b" } }],
     ["createReview", () => hardwareApi.saveReview("p", { body: "Experience", rating: null }), "/catalog/products/p/reviews", "POST", { body: "Experience", rating: null }],

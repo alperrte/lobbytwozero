@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -25,6 +26,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Profil gizliliği ve paylaşım görünümü. Gizlilik ayarını yalnız profil sahibi (sürüm kontrolüyle) değiştirir.
+ * Paylaşılan görünümde sahip her şeyi görür; diğerleri için Social/User kararı {@code allowed} olmalı ve
+ * profilin görünürlüğü o kararı (arkadaş mı) karşılamalıdır, aksi halde profilin varlığı sızmasın diye 404 döner.
+ * Alanlar ve kategoriler görüntüleyici için süzülür; gizli alanlar yanıtta null olur.
+ */
+@Slf4j
 @Service
 public class HardwarePrivacyService {
     private final HardwareProfileRepository profiles;
@@ -42,12 +50,14 @@ public class HardwarePrivacyService {
         this.mapper = mapper;
     }
 
+    /** Gizlilik ayarını yalnız profil sahibi okur; başkasının veya olmayan profil 404'tür. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwarePrivacyResponse get(UUID profileId) {
         return privacy(profiles.findByIdAndUserId(profileId, actor.requireUserId())
                 .orElseThrow(HardwareNotFoundException::new));
     }
 
+    /** Gizlilik ayarını günceller; profil kilitlenir ve istemci sürümü doğrulanır (eşzamanlı ayar ezilmez). */
     @Transactional
     public HardwarePrivacyResponse update(UUID profileId, UpdateHardwarePrivacyRequest request) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -63,6 +73,12 @@ public class HardwarePrivacyService {
                 profile.getFieldVisibilities(), profile.getCategoryVisibilities());
     }
 
+    /**
+     * Paylaşılan profil görünümü. Sahip her şeyi görür. Diğerleri için dış karar alınamazsa veya izin vermezse, ya da profil
+     * görünürlüğü kararı karşılamazsa 404 döner. Bileşen listesi, bileşen alanlarından en az biri (ad ve cihaz türü dışında)
+     * görünürse ve görünür kategori varsa yüklenir; böylece gizli bilgi için gereksiz sorgu yapılmaz.
+     * Okumalar tek REPEATABLE_READ anlık görüntüsündedir; profil ve bileşen sayfası tutarlı kalır.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public SharedHardwareProfileResponse shared(UUID profileId, int page, int size) {
         var viewer = actor.requireUserId();
@@ -90,6 +106,7 @@ public class HardwarePrivacyService {
                 items, new SharedHardwareProfileResponse.Page(page, size, visible.getTotalElements(), visible.getTotalPages()));
     }
 
+    /** Görüntüleyicinin görebildiği alanlar; sahip hepsini görür, diğerleri için alan görünürlüğü arkadaşlık durumuna bakar. */
     private Set<HardwarePrivacyField> visibleFields(HardwareProfile profile, boolean owner, boolean friends) {
         var fields = EnumSet.noneOf(HardwarePrivacyField.class);
         for (var field : HardwarePrivacyField.values()) {
@@ -110,8 +127,9 @@ public class HardwarePrivacyService {
     private HardwareVisibilityPolicy.Decision externalDecision(UUID viewer, UUID owner) {
         try {
             return policy.evaluate(viewer, owner);
-        } catch (RuntimeException _) {
-            // Provider failures must not distinguish a hidden resource from a missing one.
+        } catch (RuntimeException exception) {
+            // Sağlayıcı hatasında karar verilemez: erişim reddedilir (fail closed), böylece çağıran 404 görür.
+            log.warn("Gizlilik kararı alınamadı, erişim reddedildi: {}", exception.getClass().getSimpleName());
             return new HardwareVisibilityPolicy.Decision(false, false);
         }
     }

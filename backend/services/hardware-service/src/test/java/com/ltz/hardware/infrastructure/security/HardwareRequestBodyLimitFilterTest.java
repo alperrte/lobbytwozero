@@ -7,10 +7,11 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HardwareRequestBodyLimitFilterTest {
     private static final String IMAGE = "/api/v1/hardware/deal-posts/" + UUID.randomUUID() + "/image";
-    private final HardwareRequestBodyLimitFilter filter = new HardwareRequestBodyLimitFilter(JsonMapper.builder().build());
+    private final HardwareRequestBodyLimitFilter filter = new HardwareRequestBodyLimitFilter(JsonMapper.builder().build(), 2560 * 1024L);
 
     private MockHttpServletRequest request(String path, String type, int size) {
         var request = new MockHttpServletRequest("PUT", path);
@@ -24,6 +25,13 @@ class HardwareRequestBodyLimitFilterTest {
         var chain = new MockFilterChain();
         filter.doFilter(request, response, chain);
         return chain;
+    }
+
+    @Test
+    void rejectsNonPositiveImageRequestLimit() {
+        assertThatThrownBy(
+                () -> new HardwareRequestBodyLimitFilter(JsonMapper.builder().build(), -1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

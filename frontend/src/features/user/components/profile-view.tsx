@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
+import { MyHardwareReviews } from "@/features/hardware/components/my-hardware-reviews";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { useRemote, type Remote } from "../hooks/use-remote";
 import { getFriends, getHardwareSummary, getLibraryStats } from "../services/activity-api";
@@ -144,6 +145,8 @@ function TabBody({
       return <ProfileHardware hardware={hardware} />;
     case "performance":
       return accountId ? <ProfilePerformance accountId={accountId} /> : null;
+    case "hardwareReviews":
+      return accountId ? <MyHardwareReviews /> : null;
   }
 }
 

@@ -26,6 +26,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-12: Genel katalog ürünleri için yorum oluşturma, listeleme, güncelleme ve silme.
+ * Doğrulanmış kullanıcı ister; yorumu yalnız yazarı güncelleyebilir veya silebilir (servis katmanında kontrol edilir).
+ */
 @RestController
 @RequestMapping("/api/v1/hardware")
 public class HardwareReviewController {

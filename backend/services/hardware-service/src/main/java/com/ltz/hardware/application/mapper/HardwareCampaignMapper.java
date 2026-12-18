@@ -4,6 +4,7 @@ import com.ltz.hardware.api.dto.response.HardwareCampaignResponse;
 import com.ltz.hardware.domain.entity.HardwareCampaign;
 import org.springframework.stereotype.Component;
 
+/** Kampanya entity'sini yanıt DTO'suna çevirir; indirim yüzdesi entity'nin {@code discountPercent()} değerinden gelir. */
 @Component
 public class HardwareCampaignMapper {
     public HardwareCampaignResponse toResponse(HardwareCampaign campaign) {

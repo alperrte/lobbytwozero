@@ -7,7 +7,8 @@ import { useHardwareMutation } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import { reportReasons, type Review } from "../types/hardware";
 import { Select } from "@/shared/components/ui/select";
-import { input, ovalButton as ovalSecondary, ovalPrimaryButton as ovalPrimary, Field, HardwareDialog, HardwareError, HardwareSuccess } from "./hardware-ui";
+import { hardwareButtonClass } from "./hardware-button";
+import { input, Field, HardwareDialog, HardwareError, HardwareSuccess } from "./hardware-ui";
 
 const ovalInput = `${input} rounded-xl px-4 py-3`;
 
@@ -41,8 +42,8 @@ export function ReviewForm({ productId, review, onClose, onSaved }: { productId:
       </Field>
       <HardwareError error={draft === undefined ? mutation.error : undefined} messages={review ? undefined : { 409: { title: t("reviews.duplicateTitle"), description: t("reviews.duplicateDescription") } }} />
       <div className="flex flex-wrap justify-end gap-2">
-        <button className={ovalSecondary} type="button" disabled={mutation.pending} onClick={onClose}>{t("common.cancel")}</button>
-        <button className={ovalPrimary} disabled={mutation.pending || mutation.requiresReview}>{t("common.save")}</button>
+        <button className={hardwareButtonClass({ variant: "secondary" })} type="button" disabled={mutation.pending} onClick={onClose}>{t("common.cancel")}</button>
+        <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={mutation.pending || mutation.requiresReview}>{t("common.save")}</button>
       </div>
     </form>
     {draft !== undefined ? <ConfirmDialog
@@ -68,6 +69,6 @@ export function ReportReviewForm({ reviewId, onClose }: { reviewId: string; onCl
       <textarea className={`${ovalInput} resize-y`} name="details" maxLength={500} rows={4} />
     </Field>
     <HardwareError error={mutation.error} />
-    <button className={ovalPrimary} disabled={mutation.pending || mutation.requiresReview}>{t("reviews.report")}</button>
+    <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={mutation.pending || mutation.requiresReview}>{t("reviews.report")}</button>
   </form>}</HardwareDialog>;
 }

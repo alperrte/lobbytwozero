@@ -1921,7 +1921,6 @@
       "reload": "Reload",
       "signIn": "Sign in",
       "unknown": "Unknown",
-      "noImage": "Image unavailable",
       "clear": "Clear",
       "previous": "Previous",
       "next": "Next",
@@ -1984,6 +1983,8 @@
       "brandIndependent": "Manufacturer-independent model",
       "min": "Minimum",
       "max": "Maximum",
+      "minShort": "Min",
+      "maxShort": "Max",
       "apply": "Apply filters",
       "rangeInvalid": "The maximum must not be lower than the minimum.",
       "search": "Search models",
@@ -1995,12 +1996,9 @@
       "emptyDescription": "Try changing your search or filters. Example products are never shown when the catalog is empty.",
       "brandPlaceholder": "Type a manufacturer or pick from the list",
       "brandHint": "Catalog manufacturers are suggested; the text you type is matched against manufacturer names.",
-      "technical": "Specifications",
       "anyValue": "Any",
       "gpuModel": "Model",
       "optionsUnavailable": "Options could not load; filters are unavailable for now.",
-      "showFilters": "Show filters",
-      "hideFilters": "Hide filters",
       "searchPlaceholder": "Search model or manufacturer",
       "resultsPage": "{from, number}–{to, number} of {total, number}",
       "tabsHint": "Select the category again to list all hardware."
@@ -2017,6 +2015,40 @@
       "mixedTitle": "Products are in different categories",
       "mixed": "Only products in the same category can be compared. Remove one of the products or choose again from the catalog.",
       "facts": "Only recorded specifications are compared. This table does not infer performance, compatibility or a winner.",
+      "insights": {
+        "title": "Notes by criterion",
+        "signInHint": "Sign in to see notes by criterion.",
+        "error": "Notes by criterion could not be loaded right now.",
+        "insufficient": "There is not enough reliable data to make a suggestion for these products.",
+        "leaderHigher": "Recorded {criterion} is higher: {product} ({value})",
+        "leaderLower": "Recorded {criterion} is lower: {product} ({value})",
+        "leaderPriority": "If {criterion} is your priority, {product} stands out.",
+        "basis": "Recorded values: {values}",
+        "tie": "{criterion}: recorded values are equal ({value})",
+        "mismatch": "{criterion}: the products differ ({values}); no numeric comparison was made",
+        "match": "{criterion}: the same ({value})",
+        "withheld": "{criteria}: some products have no reliable data, so no suggestion was made",
+        "criteria": {
+          "coreCount": "core count",
+          "baseClockMhz": "base clock",
+          "boostClockMhz": "boost clock",
+          "tdpWatts": "TDP",
+          "microarchitecture": "microarchitecture",
+          "vramGb": "video memory",
+          "lengthMm": "card length",
+          "chipset": "chipset",
+          "capacityGb": "capacity",
+          "dataRateMts": "data rate",
+          "trueLatencyNs": "true latency (CL × 2000 / MT/s)",
+          "memoryType": "memory type",
+          "storageType": "storage type",
+          "interfaceType": "interface",
+          "formFactor": "form factor",
+          "socket": "socket",
+          "maximumMemoryGb": "maximum memory",
+          "memorySlots": "memory slots"
+        }
+      },
       "property": "Specification",
       "components": "Compare components",
       "componentHint": "Choose two components in the same category on this page. Change component pages to view other entries.",
@@ -2063,14 +2095,10 @@
       "details": "Details (optional)",
       "reportSaved": "Report saved. Delivery to the moderation system has not been confirmed.",
       "yours": "Your review",
-      "member": "User experience",
       "unrated": "No ratings yet.",
       "summary": "{average} / 5 · {count, number} rated reviews",
       "emptyTitle": "No visible reviews yet",
       "emptyDescription": "Share your experience with this product to add the first review.",
-      "mine": "My reviews",
-      "mineHint": "Your review pages show entries for this product. Hidden reviews cannot be edited.",
-      "mineEmpty": "No review for this product on this page.",
       "hidden": "Hidden by moderation",
       "deleteTitle": "Delete this review?",
       "deleteDescription": "The review text and rating will be removed. This cannot be undone.",
@@ -2084,6 +2112,18 @@
       "editMine": "Edit your review",
       "duplicateTitle": "This review could not be saved",
       "duplicateDescription": "You already have a review for this product, or you used the same text in another review. Edit your existing review or write a different text."
+    },
+    "author": {
+      "unavailable": "Deleted or unavailable user"
+    },
+    "myReviews": {
+      "title": "My Hardware Reviews",
+      "description": "The reviews you wrote for hardware products. You can edit or delete them here.",
+      "emptyTitle": "No hardware reviews yet",
+      "emptyDescription": "Share your experience on a hardware product page to add your first review.",
+      "productUnknown": "Product details unavailable",
+      "createdAt": "Written: {date}",
+      "updatedAt": "Updated: {date}"
     },
     "reportReasons": {
       "SPAM": "Spam",
@@ -2099,28 +2139,17 @@
       "create": "Add computer",
       "edit": "Edit computer",
       "name": "Computer name",
-      "deviceType": "Device type",
-      "nextStep": "The computer is saved first. You can then add components in its detail panel. Each component is saved separately.",
       "emptyTitle": "Build your first computer",
       "emptyDescription": "Name it, pick a case color and the five parts, then select Save computer. Your build stays on this page; new computers are private by default.",
-      "workspace": "Selected computer",
       "deleteTitle": "Confirm deletion",
-      "deleteDescription": "This computer and all its components will be permanently deleted. This cannot be undone.",
-      "syncTitle": "Desktop synchronization",
-      "syncDescription": "Automatic hardware scanning will be available after the desktop client is released. For now, manage your components manually."
+      "deleteDescription": "This computer and all its components will be permanently deleted. This cannot be undone."
     },
     "workshop": {
-      "concept": "Build your computer part by part in the LTZ Workshop. Pick the CPU, motherboard, memory, graphics card and storage drive from the catalog. The workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
       "firstRunAction": "Start building",
       "switcher": "My computers",
       "newComputer": "New computer",
       "caseColor": "Case color",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Assembly order",
-      "visibility": {
-        "title": "Visibility",
-        "description": "Choose who can see your computer. Pick Only me to keep it hidden."
-      },
       "stage": {
         "title": "Assembly stage",
         "incomplete": "{count, plural, one {# part is missing for assembly.} other {# parts are missing for assembly.}}",
@@ -2158,12 +2187,6 @@
         "fans": "Fans",
         "rgb": "RGB lighting",
         "power": "Power"
-      },
-      "stepState": {
-        "done": "done",
-        "current": "current step",
-        "pending": "pending",
-        "skipped": "skipped because no part is selected"
       },
       "colors": {
         "BLACK": "Black",
@@ -2211,13 +2234,6 @@
         "removeTitle": "Remove part",
         "removeDescription": "{model} will be removed from this computer.",
         "extra": "{count, plural, one {This computer has # more entry that the workshop does not show.} other {This computer has # more entries that the workshop does not show.}}"
-      },
-      "auto": {
-        "aio": "360 mm liquid cooling",
-        "fans": "7 case fans",
-        "rgb": "RGB lighting",
-        "psu": "Power supply",
-        "cables": "Basic cabling"
       }
     },
     "components": {
@@ -2225,17 +2241,12 @@
       "add": "Add component",
       "edit": "Edit component",
       "category": "Component category",
-      "entryMode": "Entry method",
       "manual": "Manual entry",
       "catalog": "Choose from catalog",
       "synced": "Imported from desktop",
-      "selectModel": "General model",
-      "noModels": "No catalog models found. You can use manual entry.",
       "selected": "Selected model: {model}",
       "model": "Model name",
       "brand": "Manufacturer (optional)",
-      "quantity": "Quantity",
-      "specsHint": "Specifications are optional. Empty fields use the selected catalog model's recorded values. Missing specifications are never inferred.",
       "units": "{count, plural, one {# unit} other {# units}}",
       "emptyTitle": "Ready for your components",
       "emptyDescription": "Add a processor, graphics card, memory and other components to complete this computer.",
@@ -2278,18 +2289,11 @@
       "detail": "Campaign details",
       "discount": "{value}% discount",
       "source": "Source",
-      "observed": "Observed",
-      "validity": "Valid",
       "product": "View product",
-      "visitSource": "Visit source",
       "unsafeUrl": "The source link cannot be opened safely.",
-      "clearProduct": "Clear product filter",
       "results": "{count, number} valid campaigns",
       "emptyTitle": "No valid campaigns right now",
-      "emptyDescription": "Offers within their validity window appear here. Reload to check for new records.",
-      "editorRecord": "Editorial offer",
-      "aboutTitle": "Check the source",
-      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing."
+      "emptyDescription": "Offers within their validity window appear here. Reload to check for new records."
     },
     "errors": {
       "400": {
@@ -2347,33 +2351,24 @@
     },
     "visual": {
       "selectProduct": "Select {model} for comparison",
-      "categoryDrawing": "Category illustration · not a product photo",
       "noSpecs": "Specifications have not been recorded yet.",
       "details": "Details",
       "removeShort": "Remove",
       "compareShort": "Compare",
       "clearFilters": "Clear all",
-      "brandsUnavailable": "Brands could not load; you can search by name.",
-      "recordedFilters": "Filter by recorded specifications. Brand selection is optional.",
       "chooseCategory": "Choose a category for technical filters. Brand selection is optional.",
       "discover": "DISCOVER.",
-      "compareMotto": "COMPARE.",
-      "buildMotto": "BUILD YOUR SYSTEM.",
-      "moreCategories": "More hardware categories",
       "more": "More",
       "results": "Product results",
-      "productsFound": "products found",
       "noReviews": "No reviews yet",
       "reviewCount": "{count, plural, one {# review} other {# reviews}}",
       "reviewSummary": "{rating, number} / 5 · {count, plural, one {# review} other {# reviews}}",
       "comparisonList": "Comparison list",
       "removeProduct": "Remove {model} from comparison",
       "openComparison": "Open comparison",
-      "brandMissing": "Manufacturer not specified",
       "yes": "Yes",
       "no": "No",
-      "notRecorded": "Not recorded",
-      "brandUnknown": "Manufacturer not specified"
+      "notRecorded": "Not recorded"
     },
     "fields": {
       "CPU": {
@@ -2521,7 +2516,8 @@
         "limitDescription": "No more replies can be added to this comment.",
         "mine": "Your comment",
         "writeReply": "Write a reply",
-        "placeholder": "What do you think about this deal?"
+        "placeholder": "What do you think about this deal?",
+        "replyPlaceholder": "Write your reply to this comment"
       },
       "report": {
         "action": "Report",
@@ -2550,9 +2546,9 @@
         "restored": "Your unfinished draft was restored (last saved: {time}).",
         "discard": "Discard draft"
       },
-      "headerDescription": "Discover deals and discounts shared by players.",
       "discount": "{percent}% off",
       "opensNewTab": "opens in a new tab",
+      "visitStore": "Go to {domain}",
       "clearFilters": "Clear filters",
       "viewLabel": "View",
       "viewGrid": "Grid view",
@@ -2632,6 +2628,7 @@
       "games": "Games",
       "hardware": "Hardware",
       "performance": "Performance",
+      "hardwareReviews": "My Hardware Reviews",
       "friends": "Friends"
     },
     "stats": {

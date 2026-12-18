@@ -80,3 +80,35 @@ describe("ProductSpecificationTable", () => {
     expect(screen.queryByText(/fiyat|stok|sepet/i)).not.toBeInTheDocument();
   });
 });
+
+describe("ComparisonView satır durumu görselleri", () => {
+  const left = make("a", "STORAGE", "Alfa", { storageType: { text: "SSD" }, capacityGb: { number: 1000, unit: "GB" }, cacheMb: { number: 1024, unit: "MB" } });
+  const right = make("b", "STORAGE", "Beta", { storageType: { text: "SSD" }, capacityGb: { number: 2000, unit: "GB" } });
+  const row = (state: string) => screen.getAllByRole("row").find((item) => item.getAttribute("data-state") === state)!;
+
+  it("her satır ikon + metin etiketi taşır (Farklı / Aynı / Kayıt yok); durum yalnız renge bağlı değildir", () => {
+    wrap(<ComparisonView products={[left, right]} />);
+    for (const [state, label] of [["different", "Farklı"], ["similar", "Aynı"], ["missing", "Kayıt yok"]] as const) {
+      const marker = within(row(state)).getByTestId("row-state");
+      expect(marker).toHaveTextContent(label);
+      expect(marker.querySelector("svg")).not.toBeNull();
+    }
+  });
+  it("satır durumları nötr, token tabanlı farklı yüzey sınıflarıyla ayrılır", () => {
+    wrap(<ComparisonView products={[left, right]} />);
+    const cell = (state: string) => within(row(state)).getAllByRole("cell")[0].className;
+    expect(new Set([cell("different"), cell("similar"), cell("missing")]).size).toBe(3);
+    for (const state of ["different", "similar", "missing"]) expect(row(state).className + cell(state)).not.toMatch(/#[0-9a-f]{3,8}|rgb\(|(red|green|amber|emerald|yellow)-\d/);
+  });
+  it("satır başlığı ilk sütunda yapışkandır ve tablo kendi kabında yatay kayar", () => {
+    wrap(<ComparisonView products={[left, right]} />);
+    const header = within(row("different")).getByRole("rowheader");
+    expect(header.className).toMatch(/\bsticky\b/);
+    expect(header.className).toMatch(/\bstart-0\b/);
+    expect(screen.getByRole("table").parentElement?.className).toMatch(/overflow-x-auto/);
+  });
+  it("İngilizce etiketler yerelleşir", () => {
+    wrap(<ComparisonView products={[left, right]} />, "en");
+    expect(within(row("different")).getByTestId("row-state")).toHaveTextContent("Different");
+  });
+});

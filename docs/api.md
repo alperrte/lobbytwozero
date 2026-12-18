@@ -12797,6 +12797,117 @@ INTEGRATION — HardwareComparisonControllerTest: aktif/markasız model, arşiv,
 olmayan kimlik, kategori, nested validation/mass assignment; üç uçta auth ve CSRF.
 2026-10-21 modül verify 160 PASS; gerçek Auth E2E NOT_VERIFIED.
 
+### HARDWARE — HW-09 Katalog modelleri karşılaştırma içgörüsü
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend
+
+#### Endpoint
+POST /api/v1/hardware/comparisons/catalog-products/insights
+
+#### Yetkilendirme
+Güncel kimlik: Auth RS256 at+jwt → doğrulanmış typed actor; üstteki ortak JWT/RBAC kuralı geçerlidir.
+Typed actor; katalog yazma izni gerekmez. Tüm modeller ACTIVE ve aynı kategoride olmalı.
+CSRF ve JWT doğrulaması zorunlu; yol `/api/v1/hardware/comparisons/**` altında olduğundan
+yalnız doğrulanmış kullanıcıya açıktır. Read-only REPEATABLE_READ transaction.
+
+#### Path/Query Parameters
+Yok.
+
+#### Request Body
+CompareProductInsightsRequest: `productIds` zorunlu, 2..4 TEKİL UUID (genel model kimlikleri).
+Sınırlar frontend `MIN_COMPARISON`/`MAX_COMPARISON` (comparison-provider.tsx) ile aynıdır.
+Tekrarlı kimlik, null eleman, bilinmeyen alan ve 16 KiB üstü gövde reddedilir.
+
+```json
+{"productIds":["00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002"]}
+```
+
+#### Response — 200
+ComparisonInsightsResponse {category, productIds (istek sırası), overall, criteria}.
+Her CriterionInsight {criterion, unit, preference, status, leaderProductIds, missingProductIds, values};
+values her ürün için {productId, number, text}. Metin/cümle üretilmez; frontend anahtarlardan yazar.
+Genel kazanan, puan, FPS veya öneri alanı YOKTUR. `overall`: en az bir ölçüt LEADER veya TIE ise
+`NO_SINGLE_WINNER`, aksi halde `INSUFFICIENT_DATA`. `unit` birimsiz ölçütlerde null.
+`preference`: HIGHER, LOWER veya MATCH. Yanıt no-store, private.
+
+`status` değerleri: `LEADER` (herkesin güvenilir değeri var, değerler farklı; `leaderProductIds` en iyi
+değerdeki tüm ürünler), `TIE` (tüm değerler eşit, lider yok), `INCOMPLETE` (en az bir ürünün güvenilir değeri
+yok; `missingProductIds` dolu, lider yok), `CONFLICT` (aynı ürünün VERIFIED kaynakları çelişiyor; o ürünün
+`values` alanı null, lider yok), `MATCH` / `MISMATCH` (yalnız MATCH ölçütlerde; hepsi aynı / farklı).
+Eksik veri olan ürüne karşı hiçbir ürün üstün ilan edilmez.
+
+Ölçütler (kanonik birim; kaynak anahtarları PC_PART_DATASET / OPEN_ICECAT):
+
+| Kategori | criterion | Birim | Tercih | PC_PART_DATASET | OPEN_ICECAT |
+| --- | --- | --- | --- | --- | --- |
+| CPU | coreCount | - | HIGHER | coreCount | coreCount |
+| CPU | baseClockMhz | MHz | HIGHER | clockMhz | baseClockMhz |
+| CPU | boostClockMhz | MHz | HIGHER | boostClockMhz | boostClockMhz |
+| CPU | tdpWatts | W | LOWER | powerWatts | powerWatts |
+| CPU | microarchitecture | - | MATCH | microarchitecture | - |
+| GPU | vramGb | GB | HIGHER | capacityGb | - |
+| GPU | baseClockMhz | MHz | HIGHER | clockMhz | - |
+| GPU | boostClockMhz | MHz | HIGHER | boostClockMhz | - |
+| GPU | lengthMm | mm | LOWER | lengthMm (kasaya sığma) | - |
+| GPU | chipset | - | MATCH | chipset | - |
+| RAM | capacityGb | GB | HIGHER | capacityGb | capacityGb |
+| RAM | dataRateMts | MT/s | HIGHER | clockMhz (yalnız featureId `speed[1]`; MHz etiketli ama MT/s) | transferRateMt |
+| RAM | trueLatencyNs | ns | LOWER | casLatency + dataRateMts | casLatency + transferRateMt |
+| RAM | memoryType | - | MATCH | memoryType | memoryType |
+| STORAGE | capacityGb | GB | HIGHER | capacityGb | capacityGb |
+| STORAGE | storageType, interfaceType, formFactor | - | MATCH | aynı adlar | aynı adlar |
+| MOTHERBOARD | socket, formFactor | - | MATCH | aynı adlar | aynı adlar |
+| MOTHERBOARD | maximumMemoryGb | GB | HIGHER | maximumMemoryGb | - |
+| MOTHERBOARD | memorySlots | - | HIGHER | memorySlots | memorySlots |
+
+Kurallar: GHz→MHz, TB→GB, MB→GB, cm→mm normalize edilir; tabloda olmayan birim güvenilmez (eksik) sayılır.
+null, sıfır, negatif sayı eksiktir. Aynı ürünün birden fazla VERIFIED kaynağı yüzde 1'den fazla
+ayrışırsa veya metinleri farklıysa CONFLICT olur. Metin eşleşmesinde büyük/küçük harf ve boşluk farkı yok sayılır.
+Icecat `baseClockMhz` RAM hızı sayılmaz. Diğer kategorilerde (ör. COOLING) `criteria` boş,
+`overall` INSUFFICIENT_DATA döner. CPU/GPU/STORAGE/MOTHERBOARD önbellek/rpm gibi bilgi amaçlı alanlar yoktur.
+
+RAM gerçek gecikme: `trueLatencyNs = CL * 2000 / hız(MT/s)` (3 ondalık). Yalnız CL ve hız ikisi de güvenilirse
+hesaplanır; CAS tek başına asla karşılaştırılmaz. Kaynakta `firstWordLatencyNs` varsa hesapla 0,05 ns'den fazla
+ayrışması CONFLICT'tir. Ürünlerin `memoryType` değerleri bilinen biçimde farklıysa (DDR4/DDR5) `dataRateMts` ve
+`trueLatencyNs` MISMATCH olur, lider çıkmaz; değerler bilgi amaçlı yine döner. Bütün ürünlerin bellek nesli
+doğrulanmadan hız ve gecikme karşılaştırılmaz: bir ürünün `memoryType` değeri eksikse bu iki ölçüt INCOMPLETE,
+kaynakları çelişiyorsa CONFLICT olur ve lider çıkmaz (`memoryType` ölçütü de aynı durumu gösterir). Nesli eksik ürün, hız ve CL değeri dolu olsa bile bu ölçütlerin `missingProductIds` listesinde yer alır. `MISMATCH` satırlarında da `unit` korunur; istemci değerleri MT/s ve ns birimiyle gösterir. İstemci
+`trueLatencyNs` değerini en az 3 ondalıkla göstermelidir; aksi halde 10,001 ve 10,004 ns aynı görünür.
+
+```json
+{"category":"RAM","productIds":["00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002"],
+ "overall":"NO_SINGLE_WINNER","criteria":[
+ {"criterion":"capacityGb","unit":"GB","preference":"HIGHER","status":"LEADER",
+  "leaderProductIds":["00000000-0000-0000-0000-000000000001"],"missingProductIds":[],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":32,"text":null},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":16,"text":null}]},
+ {"criterion":"trueLatencyNs","unit":"ns","preference":"LOWER","status":"INCOMPLETE",
+  "leaderProductIds":[],"missingProductIds":["00000000-0000-0000-0000-000000000002"],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":10,"text":null},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":null,"text":null}]},
+ {"criterion":"memoryType","unit":null,"preference":"MATCH","status":"MATCH",
+  "leaderProductIds":[],"missingProductIds":[],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":null,"text":"DDR4"},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":null,"text":"DDR4"}]}]}
+```
+
+#### Hata Durumları
+400 INVALID_REQUEST (2'den az/4'ten fazla, tekrarlı veya null kimlik, bilinmeyen alan, farklı kategori),
+401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED (CSRF dahil), 404 HARDWARE_NOT_FOUND (arşivli/olmayan model aynı),
+413 REQUEST_TOO_LARGE, 500 INTERNAL_ERROR.
+
+#### Bağlantı
+HardwareComparisonInsightService + ComparisonInsightEvaluator; hardware_products ve
+hardware_product_sources (yalnız quality=VERIFIED, tek toplu sorgu). Yeni migration yok; dış servis/sağlayıcı çağrısı yok.
+
+#### Test Durumu
+UNIT + INTEGRATION — ComparisonInsightEvaluatorTest, ComparisonUnitsTest (ölçüt kuralları, birim normalizasyonu,
+eksik veri/lider yok, eşitlik, kaynak çelişkisi, RAM gerçek gecikme ve nesil uyuşmazlığı),
+HardwareComparisonInsightServiceTest (PostgreSQL 17: boyut/tekrar/kategori/aktiflik, toplu kaynak okuma),
+HardwareComparisonControllerTest (200, no-store, 400/404, auth/CSRF). 2026-12-17 modül `node pre-push/ci/backend.mjs --modules services/hardware-service`: 739 test PASS, BUILD SUCCESS, değişen satır kapsamı 193/193, Checkstyle/PMD yeni ihlal yok. 2026-12-17 dev ortamı (Gateway + gerçek oturum, rebuild sonrası): tarayıcıda RAM (3 ürün) ve CPU (2 ürün) karşılaştırmasında uç 200 döndü; gerçek gecikme ns, MT/s birimi ve eksik veride öneri üretmeme gözlendi; oturumsuz doğrudan istek 401.
+
 ### HARDWARE — HW-17 Owner teknik profillerini toplu okuma
 
 Durum: IMPLEMENTED — yerel sözleşme; tüketici E2E DEFERRED_CONTRACT
@@ -12896,7 +13007,7 @@ productId zorunlu UUID; query yok.
 CreateHardwareReviewRequest: body zorunlu düz metin 1..5000; rating opsiyonel ondalık sayı: 1.0..5.0 aralığında 0,5 adımlı (1, 1.5, … 5; 0, 0.5, 5.5, 4.3 ve 4.25 400 INVALID_REQUEST). Kayıt `numeric(2,1)` saklanır ve yanıtta tek ondalıkla döner (ör. 4.0, 4.5). Bilinmeyen alan reddedilir. HTML açı ayraçları/kontrol karakterleri ham ve NFKC sonrası reddedilir; satır sonu/tab desteklenir.
 
 #### Response
-201 HardwareReviewResponse; Location /api/v1/hardware/reviews/{id}. Alanlar id,productId,body,rating,status,version,ownedByActor,createdAt,updatedAt. author/user UUID, hash, IP ve rapor sayısı dönmez. İlk status VISIBLE/version 0.
+201 HardwareReviewResponse; Location /api/v1/hardware/reviews/{id}. Alanlar id,productId,authorId,body,rating,status,version,ownedByActor,createdAt,updatedAt,product. authorId yazarın (çağıranın) UUID'sidir; istemci ad/avatarı User `POST /api/v1/user/profiles/batch` ile çözer. product bu uçta her zaman null'dır (yalnız `reviews/mine` doldurur). Hash, IP ve rapor sayısı dönmez. İlk status VISIBLE/version 0.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED/CSRF; 404 HARDWARE_NOT_FOUND (ürün yok/arşivli); 409 DATA_CONFLICT (aynı ürün/yazar veya aynı yazarın normalize kopyası); 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED (Retry-After 60); 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -12927,13 +13038,13 @@ hesap/iki yönlü engel kararıyla filtrelenir. Güvenilir yansıma yoksa yalnı
 yorumları kalır. Ortak HW-12 güvenlik sözleşmesi geçerlidir.
 
 #### Path/Query Parameters
-productId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20. createdAt,id ASC.
+productId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20. Sıralama: çağıranın kendi görünür (VISIBLE) yorumu varsa ilk sayfanın en başında gelir, kalanlar createdAt,id ASC. Sıralama SQL'de (`CASE userId = çağıran`) yapıldığından sayfalama/toplam değişmez; sayım sorgusunda sıralama yoktur.
 
 #### Request Body
 Yok.
 
 #### Response
-200 HardwareReviewPageResponse: items,page,size,totalElements,totalPages,summary {ratedReviews,averageRating}. SQL audience/engel/status filtresi sayfa/toplam/AVG'den önce uygulanır. Yalnız dolu rating'ler ortalamaya girer; hiç puan yoksa averageRating null. Gizli/silinmiş/engelli yorum ve sayaçları sızmaz.
+200 HardwareReviewPageResponse: items,page,size,totalElements,totalPages,summary {ratedReviews,averageRating}. Her item HardwareReviewResponse'tur (id,productId,authorId,body,rating,status,version,ownedByActor,createdAt,updatedAt,product=null); authorId yalnız audience/engel filtresinden geçmiş, zaten dönen yorumlarda bulunur. SQL audience/engel/status filtresi sayfa/toplam/AVG'den önce uygulanır. Yalnız dolu rating'ler ortalamaya girer; hiç puan yoksa averageRating null. Gizli/silinmiş/engelli yorum ve sayaçları sızmaz.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 404 HARDWARE_NOT_FOUND (ürün yok/arşivli); 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -12944,6 +13055,7 @@ UserServiceReviewAudiencePolicy, Auth privacy:read token ile User REVIEW_AUTHOR 
 Karar aynı SQL filtrelerine uygulanır; başka servisin DB'sine erişilmez.
 
 #### Test Durumu
+2026-12-17 (BE-07): HardwareReviewControllerTest.listReturnsViewerOwnReviewFirstOnPageZeroAndKeepsCreationOrderForTheRest ve authorId doğrulaması PASS; hardware-service backend.mjs EXIT 0, 744 test.
 UNIT + INTEGRATION — HardwareReviewControllerTest + HardwareReviewTextTest;
 2026-10-21 18:40:14 +03 verify exit 0: 206 PASS, 0 failure/error/skipped;
 JaCoCo 1044/1060=%98,49; gerçek PostgreSQL 17/Flyway V1–V8/JPA/MockMvc.
@@ -12972,7 +13084,13 @@ page 0..10000 varsayılan 0; size 1..100 varsayılan 20; createdAt,id ASC.
 Yok.
 
 #### Response
-200 HardwareOwnReviewPageResponse: items,page,size,totalElements,totalPages. DELETED hariç; tüm items ownedByActor=true. Yazar kimliği veya IP dönmez.
+200 HardwareOwnReviewPageResponse: items,page,size,totalElements,totalPages. DELETED hariç; tüm items ownedByActor=true ve authorId çağıranın kendi UUID'sidir; IP dönmez. Her item `product` taşır (ReviewProductSummary):
+```json
+{ "id": "uuid", "productId": "uuid", "authorId": "uuid", "body": "string", "rating": 4.5, "status": "VISIBLE",
+  "version": 0, "ownedByActor": true, "createdAt": "instant", "updatedAt": "instant",
+  "product": { "productName": "string", "brandName": "string|null", "category": "CPU" } }
+```
+`productName` ürün modelidir; `brandName` katalogdaki ilk aktif markadır (ada göre) ve markasız üründe null'dır; `category` ComponentCategory değeridir. Arşivli ürün için de dolar; ürün satırı bulunamazsa `product` null'dır (500 dönmez). Sayfadaki tüm ürünler tek toplu sorguyla (`findWithBrands`, marka fetch join) yüklenir; N+1 yoktur.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -12982,6 +13100,7 @@ HardwareReviewService; V5__create_hardware_reviews.sql.
 Başka servise/DB'ye çağrı yok; gerçek Auth ve User/Social E2E NOT_VERIFIED.
 
 #### Test Durumu
+2026-12-17 (BE-07): HardwareReviewControllerTest (mineCarriesProductSummaryWithBrandForBrandedAndNullForBrandlessProducts, mineStillReturnsHistoryForArchivedProductWithoutFailing) + HardwareReviewServiceMineTest (tek toplu ürün sorgusu) PASS; hardware-service backend.mjs EXIT 0, 744 test.
 UNIT + INTEGRATION — HardwareReviewControllerTest + HardwareReviewTextTest;
 2026-10-21 18:40:14 +03 verify exit 0: 206 PASS, 0 failure/error/skipped;
 JaCoCo 1044/1060=%98,49; gerçek PostgreSQL 17/Flyway V1–V8/JPA/MockMvc.
@@ -13006,7 +13125,7 @@ reviewId UUID; query yok.
 Yok.
 
 #### Response
-200 HardwareReviewResponse. Body yalnız izinli hedef için döner; gizli/engelli/olmayan kaynak aynı güvenli 404. Owner dışı author kimliği/profil verisi dönmez.
+200 HardwareReviewResponse (authorId dahil, product=null). Body yalnız izinli hedef için döner; gizli/engelli/olmayan kaynak aynı güvenli 404. Yalnız `authorId` UUID'si döner; profil verisi dönmez (ad/avatar User batch ucundan çözülür).
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 404 HARDWARE_NOT_FOUND; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13045,7 +13164,7 @@ reviewId UUID; query yok.
 UpdateHardwareReviewRequest: reviewVersion zorunlu >=0, body zorunlu 1..5000 düz metin, rating opsiyonel 1.0..5.0 aralığında 0,5 adımlı (oluşturma ile aynı kural). Eksik rating puanı kaldırır; body/hash değişimi atomik tekillik kontrolüne katılır.
 
 #### Response
-200 HardwareReviewResponse; artırılmış version. Pessimistic review kilidi + @Version. Gerekçesi sabit USER_REVIEW_UPDATED olan append-only audit aynı transaction'da.
+200 HardwareReviewResponse (authorId çağıranın kendi UUID'si); artırılmış version. Pessimistic review kilidi + @Version. Gerekçesi sabit USER_REVIEW_UPDATED olan append-only audit aynı transaction'da.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED/CSRF; 404 HARDWARE_NOT_FOUND (yabancı/olmayan/silinmiş hedef veya arşivli ürün); 409 DATA_CONFLICT (eski sürüm/HIDDEN/kopya); 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13207,7 +13326,7 @@ reviewId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20; raporlar
 Yok.
 
 #### Response
-200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. Reporter/author UUID ve ham IP dönmez. Event status'ları tek bounded sorguyla yüklenir; 25 rapor testinde üç ORM statement + tek JDBC status sorgusu, N+1 yok.
+200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. Reporter/author UUID ve ham IP dönmez (gömülü `review.authorId` moderasyon yanıtlarında her zaman null'dır). Event status'ları tek bounded sorguyla yüklenir; 25 rapor testinde üç ORM statement + tek JDBC status sorgusu, N+1 yok.
 
 #### Hata Durumları
 400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED, 404 HARDWARE_NOT_FOUND, 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
@@ -13399,7 +13518,7 @@ GrantHardwareSyncRequest: profileVersion >=0, deviceId UUID, accepted=true; heps
 200 HardwareSyncConsentResponse, yeni generation UUID ve artan profileVersion. Yeni generation lastSequence=0 ve son sync metadata'sını sıfırlar. Profil source/gizlilik/donanımı değişmez.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (izin değişikliği kullanıcı başına dakikada 20 ve bağlantı ucu başına dakikada 120; önizleme kotalarından ayrı `sync-consent` ve `sync-consent-peer` kovalarıdır). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13437,7 +13556,7 @@ Yok.
 200 HardwareSyncConsentResponse: REVOKED, revokedAt, artan profileVersion. Donanım korunur; yeni apply ve eski receipt retry'ı reddedilir. Zaten REVOKED veya kayıt yoksa güncel version ile değişikliksiz yanıt; mevcut version yine doğrulanır.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED (iptal, önizleme kotasından bağımsız `sync-consent` ve `sync-consent-peer` kovalarını kullanır; aynı bağlantıdaki yoğun önizleme iptali engellemez). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13783,7 +13902,7 @@ Sorumlu: Alper
 Tüketici servisler: Frontend (Kampanyalar sayfası)
 
 Yanıtlar yalnız bir seviyedir (yanıta yanıt yok); kök yorum başına en çok 100 yanıt.
-Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null` yer tutucu olarak döner.
+Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null, authorId=null` yer tutucu olarak döner; silinen yorum yazarını ele vermez.
 
 #### Endpoint
 GET /api/v1/hardware/deal-posts/{id}/comments
@@ -13810,13 +13929,14 @@ Authenticated; DELETE yalnız yorum sahibi (Owner).
 ```json
 {
   "items": [
-    { "id": "uuid", "parentId": null, "body": "string|null", "deleted": false, "mine": false,
-      "version": 0, "createdAt": "instant", "replies": [ { "id": "uuid", "parentId": "uuid", "body": "string" } ] }
+    { "id": "uuid", "parentId": null, "authorId": "uuid|null", "body": "string|null", "deleted": false, "mine": false,
+      "version": 0, "createdAt": "instant",
+      "replies": [ { "id": "uuid", "parentId": "uuid", "authorId": "uuid", "body": "string" } ] }
   ],
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1
 }
 ```
-POST 201 tek yorum nesnesi döner. `commentCount` gönderide atomik güncellenir.
+POST 201 tek yorum nesnesi döner (`authorId` çağıranın UUID'si, `mine=true`). `authorId` yalnız görünür yorumda dolar, silinmiş yorumda null'dır; istemci ad/avatarı User `POST /api/v1/user/profiles/batch` ile çözer. Gönderi yanıtlarında yazar kimliği hâlâ yoktur. Silme yetkisi (`mine`, yalnız sahibi) değişmedi. `commentCount` gönderide atomik güncellenir.
 
 #### Hata Durumları
 - 400: doğrulama, yanıta yanıt
@@ -13831,7 +13951,7 @@ Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/comments`.
 Diğer mikroservisler: -
 
 #### Test Durumu
-INTEGRATION — `HardwareDealPostControllerTest` PASS (kök/yanıt, derinlik 400, sayaçlar, owner silme).
+INTEGRATION — `HardwareDealPostControllerTest` (kök/yanıt, derinlik 400, sayaçlar, owner silme, görünür yorumda authorId, silinmişte null). 2026-12-17 (BE-07): `node pre-push/ci/backend.mjs --modules services/hardware-service` EXIT 0, 744 test PASS, BUILD SUCCESS, değişen satır kapsamı 351/351; pre-push/Sonar çalıştırılmadı.
 
 ### HARDWARE — Kampanya forumu: raporlama
 
@@ -13906,7 +14026,7 @@ PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Auth
 - 401: oturum yok
 - 403: CSRF
 - 404: sahibi değil, gönderi yok/silinmiş/gizli veya görsel yok
-- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü; istek gövdesi 2560 KiB'ı aşarsa istek filtresi de 413 döner
+- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü (tek kaynak `spring.servlet.multipart.max-file-size`); istek gövdesi 2560 KiB'ı (`max-request-size`) aşarsa istek filtresi de 413 döner. Chunked (Content-Length'siz) gövdede sınır akış sırasında Tomcat/multipart ile uygulanır; çok büyük akışta bağlantı kesilebilir
 - 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
 - 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
 - 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası

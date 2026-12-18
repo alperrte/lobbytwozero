@@ -7,9 +7,11 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/** Moderasyon yetkisini güvenlik bağlamından doğrular. */
 @Component
 public class SecurityContextHardwareReviewModerationAccess implements HardwareReviewModerationAccess {
     private final CurrentActor actor;
+
     public SecurityContextHardwareReviewModerationAccess(CurrentActor actor) { this.actor = actor; }
 
     @Override

@@ -24,14 +24,25 @@ import java.util.UUID;
 import java.util.Map;
 import java.util.EnumMap;
 
+/**
+ * Kullanıcının donanım profili (bilgisayar; {@code hardware_profiles} tablosu). Görünürlük
+ * varsayılanı PRIVATE'tır; alan ve kategori bazlı görünürlük ayrı tablolarda
+ * ({@code hardware_profile_field_visibility}, {@code hardware_profile_category_visibility})
+ * saklanır, tanımsız olan PRIVATE sayılır. İyimser kilitleme {@code version} ile yapılır.
+ */
 @Entity
 @Table(name = "hardware_profiles")
 public class HardwareProfile {
+    /** Bir profilde elle girilen ve masaüstü taramasından gelen bileşenlerin toplam üst sınırı. */
+    public static final int MAX_COMPONENTS = 200;
+    /** Profil adı üst sınırı; {@code name} kolonu ve DTO name alanıyla aynıdır. */
+    public static final int NAME_MAX_LENGTH = 100;
+
     @Id
     private UUID id;
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = NAME_MAX_LENGTH)
     private String name;
     @Enumerated(EnumType.STRING)
     @Column(name = "device_type", nullable = false, length = 32)
@@ -82,8 +93,9 @@ public class HardwareProfile {
         this.updatedAt = createdAt;
     }
 
+    /** Profil adını doğrular ve kırpar; boş, aşırı uzun veya {@code <}/{@code >}/kontrol karakteri içeren ad reddedilir. */
     private static String validName(String name) {
-        if (name == null || name.isBlank() || name.length() > 100
+        if (name == null || name.isBlank() || name.length() > NAME_MAX_LENGTH
                 || name.codePoints().anyMatch(c -> Character.isISOControl(c) || c == '<' || c == '>')) {
             throw new IllegalArgumentException("Geçersiz profil adı");
         }
@@ -109,6 +121,10 @@ public class HardwareProfile {
         return categoryVisibilities.getOrDefault(category, HardwareVisibility.PRIVATE);
     }
 
+    /**
+     * Profil, alan ve kategori görünürlüklerini tümüyle yeniden yazar (verilmeyen anahtar PRIVATE
+     * olur).
+     */
     public void configurePrivacy(HardwareVisibility visibility,
             Map<HardwarePrivacyField, HardwareVisibility> fields,
             Map<ComponentCategory, HardwareVisibility> categories) {
@@ -120,19 +136,30 @@ public class HardwareProfile {
         touch();
     }
 
+    /**
+     * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+     * fırlatır. Sürüm alanı ilkel {@code long} olduğundan (diğer entity'lerdeki gibi null
+     * olmaz) null denetimi yoktur.
+     */
     public void requireVersion(long expected) {
         if (version != expected) throw new HardwareConflictException();
     }
 
+    /**
+     * updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir.
+     * Genel erişimlidir, çünkü bileşen ve senkronizasyon servisleri profil satırının kendisi
+     * değişmese de bileşen değişikliğinde profilin güncellenme zamanını (ve sürümünü) ilerletir.
+     */
     public void touch() {
-        var now = Instant.now();
-        updatedAt = now.isAfter(updatedAt) ? now : updatedAt.plusNanos(1000);
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 
+    /** Adı ve cihaz türünü günceller; kasa rengi korunur. */
     public void update(String name, DeviceType deviceType) {
         update(name, deviceType, caseColor);
     }
 
+    /** Adı, cihaz türünü ve kasa rengini doğrulayarak günceller; {@code updatedAt} ilerler. */
     public void update(String name, DeviceType deviceType, CaseColor caseColor) {
         this.name = validName(name);
         this.deviceType = Objects.requireNonNull(deviceType);

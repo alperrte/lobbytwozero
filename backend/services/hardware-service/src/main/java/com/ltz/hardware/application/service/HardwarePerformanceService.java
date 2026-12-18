@@ -21,6 +21,10 @@ public class HardwarePerformanceService {
         this.performance = performance;
     }
 
+    /**
+     * Profilin performans özetini Performance servisinden okur. Sahiplik dış çağrıdan önce ve sonra denetlenir: çağrı sürerken
+     * profil silinmiş veya el değiştirmişse özet döndürülmez (404). Başkasının profili baştan 404'tür.
+     */
     public HardwarePerformanceSummaryResponse summary(UUID profileId) {
         UUID accountId = actor.requireUserId();
         requireOwned(profileId, accountId);

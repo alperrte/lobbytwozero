@@ -8,16 +8,18 @@ import { saveWorkshop } from "../services/workshop-save";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import { buildFromDraft, draftFromProfile, isCompleteBuild, missingSlots, slotComponents, workshopSlots, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
 import type { Product, Profile, ProfileDetail } from "../types/hardware";
-import { ProfileVisibility } from "./profile-visibility";
 import { WorkshopBuilder } from "./workshop-builder";
 import { WorkshopPartPicker } from "./workshop-part-picker";
 import { WorkshopStage } from "./workshop-stage";
 import { WorkshopSummary } from "./workshop-summary";
-import { panel, primaryButton, HardwareError, HardwareHeading, HardwareLoading, HardwarePagination } from "./hardware-ui";
+import { hardwareButtonClass, hardwareButtonFrame } from "./hardware-button";
+import { panel, primaryButton, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
 const NEW = "new";
 type Snapshot = { id: string; detail: ProfileDetail; products?: Record<string, Product | undefined> };
 const emptyDraft: WorkshopDraft = { name: "", caseColor: "BLACK", slots: {} };
+const profileTab = hardwareButtonClass({ className: "max-w-full truncate aria-pressed:border-primary aria-pressed:bg-primary/5" });
+const newTab = `${hardwareButtonFrame()} border-dashed border-control-border text-text-secondary hover:bg-surface-elevated aria-pressed:border-primary`;
 
 async function readWorkshopProfile(profileId: string, signal: AbortSignal): Promise<ProfileDetail> {
   const first = await hardwareApi.profile(profileId, 0, signal);
@@ -86,6 +88,11 @@ export function ProfilesScreen() {
 
   function setDraft(next: WorkshopDraft) { setEdit({ key: sourceKey, draft: next }); setSavedKey(undefined); }
   function refresh(next?: Profile) { profiles.reload(); detail.reload(); if (next) setActive(next.id); }
+  // Görünürlük kaydı profil sürümünü artırır; kaydedilmemiş parça taslağı yeni sürüme taşınır, kaybolmaz.
+  function visibilitySaved(savedVersion?: number) {
+    if (profile && savedVersion !== undefined && draft !== initial) setCarry({ id: profile.id, version: savedVersion, draft });
+    refresh();
+  }
   /** Silinen bilgisayar, liste yeniden yüklenirken bir an bile seçili kalmaz. */
   function removed(id: string) {
     if (lastProfiles) setLastProfiles({ ...lastProfiles, items: lastProfiles.items.filter((item) => item.id !== id) });
@@ -131,17 +138,15 @@ export function ProfilesScreen() {
   }
 
   return <>
-    <HardwareHeading title={t("profiles.title")} description={t("workshop.concept")} wide />
+    <h1 className="sr-only">{t("profiles.title")}</h1>
 
     {profiles.loading && !profileList ? <HardwareLoading /> : null}
     <HardwareError error={profiles.error} retry={() => { profiles.reload(); }} />
 
     {activeId ? <div className="space-y-6">
       {items.length > 0 ? <nav aria-label={t("workshop.switcher")} className="flex flex-wrap items-center gap-2">
-        {items.map((item) => <button key={item.id} type="button" aria-pressed={activeId === item.id} onClick={() => selectProfile(item.id)}
-          className={`min-h-11 max-w-full truncate rounded-xl border px-4 text-sm font-semibold transition-colors hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${activeId === item.id ? "border-primary bg-primary/5" : "border-border bg-surface"}`}>{item.name}</button>)}
-        <button type="button" aria-pressed={activeId === NEW} onClick={startNew}
-          className={`min-h-11 rounded-xl border border-dashed px-4 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${activeId === NEW ? "border-primary" : "border-control-border"}`}>{t("workshop.newComputer")}</button>
+        {items.map((item) => <button key={item.id} type="button" aria-pressed={activeId === item.id} onClick={() => selectProfile(item.id)} className={profileTab}>{item.name}</button>)}
+        <button type="button" aria-pressed={activeId === NEW} onClick={startNew} className={newTab}>{t("workshop.newComputer")}</button>
         {profileList ? <HardwarePagination page={page} totalPages={profileList.totalPages} onPage={(next) => { setPage(next); setActive(undefined); }} /> : null}
       </nav> : null}
 
@@ -175,9 +180,7 @@ export function ProfilesScreen() {
 
       {profile && view ? <WorkshopSummary profile={profile} components={components} saved={initial} totalComponents={view.detail.totalComponents}
         complete={isCompleteBuild(buildFromDraft(initial))} onPick={setPicking} onEdit={focusBuilder} onReplay={() => setReplay((value) => value + 1)}
-        onChanged={() => refresh()} onDeleted={() => removed(profile.id)} /> : null}
-
-      {profileId && view ? <ProfileVisibility key={profileId} profileId={profileId} onSaved={() => refresh()} /> : null}
+        onChanged={() => refresh()} onVisibilitySaved={visibilitySaved} onDeleted={() => removed(profile.id)} /> : null}
     </div> : null}
 
     {picking ? <WorkshopPartPicker slot={picking} selectedId={draft.slots[picking]?.productId} onClose={() => setPicking(undefined)}

@@ -103,12 +103,68 @@ class HardwareReviewControllerTest extends PostgresIntegrationSupport {
                 .andExpect(jsonPath("$.body").value("Useful\nreview\ttext"))
                 .andExpect(jsonPath("$.rating").value(5.0)).andExpect(jsonPath("$.version").value(0))
                 .andExpect(jsonPath("$.status").value("VISIBLE")).andExpect(jsonPath("$.ownedByActor").value(true))
+                .andExpect(jsonPath("$.authorId").value(owner.toString())).andExpect(jsonPath("$.product").isEmpty())
                 .andExpect(jsonPath("$.userId").doesNotExist()).andExpect(jsonPath("$.bodyHash").doesNotExist())
                 .andExpect(jsonPath("$.reportCount").doesNotExist()).andReturn().getResponse().getContentAsString();
-        assertThat(result).doesNotContain(owner.toString(), "peer:", "authorId");
+        assertThat(result).doesNotContain("peer:", "bodyHash");
         var id = UUID.fromString(json.readTree(result).get("id").asText());
         mvc.perform(get(item(id)).with(actor(viewer))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.ownedByActor").value(false));
+                .andExpect(jsonPath("$.ownedByActor").value(false))
+                .andExpect(jsonPath("$.authorId").value(owner.toString()));
+        mvc.perform(get(collection(product)).with(actor(viewer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].authorId").value(owner.toString()));
+    }
+
+    @Test
+    void listReturnsViewerOwnReviewFirstOnPageZeroAndKeepsCreationOrderForTheRest() throws Exception {
+        var third = UUID.randomUUID();
+        var firstReview = create(owner, product, "Oldest review", 3);
+        var secondReview = create(viewer, product, "Viewer review", 4);
+        var thirdReview = create(third, product, "Newest review", 5);
+
+        mvc.perform(get(collection(product)).with(actor(third))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(thirdReview.toString()))
+                .andExpect(jsonPath("$.items[0].ownedByActor").value(true))
+                .andExpect(jsonPath("$.items[1].id").value(firstReview.toString()))
+                .andExpect(jsonPath("$.items[2].id").value(secondReview.toString()))
+                .andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get(collection(product)).with(actor(viewer)).param("size", "2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(secondReview.toString()))
+                .andExpect(jsonPath("$.items[1].id").value(firstReview.toString()))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mvc.perform(get(collection(product)).with(actor(viewer)).param("size", "2").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(thirdReview.toString()))
+                .andExpect(jsonPath("$.items[0].ownedByActor").value(false));
+    }
+
+    @Test
+    void mineCarriesProductSummaryWithBrandForBrandedAndNullForBrandlessProducts() throws Exception {
+        var brand = UUID.randomUUID();
+        jdbc.update("INSERT INTO hardware_brands(id,name,normalized_name) VALUES (?, 'Maker One','maker one')", brand);
+        jdbc.update("INSERT INTO hardware_product_brands(product_id,brand_id) VALUES (?,?)", second, brand);
+        create(owner, product, "Brandless product review", 4);
+        create(owner, second, "Branded product review", 5);
+        create(viewer, product, "Somebody else", 1);
+
+        var response = mvc.perform(get(BASE + "/reviews/mine").with(actor(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].authorId").value(owner.toString()))
+                .andExpect(jsonPath("$.items[0].product.productName").value("Model " + product))
+                .andExpect(jsonPath("$.items[0].product.brandName").isEmpty())
+                .andExpect(jsonPath("$.items[0].product.category").value("CPU"))
+                .andExpect(jsonPath("$.items[1].product.productName").value("Model " + second))
+                .andExpect(jsonPath("$.items[1].product.brandName").value("Maker One"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain(viewer.toString());
+    }
+
+    @Test
+    void mineStillReturnsHistoryForArchivedProductWithoutFailing() throws Exception {
+        create(owner, product, "History", 4);
+        jdbc.update("UPDATE hardware_products SET status = 'ARCHIVED' WHERE id = ?", product);
+        mvc.perform(get(BASE + "/reviews/mine").with(actor(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].product.productName").value("Model " + product));
     }
 
     @Test

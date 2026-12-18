@@ -21,6 +21,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Yorum raporu oluşturma ve raporlayanın kendi raporunu okuması. Yorum kilitlenir; kullanıcı kendi yorumunu
+ * raporlayamaz, yorum VISIBLE olmalı ve rapor eden kişi yazar kitlesi kararına göre görebilmelidir (aksi 404).
+ * Aynı yorum bir kullanıcı tarafından bir kez raporlanır. Rapor, denetim kaydı ve outbox olayı aynı işlemde yazılır.
+ */
 @Service
 public class HardwareReviewReportService {
     private final HardwareReviewRepository reviews;
@@ -43,6 +48,10 @@ public class HardwareReviewReportService {
         this.outbox = outbox;
     }
 
+    /**
+     * Yorumu raporlar. Rapor kimliği önceden üretilir; böylece outbox olayı rapor satırı yazılmadan o kimliğe başvurabilir
+     * ve ikisi aynı işlemde kesinleşir. Aynı kullanıcının aynı yorumu ikinci kez raporlaması çakışmadır.
+     */
     @Transactional
     public HardwareReviewReportResponse create(UUID reviewId, CreateHardwareReviewReportRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -61,9 +70,10 @@ public class HardwareReviewReportService {
         var report = reports.saveAndFlush(new HardwareReviewReport(reportId, reviewId, viewer,
                 request.reason(), request.details(), event.eventId()));
         writes.append(viewer, "REPORT_REVIEW", reviewId, "USER_CONTENT_REPORTED");
-        return HardwareReviewReportMapper.toResponse(report, "PENDING");
+        return HardwareReviewReportMapper.toResponse(report, HardwareReviewReportMapper.PENDING);
     }
 
+    /** Raporu yalnız raporlayan okur (başkasının raporu 404); teslim durumu outbox'tan türetilir. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareReviewReportResponse get(UUID id) {
         var report = reports.findByIdAndReporterId(id, actor.requireUserId()).orElseThrow(HardwareNotFoundException::new);

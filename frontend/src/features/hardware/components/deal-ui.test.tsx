@@ -34,7 +34,7 @@ describe("Kampanya kartı", () => {
     wrap(<DealCard post={base} />);
     expect(screen.getByText("%25 indirim")).toBeInTheDocument();
     expect(screen.getByText(/200/).tagName).toBe("DEL");
-    const link = screen.getByRole("link", { name: /Kaynağa git/ });
+    const link = screen.getByRole("link", { name: /^shop\.example sitesine git\s*\(yeni sekmede açılır\)$/ });
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(link.getAttribute("rel")).toContain("nofollow");

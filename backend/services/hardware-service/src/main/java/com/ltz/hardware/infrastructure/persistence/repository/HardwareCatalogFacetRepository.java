@@ -15,13 +15,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Distinct values that actually exist in the active catalog. Column names and JSON keys come from the
- * allowlist below, never from the request; the category is a bound parameter.
+ * Katalog filtreleri için aktif katalogda gerçekten bulunan farklı değerleri ve adetlerini üretir.
+ * Sütun adları ve JSON anahtarları aşağıdaki {@code PLAN} izin listesinden gelir, istekten asla
+ * gelmez; kategori bağlı parametredir. Sorgular salt okunur toplama (GROUP BY) olduğundan JPA
+ * yerine doğrudan JDBC kullanılır.
  */
 @Repository
 public class HardwareCatalogFacetRepository {
     private static final String CAPACITY_GB = "capacityGb";
     private static final String CAPACITY_COLUMN = "capacity_gb";
+    private static final String CHIPSET = "chipset";
+    /** {@code typed_specs} içindeki sayısal ve metinsel değer alanlarının JSON anahtarları. */
+    private static final String JSON_NUMBER = "number";
+    private static final String JSON_TEXT = "text";
+    /** Her filtre listesinin en fazla öğe sayısı (yanıt boyutunu sınırlar). */
     static final int MAX_OPTIONS = 500;
 
     private enum Kind { BASE_NUMBER, BASE_TEXT, TYPED_NUMBER, TYPED_TEXT, BRAND }
@@ -36,7 +43,7 @@ public class HardwareCatalogFacetRepository {
 
     private static final Map<ComponentCategory, List<Facet>> PLAN = Map.of(
             ComponentCategory.CPU, List.of(Facet.brand(), Facet.baseNumber("coreCount", "core_count")),
-            ComponentCategory.GPU, List.of(Facet.brand(), Facet.typedText("chipset"),
+            ComponentCategory.GPU, List.of(Facet.brand(), Facet.typedText(CHIPSET),
                     Facet.baseNumber(CAPACITY_GB, CAPACITY_COLUMN)),
             ComponentCategory.MOTHERBOARD, List.of(Facet.brand(), Facet.baseText("socket", "socket"),
                     Facet.baseText("formFactor", "form_factor"), Facet.typedNumber("maximumMemoryGb"),
@@ -47,6 +54,11 @@ public class HardwareCatalogFacetRepository {
             ComponentCategory.STORAGE, List.of(Facet.brand(), Facet.typedText("storageType"),
                     Facet.baseNumber(CAPACITY_GB, CAPACITY_COLUMN), Facet.baseText("interfaceType", "interface_type")));
 
+    /**
+     * Kaynaklardaki (DOĞRULANMIŞ) {@code typed_specs} JSON'unun {@code anahtar -> number|text}
+     * alanındaki değerleri sayar. Parametreler sırasıyla: JSON anahtarı, alan adı, kategori. JSON
+     * yolu bağlı parametre olduğundan anahtar SQL'e eklenmez.
+     */
     private static final String TYPED_SQL = """
             SELECT v, count(*) FROM (
                 SELECT jsonb_extract_path_text(s.typed_specs, ?, ?) AS v FROM hardware_product_sources s
@@ -59,6 +71,10 @@ public class HardwareCatalogFacetRepository {
 
     public HardwareCatalogFacetRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /**
+     * Kategorinin tüm filtre seçeneklerini döndürür; GPU için ek olarak yonga adlarından
+     * {@code gpuVendor} üretilir. Her liste en çok {@code MAX_OPTIONS} (500) öğedir.
+     */
     public Map<String, List<Option>> facets(ComponentCategory category) {
         var result = new LinkedHashMap<String, List<Option>>();
         for (Facet facet : PLAN.getOrDefault(category, List.of())) {
@@ -66,15 +82,18 @@ public class HardwareCatalogFacetRepository {
                 case BRAND -> brands(category);
                 case BASE_NUMBER -> numbers(counts(baseSql(facet.column(), false), category.name()));
                 case BASE_TEXT -> texts(counts(baseSql(facet.column(), true), category.name()));
-                case TYPED_NUMBER -> numbers(counts(TYPED_SQL, facet.key(), "number", category.name()));
-                case TYPED_TEXT -> texts(counts(TYPED_SQL, facet.key(), "text", category.name()));
+                case TYPED_NUMBER -> numbers(counts(TYPED_SQL, facet.key(), JSON_NUMBER, category.name()));
+                case TYPED_TEXT -> texts(counts(TYPED_SQL, facet.key(), JSON_TEXT, category.name()));
             });
         }
-        if (category == ComponentCategory.GPU) result.put("gpuVendor", vendors(result.getOrDefault("chipset", List.of())));
+        if (category == ComponentCategory.GPU) result.put("gpuVendor", vendors(result.getOrDefault(CHIPSET, List.of())));
         return result;
     }
 
-    /** Cip ureticisi yonga adindan turetilir; yalnizca katalogda gercekten bulunan ureticiler listelenir. */
+    /**
+     * GPU üreticisi yonga adından türetilir; yalnız katalogda gerçekten bulunan üreticiler
+     * listelenir.
+     */
     static List<Option> vendors(List<Option> chipsets) {
         var counts = new java.util.EnumMap<com.ltz.hardware.domain.enums.GpuVendor, Long>(com.ltz.hardware.domain.enums.GpuVendor.class);
         for (Option chipset : chipsets) {
@@ -84,18 +103,20 @@ public class HardwareCatalogFacetRepository {
         return counts.entrySet().stream().map(e -> new Option(e.getKey().name(), e.getKey().name(), e.getValue())).toList();
     }
 
-    /** {@code column} is always one of the constants in {@link #PLAN}. */
+    /** {@code column} her zaman {@code PLAN} içindeki sabitlerden biridir (SQL enjeksiyonu yok). */
     private static String baseSql(String column, boolean text) {
         return "SELECT " + column + "::text, count(*) FROM hardware_products WHERE category = ? AND status = 'ACTIVE' AND "
                 + column + " IS NOT NULL" + (text ? " AND btrim(" + column + ") <> ''" : "") + " GROUP BY 1";
     }
 
+    /** Değer/adet satırlarını toplar; aynı değer birden çok satırda gelirse adetler toplanır. */
     private Map<String, Long> counts(String sql, Object... arguments) {
         var rows = new LinkedHashMap<String, Long>();
         jdbc.query(sql, (org.springframework.jdbc.core.RowCallbackHandler) rs -> rows.merge(rs.getString(1), rs.getLong(2), Long::sum), arguments);
         return rows;
     }
 
+    /** Kategoride aktif ürünü olan aktif markalar ve ürün adetleri (ada göre sıralı). */
     private List<Option> brands(ComponentCategory category) {
         return jdbc.query("""
                 SELECT b.id, b.name, count(DISTINCT p.id) FROM hardware_products p
@@ -108,7 +129,10 @@ public class HardwareCatalogFacetRepository {
                 category.name(), MAX_OPTIONS);
     }
 
-    /** JSON may hold 16 and 16.0; both are one option. Sorted numerically ascending. */
+    /**
+     * JSON'da 16 ve 16.0 birlikte bulunabilir; tek seçenek olarak birleştirilir. Sayısal artan
+     * sıralanır.
+     */
     static List<Option> numbers(Map<String, Long> counts) {
         var merged = new TreeMap<BigDecimal, Long>();
         counts.forEach((raw, count) -> {
@@ -124,7 +148,7 @@ public class HardwareCatalogFacetRepository {
         catch (NumberFormatException _) { return null; }
     }
 
-    /** Case variants collapse into the most frequent spelling. Sorted case-insensitively. */
+    /** Büyük/küçük harf farkları en sık görülen yazımda birleşir. Harf duyarsız sıralanır. */
     static List<Option> texts(Map<String, Long> counts) {
         var byKey = new LinkedHashMap<String, List<Map.Entry<String, Long>>>();
         counts.forEach((raw, count) -> byKey.computeIfAbsent(raw.strip().toLowerCase(Locale.ROOT), k -> new ArrayList<>())

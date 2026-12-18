@@ -19,6 +19,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Katalog markası yönetimi. Yazma işlemleri katalog yazma yetkisi ister, iyimser sürüm kontrolü yapar ve
+ * denetim kaydını aynı işlemde yazar. Okumalar kimlik doğrulaması ister ve yalnız ACTIVE markaları gösterir.
+ */
 @Service
 public class HardwareBrandService {
     private final HardwareBrandRepository brands;
@@ -36,6 +40,7 @@ public class HardwareBrandService {
         this.mapper = mapper;
     }
 
+    /** Yazma yetkisi doğrulanır; kayıt ve denetim satırı tek işlemde yazılır (biri başarısızsa ikisi de geri alınır). */
     @Transactional
     public HardwareBrandResponse create(CreateHardwareBrandRequest request) {
         UUID actorId = access.requireWriter();
@@ -44,6 +49,10 @@ public class HardwareBrandService {
         return mapper.brand(brand);
     }
 
+    /**
+     * Marka satırı yazma kilidiyle okunur ({@code findForUpdate}), ardından istemcinin sürümü doğrulanır; böylece
+     * eşzamanlı iki güncellemeden biri sürüm çakışması alır. {@code flush} çakışmayı denetim kaydından önce ortaya çıkarır.
+     */
     @Transactional
     public HardwareBrandResponse update(UUID id, UpdateHardwareBrandRequest request) {
         UUID actorId = access.requireWriter();
@@ -55,6 +64,7 @@ public class HardwareBrandService {
         return mapper.brand(brand);
     }
 
+    /** Markayı silmez, ARCHIVED yapar; okuma uçlarında, seçimde ve ürün yanıtlarında görünmez. */
     @Transactional
     public void archive(UUID id, ArchiveCatalogEntryRequest request) {
         UUID actorId = access.requireWriter();
@@ -65,6 +75,7 @@ public class HardwareBrandService {
         audit.append(actorId, "ARCHIVE_BRAND", id, request.reason());
     }
 
+    /** Arşivlenmiş marka da bulunamadı (404) sayılır; varlığı sızdırılmaz. */
     @Transactional(readOnly = true)
     public HardwareBrandResponse detail(UUID id) {
         actor.requireUserId();
@@ -72,6 +83,7 @@ public class HardwareBrandService {
                 .orElseThrow(HardwareNotFoundException::new));
     }
 
+    /** ACTIVE markalar normalizedName ve id sırasıyla sayfalanır; id eşit adlarda sırayı kararlı tutar. */
     @Transactional(readOnly = true)
     public HardwareCatalogPageResponse<HardwareBrandResponse> list(int page, int size) {
         actor.requireUserId();

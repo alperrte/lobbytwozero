@@ -10,6 +10,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+/**
+ * Cihaz JWT'sini {@link AuthenticatedHardwareDevice} kimliğine çevirir: hesap {@code account_id},
+ * cihaz {@code sub} claim'inden gelir; tek yetki senkronizasyon cihaz yazma iznidir.
+ */
 public final class HardwareDeviceJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {

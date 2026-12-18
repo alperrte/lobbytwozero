@@ -1921,7 +1921,6 @@
       "reload": "Yeniden yükle",
       "signIn": "Giriş yap",
       "unknown": "Bilinmiyor",
-      "noImage": "Görsel mevcut değil",
       "clear": "Temizle",
       "previous": "Önceki",
       "next": "Sonraki",
@@ -1984,6 +1983,8 @@
       "brandIndependent": "Markadan bağımsız model",
       "min": "En az",
       "max": "En fazla",
+      "minShort": "Min",
+      "maxShort": "Maks",
       "apply": "Filtreleri uygula",
       "rangeInvalid": "Üst sınır, alt sınırdan küçük olamaz.",
       "search": "Model ara",
@@ -1995,12 +1996,9 @@
       "emptyDescription": "Aramayı veya filtreleri değiştirebilirsin. Katalogda kayıt olmadığında burada örnek ürün gösterilmez.",
       "brandPlaceholder": "Üretici adı yaz veya listeden seç",
       "brandHint": "Katalogdaki üreticiler önerilir; yazdığın metin üretici adında aranır.",
-      "technical": "Teknik özellikler",
       "anyValue": "Tümü",
       "gpuModel": "Model",
       "optionsUnavailable": "Seçenekler yüklenemedi; filtreler şimdilik kullanılamıyor.",
-      "showFilters": "Filtreleri göster",
-      "hideFilters": "Filtreleri gizle",
       "searchPlaceholder": "Model veya üretici ara",
       "resultsPage": "{from, number}–{to, number} / {total, number}",
       "tabsHint": "Kategoriyi tekrar seçersen tüm donanımlar listelenir."
@@ -2017,6 +2015,40 @@
       "mixedTitle": "Ürünler farklı kategorilerde",
       "mixed": "Yalnız aynı kategorideki ürünler karşılaştırılabilir. Ürünlerden birini çıkar veya katalogdan yeniden seç.",
       "facts": "Yalnızca kayıtlı teknik bilgiler karşılaştırılır. Bu tablo performans, uyumluluk veya kazanan değerlendirmesi içermez.",
+      "insights": {
+        "title": "Ölçüt notları",
+        "signInHint": "Ölçüt notlarını görmek için giriş yap.",
+        "error": "Ölçüt notları şu an yüklenemedi.",
+        "insufficient": "Bu ürünler için güvenilir öneri üretecek kadar veri yok.",
+        "leaderHigher": "Kayıtlı {criterion} değeri daha yüksek: {product} ({value})",
+        "leaderLower": "Kayıtlı {criterion} değeri daha düşük: {product} ({value})",
+        "leaderPriority": "Öncelik {criterion} ise {product} öne çıkıyor.",
+        "basis": "Kayıtlı değerler: {values}",
+        "tie": "{criterion}: kayıtlı değerler eşit ({value})",
+        "mismatch": "{criterion}: ürünler farklı ({values}); sayısal karşılaştırma yapılmadı",
+        "match": "{criterion}: aynı ({value})",
+        "withheld": "{criteria}: bazı ürünlerde güvenilir veri yok, öneri üretilmedi",
+        "criteria": {
+          "coreCount": "çekirdek sayısı",
+          "baseClockMhz": "temel hız",
+          "boostClockMhz": "artırılmış hız",
+          "tdpWatts": "TDP",
+          "microarchitecture": "mikromimari",
+          "vramGb": "video belleği",
+          "lengthMm": "kart uzunluğu",
+          "chipset": "yonga seti",
+          "capacityGb": "kapasite",
+          "dataRateMts": "veri hızı",
+          "trueLatencyNs": "gerçek gecikme (CL × 2000 / MT/s)",
+          "memoryType": "bellek türü",
+          "storageType": "depolama türü",
+          "interfaceType": "arayüz",
+          "formFactor": "form faktörü",
+          "socket": "soket",
+          "maximumMemoryGb": "en fazla bellek",
+          "memorySlots": "bellek yuvası"
+        }
+      },
       "property": "Özellik",
       "components": "Bileşenleri karşılaştır",
       "componentHint": "Bu sayfadaki aynı kategoriden iki bileşenini seç. Diğer kayıtlar için bileşen sayfasını değiştir.",
@@ -2063,14 +2095,10 @@
       "details": "Açıklama (isteğe bağlı)",
       "reportSaved": "Rapor kaydedildi. Moderasyon sistemine teslimi henüz doğrulanmadı.",
       "yours": "Senin değerlendirmen",
-      "member": "Kullanıcı deneyimi",
       "unrated": "Henüz puan verilmedi.",
       "summary": "{average} / 5 · {count, number} puanlı değerlendirme",
       "emptyTitle": "Henüz görünür değerlendirme yok",
       "emptyDescription": "Bu ürünle deneyimini paylaşarak ilk değerlendirmeyi ekleyebilirsin.",
-      "mine": "Değerlendirmelerim",
-      "mineHint": "Kendi değerlendirmelerinin sayfaları arasından bu ürüne ait kayıtlar gösterilir. Gizlenmiş değerlendirmeler düzenlenemez.",
-      "mineEmpty": "Bu sayfada bu ürüne ait değerlendirmen yok.",
       "hidden": "Moderasyon nedeniyle gizlendi",
       "deleteTitle": "Değerlendirme silinsin mi?",
       "deleteDescription": "Değerlendirme metni ve puanı kaldırılır. Bu işlem geri alınamaz.",
@@ -2084,6 +2112,18 @@
       "editMine": "Değerlendirmeni düzenle",
       "duplicateTitle": "Bu değerlendirme kaydedilemedi",
       "duplicateDescription": "Bu ürün için zaten bir değerlendirmen var ya da aynı metni başka bir değerlendirmende kullandın. Mevcut değerlendirmeni düzenleyebilir veya farklı bir metin yazabilirsin."
+    },
+    "author": {
+      "unavailable": "Silinmiş veya erişilemeyen kullanıcı"
+    },
+    "myReviews": {
+      "title": "Donanım Değerlendirmelerim",
+      "description": "Donanım ürünlerine yazdığın değerlendirmeler. Buradan düzenleyebilir veya silebilirsin.",
+      "emptyTitle": "Henüz donanım değerlendirmen yok",
+      "emptyDescription": "Bir donanım ürününün sayfasından deneyimini paylaşarak ilk değerlendirmeni ekleyebilirsin.",
+      "productUnknown": "Ürün bilgisi alınamadı",
+      "createdAt": "Yazıldı: {date}",
+      "updatedAt": "Güncellendi: {date}"
     },
     "reportReasons": {
       "SPAM": "Spam",
@@ -2099,28 +2139,17 @@
       "create": "Bilgisayar ekle",
       "edit": "Bilgisayarı düzenle",
       "name": "Bilgisayar adı",
-      "deviceType": "Cihaz türü",
-      "nextStep": "Önce bilgisayar kaydedilir; ardından açılan detay alanından istediğin kadar bileşen ekleyebilirsin. Her bileşen ayrı kaydedilir.",
       "emptyTitle": "İlk bilgisayarını kur",
       "emptyDescription": "Adını yaz, kasa rengini ve beş parçayı seç, sonra Bilgisayarı kaydet. Kaydettiğin kurulum bu sayfada kalır; yeni bilgisayarlar varsayılan olarak özeldir.",
-      "workspace": "Seçili bilgisayar",
       "deleteTitle": "Silme işlemini onayla",
-      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz.",
-      "syncTitle": "Masaüstü senkronizasyonu",
-      "syncDescription": "Otomatik donanım taraması masaüstü istemcisi yayımlandığında sunulacak. Şimdilik bileşenlerini manuel yönetebilirsin."
+      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz."
     },
     "workshop": {
-      "concept": "LTZ Atölyesi'nde bilgisayarını parça parça kur. İşlemci, anakart, bellek, ekran kartı ve depolama aygıtını katalogdan seçersin. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı atölye tamamlar. Kaydettiğin kurulum sayfayı her açtığında burada olur.",
       "firstRunAction": "Kuruluma başla",
       "switcher": "Bilgisayarlarım",
       "newComputer": "Yeni bilgisayar",
       "caseColor": "Kasa rengi",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Montaj sırası",
-      "visibility": {
-        "title": "Görünürlük",
-        "description": "Bilgisayarını kimlerin görebileceğini seç. Yalnız ben seçilirse bilgisayarın gizli kalır."
-      },
       "stage": {
         "title": "Montaj sahnesi",
         "incomplete": "{count, plural, one {Montaj için # parça eksik.} other {Montaj için # parça eksik.}}",
@@ -2158,12 +2187,6 @@
         "fans": "Fanlar",
         "rgb": "RGB aydınlatma",
         "power": "Güç"
-      },
-      "stepState": {
-        "done": "tamamlandı",
-        "current": "şu anki adım",
-        "pending": "bekliyor",
-        "skipped": "parça seçilmediği için atlandı"
       },
       "colors": {
         "BLACK": "Siyah",
@@ -2211,13 +2234,6 @@
         "removeTitle": "Parçayı kaldır",
         "removeDescription": "{model} bu bilgisayardan kaldırılacak.",
         "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.}}"
-      },
-      "auto": {
-        "aio": "360 mm sıvı soğutma",
-        "fans": "7 kasa fanı",
-        "rgb": "RGB aydınlatma",
-        "psu": "Güç kaynağı",
-        "cables": "Temel kablolama"
       }
     },
     "components": {
@@ -2225,17 +2241,12 @@
       "add": "Bileşen ekle",
       "edit": "Bileşeni düzenle",
       "category": "Bileşen türü",
-      "entryMode": "Ekleme yöntemi",
       "manual": "Manuel giriş",
       "catalog": "Katalogdan seç",
       "synced": "Masaüstünden aktarıldı",
-      "selectModel": "Genel model",
-      "noModels": "Katalogda model bulunamadı. Manuel giriş yöntemini kullanabilirsin.",
       "selected": "Seçilen model: {model}",
       "model": "Model adı",
       "brand": "Üretici (isteğe bağlı)",
-      "quantity": "Adet",
-      "specsHint": "Teknik alanlar isteğe bağlıdır. Katalog seçiminde boş alanlar modelin kayıtlı değerlerini kullanır. Katalogda olmayan özellikler türetilmez.",
       "units": "{count} adet",
       "emptyTitle": "Bileşenlerin için hazır",
       "emptyDescription": "İşlemci, ekran kartı, bellek ve diğer bileşenlerini ekleyerek bu bilgisayarı tamamla.",
@@ -2278,18 +2289,11 @@
       "detail": "Kampanya detayı",
       "discount": "%{value} indirim",
       "source": "Kaynak",
-      "observed": "Gözlem zamanı",
-      "validity": "Geçerlilik",
       "product": "Ürünü incele",
-      "visitSource": "Kaynağa git",
       "unsafeUrl": "Kaynak bağlantısı güvenle açılamıyor.",
-      "clearProduct": "Ürün filtresini kaldır",
       "results": "{count, number} geçerli kampanya",
       "emptyTitle": "Şu an geçerli kampanya yok",
-      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin.",
-      "editorRecord": "Editör kampanyası",
-      "aboutTitle": "Kaynağı kontrol et",
-      "priceNotice": "Fiyatlar belirtilen kaynağın gözlem anındaki kayıtlarıdır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et."
+      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin."
     },
     "errors": {
       "400": {
@@ -2347,33 +2351,24 @@
     },
     "visual": {
       "selectProduct": "Karşılaştırmak için {model} seç",
-      "categoryDrawing": "Kategori çizimi · ürün fotoğrafı değil",
       "noSpecs": "Teknik özellik henüz kaydedilmedi.",
       "details": "Detay",
       "removeShort": "Çıkar",
       "compareShort": "Karşılaştır",
       "clearFilters": "Tümünü temizle",
-      "brandsUnavailable": "Üretici listesi yüklenemedi; adla arayabilirsin.",
-      "recordedFilters": "Yalnız kayıtlı teknik bilgilerle filtrelenir. Üretici seçimi isteğe bağlıdır.",
       "chooseCategory": "Teknik filtreler için bir kategori seç. Marka seçimi isteğe bağlıdır.",
       "discover": "KEŞFET.",
-      "compareMotto": "KARŞILAŞTIR.",
-      "buildMotto": "SİSTEMİNİ KUR.",
-      "moreCategories": "Diğer donanım kategorileri",
       "more": "Diğer",
       "results": "Ürün sonuçları",
-      "productsFound": "ürün bulundu",
       "noReviews": "Henüz değerlendirme yok",
       "reviewCount": "{count, number} değerlendirme",
       "reviewSummary": "{rating, number} / 5 · {count, number} değerlendirme",
       "comparisonList": "Karşılaştırma listesi",
       "removeProduct": "{model} ürününü karşılaştırmadan çıkar",
       "openComparison": "Karşılaştırmayı aç",
-      "brandMissing": "Üretici bilgisi belirtilmemiş",
       "yes": "Evet",
       "no": "Hayır",
-      "notRecorded": "Kayıtlı değil",
-      "brandUnknown": "Üretici belirtilmemiş"
+      "notRecorded": "Kayıtlı değil"
     },
     "fields": {
       "CPU": {
@@ -2521,7 +2516,8 @@
         "limitDescription": "Bu yoruma daha fazla yanıt eklenemez.",
         "mine": "Senin yorumun",
         "writeReply": "Yanıt yaz",
-        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?"
+        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?",
+        "replyPlaceholder": "Bu yoruma yanıtını yaz"
       },
       "report": {
         "action": "Bildir",
@@ -2550,9 +2546,9 @@
         "restored": "Yarım kalan taslağın geri yüklendi (son kayıt: {time}).",
         "discard": "Taslağı sil"
       },
-      "headerDescription": "Oyuncuların paylaştığı fırsatları ve indirimleri keşfet.",
       "discount": "%{percent} indirim",
       "opensNewTab": "yeni sekmede açılır",
+      "visitStore": "{domain} sitesine git",
       "clearFilters": "Filtreleri temizle",
       "viewLabel": "Görünüm",
       "viewGrid": "Kart görünümü",
@@ -2632,6 +2628,7 @@
       "games": "Oyunlar",
       "hardware": "Donanım",
       "performance": "Performans",
+      "hardwareReviews": "Donanım Değerlendirmelerim",
       "friends": "Arkadaşlar"
     },
     "stats": {

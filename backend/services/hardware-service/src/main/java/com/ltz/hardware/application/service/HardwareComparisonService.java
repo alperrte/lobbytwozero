@@ -24,6 +24,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Yan yana karşılaştırma. Profil ve profil bileşeni karşılaştırmasında iki taraf da isteyen kullanıcıya ait
+ * olmalıdır (aksi 404). Katalog karşılaştırması iki aktif ürünün aynı kategoride olmasını ister. Kapasite
+ * toplamı yalnız bilinen kapasiteleri sayar; kapasitesi bilinmeyen adetler ayrı raporlanır.
+ */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class HardwareComparisonService {
@@ -42,6 +47,7 @@ public class HardwareComparisonService {
         this.mapper = mapper;
     }
 
+    /** İki profil de çağıranın olmalıdır; sayımlar tek toplu sorguyla ({@code countsByProfiles}) alınır. */
     public HardwareComparisonResponse<HardwareProfileComparisonItem> profiles(CompareHardwareIdsRequest request) {
         var userId = actor.requireUserId();
         var left = owned(request.leftId(), userId);
@@ -50,10 +56,15 @@ public class HardwareComparisonService {
         return new HardwareComparisonResponse<>(summary(left, counts), summary(right, counts));
     }
 
+    /** Sahiplik denetimi (IDOR): başkasının veya olmayan profil aynı 404 ile döner. */
     private HardwareProfile owned(UUID id, UUID userId) {
         return profiles.findByIdAndUserId(id, userId).orElseThrow(HardwareNotFoundException::new);
     }
 
+    /**
+     * Toplu sayımdan bu profile ait satırları ayıklar. Kayıtsız kategori 0/0 görünür; RAM ve depolama için bilinen
+     * kapasite toplamı ile kapasitesi bilinmeyen adet ayrı tutulur (bilinmeyen adet 0 GB sayılmaz).
+     */
     private HardwareProfileComparisonItem summary(HardwareProfile profile,
             List<HardwareComponentRepository.ProfileCategoryCount> counts) {
         var categories = new EnumMap<ComponentCategory, ComponentCountResponse>(ComponentCategory.class);
@@ -70,6 +81,7 @@ public class HardwareComparisonService {
         return new HardwareProfileComparisonItem(profile.getId(), profile.getDeviceType(), categories, ram, storage);
     }
 
+    /** Her iki bileşen de çağıranın profillerinden olmalıdır ve aynı kategoride olmalıdır. */
     public HardwareComparisonResponse<HardwareTechnicalComparisonItem> components(CompareHardwareComponentsRequest request) {
         var userId = actor.requireUserId();
         var left = component(request.left(), userId);
@@ -78,6 +90,7 @@ public class HardwareComparisonService {
         return new HardwareComparisonResponse<>(technical(left), technical(right));
     }
 
+    /** Önce profil sahipliği, sonra bileşenin o profile ait olması denetlenir; biri tutmazsa 404. */
     private HardwareComponent component(CompareHardwareComponentsRequest.Reference ref, UUID userId) {
         owned(ref.profileId(), userId);
         return components.findByIdAndProfileId(ref.componentId(), ref.profileId()).orElseThrow(HardwareNotFoundException::new);
@@ -88,6 +101,7 @@ public class HardwareComparisonService {
                 component.getQuantity(), mapper.toSpecificationsResponse(component.getSpecifications()));
     }
 
+    /** Katalog ürünleri herkese açık bilgidir; yalnız kimlik doğrulanır, iki ürün aktif ve aynı kategoride olmalıdır. */
     public HardwareComparisonResponse<HardwareTechnicalComparisonItem> catalogProducts(CompareHardwareIdsRequest request) {
         actor.requireUserId();
         var left = activeProduct(request.leftId());
@@ -96,6 +110,7 @@ public class HardwareComparisonService {
         return new HardwareComparisonResponse<>(technical(left), technical(right));
     }
 
+    /** Arşivli veya olmayan ürün 404 döner. */
     private HardwareProduct activeProduct(UUID id) {
         return products.findByIdAndStatus(id, CatalogStatus.ACTIVE).orElseThrow(HardwareNotFoundException::new);
     }

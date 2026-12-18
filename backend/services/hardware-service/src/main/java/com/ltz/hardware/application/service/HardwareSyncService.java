@@ -5,6 +5,7 @@ import com.ltz.hardware.api.dto.response.HardwareSyncReceiptResponse;
 import com.ltz.hardware.application.mapper.HardwareSyncMapper;
 import com.ltz.hardware.application.port.HardwareSyncDeviceAccess;
 import com.ltz.hardware.domain.entity.HardwareComponent;
+import com.ltz.hardware.domain.entity.HardwareProfile;
 import com.ltz.hardware.domain.entity.HardwareScan;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
@@ -20,6 +21,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Masaüstü cihazından gelen taramayı profile uygular. Cihaz doğrulanır, profil kilitlenir ve geçerli izin ile
+ * izin kuşağı denetlenir. Aynı {@code Idempotency-Key} ile tekrar gelen istek, içerik parmak izi aynıysa kayıtlı
+ * yanıtı döner, farklıysa çakışmadır. Sıra numarası geriye gidemez.
+ */
 @Service
 public class HardwareSyncService {
     private final HardwareProfileRepository profiles;
@@ -37,6 +43,12 @@ public class HardwareSyncService {
         this.access = access; this.mapper = mapper; this.limits = limits; this.receipts = receipts;
     }
 
+    /**
+     * Taramayı uygular. Sıra önemlidir: önce yineleme (aynı anahtar) kontrolü yapılır, çünkü ilk uygulama profil sürümünü
+     * artırmıştır ve yeniden deneme eski sürümle gelir; yineleme değilse sürüm ve tarama zamanı doğrulanır, sıra ilerletilir,
+     * bileşenler uzlaştırılır ve makbuz saklanır. Zaman {@code MICROS} duyarlığına kırpılır, çünkü veritabanı mikrosaniye
+     * saklar; böylece saklanan ve döndürülen zaman aynıdır. Hepsi tek işlemdedir, hata olursa sıra ilerlemez.
+     */
     @Transactional
     public HardwareSyncReceiptResponse apply(UUID profileId, UUID key, ApplyHardwareSyncRequest request, String peer) {
         var device = access.requireDevice();
@@ -49,7 +61,7 @@ public class HardwareSyncService {
         var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var cached = receipts.findLive(profileId, key, now);
         if (cached.isPresent()) {
-            if (!cached.get().requestHash().equals(hash)) throw new HardwareConflictException();
+            if (!mapper.sameRequest(cached.get().requestHash(), hash, profileId, device, request, scan)) throw new HardwareConflictException();
             return mapper.decode(cached.get().responseBody());
         }
         profile.requireVersion(request.profileVersion());
@@ -66,12 +78,18 @@ public class HardwareSyncService {
 
     private record Changes(int created, int updated, int removed) { }
 
+    /**
+     * DESKTOP_SYNC kaynaklı bileşenleri tarama ile uzlaştırır: yeni olan eklenir, olan güncellenir, taramada olmayan
+     * silinir. Elle girilen (MANUAL) bileşenlere dokunulmaz; profil toplamı en fazla
+     * {@value HardwareProfile#MAX_COMPONENTS} bileşen olabilir.
+     */
     private Changes synchronize(UUID profileId, HardwareScan scan) {
-        if (components.countByProfileIdAndSource(profileId, "MANUAL") + scan.components().size() > 200) {
+        var manualCount = components.countByProfileIdAndSource(profileId, HardwareComponent.SOURCE_MANUAL);
+        if (manualCount + scan.components().size() > HardwareProfile.MAX_COMPONENTS) {
             throw new IllegalArgumentException("Profil bileşen sınırı aşıldı");
         }
         var remaining = new HashMap<UUID, HardwareComponent>();
-        components.findAllByProfileIdAndSource(profileId, "DESKTOP_SYNC")
+        components.findAllByProfileIdAndSource(profileId, HardwareComponent.SOURCE_DESKTOP_SYNC)
                 .forEach(c -> remaining.put(c.getSyncComponentKey(), c));
         int created = 0;
         int updated = 0;

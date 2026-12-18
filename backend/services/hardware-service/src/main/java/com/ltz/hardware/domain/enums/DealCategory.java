@@ -1,6 +1,6 @@
 package com.ltz.hardware.domain.enums;
 
-/** Controlled deal categories; OTHER keeps the forum open to any legitimate offer. */
+/** Kontrollü fırsat kategorileri; OTHER, forumu her meşru fırsata açık tutar. */
 public enum DealCategory {
     HARDWARE, SOFTWARE, GAMES, PHONES_TABLETS, CLOTHING, GROCERY, HOME, SERVICES, OTHER
 }

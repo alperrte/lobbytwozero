@@ -10,7 +10,7 @@ Kampanyalar sayfası yalnız admin kataloğunu (`hardware_campaigns`) gösteriyo
 - Upvote/downvote (V196): kullanıcı başına gönderi başına bir oy, yön değiştirilebilir ve geri alınabilir. Yanıtlar tek seviye.
 - Sıralama NEW / POPULAR (son 7 gün, `(upvote − downvote)*2 + yorum`) / COMMENTED; hepsinde `createdAt DESC, id DESC`.
 - Düz metin, yalnız https bağlantı. Kayıtlı bağlantı sunucu tarafından çağrılmaz; tek dış çağrı bağlantı önizlemesidir (aşağıda). Arayüzdeki "doğrulanmamış" etiketi kullanıcı isteğiyle kaldırıldı (2026-11-30).
-- `authorId` principal'dan gelir, yanıtta yalnız `mine`.
+- `authorId` principal'dan gelir. Gönderi yanıtlarında yalnız `mine` döner (gönderi yazarsızdır). Yorum yanıtları (BE-07) görünür yorumda `authorId` taşır; silinmiş yorumda `authorId` null'dır, böylece silinen yorum yazarını ele vermez. Sebep: arayüzün yorum yazarının adını/avatarını User servisinin herkese açık toplu ucundan (`POST /api/v1/user/profiles/batch`) çözebilmesi. `mine` ve silme yetkisi (yalnız sahibi) değişmedi.
 - Sayaçlar atomik SQL ile güncellenir; yazar düzenlemesi oy/yorum yüzünden 409 almaz.
 - Ayrı `hardware_deal_audit` tablosu (append-only); outbox yok.
 

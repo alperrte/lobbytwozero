@@ -26,6 +26,27 @@ class IcecatSpecificationMappingTest {
         assertThat(output.get(key).number()).isEqualByComparingTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "STORAGE,ssd capacity,1.123456,MB,capacityGb,0.001123",
+        "STORAGE,ssd capacity,1.123457,MB,capacityGb,0.001123",
+        "STORAGE,ssd capacity,1.123500,MB,capacityGb,0.001124",
+        "CPU,processor cache,1.999999,KB,cacheMb,0.002"
+    })
+    void roundsSubKilobyteConversionsHalfUpToSixDecimalsInsteadOfThrowing(ComponentCategory category, String feature,
+            String raw, String unit, String key, String expected) {
+        var output = new HashMap<String, Value>();
+        IcecatSpecificationMapping.map(output, category, feature, raw, unit, "test-feature");
+        assertThat(output.get(key).number()).isEqualByComparingTo(expected);
+    }
+
+    @Test
+    void dropsValuesThatRoundToZero() {
+        var output = new HashMap<String, Value>();
+        IcecatSpecificationMapping.map(output, ComponentCategory.STORAGE, "ssd capacity", "0.000001", "MB", "tiny");
+        assertThat(output).isEmpty();
+    }
+
     @Test
     void keepsTextAndFirstObservationAndDoesNotGuessUnsupportedValues() {
         var output = new HashMap<String, Value>();

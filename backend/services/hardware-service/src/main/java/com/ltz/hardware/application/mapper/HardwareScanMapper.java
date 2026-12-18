@@ -5,6 +5,7 @@ import com.ltz.hardware.api.dto.response.HardwareScanPreviewResponse;
 import com.ltz.hardware.domain.entity.HardwareScan;
 import org.springframework.stereotype.Component;
 
+/** Tarama isteğini bellek içi değer nesnesine ve önizleme yanıtına çevirir; önizleme kayıt oluşturmaz. */
 @Component
 public class HardwareScanMapper {
     private final HardwareComponentMapper components;

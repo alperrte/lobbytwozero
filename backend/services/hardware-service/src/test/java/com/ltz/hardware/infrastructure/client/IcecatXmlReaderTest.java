@@ -33,7 +33,7 @@ class IcecatXmlReaderTest {
         assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of("1", ComponentCategory.CPU,
                 "2", ComponentCategory.MOTHERBOARD, "3", ComponentCategory.RAM, "4", ComponentCategory.STORAGE));
         assertThatThrownBy(() -> IcecatXmlReader.taxonomy(input("<Categories/>")))
-                .hasMessage("Incomplete category mapping");
+                .hasMessage("Kategori eşlemesi eksik");
     }
 
     @Test

@@ -4,7 +4,11 @@ import { useRef, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/utils/cn";
 
-export const profileTabs = ["overview", "activity", "games", "hardware", "performance", "friends"] as const;
+/**
+ * Sekme listesi yalnız KENDİ profilinde (`ProfileView`) kullanılır; başkasının profili (`PlayerProfile`) sekme çubuğu çizmez.
+ * `hardwareReviews` (Donanım Değerlendirmelerim) bu yüzden başkasına görünmez ve paneline ulaşılamaz.
+ */
+export const profileTabs = ["overview", "activity", "games", "hardware", "performance", "hardwareReviews", "friends"] as const;
 export type ProfileTabId = (typeof profileTabs)[number];
 
 export function tabId(prefix: string, tab: ProfileTabId): string {
