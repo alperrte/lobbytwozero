@@ -11,7 +11,8 @@ import { cn } from "@/shared/utils/cn";
  * - `outline`: saydam zemin, kontrol kenarlığı.
  * - `ghost`: kenarlık görünmez, hover'da yükseltilmiş yüzey.
  * - `quiet`: `ghost` gibi; metin ikincil renkte, hover'da birincil (yorum ve kart üzerindeki ikincil eylemler).
- * - `destructive`: yıkıcı eylem; mevcut `dangerMenuItemClass` ile aynı semantik tokenlar (`primary` + `brand-text`).
+ * - `destructive`: yıkıcı eylem; mevcut `dangerMenuItemClass` ile aynı semantik tokenlar (`primary` + `brand-text`). Hover
+ *   zemini `primary/15`: `/20` açık temada metin kontrastını 4,24:1 değerine düşürüyordu (WCAG 1.4.3 için 4,5:1 gerekir).
  * - `icon`: yalnız ikonlu düğme; 44x44, aynı yarıçap. `aria-label` zorunludur (çağıran verir). Başka bir varyant da
  *   `iconOnly` ile aynı kare ölçüyü alır.
  *
@@ -31,7 +32,7 @@ const variants: Record<HardwareButtonVariant, string> = {
   outline: "border-control-border bg-transparent text-text-primary hover:bg-surface-elevated",
   ghost: "border-transparent bg-transparent text-text-primary hover:bg-surface-elevated",
   quiet: "border-transparent bg-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary",
-  destructive: "border-primary/40 bg-primary/10 text-brand-text hover:border-primary hover:bg-primary/20",
+  destructive: "border-primary/40 bg-primary/10 text-brand-text hover:border-primary hover:bg-primary/15",
   icon: "border-control-border bg-surface text-text-primary hover:bg-surface-elevated"
 };
 

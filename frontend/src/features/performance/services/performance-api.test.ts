@@ -50,9 +50,9 @@ describe("Performance API", () => {
   });
   it("encodes experience filters and unpublish identifiers", async () => {
     vi.mocked(apiRequest).mockResolvedValue({});
-    await performanceApi.experiences({ gameId: "g/1", hardwareProfileId: "p1", similarOnly: true, resolution: "1920x1080", graphicsPreset: "ULTRA", page: 1 }, new AbortController().signal);
-    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences?page=1&size=12&gameId=g%2F1&hardwareProfileId=p1&similarOnly=true&resolution=1920x1080&graphicsPreset=ULTRA", expect.any(Object));
-    await performanceApi.experiences({ similarOnly: true, page: 0 }, new AbortController().signal);
+    await performanceApi.experiences({ gameId: "g/1", resolution: "1920x1080", graphicsPreset: "ULTRA", page: 1 }, new AbortController().signal);
+    expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences?page=1&size=12&gameId=g%2F1&resolution=1920x1080&graphicsPreset=ULTRA", expect.any(Object));
+    await performanceApi.experiences({ page: 0 }, new AbortController().signal);
     expect(apiRequest).toHaveBeenLastCalledWith("/api/v1/performance/experiences?page=0&size=12", expect.any(Object));
     document.cookie = "XSRF-TOKEN=test-csrf; path=/";
     await performanceApi.unpublishExperience("a/b", new AbortController().signal);

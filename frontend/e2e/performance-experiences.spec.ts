@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { installAuthorCards } from "./fixtures/author-cards";
 import { chooseOption } from "./fixtures/select";
 
 // Browser contract fixtures with ONE in-memory fake backend shared by two separate browser contexts (two accounts).
@@ -10,6 +11,8 @@ const accounts = {
 } as const;
 type Who = keyof typeof accounts;
 const hardware = { cpuName: "Ryzen 5 7600", gpuName: "GeForce RTX 4060", ramGb: 32 };
+// Yalnız test: yazar kartı sahte User toplu uç yanıtından gelir (gerçek kullanıcı verisi değildir).
+const authorCards = [{ userId: accounts.one.accountId, username: "fixture_one", displayName: "Fixture Oyuncu Bir" }];
 
 type Stored = { id: string; owner: Who; requestId: string; values: { resolution: string; graphicsPreset: string; avgFps: number; note?: string }; published: boolean; version: number };
 
@@ -36,9 +39,9 @@ async function install(context: BrowserContext, page: Page, who: Who, backend: B
     const reply = (json: unknown, status = 200) => route.fulfill({ json, status, headers });
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const card = (item: Stored, asMine: boolean) => ({
-      id: item.id, gameId, gameTitle: "Fixture Game", hardware, resolution: item.values.resolution, graphicsPreset: item.values.graphicsPreset,
+      id: item.id, authorId: accounts[item.owner].accountId, gameId, gameTitle: "Fixture Game", hardware, resolution: item.values.resolution, graphicsPreset: item.values.graphicsPreset,
       avgFps: item.values.avgFps, note: item.values.note ?? null, publishedAt: "2026-11-02T10:00:00Z",
-      matchReasons: asMine || url.searchParams.get("hardwareProfileId") !== me.profileId ? [] : ["SAME_GPU"], mine: asMine
+      mine: asMine
     });
     if (path === "/api/v1/auth/me") return reply({ accountId: me.accountId, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" });
     if (path === "/api/v1/user/me") return reply({ userId: me.accountId, displayName: `Player ${who}`, username: who, avatarUrl: null });
@@ -119,6 +122,8 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   const pageTwo = await contextTwo.newPage();
   await install(contextOne, pageOne, "one", backend);
   await install(contextTwo, pageTwo, "two", backend);
+  // Yazar kartları yalnız ikinci hesapta (okuyucu) gerekir; fikstür CSRF çerezi birinci hesabın jeton doğrulamasını bozmasın diye orada kurulmaz.
+  await installAuthorCards(pageTwo, authorCards);
 
   // Account 1 publishes: explicit consent is required.
   await pageOne.goto("/tr/performans/panel");
@@ -137,26 +142,30 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   expect(backend.publishBodies).toHaveLength(1);
   expect(backend.publishBodies[0]).toMatchObject({ gameId, hardwareProfileId: accounts.one.profileId, resolution: "1920x1080", graphicsPreset: "HIGH", avgFps: 87.5, note: "Akıcı çalıştı", consent: true });
   // Own shares are managed from the profile, not from the performance page.
-  await expect(pageOne.getByRole("region", { name: "Paylaşımlarım" })).toHaveCount(0);
-  await pageOne.getByRole("link", { name: /profilindeki Performans sekmesinden/ }).click();
-  await pageOne.getByRole("tab", { name: "Performans", exact: true }).click();
-  const mine = pageOne.getByRole("region", { name: "Paylaşımlarım" });
+  await expect(pageOne.getByRole("region", { name: "Performans Değerlendirmelerim" })).toHaveCount(0);
+  await pageOne.getByRole("link", { name: /profilindeki Performans Değerlendirmelerim sekmesinden/ }).click();
+  await pageOne.getByRole("tab", { name: "Performans Değerlendirmelerim", exact: true }).click();
+  const mine = pageOne.getByRole("region", { name: "Performans Değerlendirmelerim" });
   await expect(mine.getByTestId("my-experience")).toContainText("Yayında");
 
-  // Account 2 opens the feed without picking a game: its first computer is preselected, so the similar-system card shows at once.
+  // Account 2 opens the feed: no computer filter exists, all shared experiences are listed with their author.
   await pageTwo.goto("/tr/performans/panel");
-  const discovery = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
+  const discovery = pageTwo.getByRole("region", { name: "Paylaşılan performans deneyimleri" });
+  await expect(discovery.getByRole("combobox", { name: "Bilgisayarım" })).toHaveCount(0);
   const cards = discovery.getByTestId("experience-card");
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText("Fixture Game");
-  await expect(cards.first()).toContainText("Aynı ekran kartı");
+  await expect(cards.first()).toContainText("Fixture Oyuncu Bir");
+  await expect(cards.first()).not.toContainText("Aynı ekran kartı");
   await expect(cards.first()).toContainText("87.5 FPS");
   await expect(cards.first()).toContainText("1920x1080");
   await expect(cards.first()).toContainText("Oyuncu beyanı");
   await expect(cards.first()).toContainText("Akıcı çalıştı");
-  expect(backend.sharedUrls.some((entry) => entry.includes(`hardwareProfileId=${accounts.two.profileId}`) && !entry.includes("gameId="))).toBe(true);
+  expect(backend.sharedUrls.length).toBeGreaterThan(0);
+  expect(backend.sharedUrls.some((entry) => entry.includes("hardwareProfileId="))).toBe(false);
+  // Yazar yalnız oyuncu profiline bağlanır; bilgisayar kimliği ve adı kartta yer almaz.
+  await expect(cards.first().getByRole("link", { name: /Fixture Oyuncu Bir/ })).toHaveAttribute("href", new RegExp(`/tr/oyuncular/${accounts.one.accountId}$`));
   const html = await cards.first().innerHTML();
-  expect(html).not.toContain(accounts.one.accountId);
   expect(html).not.toContain(accounts.one.profileId);
   expect(html).not.toContain("Fixture computer");
 
@@ -171,7 +180,7 @@ test("two accounts: one publishes, the other finds a similar-system report, unpu
   await mine.getByRole("button", { name: "Yayından kaldır" }).click();
   await expect(mine.getByTestId("my-experience")).toContainText("Yayında değil");
   await pageTwo.reload();
-  const again = pageTwo.getByRole("region", { name: "Benzer sistemlerden deneyimler" });
+  const again = pageTwo.getByRole("region", { name: "Paylaşılan performans deneyimleri" });
   await expect(again.getByText("Henüz paylaşılmış deneyim yok")).toBeVisible();
   await expect(again.getByTestId("experience-card")).toHaveCount(0);
 
@@ -209,7 +218,8 @@ test("mobile: share form and discovery fit without horizontal scroll", async ({ 
   const backend = createBackend();
   await install(context, page, "one", backend);
   await page.goto("/tr/performans/panel");
-  await expect(page.getByRole("combobox", { name: "Bilgisayarım" })).toBeEnabled();
+  await expect(page.getByRole("combobox", { name: "Bilgisayarım" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filtreler", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await fillShareForm(page, "one");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -221,14 +231,40 @@ test("hardware failure can be retried and computers past the third page can be c
   await install(context, page, "one", createBackend(), hardware);
   await page.goto("/tr/performans/panel");
   const main = page.getByRole("main");
+  // Bilgisayarlar yalnız paylaşım formu açıkken yüklenir; akışta donanım isteği yoktur.
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await main.getByRole("button", { name: "Deneyim paylaş", exact: true }).click();
   const error = main.getByRole("alert");
   await expect(error).toContainText("Bağımlı servis");
   await expect(main.getByText("Kayıtlı bilgisayarın yok.")).toHaveCount(0);
   hardware.computersUnavailable = false;
   await error.getByRole("button").click();
-  await main.getByRole("button", { name: "Deneyim paylaş", exact: true }).click();
   const computer = main.locator("#share-computer");
   await computer.click();
   await page.getByRole("option", { name: "Fixture computer page 4" }).click();
   await expect(computer).toHaveText("Fixture computer page 4");
+});
+
+// WCAG 1.4.10: 320 CSS px genişlikte Performans akışı ve paylaşım formu yatay kaydırma olmadan yeniden akar.
+test.describe("320px yeniden akış", () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  test("akış kartları, filtre paneli ve paylaşım formu yatay taşmaz", async ({ page, context }) => {
+    const backend = createBackend();
+    // Fikstür: başka bir hesabın yayımlanmış deneyimi akışta yazar satırıyla görünür.
+    backend.store.push({ id: crypto.randomUUID(), owner: "one", requestId: "fixture-request", values: { resolution: "1920x1080", graphicsPreset: "HIGH", avgFps: 87.5, note: "Fixture not" }, published: true, version: 0 });
+    await install(context, page, "two", backend);
+    // Uzun görünen ad ve kullanıcı adı yazar satırında kısaltılır; kartı 320px'in dışına itmez.
+    await installAuthorCards(page, [{ userId: accounts.one.accountId, username: "fixture_long_username_example", displayName: "Fixture Oyuncu Çok Uzun Görünen Adı Örneği" }]);
+    await page.goto("/tr/performans/panel");
+    await expect(page.getByTestId("experience-card")).toHaveCount(1);
+    await expect(page.getByTestId("experience-card")).toContainText("Fixture Oyuncu Çok Uzun Görünen Adı Örneği");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Filtreler", exact: true }).click();
+    await expect(page.locator("#discover-resolution")).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await fillShareForm(page, "two");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
 });

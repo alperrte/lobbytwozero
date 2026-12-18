@@ -16060,8 +16060,9 @@ bilgisayar profili kimliği, katalog ürün kimlikleri, bilgisayar adı, seri nu
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
-Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
-Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları; uç oturum istediği için misafire giriş bağlantısı gösterilir)
+Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx` Hardware araç çubuğuyla, `experience-share.tsx`; kartlar `experience-card.tsx` ile `authorId` üzerinden yazar satırı ve yayın tarihi gösterir. `matchReasons` yanıtta kalır, arayüz kullanmaz; "Bilgisayarım" filtresi arayüzden kaldırıldı)
+Profil: IMPLEMENTED (`GET /experiences/mine` yönetimi "Performans Değerlendirmelerim" sekmesinde: `profile-performance.tsx` → `my-experiences.tsx`)
+Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları aynı kart ve yazar satırıyla; uç oturum istediği için misafire giriş bağlantısı gösterilir)
 API Gateway üzerinden /api/v1/performance/experiences/**
 
 Diğer mikroservisler:
@@ -16072,9 +16073,10 @@ INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrati
 önizleme ve sızıntı yokluğu, kartta `authorId` dönmesi ve cihaz/profil kimliği olmaması, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
 retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
 düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
-FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`
-(iki ayrı tarayıcı bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 benzer sistem kartını görür, yayından
-kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px).
+FRONTEND PASS (2026-12-18): Vitest (API gövde/CSRF/kodlama, taslak doğrulama, `authorId` ile yazar satırı, oyun araması
+klavye/Escape, profil sekmesi yönetim eylemleri) ve Playwright `e2e/performance-experiences.spec.ts` (iki ayrı tarayıcı
+bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 kartı yazar bağlantısıyla görür, yayından kaldırınca kaybolur;
+kısmi hata sonrası aynı clientRequestId ile tekrar; 320px'te uzun yazar adıyla yatay taşma yok).
 CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle
 üç test hesabı, beş donanım profili ve üç oyunda yayınlama, benzerlik, filtreleme, oyun sekmesi,
 düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı.
