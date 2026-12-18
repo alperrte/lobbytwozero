@@ -20,6 +20,7 @@ class PerformanceSessionDomainTest {
     private static final Instant T0 = Instant.parse("2026-01-01T10:00:00Z");
     private static final URI GAME = URI.create("http://game:8080");
     private static final URI HARDWARE = URI.create("https://hardware.example");
+    private static final URI USER = URI.create("http://user-service:8080");
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
 
     private static PerformanceSession active() {
@@ -197,10 +198,11 @@ class PerformanceSessionDomainTest {
 
     @Test
     void clientPropertiesAcceptOriginsAndBuildContractUris() {
-        var properties = new PerformanceClientProperties(GAME, HARDWARE, TIMEOUT, Duration.ofSeconds(30));
+        var properties = new PerformanceClientProperties(GAME, HARDWARE, USER, TIMEOUT, Duration.ofSeconds(30));
         assertThat(properties.gamesBatchUri()).hasToString("http://game:8080/api/v1/game/games/batch");
         assertThat(properties.hardwareProfilesBatchUri()).hasToString("https://hardware.example/api/v1/hardware/profiles/batch");
-        assertThat(new PerformanceClientProperties(URI.create("http://game:8080/"), HARDWARE, TIMEOUT, TIMEOUT)
+        assertThat(properties.userProfilesBatchUri()).hasToString("http://user-service:8080/api/v1/user/profiles/batch");
+        assertThat(new PerformanceClientProperties(URI.create("http://game:8080/"), HARDWARE, USER, TIMEOUT, TIMEOUT)
                 .gamesBatchUri()).hasToString("http://game:8080/api/v1/game/games/batch");
     }
 
@@ -209,17 +211,19 @@ class PerformanceSessionDomainTest {
         for (String bad : new String[]{"ftp://game", "http://user:pw@game:8080", "http://game:8080/x", "http://game:8080?a=1",
                 "http://game:8080#f", "/relative", "game:8080"}) {
             URI badUri = URI.create(bad);
-            assertThatThrownBy(() -> new PerformanceClientProperties(badUri, HARDWARE, TIMEOUT, TIMEOUT)).as(bad)
+            assertThatThrownBy(() -> new PerformanceClientProperties(badUri, HARDWARE, USER, TIMEOUT, TIMEOUT)).as(bad)
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, badUri, TIMEOUT, TIMEOUT)).as(bad)
+            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, badUri, USER, TIMEOUT, TIMEOUT)).as(bad)
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, HARDWARE, badUri, TIMEOUT, TIMEOUT)).as(bad)
                     .isInstanceOf(IllegalArgumentException.class);
         }
-        assertThatThrownBy(() -> new PerformanceClientProperties(null, HARDWARE, TIMEOUT, TIMEOUT))
+        assertThatThrownBy(() -> new PerformanceClientProperties(null, HARDWARE, USER, TIMEOUT, TIMEOUT))
                 .isInstanceOf(IllegalArgumentException.class);
         for (Duration bad : new Duration[]{null, Duration.ZERO, Duration.ofSeconds(-1), Duration.ofSeconds(31)}) {
-            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, HARDWARE, bad, TIMEOUT)).as(String.valueOf(bad))
+            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, HARDWARE, USER, bad, TIMEOUT)).as(String.valueOf(bad))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, HARDWARE, TIMEOUT, bad)).as(String.valueOf(bad))
+            assertThatThrownBy(() -> new PerformanceClientProperties(GAME, HARDWARE, USER, TIMEOUT, bad)).as(String.valueOf(bad))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

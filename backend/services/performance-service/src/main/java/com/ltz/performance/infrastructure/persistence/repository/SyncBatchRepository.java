@@ -23,6 +23,7 @@ public class SyncBatchRepository {
     public record StoredBatch(UUID id, String requestHash, int sampleCount, int storedCount, int duplicateCount,
             Instant receivedAt) { }
 
+    /** Süresi dolmamış makbuzu arar; süresi dolan anahtar yeniden kullanılabilir (tekrar koruması sınırlı süreli). */
     public Optional<StoredBatch> findLive(UUID deviceLinkId, UUID idempotencyKey, Instant now) {
         return jdbc.query("""
                 SELECT id,request_hash,sample_count,stored_count,duplicate_count,received_at FROM sync_batches
@@ -32,7 +33,12 @@ public class SyncBatchRepository {
                 deviceLinkId, idempotencyKey, Timestamp.from(now)).stream().findFirst();
     }
 
-    /** @return false ise cihazın canlı makbuz kapasitesi dolmuştur. */
+    /**
+     * Önce süresi dolan makbuzları temizler, sonra cihaz başına canlı makbuz sayısına bakar: bir cihazın tablo büyümesini
+     * sınırsız artırması önlenir.
+     *
+     * @return false ise cihazın canlı makbuz kapasitesi dolmuştur.
+     */
     public boolean hasCapacity(UUID deviceLinkId, Instant now) {
         jdbc.update("DELETE FROM sync_batches WHERE device_link_id=? AND expires_at<=?",
                 deviceLinkId, Timestamp.from(now));
@@ -54,6 +60,7 @@ public class SyncBatchRepository {
 
     public record NewBatch(BatchKey key, BatchContent content, SampleOutcome outcome) { }
 
+    /** Makbuzu yazar; yaşam süresi {@link #RETENTION_SECONDS}. Çağıranın işlemi içinde çalışır (örneklerle birlikte kalıcı olur). */
     public StoredBatch store(NewBatch batch, Instant now) {
         var key = batch.key();
         var content = batch.content();

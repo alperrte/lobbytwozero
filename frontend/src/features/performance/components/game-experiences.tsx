@@ -6,7 +6,7 @@ import { useSession } from "@/features/auth";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { usePerformanceQuery } from "../hooks/use-performance-query";
 import { performanceApi } from "../services/performance-api";
-import { ExperienceCard } from "./experience-feed";
+import { ExperienceList } from "./experience-card";
 import { control, PerformanceError } from "./performance-ui";
 
 function Body({ gameId, accountId }: { gameId: string; accountId: string }) {
@@ -19,9 +19,7 @@ function Body({ gameId, accountId }: { gameId: string; accountId: string }) {
     {result.error ? <PerformanceError error={result.error} retry={result.reload} /> : null}
     {data ? <p className="text-sm text-text-secondary" role="status">{t("count", { count: data.totalElements })}</p> : null}
     {data && data.items.length === 0 ? <p className="rounded-panel border border-dashed border-border p-5 text-sm text-text-secondary">{t("gameEmpty")}</p> : null}
-    {data?.items.length ? <ul className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
-      {data.items.map((item) => <li key={item.id} className="contents"><ExperienceCard item={item} /></li>)}
-    </ul> : null}
+    {data?.items.length ? <ExperienceList items={data.items} /> : null}
     {data && (page > 0 || data.hasNext) ? <nav aria-label={t("pagination")} className="flex gap-2">
       <button type="button" className={control} disabled={page === 0} onClick={() => setPage(page - 1)}>{t("previous")}</button>
       <button type="button" className={control} disabled={!data.hasNext} onClick={() => setPage(page + 1)}>{t("next")}</button>

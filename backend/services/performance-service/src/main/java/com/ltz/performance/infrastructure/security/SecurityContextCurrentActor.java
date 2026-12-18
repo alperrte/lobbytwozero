@@ -8,6 +8,10 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/**
+ * {@link CurrentActor} uygulaması: doğrulanmış kullanıcıyı güvenlik bağlamından okur ve hesap silme çiti varsa reddeder,
+ * böylece silinmekte olan hesap yeni yazma yapamaz.
+ */
 @Component
 public class SecurityContextCurrentActor implements CurrentActor {
     private final PerformanceAccountAccessGuard guard;

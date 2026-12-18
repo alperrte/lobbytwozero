@@ -20,6 +20,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * PERF-01: kullanıcının Auth'taki cihazlarını Performance'a bağlama uçları. Sahiplik her zaman Auth cihaz
+ * listesinden doğrulanır; istemcinin söylediği cihaz kimliğine güvenilmez. Kullanıcı kimliği yalnız {@link CurrentActor}'dan gelir.
+ */
 @RestController
 @RequestMapping("/api/v1/performance/devices")
 public class DeviceLinkController {

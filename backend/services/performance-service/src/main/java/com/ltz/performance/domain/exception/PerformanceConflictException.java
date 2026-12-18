@@ -1,5 +1,9 @@
 package com.ltz.performance.domain.exception;
 
+/**
+ * Durum çakışması (HTTP 409). {@code code} istemcinin makine tarafından okuduğu kararlı hata kodudur; iletiye
+ * kişisel veri konmaz.
+ */
 public class PerformanceConflictException extends RuntimeException {
     public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
     public static final String DEVICE_LINK_CONFLICT = "DEVICE_LINK_CONFLICT";

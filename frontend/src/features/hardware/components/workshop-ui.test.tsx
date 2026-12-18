@@ -239,8 +239,11 @@ describe("Bilgisayarlarım ekranı", () => {
     const save = within(visibility).getByRole("button", { name: tr.Hardware.common.save });
     fireEvent.change(screen.getByRole("textbox", { name: tr.Hardware.profiles.name }), { target: { value: "Yeni ad" } });
     expect(screen.getByText(w.builder.dirty)).toBeInTheDocument();
-    fireEvent.click(within(visibility).getByRole("combobox", { name: tr.Hardware.privacy.profileVisibility }));
-    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: tr.Hardware.visibility.FRIENDS }));
+    // Görünürlük seçimi gizlilik verisi gelene kadar kapalıdır; yavaş CI'da tıklama boşa gitmesin diye önce açılmasını bekle.
+    const visibilitySelect = within(visibility).getByRole("combobox", { name: tr.Hardware.privacy.profileVisibility });
+    await waitFor(() => expect(visibilitySelect).toBeEnabled());
+    fireEvent.click(visibilitySelect);
+    fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option", { name: tr.Hardware.visibility.FRIENDS }));
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
 

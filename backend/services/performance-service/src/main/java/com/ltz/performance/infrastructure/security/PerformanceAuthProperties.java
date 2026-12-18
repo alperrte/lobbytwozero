@@ -4,6 +4,11 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Auth servisine ilişkin ayarlar (kaynak adresi, JWT yayıncı/hedef kitle, zaman aşımları). Yanlış yapılandırma uygulama
+ * açılırken hata verir (kapalı-başarısızlık); adres yalnız yol/sorgu içermeyen HTTP(S) kökü olabilir ki istemci beklenmeyen
+ * bir konuma yönlendirilemesin.
+ */
 @ConfigurationProperties("ltz.performance.auth")
 public record PerformanceAuthProperties(URI serviceUrl, String issuer, String audience,
         Duration connectTimeout, Duration readTimeout) {

@@ -32,6 +32,10 @@ public class PerformanceSampleRepository {
     public record SessionState(UUID id, SessionStatus status, Instant startedAt, Instant endedAt, int sampleCount,
             UUID deviceLinkId, MeasurementContext measurementContext) { }
 
+    /**
+     * Oturum satırını kilitleyerek ({@code FOR UPDATE}) okur. Sahiplik sorguya gömülüdür (başkasının oturumu "yok"
+     * döner). Kilit, aynı oturuma eşzamanlı iki örnek yazımının sayaç ve kota denetimini birlikte aşmasını önler.
+     */
     public Optional<SessionState> lockOwnedSession(UUID sessionId, UUID userId) {
         return jdbc.query("""
                 SELECT id,status,started_at,ended_at,sample_count,device_link_id,hardware_profile_version,
@@ -45,6 +49,7 @@ public class PerformanceSampleRepository {
                 sessionId, userId).stream().findFirst();
     }
 
+    /** Kullanıcının tüm oturumlarındaki toplam örnek sayısı; hesap başına depolama kotası denetimi içindir. */
     public long countForUser(UUID userId) {
         Long total = jdbc.queryForObject(
                 "SELECT COALESCE(SUM(sample_count),0) FROM performance_sessions WHERE user_id=?", Long.class, userId);
@@ -52,9 +57,7 @@ public class PerformanceSampleRepository {
     }
 
     /** Kimlik alanları; ölçüm içeriğinden ayrı tutulur. */
-    public record Target(UUID sessionId, UUID userId, UUID deviceLinkId, UUID batchId, UUID measurementContextId) {
-        public Target(UUID sessionId, UUID userId, UUID deviceLinkId, UUID batchId) { this(sessionId, userId, deviceLinkId, batchId, null); }
-    }
+    public record Target(UUID sessionId, UUID userId, UUID deviceLinkId, UUID batchId, UUID measurementContextId) { }
 
     /**
      * Örnekleri tek ifadede ekler; aynı (oturum, metrik, an) zaten varsa atlanır (çoğaltılmaz).
@@ -91,6 +94,7 @@ public class PerformanceSampleRepository {
         return Objects.requireNonNull(inserted, "insert count");
     }
 
+    /** Oturum sayacını gerçekten yazılan satır kadar artırır (yinelenenler sayılmaz); kota denetimi bu sayaca dayanır. */
     public void addToSessionCount(UUID sessionId, int delta) {
         jdbc.update("UPDATE performance_sessions SET sample_count=sample_count+? WHERE id=?", delta, sessionId);
     }

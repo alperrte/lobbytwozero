@@ -47,6 +47,10 @@ public class PerformanceWriteLimits {
         acquire("sync-peer:" + PerformanceDigest.hash(peer), SYNC_PER_PEER);
     }
 
+    /**
+     * Dakikalık kovada tek atomik INSERT .. ON CONFLICT ile sayar: ayrı okuma-yazma yarışı olmadığından eşzamanlı
+     * istekler sınırı aşamaz. Sayaç veritabanında tutulduğu için birden çok servis kopyasında da geçerlidir.
+     */
     private void acquire(String key, int limit) {
         var rows = jdbc.queryForList("""
             INSERT INTO performance_write_limits(bucket_key,window_start,hits)

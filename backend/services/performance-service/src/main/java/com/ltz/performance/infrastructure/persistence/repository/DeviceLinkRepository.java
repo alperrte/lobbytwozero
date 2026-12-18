@@ -7,6 +7,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/**
+ * Cihaz bağlantıları için JPA deposu; sahiplik sorgu içinde zorlanır.
+ */
 public interface DeviceLinkRepository extends JpaRepository<DeviceLink, UUID> {
     Optional<DeviceLink> findByAuthDeviceId(UUID authDeviceId);
 

@@ -1,21 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { hardwareButtonClass } from "@/features/hardware";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
+import { Link } from "@/shared/lib/i18n/navigation";
 import { usePerformanceQuery } from "../hooks/use-performance-query";
 import { performanceApi } from "../services/performance-api";
 import type { MyExperience } from "../types/performance";
 import { HardwareSummary } from "./experience-fields";
 import { ExperienceValueFields, parseDraft, type ExperienceDraft } from "./experience-share";
-import { control, PerformanceError, PerformanceLoading, panel } from "./performance-ui";
+import { PerformanceError, PerformanceLoading } from "./performance-ui";
 
 function toDraft(item: MyExperience): ExperienceDraft {
   return { resolution: item.resolution, preset: item.graphicsPreset, fps: String(item.avgFps), note: item.note ?? "" };
 }
 
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const secondary = hardwareButtonClass({ variant: "secondary" });
+
 function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void }) {
   const t = useTranslations("Performance.experiences");
+  const format = useFormatter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(toDraft(item));
   const [invalid, setInvalid] = useState<string>();
@@ -39,27 +45,35 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
   }
   const signal = () => new AbortController().signal;
 
-  return <li className="space-y-3 rounded-xl border border-border bg-surface-elevated p-4" data-testid="my-experience">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="font-display text-lg font-semibold">{item.gameTitle}</p>
-      <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-medium">{t(`status.${item.status}`)}</span>
+  const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
+
+  return <li className="space-y-3 rounded-2xl border border-border bg-surface p-5" data-testid="my-experience">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <h3 className="min-w-0 break-words font-display text-lg font-semibold">
+        <Link href={{ pathname: "/games/[gameId]", params: { gameId: item.gameId } }} className={`rounded-control underline-offset-2 hover:underline ${focusRing}`}>{item.gameTitle}</Link>
+      </h3>
+      <span className={`rounded-full border border-border px-2.5 py-0.5 text-xs font-medium ${published ? "text-success-text" : "text-text-secondary"}`}>{t(`status.${item.status}`)}</span>
     </div>
     <HardwareSummary hardware={item.hardware} />
     {editing ? <>
       <ExperienceValueFields draft={draft} onChange={setDraft} invalid={invalid} idPrefix={`edit-${item.id}`} />
       <div className="flex flex-wrap gap-2">
-        <button className={control} disabled={pending} onClick={save}>{t("save")}</button>
-        <button className={control} disabled={pending} onClick={() => { setEditing(false); setDraft(toDraft(item)); setInvalid(undefined); }}>{t("cancel")}</button>
+        <button type="button" className={hardwareButtonClass({ variant: "primary" })} disabled={pending} onClick={save}>{t("save")}</button>
+        <button type="button" className={secondary} disabled={pending} onClick={() => { setEditing(false); setDraft(toDraft(item)); setInvalid(undefined); }}>{t("cancel")}</button>
       </div>
     </> : <>
       <p className="text-sm"><span className="font-semibold">{item.avgFps} FPS</span> · {item.resolution} · {t(`preset.${item.graphicsPreset}`)}</p>
       {item.note ? <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">{item.note}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <button className={control} disabled={pending} onClick={() => setEditing(true)}>{t("edit")}</button>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
+        {item.publishedAt ? <span>{t("publishedOn", { date: date(item.publishedAt) })}</span> : <span>{t("createdOn", { date: date(item.createdAt) })}</span>}
+        {item.updatedAt !== item.createdAt ? <span>{t("updatedOn", { date: date(item.updatedAt) })}</span> : null}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={secondary} disabled={pending} onClick={() => setEditing(true)}>{t("edit")}</button>
         {published
-          ? <button className={control} disabled={pending} onClick={() => void run(() => performanceApi.unpublishExperience(item.id, signal()))}>{t("unpublish")}</button>
-          : <button className={control} disabled={pending} onClick={() => setConfirmRepublish(true)}>{t("republish")}</button>}
-        <button className={control} disabled={pending} onClick={() => setConfirmDelete(true)}>{t("delete")}</button>
+          ? <button type="button" className={secondary} disabled={pending} onClick={() => void run(() => performanceApi.unpublishExperience(item.id, signal()))}>{t("unpublish")}</button>
+          : <button type="button" className={secondary} disabled={pending} onClick={() => setConfirmRepublish(true)}>{t("republish")}</button>}
+        <button type="button" className={hardwareButtonClass({ variant: "destructive" })} disabled={pending} onClick={() => setConfirmDelete(true)}>{t("delete")}</button>
       </div>
     </>}
     {error && !confirmRepublish ? <PerformanceError error={error} /> : null}
@@ -73,17 +87,24 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
   </li>;
 }
 
-export function MyExperiences({ accountId, revision, onChanged }: { accountId: string; revision: number; onChanged: () => void }) {
+/**
+ * Profil > Performans Değerlendirmelerim: oturum sahibinin kendi paylaştığı performans deneyimleri (`GET /experiences/mine`).
+ * Her kart oyuna bağlanır; düzenle, yayından kaldır / yeniden yayımla ve sil eylemleri Hardware düğme sistemini kullanır.
+ */
+export function MyExperiences({ accountId }: { accountId: string }) {
   const t = useTranslations("Performance.experiences");
-  const result = usePerformanceQuery(`mine:${accountId}:${revision}`, (signal) => performanceApi.myExperiences(signal));
-  return <section aria-labelledby="my-experiences" className={`${panel} space-y-4`}>
+  const result = usePerformanceQuery(`mine:${accountId}`, (signal) => performanceApi.myExperiences(signal));
+  return <section aria-labelledby="my-experiences" className="space-y-5">
     <div>
       <h2 id="my-experiences" className="font-display text-2xl font-semibold">{t("mineTitle")}</h2>
       <p className="mt-1 text-sm text-text-secondary">{t("mineDescription")}</p>
     </div>
     {result.loading ? <PerformanceLoading />
       : result.error ? <PerformanceError error={result.error} retry={result.reload} />
-      : result.data?.length === 0 ? <p role="status" className="text-sm text-text-secondary">{t("mineEmpty")}</p>
-      : <ul className="grid gap-3 lg:grid-cols-2">{result.data?.map((item) => <Row key={`${item.id}:${item.version}`} item={item} onChanged={() => { result.reload(); onChanged(); }} />)}</ul>}
+      : result.data?.length === 0 ? <div role="status" className="space-y-1 rounded-2xl border border-dashed border-border p-5 text-sm text-text-secondary">
+        <p className="font-semibold text-text-primary">{t("mineEmpty")}</p>
+        <p>{t("mineEmptyHint")} <Link href="/performance/dashboard" className={`rounded-control font-semibold text-brand-text hover:underline ${focusRing}`}>{t("mineEmptyAction")}</Link></p>
+      </div>
+      : <ul className="space-y-4">{result.data?.map((item) => <Row key={`${item.id}:${item.version}`} item={item} onChanged={result.reload} />)}</ul>}
   </section>;
 }

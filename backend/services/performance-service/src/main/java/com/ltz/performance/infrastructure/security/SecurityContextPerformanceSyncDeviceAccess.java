@@ -8,6 +8,10 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/**
+ * {@link PerformanceSyncDeviceAccess} uygulaması: cihaz kimliğini ve yazma iznini güvenlik bağlamından doğrular, hesap silme
+ * çiti varsa reddeder.
+ */
 @Component
 public class SecurityContextPerformanceSyncDeviceAccess implements PerformanceSyncDeviceAccess {
     private final PerformanceAccountAccessGuard guard;
