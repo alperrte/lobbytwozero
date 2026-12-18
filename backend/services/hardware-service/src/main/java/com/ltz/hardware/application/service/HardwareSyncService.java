@@ -61,7 +61,7 @@ public class HardwareSyncService {
         var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var cached = receipts.findLive(profileId, key, now);
         if (cached.isPresent()) {
-            if (!cached.get().requestHash().equals(hash)) throw new HardwareConflictException();
+            if (!mapper.sameRequest(cached.get().requestHash(), hash, profileId, device, request, scan)) throw new HardwareConflictException();
             return mapper.decode(cached.get().responseBody());
         }
         profile.requireVersion(request.profileVersion());

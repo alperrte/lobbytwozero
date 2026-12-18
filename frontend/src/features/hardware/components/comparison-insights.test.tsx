@@ -97,6 +97,15 @@ describe("ComparisonInsights", () => {
     expect(await screen.findByText("Recorded capacity is higher: Beta (2,000 GB)")).toBeInTheDocument();
     expect(screen.getByText("If capacity is your priority, Beta stands out.")).toBeInTheDocument();
   });
+  it("gerçek gecikme farkı yalnız üçüncü ondalıkta olsa da iki değer ayrı gösterilir", async () => {
+    insightsCall.mockResolvedValue(response([
+      criterion({ criterion: "trueLatencyNs", unit: "ns", preference: "LOWER", status: "LEADER", leaderProductIds: [A], values: [{ productId: A, number: 10.001, text: null }, { productId: B, number: 10.004, text: null }] })
+    ]));
+    show();
+    const block = await screen.findByTestId("comparison-insights");
+    expect(within(block).getByText("Kayıtlı gerçek gecikme (CL × 2000 / MT/s) değeri daha düşük: Alfa (10,001 ns)")).toBeInTheDocument();
+    expect(within(block).getByText("Kayıtlı değerler: Alfa: 10,001 ns · Beta: 10,004 ns")).toBeInTheDocument();
+  });
   it("yüklenirken iskelet gösterir", () => {
     insightsCall.mockReturnValue(new Promise(() => undefined));
     show();

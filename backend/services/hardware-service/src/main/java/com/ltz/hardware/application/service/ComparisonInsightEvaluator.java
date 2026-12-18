@@ -25,9 +25,10 @@ import org.springframework.stereotype.Component;
  * CONFLICT olur ve lider listesi boş kalır; eksik veriyle diğer ürün "üstün" ilan edilmez. Tüm değerler
  * eşitse TIE'dır. MATCH ölçütlerde (mimari, soket, tür...) lider yoktur; yalnız MATCH/MISMATCH/INCOMPLETE döner.
  *
- * <p>RAM hızı ve gerçek gecikme bellek nesilleri (DDR4/DDR5...) farklıysa MISMATCH olur ve lider çıkmaz;
- * değerler bilgi amaçlı yine döner. Genel durum: LEADER veya TIE ölçütü yoksa INSUFFICIENT_DATA, aksi halde
- * NO_SINGLE_WINNER; genel bir kazanan alanı yoktur.
+ * <p>RAM hızı ve gerçek gecikme yalnız bütün ürünlerin bellek nesli (DDR4/DDR5...) doğrulanmış ve aynıysa
+ * karşılaştırılır. Nesiller farklıysa MISMATCH, bir ürünün nesli çelişkiliyse CONFLICT, bir ürünün nesli
+ * eksikse INCOMPLETE olur; üçünde de lider çıkmaz, değerler bilgi amaçlı yine döner. Genel durum: LEADER veya
+ * TIE ölçütü yoksa INSUFFICIENT_DATA, aksi halde NO_SINGLE_WINNER; genel bir kazanan alanı yoktur.
  */
 @Component
 public class ComparisonInsightEvaluator {
@@ -38,9 +39,9 @@ public class ComparisonInsightEvaluator {
      * INSUFFICIENT_DATA döner.
      */
     public ComparisonInsightsResponse evaluate(ComponentCategory category, Map<UUID, List<CatalogSourceSpecs>> sources) {
-        boolean generationsDiffer = category == ComponentCategory.RAM && memoryTypesDiffer(sources);
+        var generations = memoryGenerations(category, sources);
         var criteria = Arrays.stream(ComparisonCriterion.values()).filter(item -> item.category() == category)
-                .map(item -> insight(item, sources, generationsDiffer)).toList();
+                .map(item -> insight(item, sources, generations)).toList();
         boolean decisive = criteria.stream().anyMatch(item -> item.status() == ComparisonInsightStatus.LEADER
                 || item.status() == ComparisonInsightStatus.TIE);
         return new ComparisonInsightsResponse(category, List.copyOf(sources.keySet()),
@@ -49,10 +50,10 @@ public class ComparisonInsightEvaluator {
 
     /** Tek ölçüt için her ürünün değerini çözer; lider yalnız LEADER durumunda, eksik ürünler ise her durumda listelenir. */
     private CriterionInsight insight(ComparisonCriterion criterion, Map<UUID, List<CatalogSourceSpecs>> sources,
-            boolean generationsDiffer) {
+            MemoryGenerations generations) {
         var resolved = new LinkedHashMap<UUID, ComparisonResolvedValue>();
         sources.forEach((id, specs) -> resolved.put(id, ComparisonValueResolver.resolve(criterion, specs)));
-        var status = status(criterion, resolved, generationsDiffer);
+        var status = status(criterion, resolved, generations);
         var leaders = status == ComparisonInsightStatus.LEADER ? leaders(criterion.preference(), resolved) : List.<UUID>of();
         var missing = resolved.entrySet().stream().filter(entry -> entry.getValue().isMissing()).map(Map.Entry::getKey).toList();
         var values = resolved.entrySet().stream()
@@ -62,13 +63,19 @@ public class ComparisonInsightEvaluator {
     }
 
     /**
-     * Durum sırası önemlidir: bellek nesli uyuşmazlığı, ardından çelişki, ardından eksik veri kontrol edilir; bu
-     * kontrollerden biri tutarsa değerler karşılaştırılmaz. Yalnız hepsi güvenilirse MATCH/MISMATCH (metin) veya
-     * TIE/LEADER (sayı) belirlenir.
+     * Durum sırası önemlidir: bellek nesli doğrulaması (yalnız nesle bağlı ölçütlerde), ardından çelişki, ardından
+     * eksik veri kontrol edilir; bu kontrollerden biri tutarsa değerler karşılaştırılmaz. Yalnız hepsi güvenilirse
+     * MATCH/MISMATCH (metin) veya TIE/LEADER (sayı) belirlenir.
      */
     private ComparisonInsightStatus status(ComparisonCriterion criterion, Map<UUID, ComparisonResolvedValue> resolved,
-            boolean generationsDiffer) {
-        if (criterion.generationBound() && generationsDiffer) return ComparisonInsightStatus.MISMATCH;
+            MemoryGenerations generations) {
+        if (criterion.generationBound() && generations != MemoryGenerations.VERIFIED) {
+            return switch (generations) {
+                case DIFFER -> ComparisonInsightStatus.MISMATCH;
+                case CONFLICTING -> ComparisonInsightStatus.CONFLICT;
+                default -> ComparisonInsightStatus.INCOMPLETE;
+            };
+        }
         var values = resolved.values();
         if (values.stream().anyMatch(ComparisonResolvedValue::conflict)) return ComparisonInsightStatus.CONFLICT;
         if (values.stream().anyMatch(ComparisonResolvedValue::isMissing)) return ComparisonInsightStatus.INCOMPLETE;
@@ -89,13 +96,32 @@ public class ComparisonInsightEvaluator {
                 .map(Map.Entry::getKey).toList();
     }
 
+    /** RAM ürünlerinin bellek nesli doğrulama sonucu; yalnız VERIFIED durumda hız ve gecikme karşılaştırılır. */
+    private enum MemoryGenerations {
+        /** Kategori RAM değil ya da bütün ürünlerin nesli güvenilir ve aynı. */
+        VERIFIED,
+        /** Güvenilir nesli bilinen ürünler arasında en az iki farklı nesil var. */
+        DIFFER,
+        /** Bir ürünün kaynakları birbiriyle çelişen nesil veriyor. */
+        CONFLICTING,
+        /** Bir ürünün neslini gösteren güvenilir veri yok. */
+        UNKNOWN
+    }
+
     /**
-     * Güvenilir bellek türü (DDR4, DDR5...) bilinen ürünler arasında en az iki farklı tür var mı? Türü bilinmeyen
-     * ürün tek başına uyuşmazlık sayılmaz; o ürünün hız/gecikme ölçütü zaten INCOMPLETE olur.
+     * RAM için nesil durumunu hesaplar. Bilinen nesiller farklıysa diğer ürünlerin verisi ne olursa olsun kesin
+     * uyuşmazlıktır (DIFFER). Aksi halde nesli çelişkili veya eksik tek bir ürün bile varsa karşılaştırma güvenilmez
+     * olur: DDR5 ile nesli bilinmeyen ürünün hız ve gecikme değerleri aynı nesilde kıyaslanamaz.
      */
-    private boolean memoryTypesDiffer(Map<UUID, List<CatalogSourceSpecs>> sources) {
-        return sources.values().stream().map(specs -> ComparisonValueResolver.resolve(ComparisonCriterion.RAM_MEMORY_TYPE, specs))
-                .filter(value -> value.text() != null).map(value -> ComparisonValueResolver.normalizeText(value.text()))
-                .distinct().count() > 1;
+    private MemoryGenerations memoryGenerations(ComponentCategory category, Map<UUID, List<CatalogSourceSpecs>> sources) {
+        if (category != ComponentCategory.RAM) return MemoryGenerations.VERIFIED;
+        var types = sources.values().stream()
+                .map(specs -> ComparisonValueResolver.resolve(ComparisonCriterion.RAM_MEMORY_TYPE, specs)).toList();
+        long known = types.stream().filter(value -> value.text() != null)
+                .map(value -> ComparisonValueResolver.normalizeText(value.text())).distinct().count();
+        if (known > 1) return MemoryGenerations.DIFFER;
+        if (types.stream().anyMatch(ComparisonResolvedValue::conflict)) return MemoryGenerations.CONFLICTING;
+        if (types.stream().anyMatch(ComparisonResolvedValue::isMissing)) return MemoryGenerations.UNKNOWN;
+        return MemoryGenerations.VERIFIED;
     }
 }

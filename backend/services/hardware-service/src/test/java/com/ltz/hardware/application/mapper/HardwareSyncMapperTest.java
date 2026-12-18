@@ -6,6 +6,7 @@ import com.ltz.hardware.api.dto.request.ApplyHardwareSyncRequest;
 import com.ltz.hardware.application.port.AuthenticatedHardwareDevice;
 import com.ltz.hardware.domain.entity.HardwareScan;
 import com.ltz.hardware.domain.entity.HardwareSpecifications;
+import com.ltz.hardware.domain.entity.HardwareSyncDigest;
 import com.ltz.hardware.domain.enums.ComponentCategory;
 import java.time.Instant;
 import java.util.List;
@@ -49,6 +50,28 @@ class HardwareSyncMapperTest {
         assertThat(fingerprint(sorted, 7, scan(cpu(KEY_A, 8), cpu(KEY_B, 16)))).isEqualTo(first);
         assertThat(fingerprint(defaults, 7, scan(cpu(KEY_B, 16), cpu(KEY_A, 8)))).isEqualTo(first);
         assertThat(fingerprint(sorted, 7, scan(cpu(KEY_B, 16), cpu(KEY_A, 8)))).isEqualTo(first);
+    }
+
+    /** Kanonik biçimden önceki özet girdisi (Jackson kayıt serileştirmesi); üretim koduyla aynı alan sırası. */
+    record Legacy(UUID profileId, UUID userId, UUID deviceId, UUID generation, long profileVersion, long sequence, HardwareScan scan) { }
+
+    private static String legacy(HardwareSyncMapper mapper, long sequence, HardwareScan scan) {
+        return HardwareSyncDigest.hash(JsonMapper.builder().build().writeValueAsString(
+                new Legacy(PROFILE, DEVICE.userId(), DEVICE.deviceId(), GENERATION, 3L, sequence, scan)));
+    }
+
+    @Test
+    void sameRequestAcceptsCanonicalAndLegacyReceiptsOfSameContentOnly() {
+        var mapper = new HardwareSyncMapper(JsonMapper.builder().build(), null);
+        var scan = scan(cpu(KEY_A, 8));
+        var request = new ApplyHardwareSyncRequest(3L, GENERATION, 7L, null);
+        var canonical = mapper.fingerprint(PROFILE, DEVICE, request, scan);
+
+        assertThat(mapper.sameRequest(canonical, canonical, PROFILE, DEVICE, request, scan)).isTrue();
+        assertThat(mapper.sameRequest(legacy(mapper, 7, scan), canonical, PROFILE, DEVICE, request, scan)).isTrue();
+        assertThat(mapper.sameRequest(legacy(mapper, 7, scan(cpu(KEY_A, 12))), canonical, PROFILE, DEVICE, request, scan)).isFalse();
+        assertThat(mapper.sameRequest(legacy(mapper, 8, scan), canonical, PROFILE, DEVICE, request, scan)).isFalse();
+        assertThat(mapper.sameRequest("0".repeat(64), canonical, PROFILE, DEVICE, request, scan)).isFalse();
     }
 
     @Test

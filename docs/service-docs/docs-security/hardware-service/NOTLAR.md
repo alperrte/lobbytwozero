@@ -6,10 +6,12 @@
 ## Bilinen durumlar
 
 - 2026-12-17 (son kalite turu): Senkron parmak izi artık kanonik biçimde (sıralı anahtarlar, metin UUID, ISO zaman,
-  sekiz donanım özelliğinin tamamı) hesaplanır; Jackson alan sırasından etkilenmez. Yan etki: dağıtımdan önce
-  saklanan makbuzlar (24 sa TTL) eski biçimde hash taşır, aynı anahtarla 24 sa içinde yapılan tekrar 409 alabilir
-  (yalnız geliştirme verisi). Senkron izin ver/geri al kendi `sync-consent` kovasını (20/dk) kullanır; önizleme
-  kovası tükense de engellenmez. Görsel yükleme sınırı tek kaynaktan gelir: dosya `spring.servlet.multipart.max-file-size`,
+  sekiz donanım özelliğinin tamamı) hesaplanır; Jackson alan sırasından etkilenmez. Geçiş: dağıtımdan önce
+  saklanan makbuzlar (24 sa TTL) eski biçimde özet taşır; `HardwareSyncMapper.sameRequest` bu süre boyunca eski
+  özeti de kabul eder, böylece aynı içerikle gelen tekrar önceki yanıtı alır, farklı içerik 409 kalır. Yeni
+  makbuzlar yalnız kanonik özetle yazılır. Dağıtımdan 24 saat sonra `LegacyFingerprint` ve `sameRequest` içindeki eski
+  dal silinebilir. Senkron izin ver/geri al kendi `sync-consent` (kullanıcı, 20/dk) ve `sync-consent-peer`
+  (bağlantı ucu, 120/dk) kovalarını kullanır; önizleme kovaları tükense de engellenmez. Görsel yükleme sınırı tek kaynaktan gelir: dosya `spring.servlet.multipart.max-file-size`,
   istek `max-request-size`; chunked (Content-Length'siz) yükleme de multipart sınırına takılır ve
   `HardwareChunkedUploadIntegrationTest` gerçek Tomcat ile kapsar. Gateway'de (WebMVC) ayrı gövde sınırı yoktur;
   gateway değişikliği ayrı karar ister. `conflicts()` GTIN sorgusu JSON dizisi parametresiyle çalışır (virgül/tırnak

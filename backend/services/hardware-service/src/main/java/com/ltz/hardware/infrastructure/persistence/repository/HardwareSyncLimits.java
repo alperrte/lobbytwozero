@@ -9,8 +9,9 @@ import org.springframework.stereotype.Repository;
 /**
  * Senkronizasyon önizleme, izin değişikliği ve uygulama için hız sınırları (dakika penceresi,
  * {@code hardware_write_limits}): önizleme kullanıcı başına 20/dk; izin verme/iptal ayrı kovada
- * kullanıcı başına 20/dk (yoğun önizleme izin iptalini engellemez); uygulama kullanıcı başına
- * 30/dk ve cihaz başına 10/dk; bağlantı ucu (özetlenmiş) 120/dk.
+ * kullanıcı başına 20/dk; bağlantı ucu kovası da ayrıdır, böylece aynı bağlantıdaki yoğun önizleme
+ * izin iptalini engellemez. Uygulama kullanıcı başına 30/dk ve cihaz başına 10/dk; bağlantı ucu
+ * (özetlenmiş) önizleme ve uygulama için ortak 120/dk, izin değişikliği için ayrı 120/dk.
  */
 @Repository
 public class HardwareSyncLimits {
@@ -20,6 +21,10 @@ public class HardwareSyncLimits {
     private static final int APPLY_PER_DEVICE = 10;
     private static final int PER_PEER = 120;
     private static final int MAX_PEER_LENGTH = 128;
+    /** Önizleme ve uygulama isteklerinin ortak bağlantı ucu kovası. */
+    private static final String SYNC_PEER_BUCKET = "sync-peer:";
+    /** İzin verme ve iptalin bağlantı ucu kovası; önizlemeyle paylaşılmaz. */
+    private static final String CONSENT_PEER_BUCKET = "sync-consent-peer:";
 
     private final JdbcTemplate jdbc;
     public HardwareSyncLimits(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -27,28 +32,28 @@ public class HardwareSyncLimits {
     /** Önizleme isteği için kullanıcı ve bağlantı ucu kovalarını artırır. */
     public void preview(UUID userId, String peer) {
         acquire("sync-user:" + userId, PREVIEW_PER_USER);
-        peer(peer);
+        peer(SYNC_PEER_BUCKET, peer);
     }
 
-    /** Senkronizasyon izni verme ve iptal etme; önizleme kovasından bağımsızdır. */
+    /** Senkronizasyon izni verme ve iptal etme; hem kullanıcı hem bağlantı ucu kovası önizlemeden bağımsızdır. */
     public void consent(UUID userId, String peer) {
         acquire("sync-consent:" + userId, CONSENT_PER_USER);
-        peer(peer);
+        peer(CONSENT_PEER_BUCKET, peer);
     }
 
     /** Uygulama isteği için kullanıcı, cihaz ve bağlantı ucu kovalarını artırır. */
     public void apply(UUID userId, UUID deviceId, String peer) {
         acquire("sync-apply-user:" + userId, APPLY_PER_USER);
         acquire("sync-device:" + userId + ":" + deviceId, APPLY_PER_DEVICE);
-        peer(peer);
+        peer(SYNC_PEER_BUCKET, peer);
     }
 
-    /** Bağlantı ucunu doğrular ve özetleyerek sayar; ham değer saklanmaz. */
-    private void peer(String peer) {
+    /** Bağlantı ucunu doğrular ve verilen kovada özetleyerek sayar; ham değer saklanmaz. */
+    private void peer(String bucket, String peer) {
         if (peer == null || peer.isBlank() || peer.length() > MAX_PEER_LENGTH) {
             throw new IllegalArgumentException("Geçersiz bağlantı");
         }
-        acquire("sync-peer:" + HardwareSyncDigest.hash(peer), PER_PEER);
+        acquire(bucket + HardwareSyncDigest.hash(peer), PER_PEER);
     }
 
     /**

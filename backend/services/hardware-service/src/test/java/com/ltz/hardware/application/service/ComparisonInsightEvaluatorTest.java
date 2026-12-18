@@ -343,13 +343,46 @@ class ComparisonInsightEvaluatorTest {
     }
 
     @Test
-    void unknownMemoryTypeDoesNotSuppressButIsReportedIncomplete() {
-        var response = compare(ComponentCategory.RAM, ram("DDR4", "32", "3200", "16", "10"),
-                pc("clockMhz", num("3600", "MHz", "speed[1]"), "capacityGb", num("16", "GB")));
+    void unknownMemoryTypeOfOneProductWithdrawsSpeedAndLatencyLeaders() {
+        // B'nin hız ve CL değeri dolu, yalnız bellek nesli yok: yine de hiçbir hız/gecikme lideri çıkmamalı.
+        var response = compare(ComponentCategory.RAM, ram("DDR5", "32", "6000", "30", null),
+                pc("clockMhz", num("6400", "MHz", "speed[1]"), "casLatency", num("32", ""), "capacityGb", num("16", "GB")));
 
         assertThat(insight(response, "memoryType").status()).isEqualTo(ComparisonInsightStatus.INCOMPLETE);
-        assertThat(insight(response, "dataRateMts").leaderProductIds()).containsExactly(B);
-        assertThat(insight(response, "trueLatencyNs").status()).isEqualTo(ComparisonInsightStatus.INCOMPLETE);
+        for (var key : List.of("dataRateMts", "trueLatencyNs")) {
+            var item = insight(response, key);
+            assertThat(item.status()).as(key).isEqualTo(ComparisonInsightStatus.INCOMPLETE);
+            assertThat(item.leaderProductIds()).as(key).isEmpty();
+        }
+        assertThat(insight(response, "capacityGb").status()).isEqualTo(ComparisonInsightStatus.LEADER);
+    }
+
+    @Test
+    void conflictingMemoryTypeOfOneProductWithdrawsSpeedAndLatencyLeaders() {
+        var products = new LinkedHashMap<UUID, List<CatalogSourceSpecs>>();
+        products.put(A, List.of(ram("DDR5", "32", "6000", "30", null)));
+        products.put(B, List.of(ram("DDR4", "16", "6400", "32", null), ram("DDR5", "16", "6400", "32", null)));
+
+        var response = evaluator.evaluate(ComponentCategory.RAM, products);
+
+        assertThat(insight(response, "memoryType").status()).isEqualTo(ComparisonInsightStatus.CONFLICT);
+        for (var key : List.of("dataRateMts", "trueLatencyNs")) {
+            var item = insight(response, key);
+            assertThat(item.status()).as(key).isEqualTo(ComparisonInsightStatus.CONFLICT);
+            assertThat(item.leaderProductIds()).as(key).isEmpty();
+        }
+    }
+
+    @Test
+    void knownDifferentGenerationsStayMismatchEvenWhenAThirdProductHasNoType() {
+        var response = compare(ComponentCategory.RAM, ram("DDR4", "32", "3200", "16", null),
+                ram("DDR5", "16", "6000", "30", null),
+                pc("clockMhz", num("3600", "MHz", "speed[1]"), "casLatency", num("18", "")));
+
+        for (var key : List.of("dataRateMts", "trueLatencyNs")) {
+            assertThat(insight(response, key).status()).as(key).isEqualTo(ComparisonInsightStatus.MISMATCH);
+            assertThat(insight(response, key).leaderProductIds()).as(key).isEmpty();
+        }
     }
 
     @Test

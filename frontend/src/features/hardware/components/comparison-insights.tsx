@@ -10,6 +10,9 @@ import { productName } from "../schemas/spec-profile";
 import type { InsightValue, Product } from "../types/hardware";
 import { hardwareButtonClass } from "./hardware-button";
 
+/** Backend karşılaştırma hassasiyeti (RAM gerçek gecikmesi 0,001 ns); gösterim bunun altına yuvarlamaz. */
+const BACKEND_DECIMALS = 3;
+
 /**
  * Tablonun üstündeki ölçüt notları. Her satır tek bir kayıtlı ölçüte dayanır ve değerlerini gösterir; genel performans,
  * "en iyi ürün" veya genel kazanan iddiası yoktur. Veri eksik/çelişkili ölçütlerde kimse öne çıkarılmaz.
@@ -75,7 +78,8 @@ function InsightItem({ line, names }: { line: InsightLine; names: Map<string, st
   const tc = useTranslations("Hardware.comparison");
   const format = useFormatter();
   const { label, capital } = useCriterionLabel();
-  const amount = (value: number, unit: string | null) => { const text = format.number(value, { maximumFractionDigits: 2 }); return unit ? `${text} ${unit}` : text; };
+  /** Backend gerçek gecikmeyi 3 ondalıkla kıyaslar (ns); gösterim aynı hassasiyette kalır ki lider ile diğer ürün aynı metinde görünmesin. */
+  const amount = (value: number, unit: string | null) => { const text = format.number(value, { maximumFractionDigits: BACKEND_DECIMALS }); return unit ? `${text} ${unit}` : text; };
   const unit = "unit" in line ? insightUnit(line.criterion, line.unit) : null;
   const valueText = (value: InsightValue) => value.number !== null ? amount(value.number, unit) : value.text ?? tc("missing");
   const basis = (values: InsightValue[]) => values.map((value) => `${names.get(value.productId) ?? ""}: ${valueText(value)}`).join(" · ");

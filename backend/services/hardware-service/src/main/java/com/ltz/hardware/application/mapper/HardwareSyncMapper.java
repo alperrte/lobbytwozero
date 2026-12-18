@@ -19,6 +19,10 @@ import tools.jackson.databind.ObjectMapper;
  * ve tarama içeriğinin kanonik JSON'unun SHA-256 özetidir; aynı Idempotency-Key ile farklı içerik tespit
  * edilir. Anahtarlar alfabetik sıralanır, zaman ISO-8601 metni olarak yazılır; böylece özet Jackson'ın alan
  * sırasına ve tarih ayarlarına bağlı değildir. İzin durumu kayıt yoksa NOT_GRANTED sayılır.
+ *
+ * <p>Geçiş uyumu: kanonik biçimden önce yazılmış makbuzlar Jackson'ın kayıt serileştirmesinin özetini taşır.
+ * Makbuzlar 24 saat geçerli olduğundan {@link #sameRequest} bu süre boyunca eski özeti de kabul eder; böylece
+ * eski makbuzla gelen aynı istek önceki başarılı yanıtı alır. Yeni makbuzlar yalnız kanonik özetle yazılır.
  */
 @Component
 public class HardwareSyncMapper {
@@ -41,6 +45,26 @@ public class HardwareSyncMapper {
         canonical.put("sequence", request.sequence());
         canonical.put("scan", canonical(scan));
         return HardwareSyncDigest.hash(json.writeValueAsString(canonical));
+    }
+
+    /**
+     * Kanonik biçimden önceki özet girdisi: alan sırası ve adları Jackson'ın kayıt serileştirmesiyle birebir aynıdır
+     * ve değiştirilmemelidir. Yalnız {@link #sameRequest} kullanır; dağıtımdan 24 saat sonra (en eski makbuzun
+     * süresi dolunca) bu kayıt ve ilgili dal silinebilir.
+     */
+    private record LegacyFingerprint(UUID profileId, UUID userId, UUID deviceId, UUID generation,
+            long profileVersion, long sequence, HardwareScan scan) { }
+
+    /**
+     * Saklı makbuzun özeti bu istekle eşleşiyor mu? Kanonik özet eşleşirse doğrudan kabul edilir; değilse geçiş
+     * süresince eski biçimdeki özet denenir. İçerik farklıysa iki özet de farklı olur ve istek reddedilir.
+     */
+    public boolean sameRequest(String stored, String canonicalFingerprint, UUID profileId,
+            AuthenticatedHardwareDevice device, ApplyHardwareSyncRequest request, HardwareScan scan) {
+        if (canonicalFingerprint.equals(stored)) return true;
+        return HardwareSyncDigest.hash(json.writeValueAsString(new LegacyFingerprint(profileId, device.userId(),
+                device.deviceId(), request.consentGeneration(), request.profileVersion(), request.sequence(), scan)))
+                .equals(stored);
     }
 
     /** Tarama içeriği; bileşenler HardwareScan tarafından anahtara göre sıralanmıştır. */

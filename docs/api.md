@@ -12775,8 +12775,10 @@ Icecat `baseClockMhz` RAM hızı sayılmaz. Diğer kategorilerde (ör. COOLING) 
 RAM gerçek gecikme: `trueLatencyNs = CL * 2000 / hız(MT/s)` (3 ondalık). Yalnız CL ve hız ikisi de güvenilirse
 hesaplanır; CAS tek başına asla karşılaştırılmaz. Kaynakta `firstWordLatencyNs` varsa hesapla 0,05 ns'den fazla
 ayrışması CONFLICT'tir. Ürünlerin `memoryType` değerleri bilinen biçimde farklıysa (DDR4/DDR5) `dataRateMts` ve
-`trueLatencyNs` MISMATCH olur, lider çıkmaz; değerler bilgi amaçlı yine döner. Bellek türü bilinmeyen ürün
-bastırmaz, ancak `memoryType` ölçütü INCOMPLETE görünür.
+`trueLatencyNs` MISMATCH olur, lider çıkmaz; değerler bilgi amaçlı yine döner. Bütün ürünlerin bellek nesli
+doğrulanmadan hız ve gecikme karşılaştırılmaz: bir ürünün `memoryType` değeri eksikse bu iki ölçüt INCOMPLETE,
+kaynakları çelişiyorsa CONFLICT olur ve lider çıkmaz (`memoryType` ölçütü de aynı durumu gösterir). İstemci
+`trueLatencyNs` değerini en az 3 ondalıkla göstermelidir; aksi halde 10,001 ve 10,004 ns aynı görünür.
 
 ```json
 {"category":"RAM","productIds":["00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002"],
@@ -13420,7 +13422,7 @@ GrantHardwareSyncRequest: profileVersion >=0, deviceId UUID, accepted=true; heps
 200 HardwareSyncConsentResponse, yeni generation UUID ve artan profileVersion. Yeni generation lastSequence=0 ve son sync metadata'sını sıfırlar. Profil source/gizlilik/donanımı değişmez.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (izin değişikliği kullanıcı başına dakikada 20; önizleme kotasından ayrı `sync-consent` kovasıdır). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (izin değişikliği kullanıcı başına dakikada 20 ve bağlantı ucu başına dakikada 120; önizleme kotalarından ayrı `sync-consent` ve `sync-consent-peer` kovalarıdır). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13458,7 +13460,7 @@ Yok.
 200 HardwareSyncConsentResponse: REVOKED, revokedAt, artan profileVersion. Donanım korunur; yeni apply ve eski receipt retry'ı reddedilir. Zaten REVOKED veya kayıt yoksa güncel version ile değişikliksiz yanıt; mevcut version yine doğrulanır.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED (iptal, önizleme kotasından bağımsız `sync-consent` kovasını kullanır; yoğun önizleme iptali engellemez). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED (iptal, önizleme kotasından bağımsız `sync-consent` ve `sync-consent-peer` kovalarını kullanır; aynı bağlantıdaki yoğun önizleme iptali engellemez). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
