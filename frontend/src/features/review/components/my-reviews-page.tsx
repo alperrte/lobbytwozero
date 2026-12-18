@@ -50,10 +50,7 @@ function MyReviewsWorkspace() {
       <nav aria-label={t("breadcrumb")} className="text-sm">
         <Link href="/reviews" className={`rounded-control text-text-secondary underline-offset-2 hover:text-text-primary hover:underline ${focusRing}`}>{t("hub.title")}</Link>
       </nav>
-      <header className="space-y-2">
-        <h1 className="font-display text-3xl font-semibold text-balance sm:text-4xl">{t("mine.title")}</h1>
-        <p className="max-w-prose text-sm leading-6 text-text-secondary">{t("mine.description")}</p>
-      </header>
+      <h1 className="sr-only">{t("mine.title")}</h1>
 
       {reviews.loading && !data ? (
         <div role="status" aria-label={t("loading")} className="space-y-3">

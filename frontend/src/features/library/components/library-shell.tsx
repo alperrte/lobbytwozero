@@ -14,17 +14,17 @@ export const libraryPaths = { all: "/library" } as const satisfies Record<string
 export function LibraryBoundary({ children }: { children: ReactNode }) {
   const session = useRequireSession();
   if (session.status !== "authenticated") return <LibraryLoading />;
-  return <div key={session.me.accountId}>{children}</div>;
+  return <div key={session.me.accountId} className="ltz-rounded">{children}</div>;
 }
 
 export function LibraryShell({ section, children }: { section: LibrarySection; children: ReactNode }) {
   const t = useTranslations("Library");
   const centered = section === "add";
   return <div className="space-y-6 sm:space-y-8">
-    <header className={`flex flex-wrap items-center gap-4 ${centered ? "justify-center text-center" : "justify-between"}`}>
-      <h1 className="font-display text-3xl font-semibold text-balance sm:text-4xl">{t(`titles.${section}`)}</h1>
-      {section === "all" && <Link href="/library/add" className={buttonClass("primary")}>{t("addGame")}</Link>}
-    </header>
+    <h1 className="sr-only">{t(`titles.${section}`)}</h1>
+    {section === "all" && <div className="flex justify-end">
+      <Link href="/library/add" className={buttonClass("primary")}>{t("addGame")}</Link>
+    </div>}
     <nav aria-label={t("navigation")} className={`flex flex-wrap gap-1 border-b border-border pb-3 ${centered ? "justify-center" : ""}`}>
       {Object.entries(libraryPaths).map(([key, href]) => <Link key={key} href={href} aria-current={key === section ? "page" : undefined} className={`${buttonClass("ghost")} ${key === section ? "bg-surface-elevated text-brand-text" : ""}`}>{t(`tabs.${key}`)}</Link>)}
     </nav>

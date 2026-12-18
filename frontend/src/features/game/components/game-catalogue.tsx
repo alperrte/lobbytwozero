@@ -114,11 +114,8 @@ export function GameCatalogue() {
     return () => clearTimeout(timeout);
   }, [draft, query, params, router]);
 
-  return <div className={cn("space-y-8", gameScopeClass)}>
-    <header className="space-y-3">
-      <h1 className="font-display text-3xl font-semibold text-balance sm:text-5xl">{t("catalogue")}</h1>
-      <p className="max-w-prose text-text-secondary">{t("catalogueDescription")}</p>
-    </header>
+  return <div className={cn("ltz-rounded space-y-8", gameScopeClass)}>
+    <h1 className="sr-only">{t("catalogue")}</h1>
     <GameSectionNav current={tab} />
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-4">
