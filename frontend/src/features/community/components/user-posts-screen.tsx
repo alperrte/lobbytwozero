@@ -9,7 +9,7 @@ import { usePagedList } from "../hooks/use-paged-list";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchPostPage } from "../services/community-api";
 import { buildPostQuery, isUuid } from "../services/post-query";
-import { emptyFilters, type PostFilters } from "../types/community.types";
+import { emptyFilters, hasActiveFilters, type PostFilters } from "../types/community.types";
 import { CommunityFrame } from "./community-frame";
 import { Avatar, authorLabel, EmptyBlock, panel } from "./community-ui";
 import { PostFilterBar } from "./post-filters";
@@ -38,7 +38,7 @@ export function UserPostsScreen({ userId }: { userId: string }) {
   }
 
   const label = authorLabel(author, t("author.unknown"));
-  const filtered = JSON.stringify({ ...filters, sort: "NEWEST" }) !== JSON.stringify(emptyFilters);
+  const filtered = hasActiveFilters(filters);
 
   return (
     <CommunityFrame title={t("user.title")} description={t("user.description")}>

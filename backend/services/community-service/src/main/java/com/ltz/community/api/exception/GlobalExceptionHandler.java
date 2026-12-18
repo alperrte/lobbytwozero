@@ -33,6 +33,9 @@ import com.ltz.community.domain.exception.AuthenticationRequiredException;
 import com.ltz.community.domain.exception.CommentAccessDeniedException;
 import com.ltz.community.domain.exception.CommentNotFoundException;
 import com.ltz.community.domain.exception.ForumGameMismatchException;
+import com.ltz.community.domain.exception.ForumGameRequiredException;
+import com.ltz.community.domain.exception.ForumGameTakenException;
+import com.ltz.community.domain.exception.ForumTopicRuleException;
 import com.ltz.community.domain.exception.ForumNotFoundException;
 import com.ltz.community.domain.exception.ForumSlugTakenException;
 import com.ltz.community.domain.exception.GameContentRuleException;
@@ -41,6 +44,7 @@ import com.ltz.community.domain.exception.GameNotAvailableException;
 import com.ltz.community.domain.exception.InvalidImageException;
 import com.ltz.community.domain.exception.InvalidInboundEventException;
 import com.ltz.community.domain.exception.InvalidPostQueryException;
+import com.ltz.community.domain.exception.ModerationNotApplicableException;
 import com.ltz.community.domain.exception.ModeratorRequiredException;
 import com.ltz.community.domain.exception.PostAccessDeniedException;
 import com.ltz.community.domain.exception.PostImageLimitExceededException;
@@ -201,6 +205,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 	}
 
+	@ExceptionHandler(ForumGameRequiredException.class)
+	public ProblemDetail handleForumGameRequired(ForumGameRequiredException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+	}
+
+	@ExceptionHandler(ForumGameTakenException.class)
+	public ProblemDetail handleForumGameTaken(ForumGameTakenException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+	}
+
+	@ExceptionHandler(ForumTopicRuleException.class)
+	public ProblemDetail handleForumTopicRule(ForumTopicRuleException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+	}
+
 	@ExceptionHandler(ForumGameMismatchException.class)
 	public ProblemDetail handleForumGameMismatch(ForumGameMismatchException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
@@ -209,6 +228,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ModeratorRequiredException.class)
 	public ProblemDetail handleModeratorRequired(ModeratorRequiredException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+	}
+
+	@ExceptionHandler(ModerationNotApplicableException.class)
+	public ProblemDetail handleModerationNotApplicable(ModerationNotApplicableException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 	}
 
 	@ExceptionHandler(PostAccessDeniedException.class)

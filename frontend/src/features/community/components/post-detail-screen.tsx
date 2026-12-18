@@ -9,6 +9,7 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchPost } from "../services/community-api";
 import { statusOf } from "../services/community-errors";
+import { lastVisitedList } from "../services/feed-query";
 import { isUuid } from "../services/post-query";
 import type { PostView } from "../types/community.types";
 import { CommentsSection } from "./comments-section";
@@ -19,7 +20,8 @@ import { PostEditor } from "./post-editor";
 
 /**
  * Gönderi detayı: tam metin, tam boyutlu görsel bağlantıları, yorumlar ve (sahip için) düzenleme. Bulunamayan, silinmiş,
- * gizli ya da engelli içerik aynı 404 ile gelir ve aynı mesajla gösterilir (varlığı sızdırılmaz).
+ * gizli ya da engelli içerik aynı 404 ile gelir ve aynı mesajla gösterilir (varlığı sızdırılmaz). `?comment={id}` (bildirimden
+ * yorum bağlantısı) hedef yorumu zinciriyle yorumların üstünde gösterir, oraya kaydırır ve kısa süre vurgular.
  */
 export function PostDetailScreen({ postId }: { postId: string }) {
   const t = useTranslations("Community");
@@ -56,20 +58,25 @@ function DetailBody({ post, onPost }: { post: PostView; onPost: (post: PostView)
   const router = useRouter();
   const params = useSearchParams();
   const [editing, setEditing] = useState(params.get("edit") === "1");
+  const requestedComment = params.get("comment");
+  const focusCommentId = requestedComment && isUuid(requestedComment) ? requestedComment : null;
   const author = useAuthors(
     [post.authorId, post.repostOf?.authorId],
     viewer.status === "authenticated"
   );
   const game = useGames([post.gameId, post.repostOf?.gameId]);
   const isOwner = viewer.accountId === post.authorId;
-  const back = post.forumId
-    ? ({ pathname: "/community/forums/[forumId]", params: { forumId: post.forumId } } as const)
-    : ("/community" as const);
+  // Geri: son açılan liste (akış kapsamı ve süzgeçleriyle ya da forum sayfası); liste anlık görüntüsü kaydırma konumunu geri getirir.
+  const [last] = useState(lastVisitedList);
+  const toForum = last?.kind !== "feed" && post.forumId !== null;
+  const back = toForum
+    ? ({ pathname: "/community/forums/[forumId]", params: { forumId: post.forumId as string } } as const)
+    : ({ pathname: "/community", query: last?.kind === "feed" ? last.query : {} } as const);
 
   return (
     <div>
       <Link href={back} className="mb-4 inline-flex min-h-11 items-center text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        ← {post.forumId ? t("detail.backToForum") : t("detail.backToFeed")}
+        ← {toForum ? t("detail.backToForum") : t("detail.backToFeed")}
       </Link>
 
       {editing && isOwner ? (
@@ -89,12 +96,17 @@ function DetailBody({ post, onPost }: { post: PostView; onPost: (post: PostView)
           detail
           onEdit={() => setEditing(true)}
           onChange={onPost}
-          onRemoved={() => router.replace(post.forumId ? { pathname: "/community/forums/[forumId]", params: { forumId: post.forumId } } : "/community")}
+          onRemoved={() => router.replace(back)}
         />
       )}
 
       {post.status === "VISIBLE" ? (
-        <CommentsSection postId={post.id} viewer={viewer} onCountChange={(delta) => onPost({ ...post, commentCount: Math.max(0, post.commentCount + delta) })} />
+        <CommentsSection
+          postId={post.id}
+          viewer={viewer}
+          focusCommentId={focusCommentId}
+          onCountChange={(delta) => onPost({ ...post, commentCount: Math.max(0, post.commentCount + delta) })}
+        />
       ) : null}
     </div>
   );

@@ -126,12 +126,14 @@ class OutboxDispatcherIntegrationTest extends PostgreSqlIntegrationTest {
 		publish("CommentCreated", Map.of("commentId", "c1"));
 		publish("PostLiked", Map.of("postId", "p1"));
 		publish("PostReposted", Map.of("postId", "p2"));
+		publish("PostDownvoted", Map.of("postId", "p3"));
 
 		int delivered = dispatcher.dispatchBatch();
 
-		assertThat(delivered).isEqualTo(4);
+		assertThat(delivered).isEqualTo(5);
 		assertThat(deliveries).extracting(Delivery::target)
-				.containsExactlyInAnyOrder(Target.ADMIN, Target.NOTIFICATION, Target.NOTIFICATION, Target.NOTIFICATION);
+				.containsExactlyInAnyOrder(Target.ADMIN, Target.NOTIFICATION, Target.NOTIFICATION, Target.NOTIFICATION,
+						Target.NOTIFICATION);
 		Envelope first = deliveries.stream().filter(d -> d.target() == Target.ADMIN).findFirst().orElseThrow().envelope();
 		assertThat(first.eventType()).isEqualTo("ContentReported");
 		assertThat(first.producer()).isEqualTo("community-service");
@@ -139,10 +141,10 @@ class OutboxDispatcherIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(first.aggregateId()).isEqualTo(reportAggregate);
 		assertThat(first.payload()).containsEntry("reportId", "r1");
 		assertThat(jdbcTemplate.queryForObject("select count(*) from outbox_events where status = 'SENT' and sent_at is not null",
-				Integer.class)).isEqualTo(4);
+				Integer.class)).isEqualTo(5);
 		// Teslim edilenler bir daha gönderilmez.
 		assertThat(dispatcher.dispatchBatch()).isZero();
-		assertThat(deliveries).hasSize(4);
+		assertThat(deliveries).hasSize(5);
 	}
 
 	@Test

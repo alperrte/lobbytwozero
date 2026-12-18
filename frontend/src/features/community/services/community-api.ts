@@ -5,6 +5,7 @@ import {
   type CommentPage,
   type CommentView,
   type Forum,
+  type ForumFollowState,
   type ForumPage,
   type GameCard,
   type GameContentType,
@@ -14,9 +15,12 @@ import {
   type PostPage,
   type PostRecord,
   type PostView,
-  type ReportReason
+  type PostVote,
+  type ReportReason,
+  type VoteState
 } from "../types/community.types";
 import { communityGet, communitySend, communityUpload } from "./community-http";
+import { invalidateListSnapshots } from "./list-snapshot";
 import { invalidateMyPosts } from "./my-posts-snapshot";
 
 const PAGE = 20;
@@ -25,6 +29,7 @@ const PAGE = 20;
 function changed<T>(request: Promise<T>): Promise<T> {
   return request.then((value) => {
     invalidateMyPosts();
+    invalidateListSnapshots();
     return value;
   });
 }
@@ -68,6 +73,12 @@ export const unlinkPostGame = (postId: string) => changed(communitySend<void>(`$
 export const likePost = (postId: string) => communitySend<LikeState>(`${postsPath}/${postId}/like`, "PUT");
 export const unlikePost = (postId: string) => communitySend<LikeState>(`${postsPath}/${postId}/like`, "DELETE");
 
+/** Yukarı/aşağı oy verir ya da yönünü değiştirir (aynı oyu tekrarlamak sunucuda etkisizdir). */
+export const votePost = (postId: string, vote: PostVote) =>
+  communitySend<VoteState>(`${postsPath}/${postId}/vote`, "PUT", { vote });
+/** Çağıranın oyunu (yönü ne olursa olsun) kaldırır. */
+export const clearPostVote = (postId: string) => communitySend<VoteState>(`${postsPath}/${postId}/vote`, "DELETE");
+
 export const repostPost = (postId: string, comment: string) =>
   changed(communitySend<PostView>(`${postsPath}/${postId}/reposts`, "POST", comment ? { comment } : undefined));
 
@@ -89,6 +100,10 @@ export function imageSrc(image: Pick<PostImage, "postId" | "id">): string {
 export const fetchComments = (postId: string, cursor: string | null, signal?: AbortSignal, limit: number = PAGE) =>
   communityGet<CommentPage>(`${postsPath}/${postId}/comments?${cursorQuery(limit, cursor)}`, signal);
 
+/** Tek yorum (bildirimden derin bağlantı). Erişim kuralları yanıt listesiyle aynıdır; silinmiş yorum içeriksiz döner. */
+export const fetchComment = (commentId: string, signal?: AbortSignal) =>
+  communityGet<CommentView>(`/api/v1/community/comments/${commentId}`, signal);
+
 export const fetchReplies = (commentId: string, cursor: string | null, signal?: AbortSignal) =>
   communityGet<CommentPage>(`/api/v1/community/comments/${commentId}/replies?${cursorQuery(PAGE, cursor)}`, signal);
 
@@ -105,13 +120,47 @@ export const reportComment = (commentId: string, reason: ReportReason, detail: s
 
 /* --------------------------------- Forumlar ------------------------------- */
 
-export const fetchForums = (cursor: string | null, signal?: AbortSignal) =>
-  communityGet<ForumPage>(`/api/v1/community/forums?${cursorQuery(PAGE, cursor)}`, signal);
+export type ForumListOptions = {
+  cursor?: string | null;
+  limit?: number;
+  /** Forum başlığında arar. */
+  q?: string;
+  /** Oyun adıyla aramada Game kataloğundan çözülen oyunlar (en çok 20). `q` ile birlikte verilirse ikisinden birine uyan forumlar döner. */
+  gameIds?: readonly string[];
+  /** true = yalnız takip ettiklerim (oturum gerekir), false = takip etmediklerim. */
+  followed?: boolean;
+};
+
+export function forumListQuery(options: ForumListOptions = {}): string {
+  const query = new URLSearchParams(cursorQuery(options.limit ?? PAGE, options.cursor));
+  const q = options.q?.trim();
+  if (q) query.set("q", q.slice(0, 100));
+  for (const gameId of [...new Set(options.gameIds ?? [])].slice(0, 20)) query.append("gameIds", gameId);
+  if (options.followed !== undefined) query.set("followed", String(options.followed));
+  return query.toString();
+}
+
+export const fetchForums = (options: ForumListOptions, signal?: AbortSignal) =>
+  communityGet<ForumPage>(`/api/v1/community/forums?${forumListQuery(options)}`, signal);
 
 export const fetchForum = (forumId: string, signal?: AbortSignal) => communityGet<Forum>(`/api/v1/community/forums/${forumId}`, signal);
 
-export const createForum = (input: { slug: string; title: string; description?: string; gameId?: string }) =>
+/** Forum açar (moderatör). Adres kısaltması (slug) sunucuda başlıktan benzersiz üretilir; her oyunun tek forumu olabilir (409). */
+export const createForum = (input: { title: string; gameId: string; description?: string }) =>
   communitySend<Forum>("/api/v1/community/forums", "POST", input);
+
+/** Forumu takip eder / takibi bırakır (ikisi de idempotent). "Takip ettiklerim" akışının anlık görüntüsü geçersiz olur. */
+export const followForum = (forumId: string) =>
+  communitySend<ForumFollowState>(`/api/v1/community/forums/${forumId}/follow`, "PUT").then((state) => {
+    invalidateListSnapshots();
+    return state;
+  });
+
+export const unfollowForum = (forumId: string) =>
+  communitySend<ForumFollowState>(`/api/v1/community/forums/${forumId}/follow`, "DELETE").then((state) => {
+    invalidateListSnapshots();
+    return state;
+  });
 
 /* ------------------------- Diğer servisler (yalnız okuma) ----------------- */
 
@@ -174,12 +223,17 @@ function toGameCard(raw: RawGameCard | undefined): GameCard[] {
   return [{ gameId: raw.gameId, title: raw.title, coverUrl }];
 }
 
-/** Game Service toplu kart (anonim). Bulunamayan oyunlar `unavailable` olur ve listeden düşer. */
+/**
+ * Game Service toplu kart (anonim). Bulunamayan oyunlar `unavailable` olur ve listeden düşer.
+ * Çerezsiz gönderilir: Gateway çerezli POST'ta CSRF ister ve bu uç token'sız çağrıldığında `403 CSRF_TOKEN_INVALID` döner
+ * (Game ve Review istemcileriyle aynı yöntem).
+ */
 export async function fetchGameCards(gameIds: readonly string[], signal?: AbortSignal): Promise<GameCard[]> {
   const ids = [...new Set(gameIds)].slice(0, 50);
   if (ids.length === 0) return [];
   const response = await apiRequest<{ items?: RawGameCard[] }>("/api/v1/game/games/batch", {
     method: "POST",
+    credentials: "omit",
     signal,
     cache: "no-store",
     headers: { "Content-Type": "application/json", Accept: "application/json" },

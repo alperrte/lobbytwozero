@@ -8,7 +8,7 @@ import type { GameContentType, PostCategory, RepostSource } from "../types/commu
 import { CommunityIcon } from "./community-icons";
 import { chipClass } from "./community-ui";
 import { ExpandableText } from "./expandable-text";
-import { AuthorLine, GameChip, RepostBlock, type Lookups } from "./post-parts";
+import { AuthorLine, ForumChip, GameChip, RepostBlock, type Lookups } from "./post-parts";
 
 type DetailHref = { pathname: "/community/posts/[postId]"; params: { postId: string } };
 
@@ -23,6 +23,8 @@ export function PostContent({
   createdAt,
   edited = false,
   gameId,
+  forumId,
+  forumTitle,
   contentType,
   category,
   hidden = false,
@@ -40,6 +42,9 @@ export function PostContent({
   createdAt?: string;
   edited?: boolean;
   gameId: string | null;
+  /** Forum konusunda: forum etiketi (forum sayfasına bağlantı). Forumun oyunu aynı olduğundan ayrı oyun etiketi gösterilmez. */
+  forumId?: string | null;
+  forumTitle?: string | null;
   contentType: GameContentType | null;
   category: PostCategory;
   hidden?: boolean;
@@ -70,7 +75,7 @@ export function PostContent({
             trailing={edited ? <span className="text-xs text-text-secondary">· {t("post.edited")}</span> : null}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <GameChip gameId={gameId} lookups={lookups} />
+            {forumId ? <ForumChip forumId={forumId} title={forumTitle} /> : <GameChip gameId={gameId} lookups={lookups} />}
             {contentType ? <span className={chipClass}>{t(`post.contentType.${contentType}`)}</span> : null}
             {showCategory ? <span className={chipClass}>{t(`category.${category}`)}</span> : null}
             {hidden ? <span className={cn(chipClass, "border-warning/60 text-text-primary")}>{t("post.hidden")}</span> : null}

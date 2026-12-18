@@ -1,16 +1,19 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { MyPostsScreen } from "@/features/community";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Community.meta");
-  return { title: t("mine.title"), description: t("mine.description"), robots: { index: false, follow: false } };
+/**
+ * "Gönderilerim" artık profil sekmesidir (Profil → Gönderilerim). Eski bağlantılar kırılmasın diye bu adres süzgeçleriyle
+ * birlikte profil sekmesine yönlenir.
+ */
+export default async function MyPostsRedirect({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = await searchParams;
+  return redirect({ href: { pathname: "/profile", query: { ...plain(query), tab: "posts" } }, locale: await getLocale() });
 }
 
-export default function MyPostsPage() {
-  return (
-    <Suspense>
-      <MyPostsScreen view="posts" />
-    </Suspense>
-  );
+function plain(query: Record<string, string | string[] | undefined>): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string" && key !== "tab" && key !== "view") result[key] = value;
+  }
+  return result;
 }

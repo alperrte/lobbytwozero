@@ -69,6 +69,24 @@ public class CommentFeedService {
 				after == null ? null : after.createdAt(), after == null ? null : after.id()), limit(request));
 	}
 
+	/**
+	 * Tek yorum (bildirimden yoruma derin bağlantı). Erişim kuralları yanıt listesiyle aynıdır: gizlenmiş (HIDDEN) yorum,
+	 * görüntülenemeyen gönderi ve çağıranla arasında engelleme olan yazar 404'tür. Silinmiş yorum, listelerdeki gibi
+	 * içeriksiz ve yazarsız iskelet olarak döner (istemci "silinmiş" durumunu gösterebilsin).
+	 */
+	@Transactional(readOnly = true)
+	public CommentResponse getComment(UUID commentId) {
+		Comment comment = commentRepository.findById(commentId)
+				.filter(found -> found.getStatus() != CommentStatus.HIDDEN)
+				.orElseThrow(CommentNotFoundException::new);
+		UUID viewerId = currentUser.findUserId().orElse(null);
+		postAccess.loadViewable(comment.getPostId(), viewerId);
+		postAccess.requireNotBlocked(viewerId, comment.getAuthorId(), CommentNotFoundException::new);
+		int replyCount = commentRepository.countVisibleReplies(List.of(commentId)).stream()
+				.mapToInt(count -> Math.toIntExact(count.getTotal())).sum();
+		return commentMapper.toResponse(comment, replyCount);
+	}
+
 	private static int limit(CommentPageRequest request) {
 		return request.limit() == null ? DEFAULT_LIMIT : request.limit();
 	}

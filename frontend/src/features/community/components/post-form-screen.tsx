@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
@@ -8,71 +8,52 @@ import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
-import { useAction } from "../hooks/use-action";
 import { useAuthors, useGames } from "../hooks/use-directory";
-import { useResource } from "../hooks/use-resource";
-import { createPost, fetchForum, uploadPostImage } from "../services/community-api";
-import { completePublish, failPublish, setPublishStage, startPublish } from "../services/publish-flow";
+import { usePostPublish } from "../hooks/use-post-publish";
+import { createPost } from "../services/community-api";
 import { isUuid } from "../services/post-query";
 import { LIMITS, validateText, type FieldError as FieldIssue } from "../schemas/community.schema";
 import { CommunityFrame } from "./community-frame";
 import { CommunityIcon } from "./community-icons";
-import {
-  ActionError,
-  buttonClass,
-  ErrorBlock,
-  FieldError,
-  inputClass,
-  LoadingBlock,
-  panel,
-  primaryButtonClass
-} from "./community-ui";
+import { ActionError, buttonClass, FieldError, inputClass, LoadingBlock, panel, primaryButtonClass } from "./community-ui";
 import { GamePicker } from "./game-picker";
-import { ImagePicker, releaseLocalImage, type LocalImage } from "./image-picker";
+import { ImagePicker, type LocalImage } from "./image-picker";
 import { MediaCarousel, type MediaItem } from "./media-carousel";
 import { PostContent } from "./post-content";
 
-type Created = { postId: string; pending: LocalImage[]; uploadError?: unknown };
 type Mode = "post" | "game";
 
 /**
- * Gönderi oluşturma. Sıra: önce gönderi (JSON), sonra her görsel ayrı `multipart` isteğiyle, ekrandaki sırayla (sunucu
- * `sortOrder`'ı yükleme sırasından verir). Gönderi oluştuktan sonra form kilitlenir (mükerrer gönderi olmaz); görsel
- * yükleme kısmen başarısız olursa yalnız eksik görseller yeniden denenir. Forum konusu (`?forum=<id>`) forumun oyununu
- * miras alır. Form sırası: tür, oyun bağlantısı, görseller, açıklama. "Paylaş" doğrulama geçince ortak onay modalını açar;
- * istek yalnız onaydan sonra gider (vazgeçilirse form korunur). Başarı yalnız sunucu onayından sonra, sağ alt bildirimle gösterilir.
+ * Gönderi oluşturma (topluluk akışı). Yayın akışı `usePostPublish`tadır: önce gönderi, sonra görseller sırayla; kısmi
+ * görsel hatasında yalnız eksikler yeniden denenir. Form sırası: tür, oyun bağlantısı, görseller, açıklama. "Paylaş"
+ * doğrulama geçince ortak onay modalını açar; istek yalnız onaydan sonra gider (vazgeçilirse form korunur). Forum konusu bu
+ * ekranda açılmaz: eski `?forum=<id>` bağlantıları ayrı konu ekranına (`/community/forums/[forumId]/new`) yönlendirilir.
  */
 export function PostFormScreen() {
   const t = useTranslations("Community");
   const session = useRequireSession();
+  const router = useRouter();
   const params = useSearchParams();
   const forumParam = params.get("forum");
-  const forumId = forumParam && isUuid(forumParam) ? forumParam : null;
-  const forum = useResource(forumId ? `forum:${forumId}` : null, (signal) => fetchForum(forumId as string, signal));
+  const legacyForumId = forumParam && isUuid(forumParam) ? forumParam : null;
 
-  const title = forumId ? t("form.titleTopic") : t("form.titlePost");
-
-  if (session.status !== "authenticated") {
-    return (
-      <CommunityFrame title={title} description={t("form.description")} hideNav>
-        <LoadingBlock rows={2} />
-      </CommunityFrame>
-    );
-  }
+  useEffect(() => {
+    if (legacyForumId) router.replace({ pathname: "/community/forums/[forumId]/new", params: { forumId: legacyForumId } });
+  }, [legacyForumId, router]);
 
   return (
-    <CommunityFrame title={title} description={forumId ? t("form.descriptionTopic") : t("form.description")} hideNav>
-      {forumId && forum.loading ? <LoadingBlock rows={2} /> : null}
-      {forumId && forum.error ? <ErrorBlock error={forum.error} retry={forum.reload} /> : null}
-      {!forumId || forum.data ? (
-        <PostForm accountId={session.me.accountId} forumId={forumId} forumTitle={forum.data?.title ?? null} />
-      ) : null}
+    <CommunityFrame title={t("form.titlePost")} description={t("form.description")} hideNav>
+      {legacyForumId || session.status !== "authenticated" ? (
+        <LoadingBlock rows={2} />
+      ) : (
+        <PostForm accountId={session.me.accountId} />
+      )}
     </CommunityFrame>
   );
 }
 
-/** Bölüm başlığı: sol çizgi, tüm LTZ ekranlarındaki başlık işaretiyle aynıdır. */
-function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+/** Bölüm başlığı: sol çizgi, tüm LTZ ekranlarındaki başlık işaretiyle aynıdır (konu ekranı da kullanır). */
+export function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
       <div>
@@ -93,12 +74,11 @@ const choiceClass =
 const choiceIconClass =
   "flex size-10 shrink-0 items-center justify-center rounded-control border border-control-border text-text-secondary transition-colors peer-checked:border-primary peer-checked:text-brand-text";
 /** "Vazgeç" ve "Paylaş" aynı genişlik/yükseklikte (ikisi de bu sınıfla, iki eşit sütunlu ızgarada). */
-const actionButtonClass = "h-12 min-h-12 w-full justify-center px-6 text-base";
+export const actionButtonClass = "h-12 min-h-12 w-full justify-center px-6 text-base";
 
-function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forumId: string | null; forumTitle: string | null }) {
+function PostForm({ accountId }: { accountId: string }) {
   const t = useTranslations("Community");
   const id = useId();
-  const router = useRouter();
 
   const [mode, setMode] = useState<Mode>("post");
   const [body, setBody] = useState("");
@@ -106,60 +86,24 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
   const [images, setImages] = useState<LocalImage[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [created, setCreated] = useState<Created | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [now] = useState(() => new Date().toISOString());
 
   const author = useAuthors([accountId], true);
   const game = useGames([gameId || null]);
 
-  // "Oyun içeriği" seçilince oyun bağlantısı zorunludur (forum konusu oyunu forumdan miras alır). İçerik türü alanı yoktur: gönderi
-  // API'ye `contentType`/`title` olmadan gider (bkz. rapor: türsüz gönderi oyunun sayfasında "oyun içeriği" olarak listelenmez).
-  const gameRequired = !forumId && mode === "game";
+  // "Oyun içeriği" seçilince oyun bağlantısı zorunludur. İçerik türü alanı yoktur: gönderi API'ye `contentType`/`title`
+  // olmadan gider (bkz. rapor: türsüz gönderi oyunun sayfasında "oyun içeriği" olarak listelenmez).
+  const gameRequired = mode === "game";
   const bodyIssue = validateText(body, LIMITS.postBody);
   const gameIssue: FieldIssue | null = gameRequired && !gameId ? "required" : null;
   const invalid = bodyIssue !== null || gameIssue !== null;
-  const locked = created !== null;
-  const bodyLength = body.trim().length;
 
-  const publish = useAction(async () => {
-    let postId = created?.postId;
-    const pending = created ? created.pending : images;
-    if (!postId) {
-      setPublishStage({ kind: "post" });
-      const post = await createPost({
-        body: body.trim(),
-        ...(forumId ? { forumId } : {}),
-        ...(!forumId && gameId ? { gameId } : {})
-      });
-      postId = post.id;
-      setCreated({ postId, pending });
-    }
-    const failed: LocalImage[] = [];
-    let uploadError: unknown;
-    // Ekrandaki sıra = yükleme sırası = sunucudaki `sortOrder`.
-    for (const [position, image] of pending.entries()) {
-      setPublishStage({ kind: "image", current: position + 1, total: pending.length });
-      try {
-        await uploadPostImage(postId, image.file);
-        releaseLocalImage(image);
-      } catch (error) {
-        failed.push(image);
-        uploadError = error;
-      }
-    }
-    setCreated({ postId, pending: failed, uploadError });
-    setImages(failed);
-    if (failed.length === 0) {
-      // Başarı yalnız tüm istekler sunucu tarafından onaylandıktan sonra. Yükleme katmanı, liste yeni gönderiyi gösterecek
-      // hâle gelene dek sürer (liste ekranı `usePublishHandoff` ile katmanı kaldırır).
-      completePublish(postId);
-      router.push(forumId ? { pathname: "/community/forums/[forumId]", params: { forumId } } : "/community");
-    } else {
-      // Gönderi oluştu ama bazı görseller yüklenemedi: katman kalkar, uyarı formda gösterilir; başarı bildirimi yok.
-      failPublish();
-    }
-    return postId;
+  const { publish, created, locked, done, start } = usePostPublish({
+    images,
+    setImages,
+    create: () => createPost({ body: body.trim(), ...(gameId ? { gameId } : {}) }),
+    destination: "/community"
   });
 
   /** Form gönderimi: doğrulama geçerse onay modalı açılır; paylaşım isteği yalnız onaydan sonra gönderilir. */
@@ -169,15 +113,8 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
     setTouched(true);
     if (invalid && !locked) return;
     // Gönderi zaten oluşmuşsa (yalnız görseller yeniden deneniyor) tekrar onay istenmez.
-    if (locked) void startPublishing();
+    if (locked) void start();
     else setConfirmOpen(true);
-  }
-
-  async function startPublishing() {
-    // Tam ekran yükleme katmanı açılır; zaten sürüyorsa ikinci paylaşım başlamaz.
-    if (!startPublish()) return;
-    const result = await publish.run();
-    if (!result.ok && !result.skipped) failPublish();
   }
 
   const showError = (issue: FieldIssue | null) => touched && issue !== null;
@@ -190,10 +127,7 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
     height: image.height
   }));
   const gameTitle = gameId ? (game(gameId)?.title ?? null) : null;
-  const percent = Math.min(100, Math.round((bodyLength / LIMITS.postBody) * 100));
-  const nearLimit = percent >= 90;
   const busy = publish.pending;
-  const done = locked && created?.pending.length === 0;
   const submitLabel = busy ? t("form.publishing") : locked ? t("form.retryImages") : publish.error ? t("form.retry") : t("form.submit");
 
   return (
@@ -207,17 +141,9 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
       >
         <div aria-hidden="true" className="h-1 bg-gradient-to-r from-primary via-secondary to-transparent" />
         <fieldset disabled={busy} className="m-0 min-w-0 space-y-8 border-0 p-4 sm:p-6">
-          <legend className="sr-only">{forumId ? t("form.titleTopic") : t("form.titlePost")}</legend>
+          <legend className="sr-only">{t("form.titlePost")}</legend>
 
-          {forumTitle ? (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              {t("form.forumContext")}
-              <span className="rounded-control border border-border bg-surface-elevated px-2 py-0.5 text-xs font-medium text-text-primary">{forumTitle}</span>
-            </p>
-          ) : null}
-
-          {!forumId ? (
-            <FormSection title={t("form.sectionKind")} hint={t("form.sectionKindHint")}>
+          <FormSection title={t("form.sectionKind")} hint={t("form.sectionKindHint")}>
               <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
                 <legend className="sr-only">{t("form.type")}</legend>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -239,9 +165,7 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
 
               </fieldset>
             </FormSection>
-          ) : null}
 
-          {!forumId ? (
             <FormSection title={t("form.sectionGame")} hint={mode === "game" ? t("form.sectionGameRequiredHint") : t("form.sectionGameHint")}>
               <GamePicker
                 id={`${id}-game`}
@@ -253,7 +177,6 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
               />
               {showError(gameIssue) ? <FieldError id={`${id}-game-error`}>{t("form.error.gameRequired")}</FieldError> : null}
             </FormSection>
-          ) : null}
 
           <FormSection title={t("form.sectionMedia")} hint={t("form.sectionMediaHint")}>
             <ImagePicker
@@ -266,34 +189,14 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
           </FormSection>
 
           <FormSection title={t("form.sectionDescription")}>
-            <div>
-              <label htmlFor={`${id}-body`} className="mb-1.5 block text-sm font-medium text-text-primary">
-                {t("form.bodyLabel")} <span aria-hidden="true" className="text-brand-text">*</span>
-              </label>
-              <textarea
-                id={`${id}-body`}
-                rows={8}
-                maxLength={LIMITS.postBody}
-                value={body}
-                disabled={locked}
-                onChange={(event) => setBody(event.target.value)}
-                aria-required="true"
-                aria-invalid={showError(bodyIssue) ? true : undefined}
-                aria-describedby={`${id}-body-count${showError(bodyIssue) ? ` ${id}-body-error` : ""}`}
-                placeholder={t("form.bodyPlaceholder")}
-                className={cn(inputClass, "min-h-44 resize-y text-[0.9375rem] leading-7")}
-              />
-              <div id={`${id}-body-count`} className="mt-2 flex items-center gap-3 text-xs text-text-secondary">
-                <span className="min-w-0 flex-1">{t("form.plainText")}</span>
-                <span aria-hidden="true" className="h-1 w-20 shrink-0 overflow-hidden bg-border">
-                  <span className={cn("block h-full", nearLimit ? "bg-warning" : "bg-primary")} style={{ width: `${percent}%` }} />
-                </span>
-                <span className={cn("tabular-nums", nearLimit && "font-semibold text-text-primary")}>
-                  {bodyLength}/{LIMITS.postBody}
-                </span>
-              </div>
-              {showError(bodyIssue) ? <FieldError id={`${id}-body-error`}>{t(`form.error.${bodyIssue}`, { max: LIMITS.postBody })}</FieldError> : null}
-            </div>
+            <BodyField
+              id={`${id}-body`}
+              value={body}
+              onChange={setBody}
+              disabled={locked}
+              issue={showError(bodyIssue) ? bodyIssue : null}
+              placeholder={t("form.bodyPlaceholder")}
+            />
           </FormSection>
 
         </fieldset>
@@ -316,7 +219,7 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
           <div className="flex justify-end">
             <div className="inline-grid w-full grid-cols-2 gap-3 sm:w-auto">
               <Link
-                href={forumId ? { pathname: "/community/forums/[forumId]", params: { forumId } } : "/community"}
+                href="/community"
                 aria-disabled={busy}
                 tabIndex={busy ? -1 : undefined}
                 className={cn(buttonClass, actionButtonClass, "sm:min-w-40", busy && "pointer-events-none opacity-50")}
@@ -341,7 +244,7 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => {
             setConfirmOpen(false);
-            void startPublishing();
+            void start();
           }}
         />
       ) : null}
@@ -381,6 +284,63 @@ function PostForm({ accountId, forumId, forumTitle }: { accountId: string; forum
           {gameId && !gameTitle ? <p className="sr-only">{t("game.selected")}</p> : null}
         </article>
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Açıklama (gövde) alanı: düz metin, en çok `LIMITS.postBody` karakter, doluluk çubuğu ve sayaç. Gönderi ve forum konusu
+ * formları aynı alanı ve aynı doğrulamayı kullanır; `issue` yalnız gösterilecek hata (dokunulmadıysa null).
+ */
+export function BodyField({
+  id,
+  value,
+  onChange,
+  disabled,
+  issue,
+  placeholder,
+  label
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  issue: FieldIssue | null;
+  placeholder: string;
+  label?: string;
+}) {
+  const t = useTranslations("Community");
+  const length = value.trim().length;
+  const percent = Math.min(100, Math.round((length / LIMITS.postBody) * 100));
+  const nearLimit = percent >= 90;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-text-primary">
+        {label ?? t("form.bodyLabel")} <span aria-hidden="true" className="text-brand-text">*</span>
+      </label>
+      <textarea
+        id={id}
+        rows={8}
+        maxLength={LIMITS.postBody}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        aria-required="true"
+        aria-invalid={issue ? true : undefined}
+        aria-describedby={`${id}-count${issue ? ` ${id}-error` : ""}`}
+        placeholder={placeholder}
+        className={cn(inputClass, "min-h-44 resize-y text-[0.9375rem] leading-7")}
+      />
+      <div id={`${id}-count`} className="mt-2 flex items-center gap-3 text-xs text-text-secondary">
+        <span className="min-w-0 flex-1">{t("form.plainText")}</span>
+        <span aria-hidden="true" className="h-1 w-20 shrink-0 overflow-hidden bg-border">
+          <span className={cn("block h-full", nearLimit ? "bg-warning" : "bg-primary")} style={{ width: `${percent}%` }} />
+        </span>
+        <span className={cn("tabular-nums", nearLimit && "font-semibold text-text-primary")}>
+          {length}/{LIMITS.postBody}
+        </span>
+      </div>
+      {issue ? <FieldError id={`${id}-error`}>{t(`form.error.${issue}`, { max: LIMITS.postBody })}</FieldError> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { ProfileView } from "@/features/user";
@@ -9,5 +10,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Kendi profilin (giriş gerekir; oturum kontrolü istemcide, yetki kararı User servisinde). */
 export default function ProfilePage() {
-  return <ProfileView />;
+  // Gönderilerim sekmesi ve süzgeçleri adres sorgusundan okunur (useSearchParams → Suspense sınırı gerekir).
+  return (
+    <Suspense>
+      <ProfileView />
+    </Suspense>
+  );
 }

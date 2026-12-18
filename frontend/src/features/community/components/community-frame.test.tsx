@@ -1,10 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { createElement, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { CommunityFrame, NewPostLink } from "./community-frame";
 
+const session = vi.hoisted(() => ({ value: { status: "guest" } as Record<string, unknown> }));
+const search = vi.hoisted(() => ({ value: "" }));
+
+vi.mock("@/features/auth", () => ({ useSession: () => session.value }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock("@/shared/lib/i18n/navigation", () => ({
   usePathname: () => "/community",
   Link: ({ href, children, ...rest }: { href: unknown; children: ReactNode }) =>
@@ -21,6 +26,11 @@ function mount() {
   );
 }
 
+beforeEach(() => {
+  session.value = { status: "guest" };
+  search.value = "";
+});
+
 describe("CommunityFrame (ortak içerik containerı)", () => {
   it("başlık, sekmeler ve içerik aynı sarmalayıcıdadır; genişlik/hiza ortak kabuktan gelir (frontend-layout.md)", () => {
     mount();
@@ -30,12 +40,42 @@ describe("CommunityFrame (ortak içerik containerı)", () => {
     expect(container.contains(screen.getByText("içerik"))).toBe(true);
   });
 
-  it("sekme adları: Akış, Topluluk (eski 'Oyun forumları'), Gönderilerim; adresler değişmez", () => {
+  it("Oyun Forumları ayrı sekme değildir; misafir yalnız 'Tümü' sekmesini görür ve 'Gönderilerim' burada yoktur", () => {
     mount();
-    const links = screen.getAllByRole("link").filter((link) => link.closest("nav"));
-    expect(links.map((link) => link.textContent)).toEqual(["Akış", "Topluluk", "Gönderilerim"]);
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/community", "/community/forums", "/community/mine"]);
+    const links = screen.getAllByRole("link").filter((link) => link.closest("nav") && !link.getAttribute("aria-label"));
+    expect(links.map((link) => link.textContent)).toEqual(["Tümü"]);
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Oyun Forumları")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Topluluk Akış");
+  });
+
+  it("oturumlu kullanıcı 'Tümü' ve 'Takip ettiklerim' sekmelerini görür; sekme değişimi süzgeçleri korur", () => {
+    session.value = { status: "authenticated", me: { accountId: "a", roles: ["PLAYER"] } };
+    search.value = "scope=following&sort=popular&q=rehber";
+    mount();
+    const links = screen.getAllByRole("link").filter((link) => link.closest("nav") && !link.getAttribute("aria-label"));
+    expect(links.map((link) => link.textContent)).toEqual(["Tümü", "Takip ettiklerim"]);
+    expect(links[1]).toHaveAttribute("aria-current", "page");
+    expect(links[0]).not.toHaveAttribute("aria-current");
+    expect(JSON.parse(links[0].getAttribute("href") as string)).toEqual({ pathname: "/community", query: { q: "rehber", sort: "popular" } });
+    expect(JSON.parse(links[1].getAttribute("href") as string)).toEqual({ pathname: "/community", query: { scope: "following", q: "rehber", sort: "popular" } });
+  });
+
+  it("gizli başlıkta büyük başlık ve açıklama görünmez; h1 ekran okuyucuya kalır ve eylem sekme satırına taşınır", () => {
+    render(
+      <NextIntlClientProvider locale="tr" messages={tr}>
+        <CommunityFrame title="Topluluk Akış" headingHidden action={<NewPostLink inline />}>
+          <p>içerik</p>
+        </CommunityFrame>
+      </NextIntlClientProvider>
+    );
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("Topluluk Akış");
+    expect(heading).toHaveClass("sr-only");
+    expect(document.querySelector("header")).toBeNull();
+    const create = screen.getByRole("link", { name: "Gönderi oluştur" });
+    expect(screen.getByRole("navigation").contains(create)).toBe(true);
+    expect(create.parentElement?.className).not.toContain("mt-4");
   });
 
   it("'Gönderi oluştur' yalnız '+' ikonlu 40×40 butondur; erişilebilir adı ve ipucu aynıdır; oluşturma sayfasına gider", () => {

@@ -2597,6 +2597,7 @@
       "label": "Profile sections",
       "overview": "Overview",
       "activity": "Activity",
+      "posts": "My posts",
       "games": "Games",
       "hardware": "Hardware",
       "performance": "Performance",
@@ -3313,10 +3314,9 @@
   "Community": {
     "nav": {
       "label": "Community sections",
-      "feed": "Feed",
-      "forums": "Community",
-      "mine": "My posts",
-      "newPost": "Create post"
+      "newPost": "Create post",
+      "all": "All",
+      "following": "Following"
     },
     "meta": {
       "feed": {
@@ -3326,10 +3326,6 @@
       "new": {
         "title": "Create post",
         "description": "Share a new post with the community."
-      },
-      "mine": {
-        "title": "My posts",
-        "description": "Browse, edit and manage the posts you shared."
       },
       "forums": {
         "title": "Game forums",
@@ -3347,24 +3343,24 @@
         "title": "Player posts",
         "description": "A player's public posts."
       },
-      "mineReposts": {
-        "title": "My reposts",
-        "description": "Posts you reposted."
+      "topicNew": {
+        "title": "New topic",
+        "description": "Open a new topic in a game forum."
       }
     },
     "feed": {
       "title": "Community Feed",
       "description": "Share games, experiences and ideas, and read what other players post.",
-      "prompt": "What do you want to share with the community?",
-      "promptGuest": "Sign in to share",
       "emptyTitle": "No posts yet",
       "emptyBody": "You can share the first post.",
       "emptyFilteredTitle": "No matching posts",
       "emptyFilteredBody": "No posts match your search and filters. Try loosening the filters.",
       "published": "Your post is published.",
-      "openPublished": "Open post",
-      "quickLabel": "Post text",
-      "quickSubmit": "Post"
+      "emptyFollowingTitle": "No topics in the forums you follow",
+      "emptyFollowingBody": "Topics from the forums you follow appear here. Follow forums from the Game Forums panel.",
+      "followingLoginTitle": "Sign in to see the forums you follow",
+      "followingLoginBody": "Forum follows belong to your account; once you sign in, topics from the forums you follow are listed here.",
+      "followingLogin": "Sign in"
     },
     "filters": {
       "label": "Search and filters",
@@ -3391,11 +3387,9 @@
       "sortFilter": "Filter",
       "criteriaOrder": "Priority {number}",
       "criteriaCount": "{count} criteria selected",
-      "criteriaOpposite": "Newest and Oldest are opposite directions: the one you picked first (“{first}”) applies; the other does not change the result.",
-      "ineffective": "No effect (opposite direction)",
+      "criteriaHint": "The order you pick is the priority. Newest and Oldest can't be combined; choosing one replaces the other.",
       "applyCriteria": "Apply",
-      "clearCriteria": "Clear",
-      "criteriaUnsupported": "Not applied: sorting by “{list}” is not supported by the API yet. Keep the selection or remove it and apply again."
+      "clearCriteria": "Clear"
     },
     "category": {
       "GENERAL": "General",
@@ -3424,9 +3418,14 @@
       "repostedBy": "Repost",
       "srTitle": "Post",
       "readMore": "Read more",
-      "likeAria": "Like, currently {count, plural, one {# like} other {# likes}}",
-      "unlikeAria": "Remove like, currently {count, plural, one {# like} other {# likes}}",
       "commentsLabel": "Comment count",
+      "vote": {
+        "group": "Post vote",
+        "up": "Upvote, currently {count, plural, one {# upvote} other {# upvotes}}",
+        "upRemove": "Remove upvote, currently {count, plural, one {# upvote} other {# upvotes}}",
+        "down": "Downvote, currently {count, plural, one {# downvote} other {# downvotes}}",
+        "downRemove": "Remove downvote, currently {count, plural, one {# downvote} other {# downvotes}}"
+      },
       "commentsAria": "Comments, {count, plural, one {# comment} other {# comments}}",
       "repost": "Repost",
       "edit": "Edit",
@@ -3587,7 +3586,15 @@
       "hideReplies": "Hide replies",
       "deleteTitle": "Delete this comment?",
       "deleteBody": "The comment is removed. If it has replies, a \"deleted\" note stays in its place. This cannot be undone.",
-      "save": "Save"
+      "save": "Save",
+      "focus": {
+        "title": "Comment from your notification",
+        "targetLabel": "Comment opened from a notification",
+        "missingTitle": "This comment can’t be shown",
+        "missingBody": "It was removed, hidden or is no longer available to you. The post’s other comments are below.",
+        "deletedTitle": "Comment deleted",
+        "deletedBody": "The author deleted the comment from your notification. The post’s other comments are below."
+      }
     },
     "detail": {
       "title": "Post",
@@ -3598,8 +3605,8 @@
       "backToForum": "Back to forum"
     },
     "forums": {
-      "title": "Game forums",
-      "description": "Open topics, ask questions and share your experiences in the forums.",
+      "title": "Game Forums",
+      "description": "Search and follow forums; topics from the forums you follow show up in your feed.",
       "create": "Create forum",
       "createTitle": "Create forum",
       "emptyTitle": "No forums yet",
@@ -3607,12 +3614,14 @@
       "noDescription": "No description provided.",
       "open": "Go to topics",
       "fieldTitle": "Title",
-      "fieldSlug": "URL slug",
-      "slugHelp": "3-80 characters: lowercase letters, digits and single hyphens. It cannot be changed later.",
       "fieldDescription": "Description",
-      "fieldGame": "Linked game (optional)",
-      "slugTaken": "A forum with this slug already exists.",
-      "createSubmit": "Create forum"
+      "fieldGame": "Game",
+      "createSubmit": "Create forum",
+      "gameHint": "The forum is linked to this game. Each game can have only one forum.",
+      "gameRequired": "Choose a game for the forum.",
+      "gameTaken": "This game already has a forum. Edit or republish the existing forum instead of opening a new one.",
+      "titleFromGame": "{game} Forum",
+      "titleHint": "Filled in when you choose a game; you can change it."
     },
     "forum": {
       "newTopic": "Open a topic",
@@ -3625,14 +3634,19 @@
       "untitled": "Untitled topic",
       "likes": "Likes",
       "replies": "Replies",
-      "opened": "Opened"
+      "opened": "Opened",
+      "lastActivity": "Last activity",
+      "replyCount": "{count, plural, =0 {No replies} one {# reply} other {# replies}}",
+      "topic": "Topic",
+      "startedBy": "Started by",
+      "backToFeed": "Back to feed",
+      "hidden": "Hidden forum",
+      "chipFallback": "Forum"
     },
     "mine": {
       "title": "My posts",
-      "description": "Browse, edit and manage the posts you shared.",
       "repostsLink": "My reposts",
       "repostsTitle": "My reposts",
-      "repostsDescription": "Posts you reposted from the feed. The original author is kept; you can undo a repost.",
       "backToPosts": "Back to my posts",
       "toolbarLabel": "Search, filter and sort",
       "search": "Search my posts",
@@ -3735,6 +3749,51 @@
     },
     "toast": {
       "close": "Dismiss notification"
+    },
+    "topicForm": {
+      "title": "New topic",
+      "forumLabel": "Forum",
+      "gameLabel": "Linked game",
+      "generalForum": "General forum",
+      "sectionTitle": "Topic title",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Sum up your topic in one sentence",
+      "bodyPlaceholder": "Describe your question, idea or experience in detail…",
+      "submit": "Publish topic",
+      "publishing": "Publishing…",
+      "confirmTitle": "Publish this topic?",
+      "confirmBody": "If you confirm, the topic is published publicly in the forum.",
+      "previewHelp": "This is how it will appear in the topic list and on the topic page.",
+      "previewEmpty": "Your topic title and description will appear here.",
+      "partial": "The topic was published but {count} image(s) could not be uploaded. You can retry the images or open the topic.",
+      "openTopic": "Open topic",
+      "publishingOverlay": "Publishing your topic…",
+      "publishingTopic": "Creating the topic…",
+      "published": "Your topic was published."
+    },
+    "follow": {
+      "follow": "Follow",
+      "following": "Following",
+      "followingShort": "Following",
+      "followAria": "Follow the {forum} forum",
+      "unfollowAria": "You follow the {forum} forum; unfollow"
+    },
+    "panel": {
+      "title": "Game Forums",
+      "searchLabel": "Search forums or games",
+      "searchPlaceholder": "Forum or game name",
+      "results": "Search results",
+      "followed": "You follow",
+      "discover": "Discover",
+      "all": "Forums",
+      "emptyFollowed": "You don't follow any forums yet. Follow the forum of a game you like below.",
+      "emptyDiscover": "No other forums to discover.",
+      "noResults": "No forum matches this name.",
+      "followers": "{count, plural, =0 {No followers} one {# follower} other {# followers}}",
+      "more": "Show more",
+      "loadingMore": "Loading…",
+      "openHint": "Search and follow",
+      "browse": "Browse forums"
     }
   },
   "Content": {
@@ -6331,6 +6390,10 @@
     "groupMessage": "{count, plural, one {{name} sent a message in a group} other {# new messages in a group, the latest from {name}}}",
     "someone": "Someone",
     "friendRequest": "{name} sent you a friend request",
-    "friendRequestAccepted": "{name} accepted your friend request"
+    "friendRequestAccepted": "{name} accepted your friend request",
+    "postUpvoted": "{others, plural, =0 {{name} liked your post.} one {{name} and # other person liked your post.} other {{name} and # others liked your post.}}",
+    "postDownvoted": "{count, plural, one {Someone disliked your post.} other {# people disliked your post.}}",
+    "postCommented": "{count, plural, one {{name} commented on your post.} other {# new comments on your post, the latest from {name}.}}",
+    "commentReplied": "{count, plural, one {{name} replied to your comment.} other {# new replies to your comments, the latest from {name}.}}"
   }
 }

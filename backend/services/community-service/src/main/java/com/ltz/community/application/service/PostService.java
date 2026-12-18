@@ -21,6 +21,7 @@ import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.PostStatus;
 import com.ltz.community.domain.exception.ForumGameMismatchException;
 import com.ltz.community.domain.exception.ForumNotFoundException;
+import com.ltz.community.domain.exception.ForumTopicRuleException;
 import com.ltz.community.domain.exception.GameContentRuleException;
 import com.ltz.community.domain.exception.GameNotAvailableException;
 import com.ltz.community.domain.exception.PostNotEditableException;
@@ -70,12 +71,27 @@ public class PostService {
 		if (request.contentType() != null) {
 			return createGameContent(authorId, request);
 		}
-		if (request.title() != null) {
-			throw new GameContentRuleException("A title is only allowed on game content (contentType is required).");
+		if (request.forumId() != null) {
+			return createForumTopic(authorId, request);
 		}
-		Forum forum = request.forumId() == null ? null : requireVisibleForum(request.forumId());
+		if (request.title() != null) {
+			throw new GameContentRuleException("A title is only allowed on game content or forum topics.");
+		}
+		UUID gameId = resolveGameId(null, request.gameId());
+		Post post = Post.publishInForum(authorId, null, request.body().strip(), gameId, request.category(),
+				Instant.now(clock));
+		return postMapper.toResponse(gameLinkedWriter.savePost(post));
+	}
+
+	/** Forum konusu (COM-19): başlık zorunludur (V186); konu forumun oyununu miras alır. */
+	private PostResponse createForumTopic(UUID authorId, CreatePostRequest request) {
+		String title = request.title() == null ? "" : request.title().strip();
+		if (title.isEmpty()) {
+			throw new ForumTopicRuleException("A forum topic requires a title.");
+		}
+		Forum forum = requireVisibleForum(request.forumId());
 		UUID gameId = resolveGameId(forum, request.gameId());
-		Post post = Post.publishInForum(authorId, request.forumId(), request.body().strip(), gameId,
+		Post post = Post.publishForumTopic(authorId, forum.getId(), title, request.body().strip(), gameId,
 				request.category(), Instant.now(clock));
 		return postMapper.toResponse(gameLinkedWriter.savePost(post));
 	}
@@ -122,13 +138,17 @@ public class PostService {
 		return postMapper.toResponse(postRepository.save(post));
 	}
 
+	/** Türlü içerik ve forum konusu başlığı düzenlenebilir (başlıksız eski konuya başlık eklenebilir); boşaltılamaz. */
 	private static void editTitle(Post post, String rawTitle, Instant now) {
-		if (!post.isGameContent()) {
-			throw new GameContentRuleException("A title is only allowed on game content.");
+		if (!post.acceptsTitle()) {
+			throw new GameContentRuleException("A title is only allowed on game content or forum topics.");
 		}
 		String title = rawTitle.strip();
 		if (title.isEmpty()) {
-			throw new GameContentRuleException("Game content requires a title.");
+			if (post.isGameContent()) {
+				throw new GameContentRuleException("Game content requires a title.");
+			}
+			throw new ForumTopicRuleException("A forum topic requires a title.");
 		}
 		post.editTitle(title, now);
 	}

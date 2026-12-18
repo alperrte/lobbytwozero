@@ -404,6 +404,9 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 				List.of("community-service", "library-service"), "ABORTED", 2)));
 		when(game.decision(committed)).thenReturn(Optional.of(new GameDecision(committed, "SPLIT", otherSource, otherTarget,
 				List.of("community-service"), "COMMITTED", 1)));
+		// updated_at veritabanı saatiyle yazılır, eşik JVM saatiyle hesaplanır; Docker saati birkaç ms öndeyse az önce
+		// hazırlanan operasyon "henüz açık değil" sayılırdı. Kayıtları geçmişe alarak test saat farkından bağımsız olur.
+		jdbc.update("update game_identity_operations set updated_at = updated_at - interval '1 minute'");
 		assertEquals(2, resolver.resolveOpenOperations());
 		assertFalse(blocked(SOURCE) || blocked(TARGET) || blocked(otherSource) || blocked(otherTarget));
 		read(aborted).andExpect(jsonPath("$.state").value("ABORTED")).andExpect(jsonPath("$.decisionVersion").value(2));

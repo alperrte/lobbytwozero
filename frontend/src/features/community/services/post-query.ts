@@ -1,4 +1,4 @@
-import type { PostFilters } from "../types/community.types";
+import { sortKeys, type FeedScope, type PostFilters } from "../types/community.types";
 
 export const PAGE_SIZE = 20;
 const MIN_QUERY = 2;
@@ -39,7 +39,7 @@ export function isInvalidRange(filters: Pick<PostFilters, "fromDate" | "toDate">
 /** Akış sorgusu: yalnız API'nin desteklediği parametreler. İmleç, aynı filtre ve `sort` ile istenmelidir. */
 export function buildPostQuery(
   filters: PostFilters,
-  options: { forumId?: string; cursor?: string | null; limit?: number } = {}
+  options: { forumId?: string; cursor?: string | null; limit?: number; scope?: FeedScope } = {}
 ): string {
   const query = new URLSearchParams();
   const q = normalizedSearch(filters.q);
@@ -53,7 +53,9 @@ export function buildPostQuery(
     if (from) query.set("from", from);
     if (to) query.set("to", to);
   }
-  query.set("sort", filters.sort);
+  // Ölçütler öncelik sırasıyla tekrarlanan "sort" parametresiyle gider (sunucu sırayı korur).
+  for (const key of sortKeys(filters)) query.append("sort", key);
+  if (options.scope === "FOLLOWING") query.set("scope", "FOLLOWING");
   query.set("limit", String(options.limit ?? PAGE_SIZE));
   if (options.cursor) query.set("cursor", options.cursor);
   return query.toString();

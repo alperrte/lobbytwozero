@@ -73,11 +73,11 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	private static PostFeedRequest request(Integer limit, String cursor) {
-		return new PostFeedRequest(null, null, null, null, null, null, null, limit, cursor);
+		return new PostFeedRequest(null, null, null, null, null, null, null, limit, cursor, null);
 	}
 
 	private static PostFeedRequest search(String q) {
-		return new PostFeedRequest(q, null, null, null, null, null, null, null, null);
+		return new PostFeedRequest(q, null, null, null, null, null, null, null, null, null);
 	}
 
 	@Autowired
@@ -93,10 +93,14 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	private List<String> allBodies(PostSort sort, int limit) {
+		return allBodies(List.of(sort), limit);
+	}
+
+	private List<String> allBodies(List<PostSort> sorts, int limit) {
 		List<String> seen = new ArrayList<>();
 		String cursor = null;
 		do {
-			PostPageResponse page = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, sort, limit, cursor));
+			PostPageResponse page = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, sorts, limit, cursor, null));
 			page.items().forEach(item -> seen.add(item.body()));
 			cursor = page.nextCursor();
 		} while (cursor != null);
@@ -108,7 +112,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	private List<String> filtered(UUID gameId, PostCategory category, Instant from, Instant to) {
-		return feed.listPosts(new PostFeedRequest(null, gameId, null, category, from, to, null, null, null)).items().stream()
+		return feed.listPosts(new PostFeedRequest(null, gameId, null, category, from, to, null, null, null, null)).items().stream()
 				.map(PostViewResponse::body).toList();
 	}
 
@@ -369,7 +373,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		List<String> seen = new ArrayList<>();
 		String cursor = null;
 		do {
-			PostPageResponse page = feed.listPosts(new PostFeedRequest("rehber", null, null, null, null, null, null, 2, cursor));
+			PostPageResponse page = feed.listPosts(new PostFeedRequest("rehber", null, null, null, null, null, null, 2, cursor, null));
 			page.items().forEach(item -> seen.add(item.body()));
 			cursor = page.nextCursor();
 		} while (cursor != null);
@@ -439,8 +443,8 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Test
 	void invertedOrEqualDateRangeIsRejected() {
-		PostFeedRequest inverted = new PostFeedRequest(null, null, null, null, BASE.plusSeconds(10), BASE, null, null, null);
-		PostFeedRequest equal = new PostFeedRequest(null, null, null, null, BASE, BASE, null, null, null);
+		PostFeedRequest inverted = new PostFeedRequest(null, null, null, null, BASE.plusSeconds(10), BASE, null, null, null, null);
+		PostFeedRequest equal = new PostFeedRequest(null, null, null, null, BASE, BASE, null, null, null, null);
 
 		assertThatThrownBy(() -> feed.listPosts(inverted)).isInstanceOf(InvalidPostQueryException.class);
 		assertThatThrownBy(() -> feed.listPosts(equal)).isInstanceOf(InvalidPostQueryException.class);
@@ -460,7 +464,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		List<String> seen = new ArrayList<>();
 		String cursor = null;
 		do {
-			PostPageResponse page = feed.listPosts(new PostFeedRequest("rehber", game, null, PostCategory.GUIDE, BASE.plusSeconds(10), BASE.plusSeconds(200), null, 2, cursor));
+			PostPageResponse page = feed.listPosts(new PostFeedRequest("rehber", game, null, PostCategory.GUIDE, BASE.plusSeconds(10), BASE.plusSeconds(200), null, 2, cursor, null));
 			page.items().forEach(item -> seen.add(item.body()));
 			cursor = page.nextCursor();
 		} while (cursor != null);
@@ -485,7 +489,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		save("b", BASE.plusSeconds(10));
 		save("c", BASE.plusSeconds(20));
 
-		assertThat(allBodies(null, 10)).containsExactly("c", "b", "a");
+		assertThat(allBodies((List<PostSort>) null, 10)).containsExactly("c", "b", "a");
 		assertThat(allBodies(PostSort.NEWEST, 10)).containsExactly("c", "b", "a");
 		assertThat(allBodies(PostSort.OLDEST, 10)).containsExactly("a", "b", "c");
 	}
@@ -501,7 +505,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		List<UUID> seen = new ArrayList<>();
 		String cursor = null;
 		do {
-			PostPageResponse page = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, PostSort.OLDEST, 1, cursor));
+			PostPageResponse page = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, List.of(PostSort.OLDEST), 1, cursor, null));
 			seen.addAll(ids(page));
 			cursor = page.nextCursor();
 		} while (cursor != null);
@@ -548,6 +552,112 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(allBodies(PostSort.POPULAR, 10)).containsExactly("yeni", "eski");
 	}
 
+	private Post repost(Post original, String note, Instant at) {
+		return postRepository.saveAndFlush(Post.repost(UUID.randomUUID(), original.getId(), note, at));
+	}
+
+	private int repostCount(Post post) {
+		Integer count = jdbcTemplate.queryForObject("select repost_count from posts where id = ?", Integer.class, post.getId());
+		return count == null ? -1 : count;
+	}
+
+	private List<String> originals(List<PostSort> sorts, int limit) {
+		return allBodies(sorts, limit).stream().filter(body -> body != null && !body.startsWith("not ")).toList();
+	}
+
+	@Test
+	void mostLikedSortsByUpvotesThenNewestAndPagesWithoutGaps() {
+		Post few = save("az beğeni", BASE);
+		Post many = save("çok beğeni", BASE.plusSeconds(10));
+		Post tiedOld = save("eşit eski", BASE.plusSeconds(20));
+		Post tiedNew = save("eşit yeni", BASE.plusSeconds(30));
+		// Yorumlar beğeni sayılmaz: popülerlikte öne geçen gönderi burada geride kalır.
+		setCounters(few, 1, 50);
+		setCounters(many, 9, 0);
+		setCounters(tiedOld, 4, 0);
+		setCounters(tiedNew, 4, 0);
+
+		List<String> everything = allBodies(PostSort.MOST_LIKED, 50);
+
+		assertThat(everything).containsExactly("çok beğeni", "eşit yeni", "eşit eski", "az beğeni");
+		for (int size = 1; size <= 3; size++) {
+			assertThat(allBodies(PostSort.MOST_LIKED, size)).containsExactlyElementsOf(everything);
+		}
+	}
+
+	@Test
+	void repostCountFollowsOnlyVisibleRepostsWhateverChangesTheirStatus() {
+		Post first = save("ilk", BASE);
+		Post second = save("ikinci", BASE.plusSeconds(10));
+		save("paylaşılmamış", BASE.plusSeconds(20));
+		Post firstA = repost(first, "not a", BASE.plusSeconds(30));
+		Post firstB = repost(first, "not b", BASE.plusSeconds(40));
+		repost(second, "not c", BASE.plusSeconds(50));
+		entityManager.clear();
+
+		assertThat(repostCount(first)).isEqualTo(2);
+		assertThat(repostCount(second)).isEqualTo(1);
+		assertThat(originals(List.of(PostSort.MOST_REPOSTED), 2)).containsExactly("ilk", "ikinci", "paylaşılmamış");
+
+		// Moderasyonla gizleme düşürür, geri açma geri ekler; yazarın silmesi ve hesap silmedeki ham SQL de düşürür.
+		Post hidden = postRepository.findById(firstA.getId()).orElseThrow();
+		hidden.hide(BASE.plusSeconds(60));
+		postRepository.saveAndFlush(hidden);
+		assertThat(repostCount(first)).isEqualTo(1);
+		Post restored = postRepository.findById(firstA.getId()).orElseThrow();
+		restored.restore(BASE.plusSeconds(70));
+		postRepository.saveAndFlush(restored);
+		assertThat(repostCount(first)).isEqualTo(2);
+		Post deleted = postRepository.findById(firstB.getId()).orElseThrow();
+		deleted.markDeleted(BASE.plusSeconds(80));
+		postRepository.saveAndFlush(deleted);
+		assertThat(repostCount(first)).isEqualTo(1);
+		jdbcTemplate.update("update posts set status = 'DELETED', deleted_at = now() where id = ?", firstA.getId());
+		assertThat(repostCount(first)).isZero();
+		entityManager.clear();
+
+		// Eşitlikte (ikisi de 0 ya da 1) en yeni önce gelir.
+		assertThat(originals(List.of(PostSort.MOST_REPOSTED), 50)).containsExactly("ikinci", "paylaşılmamış", "ilk");
+	}
+
+	@Test
+	void severalCriteriaApplyInPriorityOrderAndPageConsistently() {
+		Post a = save("a", BASE);
+		Post b = save("b", BASE.plusSeconds(10));
+		Post c = save("c", BASE.plusSeconds(20));
+		Post d = save("d", BASE.plusSeconds(30));
+		setCounters(a, 5, 0);
+		setCounters(b, 5, 0);
+		setCounters(c, 5, 0);
+		setCounters(d, 7, 0);
+		repost(b, "not b", BASE.plusSeconds(40));
+		repost(c, "not c1", BASE.plusSeconds(50));
+		repost(c, "not c2", BASE.plusSeconds(60));
+		entityManager.clear();
+		List<PostSort> likedThenRepostedThenOldest = List.of(PostSort.MOST_LIKED, PostSort.MOST_REPOSTED, PostSort.OLDEST);
+
+		List<String> everything = originals(likedThenRepostedThenOldest, 50);
+
+		// d en çok beğeni; a, b, c eşit beğenide repost sayısıyla (c 2, b 1, a 0) ayrılır.
+		assertThat(everything).containsExactly("d", "c", "b", "a");
+		for (int size = 1; size <= 4; size++) {
+			assertThat(originals(likedThenRepostedThenOldest, size)).containsExactlyElementsOf(everything);
+		}
+		// Öncelik sırası değişince sonuç da değişir: önce repost sayısı.
+		assertThat(originals(List.of(PostSort.MOST_REPOSTED, PostSort.MOST_LIKED), 50)).containsExactly("c", "b", "d", "a");
+	}
+
+	@Test
+	void contradictoryOrRepeatedSortCriteriaAreRejected() {
+		PostFeedRequest both = new PostFeedRequest(null, null, null, null, null, null,
+				List.of(PostSort.NEWEST, PostSort.OLDEST), null, null, null);
+		PostFeedRequest repeated = new PostFeedRequest(null, null, null, null, null, null,
+				List.of(PostSort.MOST_LIKED, PostSort.MOST_LIKED), null, null, null);
+
+		assertThatThrownBy(() -> feed.listPosts(both)).isInstanceOf(InvalidPostQueryException.class);
+		assertThatThrownBy(() -> feed.listPosts(repeated)).isInstanceOf(InvalidPostQueryException.class);
+	}
+
 	@Test
 	void sortingCombinesWithFiltersAndKeepsHiddenPostsOut() {
 		UUID game = UUID.randomUUID();
@@ -560,7 +670,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		ReflectionTestUtils.setField(hidden, "status", PostStatus.HIDDEN);
 		setCounters(postRepository.saveAndFlush(hidden), 99, 99);
 
-		PostPageResponse page = feed.listPosts(new PostFeedRequest(null, game, null, PostCategory.GUIDE, null, null, PostSort.POPULAR, null, null));
+		PostPageResponse page = feed.listPosts(new PostFeedRequest(null, game, null, PostCategory.GUIDE, null, null, List.of(PostSort.POPULAR), null, null, null));
 
 		assertThat(page.items()).extracting(PostViewResponse::body).containsExactly("yüksek", "düşük");
 		assertThat(page.items().getFirst().likeCount()).isEqualTo(9);
@@ -572,8 +682,8 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		save("b", BASE.plusSeconds(10));
 		String newestCursor = feed.listPosts(request(1, null)).nextCursor();
 
-		PostFeedRequest popular = new PostFeedRequest(null, null, null, null, null, null, PostSort.POPULAR, 1, newestCursor);
-		PostFeedRequest oldest = new PostFeedRequest(null, null, null, null, null, null, PostSort.OLDEST, 1, newestCursor);
+		PostFeedRequest popular = new PostFeedRequest(null, null, null, null, null, null, List.of(PostSort.POPULAR), 1, newestCursor, null);
+		PostFeedRequest oldest = new PostFeedRequest(null, null, null, null, null, null, List.of(PostSort.OLDEST), 1, newestCursor, null);
 
 		assertThatThrownBy(() -> feed.listPosts(popular)).isInstanceOf(InvalidPostQueryException.class);
 		assertThatThrownBy(() -> feed.listPosts(oldest)).isInstanceOf(InvalidPostQueryException.class);
@@ -645,7 +755,7 @@ class PostFeedServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		String cursor = null;
 		do {
 			PostPageResponse page = feed.listUserPosts(author,
-					new PostFeedRequest("rehber", game, null, PostCategory.GUIDE, null, null, PostSort.OLDEST, 2, cursor));
+					new PostFeedRequest("rehber", game, null, PostCategory.GUIDE, null, null, List.of(PostSort.OLDEST), 2, cursor, null));
 			page.items().forEach(item -> seen.add(item.body()));
 			cursor = page.nextCursor();
 		} while (cursor != null);

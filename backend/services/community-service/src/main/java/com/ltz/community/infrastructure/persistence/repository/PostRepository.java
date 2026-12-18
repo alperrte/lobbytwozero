@@ -37,6 +37,14 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
 	int decrementLikeCount(@Param("id") UUID id);
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("update Post p set p.downvoteCount = p.downvoteCount + 1 where p.id = :id and p.status = com.ltz.community.domain.enums.PostStatus.VISIBLE")
+	int incrementDownvoteCount(@Param("id") UUID id);
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("update Post p set p.downvoteCount = p.downvoteCount - 1 where p.id = :id and p.downvoteCount > 0")
+	int decrementDownvoteCount(@Param("id") UUID id);
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("update Post p set p.commentCount = p.commentCount + 1 where p.id = :id and p.status = com.ltz.community.domain.enums.PostStatus.VISIBLE")
 	int incrementCommentCount(@Param("id") UUID id);
 
@@ -57,4 +65,15 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
 
 	@Query("select p.likeCount from Post p where p.id = :id")
 	Optional<Integer> findLikeCountById(@Param("id") UUID id);
+
+	/** Yukarı ve aşağı oy sayıları (bu sırayla); gönderi yoksa boş. */
+	@Query("select p.likeCount as upvoteCount, p.downvoteCount as downvoteCount from Post p where p.id = :id")
+	Optional<VoteCounts> findVoteCountsById(@Param("id") UUID id);
+
+	/** Oy sayaçları izdüşümü. */
+	interface VoteCounts {
+		int getUpvoteCount();
+
+		int getDownvoteCount();
+	}
 }

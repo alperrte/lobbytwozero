@@ -8021,10 +8021,12 @@ Authenticated. Gönderi sahibi (`authorId`) yalnız doğrulanmış JWT'nin `sub`
   "category": "opsiyonel; GENERAL | GUIDE | QUESTION | SCREENSHOT (varsayılan GENERAL); yalnız büyük harfli ad kabul edilir",
   "forumId": "UUID, opsiyonel (COM-19); verilirse gönderi o forumda konu olarak açılır. Forum VISIBLE olmalıdır. Forum bir oyuna bağlıysa konu o oyuna bağlanır (gameId verilmezse forumun oyunu atanır; farklı bir gameId 422 döner)",
   "contentType": "opsiyonel (GAME-11); GUIDES | EASTER_EGGS | EXPERIENCES; yalnız büyük harfli ad. Verilirse gönderi oyuna bağlı türlü içerik olur (aşağıdaki kurallar). Oluşturulduktan sonra DEĞİŞTİRİLEMEZ; eski gönderilere sonradan tür atanamaz",
-  "title": "string, contentType verilirse zorunlu, contentType yoksa verilemez; baştaki/sondaki boşluk kırpılır, 1-120 karakter, kontrol karakteri (satır sonu dahil) içermez (düz metin)"
+  "title": "string; contentType verilirse ya da forumId verilirse (forum konusu, V186) zorunlu; ikisi de yoksa verilemez. Baştaki/sondaki boşluk kırpılır, 1-120 karakter, kontrol karakteri (satır sonu dahil) içermez (düz metin)"
 }
 ```
 **Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez (türlü içerik forum konusu olamaz); `gameId` mevcut COM-14 doğrulamasıyla game-service'te aranır. Tür, `category`'den bağımsız bir alandır: `category=GUIDE` olan eski ya da yeni bir gönderi `GUIDES` sayılmaz; `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde (`body`) ve `title` **düz metindir**: HTML/Markdown yorumlanmaz, sanitizasyon yoktur, istemci metin olarak göstermelidir (`dangerouslySetInnerHTML` yasak). Zengin metin bu sürümde yoktur. Dış bağlantı ayrıştırılmaz; dosya yalnız mevcut görsel yükleme ucuyla (COM-10: JPEG/PNG, doğrulanır) eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir (silinenler sayılır); kota denetimi ve kayıt aynı veritabanı işleminde kullanıcı bazında kilitlenir, eşzamanlı istekler sınırı aşamaz.
+
+**Forum konusu kuralı (V186):** `forumId` ile açılan yeni konunun `title` alanı zorunludur (boş ya da yalnız boşluk 422). Başlık konu listesinde ve konu sayfasında gösterilir. V186 öncesi açılmış başlıksız konular geçerli kalır (`title: null`) ve sonradan "Gönderi Düzenle" ile başlık alabilir. Türsüz ve forumsuz sıradan gönderi hâlâ başlık taşıyamaz (422); veritabanında `ck_posts_title` kısıtı da bunu uygular.
 
 Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). `gameId` verilmezse (ve forumdan miras alınmıyorsa) game-service çağrılmaz. Geçersiz `category` (bilinmeyen ad, küçük harf, sayı, boş metin) 400 döner.
 
@@ -8041,7 +8043,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). `gameId` verilmezse (ve f
   "createdAt": "ISO-8601 UTC",
   "updatedAt": "ISO-8601 UTC",
   "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (türsüz gönderide null)",
-  "title": "string | null (yalnız türlü içerikte dolu)"
+  "title": "string | null (türlü içerikte ve forum konusunda dolu)"
 }
 ```
 
@@ -8049,7 +8051,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). `gameId` verilmezse (ve f
 - 400: Doğrulama hatası (boş/çok uzun/kontrol karakterli `body`, bilinmeyen alan, bozuk JSON); gövde `violations[]` içinde alan adı ve mesaj döner, girdi değeri döndürülmez
 - 401: Kimlik yok, token geçersiz ya da `sub` UUID değil
 - 404: `forumId` verildi ama forum yok ya da gizli
-- 422: `gameId` LTZ oyun kataloğunda yok ya da yayında değil (arşivlenmiş/birleştirilmiş); `gameId`, forumun oyunuyla çelişiyor; ya da türlü içerik kuralı ihlali (GAME-11): `contentType` var ama `title`/`gameId` yok ya da `title` boş, `contentType` ile birlikte `forumId` verilmiş, `title` var ama `contentType` yok
+- 422: `gameId` LTZ oyun kataloğunda yok ya da yayında değil (arşivlenmiş/birleştirilmiş); `gameId`, forumun oyunuyla çelişiyor; ya da türlü içerik kuralı ihlali (GAME-11): `contentType` var ama `title`/`gameId` yok ya da `title` boş, `contentType` ile birlikte `forumId` verilmiş, `title` var ama ne `contentType` ne `forumId` var; forum konusu (`forumId`) başlıksız ya da boş başlıkla açılmak isteniyor (V186)
 - 429: Saatlik türlü içerik kotası (10) doldu; `Retry-After: 3600` (üst sınır, saniye) döner; game-service çağrılmaz
 - 503: `gameId` verildi ama game-service doğrulanamadı (zaman aşımı/bağlantı/429/beklenmeyen yanıt); gönderi oyun bağlantısı doğrulanmadan yazılmaz. Veritabanı geçici erişilemezse de 503 döner
 - 500: Beklenmeyen sunucu hatası
@@ -8062,7 +8064,7 @@ Diğer mikroservisler:
 `gameId` verildiğinde Game Service'e RestClient ile doğrudan: `POST /api/v1/game/games/batch` (tek kimlik; anonim, istek gövdesi `{"gameIds":[...]}`, yanıt `items[].gameId` / `unavailable[]`). Sözleşme Hamza'nın `feature/game-service` branch'indeki `docs/api.md` GAME-15 kaydındadır (bu branch'te henüz yok). Çağrı transaction dışında yapılır, otomatik yeniden deneme yoktur, adres `GAME_SERVICE_URL`'dendir.
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc + gerçek PostgreSQL üzerinde Flyway/JPA testi; game-service istemcisi `MockRestServiceServer` ile). Çalışan game-service ile uçtan uca doğrulama: NOT VERIFIED (yerel game-service container'ı batch ucunda 401 döndü; sözleşme henüz o imajda yok). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc + gerçek PostgreSQL üzerinde Flyway/JPA testi; game-service istemcisi `MockRestServiceServer` ile). Forum konusu başlığı (V186): zorunluluk, düzenleme, temizlenememe, başlıksız eski konunun geçerliliği ve sıradan gönderide `ck_posts_title` reddi `ForumPostIntegrationTest` ile test edildi. Çalışan game-service ile uçtan uca doğrulama: NOT VERIFIED (yerel game-service container'ı batch ucunda 401 döndü; sözleşme henüz o imajda yok). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Gönderi Akışı
 
@@ -8074,7 +8076,7 @@ Tüketici servisler: Frontend
 GET /api/v1/community/posts
 
 #### Yetkilendirme
-Public (misafir dahil; kullanıcı kararı). Yalnız `VISIBLE` gönderiler listelenir; silinmiş (`DELETED`) ve moderasyonla gizlenmiş (`HIDDEN`) gönderiler akışta görünmez. Yazma uçları hâlâ kimlik ister. Kimliği doğrulanmış çağıranla arasında **engelleme** (iki yönde, COM-21) bulunan kullanıcıların gönderileri akışta ve aramada listelenmez; misafir ve ilgisiz kullanıcılar etkilenmez. Oran sınırı (anonim erişim için) NOT IMPLEMENTED.
+Public (misafir dahil; kullanıcı kararı). İstisna: `scope=FOLLOWING` oturum ister (misafire 401). Yalnız `VISIBLE` gönderiler listelenir; silinmiş (`DELETED`) ve moderasyonla gizlenmiş (`HIDDEN`) gönderiler akışta görünmez. Yazma uçları hâlâ kimlik ister. Kimliği doğrulanmış çağıranla arasında **engelleme** (iki yönde, COM-21) bulunan kullanıcıların gönderileri akışta ve aramada listelenmez; misafir ve ilgisiz kullanıcılar etkilenmez. Oran sınırı (anonim erişim için) NOT IMPLEMENTED.
 
 #### Query Parameters
 - q: string, opsiyonel, **arama** (COM-11): gönderi içeriğinde "içerir" araması; boşluklar kırpılır, boş değer arama yok sayılır, en az 2 en çok 100 karakter, kontrol karakteri içermez. Büyük/küçük harf duyarsızdır (ASCII için kesin; ASCII dışı harflerin büyük/küçük dönüşümü veritabanı locale'ine bağlıdır, dev/test PostgreSQL imajı `C` locale kullandığından örn. büyük `Ç`, küçük `ç` ile eşleşmez). `%` ve `_` gibi LIKE karakterleri düz metin olarak aranır. Arama servis içinde yapılır (`pg_trgm` GIN indeksi); ayrı search-service yoktur.
@@ -8083,13 +8085,21 @@ Public (misafir dahil; kullanıcı kararı). Yalnız `VISIBLE` gönderiler liste
 - category: `GENERAL | GUIDE | QUESTION | SCREENSHOT`, opsiyonel, **filtre**: yalnız büyük harfli ad
 - from: ISO-8601 anı (ör. `2026-10-01T00:00:00Z`), opsiyonel, **filtre**: bu andan itibaren (dahil) oluşturulanlar
 - to: ISO-8601 anı, opsiyonel, **filtre**: bu andan önce (hariç) oluşturulanlar; ikisi birlikte verilirse `from` < `to` olmalıdır
-- sort: `NEWEST` (varsayılan) | `OLDEST` | `POPULAR`, opsiyonel, **sıralama** (COM-13): yalnız büyük harfli ad. `NEWEST`: `createdAt` azalan; `OLDEST`: `createdAt` artan; `POPULAR`: popülerlik skoru `likeCount + commentCount` azalan, eşitlikte yenilik. Eşitlikte hepsinde `id` ile deterministik sıra. Sayaçlar beğeni (COM-06) ve yorum (COM-07) uçlarıyla güncellenir.
+- sort: **öncelik sırasıyla ölçüt listesi**, opsiyonel, **sıralama** (COM-13; çoklu ölçüt 2026-12-18): en çok 4 ölçüt, tekrarlı parametre (`sort=MOST_LIKED&sort=OLDEST`) ya da virgüllü (`sort=MOST_LIKED,OLDEST`) verilir; yalnız büyük harfli ad. Ölçütler:
+  - `NEWEST` (varsayılan): `createdAt` azalan
+  - `OLDEST`: `createdAt` artan
+  - `MOST_LIKED`: yukarı oy/beğeni sayısı (`likeCount`) azalan
+  - `MOST_REPOSTED`: orijinal gönderinin **görünür** repost sayısı azalan (V189 `posts.repost_count`; gizlenen, silinen ya da hesabı silinen kullanıcının repostu sayılmaz, veritabanı tetikleyicisiyle aynı işlemde güncellenir)
+  - `POPULAR`: popülerlik skoru `likeCount + commentCount` azalan (geriye dönük uyumluluk için korunur)
+
+  İlk ölçüt ana sıralamadır, sonrakiler yalnız eşitlikte devreye girer. `NEWEST` ile `OLDEST` birlikte verilemez; listede zaman yönü yoksa sona `NEWEST` eklenir, son eşitlikte `id` (zaman yönüyle aynı yönde) deterministik sırayı tamamlar. Sıralama ve sayfalama sunucudaki sorguda yapılır (`ix_posts_visible_like_count`, `ix_posts_visible_repost_count`); `scope`, `forumId`, görünürlük ve engelleme kuralları aynen uygulanır. Parametre verilmezse `NEWEST`.
+- scope: `ALL` (varsayılan) | `FOLLOWING`, opsiyonel, **kapsam** (forum takibi, V188): `ALL` genel gönderileri ve görünür forumların konularını (takip edilsin edilmesin) karışık listeler; `FOLLOWING` yalnız çağıranın takip ettiği görünür forumların konularını listeler (forum dışı ve yalnız oyuna bağlı gönderiler çıkar). Süzme sunucuda, aynı keyset sayfalama ve sıralamayla yapılır (`EXISTS forum_follows`, `ix_forum_follows_user_created_at`). Yalnız büyük harfli ad. Oturum ister: misafire 401.
 - limit: int, opsiyonel, varsayılan 20, 1–50
-- cursor: string, opsiyonel, en çok 200 karakter; önceki yanıttaki `nextCursor` (opak, keyset imleci). Sonraki sayfa istenirken aynı `q`, filtreler ve **aynı `sort`** verilmelidir; imleç bunları taşımaz. Başka bir `sort` için üretilmiş imleç 400 döner.
+- cursor: string, opsiyonel, en çok 200 karakter; önceki yanıttaki `nextCursor` (opak, keyset imleci). Sonraki sayfa istenirken aynı `q`, filtreler, **aynı `scope`** ve **aynı `sort` listesi (aynı sırayla)** verilmelidir; imleç filtreleri taşımaz. Başka bir sıralama için üretilmiş imleç 400 döner. Tek ölçütlü eski imleçler (v2) aynı ölçütle kullanılmaya devam eder.
 
 Filtreler ve `q` birlikte (AND) uygulanır. Oyuna bağlı türlü içerik (GAME-11) de sıradan bir gönderidir ve akışta `contentType`/`title` alanlarıyla görünür; oyuna göre tür bazlı sayfalı okuma için bkz. 'Oyuna Bağlı İçerik Listesi'.
 
-Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset sayfalama, COUNT yok). `POPULAR`'da sayfalar arasında bir gönderinin sayaçları değişirse o gönderi sayfa sınırında atlanabilir/tekrarlanabilir; bu, değişken anahtarlı keyset sayfalamanın bilinen sınırıdır.
+Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset sayfalama, COUNT yok). `POPULAR`, `MOST_LIKED` ve `MOST_REPOSTED`'da sayfalar arasında bir gönderinin sayaçları değişirse o gönderi sayfa sınırında atlanabilir/tekrarlanabilir; bu, değişken anahtarlı keyset sayfalamanın bilinen sınırıdır.
 
 #### Response — 200
 ```json
@@ -8107,32 +8117,39 @@ Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset s
       "updatedAt": "ISO-8601 UTC",
       "likeCount": 0,
       "commentCount": 0,
-      "likedByMe": "boolean (kimlik yoksa her zaman false)",
+      "likedByMe": "boolean (kimlik yoksa her zaman false; myVote == UP)",
+      "downvoteCount": 0,
+      "myVote": "UP | DOWN | null (kimlik yoksa null)",
       "images": [ { "id": "UUID", "postId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": 0, "contentUrl": "/api/v1/community/posts/{postId}/images/{id}", "createdAt": "ISO-8601 UTC" } ],
       "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[] } (bkz. 'Repost' kaydı)",
       "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (GAME-11; türsüz gönderide null)",
-      "title": "string | null (yalnız türlü içerikte dolu)"
+      "title": "string | null (türlü içerikte ve forum konusunda dolu; V186 öncesi açılmış konuda null olabilir)",
+      "lastActivityAt": "ISO-8601 UTC | null (yalnız forum konusunda: en yeni görünür yanıtın ya da açılışın zamanı, hangisi yeniyse; diğer gönderilerde null)",
+      "forum": "null | { id: UUID, slug: string, title: string, gameId: UUID | null } (yalnız forum konusunda; kartta forum adı ve forum sayfası bağlantısı için)"
     }
   ],
   "nextCursor": "string | null (son sayfada null)"
 }
 ```
-`likeCount`/`commentCount` etkileşim sayaçlarıdır (beğeni ve yorum uçlarıyla atomik güncellenir). `likedByMe`, çağıranın beğenisini gösterir ve sayfa için tek sorguda hesaplanır. Repost öğelerinde `authorId` reposter'dır, orijinal gönderi ve sahibi `repostOf` içinde açık atıf olarak gömülüdür.
+`forum` geriye dönük uyumlu olarak sona eklendi (2026-12-18); sayfadaki forum konularının forumları tek sorguyla (`findAllById`) okunur, gönderi başına sorgu yoktur. Aynı alan gönderi detayı ve kullanıcı geçmişi yanıtlarında da bulunur. Yalnız oyuna bağlı (forumsuz) gönderide `forumId` ve `forum` null'dır; forum konusu ile oyun bağlantısı ayrı kalır.
+`lastActivityAt` geriye dönük uyumlu olarak sona eklendi; sayfadaki forum konuları için tek sorguyla (silinmemiş yorumlar üzerinden `max(created_at)`, V186 kısmi indeksi `ix_comments_post_visible_created_at`) hesaplanır. Aynı alan gönderi detayı ve kullanıcı geçmişi yanıtlarında da bulunur.
+`likeCount`/`commentCount` etkileşim sayaçlarıdır (beğeni ve yorum uçlarıyla atomik güncellenir). Repost sayısı yalnız `MOST_REPOSTED` sıralamasında kullanılır, yanıtta alan olarak dönmez. `likedByMe`, çağıranın beğenisini gösterir ve sayfa için tek sorguda hesaplanır. `downvoteCount` aşağı oy sayısı, `myVote` çağıranın oyudur (bkz. "Gönderiye Oy Ver"); iki alan geriye dönük uyumlu olarak sona eklendi. Repost öğelerinde `authorId` reposter'dır, orijinal gönderi ve sahibi `repostOf` içinde açık atıf olarak gömülüdür.
 Görsel bilgileri sayfa için tek sorguda gelir (içerik baytı yoktur). Yazar yalnız `authorId` olarak döner; görünen ad/avatar user-service sözleşmesi netleşince eklenir.
 
 #### Hata Durumları
-- 400: `limit` aralık dışı/sayı değil, `cursor` çok uzun/bozuk/başka `sort` için üretilmiş, `q` 1 karakter / 100'den uzun / kontrol karakterli, `gameId` veya `forumId` UUID değil, `category` veya `sort` bilinmeyen/küçük harfli, `from`/`to` ISO-8601 değil veya `from` >= `to`
+- 400: `limit` aralık dışı/sayı değil, `cursor` çok uzun/bozuk/başka sıralama için üretilmiş, `q` 1 karakter / 100'den uzun / kontrol karakterli, `gameId` veya `forumId` UUID değil, `category`, `sort` veya `scope` bilinmeyen/küçük harfli, `sort` 4'ten fazla ölçüt / aynı ölçüt iki kez / `NEWEST` ile `OLDEST` birlikte, `from`/`to` ISO-8601 değil veya `from` >= `to`
+- 401: `scope=FOLLOWING` ve oturum yok
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
 Frontend:
-API Gateway üzerinden /api/v1/community/posts
+API Gateway üzerinden /api/v1/community/posts (Topluluk akışı "Tümü" / "Takip ettiklerim" sekmeleri, forum sayfası `forumId` ile)
 
 Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc; gerçek PostgreSQL üzerinde keyset sayfalama, aynı zaman damgası, görünürlük, görsel birleştirme, arama: büyük/küçük harf, LIKE joker kaçırma, SQL enjeksiyonu metni, sayfalama; gerçek beğenilerle `POPULAR` sıralama, `likedByMe`, forum filtresi ve gizli forum konularının akıştan çıkması, repost kaynağı gömme). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc; gerçek PostgreSQL üzerinde keyset sayfalama, aynı zaman damgası, görünürlük, görsel birleştirme, arama: büyük/küçük harf, LIKE joker kaçırma, SQL enjeksiyonu metni, sayfalama; gerçek beğenilerle `POPULAR` sıralama, `likedByMe`, forum filtresi ve gizli forum konularının akıştan çıkması, repost kaynağı gömme; `scope`: Tümü'nde genel + forum konuları karışık, `FOLLOWING`'de yalnız takip edilen forumlar, sayfalar arası boşluksuz/tekrarsız, gizlenen ve takibi bırakılan forumun çıkması, başkasının takibinin etkisizliği, misafire 401; `forum` özeti; çoklu sıralama: `MOST_LIKED`/`MOST_REPOSTED` tek ve birleşik ölçütle, sayfalar arası boşluksuz/tekrarsız, Tümü/Takip ettiklerim/forum akışlarında, repost sayacının gizle/geri aç/sil/hesap silme ile tutarlılığı, `NEWEST`+`OLDEST`/tekrar/5 ölçüt için 400, eski v2 imleci). Gateway ile uçtan uca doğrulama: DEV'de manuel (2026-12-18).
 
 ### COMMUNITY — Kullanıcı Gönderi Geçmişi
 
@@ -8150,7 +8167,7 @@ Public (misafir dahil). Çağıranın kimliği doğrulanmışsa ve `userId` kend
 - userId: UUID, zorunlu (gönderi sahibi; doğrulama user-service'ten yapılmaz)
 
 #### Query Parameters
-"Gönderi Akışı" ile aynı: `q`, `gameId`, `forumId`, `category`, `from`, `to`, `sort`, `limit`, `cursor` (anlamları ve sınırları aynıdır; arama/filtre/sıralama yalnız bu kullanıcının gönderilerine uygulanır).
+"Gönderi Akışı" ile aynı: `q`, `gameId`, `forumId`, `category`, `from`, `to`, `sort` (çoklu ölçüt listesi dahil), `limit`, `cursor` (anlamları ve sınırları aynıdır; arama/filtre/sıralama yalnız bu kullanıcının gönderilerine uygulanır).
 
 #### Response — 200
 "Gönderi Akışı" ile aynı (`items[]` + `nextCursor`). Kendi profilinde `status` alanı `HIDDEN` olan öğeler görülebilir.
@@ -8185,7 +8202,7 @@ Public (misafir dahil). Misafir ve diğer kullanıcılar yalnız `VISIBLE` gönd
 - postId: UUID, zorunlu
 
 #### Response — 200
-Akıştaki bir öğe ile aynı alanlar (`PostViewResponse`): `id`, `authorId`, `gameId`, `forumId`, `category`, `body`, `status`, `createdAt`, `updatedAt`, `likeCount`, `commentCount`, `likedByMe`, `images[]`, `repostOf`, `contentType`, `title` (son ikisi yalnız türlü içerikte dolu). Gönderinin sahibi, tarihi, içeriği, görselleri ve etkileşim sayaçları bu uçtan döner. Gönderinin yorumları ayrı uçtan okunur (bkz. 'Gönderi Yorumlarını Listele'). Gizli (`HIDDEN`) bir forumun konusu sahibine bile 404 döner. Çağıranla yazar arasında (iki yönde) engelleme (COM-21) varsa içerik hiç yokmuş gibi davranılır (404). Yazarın görünen adı/avatarı user-service sözleşmesi netleşince eklenir.
+Akıştaki bir öğe ile aynı alanlar (`PostViewResponse`): `id`, `authorId`, `gameId`, `forumId`, `category`, `body`, `status`, `createdAt`, `updatedAt`, `likeCount`, `commentCount`, `likedByMe`, `images[]`, `repostOf`, `contentType`, `title` (son ikisi yalnız türlü içerikte dolu), `downvoteCount`, `myVote`. Gönderinin sahibi, tarihi, içeriği, görselleri ve etkileşim sayaçları bu uçtan döner. Gönderinin yorumları ayrı uçtan okunur (bkz. 'Gönderi Yorumlarını Listele'). Gizli (`HIDDEN`) bir forumun konusu sahibine bile 404 döner. Çağıranla yazar arasında (iki yönde) engelleme (COM-21) varsa içerik hiç yokmuş gibi davranılır (404). Yazarın görünen adı/avatarı user-service sözleşmesi netleşince eklenir.
 
 #### Hata Durumları
 - 400: UUID olmayan `postId`
@@ -8344,7 +8361,7 @@ Owner. Yalnız gönderinin sahibi (JWT `sub` = `authorId`) düzenleyebilir. Sili
 {
   "body": "string, zorunlu, boşluk dışında en az 1 karakter, en çok 5000 karakter, kontrol karakteri içermez (düz metin)",
   "category": "opsiyonel; verilirse kategori değişir, verilmezse mevcut kategori korunur",
-  "title": "opsiyonel (GAME-11); yalnız türlü içerikte verilebilir, 1-120 karakter, kontrol karakteri içermez; verilmezse mevcut başlık korunur. contentType değiştirilemez"
+  "title": "opsiyonel; yalnız türlü içerikte (GAME-11) ve forum konusunda (V186) verilebilir, 1-120 karakter, kontrol karakteri içermez; verilmezse mevcut başlık korunur, boş verilemez. Başlıksız eski konu bu alanla başlık alabilir. contentType değiştirilemez"
 }
 ```
 Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). İçerik ve kategori değişmediyse `updatedAt` değişmez.
@@ -8372,7 +8389,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). İçerik ve kategori değ
 - 403: Gönderi başkasına ait
 - 404: Gönderi yok, silinmiş ya da çağıran için görünmez
 - 409: Gönderi sahibi için düzenlenemez durumda (ör. HIDDEN; **repost düzenlenemez**, yalnız silinebilir) ya da eşzamanlı değişiklik (optimistic lock)
-- 422: `title` türsüz gönderide verilmiş ya da türlü içerikte boş verilmiş (GAME-11)
+- 422: `title` türsüz ve forumsuz gönderide verilmiş ya da türlü içerikte/forum konusunda boş verilmiş (GAME-11, V186)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -8655,7 +8672,7 @@ Authenticated. Beğenen kullanıcı yalnız doğrulanmış JWT'nin `sub` claim'i
   "likeCount": 0
 }
 ```
-İşlem **idempotent**tir: aynı kullanıcı aynı gönderiyi tekrar beğenirse mükerrer kayıt oluşmaz ve sayaç artmaz (`post_likes` PK `(post_id, user_id)` + `on conflict do nothing`). `likeCount`, beğeni satırı ekleme ile aynı transaction'da atomik güncellenir.
+İşlem **idempotent**tir: aynı kullanıcı aynı gönderiyi tekrar beğenirse mükerrer kayıt oluşmaz ve sayaç artmaz (`post_likes` PK `(post_id, user_id)` + `on conflict do nothing`). `likeCount`, beğeni satırı ekleme ile aynı transaction'da atomik güncellenir. Sözleşme korunur; uç artık `PUT /vote` `{"vote":"UP"}` ile aynı işi yapar: kullanıcının aşağı oyu varsa yukarı oya çevrilir (`downvoteCount` bir düşer). Yeni istemciler "Gönderiye Oy Ver" ucunu kullanır.
 
 #### Hata Durumları
 - 400: UUID olmayan `postId`
@@ -8668,7 +8685,7 @@ Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/like
 
 Diğer mikroservisler:
-Beğeni gerçekten eklendiğinde (tekrarlanan istekte değil) ve beğenen gönderi sahibi değilse `PostLiked` olayı aynı transaction'da outbox'a yazılır; notification-service'e iletilir (bkz. "Servisler Arası Olay Girişi"). Relay varsayılan kapalı, teslim NOT VERIFIED.
+Beğeni gerçekten eklendiğinde (tekrarlanan istekte değil) ve beğenen gönderi sahibi değilse `PostLiked` olayı aynı transaction'da outbox'a yazılır; notification-service'e iletilir ve alıcıya `POST_UPVOTED` bildirimi düşer (bkz. "Servisler Arası Olay Girişi"). Relay varsayılan açık; teslim DEV uçtan uca (2026-12-18) doğrulandı.
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, servis birim testleri, gerçek PostgreSQL: idempotentlik, farklı kullanıcıların toplanması, 12 eşzamanlı kullanıcı ve aynı kullanıcıdan 10 eşzamanlı istek). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -8689,7 +8706,7 @@ Authenticated. Yalnız çağıranın kendi beğenisi kaldırılır. Gönderi ça
 - postId: UUID, zorunlu
 
 #### Response — 200
-"Gönderiyi Beğen" ile aynı gövde (`liked: false`). Beğeni yoksa işlem no-op'tur ve sayaç düşmez; sayaç hiçbir zaman 0'ın altına inmez.
+"Gönderiyi Beğen" ile aynı gövde (`liked: false`). Beğeni yoksa işlem no-op'tur ve sayaç düşmez; sayaç hiçbir zaman 0'ın altına inmez. Yalnız yukarı oyu (beğeniyi) kaldırır; kullanıcının aşağı oyu varsa ona dokunmaz (aşağı oy "Oyu Geri Al" ile kaldırılır).
 
 #### Hata Durumları
 - 400: UUID olmayan `postId`
@@ -8706,6 +8723,90 @@ Diğer mikroservisler:
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Gönderiye Oy Ver (Yukarı / Aşağı)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/community/posts/{postId}/vote
+
+#### Yetkilendirme
+Authenticated. Oy veren kullanıcı yalnız doğrulanmış JWT'nin `sub` claim'inden alınır. "Gönderiyi Beğen" ile aynı görünürlük kuralı geçerlidir: yalnız herkese açık (`VISIBLE`, forumu görünür) gönderiye oy verilir; silinmiş, gizlenmiş ve gizli forumdaki gönderi (sahibi dahil) ve engelleme ilişkisi olan yazarın gönderisi 404 döner. Kendi gönderine oy vermek serbesttir (bildirim üretmez). Oran sınırı NOT IMPLEMENTED.
+
+#### Path Parameters
+- postId: UUID, zorunlu
+
+#### Request Body
+```json
+{
+  "vote": "UP | DOWN"
+}
+```
+`vote` zorunludur ve büyük/küçük harf duyarlıdır (`up` 400 döner).
+
+#### Response — 200
+```json
+{
+  "postId": "UUID",
+  "myVote": "UP | DOWN",
+  "likeCount": 0,
+  "downvoteCount": 0
+}
+```
+Bir kullanıcının bir gönderide **tek** oyu vardır (`post_likes` PK `(post_id, user_id)`, `vote` kolonu V184). Aynı oy tekrar gönderilirse işlem no-op'tur (sayaç değişmez, olay üretilmez). Ters oy gönderilirse oy değiştirilir: eski sayaç bir düşer, yeni sayaç bir artar; ikisi de aynı transaction'da atomik güncellenir, sayaçlar 0'ın altına inmez. Yukarı oy, mevcut "beğeni" ile aynı kayıttır: `likeCount` yukarı oy sayısıdır ve `likedByMe = (myVote == UP)`.
+
+#### Hata Durumları
+- 400: UUID olmayan `postId`, eksik ya da geçersiz `vote`
+- 401: Kimlik yok ya da token geçersiz
+- 404: Gönderi yok, silinmiş, gizli ya da çağıran için görünmez
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/posts/{postId}/vote (gönderi kartındaki yeşil yukarı / kırmızı aşağı oy düğmeleri)
+
+Diğer mikroservisler:
+Oy gerçekten eklendiğinde ya da değiştirildiğinde (tekrarda değil) ve oy veren gönderi sahibi değilse aynı transaction'da outbox'a olay yazılır: `UP` → `PostLiked`, `DOWN` → `PostDownvoted` (yük: `postId`, `actorId`, `recipientId`). Transaction geri alınırsa olay da yazılmaz. Oyu geri almak olay üretmez. Notification-service iki olayı da kabul eder: `PostLiked` → `POST_UPVOTED`; `PostDownvoted` 2026-12-19'dan beri işlenmiş sayılır ama **bildirim üretmez** (aşağı oy gönderi sahibine bildirilmez; oy, sayaç, oy değiştirme ve geri alma aynen çalışır, olay sözleşmesi değişmedi); talep: `docs/service-docs/docs-community/notification-service/talep/req-02.md` (UYGULANDI). Relay varsayılan açık; teslim DEV uçtan uca (2026-12-18) doğrulandı (aynı oy tekrarında ve kendi gönderisine oyda olay yok).
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc doğrulama/401/404; servis birim testleri; gerçek PostgreSQL: oy verme, değiştirme, tekrar, geri alma, gizli gönderi, `myVote` görünümü, olay sayısı ve kendine oyda olay olmaması, eşzamanlı oy değiştirme). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Oyu Geri Al
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+DELETE /api/v1/community/posts/{postId}/vote
+
+#### Yetkilendirme
+Authenticated. Yalnız çağıranın kendi oyu (yukarı ya da aşağı) kaldırılır. Gönderi çağıran için görünür olmalıdır (sahibi kendi gizli gönderisinde dahil); silinmiş ve gizli forumdaki gönderi 404 döner.
+
+#### Path Parameters
+- postId: UUID, zorunlu
+
+#### Response — 200
+"Gönderiye Oy Ver" ile aynı gövde (`myVote: null`). Oy yoksa işlem no-op'tur; ilgili sayaç bir düşer ve 0'ın altına inmez. Oy geri almak olay üretmez.
+
+#### Hata Durumları
+- 400: UUID olmayan `postId`
+- 401: Kimlik yok ya da token geçersiz
+- 404: Gönderi yok, silinmiş ya da çağıran için görünmez
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/posts/{postId}/vote
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: yukarı/aşağı oy geri alma, oy yokken no-op). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Yorum Yaz / Yoruma Yanıt Ver
 
@@ -8758,7 +8859,7 @@ Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/comments
 
 Diğer mikroservisler:
-`CommentCreated` olayı aynı transaction'da outbox'a yazılır; alıcılar gönderi sahibi ve (yanıtsa) üst yorumun yazarıdır, yorumu yazan çıkarılır ve tekrarlar tekilleştirilir (alıcı yoksa olay yazılmaz). notification-service'e iletilir; relay varsayılan kapalı, teslim NOT VERIFIED.
+`CommentCreated` olayı aynı transaction'da outbox'a yazılır; alıcılar gönderi sahibi ve (yanıtsa) üst yorumun yazarıdır, yorumu yazan çıkarılır ve tekrarlar tekilleştirilir (alıcı yoksa olay yazılmaz). Yük, yanıtlarda üst yorumun yazarını `parentAuthorId` olarak taşır (düz yorumda `null`). notification-service'e iletilir ve alıcılara `POST_COMMENTED` bildirimi düşer (`community.commentId` ile; üst yorumun yazarında `reply=true`). Relay varsayılan açık; teslim DEV uçtan uca (2026-12-18) doğrulandı.
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: yorum/yanıt, 4 seviye iç içe yanıt, çapraz gönderi yanıtı, 12 eşzamanlı yorumda sayaç doğruluğu). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -8853,6 +8954,39 @@ Diğer mikroservisler:
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: iç içe yanıt zinciri, silinmiş yanıt sayımı, gizli/bilinmeyen yorum). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Tek Yorumu Getir
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/community/comments/{commentId}
+
+#### Yetkilendirme
+Public (misafir dahil); "Yorumun Yanıtlarını Listele" ile aynı erişim kuralı. Yorumun gönderisi çağıran için görünmezse 404. Moderasyonla gizlenmiş (`HIDDEN`) yorum 404'tür. Yorumun yazarıyla çağıran arasında (iki yönde) engelleme varsa 404 (varlığı sızdırılmaz).
+
+#### Path Parameters
+- commentId: UUID, zorunlu
+
+#### Response — 200
+"Gönderi Yorumlarını Listele" öğesiyle aynı gövde (`CommentResponse`): `id`, `postId`, `authorId`, `parentCommentId`, `body`, `status`, `createdAt`, `updatedAt`, `replyCount`. Silinmiş (`DELETED`) yorum iskelet olarak döner (`body` ve `authorId` null); yanıt zinciri korunur. `replyCount` yalnız görünür yanıtları sayar.
+
+#### Hata Durumları
+- 400: UUID olmayan `commentId`
+- 404: Yorum yok ya da gizli; gönderisi çağıran için görünmez; ya da engelleme ilişkisi var
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/comments/{commentId}. Bildirimden gelen derin bağlantı `/community/posts/{postId}?comment={commentId}` gönderi detayını açar; istemci bu uçla hedef yorumu, yanıt ise `parentCommentId` zinciri boyunca üst yorumları (en çok 8 seviye) okur, hedefi kaydırıp kısa süre vurgular. Yorum başka bir gönderiye aitse istemci 404 gibi davranır.
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc; gerçek PostgreSQL: görünür yorum, yanıt, silinmiş iskelet, gizli yorum, gizli gönderi, engelli yazar 404 / misafir okuyabilir). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Yorumu Düzenle
 
@@ -8949,13 +9083,15 @@ Admin. Yalnız moderatör (`MODERATOR`) ya da yönetici (`ADMIN`) rolü; rol yal
 #### Request Body
 ```json
 {
-  "slug": "string, zorunlu, 3–80 karakter, [a-z0-9] ve tekil tire (ör. elden-ring), benzersiz, sonradan değişmez",
+  "slug": "string, OPSİYONEL (V187 ile değişti); verilirse 3–80 karakter, [a-z0-9] ve tekil tire (ör. elden-ring), benzersiz olmalı. Verilmezse sunucu başlıktan üretir (Türkçe harfler sadeleştirilir; ör. Çılgın Şövalye Forumu → cilgin-sovalye-forumu); alınmışsa sonuna 6 karakterlik rastgele ek gelir. Sonradan değişmez",
   "title": "string, zorunlu, en çok 120 karakter, kontrol karakteri içermez",
   "description": "string, opsiyonel, en çok 1000 karakter (boş metin = açıklama yok)",
-  "gameId": "UUID, opsiyonel; verilirse LTZ oyun kataloğunda (game-service) doğrulanır ve sonradan değişmez"
+  "gameId": "UUID, ZORUNLU (2026-12-18 ile değişti; önceden opsiyoneldi); LTZ oyun kataloğunda (game-service) doğrulanır ve sonradan değişmez. Her oyunun en çok bir forumu olabilir (gizli forum dahil)"
 }
 ```
-Bilinmeyen alanlar reddedilir (400).
+**Oyun zorunluluğu:** Yeni forum her zaman bir oyuna bağlanır. Kural hem istek doğrulamasında (`@NotNull`, eksik ya da `null` `gameId` → 400 `violations[].field = gameId`) hem serviste (HTTP dışı çağıranlar için ek savunma, 400) uygulanır; game-service çağrılmaz, kayıt yazılmaz. Kural yalnız oluşturmayı etkiler: daha önce açılmış oyunsuz (genel) forumlar veritabanında olduğu gibi kalır, migration yoktur; bu forumlar okunur, listelenir, güncellenir/gizlenir ve konuları çalışmaya devam eder ("Forum Detayı"/"Forum Listesi" yanıtlarında `gameId: null` görülebilir).
+
+Bilinmeyen alanlar reddedilir (400). Mevcut forumların slug değerleri ve `/community/forums/{forumId}` adresleri değişmez (adresler forum kimliğiyle kurulur). Aynı oyun için ikinci forum hem servis ön kontrolüyle hem V187 kısmi UNIQUE indeksiyle (`uq_forums_game_id`) engellenir; oyun kontrolü game-service çağrısından önce yapılır.
 
 #### Response — 201
 ```json
@@ -8967,17 +9103,15 @@ Bilinmeyen alanlar reddedilir (400).
   "description": "string | null",
   "status": "VISIBLE",
   "createdAt": "ISO-8601 UTC",
-  "updatedAt": "ISO-8601 UTC",
-  "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (türsüz gönderide null)",
-  "title": "string | null (yalnız türlü içerikte dolu)"
+  "updatedAt": "ISO-8601 UTC"
 }
 ```
 
 #### Hata Durumları
-- 400: Doğrulama hatası (slug biçimi/uzunluğu, boş/çok uzun başlık, kontrol karakteri, bilinmeyen alan, bozuk JSON)
+- 400: Doğrulama hatası (`gameId` eksik/`null`/UUID değil, slug biçimi/uzunluğu, boş/çok uzun başlık, kontrol karakteri, bilinmeyen alan, bozuk JSON)
 - 401: Kimlik yok ya da token geçersiz
 - 403: Moderatör/yönetici rolü yok
-- 409: Bu `slug` ile bir forum zaten var (ön kontrol ve veritabanı UNIQUE kısıtı)
+- 409: Bu `gameId` için zaten bir forum var (V187; ön kontrol ve `uq_forums_game_id`) ya da verilen `slug` alınmış. Slug verilmediğinde üretilen adres 5 denemede de çakışırsa yine 409 döner (pratikte beklenmez). Problem gövdesinde hata kodu yoktur; LTZ arayüzü slug göndermediği için 409'u "bu oyunun zaten forumu var" olarak gösterir
 - 422: `gameId` LTZ oyun kataloğunda yok ya da yayında değil
 - 503: `gameId` verildi ama game-service doğrulanamadı
 - 500: Beklenmeyen sunucu hatası
@@ -8987,10 +9121,10 @@ Frontend:
 API Gateway üzerinden /api/v1/community/forums
 
 Diğer mikroservisler:
-`gameId` verildiğinde Game Service'e RestClient ile doğrudan `POST /api/v1/game/games/batch` ("Gönderi Oluştur" kaydına bakın). Çağrı transaction dışında yapılır.
+`gameId` verildiğinde Game Service'e RestClient ile doğrudan `POST /api/v1/game/games/batch` ("Gönderi Oluştur" kaydına bakın). Çağrı transaction dışında yapılır. Game Service sözleşmesi ve davranışı değişmedi.
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc, servis birim testleri, gerçek PostgreSQL). Çalışan game-service ve auth-service rol claim'i ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc, servis birim testleri, gerçek PostgreSQL). V187: slug'sız oluşturma ve başlıktan benzersiz slug üretimi (`ForumSlugsTest`, `ForumServiceIntegrationTest`), oyunsuz yeni forumun 400 ile reddedilmesi (controller `@NotNull` ve servis savunması; `ForumControllerTest`, `ForumServiceTest`, `ForumServiceIntegrationTest`), oyunsuz eski forumların okunup listelenip düzenlenebilmesi ve konularının çalışması (`ForumServiceIntegrationTest`, `ForumPostIntegrationTest`), aynı oyuna ikinci forumun gizli forum varken de 409 alması ve veritabanı indeksinin doğrudan eklemeyi reddetmesi, controller düzeyinde 409 problem+json (`ForumControllerTest`). Çalışan game-service ve auth-service rol claim'i ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Forumları Listele
 
@@ -9002,24 +9136,28 @@ Tüketici servisler: Frontend
 GET /api/v1/community/forums
 
 #### Yetkilendirme
-Public (misafir dahil). Yalnız `VISIBLE` forumlar listelenir (gizli forumu moderatör tek tek okuyabilir).
+Public (misafir dahil). Yalnız `VISIBLE` forumlar listelenir (gizli forumu moderatör tek tek okuyabilir). İstisna: `followed=true` oturum ister (misafire 401).
 
 #### Query Parameters
 - gameId: UUID, opsiyonel, **filtre**: yalnız bu oyunun forumları (game-service'te doğrulanmaz)
+- q: string, opsiyonel, en çok 100 karakter, kontrol karakteri içermez: forum **başlığında** büyük/küçük harf duyarsız "içerir" araması (LIKE joker karakterleri düz metin). Boş/boşluk değer arama yok sayılır.
+- gameIds: UUID listesi, opsiyonel, en çok 20 (`gameIds=a&gameIds=b` ya da `gameIds=a,b`): oyun **adıyla** arama için istemcinin Game kataloğundan (`GET /api/v1/game/games/search`) çözdüğü oyunlar. `q` ile birlikte verilirse ikisinden **birine** uyan forumlar döner (VEYA); Community, Game servisini bu uç için çağırmaz.
+- followed: boolean, opsiyonel: `true` = yalnız çağıranın takip ettiği forumlar (oturum gerekir), `false` = takip etmediği forumlar (misafirde süzgeçsizdir). Verilmezse tümü.
 - limit: int, opsiyonel, varsayılan 20, 1–50
-- cursor: string, opsiyonel, en çok 200 karakter; önceki yanıttaki `nextCursor`
+- cursor: string, opsiyonel, en çok 200 karakter; önceki yanıttaki `nextCursor` (aynı süzgeçlerle istenmelidir)
 
 #### Response — 200
 ```json
 {
-  "items": [ { "id": "UUID", "gameId": "UUID | null", "slug": "string", "title": "string", "description": "string | null", "status": "VISIBLE", "createdAt": "ISO-8601 UTC", "updatedAt": "ISO-8601 UTC" } ],
+  "items": [ { "id": "UUID", "gameId": "UUID | null", "slug": "string", "title": "string", "description": "string | null", "status": "VISIBLE", "createdAt": "ISO-8601 UTC", "updatedAt": "ISO-8601 UTC", "followerCount": 0, "followedByMe": false } ],
   "nextCursor": "string | null (son sayfada null)"
 }
 ```
-Sıralama eskiden yeniye, keyset sayfalama. Forumun konuları `GET /api/v1/community/posts?forumId=<id>` ile listelenir.
+Sıralama eskiden yeniye, keyset sayfalama. Forumun konuları `GET /api/v1/community/posts?forumId=<id>` ile listelenir. `followerCount` (takip eden hesap sayısı) ve `followedByMe` (misafirde her zaman false) 2026-12-18'de geriye dönük uyumlu olarak sona eklendi; sayfa başına iki toplu sorguyla hesaplanır. Aynı iki alan forum detayı, oluşturma/güncelleme ve yönetim forum yanıtlarında da bulunur.
 
 #### Hata Durumları
-- 400: `limit` aralık dışı/sayı değil, `cursor` çok uzun/bozuk, `gameId` UUID değil
+- 400: `limit` aralık dışı/sayı değil, `cursor` çok uzun/bozuk, `gameId`/`gameIds` UUID değil, `gameIds` 20'den fazla, `q` 100'den uzun ya da kontrol karakterli, `followed` boolean değil
+- 401: `followed=true` ve oturum yok
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -9030,7 +9168,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: oyun filtresi, sayfalama, gizli forum). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: oyun filtresi, sayfalama, gizli forum; başlık araması, oyun eşlemesi ve VEYA birleşimi, LIKE joker kaçırma, `followed=true/false` ile sayfalar arası boşluksuz liste, misafir kuralları, takipçi sayısı ve `followedByMe`). Gateway ile uçtan uca doğrulama: DEV'de manuel (2026-12-18).
 
 ### COMMUNITY — Forum Detayı
 
@@ -9064,6 +9202,45 @@ Diğer mikroservisler:
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Forumu Takip Et / Takibi Bırak
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/community/forums/{forumId}/follow
+DELETE /api/v1/community/forums/{forumId}/follow
+
+#### Yetkilendirme
+Authenticated (oturum gerekir; misafire 401). Takip arkadaşlık/sosyal ilişkiden bağımsızdır ve yalnız Community'de (`forum_follows`, V188) tutulur; social-service kullanılmaz. Kullanıcı yalnız kendi takibini değiştirir (kimlik token'dan alınır, istek gövdesi yoktur; IDOR yüzeyi yok). PUT yalnız `VISIBLE` foruma uygulanır; DELETE gizli forumda yalnız moderatör/yönetici için çalışır, diğerlerine gizli forum 404'tür (varlığı sızdırılmaz). CSRF: Gateway çerezli istekte `X-XSRF-TOKEN` ister.
+
+#### Path Parameters
+- forumId: UUID, zorunlu
+
+#### Response — 200
+```json
+{ "forumId": "UUID", "following": true, "followerCount": 4 }
+```
+İki işlem de idempotenttir: tekrar takip mükerrer satır üretmez (bileşik PK + `insert ... on conflict do nothing`), takip yokken bırakmak hatasız 200 döner. `followerCount` işlemden sonraki güncel sayıdır. Takip sayfa yenilense de, yeniden giriş yapılsa da kalıcıdır. Gizlenen forumun takip satırları silinmez; forum listelerde ve akışta görünmez, yeniden açılınca takip geri gelir. Hesap silmede (iç uç) kullanıcının takipleri silinir. Takibin kendisi bildirim üretmez.
+
+#### Hata Durumları
+- 400: UUID olmayan `forumId`
+- 401: Oturum yok
+- 403: CSRF token eksik/geçersiz (Gateway)
+- 404: Forum yok; PUT'ta forum gizli; DELETE'te forum gizli ve çağıran moderatör değil
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/forums/{forumId}/follow (akış sağ paneli "Oyun Forumları", mobil çekmece, forum sayfası takip düğmesi)
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc: 200 gövdesi, misafire 401, bozuk kimlik 400, 404 ProblemDetail; gerçek PostgreSQL: idempotent takip ve bırakma, sayaç, başkasının takibinin korunması, gizli forum kuralları, moderatörün gizli forumdan takibi bırakması, bilinmeyen forum 404, hesap silmede takiplerin silinmesi). Gateway ile uçtan uca doğrulama: DEV'de manuel (2026-12-18).
 
 ### COMMUNITY — Forumu Güncelle / Gizle
 
@@ -9167,7 +9344,7 @@ Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/reposts
 
 Diğer mikroservisler:
-Repost oluşunca ve repost eden orijinalin sahibi değilse `PostReposted` olayı aynı transaction'da outbox'a yazılır; notification-service'e iletilir. Relay varsayılan kapalı, teslim NOT VERIFIED.
+Repost oluşunca ve repost eden orijinalin sahibi değilse `PostReposted` olayı aynı transaction'da outbox'a yazılır; notification-service'e iletilir ve orada işlenmiş sayılır ama bildirim üretmez (frontend türü yok). Relay varsayılan açık; teslim entegrasyon testiyle doğrulandı, DEV'de canlı denenmedi.
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: atıf, orijinalin değişmemesi, mükerrer repost, zincir, erişilemeyen kaynak, sonradan gizlenen/silinen/gizli forumdaki kaynak, görsel gömme, DB kısıtları). Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -9223,7 +9400,7 @@ Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/reports
 
 Diğer mikroservisler:
-Admin Service'e `ContentReported` olayı (outbox → relay → `POST {ADMIN_SERVICE_URL}/internal/events`). Relay varsayılan olarak **kapalıdır** (`ltz.outbox.relay.enabled=false`); olaylar `outbox_events` tablosunda `PENDING` bekler ve veri kaybolmaz. Admin Service'in alıcı sözleşmesi henüz yok: teslim NOT VERIFIED.
+Admin Service'e `ContentReported` olayı (outbox → relay → `POST {ADMIN_SERVICE_URL}/internal/events`; sözleşme: ADMIN → Olay alımı). Relay varsayılan olarak **açıktır** (`ltz.outbox.relay.enabled=true`); gizli anahtar yoksa olaylar `outbox_events` tablosunda `PENDING` bekler ve veri kaybolmaz. Admin yalnız alındı kaydı tutar; raporun durumu ve moderasyon kararı Community'de kalır. Teslim DEV uçtan uca (2026-12-18) doğrulandı.
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: kayıt, olay, tekilleştirme, sınır, engelleme, erişilemeyen içerik). Admin Service ile uçtan uca teslim: NOT VERIFIED. Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -9267,6 +9444,249 @@ Diğer mikroservisler:
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL). Admin Service ile uçtan uca teslim: NOT VERIFIED.
+
+### COMMUNITY — Yönetim: Rapor Kuyruğu
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (ortak yönetim paneli → Community → Raporlar)
+
+#### Endpoint
+GET /api/v1/community/admin/reports
+
+#### Yetkilendirme
+Authenticated + `MODERATOR` veya `ADMIN` rolü (JWT `roles` claim'i, Community sunucusunda denetlenir); diğer kullanıcılar 403. Yönetim panelinin gizli yolu ve 2FA zorunluluğu frontend/auth tarafındadır; bu uç rol denetimini kendisi yapar. Yanıt `Cache-Control: no-store, private` taşır. Raporlayanın kimliği hiçbir yönetim yanıtında dönmez.
+
+#### Query Parameters
+- status: `OPEN | RESOLVED | DISMISSED`, isteğe bağlı, varsayılan `OPEN` (büyük/küçük harf duyarlı)
+- targetType: `POST | COMMENT`, isteğe bağlı (yoksa ikisi)
+- page: tamsayı 0–1000, varsayılan 0
+- size: tamsayı 1–50, varsayılan 20
+
+#### Response — 200
+```json
+{
+  "items": [
+    {
+      "targetType": "POST | COMMENT",
+      "targetId": "UUID",
+      "postId": "UUID | null",
+      "authorId": "UUID | null",
+      "targetStatus": "VISIBLE | HIDDEN | DELETED | null (içerik yoksa)",
+      "preview": "string | null (en çok 160 karakter; silinmiş içerikte null)",
+      "reportCount": 0,
+      "reasons": { "SPAM": 0 },
+      "firstReportedAt": "ISO-8601 UTC",
+      "lastReportedAt": "ISO-8601 UTC"
+    }
+  ],
+  "page": 0,
+  "hasMore": false
+}
+```
+Raporlar içerik bazında gruplanır ve en son raporlanan içerik önce gelir. Sayfa için içerik ve neden sayıları toplu sorgularla okunur.
+
+#### Hata Durumları
+- 400: Geçersiz `status`, `targetType`, `page` ya da `size`
+- 401: Kimlik yok ya da token geçersiz
+- 403: Moderatör ya da admin değil
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/admin/reports (`features/admin` → `community.reports` bölümü; açık rapor sayısı menü rozetine yazılır)
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc: 401/403/400, küçük harf durum 400, `no-store`; gerçek PostgreSQL: gruplama, sıralama, neden sayıları, durum ve tür filtresi, sayfalama). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Yönetim: Raporlanan İçerik Detayı
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (ortak yönetim paneli)
+
+#### Endpoint
+GET /api/v1/community/admin/targets/{targetType}/{targetId}
+
+#### Yetkilendirme
+"Yönetim: Rapor Kuyruğu" ile aynı (`MODERATOR`/`ADMIN`, aksi 403; `no-store`). Moderatör gizlenmiş içeriği de görür; silinmiş içeriğin metni gösterilmez.
+
+#### Path Parameters
+- targetType: `POST | COMMENT`, zorunlu
+- targetId: UUID, zorunlu
+
+#### Response — 200
+```json
+{
+  "targetType": "POST | COMMENT",
+  "targetId": "UUID",
+  "postId": "UUID",
+  "parentCommentId": "UUID | null",
+  "authorId": "UUID",
+  "status": "VISIBLE | HIDDEN | DELETED",
+  "title": "string | null",
+  "body": "string | null (silinmişse null)",
+  "createdAt": "ISO-8601 UTC",
+  "updatedAt": "ISO-8601 UTC",
+  "reports": [ { "id": "UUID", "reason": "SPAM", "detail": "string | null", "status": "OPEN", "createdAt": "ISO-8601 UTC" } ],
+  "history": [ { "action": "HIDE | RESTORE | REMOVE | DISMISS", "reason": "string", "createdAt": "ISO-8601 UTC" } ]
+}
+```
+`reports` en yeni 100 rapor, `history` en yeni 50 moderasyon kaydıdır. Raporlayan ve işlemi yapan moderatörün kimliği dönmez.
+
+#### Hata Durumları
+- 400: Geçersiz `targetType` ya da UUID olmayan `targetId`
+- 401: Kimlik yok ya da token geçersiz
+- 403: Moderatör ya da admin değil
+- 404: İçerik yok
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/admin/targets/{targetType}/{targetId}
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc: 403/404; gerçek PostgreSQL: gizli içerik, silinmiş içerikte metin yok, rapor ve geçmiş listesi). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Yönetim: İçeriğe Moderasyon İşlemi Uygula
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (ortak yönetim paneli)
+
+#### Endpoint
+POST /api/v1/community/admin/targets/{targetType}/{targetId}/actions
+
+#### Yetkilendirme
+Authenticated + `MODERATOR` veya `ADMIN` (aksi 403). İşlemi yapanın kimliği JWT `sub`'dan alınır ve yalnız Community'nin denetim kaydına (`community_moderation_actions`, V185) yazılır; yanıtta dönmez. Hesap silinince bu kayıttaki kimlik anonimleştirilir. CSRF: Gateway çift-gönderim çerezi sözleşmesi.
+
+#### Path Parameters
+- targetType: `POST | COMMENT`, zorunlu
+- targetId: UUID, zorunlu
+
+#### Request Body
+```json
+{
+  "action": "HIDE | RESTORE | REMOVE | DISMISS",
+  "reason": "string, zorunlu, boş olamaz, en çok 500 karakter, kontrol karakteri içeremez"
+}
+```
+
+#### Response — 200
+"Yönetim: Raporlanan İçerik Detayı" ile aynı gövde (işlem sonrası güncel durum ve geçmiş).
+
+İşlem kuralları (gönderi satırı kilitlenerek uygulanır): `HIDE` yalnız `VISIBLE` içeriğe, `RESTORE` yalnız `HIDDEN` içeriğe, `REMOVE` silinmemiş içeriğe, `DISMISS` yalnız açık raporu olan içeriğe uygulanır. `HIDE`/`REMOVE` açık raporları `RESOLVED`, `DISMISS` açık raporları `DISMISSED` yapar ve içeriği değiştirmez. Mevcut rapor moderasyonu akışı (`ModerationService`) kullanılır; işlem ve denetim kaydı aynı transaction'dadır.
+
+#### Hata Durumları
+- 400: Eksik/geçersiz `action`, boş/uzun/kontrol karakterli `reason`, geçersiz path
+- 401: Kimlik yok ya da token geçersiz
+- 403: Moderatör ya da admin değil ya da CSRF eksik
+- 404: İçerik yok
+- 409: İşlem içeriğin güncel durumuna uygun değil (ör. gizli içeriği gizlemek, açık raporu olmayan içerikte `DISMISS`)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/admin/targets/{targetType}/{targetId}/actions
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc: 400/403/409; gerçek PostgreSQL: dört işlem, uygun olmayan işlemde 409 ve değişiklik olmaması, rapor durumları, denetim kaydı). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Yönetim: Forum Listesi
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (ortak yönetim paneli → Community → Forumlar)
+
+#### Endpoint
+GET /api/v1/community/admin/forums
+
+#### Yetkilendirme
+Authenticated + `MODERATOR` veya `ADMIN` (aksi 403); `no-store`.
+
+#### Query Parameters
+- status: `VISIBLE | HIDDEN`, isteğe bağlı (yoksa ikisi)
+- page: tamsayı 0–1000, varsayılan 0
+- size: tamsayı 1–50, varsayılan 20
+
+#### Response — 200
+```json
+{
+  "items": [ "Forum Detayı ile aynı forum gövdesi (gizli forumlar dahil)" ],
+  "page": 0,
+  "hasMore": false
+}
+```
+Forumlar en yeni önce sıralanır.
+
+#### Hata Durumları
+- 400: Geçersiz `status`, `page` ya da `size`
+- 401: Kimlik yok ya da token geçersiz
+- 403: Moderatör ya da admin değil
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/admin/forums. Başlık/açıklama düzenleme mevcut `PATCH /api/v1/community/forums/{forumId}` ucuyla yapılır; forum oluşturma Topluluk → Forumlar sayfasında kalır.
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc: 403; gerçek PostgreSQL: gizli forumlar dahil liste, durum filtresi). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+
+### COMMUNITY — Yönetim: Foruma Moderasyon İşlemi Uygula
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (ortak yönetim paneli)
+
+#### Endpoint
+POST /api/v1/community/admin/forums/{forumId}/actions
+
+#### Yetkilendirme
+Authenticated + `MODERATOR` veya `ADMIN` (aksi 403). İşlem gerekçesiyle denetim kaydına (`target_type = FORUM`) yazılır. CSRF: Gateway çift-gönderim çerezi sözleşmesi.
+
+#### Path Parameters
+- forumId: UUID, zorunlu
+
+#### Request Body
+```json
+{
+  "action": "HIDE | RESTORE",
+  "reason": "string, zorunlu, boş olamaz, en çok 500 karakter"
+}
+```
+
+#### Response — 200
+"Forum Detayı" ile aynı forum gövdesi (güncel `status`). `HIDE` forumu ve konularını herkesten gizler; `RESTORE` yeniden açar.
+
+#### Hata Durumları
+- 400: Eksik/geçersiz `action` ya da `reason`, UUID olmayan `forumId`
+- 401: Kimlik yok ya da token geçersiz
+- 403: Moderatör ya da admin değil ya da CSRF eksik
+- 404: Forum yok
+- 409: `REMOVE`/`DISMISS` foruma uygulanamaz ya da forum zaten istenen durumda
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/community/admin/forums/{forumId}/actions
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+UNIT + INTEGRATION (MockMvc; gerçek PostgreSQL: gizle/aç, aynı durumda 409, uygun olmayan işlemde 409, denetim kaydı). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Servisler Arası Olay Girişi
 
@@ -9320,7 +9740,7 @@ Frontend:
 -
 
 Diğer mikroservisler:
-Admin Service, Social Service ve Auth Service bu ucu servis token'ıyla çağırır. **Community'nin yayınladığı olaylar** (outbox, aynı zarfla alıcıların `POST /internal/events` ucuna iletilir; her çağrı Auth'tan `POST /internal/v1/service-tokens` ile alınan, hedefe bağlı (`aud=admin-service` / `notification-service`) 60 sn'lik servis token'ıyla `Authorization: Bearer` başlığında yapılır; istemci kimliği `community-service`, gizli anahtar `AUTH_COMMUNITY_SERVICE_CLIENT_SECRET` ortam değişkeninden gelir ve boşsa relay hiçbir olay denemez): `ContentReported` → admin-service (`{reportId, targetType, targetId, targetAuthorId, reporterId, reason, detail, reportedAt}`); `CommentCreated` → notification-service (`{commentId, postId, parentCommentId, actorId, recipientIds[], isReply}`); `PostLiked` → notification-service (`{postId, actorId, recipientId}`); `PostReposted` → notification-service (`{postId, repostId, actorId, recipientId}`). Yükler yalnız kimlik içerir (gönderi/yorum/repost metni ve görünen ad taşınmaz); kişi kendi içeriğine yaptığı etkileşim için olay üretilmez. `PostReposted`, docs/architecture.md §6.3 olay kataloğunda henüz yoktur (kataloğa eklenmesi önerilir). Relay varsayılan KAPALIDIR; alıcı sözleşmeleri ve Auth'tan gerçek token alımı NOT VERIFIED.
+Admin Service, Social Service ve Auth Service bu ucu servis token'ıyla çağırır. **Community'nin yayınladığı olaylar** (outbox, aynı zarfla alıcıların `POST /internal/events` ucuna iletilir; her çağrı Auth'tan `POST /internal/v1/service-tokens` ile alınan, hedefe bağlı (`aud=admin-service` / `notification-service`) 60 sn'lik servis token'ıyla `Authorization: Bearer` başlığında yapılır; istemci kimliği `community-service`, gizli anahtar `AUTH_COMMUNITY_SERVICE_CLIENT_SECRET` ortam değişkeninden gelir ve boşsa relay hiçbir olay denemez): `ContentReported` → admin-service (`{reportId, targetType, targetId, targetAuthorId, reporterId, reason, detail, reportedAt}`); `CommentCreated` → notification-service (`{commentId, postId, parentCommentId, parentAuthorId, actorId, recipientIds[], isReply}`; `parentAuthorId` yalnız yanıtta dolu, düz yorumda `null`); `PostLiked` → notification-service (`{postId, actorId, recipientId}`); `PostDownvoted` → notification-service (`{postId, actorId, recipientId}`); `PostReposted` → notification-service (`{postId, repostId, actorId, recipientId}`; alınır, bildirim üretmez). Yükler yalnız kimlik içerir (gönderi/yorum/repost metni ve görünen ad taşınmaz); kişi kendi içeriğine yaptığı etkileşim için olay üretilmez. `PostReposted`, docs/architecture.md §6.3 olay kataloğunda henüz yoktur (kataloğa eklenmesi önerilir). Relay varsayılan AÇIKTIR (`ltz.outbox.relay.enabled=true`; entegrasyon testleri kapatır). 2026-12-18 düzeltmesi: `PostDownvoted` önceden yönlendirilemediği için doğrudan FAILED olurdu; artık notification-service'e gider. DEV uçtan uca (2026-12-18): Auth'tan gerçek servis token'ı alındı, `PostLiked`, `PostDownvoted`, `CommentCreated` notification-service'e, `ContentReported` admin-service'e teslim edildi (hepsi SENT; bekleyen/başarısız kayıt yok).
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc: yetki/doğrulama; gerçek PostgreSQL: moderasyon etkileri ve sayaçlar, tekilleştirme, üretici kontrolü, engelleme yansıması ve olay sırası (geç gelen eski olay yeni durumu ezmez), `AccountStatusChanged` kaydı; giden çağrı: token istemcisi ve `Authorization` başlığı için MockRestServiceServer). Admin/Social/Auth Service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -15908,7 +16328,7 @@ düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı
 
 ## NOTIFICATION
 
-Sorumlu: Ortak (mesaj ve arkadaşlık bildirimleri: Umut; etkinlik bildirimleri: Nisa; ekip onayıyla) · Gateway: `/api/v1/notification/**`
+Sorumlu: Ortak (mesaj ve arkadaşlık bildirimleri: Umut; etkinlik ve topluluk bildirimleri: Nisa; ekip onayıyla) · Gateway: `/api/v1/notification/**`
 
 Ortak kurallar: kimlik yalnız token sahibidir (`sub`); başkasının bildirimi okunamaz ve değiştirilemez. Durum değiştiren istekler Gateway CSRF denetimine tabidir. Hatalar `ProblemDetail` + `code`. Mesaj içeriği saklanmaz ve dönmez. Saklama 30 gün.
 
@@ -15961,6 +16381,19 @@ Etkinlik bildirimlerinde (`EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`) 
   }
 }
 ```
+Topluluk bildirimlerinde (`POST_UPVOTED`, `POST_DOWNVOTED`, `POST_COMMENTED`; sorumlu: Nisa) `subjectId` gönderinin kimliğidir, `conversationType` `null` döner ve ek olarak `community` nesnesi gelir (diğer türlerde gövdede yer almaz; boş alanlar yazılmaz):
+```json
+{
+  "community": {
+    "postId": "uuid — bildirimin gönderisi (subjectId ile aynı)",
+    "commentId": "uuid — yalnız POST_COMMENTED: bildirimin yorumunun/yanıtının kimliği",
+    "reply": "boolean — yalnız POST_COMMENTED: true ise alıcının yorumuna verilmiş yanıttır"
+  }
+}
+```
+- `POST_UPVOTED`: `actorId` son oy verendir; `count` okunmadan biriken farklı oy verenlerin sayısıdır (aynı kişinin tekrar oyu sayılmaz).
+- `POST_DOWNVOTED`: **artık üretilmez** (2026-12-19: aşağı oy bildirim oluşturmaz). Tür API uyumluluğu için korunur; bu karardan önce yazılmış kayıtlar listelenmeye devam eder, `actorId` her zaman `null` döner (sunucuda yalnız hesap silme için tutulur), `count` o kayıttaki aşağı oy sayısıdır.
+- `POST_COMMENTED`: **her yorum ve her yanıt ayrı bildirimdir** (V155, 2026-12-18): `actorId` yorumu yazan, `commentId` o yorum, `createdAt` o yorumun bildirim zamanıdır ve `count` 1'dir; aynı gönderiye gelen yorumlar birleştirilmez. Frontend bildirime tıklanınca `/topluluk/gonderi/{postId}?comment={commentId}` açar ve yalnız o yorumu vurgular. V155 öncesinde birleştirilmiş eski kayıtlar olduğu gibi kalır (`count` > 1 olabilir; `commentId` son yorumdur). Oy bildirimleri birleştirilmeye devam eder.
 
 #### Hata Durumları
 - 400: `INVALID_LIMIT`, `INVALID_CURSOR`, `MALFORMED_REQUEST`
@@ -15970,7 +16403,7 @@ Etkinlik bildirimlerinde (`EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`) 
 Frontend: API Gateway üzerinden /api/v1/notification/notifications (navbar zili 15 sn'de bir okur).
 
 #### Test Durumu
-UNIT + INTEGRATION (gerçek PostgreSQL; notification-service 15 test PASS)
+UNIT + INTEGRATION (gerçek PostgreSQL). 2026-12-18 modül `clean verify`: 44 test PASS (topluluk türleri `CommunityNotificationTest` 15), Checkstyle/PMD 0, değişen satır kapsamı %98,2. DEV uçtan uca (2026-12-18): yukarı/aşağı oy ve yorum/yanıt bildirimleri `community` alanıyla döndü, aşağı oyda `actorId` `null`; zilden yanıt bildirimine tıklayınca gönderi açıldı ve yorum vurgulandı (Playwright).
 
 ### NOTIFICATION — Okunmamış sayısı
 
@@ -16030,7 +16463,7 @@ INTEGRATION PASS
 
 Durum: IMPLEMENTED
 Sorumlu: Umut
-Tüketici servisler: messaging-service, social-service, event-service
+Tüketici servisler: messaging-service, social-service, event-service, community-service
 
 #### Endpoint
 POST /internal/events (Gateway'e kapalı)
@@ -16039,7 +16472,7 @@ POST /internal/events (Gateway'e kapalı)
 Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
 
 #### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa). Yükler için bkz. MESSAGING, SOCIAL ve EVENT → Giden olay sözleşmeleri.
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa), `PostLiked` v1, `PostDownvoted` v1, `CommentCreated` v1 ve `PostReposted` v1 (`producer=community-service`, sorumlu: Nisa). Yükler için bkz. MESSAGING, SOCIAL, EVENT ve COMMUNITY → Giden olay sözleşmeleri. Token'daki `sub`, zarftaki `producer` ile aynı olmalıdır; başka üretici adına gönderilen olay 422 alır.
 
 #### Response — 204
 `eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
@@ -16047,6 +16480,7 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - `FriendRequestAccepted`: isteği gönderene `FRIEND_REQUEST_ACCEPTED`; alıcıdaki okunmamış istek bildirimi okunmuş olur.
 - Bildirim listesinde bu iki türde `subjectId` karşı hesabın kimliğidir, `conversationType` `null` döner.
 - Etkinlik olayları (NOT-EVT-01/02/03): `recipientIds` içindeki katılımcılara sırasıyla `EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`; hedef etkinliktir. İşlemi yapan (`actorId`) alıcılardan çıkarılır. Başlamış etkinliğin hatırlatması işlenmiş sayılır ama bildirim üretmez. Aynı etkinliğin okunmamış aynı tür bildirimi yeni olayda tekrar açılmaz: son olayın bilgisi yazılır ve `count` artar.
+- Topluluk olayları (COM-16/COM-18): `PostLiked` → `recipientId`'ye `POST_UPVOTED`; `PostDownvoted` doğrulanır ve işlenmiş sayılır ama bildirim üretmez (2026-12-19; eski `POST_DOWNVOTED` kayıtları korunur, `actorId` listede gizli); `CommentCreated` → `recipientIds` (1–2 kişi: gönderi sahibi ve varsa üst yorumun sahibi) için `POST_COMMENTED`; alıcı `parentAuthorId` ise `reply=true`. Hedef gönderidir (`target_type=POST`). İşlemi yapan alıcılardan çıkarılır; silinmiş hesabın olayı bildirim üretmez. Oyda aynı gönderinin okunmamış aynı tür bildirimi tekrar açılmaz, `count` artar; aynı kişinin tekrarı sayılmaz. Yorum/yanıt (`POST_COMMENTED`) birleştirilmez (V155): her `CommentCreated` alıcı başına ayrı satır açar; aynı olayın yeniden işlenmesi inbox ve `uq_notifications_user_event` ile tek satırda kalır. Mesaj, arkadaşlık ve etkinlik birleştirme kuralları değişmedi. `PostReposted` alınır ve işlenmiş sayılır ama bildirim üretmez (frontend türü yok). `postId`/`commentId` zarftaki `aggregateId` ile uyuşmazsa ya da alıcı alanları bozuksa 400 `INVALID_EVENT`.
 
 #### Hata Durumları
 - 400: `INVALID_EVENT`, `VALIDATION_FAILED`
@@ -16054,10 +16488,13 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
 
 #### Bağlantı
-Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. community ve content olayları **henüz desteklenmiyor** (422).
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. Community olayları community outbox aktarıcısından gelir (Auth'ta `community-service → notification-service` izni `events:ingest`). content olayları henüz desteklenmiyor (422).
 
 #### Test Durumu
 INTEGRATION PASS (mesaj ve arkadaşlık). Etkinlik olayları: `EventNotificationTest` (INTEGRATION, 9) ve `EventNotificationHandlerTest` (UNIT, 1) PASS (2026-12-17, main birleşmesi sonrası modül `clean verify`: 29 test, Checkstyle/PMD/coverage geçti). DEV uçtan uca (2026-12-17): gerçek Gateway → Event outbox → Notification ile hatırlatma (120 dk), iptal (iki iptal isteğinde tek bildirim) ve güncelleme (iki değişiklik tek okunmamış satırda, `count` 2, `scheduleChanged` true) doğrulandı; outbox/inbox kimlikleri birebir eşleşti, organizatöre bildirim gitmedi. Mesaj ve arkadaşlık bildirimleri DEV'de canlı doğrulanmadı: DEV messaging/social konteynerleri main öncesi derleme (yalnız entegrasyon testleriyle doğrulandı).
+Aşağı oy bildirimsiz (2026-12-19): `CommunityNotificationTest` aşağı oy olayının bildirimsiz işlenip tekrarında tek inbox kaydı kaldığını, aynı gönderinin yukarı oy bildirimine dokunmadığını, bozuk aşağı oy yükünün yine 400 döndüğünü ve eski `POST_DOWNVOTED` kaydının aktörü gizli listelendiğini doğrular.
+Yorum bildirimlerinin ayrılması (V155, 2026-12-18): `CommunityNotificationTest` aynı gönderiye üç yorumda üç ayrı satır, her yanıtın ayrı satırı, aynı olayın iki kez işlenmesinde tek satır ve eski birleşik satırın korunmasını doğrular; modül `clean verify` 47 test PASS, Checkstyle 0, değişen satır kapsamı %98,2.
+Topluluk olayları (2026-12-18): `CommunityNotificationTest` (INTEGRATION, 15) PASS; modül `clean verify` 44 test, Checkstyle/PMD 0. DEV uçtan uca: gerçek Gateway → Community outbox → Notification ile `PostLiked`, `PostDownvoted`, `CommentCreated` (yorum ve yanıt) SENT oldu ve doğru alıcılara bildirim düştü; aynı oy tekrarında, oy geri almada ve kendi gönderisine oyda olay üretilmedi; community outbox'ta bekleyen/başarısız kayıt kalmadı. Etkinlik iptal bildirimi aynı DEV derlemesinde regresyon olarak tekrar doğrulandı (`EVENT_CANCELLED`, `community` alanı yok).
 
 ### NOTIFICATION — Hesap verisi silme (iç uç, D4)
 
@@ -16085,6 +16522,54 @@ INTEGRATION PASS
 
 ## ADMIN
 
-Sorumlu: Ortak (belirlenecek) · Gateway: `/api/v1/admin/**`
+Sorumlu: Ortak (belirlenecek; Community rapor alımı: Nisa) · Gateway: `/api/v1/admin/**`
 
-_Kayıt yok._
+Not: Admin Service'in kullanıcıya açık bir uç noktası yoktur; `/api/v1/admin/**` dahil tanımsız her istek 403 döner. Ortak yönetim panelindeki Topluluk bölümleri (Raporlar, Forumlar) COMMUNITY → Yönetim uç noktalarını kullanır; moderasyon durumu yalnız Community'de tutulur.
+
+### ADMIN — Olay alımı (iç uç): ContentReported
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa (Community entegrasyonu; servis ortak)
+Tüketici servisler: community-service
+
+#### Endpoint
+POST /internal/events (Gateway'e kapalı)
+
+#### Yetkilendirme
+Auth servis token'ı: `typ=svc+jwt`, `aud=admin-service`, `scope=events:ingest`, `sub=svc:<producer>` (Auth'ta `community-service → admin-service` izni). Token ömrü en çok 60 sn; `jti` zorunlu. Kullanıcı token'ı kabul edilmez.
+
+#### Request Body
+Zarf (docs/architecture.md §6.2). Desteklenen tek olay: `ContentReported` v1, `producer=community-service`, `aggregateType=Report`. Yük için bkz. COMMUNITY → Servisler Arası Olay Girişi.
+```json
+{
+  "eventId": "uuid",
+  "eventType": "ContentReported",
+  "eventVersion": 1,
+  "producer": "community-service",
+  "aggregateType": "Report",
+  "aggregateId": "uuid — reportId ile aynı",
+  "occurredAt": "ISO-8601",
+  "payload": {
+    "reportId": "uuid",
+    "targetType": "POST | COMMENT",
+    "targetId": "uuid",
+    "reason": "SPAM | HARASSMENT | HATE | VIOLENCE | SEXUAL | MISINFORMATION | IMPERSONATION | OTHER",
+    "reportedAt": "ISO-8601"
+  }
+}
+```
+Yükteki kişisel alanlar (raporlayan, içerik sahibi, açıklama) saklanmaz.
+
+#### Response — 204
+Gövde yok. `eventId` ile tekildir (`inbox_events`); tekrar teslim etkisizdir. Yalnız alındı kaydı (`content_report_receipts`: rapor, hedef, neden, zamanlar) yazılır. Durum (OPEN/RESOLVED…) tutulmaz; moderasyon kararı Community'de verilir, bu yüzden iki serviste çelişen moderasyon kaydı oluşmaz.
+
+#### Hata Durumları
+- 400: `INVALID_EVENT` (zarf/yük eksik ya da bozuk, `reportId ≠ aggregateId`, tanımsız `targetType`/`reason`)
+- 401 / 403: token yok, imza/issuer/audience/ömür geçersiz, kapsam yok, kullanıcı token'ı
+- 422: `UNSUPPORTED_EVENT` (başka tür/sürüm/üretici ya da token `sub`'ı ile `producer` uyuşmuyor; kabul edilmiş sayılmaz, üreticide kalır)
+
+#### Bağlantı
+Diğer mikroservisler: Community outbox aktarıcısı `POST {ADMIN_SERVICE_URL}/internal/events`. Frontend bağlantısı yok.
+
+#### Test Durumu
+INTEGRATION PASS (2026-12-18): `ContentReportIngestTest` (6) + `AdminServiceApplicationTests` (1), gerçek PostgreSQL ve JWKS; modül `clean verify` Checkstyle/PMD 0, kapsam %86,5. DEV uçtan uca: Gateway üzerinden açılan rapor Community outbox'ından SENT oldu, Admin'de tek alındı kaydı ve inbox satırı oluştu, rapor Community'de OPEN kaldı.

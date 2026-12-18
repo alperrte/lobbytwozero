@@ -26,7 +26,7 @@
 
 ## NISA
 - V91–V100     → COMMUNITY-SERVICE
-- V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V183 kullanıldı, V184–V190 boş; V183 GAME-26 katılımcı kaydı)
+- V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V189 kullanıldı, V190 boş; V183 GAME-26 katılımcı kaydı; V184 aşağı oy, V185 moderasyon denetim kaydı; V186 forum konusu başlığı, V187 oyun başına tek forum, V188 forum takibi `forum_follows`, V189 gönderi repost sayacı `posts.repost_count`)
 - V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
 - V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
 - V111–V120    → EVENT-SERVICE (V111–V120 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 outbox + hatırlatma kayıtları (NOT-EVT); **aralık DOLU**)
@@ -37,8 +37,8 @@
 - V141–V150    → LFP-SERVICE (V141–V142 kullanıldı; V142 GAME-26 katılımcı kaydı, V143–V150 boş)
 
 ## ORTAK SERVİSLER
-- V151–V160    → NOTIFICATION-SERVICE (V151–V153 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa); V154–V160 boş)
-- V161–V170    → ADMIN-SERVICE
+- V151–V160    → NOTIFICATION-SERVICE (V151–V155 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa), V154 topluluk bildirim türleri (Nisa), V155 topluluk yorum bildirimlerinin ayrılması (Nisa); V156–V160 boş)
+- V161–V170    → ADMIN-SERVICE (V161 kullanıldı: Community rapor alındı kaydı ve inbox (Nisa); V162–V170 boş)
 
 Bu iki ortak servisin migration sorumlusu,
 geliştirmeye başlanmadan önce belirlenmelidir.
@@ -98,6 +98,18 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   `MigrationArchitectureTest`, `MigrationTransferTest`, `MigrationTransferApplicationTest`.
 - **Gelecek için ilke:** uygulanmış migration değişikliği yeniden yapılmaz; yeni şema değişikliği yeni numarayla yazılır. Migration sayısını azaltmanın doğru yolu canlıya
   çıkmadan hemen önce tek başlangıç dosyasına indirmektir (baseline squash).
+
+### Community → Notification ve Admin entegrasyonu — Notification V154 ve Admin V161, 2026-12-18
+
+- Kullanıcı (Nisa) ortak servislerde (Notification, Admin) yalnız Community entegrasyonu için değişiklik yapma yetkisini açıkça verdi ve Admin yönünü onayladı ("Admin Service'e yalnızca Community ContentReported olaylarını kabul edecek entegrasyonu ekle. V161 migration numarasının uygunluğunu kontrol et.").
+- **Notification V154** (`V154__add_community_notification_types.sql`, aralık V151–V160; son kullanılan V153): yalnız `notifications` CHECK kısıtlarını genişletir — tür `POST_UPVOTED | POST_DOWNVOTED | POST_COMMENTED`, hedef türü `POST`. Yeni tablo/kolon yok; `commentId`/`reply` mevcut `params` jsonb kolonunda tutulur. Mevcut türler aynen korunur.
+- **Admin V161** (`V161__create_content_report_receipts.sql`, aralığın ilk numarası): klasörde migration yoktu ve DEV `admin_db` yalnız Flyway geçmiş tablosunu içeriyordu, bu yüzden V161 uygun. Yeni tablolar `content_report_receipts` (rapor alındı kaydı; durum kolonu ve kişisel veri yok) ve `inbox_events` (`eventId` tekilleştirmesi). ALTER yok.
+- DEV'e uygulandı (2026-12-18; yalnız `notification_db` ve `admin_db`, yedek alındıktan sonra). Uygulanmış hiçbir migration değiştirilmedi.
+
+### Topluluk yorum bildirimlerinin ayrılması — Notification V155, 2026-12-18
+
+- Kullanıcı (Nisa) bu görevde Notification Service'te yalnız Community yorum/yanıt davranışını değiştirme yetkisini açıkça verdi.
+- **Notification V155** (`V155__separate_community_comment_notifications.sql`, aralık V151–V160; son kullanılan V154): okunmamış bildirim birleştirme kısmi UNIQUE indeksini `ux_notifications_unread_target (user_id, type, target_id) WHERE read_at IS NULL AND type <> 'POST_COMMENTED'` olarak yeniden kurar. Böylece her yorum/yanıt ayrı satır olur; mesaj, arkadaşlık, etkinlik ve oy bildirimleri eskisi gibi birleşir. Tekrar işleme `uq_notifications_user_event (user_id, source_event_id)` ve inbox ile engellenir. Mevcut satırlar değişmez (eski birleşik yorum bildirimleri olduğu gibi kalır); indeks daraldığı için yeniden kurulum mevcut veriyle çakışamaz.
 
 ### Event → Notification bildirim entegrasyonu — Event V120 ve Notification V153, 2026-12-15 (main birleşmesiyle 2026-12-17 güncellendi)
 
@@ -235,6 +247,22 @@ geliştirmeye başlanmadan önce belirlenmelidir.
   servis tahsislerini değiştirmez. Aşağıdaki 2026-10-24 ve 2026-10-21 tarihli
   “V181–V190 tahsis edilmemiştir” ifadeleri kendi tarihlerindeki durumu anlatır;
   **güncel tahsis bu bölümdür**.
+- 2026-12-18: `V184__add_post_downvotes.sql` (`post_likes.vote` UP/DOWN, varsayılan UP — mevcut beğeniler yukarı oy olur; `posts.downvote_count`) ve
+  `V185__create_moderation_actions.sql` (`community_moderation_actions` denetim tablosu) eklendi. İkisi de yalnız ekleme yapar;
+  uygulanmış dosyalara dokunulmadı. DEV `community_db`'ye uygulanmadı (DEV konteyneri eski derleme). Kalan boş numaralar V186–V190.
+- 2026-12-18: `V186__add_forum_topic_titles.sql` — `ck_posts_title` kısıtı yeniden tanımlandı: başlık türlü içerikte **ya da forum konusunda**
+  (`forum_id` dolu) bulunabilir; başlıksız eski konular geçerli kalır (geriye dönük uyumlu, veri değişmez). Konu listesinin son etkinliği için
+  `comments (post_id, created_at desc) where status = 'VISIBLE'` kısmi indeksi eklendi. `V187__unique_forum_per_game.sql` — aynı oyuna
+  ikinci forum açılmasını `uq_forums_game_id` kısmi UNIQUE indeksiyle (`game_id is not null`) engeller; yinelenen kayıt varsa migration
+  açık hata mesajıyla durur, veriye dokunmaz (önce elle çözülmesi gerekir). Kalan boş numaralar V188–V190.
+- 2026-12-18: `V188__create_forum_follows.sql` — forum takibi: `forum_follows (forum_id FK forums RESTRICT, user_id REF, created_at)`,
+  bileşik PK `(forum_id, user_id)` (mükerrer takip yok) ve `ix_forum_follows_user_created_at (user_id, created_at desc, forum_id desc)`.
+  Yalnız yeni tablo ekler; mevcut veri değişmez. Kalan boş numaralar V189–V190.
+- 2026-12-18: `V189__add_post_repost_count.sql` — "En fazla yeniden paylaşılan" sıralaması için `posts.repost_count integer not null default 0`
+  (`ck_posts_repost_count >= 0`), mevcut görünür repostlardan geri doldurma, sayacı aynı işlemde güncelleyen `posts_maintain_repost_count()`
+  tetikleyicisi (repost ekleme, durum değişimi ve fiziksel silme; yalnız `VISIBLE` repost sayılır) ve sıralama indeksleri
+  `ix_posts_visible_like_count`, `ix_posts_visible_repost_count` (`(sayaç desc, created_at desc, id desc) where status = 'VISIBLE'`).
+  Mevcut satırların başka kolonu değişmez. Kalan boş numara V190.
 - V181'in izole PostgreSQL testinde V100 sonrası yükseltme ve eski gönderilerin
   korunması doğrulandı. Bu onay gerçek DEV/production veritabanına migration
   uygulama, Flyway `repair`/`baseline` veya veri sıfırlama izni değildir.

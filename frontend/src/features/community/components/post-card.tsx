@@ -7,7 +7,7 @@ import { cn } from "@/shared/utils/cn";
 import { useAction } from "../hooks/use-action";
 import { useLoginRedirect } from "../hooks/use-login-redirect";
 import type { Viewer } from "../hooks/use-viewer";
-import { deletePost, likePost, repostPost, unlikePost } from "../services/community-api";
+import { deletePost, repostPost } from "../services/community-api";
 import { statusOf } from "../services/community-errors";
 import { LIMITS, validateText } from "../schemas/community.schema";
 import type { PostView } from "../types/community.types";
@@ -27,13 +27,14 @@ import { PostActionsMenu, type PostAction } from "./post-actions-menu";
 import { PostCardShell } from "./post-card-shell";
 import { PostContent } from "./post-content";
 import { PostImages, type Lookups } from "./post-parts";
+import { PostVoteControls } from "./post-vote";
 import { ReportDialog, type ReportTarget } from "./report-dialog";
 
 export type PostCardProps = {
   post: PostView;
   viewer: Viewer;
   lookups: Lookups;
-  /** Beğeni gibi yerinde değişikliklerde güncel gönderi. */
+  /** Oy gibi yerinde değişikliklerde güncel gönderi. */
   onChange: (post: PostView) => void;
   /** Gönderi silindi (liste bunu kaldırır). */
   onRemoved: (postId: string) => void;
@@ -49,7 +50,7 @@ export type PostCardProps = {
  * Gönderi kartı: Akış, Gönderilerim, oyuncu gönderileri ve forum konuları AYNI bileşeni kullanır (ortak `PostCardShell`). Sıra:
  * kullanıcı ve tarih → metin → görseller → etkileşim satırı. Yorum ikonu kartın altında yorum bölümünü açar/kapatır (kapalıyken
  * yer kaplamaz, yorumlar yalnız açılınca yüklenir). Yetki kararı sunucudadır; "Düzenle/Sil" yalnız sahibe gösterilir (arayüz ipucu), sunucu 403/404 verir.
- * Sayaçlar yalnız sunucu yanıtıyla değişir: başarısız beğeni/repost sayaçları oynatmaz ve başarı mesajı göstermez.
+ * Sayaçlar yalnız sunucu yanıtıyla değişir: başarısız oy/repost sayaçları oynatmaz ve başarı mesajı göstermez.
  */
 export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposted, detail = false, onEdit }: PostCardProps) {
   const t = useTranslations("Community");
@@ -68,10 +69,6 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
   const guest = viewer.status !== "authenticated";
   const detailHref = { pathname: "/community/posts/[postId]", params: { postId: post.id } } as const;
 
-  const like = useAction(async () => {
-    const state = await (post.likedByMe ? unlikePost(post.id) : likePost(post.id));
-    onChange({ ...post, likedByMe: state.liked, likeCount: state.likeCount });
-  });
   const remove = useAction(async () => {
     await deletePost(post.id);
     setDeleteOpen(false);
@@ -107,6 +104,8 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
         createdAt={post.createdAt}
         edited={post.updatedAt !== post.createdAt && post.status === "VISIBLE" && !isRepost}
         gameId={post.gameId}
+        forumId={post.forumId}
+        forumTitle={post.forum?.title ?? null}
         contentType={post.contentType}
         category={post.category}
         hidden={post.status === "HIDDEN"}
@@ -120,17 +119,7 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
       />
 
       <footer className="mt-4 flex flex-wrap items-center gap-1 border-t border-border pt-2">
-        <button
-          type="button"
-          className={cn(actionClass, post.likedByMe && "text-brand-text")}
-          aria-pressed={post.likedByMe}
-          aria-label={post.likedByMe ? t("post.unlikeAria", { count: post.likeCount }) : t("post.likeAria", { count: post.likeCount })}
-          disabled={like.pending}
-          onClick={() => (guest ? goLogin() : void like.run())}
-        >
-          <CommunityIcon name="heart" filled={post.likedByMe} className="size-5" />
-          <span aria-hidden="true">{post.likeCount}</span>
-        </button>
+        <PostVoteControls post={post} guest={guest} onLogin={goLogin} onChange={onChange} />
 
         {detail ? (
           <span className={cn(actionClass, "pointer-events-none")}>
@@ -161,11 +150,6 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
 
       </footer>
 
-      {like.error ? (
-        <div className="mt-2">
-          <ActionError error={like.error} />
-        </div>
-      ) : null}
       {notice ? (
         <p role="status" className="mt-2 text-sm text-text-primary">
           {notice}

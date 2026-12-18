@@ -41,7 +41,7 @@ describe("Paylaşım akışı durumu", () => {
     vi.advanceTimersByTime(MIN_OVERLAY_MS);
     expect(getPublishState()).toMatchObject({ phase: "idle", stage: null, revealId: "post-1", flash: null });
     vi.advanceTimersByTime(FLASH_DELAY_MS);
-    expect(getPublishState().flash).toEqual({ postId: "post-1", at: 10_000 + MIN_OVERLAY_MS + FLASH_DELAY_MS });
+    expect(getPublishState().flash).toEqual({ postId: "post-1", at: 10_000 + MIN_OVERLAY_MS + FLASH_DELAY_MS, kind: "post" });
     clearReveal();
     expect(getPublishState().revealId).toBeNull();
     expect(getPublishState().flash).not.toBeNull();

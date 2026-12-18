@@ -477,12 +477,57 @@ class PostControllerTest {
 
 		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
 		verify(postFeedService).listPosts(captured.capture());
-		assertThat(captured.getValue().sort()).isEqualTo(com.ltz.community.domain.enums.PostSort.POPULAR);
+		assertThat(captured.getValue().sort()).containsExactly(com.ltz.community.domain.enums.PostSort.POPULAR);
+	}
+
+	@Test
+	void feedPassesSeveralSortCriteriaInTheirPriorityOrder() throws Exception {
+		when(postFeedService.listPosts(any(PostFeedRequest.class)))
+				.thenReturn(new PostPageResponse(java.util.List.of(), null));
+
+		mockMvc.perform(get(URL).param("sort", "MOST_LIKED").param("sort", "MOST_REPOSTED").param("sort", "OLDEST"))
+				.andExpect(status().isOk());
+		mockMvc.perform(get(URL).param("sort", "MOST_REPOSTED,NEWEST")).andExpect(status().isOk());
+
+		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
+		verify(postFeedService, org.mockito.Mockito.times(2)).listPosts(captured.capture());
+		assertThat(captured.getAllValues().get(0).sort()).containsExactly(
+				com.ltz.community.domain.enums.PostSort.MOST_LIKED, com.ltz.community.domain.enums.PostSort.MOST_REPOSTED,
+				com.ltz.community.domain.enums.PostSort.OLDEST);
+		assertThat(captured.getAllValues().get(1).sort()).containsExactly(
+				com.ltz.community.domain.enums.PostSort.MOST_REPOSTED, com.ltz.community.domain.enums.PostSort.NEWEST);
+	}
+
+	@Test
+	void moreThanFourSortCriteriaOrAnUnknownOneIsABadRequest() throws Exception {
+		mockMvc.perform(get(URL).param("sort", "MOST_LIKED,MOST_REPOSTED,POPULAR,NEWEST,OLDEST"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+		mockMvc.perform(get(URL).param("sort", "MOST_LIKED,BEST")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void feedPassesTheFollowingScopeAndAGuestGetsAProblemForIt() throws Exception {
+		when(postFeedService.listPosts(any(PostFeedRequest.class)))
+				.thenReturn(new PostPageResponse(java.util.List.of(), null))
+				.thenThrow(new com.ltz.community.domain.exception.AuthenticationRequiredException("Sign in."));
+
+		mockMvc.perform(get(URL).param("scope", "FOLLOWING").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+				.andExpect(status().isOk());
+		mockMvc.perform(get(URL).param("scope", "FOLLOWING"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
+		verify(postFeedService, org.mockito.Mockito.times(2)).listPosts(captured.capture());
+		assertThat(captured.getAllValues()).allSatisfy(request ->
+				assertThat(request.scope()).isEqualTo(com.ltz.community.domain.enums.FeedScope.FOLLOWING));
 	}
 
 	@Test
 	void feedRejectsMalformedFilterValues() throws Exception {
-		for (String[] param : new String[][] { { "gameId", "not-a-uuid" }, { "category", "FOO" },
+		for (String[] param : new String[][] { { "gameId", "not-a-uuid" }, { "category", "FOO" }, { "scope", "following" },
+				{ "scope", "MINE" },
 				{ "category", "guide" }, { "sort", "popular" }, { "sort", "BEST" }, { "sort", "1" },
 				{ "from", "yesterday" }, { "to", "2026-13-45T00:00:00Z" } }) {
 			mockMvc.perform(get(URL).param(param[0], param[1]))
@@ -538,7 +583,7 @@ class PostControllerTest {
 
 	@Test
 	void anonymousVisitorCanReadPostDetail() throws Exception {
-		when(postFeedService.getPost(POST_ID)).thenReturn(new com.ltz.community.api.dto.response.PostViewResponse(POST_ID, USER_ID, GAME_ID, null, com.ltz.community.domain.enums.PostCategory.GUIDE, "ayrıntı", PostStatus.VISIBLE, Instant.parse("2026-10-21T08:00:00Z"), Instant.parse("2026-10-21T08:30:00Z"), 3, 2, true, java.util.List.of(), null, null, null));
+		when(postFeedService.getPost(POST_ID)).thenReturn(new com.ltz.community.api.dto.response.PostViewResponse(POST_ID, USER_ID, GAME_ID, null, com.ltz.community.domain.enums.PostCategory.GUIDE, "ayrıntı", PostStatus.VISIBLE, Instant.parse("2026-10-21T08:00:00Z"), Instant.parse("2026-10-21T08:30:00Z"), 3, 2, true, java.util.List.of(), null, null, null, 1, com.ltz.community.domain.enums.PostVote.UP, null, null));
 
 		mockMvc.perform(get(URL + "/" + POST_ID))
 				.andExpect(status().isOk())

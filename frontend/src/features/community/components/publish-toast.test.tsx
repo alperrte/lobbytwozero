@@ -34,6 +34,21 @@ afterEach(() => {
 });
 
 describe("PublishToast (sağ alt başarı bildirimi)", () => {
+  it("forum konusu yayınlanınca bildirim konu dilini kullanır; gönderi bildirimi değişmez", () => {
+    mount();
+    act(() => {
+      startPublish("topic");
+      completePublish("t1");
+      finishPublish();
+    });
+    advance(MIN_OVERLAY_MS + FLASH_DELAY_MS);
+    expect(screen.getByRole("status")).toHaveTextContent("Konun yayınlandı.");
+    expect(getPublishState().flash?.kind).toBe("topic");
+    act(() => resetPublishFlow());
+    publish("p2");
+    expect(screen.getByRole("status")).toHaveTextContent("Gönderin paylaşıldı.");
+  });
+
   it("paylaşım yokken hiçbir şey göstermez; yalnız backend onayından sonra gelir", () => {
     mount();
     expect(screen.queryByRole("status")).toBeNull();

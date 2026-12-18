@@ -62,7 +62,10 @@ public class Post {
 	@Column(name = "content_type", updatable = false, length = 32)
 	private GameContentType contentType;
 
-	/** Yalnız türlü içerikte dolu (1-120 karakter); aksi halde null. */
+	/**
+	 * Türlü içerikte zorunlu, forum konusunda (V186) başlıktır (1-120 karakter); forum dışı sıradan gönderide null'dır.
+	 * V186 öncesi açılmış forum konuları başlıksız (null) kalabilir.
+	 */
 	@Column(length = TITLE_MAX_LENGTH)
 	private String title;
 
@@ -98,9 +101,20 @@ public class Post {
 	@Column(name = "comment_count", nullable = false, updatable = false)
 	private int commentCount;
 
+	/** Aşağı oy sayısı (V184); {@code likeCount} yukarı oy sayısıdır. Yalnız atomik sorgularla değişir. */
+	@Column(name = "downvote_count", nullable = false, updatable = false)
+	private int downvoteCount;
+
 	/** Veritabanı tarafından hesaplanır ({@code like_count + comment_count}); popülerlik sıralaması için. */
 	@Column(name = "popularity_score", insertable = false, updatable = false)
 	private int popularityScore;
+
+	/**
+	 * Görünür (VISIBLE) repost sayısı (V189); veritabanı trigger'ı aynı transaction'da tutar, entity yazmaz. "En fazla
+	 * yeniden paylaşılan" sıralaması için.
+	 */
+	@Column(name = "repost_count", insertable = false, updatable = false)
+	private int repostCount;
 
 	@Version
 	private Long version;
@@ -131,6 +145,14 @@ public class Post {
 		post.status = PostStatus.VISIBLE;
 		post.createdAt = now;
 		post.updatedAt = now;
+		return post;
+	}
+
+	/** Başlıklı forum konusu yayımlar; başlık boş olmamalıdır ve {@code forumId} görünür bir forumu göstermelidir (servis doğrular). */
+	public static Post publishForumTopic(UUID authorId, UUID forumId, String title, String body, UUID gameId,
+			PostCategory category, Instant now) {
+		Post post = publishInForum(authorId, forumId, body, gameId, category, now);
+		post.title = title;
 		return post;
 	}
 
@@ -165,6 +187,15 @@ public class Post {
 
 	public boolean isGameContent() {
 		return contentType != null;
+	}
+
+	public boolean isForumTopic() {
+		return forumId != null;
+	}
+
+	/** Başlık taşıyabilen gönderi: türlü içerik ya da forum konusu. */
+	public boolean acceptsTitle() {
+		return isGameContent() || isForumTopic();
 	}
 
 	public boolean isRepost() {
@@ -229,7 +260,7 @@ public class Post {
 		this.updatedAt = now;
 	}
 
-	/** Yalnız türlü içeriğin başlığı vardır; çağıran {@link #isGameContent()} olduğunu doğrular. */
+	/** Yalnız türlü içerik ve forum konusu başlık taşır; çağıran {@link #acceptsTitle()} olduğunu doğrular. */
 	public void editTitle(String newTitle, Instant now) {
 		if (newTitle.equals(title)) {
 			return;

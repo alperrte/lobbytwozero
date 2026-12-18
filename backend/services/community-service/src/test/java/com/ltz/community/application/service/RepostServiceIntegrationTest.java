@@ -53,7 +53,7 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ EventTestConfig.class, RepostService.class, PostService.class, PostFeedService.class, PostAccess.class, PostViewAssembler.class,
-		PostMapper.class, ForumService.class, ForumMapper.class, ClockConfig.class, GameContentQuotaAdapter.class,
+		PostMapper.class, ForumService.class, ForumMapper.class, ForumViewAssembler.class, ClockConfig.class, GameContentQuotaAdapter.class,
 		GameLinkedWriter.class, GameIdentityGuard.class, GameIdentityOperationRepository.class })
 class RepostServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
@@ -122,7 +122,7 @@ class RepostServiceIntegrationTest extends PostgreSqlIntegrationTest {
 	private List<PostViewResponse> feedItems() {
 		entityManager.flush();
 		entityManager.clear();
-		return feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, null, null, null)).items();
+		return feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, null, null, null, null)).items();
 	}
 
 	@Test
@@ -215,10 +215,12 @@ class RepostServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Test
 	void threadInAHiddenForumCannotBeRepostedAndTheSourceStaysHidden() {
+		UUID forumGame = UUID.randomUUID();
+		when(gameCatalog.isAvailable(forumGame)).thenReturn(true);
 		when(currentUser.hasModeratorRole()).thenReturn(true);
-		ForumResponse forum = forums.createForum(new CreateForumRequest("repost-forumu", "Forum", null, null));
+		ForumResponse forum = forums.createForum(new CreateForumRequest("repost-forumu", "Forum", null, forumGame));
 		when(currentUser.hasModeratorRole()).thenReturn(false);
-		PostViewResponse inForum = feed.getPost(posts.createPost(new CreatePostRequest("konu", null, null, forum.id(), null, null)).id());
+		PostViewResponse inForum = feed.getPost(posts.createPost(new CreatePostRequest("konu", null, null, forum.id(), null, "Konu başlığı")).id());
 		Post source = original("forumsuz");
 		reposts.repost(source.getId(), null);
 		UUID threadId = inForum.id();
@@ -258,10 +260,12 @@ class RepostServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Test
 	void sourceFromAHiddenForumStaysUnavailableThroughTheRepost() {
+		UUID forumGame = UUID.randomUUID();
+		when(gameCatalog.isAvailable(forumGame)).thenReturn(true);
 		when(currentUser.hasModeratorRole()).thenReturn(true);
-		ForumResponse forum = forums.createForum(new CreateForumRequest("kaynak-forum", "Forum", null, null));
+		ForumResponse forum = forums.createForum(new CreateForumRequest("kaynak-forum", "Forum", null, forumGame));
 		when(currentUser.hasModeratorRole()).thenReturn(false);
-		UUID threadId = posts.createPost(new CreatePostRequest("forum konusu", null, null, forum.id(), null, null)).id();
+		UUID threadId = posts.createPost(new CreatePostRequest("forum konusu", null, null, forum.id(), null, "Forum konusu")).id();
 		// Repost oluşturulduktan sonra forum gizlenir; kaynak içerik repost üzerinden de görünmemelidir.
 		UUID repostId = postRepository.saveAndFlush(Post.repost(reposter, threadId, null, NOW)).getId();
 		when(currentUser.hasModeratorRole()).thenReturn(true);

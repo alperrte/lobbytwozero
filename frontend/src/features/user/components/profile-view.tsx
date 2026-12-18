@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
+import { MyPostsPanel } from "@/features/community";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { useRemote, type Remote } from "../hooks/use-remote";
 import { getFriends, getHardwareSummary, getLibraryStats } from "../services/activity-api";
@@ -13,7 +15,7 @@ import { ProfileActivity } from "./profile-activity";
 import { ProfileFriends } from "./profile-friends";
 import { ProfileGames } from "./profile-games";
 import { ProfileHardware } from "./profile-hardware";
-import { Link } from "@/shared/lib/i18n/navigation";
+import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { primaryLinkClass, ProfileHeader } from "./profile-header";
 import { ProfileOverview } from "./profile-overview";
 import { ProfilePerformance } from "./profile-performance";
@@ -66,7 +68,26 @@ function ProfileContent({
 }) {
   const t = useTranslations("Profile");
   const prefix = useId();
-  const [active, setActive] = useState<ProfileTabId>("overview");
+  const params = useSearchParams();
+  const router = useRouter();
+  // Yalnız "Gönderilerim" adresten açılabilir (eski /community/mine bağlantıları, "Tümünü gör" ve detaydan geri dönüş).
+  const requested: ProfileTabId | null = params.get("tab") === "posts" ? "posts" : null;
+  const [active, setActive] = useState<ProfileTabId>(requested ?? "overview");
+  const [seen, setSeen] = useState(requested);
+  if (requested !== seen) {
+    setSeen(requested);
+    if (requested) setActive(requested);
+  }
+
+  function select(tab: ProfileTabId) {
+    setActive(tab);
+    if (tab === "posts") {
+      if (requested !== "posts") router.replace({ pathname: "/profile", query: { tab: "posts" } }, { scroll: false });
+    } else if (params.size > 0) {
+      // Gönderilerim'in sekme/süzgeç sorgusu başka sekmede adreste kalmaz.
+      router.replace("/profile", { scroll: false });
+    }
+  }
   const library = useRemote("library", getLibraryStats);
   const friends = useRemote("friends", getFriends);
   const hardware = useRemote("hardware", getHardwareSummary);
@@ -84,7 +105,7 @@ function ProfileContent({
       />
       <ProfileStatsStrip friends={friends} library={library} hardware={hardware} stats={stats} />
       <div className="flex flex-col gap-6">
-        <ProfileTabs active={active} onChange={setActive} idPrefix={prefix} />
+        <ProfileTabs active={active} onChange={select} idPrefix={prefix} />
         {profileTabs.map((tab) => (
           <div
             key={tab}
@@ -136,6 +157,8 @@ function TabBody({
       return <ProfileOverview profile={profile} steam={steam} onboarding={onboarding} />;
     case "activity":
       return accountId ? <ProfileActivity userId={accountId} /> : null;
+    case "posts":
+      return <MyPostsPanel />;
     case "games":
       return <ProfileGames library={library} />;
     case "friends":

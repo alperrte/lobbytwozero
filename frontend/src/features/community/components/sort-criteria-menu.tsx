@@ -10,80 +10,66 @@ import type { PostSort } from "../types/community.types";
 import { buttonClass, primaryButtonClass } from "./community-ui";
 
 /**
- * Sıralama ölçütleri (sıra sabit); dördü de işaretlenebilir. `supported`: SUNUCUNUN sıralayabildiği ölçüt. API tek bir sıralama
- * anahtarı alır (`NEWEST` | `OLDEST` | `POPULAR`); "en fazla beğeni" ve "en fazla yeniden paylaşım" için sıralama (ve yeniden
- * paylaşım sayacı) yoktur. Bu ölçütler işaretlenebilir ama "Uygula" bunları uygulayamaz: seçim korunur, menü açık kalır ve
- * nedeni açıkça yazılır (çalışmayan sıralama çalışıyormuş gibi sunulmaz, yüklenmiş kayıtlar istemcide sıralanmaz).
- * Backend `MOST_LIKED` / `MOST_REPOSTED` desteği verince ilgili `supported` değerleri `true` yapılır.
+ * Menüdeki sıralama ölçütleri (sıra sabit). Dördünü de sunucu sıralar: zaman yönü (En yeni / En eski), yukarı oy sayısı ve
+ * görünür yeniden paylaşım sayısı. Yüklenmiş kayıtlar istemcide sıralanmaz.
  */
-const CRITERIA = [
-  { value: "NEWEST", supported: true },
-  { value: "OLDEST", supported: true },
-  { value: "MOST_LIKED", supported: false },
-  { value: "MOST_REPOSTED", supported: false }
-] as const;
-type Criterion = (typeof CRITERIA)[number]["value"];
+const CRITERIA = ["NEWEST", "OLDEST", "MOST_LIKED", "MOST_REPOSTED"] as const satisfies readonly PostSort[];
 
-const DEFAULT = "NEWEST" as const;
-const isSupported = (value: string): value is "NEWEST" | "OLDEST" => value === "NEWEST" || value === "OLDEST";
+const DEFAULT: PostSort[] = ["NEWEST"];
+const OPPOSITE: Partial<Record<PostSort, PostSort>> = { NEWEST: "OLDEST", OLDEST: "NEWEST" };
+const same = (a: readonly PostSort[], b: readonly PostSort[]) => a.length === b.length && a.every((key, index) => key === b[index]);
+const effective = (keys: readonly PostSort[]) => (keys.length > 0 ? [...keys] : DEFAULT);
 
 /**
  * "Filtrele" çoklu seçim menüsü. Tetikleyici DAİMA "Filtrele" yazar (seçim başlığın yerine geçmez); seçim sayısı küçük bir
  * rozetle gösterilir. Menüde her ölçütün yanında onay kutusu vardır, seçim menüyü kapatmaz; seçili ölçüte tekrar basmak seçimi
- * kaldırır. Seçim SIRASI önemlidir ve küçük sıra numaralarıyla gösterilir: ilk seçilen ana sıralama, sonrakiler eşitlikte kullanılan
- * ikincil ölçütlerdir. "En yeni" ve "En eski" zıt yönlerdir; ikisi seçilirse önce seçilen uygulanır, diğeri sonucu değiştirmez ve
- * bu menüde açıkça belirtilir. "Uygula" bütün seçimi birlikte uygular (menü kapanır, seçim korunur); "Temizle" tüm seçimleri ve
- * sıra numaralarını sıfırlar (seçim yokken sıralama En yeni'dir) ve uygular.
+ * kaldırır. Seçim SIRASI önceliktir ve küçük sıra numaralarıyla gösterilir: ilk seçilen ana sıralama, sonrakiler eşitlikte sırayla
+ * kullanılan ikincil ölçütlerdir. "En yeni" ve "En eski" zıt yönlerdir ve birlikte seçilemez: birini seçmek diğerinin yerini
+ * (aynı sırada) alır. "Uygula" bütün seçimi birlikte uygular (menü kapanır, seçim korunur); "Temizle" tüm seçimleri ve sıra
+ * numaralarını sıfırlar (seçim yokken sıralama En yeni'dir) ve uygular.
  *
- * Sunucu tek sıralama anahtarı kabul ettiği için gönderilen anahtar ilk seçilen ölçüttür (`onApply`); liste ve sayfalama bu
- * değerle baştan yüklenir.
+ * Ölçütler öncelik sırasıyla sunucuya gider (`onApply`); zaman yönü seçilmezse sunucu eşitlikte en yeniyi önce getirir. Liste ve
+ * sayfalama bu sıralamayla baştan yüklenir.
  */
-export function SortCriteriaMenu({ value, onApply }: { value: PostSort; onApply: (sort: "NEWEST" | "OLDEST") => void }) {
+export function SortCriteriaMenu({ value, onApply }: { value: PostSort[]; onApply: (keys: PostSort[]) => void }) {
   const t = useTranslations("Community.filters");
   const id = useId();
   const { open, setOpen, close, rootRef, triggerRef } = usePopover();
-  const [applied, setApplied] = useState<Criterion[]>([DEFAULT]);
-  const [draft, setDraft] = useState<Criterion[]>([DEFAULT]);
-  const [unsupported, setUnsupported] = useState<Criterion[]>([]);
+  const [applied, setApplied] = useState<PostSort[]>(value);
+  const [draft, setDraft] = useState<PostSort[]>(value);
 
   // Dışarıdan değişen sıralama (ör. adres/durum sıfırlama) menüdeki uygulanmış seçime yansır.
-  const primary = applied.find(isSupported) ?? DEFAULT;
-  if (isSupported(value) && value !== primary) {
-    setApplied([value]);
-    setDraft([value]);
+  if (!same(effective(applied), value)) {
+    setApplied(value);
+    setDraft(value);
   }
 
-  const first = draft.find(isSupported);
-  const opposite = draft.includes("NEWEST") && draft.includes("OLDEST");
-  const changed = applied.length > 0 && (applied.length !== 1 || applied[0] !== DEFAULT);
+  const changed = !same(effective(applied), DEFAULT);
 
   function toggleOpen() {
     if (!open) setDraft(applied);
-    setUnsupported([]);
     setOpen(!open);
   }
 
-  function toggle(criterion: Criterion) {
-    setUnsupported([]);
-    setDraft((current) => (current.includes(criterion) ? current.filter((item) => item !== criterion) : [...current, criterion]));
+  function toggle(criterion: PostSort) {
+    setDraft((current) => {
+      if (current.includes(criterion)) return current.filter((item) => item !== criterion);
+      const opposite = OPPOSITE[criterion];
+      // Zıt yön seçiliyse yerini alır (öncelik sırası korunur); ikisi birlikte asla gönderilmez.
+      return opposite && current.includes(opposite)
+        ? current.map((item) => (item === opposite ? criterion : item))
+        : [...current, criterion];
+    });
   }
 
-  function apply(next: Criterion[]) {
-    // Sunucunun sıralayamadığı ölçüt varsa hiçbir şey uygulanmaz; seçim korunur ve neden gösterilir.
-    const missing = next.filter((criterion) => !CRITERIA.some((item) => item.value === criterion && item.supported));
-    if (missing.length > 0) {
-      setUnsupported(missing);
-      return;
-    }
-    setUnsupported([]);
+  function apply(next: PostSort[]) {
     setApplied(next);
     setDraft(next);
-    onApply(next.find(isSupported) ?? DEFAULT);
+    onApply(effective(next));
     close(true);
   }
 
   function clear() {
-    setUnsupported([]);
     setApplied([]);
     setDraft([]);
     onApply(DEFAULT);
@@ -122,15 +108,13 @@ export function SortCriteriaMenu({ value, onApply }: { value: PostSort; onApply:
           className="absolute start-0 top-full z-30 mt-1 w-[min(21rem,calc(100vw-3rem))] rounded-panel border border-border bg-surface p-3 shadow-popover focus:outline-none sm:start-auto sm:end-0"
         >
           <ul className="space-y-1">
-            {CRITERIA.map(({ value: criterion, supported }) => {
+            {CRITERIA.map((criterion) => {
               const position = draft.indexOf(criterion);
-              const ineffective = opposite && supported && criterion !== first && position >= 0;
               return (
                 <li key={criterion} className="flex min-h-11 items-center gap-2 rounded-control px-1">
                   <Checkbox
                     className="min-w-0 flex-1"
                     label={t(`sort.${criterion}`)}
-                    hint={ineffective ? t("ineffective") : undefined}
                     checked={position >= 0}
                     onChange={() => toggle(criterion)}
                   />
@@ -149,16 +133,7 @@ export function SortCriteriaMenu({ value, onApply }: { value: PostSort; onApply:
               );
             })}
           </ul>
-          {opposite && first ? (
-            <p role="status" className="mt-2 rounded-control border border-warning/60 bg-warning/10 px-3 py-2 text-xs leading-5 text-text-primary">
-              {t("criteriaOpposite", { first: t(`sort.${first}`) })}
-            </p>
-          ) : null}
-          {unsupported.length > 0 ? (
-            <p role="alert" className="mt-2 rounded-control border border-primary/60 bg-primary/10 px-3 py-2 text-xs leading-5 text-text-primary">
-              {t("criteriaUnsupported", { list: unsupported.map((criterion) => t(`sort.${criterion}`)).join(", ") })}
-            </p>
-          ) : null}
+          <p className="mt-2 px-1 text-xs leading-5 text-text-secondary">{t("criteriaHint")}</p>
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" className={buttonClass} onClick={clear}>
               {t("clearCriteria")}

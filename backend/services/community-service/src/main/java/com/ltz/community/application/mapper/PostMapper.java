@@ -1,5 +1,6 @@
 package com.ltz.community.application.mapper;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -7,10 +8,12 @@ import org.springframework.stereotype.Component;
 
 import com.ltz.community.api.dto.response.PostImageResponse;
 import com.ltz.community.api.dto.response.PostResponse;
+import com.ltz.community.api.dto.response.ForumSummaryResponse;
 import com.ltz.community.api.dto.response.PostViewResponse;
 import com.ltz.community.api.dto.response.RepostSourceResponse;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.entity.PostImage;
+import com.ltz.community.domain.enums.PostVote;
 import com.ltz.community.infrastructure.persistence.repository.PostImageMeta;
 
 @Component
@@ -44,8 +47,9 @@ public class PostMapper {
 				image.getCreatedAt());
 	}
 
-	public PostViewResponse toView(Post post, List<PostImageMeta> images, boolean likedByMe,
-			RepostSourceResponse repostOf) {
+	/** {@code lastActivityAt} yalnız forum konusunda verilir (bkz. {@link PostViewResponse}); diğer gönderilerde null. */
+	public PostViewResponse toView(Post post, List<PostImageMeta> images, PostVote myVote,
+			RepostSourceResponse repostOf, Instant lastActivityAt, ForumSummaryResponse forum) {
 		return new PostViewResponse(
 				post.getId(),
 				post.getAuthorId(),
@@ -58,11 +62,15 @@ public class PostMapper {
 				post.getUpdatedAt(),
 				post.getLikeCount(),
 				post.getCommentCount(),
-				likedByMe,
+				myVote == PostVote.UP,
 				images.stream().map(this::toResponse).toList(),
 				repostOf,
 				post.getContentType(),
-				post.getTitle());
+				post.getTitle(),
+				post.getDownvoteCount(),
+				myVote,
+				lastActivityAt,
+				forum);
 	}
 
 	/** Orijinal gönderi erişilebilirse sahibi ve içeriğiyle, değilse içeriksiz iskelet olarak. */

@@ -110,7 +110,7 @@ describe("ProfileActivity", () => {
     expect(repost.getByText(t.badges.repost)).toBeInTheDocument();
     expect(repost.queryByRole("link", { name: t.edit })).not.toBeInTheDocument();
     expect(repost.getByRole("button", { name: t.delete })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t.all.posts })).toHaveAttribute("href", "/tr/topluluk/gonderilerim");
+    expect(screen.getByRole("link", { name: t.all.posts })).toHaveAttribute("href", "/tr/profil?tab=posts");
   });
 
   it("tür değişince yalnız o türün ucu okunur; boş türde başlangıç bağlantısı çıkar", async () => {

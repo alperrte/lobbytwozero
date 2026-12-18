@@ -1,5 +1,6 @@
 package com.ltz.community.infrastructure.persistence.repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -21,4 +22,19 @@ public interface CommentRepository extends JpaRepository<Comment, UUID>, JpaSpec
 			group by c.parentCommentId
 			""")
 	List<ReplyCount> countVisibleReplies(@Param("parentIds") Collection<UUID> parentIds);
+
+	/** Verilen gönderilerin en yeni herkese açık (VISIBLE) yorum/yanıt zamanı; sayfa başına tek sorgu (forum "son etkinlik"). */
+	@Query("""
+			select c.postId as postId, max(c.createdAt) as lastAt
+			from Comment c
+			where c.postId in :postIds and c.status = com.ltz.community.domain.enums.CommentStatus.VISIBLE
+			group by c.postId
+			""")
+	List<LastComment> findLastVisibleCommentTimes(@Param("postIds") Collection<UUID> postIds);
+
+	interface LastComment {
+		UUID getPostId();
+
+		Instant getLastAt();
+	}
 }

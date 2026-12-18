@@ -72,7 +72,8 @@ public class SecurityConfig {
 						// sahibine kendi gizli gönderisini) verir. Yazma uçları kimlik ister.
 						.requestMatchers(HttpMethod.GET, "/api/v1/community/posts", "/api/v1/community/posts/*",
 								"/api/v1/community/posts/*/images/*", "/api/v1/community/users/*/posts",
-								"/api/v1/community/posts/*/comments", "/api/v1/community/comments/*/replies",
+								"/api/v1/community/posts/*/comments", "/api/v1/community/comments/*",
+								"/api/v1/community/comments/*/replies",
 								"/api/v1/community/forums", "/api/v1/community/forums/*",
 								"/api/v1/community/games/*/content", "/api/v1/community/games/*/content/*").permitAll()
 						.anyRequest().authenticated())

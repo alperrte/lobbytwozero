@@ -2,9 +2,25 @@
  * `features/community` açık export'u. Sayfalar (`src/app`) özelliğe yalnız buradan erişir; iç dosyalar doğrudan import edilmez.
  */
 export { FeedScreen } from "./components/feed-screen";
+export { AdminForumCreateForm as ForumCreateForm } from "./components/admin-forum-form";
 export { ForumsScreen } from "./components/forums-screen";
+export { ForumTopicFormScreen } from "./components/forum-topic-form-screen";
 export { ForumTopicsScreen } from "./components/forum-topics-screen";
-export { MyPostsScreen } from "./components/my-posts-screen";
+export { MyPostsPanel } from "./components/my-posts-panel";
+export {
+  communityAdminApi,
+  MODERATION_REASON_MAX,
+  type AdminForumPage,
+  type AdminReportGroup,
+  type AdminReportQueue,
+  type AdminTarget,
+  type ContentStatus,
+  type ModerationAction,
+  type ModerationTargetType,
+  type ReportStatus
+} from "./services/community-admin-api";
+export { commentHref } from "./services/comment-chain";
+export type { Forum as CommunityForum, ReportReason as CommunityReportReason } from "./types/community.types";
 export { PostDetailScreen } from "./components/post-detail-screen";
 export { PostFormScreen } from "./components/post-form-screen";
 export { PublishOverlay } from "./components/publish-overlay";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyFilters, type PostView } from "../types/community.types";
-import { activeFilterCount, belongsToView, filtersFromParams, normalizeSort, paramsFromFilters, supportsFilters } from "./my-posts-query";
+import { activeFilterCount, belongsToView, filtersFromParams, myPostsQuery, normalizeSort, paramsFromFilters, supportsFilters, viewFromParams } from "./my-posts-query";
 import { invalidateMyPosts, loadSnapshot, rememberScroll, saveSnapshot, SNAPSHOT_TTL_MS } from "./my-posts-snapshot";
 
 const GAME = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
@@ -8,6 +8,15 @@ const params = (record: Record<string, string>) => (key: string) => record[key] 
 const post = (repostOf: PostView["repostOf"], images: unknown[] = [{ id: "i" }]) => ({ id: "x", repostOf, images }) as unknown as PostView;
 
 describe("Gönderilerim sorgu yardımcıları", () => {
+  it("profil sekmesi adresi: sekme + görünüm + süzgeçler; görünüm yalnız 'reposts' ise yazılır", () => {
+    const get = (query: string) => (key: string) => new URLSearchParams(query).get(key);
+    expect(viewFromParams(get("tab=posts"))).toBe("posts");
+    expect(viewFromParams(get("tab=posts&view=reposts"))).toBe("reposts");
+    expect(viewFromParams(get("view=bilinmeyen"))).toBe("posts");
+    expect(myPostsQuery("posts", { ...emptyFilters, q: " harita ", sort: "OLDEST" })).toEqual({ tab: "posts", q: "harita", sort: "oldest" });
+    expect(myPostsQuery("reposts", emptyFilters)).toEqual({ tab: "posts", view: "reposts" });
+  });
+
   it("URL'den süzgeçleri okur; geçersiz değerleri varsayılana düşürür", () => {
     const filters = filtersFromParams(params({ q: "harita", game: GAME, category: "QUESTION", from: "2026-10-01", to: "2026-10-31", sort: "oldest" }), "posts");
     expect(filters).toEqual({ q: "harita", gameId: GAME, category: "QUESTION", fromDate: "2026-10-01", toDate: "2026-10-31", sort: "OLDEST" });

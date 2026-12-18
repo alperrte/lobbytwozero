@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { ApiHttpError } from "@/shared/lib/api/client";
+import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { errorKeyOf, type CommunityErrorKey } from "../services/community-errors";
 import type { AuthorCard } from "../types/community.types";
@@ -27,7 +28,7 @@ export function CommunityHeading({ title, description, children }: { title: stri
       <div className="max-w-2xl">
         <div aria-hidden="true" className="mb-3 h-1 w-10 bg-primary" />
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
+        {description ? <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p> : null}
       </div>
       {children}
     </header>
@@ -118,6 +119,26 @@ export function LoadingBlock({ rows = 3 }: { rows?: number }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Geri ok simgeli "Akışa dön" bağlantısı (forum sayfası ve yeni konu ekranı). Varsayılan hedef akıştır; verilen sorgu, akışın
+ * son kapsamını ve süzgeçlerini korur.
+ */
+export function BackToFeedLink({ query, className }: { query?: Record<string, string>; className?: string }) {
+  const t = useTranslations("Community.forum");
+  return (
+    <Link
+      href={query ? { pathname: "/community", query } : "/community"}
+      className={cn(
+        "inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        className
+      )}
+    >
+      <Icon name="arrowLeft" className="size-4 shrink-0" />
+      {t("backToFeed")}
+    </Link>
   );
 }
 

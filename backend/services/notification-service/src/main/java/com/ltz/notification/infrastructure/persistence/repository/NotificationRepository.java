@@ -20,9 +20,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class NotificationRepository {
 
-    /** Bir bildirim satırı; {@code event} yalnız etkinlik bildirimlerinde doludur. */
+    /**
+     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk bildirimlerinde doludur.
+     */
     public record Row(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
-                      boolean read, Instant createdAt, Instant updatedAt, EventDetails event) {
+                      boolean read, Instant createdAt, Instant updatedAt, EventDetails event,
+                      CommunityDetails community) {
     }
 
     /**
@@ -33,13 +36,22 @@ public class NotificationRepository {
                                Boolean scheduleChanged) {
     }
 
+    /**
+     * Topluluk bildiriminin hedefi (community-service). {@code commentId} ve {@code reply} yalnız yorum bildiriminde
+     * doludur; {@code reply} alıcının kendi yorumuna yanıt geldiğini belirtir. İçerik metni saklanmaz.
+     */
+    public record CommunityDetails(UUID postId, UUID commentId, Boolean reply) {
+    }
+
     private static final String EVENT_PREFIX = "EVENT_";
+    private static final String COMMUNITY_PREFIX = "POST_";
 
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
             + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at, "
             + "params ->> 'eventTitle' as event_title, params ->> 'startsAt' as event_starts_at, "
             + "params ->> 'endsAt' as event_ends_at, (params ->> 'minutesUntilStart')::int as event_minutes, "
-            + "(params ->> 'scheduleChanged')::boolean as event_schedule_changed "
+            + "(params ->> 'scheduleChanged')::boolean as event_schedule_changed, "
+            + "params ->> 'commentId' as community_comment_id, (params ->> 'reply')::boolean as community_reply "
             + "from notifications where user_id = :recipient";
 
     /** Boş alanlar saklanmaz; {@code count} diğer bildirimlerle aynı anlamdadır (okunmadan biriken olay sayısı). */
@@ -47,6 +59,18 @@ public class NotificationRepository {
             + "'eventTitle', cast(:title as text), 'startsAt', cast(:startsAt as text), "
             + "'endsAt', cast(:endsAt as text), 'minutesUntilStart', cast(:minutes as integer), "
             + "'scheduleChanged', cast(:scheduleChanged as boolean), 'count', 1))";
+
+    /** Yorum kimliği ve yanıt bilgisi; oy bildiriminde yalnız sayaç kalır. */
+    private static final String COMMUNITY_PARAMS = "jsonb_strip_nulls(jsonb_build_object("
+            + "'commentId', cast(:comment as text), 'reply', cast(:reply as boolean), 'count', 1))";
+
+    /**
+     * Hedef bazlı birleştirme: aynı hedef ve türde okunmamış satır varsa yeni satır açılmaz
+     * ({@code ux_notifications_unread_target}). Yorum bildirimi (V155) bu kuralın dışındadır; koşul indeksin koşuluyla
+     * aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
+     */
+    private static final String MERGE_UNREAD =
+            "on conflict (user_id, type, target_id) where read_at is null and type <> 'POST_COMMENTED' ";
 
     private final JdbcClient jdbc;
 
@@ -105,7 +129,7 @@ public class NotificationRepository {
                         + "select :id, :recipient, :type, :titleKey, " + params + ", :targetType, :target, :event, "
                         + ":actor, :now, :now "
                         + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
-                        + "on conflict (user_id, type, target_id) where read_at is null "
+                        + MERGE_UNREAD
                         + "do update set params = jsonb_set(notifications.params, '{count}', "
                         + "to_jsonb((notifications.params ->> 'count')::int + 1)), actor_id = excluded.actor_id, "
                         + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
@@ -133,7 +157,7 @@ public class NotificationRepository {
                         + "select :id, :recipient, :type, :titleKey, " + EVENT_PARAMS + ", 'EVENT', :target, "
                         + ":event, :actor, :now, :now "
                         + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
-                        + "on conflict (user_id, type, target_id) where read_at is null "
+                        + MERGE_UNREAD
                         + "do update set params = excluded.params || jsonb_build_object('count', "
                         + "(notifications.params ->> 'count')::int + 1), actor_id = excluded.actor_id, "
                         + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
@@ -147,6 +171,41 @@ public class NotificationRepository {
                 .param("minutes", details.minutesUntilStart(), Types.INTEGER)
                 .param("scheduleChanged", details.scheduleChanged(), Types.BOOLEAN)
                 .param("target", eventId)
+                .param("actor", actorId)
+                .param("event", sourceEventId)
+                .param("now", utc(now))
+                .update();
+    }
+
+    /**
+     * Topluluk bildirimi; hedef gönderidir. Oy bildiriminde aynı gönderi için aynı türde okunmamış satır varsa yeni satır
+     * açılmaz: son aktör yazılır ve sayaç artar; son aktörün art arda tekrar eden oyu (ör. oyunu değiştirip geri alan)
+     * sayacı artırmaz. Yorum ve yanıt bildirimi birleştirilmez (V155): her yorum kendi satırıdır (kendi yorum kimliği ve
+     * zamanı); aynı olay ikinci kez gelirse {@code uq_notifications_user_event} yeni satırı engeller. Silinmiş alıcı
+     * atlanır; değerler her zaman bağlanır.
+     */
+    public void addCommunity(UUID recipientId, String type, String titleKey, UUID postId, CommunityDetails details,
+                             UUID actorId, UUID sourceEventId, Instant now) {
+        boolean vote = details.commentId() == null;
+        jdbc.sql("insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
+                        + "source_event_id, actor_id, created_at, updated_at) "
+                        + "select :id, :recipient, :type, :titleKey, " + COMMUNITY_PARAMS + ", 'POST', :target, "
+                        + ":event, :actor, :now, :now "
+                        + "where not exists (select 1 from erased_accounts where user_id = :recipient) "
+                        + (vote
+                                ? MERGE_UNREAD + "do update set params = excluded.params || jsonb_build_object('count', "
+                                        + "(notifications.params ->> 'count')::int + 1), actor_id = excluded.actor_id, "
+                                        + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at "
+                                        + "where notifications.actor_id <> excluded.actor_id"
+                                : "on conflict (user_id, source_event_id) do nothing"))
+                .param("id", UUID.randomUUID())
+                .param("recipient", recipientId)
+                .param("type", type)
+                .param("titleKey", titleKey)
+                .param("comment", details.commentId() == null ? null : details.commentId().toString(),
+                        Types.VARCHAR)
+                .param("reply", details.reply(), Types.BOOLEAN)
+                .param("target", postId)
                 .param("actor", actorId)
                 .param("event", sourceEventId)
                 .param("now", utc(now))
@@ -235,7 +294,14 @@ public class NotificationRepository {
                 set.getObject("read_at", OffsetDateTime.class) != null,
                 set.getObject("created_at", OffsetDateTime.class).toInstant(),
                 set.getObject("updated_at", OffsetDateTime.class).toInstant(),
-                type.startsWith(EVENT_PREFIX) ? event(set) : null);
+                type.startsWith(EVENT_PREFIX) ? event(set) : null,
+                type.startsWith(COMMUNITY_PREFIX) ? community(set) : null);
+    }
+
+    private static CommunityDetails community(ResultSet set) throws SQLException {
+        String comment = set.getString("community_comment_id");
+        return new CommunityDetails(set.getObject("target_id", UUID.class),
+                comment == null ? null : UUID.fromString(comment), set.getObject("community_reply", Boolean.class));
     }
 
     private static EventDetails event(ResultSet set) throws SQLException {
