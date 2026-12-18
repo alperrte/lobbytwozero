@@ -8,6 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
+/**
+ * LTZ Rehber akışı: HARDWARE konusunda donanım değerlendirmesi sonucunu, diğer konularda oran sınırı
+ * ve rıza denetiminden sonra kural motorunu çağırır.
+ */
 @Service
 public class RecommendationAssistantService {
     private static final String UNKNOWN = "UNKNOWN";

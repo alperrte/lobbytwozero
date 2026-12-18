@@ -10,6 +10,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Tek oyun donanım değerlendirmesi yanıtı; bileşen sonuçları, sınırlamalar ve (varsa) FPS kanıtı
+ * birlikte döner.
+ */
 public record HardwareAssessmentResponse(UUID hardwareProfileId, long hardwareProfileVersion, UUID gameId,
         String platform, Instant assessedAt, String suitability, Level minimum, Level recommended, Fps fps,
         Graphics graphics, List<Upgrade> upgrades, ComponentCompatibilityEvaluator.Result componentCompatibility,

@@ -1,9 +1,7 @@
 package com.ltz.recommendation.api.controller;
 
-import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
 import com.ltz.recommendation.application.service.EventRecommendationService;
 import com.ltz.recommendation.application.service.EventRecommendationService.Result;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,7 +19,6 @@ public class EventRecommendationController {
 
     @GetMapping("/events")
     public ResponseEntity<Result> events(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Integer size) {
-        Actor actor = new Actor(UUID.fromString(jwt.getSubject()), "Bearer " + jwt.getTokenValue());
-        return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(service.recommend(actor, size));
+        return ControllerSupport.noStore(service.recommend(ControllerSupport.actor(jwt), size));
     }
 }

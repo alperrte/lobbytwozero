@@ -10,6 +10,10 @@ import com.ltz.recommendation.application.port.HardwareAssessmentSource.Referenc
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Performance referans ölçüm yanıtını doğrular; güvenilir sayılması için yeterli örnek ve tutarlı
+ * min/ortalama/max gerekir.
+ */
 final class PerformanceReferenceResponseReader {
     private PerformanceReferenceResponseReader() { }
 

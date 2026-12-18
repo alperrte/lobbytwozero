@@ -14096,6 +14096,12 @@ UNIT + INTEGRATION — `DealLinkAddressPolicyTest`, `DealLinkHttpClientTest`, `D
 
 Sorumlu: Alper · Gateway: `/api/v1/recommendation/**` · Görevler: REC-
 
+**Ortak kimlik hatası (2026-12-18):** Bearer'sız (ör. süresi dolmuş erişim çerezi) POST/PUT/DELETE artık tüm
+uçlarda 401 `AUTHENTICATION_REQUIRED` + `WWW-Authenticate: Bearer` döner; önceden servis CSRF filtresi 403
+`ACCESS_DENIED` dönüyor, istemci oturumu yenilemiyordu. Bearer'lı ama yetkisiz istek 403 kalır. Hardware/Performance
+ile aynı kural; regresyon testleri `RecommendationApiIntegrationTest.validationBodyLimitRoleAndTokenBoundariesAreEnforced`
+(Bearer'sız mutasyon 401, rolsüz Bearer 403) ve `RecommendationSecuritySurfaceTest` (Bearer'sız 401, oturumlu ama CSRF'siz 403).
+
 **REC-13/14 KAPANDI:** `/players` ve `/friends` aşağıda kayıtlıdır. **REC-15 (`/events`) IMPLEMENTED (2026-11-18):**
 Event EVT-04 liste ucuna dayanır; katılım/kapasite Event'in `joinable` alanıyla değerlendirilir. Katılım cezası (EVT-10/11) bir katılım kuralıdır, öneri filtresi değildir; cezalı kullanıcıya da öneri yapılır.
 [Karar/owner talepleri](../docs-recommendation/decisions/task-04-decisions.md),
@@ -14124,7 +14130,7 @@ ortak 120/dk; en çok 10000 aktif hesap penceresi. 429/503 `Retry-After: 60` dö
 (Sana Özel hub, `/for-you/**`, TR `/sana-ozel/**`, noindex) tarafından tüketilir. Rıza kapalıyken her uç
 403 `CONSENT_REQUIRED` döner ve bu çağrı kişisel geçmişi siler; frontend önce User `GET /user/me/consents`
 okur, rıza yoksa hiçbir recommendation çağrısı yapmadan rıza kapısını gösterir (`PUT /user/me/consents`).
-Skor yüzde olarak gösterilmez; `reasonCode` tek sabit koddur (`GENRE_RATING_AFFINITY`), UI yalnız sıra ve
+Skor yüzde olarak gösterilmez; `reasonCode` kişisel önerilerde `GENRE_RATING_AFFINITY`, katalog önerilerinde `CATALOG_DISCOVERY` olur; UI yalnız sıra ve
 `matchedGenres`/ortak tür-platform gerekçesini gösterir. Etkinlik `sharedGenres`/`sharedPlatforms` kodları
 `[a-z0-9]` normalize gelir; frontend bunları yerelleştirilmiş etiketlerle normalize ederek eşler.
 Frontend Test Durumu: Vitest (`features/recommendation/**/*.test.ts(x)`: api/guard/filtre/adapter/cache,
@@ -14147,9 +14153,10 @@ Owner — kimlik yalnız doğrulanmış `sub`; PLAYER/CONTENT_CREATOR/GAME_DEVEL
 User recommendation rızası ve Auth'ta ACTIVE hesap gerekir. Başka kullanıcı parametresi yoktur.
 
 #### Request Body
-`{ "genre": "rpg", "platform": "windows", "size": 20 }`
+`{ "genre": "rpg", "platform": "win", "size": 20 }`
 Üç alan opsiyonel; size varsayılan 20, 1–50. Genre/platform boş olamaz, en çok 64 karakter;
-kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Favori türü olan kullanıcıda genre filtresi
+kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Genre/platform sunucuda küçük harfe normalize edilir
+(`RPG` = `rpg`); platform Game katalog terim kodudur (Windows için `win`). Favori türü olan kullanıcıda genre filtresi
 tercihlerle kesişir. Favori türü olmayan kullanıcıda genre ve platform filtreleri doğrudan kataloğa uygulanır.
 Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
 
@@ -14192,6 +14199,7 @@ REC-02/05 birim testleri (HttpLibraryTasteSourceTest, PersonalizedRatingWeightTe
 (skor 7000, 22 istek) PostgreSQL olmadığı için çalıştırılamadı: NOT VERIFIED.
 Gerçek User/Library/Game/Review servisleriyle tam E2E NOT VERIFIED. [Kanıt](../docs-recommendation/testings/task-02-tests.md).
 REC-03 birim testleri geçti (HttpPersonalRatingSourceTest 6, PersonalizedRatingWeightTest 2, HttpGameMetadataSourceTest 3). RecommendationApiIntegrationTest fixture'ı Review `ratings/mine` (boş sayfa) ile güncellendi; PostgreSQL gerektiren bu IT bu oturumda KOŞULMADI.
+2026-12-18: `RecommendationApiIntegrationTest` dahil tüm Recommendation testleri backend kapısında gerçek PostgreSQL ile PASS (146 test, 0 hata). Süresi dolmuş oturumda `POST /games` 401 → yenileme → 200 gerçek tarayıcıda doğrulandı.
 
 ### RECOMMENDATION — Benzer oyuncu ve arkadaş önerisi (REC-13/14)
 
@@ -14221,20 +14229,29 @@ Stateless: run/geçmiş yazılmaz. `limitations`: `VIEWER_PREFERENCES_MISSING` (
 `CANDIDATE_SCAN_TRUNCATED` (en çok 4×50 aday taranabildi).
 Aday havuzu User `GET /internal/v1/accounts/{accountId}/recommendation-candidates?excludeFriends=true`
 ile gelir; rıza/ACTIVE/onboarding/engel/arkadaş süzgeçleri User tarafındadır (candidates:read, hesaba bağlı token).
+`/friends` ayrıca izleyiciyle arasında bekleyen (PENDING) arkadaşlık isteği olan kişileri iki yönde de dışlar (2026-12-18):
+Social `GET /api/v1/social/friend-requests/incoming` ve `/outgoing` (izleyicinin kullanıcı token'ı, `limit=50`, imleçle en çok 10 sayfa).
+`/players` Social'ı çağırmaz.
 
 #### Hata Durumları
 400 geçersiz size/genre/platform; 401 kimlik; 403 rol/rıza/hesap veya User erişim reddi;
 429 oran sınırı (öneri üretim kovasını paylaşır, dk'da 10); 503 User kaynağı kullanılamıyor/bozuk
-yanıt (kendini aday döndürme dahil, fail-closed).
+yanıt (kendini aday döndürme dahil, fail-closed); `/friends` için ayrıca Social bekleyen istek listesi kullanılamıyor,
+sözleşme dışı (status PENDING değil, izleyici alanı tutmuyor, bozuk imleç) ya da 10×50 sınırını aşıyor (fail-closed, yeniden deneme yok).
 
 #### Bağlantı
 Frontend: `recommendation-api.ts` `similarPlayers`/`friendSuggestions`; `/for-you/players`, `/for-you/friends` ve Arkadaşlar sayfasındaki `FriendSuggestions compact`. Profil kartları User `POST /user/profiles/batch`, arkadaşlık isteği Social `POST /social/friend-requests` ile.
 Diğer servisler: User (viewer `/api/v1/user/me` + aday uç noktası),
-Auth (service token). Varsayım: bekleyen (PENDING) arkadaşlık isteği olan kişiler henüz dışlanmaz (Social kuralı onaysız).
+Auth (service token), Social (`/friends` için bekleyen istekler; `SOCIAL_SERVICE_URL` Compose ortak ENV'de zaten tanımlı, yeni ENV yok).
+Not: Social kaydının tüketici listesine Recommendation eklenmelidir (Social bölümü Umut'a aittir; burada düzenlenmedi).
 
 #### Test Durumu
 INTEGRATION (gerçek Auth JWT, JDK HttpServer User fixture'ı) — skor/sıralama, ortak sinyal, platform şartı,
 rıza reddi, boş tercih, kaynak hataları, kendini aday döndürme, doğrulama 400, kesilme, 401, kota 429. Recommendation 88 test PASS.
+UNIT (2026-12-18) — `PlayerRecommendationServiceTest` (3: iki yönlü bekleyen istek dışlanır, `/players` Social'ı çağırmaz, Social hatası 503)
+ve `HttpSocialRelationSourceTest` (5: sayfalama/imleç kodlama, gelen/giden URI ve kullanıcı token'ı, sözleşme ihlali, sayfa sınırı, erişilemeyen Social) PASS.
+INTEGRATION `RecommendationApiIntegrationTest` Social fixture'ıyla (gelen/giden `?limit=50`, kullanıcı token'ı) PASS — 2026-12-18 backend kapısı: 146 test, 0 hata, coverage %97,06.
+CANLI (2026-12-18, DEV yığını, sentetik demo hesabı): `/friends` 200 (10 öneri); öneri listesindeki bir oyuncuya Social'dan istek gönderilince o oyuncu `/friends` yanıtından çıktı (10 → 9), istek iptal edilince geri geldi. DEV verisi eski hâline döndürüldü.
 
 ### RECOMMENDATION — Yaklaşan etkinlik önerisi (REC-15)
 
@@ -14262,22 +14279,27 @@ Yalnız PLANNED/ACTIVE ve bitmemiş (`endsAt` > şimdi) etkinlik; izleyicinin ke
 `viewerParticipation`/`joinable` sıkı doğrulanır (eksik veya bozuk alan 503). Skor: tür 60 / platform 40
 tamsayı Jaccard yüzdesi (tür etkinliğin bağlı oyununun türünden, platform etkinliğin kendi alanından; küçük harf ve harf/rakam dışı
 karakterler atılarak eşlenir). Ortak tür veya platform yoksa etkinlik çıkarılır. Sıralama skor azalan, `startsAt`, `eventId`.
+İzleyicinin engellediği kullanıcıların düzenlediği etkinlikler önerilmez (2026-12-18): Social `GET /api/v1/social/blocks`
+(izleyicinin kullanıcı token'ı, `limit=50`, imleçle en çok 10 sayfa). Ters yön (düzenleyenin izleyiciyi engellemesi) Social'ın
+kullanıcı sözleşmesinde görünmez; Recommendation için servis-servis engel kontrolü olmadığından BLOCKED (Social/Auth değişikliği gerekir).
 Stateless: run/geçmiş yazılmaz; organizerId dönmez. Katılım cezası öneriyi etkilemez (cezalı kullanıcıya da öneri yapılır; ceza katılımda Event'te uygulanır). Katılım ve kapasite Event'ten okunur; öneri rezervasyon değildir, katılımda kapasite Event'te yeniden denetlenir. `limitations` yalnız aşağıdakilerden oluşur:
 `VIEWER_PREFERENCES_MISSING` (tercih yok, Event çağrılmaz), `EVENT_SCAN_TRUNCATED` (4×50 etkinlik sınırına ulaşıldı).
 
 #### Hata Durumları
 400 geçersiz size; 401 kimlik; 403 rol/rıza veya Event/User erişim reddi; 429 oran sınırı (öneri üretim kovası, dk'da 10);
-503 User/Event/Game kaynağı kullanılamıyor veya bozuk yanıt (fail-closed, boş liste sayılmaz; yeniden deneme yok).
+503 User/Event/Game/Social kaynağı kullanılamıyor veya bozuk yanıt; Social engel listesi 10×50 sınırını aşıyor (fail-closed, boş liste sayılmaz; yeniden deneme yok).
 
 #### Bağlantı
 Frontend: `recommendation-api.ts` `events`; `/for-you/events` ve hub önizlemesi. Katıl düğmesi Event `POST /api/v1/event/events/{id}/participations` çağırır; etkinlik detay rotası frontend'de olmadığı için detay linki yok (BLOCKED).
-Diğer servisler: User (viewer), Event (liste, EVT-04), Game (GAME-15 toplu metadata).
+Diğer servisler: User (viewer), Event (liste, EVT-04), Game (GAME-15 toplu metadata), Social (izleyicinin engel listesi).
 Yeni ENV/migration yok (`EVENT_SERVICE_URL` Compose'ta zaten tanımlı). Eligibility Event'in liste alanlarından gelir
 (bkz. docs-recommendation/integration/dependencies/done/event-service-requests.md).
 
 #### Test Durumu
 UNIT — EventRecommendationServiceTest (6) ve HttpEventDiscoverySourceTest (5) PASS, 2026-11-18 (süzme, dolu/katılmış/joinable=false elenir, sınırsız kapasite,
 sıralama, tercih yok, rıza/kaynak hatası, sayfalama/kesilme, bozuk veya eksik katılım alanı 503). Gerçek Event/Auth/Game ile E2E ve PostgreSQL gerektiren entegrasyon testi NOT VERIFIED / yazılmadı.
+UNIT (2026-12-18) — EventRecommendationServiceTest 8 test PASS (engellenen düzenleyicinin etkinliği elenir, düzenleyicisiz etkinlik korunur, Social 503 çalışmayı durdurur).
+CANLI (2026-12-18, DEV yığını): `/events` 200, 3 öneri, `limitations` boş; Social `blocks` 200 ile birlikte çağrıldı, servis logunda hata yok. Ters yön (düzenleyicinin izleyiciyi engellemesi) BLOCKED: Social'da Recommendation için uygun uç yok.
 
 ### RECOMMENDATION — Donanıma uygun oyun önerisi (REC-06/16)
 
@@ -14295,7 +14317,7 @@ Auth ACTIVE grant'i. Donanım profili sahipliği Hardware'de kullanıcı token'�
 #### Path/Query Parameters
 - profileId: zorunlu UUID (owner donanım profili)
 - platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter. Katalog keşfinde Windows için `win`, gereksinim sorgusunda `windows` kullanılır.
-- genre: opsiyonel tür süzgeci. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
+- genre: opsiyonel tür süzgeci; genre ve platform sunucuda küçük harfe normalize edilir. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
 - size: 1–20, varsayılan 10
 
 #### Response — 200 (`Cache-Control: private, no-store`)
@@ -14314,7 +14336,7 @@ UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE, SOME_CANDIDATES_UNAVAILABLE, SOME_REQUIREMENT
 429 oran sınırı; 503 Hardware/User/Library/Game kaynağı kullanılamıyor ya da bozuk yanıt (fail-closed, kısmi sonuç yok).
 
 #### Bağlantı
-Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi korunur.
+Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. Kullanılmayan liste ekranı ve kartı (`hardware-screen`, `compatible-game-card`) 2026-12-18'de silindi; `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi ve ayrıştırıcısı test edilmiş sözleşme adaptörü olarak korunur, şu an UI tüketicisi yoktur.
 Hardware (profil batch), User (`/user/me`, rıza), Game (keşif + herkese açık `POST /api/v1/game/games/recommendation-metadata/batch`, GAME-15; servis token'ı gerekmez, tek toplu çağrı),
 Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` değer kullanılır, `UNKNOWN`/`UNCOMPARABLE` uyumluluğu UNKNOWN bırakır;
 `adult=true` veya `visible=false` oyun elenir (unavailable sayılır).
@@ -14342,7 +14364,8 @@ Owner — yukarıdaki kullanıcı JWT/rol/rıza/ACTIVE kuralları; sorguda userI
 - beforeRunId: opsiyonel UUID; yalnız sahibinin süresi dolmamış run'ı
 
 #### Response — 200
-`{items:[{runId,algorithmVersion,createdAt,resultCount}],nextCursor:UUID|null}`.
+`{items:[{runId,algorithmVersion,createdAt,genre:string|null,platform:string|null,resultCount}],nextCursor:UUID|null}`.
+`genre`/`platform` çalışmada kullanılan filtrelerdir (mevcut `recommendation_runs` kolonları; filtresiz çalışmada null). Alanlar 2026-12-18'de eklendi; geriye uyumlu ekleme, migration yok.
 Cursor `(created_at,id)` azalan sıralı; sonradan yeni run eklenmesi devam sayfasını kaydırmaz.
 Expired run'lar sorgudan çıkarılır; rıza geri çekildiği fark edilirse kişisel geçmiş kalıcı silinir.
 
@@ -14351,11 +14374,13 @@ Expired run'lar sorgudan çıkarılır; rıza geri çekildiği fark edilirse ki�
 429 oran sınırı; 503 kaynak/DB kullanılamıyor.
 
 #### Bağlantı
-Frontend: `recommendation-api.ts` `listRuns`; `/for-you/history` (cursor ile "Daha fazla") ve `/for-you/games` açılışında `size=1` ile son çalışma.
+Frontend: `recommendation-api.ts` `listRuns`; `/for-you/history` (cursor ile "Daha fazla"; satırda kullanılan filtreler kısaca gösterilir) ve `/for-you/games` açılışında `size=1` ile son çalışma.
 Diğer servisler: User consent + Auth ACTIVE grant kontrolü; veri yalnız recommendation_db.
 
 #### Test Durumu
-UNIT + INTEGRATION — A/B, cursor izolasyonu, ekleme sırasında stabil sayfalama, retention.
+UNIT + INTEGRATION — A/B, cursor izolasyonu, ekleme sırasında stabil sayfalama, retention. Filtre alanları için
+`RecommendationApiIntegrationTest.missingFavoriteGenresUsesCatalogOrderAndSavesRealItems` PASS (2026-12-18 backend kapısı, 146 test). CANLI: geçmiş satırları `genre`/`platform` taşıyor ve gerçek tarayıcıda "Filtreler: …" olarak görünüyor.
+Frontend `run-history-screen.test.tsx` ve `response-guards.test.ts` PASS (2026-12-18).
 
 ### RECOMMENDATION — Run ve açıklamaları (REC-17/18)
 
@@ -14584,7 +14609,7 @@ Hardware/Game/Performance source HTTP'leri contract fixture; tam canlı çok ser
 
 Durum: IMPLEMENTED — kapalı konu/intent rehberliği; LLM veya serbest metin sohbeti yok
 Sorumlu: Alper
-Tüketici servisler: Frontend (Sana Özel’de geçici olarak kapalı)
+Tüketici servisler: Frontend (Sana Özel sekme çubuğundaki LTZ Rehber düğmesi; rıza verilmişse görünür)
 
 #### Endpoint
 POST /api/v1/recommendation/assistant
@@ -14676,6 +14701,7 @@ UNIT + INTEGRATION — gerçek CPython, Java process sınırları ve MockMvc/JWK
 3 konu, iki dil, deterministik sürüm/şablon, eksik/bozuk/malicious input, unavailable/timeout/
 invalid JSON/limit/interrupt ve değişiklik yapmama testleri. Hardware/Game/Performance HTTP
 contract fixture; canlı çok servis E2E NOT VERIFIED. [TASK 5 kanıtı](../docs-recommendation/testings/task-05-tests.md).
+CANLI (2026-12-18, DEV yığını + gerçek tarayıcı): dört niyet (SELECT_GAME, ASSESS_GAME, VIEW_HISTORY, GIVE_FEEDBACK) gerçek backend'le 200 döndü; eksik alanda NEEDS_INPUT, tam donanım girdisinde INSUFFICIENT_DATA. Fazla alan 400. Süresi dolmuş access çereziyle istek 401 → oturum yenileme 200 → tekrar 200 (403 yok); geçerli oturumda CSRF başlığı olmadan 403 CSRF_TOKEN_INVALID.
 
 ## PERFORMANCE
 

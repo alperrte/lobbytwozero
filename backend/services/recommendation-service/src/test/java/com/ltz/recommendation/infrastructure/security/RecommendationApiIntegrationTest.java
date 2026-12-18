@@ -73,6 +73,12 @@ class RecommendationApiIntegrationTest {
         sourceExecutor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(sourceExecutor);
         server.createContext("/", RecommendationApiIntegrationTest::source);
+        // Social bekleyen istek listeleri: izleyicinin token'ıyla okunur; bu fixture'da bekleyen istek yoktur.
+        server.createContext("/api/v1/social/", exchange -> {
+            requests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().getFirst("Authorization"));
+            reply(exchange, 200, "{\"items\":[],\"nextCursor\":null}");
+            exchange.close();
+        });
         server.start();
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         registry.add("ltz.recommendation.auth.service-url", () -> base);
@@ -80,6 +86,7 @@ class RecommendationApiIntegrationTest {
         registry.add("GAME_SERVICE_URL", () -> base);
         registry.add("LIBRARY_SERVICE_URL", () -> base);
         registry.add("REVIEW_SERVICE_URL", () -> base);
+        registry.add("SOCIAL_SERVICE_URL", () -> base);
         registry.add("ltz.recommendation.client-secret", () -> "test-only-service-credential-not-real");
         registry.add("ltz.recommendation.auth.read-timeout", () -> "1000ms");
     }
@@ -156,6 +163,12 @@ class RecommendationApiIntegrationTest {
         assertThat(filtered.path("items").valueStream().map(item -> item.path("gameId").asString()))
                 .containsExactly(OTHER.toString());
         assertThat(snapshot(requests)).anyMatch(containing("genre=strategy&platform=linux"));
+        // Geçmiş satırı çalışmada kullanılan filtreleri taşır; filtresiz çalışmada alanlar null kalır.
+        JsonNode history = request(get("/api/v1/recommendation/runs?size=2"), tokenA, 200).path("items");
+        assertThat(List.of(history.get(0).path("genre").asString(), history.get(0).path("platform").asString()))
+                .containsExactly("strategy", "linux");
+        assertThat(List.of(history.get(1).path("genre").isNull(), history.get(1).path("platform").isNull()))
+                .containsExactly(true, true);
     }
 
     @Test
@@ -220,6 +233,17 @@ class RecommendationApiIntegrationTest {
                         .claim("roles", List.of()).build());
         noRole.sign(new com.nimbusds.jose.crypto.RSASSASigner(auth.key()));
         request(get("/api/v1/recommendation/runs"), noRole.serialize(), 403);
+        // Regresyon: süresi dolan erişim çerezinde Gateway Bearer üretemez; Bearer'sız mutasyon CSRF'de durur ve 403
+        // dönerse tarayıcı oturumu yenilemez (LTZ Rehber ilk denemede "yetkin yok" gösteriyordu). 401 dönmeli;
+        // Bearer'lı ama rolü olmayan mutasyon 403 kalmalı.
+        String feedback = "/api/v1/recommendation/runs/" + UUID.randomUUID() + "/items/" + UUID.randomUUID() + "/feedback";
+        expectUnauthenticated(post("/api/v1/recommendation/assistant"));
+        expectUnauthenticated(post("/api/v1/recommendation/games"));
+        expectUnauthenticated(post("/api/v1/recommendation/hardware/assessments"));
+        expectUnauthenticated(put(feedback));
+        expectUnauthenticated(delete("/internal/v1/accounts/" + UUID.randomUUID()));
+        assertThat(request(post("/api/v1/recommendation/assistant").content("{}"), noRole.serialize(), 403)
+                .path("code").asString()).isEqualTo("ACCESS_DENIED");
         for (String body : List.of("{\"size\":0}", "{\"size\":51}", "{\"genre\":\" \"}",
                 "{\"systemCompatible\":true}", "{\"userId\":\"" + B + "\"}")) {
             request(post("/api/v1/recommendation/games").content(body), tokenA, 400);
@@ -337,6 +361,9 @@ class RecommendationApiIntegrationTest {
         assertThat(result.path("items").get(0).path("userId").asString()).isEqualTo(C1.toString());
         assertThat(result.path("items").get(0).path("score").asInt()).isEqualTo(8000);
         assertThat(requests.stream().anyMatch(path -> path.contains("recommendation-candidates") && path.contains("excludeFriends=true"))).isTrue();
+        // Bekleyen isteklerin iki yönü izleyicinin kendi kullanıcı token'ıyla okunur (servis token'ı değil).
+        assertThat(requests).contains("/api/v1/social/friend-requests/incoming?limit=50 Bearer " + tokenA,
+                "/api/v1/social/friend-requests/outgoing?limit=50 Bearer " + tokenA);
         // Kullanıcı B (strategy) için C1 ortak tür "strategy" taşır.
         assertThat(request(get("/api/v1/recommendation/friends"), tokenB, 200).path("items").get(0).path("sharedGenres").get(0).asString())
                 .isEqualTo("strategy");
@@ -410,9 +437,9 @@ class RecommendationApiIntegrationTest {
         String payload = "{\"userId\":\"" + B + "\",\"candidateIds\":[\"" + B + "\"],\"includePrivate\":true}";
         var anonymous = mvc.perform(get(path)).andExpect(status().isUnauthorized()).andReturn().getResponse();
         assertThat(anonymous.getHeader("Cache-Control")).contains("no-store");
-        // Bearer/CSRF taşımayan POST, mevcut CSRF filtresinde erişim kontrolünden önce reddedilir.
+        // Bearer taşımayan POST CSRF filtresinde reddedilir; bu bir kimlik doğrulama hatasıdır (401).
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         request(get(path), auth.serviceToken(A), 401);
         assertThat(requests).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_runs", Integer.class)).isZero();
@@ -422,6 +449,13 @@ class RecommendationApiIntegrationTest {
     private JsonNode generate(String token, String body) throws Exception {
         return request(post("/api/v1/recommendation/games").content(body), token, 200);
     }
+    private void expectUnauthenticated(MockHttpServletRequestBuilder call) throws Exception {
+        var response = mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized()).andReturn().getResponse();
+        assertThat(response.getHeader("WWW-Authenticate")).isEqualTo("Bearer");
+        assertThat(JSON.readTree(response.getContentAsByteArray()).path("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
+    }
+
     private JsonNode request(MockHttpServletRequestBuilder request, String token, int expected) throws Exception {
         var response = mvc.perform(request.contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
                 .header("Authorization", "Bearer " + token)).andExpect(status().is(expected)).andReturn().getResponse();

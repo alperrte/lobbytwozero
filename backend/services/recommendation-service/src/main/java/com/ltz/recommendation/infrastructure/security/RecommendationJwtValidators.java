@@ -17,9 +17,15 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.MappedJwtClaimSetConverter;
 
+/**
+ * Auth JWT sözleşmesinin doğrulayıcıları: tür (at+jwt/svc+jwt), issuer/audience, en çok 60 sn ömür ve
+ * zorunlu claim biçimi.
+ */
 public final class RecommendationJwtValidators {
     public static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
     public static final Duration MAX_USER_LIFETIME = Duration.ofSeconds(60);
+    /** Servis token'ı kısa ömürlüdür; kullanıcı token'ıyla aynı üst sınır ayrı bir kural olarak tutulur. */
+    public static final Duration MAX_SERVICE_LIFETIME = Duration.ofSeconds(60);
     private static final OAuth2TokenValidatorResult INVALID = OAuth2TokenValidatorResult.failure(
             new OAuth2Error("invalid_token", "Token validation failed", null));
 
@@ -39,6 +45,11 @@ public final class RecommendationJwtValidators {
                 new JwtTypeValidator(service ? "svc+jwt" : "at+jwt"), jwt -> shape(jwt, audience, service, clock)));
     }
 
+    /**
+     * İmza ve zaman doğrulamasının ötesinde Auth sözleşmesini sıkı uygular: kid, audience, en çok 60 sn ömür ve
+     * konu biçimi (kullanıcıda kanonik UUID, serviste svc: öneki + jti). Herhangi bir beklenmeyen durum
+     * ayrıntı vermeden reddedilir.
+     */
     private static OAuth2TokenValidatorResult shape(Jwt jwt, String audience, boolean service, Clock clock) {
         try {
             Object kid = jwt.getHeaders().get("kid");
@@ -48,7 +59,7 @@ public final class RecommendationJwtValidators {
             Instant notBefore = jwt.getNotBefore();
             String subject = jwt.getSubject();
             String tokenId = jwt.getId();
-            Duration limit = service ? Duration.ofSeconds(60) : MAX_USER_LIFETIME;
+            Duration limit = service ? MAX_SERVICE_LIFETIME : MAX_USER_LIFETIME;
             boolean valid = kid instanceof String id && !id.isBlank() && id.length() <= 256
                     && audiences != null && audiences.contains(audience)
                     && (!service || audiences.size() == 1)

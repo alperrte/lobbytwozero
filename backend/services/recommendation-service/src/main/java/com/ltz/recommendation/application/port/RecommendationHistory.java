@@ -5,6 +5,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Öneri geçmişi portu; tüm okuma/yazma owner (hesap) kimliğiyle sınırlıdır ve kayıtlar 30 gün
+ * saklanır.
+ */
 public interface RecommendationHistory {
     void lockAccount(UUID accountId);
     Run save(UUID owner, Run result);
@@ -17,7 +21,8 @@ public interface RecommendationHistory {
 
     record StoredItem(UUID itemId, UUID gameId, int score, int rank, List<String> matchedGenres) { }
     record Run(UUID runId, String algorithmVersion, Instant createdAt, Filters filters, List<StoredItem> items) { }
-    record Summary(UUID runId, String algorithmVersion, Instant createdAt, int resultCount) { }
+    /** Geçmiş satırı; {@code genre}/{@code platform} çalışmada kullanılan filtrelerdir, filtresiz çalışmada null. */
+    record Summary(UUID runId, String algorithmVersion, Instant createdAt, String genre, String platform, int resultCount) { }
     record Page(List<Summary> items, UUID nextCursor) { }
     enum FeedbackValue { LIKE, NOT_INTERESTED }
     record Feedback(UUID itemId, FeedbackValue value, long version) { }

@@ -8,11 +8,19 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Python sürecini sınırlı girdi/çıktı ve zaman aşımıyla çalıştıran yardımcı; her çağrıda yeni süreç
+ * açılır, çıkışta süreç ağacı sonlandırılır.
+ */
 final class BoundedPythonProcess {
+    /** Süreç girdi ve çıktı üst sınırları; Python tarafı da bu sınırlara göre tasarlanmıştır. */
+    static final int MAX_INPUT_BYTES = 8192;
+    static final int MAX_OUTPUT_BYTES = 16384;
+
     private BoundedPythonProcess() { }
 
     static byte[] run(String executable, Path script, byte[] input, long timeoutMs) {
-        if (input.length > 8192) throw failure("ASSISTANT_INPUT_LIMIT");
+        if (input.length > MAX_INPUT_BYTES) throw failure("ASSISTANT_INPUT_LIMIT");
         var builder = new ProcessBuilder(executable, "-I", "-S", "-B", script.toAbsolutePath().toString());
         builder.directory(script.toAbsolutePath().getParent().toFile());
         builder.environment().clear();
@@ -28,6 +36,10 @@ final class BoundedPythonProcess {
         }
     }
 
+    /**
+     * Girdiyi yazar, çıktı ve hata akışlarını paralel okur (pipe dolup süreci kilitlemesin) ve tek bir toplam
+     * süre sınırı uygular. Stderr'e herhangi bir şey yazılması veya sıfırdan farklı çıkış kodu hata sayılır.
+     */
     private static byte[] exchange(Process process, byte[] input, long timeoutMs)
             throws IOException, InterruptedException, java.util.concurrent.ExecutionException, java.util.concurrent.TimeoutException {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -58,8 +70,9 @@ final class BoundedPythonProcess {
     private static long remaining(long deadline) { return Math.max(1, deadline - System.nanoTime()); }
 
     private static byte[] bounded(InputStream stream) throws IOException {
-        byte[] bytes = stream.readNBytes(16385);
-        if (bytes.length > 16384) throw new IOException("Assistant output limit");
+        // Bir bayt fazla okunur; yalnız sınırın aşıldığını anlamak yeter, çıktının tamamı belleğe alınmaz.
+        byte[] bytes = stream.readNBytes(MAX_OUTPUT_BYTES + 1);
+        if (bytes.length > MAX_OUTPUT_BYTES) throw new IOException("Assistant output limit");
         return bytes;
     }
 

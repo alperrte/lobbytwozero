@@ -29,6 +29,9 @@ public class HardwareCompatibleGameService {
     public static final int MAX_SIZE = 20;
     static final int CANDIDATE_POOL = 50;
     static final String MEETS = "MEETS_MINIMUM_COMPUTE";
+    /** Game kataloğunda Windows terimi `win`, gereksinim metadatasında platform kodu `windows` olarak saklanır. */
+    private static final String CATALOG_WINDOWS = "win";
+    private static final String REQUIREMENT_WINDOWS = "windows";
 
     public record Item(UUID gameId, int affinity, List<String> matchedGenres, String compatibility, String reason) { }
     public record Result(String algorithmVersion, Instant createdAt, UUID hardwareProfileId, String platform,
@@ -65,22 +68,23 @@ public class HardwareCompatibleGameService {
 
     public Result recommend(Actor actor, UUID profileId, String platform, String genre, Integer size) {
         int limit = size == null ? DEFAULT_SIZE : size;
-        if (profileId == null || platform == null || limit < 1 || limit > MAX_SIZE || invalid(platform) || invalid(genre)) {
+        if (profileId == null || platform == null || limit < 1 || limit > MAX_SIZE || Filters.isInvalidText(platform) || Filters.isInvalidText(genre)) {
             throw new IllegalArgumentException("Invalid filters");
         }
         limits.acquire(actor.accountId(), true);
         consent.verifyConsent(actor);
         var profile = hardware.profile(actor, profileId);
         var excluded = history.notInterested(actor.accountId());
-        // Game keşfi Windows için win, gereksinim metadatası ise windows kodunu kullanır.
-        String catalogPlatform = "windows".equalsIgnoreCase(platform) ? "win" : platform;
+        // Keşif katalog kodunu, gereksinim sorgusu ise istemcinin verdiği platform kodunu kullanır.
+        String catalogPlatform = REQUIREMENT_WINDOWS.equalsIgnoreCase(platform) ? CATALOG_WINDOWS : platform;
         List<Match> matches = personalization.candidates(actor, new Filters(genre, catalogPlatform, CANDIDATE_POOL)).stream()
                 .filter(match -> !excluded.contains(match.gameId()))
                 .sorted(Comparator.comparingInt(Match::affinity).reversed().thenComparing(match -> match.gameId().toString()))
                 .limit(CANDIDATE_POOL)
                 .toList();
-        List<String> limitations = new ArrayList<>(List.of("DECLARED_TECHNICAL_DATA_ONLY", "OS_DRIVERS_AND_FREE_SPACE_NOT_VERIFIED",
-                "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER", "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE"));
+        List<String> limitations = new ArrayList<>(List.of(HardwareAssessmentService.LIMIT_DECLARED_DATA_ONLY,
+                HardwareAssessmentService.LIMIT_OS_DRIVERS_NOT_VERIFIED, HardwareAssessmentService.LIMIT_NO_MODEL_ORDER,
+                "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE"));
         if (matches.isEmpty()) return result(profileId, platform, List.of(), 0, limitations);
         var batch = games.requirements(actor, matches.stream().map(Match::gameId).toList(), platform);
         Scan scan = scan(matches, batch, profile);
@@ -110,8 +114,8 @@ public class HardwareCompatibleGameService {
 
     private void add(Scan scan, Match match, List<HardwareAssessmentSource.Requirement> requirements,
             HardwareAssessmentSource.Profile profile) {
-        var minimum = requirements.stream().filter(item -> "MINIMUM".equals(item.level())).findFirst().orElse(null);
-        var level = evaluator.evaluate(profile, minimum, "MINIMUM");
+        var minimum = requirements.stream().filter(item -> HardwareAssessmentService.LEVEL_MINIMUM.equals(item.level())).findFirst().orElse(null);
+        var level = evaluator.evaluate(profile, minimum, HardwareAssessmentService.LEVEL_MINIMUM);
         if (level.overallStatus() == Status.BELOW) {
             scan.below++;
         } else {
@@ -124,14 +128,10 @@ public class HardwareCompatibleGameService {
         String reason;
         if (meets) reason = "MINIMUM_CPU_GPU_RAM_PROVEN";
         else reason = noMinimum ? "REQUIREMENTS_MISSING" : "MINIMUM_NOT_PROVEN";
-        return new Item(match.gameId(), match.affinity(), match.matchedGenres(), meets ? MEETS : "UNKNOWN", reason);
+        return new Item(match.gameId(), match.affinity(), match.matchedGenres(), meets ? MEETS : HardwareAssessmentService.UNKNOWN, reason);
     }
 
     private Result result(UUID profileId, String platform, List<Item> items, int below, List<String> limitations) {
         return new Result(ALGORITHM_VERSION, clock.instant(), profileId, platform, items, below, List.copyOf(limitations));
-    }
-
-    private static boolean invalid(String value) {
-        return value != null && (value.isBlank() || value.length() > 64 || value.chars().anyMatch(Character::isISOControl));
     }
 }

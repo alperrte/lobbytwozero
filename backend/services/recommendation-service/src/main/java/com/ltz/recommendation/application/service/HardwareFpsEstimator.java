@@ -9,11 +9,20 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/**
+ * Performance servisinin referans ölçümlerinden FPS kanıtı üretir; yalnız güvenilir (reliable) ve aynı
+ * profil/oyuna ait ölçüm kullanılır, tahmin uydurulmaz.
+ */
 @Component
 public class HardwareFpsEstimator {
     private final HardwareAssessmentSource source;
     public HardwareFpsEstimator(HardwareAssessmentSource source) { this.source = source; }
 
+    /**
+     * Bağlam (çözünürlük, ayar, render modu) eksikse yalnız referans sayaçlarını verir ve tahmin üretmez;
+     * bağlam tam ise Performance'ın kanıtı yeterliyse tarihsel aralığı (alt taban, üst tavan) döner. Aralık
+     * güncel ölçüm değildir ve güven en çok LOW'dur.
+     */
     public Fps estimate(Actor actor, UUID profile, UUID game, long version, String resolution, String preset, String renderingMode) {
         if (resolution == null || preset == null || renderingMode == null) {
             var reference = source.reference(actor, profile, game);
@@ -22,8 +31,9 @@ public class HardwareFpsEstimator {
                     reference.fpsSampleCount() == 0 ? "NO_FPS_SAMPLES" : "RESOLUTION_PRESET_PROVENANCE_AND_PROFILE_VERSION_UNBOUND", null);
         }
         var evidence = source.evidence(actor, new EvidenceContext(profile, game, version, resolution, preset, renderingMode));
-        var provenance = new Provenance("fps-evidence-v1", "AUTHENTICATED_DEVICE", "OWNER_SNAPSHOT_DEVICE_DECLARATION",
-                "SESSION_MEDIAN_P10_P90_IQR_1_5_V1", renderingMode, evidence.consideredSessionCount(), evidence.inlierSampleCount(),
+        var provenance = new Provenance(HardwareAssessmentSource.FPS_EVIDENCE_CONTRACT,
+                HardwareAssessmentSource.FPS_EVIDENCE_SOURCE, HardwareAssessmentSource.FPS_CONTEXT_VERIFICATION,
+                HardwareAssessmentSource.FPS_EVIDENCE_METHOD, renderingMode, evidence.consideredSessionCount(), evidence.inlierSampleCount(),
                 evidence.excludedSampleCount(), evidence.firstMeasuredAt(), evidence.windowLimited(), evidence.limitations());
         return new Fps(evidence.sufficient() ? "ESTIMATED" : "INSUFFICIENT_DATA",
                 evidence.sufficient() ? Math.floor(evidence.lowerReferenceFps()) : null,

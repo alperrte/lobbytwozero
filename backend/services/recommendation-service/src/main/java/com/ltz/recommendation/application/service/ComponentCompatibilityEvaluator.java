@@ -6,6 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * CPU soketi ve RAM tipini kartla karşılaştırır; yalnız kanıtlı uyumsuzlukta INCOMPATIBLE döner, geri
+ * kalan her durum UNKNOWN kalır (tam uyumluluk iddia edilmez).
+ */
 @org.springframework.stereotype.Component
 public class ComponentCompatibilityEvaluator {
     private static final String UNKNOWN = "UNKNOWN";
