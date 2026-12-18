@@ -50,6 +50,19 @@ describe("Game page performance experiences", () => {
     expect(await screen.findByText(en.Hardware.author.unavailable)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /ada/i })).not.toBeInTheDocument();
   });
+  it("renders older responses without authorId (or with null) using the neutral author label", async () => {
+    useSession.mockReturnValue({ status: "authenticated", me: { accountId: "a1" } });
+    const legacy: Partial<ReturnType<typeof item>> = item("e1", authorId);
+    delete legacy.authorId;
+    experiences.mockResolvedValue({ page: 0, size: 12, hasNext: false, totalElements: 2, items: [legacy, { ...item("e2", authorId), authorId: null }] });
+    setup();
+    const list = await screen.findAllByTestId("experience-card");
+    expect(list).toHaveLength(2);
+    expect(await screen.findAllByText(en.Hardware.author.unavailable)).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: /ada/i })).not.toBeInTheDocument();
+    // Çözülecek kimlik yoksa User'a istek atılmaz.
+    expect(cards).not.toHaveBeenCalled();
+  });
   it("shows an honest empty state", async () => {
     useSession.mockReturnValue({ status: "authenticated", me: { accountId: "a1" } });
     experiences.mockResolvedValue({ page: 0, size: 12, hasNext: false, totalElements: 0, items: [] });

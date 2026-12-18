@@ -4,13 +4,17 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** Game ve Hardware servis adresleri mevcut ENV adlarından gelir (GAME_SERVICE_URL, HARDWARE_SERVICE_URL). */
+/**
+ * Game, Hardware ve User servis adresleri mevcut ENV adlarından gelir (GAME_SERVICE_URL, HARDWARE_SERVICE_URL,
+ * USER_SERVICE_URL).
+ */
 @ConfigurationProperties("ltz.performance.clients")
-public record PerformanceClientProperties(URI gameServiceUrl, URI hardwareServiceUrl,
+public record PerformanceClientProperties(URI gameServiceUrl, URI hardwareServiceUrl, URI userServiceUrl,
         Duration connectTimeout, Duration readTimeout) {
     public PerformanceClientProperties {
         requireOrigin(gameServiceUrl);
         requireOrigin(hardwareServiceUrl);
+        requireOrigin(userServiceUrl);
         requireTimeout(connectTimeout);
         requireTimeout(readTimeout);
     }
@@ -34,6 +38,8 @@ public record PerformanceClientProperties(URI gameServiceUrl, URI hardwareServic
     public URI gamesBatchUri() { return gameServiceUrl.resolve("/api/v1/game/games/batch"); }
 
     public URI hardwareProfilesBatchUri() { return hardwareServiceUrl.resolve("/api/v1/hardware/profiles/batch"); }
+
+    public URI userProfilesBatchUri() { return userServiceUrl.resolve("/api/v1/user/profiles/batch"); }
 
     public URI hardwareCatalogProductUri(java.util.UUID productId) {
         return hardwareServiceUrl.resolve("/api/v1/hardware/catalog/products/" + productId);

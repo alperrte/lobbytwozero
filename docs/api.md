@@ -16034,7 +16034,7 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
 ```json
 {
   "items": [{
-    "id": "UUID", "authorId": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
+    "id": "UUID", "authorId": "UUID | null", "gameId": "UUID", "gameTitle": "Örnek Oyun",
     "hardware": { "cpuName": "Ryzen 5 5600", "gpuName": "RTX 3060", "ramGb": 16 },
     "resolution": "1920x1080", "graphicsPreset": "HIGH", "avgFps": 75.0, "note": "…",
     "publishedAt": "2026-11-30T10:00:00Z", "matchReasons": ["SAME_GPU"], "mine": false
@@ -16042,9 +16042,16 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
   "page": 0, "size": 20, "hasNext": false, "totalElements": 1
 }
 ```
-`authorId` paylaşanın hesap kimliğidir (2026-12-18, geriye uyumlu alan eklemesi). Ad, kullanıcı adı ve avatar
-istemcide User Service toplu kartıyla (`POST /api/v1/user/profiles/batch`, sayfa başına tek istek) çözülür; kart
-dönmeyen hesap (gizli, engelli, silinmiş, yasaklı) için istemci nötr "erişilemeyen kullanıcı" gösterir. Cihaz kimliği,
+`authorId` paylaşanın hesap kimliğidir (2026-12-18, geriye uyumlu alan eklemesi). **Görünürlük sunucuda uygulanır
+(2026-12-18):** Performance sayfadaki başka yazarların kimliklerini çağıranın kendi Bearer'ıyla User Service toplu kart
+ucuna (`POST /api/v1/user/profiles/batch`, sayfa başına tek istek, en çok 50 kimlik) sorar. User'ın izleyiciye kart
+döndürmediği yazar (olmayan/silinmiş, yasaklı, devre dışı, izleyiciyle iki yönlü engelli) için `authorId` **null**
+döner; hesap UUID'si yanıtta yer almaz ve kartlar aynı hesaba bağlanamaz. User'a ulaşılamaz, 200 dışı veya bozuk yanıt
+verirse kapalı başarısızlıktır: başka yazarların `authorId` alanı null döner, liste yine 200 ile gelir. Çağıranın kendi
+kayıtlarında (`mine: true`) `authorId` her zaman doludur. User kartı profil gizlilik ayarına bakmaz (User sözleşmesi,
+Review `REVIEW_AUTHOR` ile aynı kural); hesap/engel durumu esas alınır. Ad, kullanıcı adı ve avatar istemcide aynı toplu
+kartla çözülür; `authorId` null, eksik (eski yanıt) veya kartı dönmeyen yazar için istemci nötr "Silinmiş veya
+erişilemeyen kullanıcı" etiketi gösterir, profil bağlantısı vermez. Cihaz kimliği,
 bilgisayar profili kimliği, katalog ürün kimlikleri, bilgisayar adı, seri numarası ve ham sensör verisi dönmez.
 `GET /mine` yanıtı (`MyExperienceResponse`) yalnız sahibine `hardwareProfileId`, `status`
 (`PUBLISHED|UNPUBLISHED`), `consentedAt`, `publishedAt`, `createdAt`, `updatedAt`, `version` ekler.
@@ -16066,15 +16073,23 @@ Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` i
 API Gateway üzerinden /api/v1/performance/experiences/**
 
 Diğer mikroservisler:
-Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı)
+Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı),
+Performance → User (`POST /api/v1/user/profiles/batch`, doğrudan `USER_SERVICE_URL`, çağıranın Bearer'ı; yalnız keşif
+yanıtında yazar görünürlüğü için, yeni ENV yok)
 
 #### Test Durumu
-INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (17, 2026-12-18) — 401,
-önizleme ve sızıntı yokluğu, kartta `authorId` dönmesi ve cihaz/profil kimliği olmaması, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
+INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (19, 2026-12-18) — 401,
+önizleme ve sızıntı yokluğu, kartta `authorId` dönmesi ve cihaz/profil kimliği olmaması, User kartı dönmeyen
+(engelli/gizli) yazarın UUID'sinin HTTP yanıtında hiç geçmemesi, User 503'te başka yazarların `authorId`'sinin null
+olup kendi kaydının korunması, User'a izleyici Bearer'ının iletilmesi, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
 retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
-düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
-FRONTEND PASS (2026-12-18): Vitest (API gövde/CSRF/kodlama, taslak doğrulama, `authorId` ile yazar satırı, oyun araması
-klavye/Escape, profil sekmesi yönetim eylemleri) ve Playwright `e2e/performance-experiences.spec.ts` (iki ayrı tarayıcı
+düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme. UNIT PASS: `UserServiceAuthorDirectoryTest` (5; 50'lik
+gruplama, Bearer'sız/boş istekte çağrı yapmama, 503/bozuk gövde/beklenmeyen şekil/ulaşılamayan User'da kapalı
+başarısızlık). User toplu kartı testte YEREL SAPMADIR; gerçek User ile canlı doğrulama ayrıca raporlanır.
+FRONTEND PASS (2026-12-18): Vitest (API gövde/CSRF/kodlama, taslak doğrulama, `authorId` ile yazar satırı, `authorId`
+eksik/null eski yanıtta akış ve oyun detayı listesinin çökmeden nötr etiket göstermesi, oyun araması
+klavye/Escape, Enter ile seçim sonrası odağın "Oyunu kaldır"a ve kaldırınca arama alanına geçmesi, profil sekmesi
+yönetim eylemleri) ve Playwright `e2e/performance-experiences.spec.ts` (iki ayrı tarayıcı
 bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 kartı yazar bağlantısıyla görür, yayından kaldırınca kaybolur;
 kısmi hata sonrası aynı clientRequestId ile tekrar; 320px'te uzun yazar adıyla yatay taşma yok).
 CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle

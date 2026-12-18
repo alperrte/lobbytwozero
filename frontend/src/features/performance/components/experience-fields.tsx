@@ -27,12 +27,17 @@ function usePresetOptions(allLabel?: string) {
  * Katalog oyun araması: sonuçlar alanın altında açılan listede çıkar; seçim yalnız oyun kimliği ve adını taşır.
  * Klavye: aşağı ok listeye geçer, yukarı/aşağı seçenekler arasında gezer, ilk seçenekte yukarı ok alana döner.
  * Escape yalnız açık listeyi kapatır (üst bileşenlerin Escape davranışına, ör. filtre paneli, geçmez) ve odağı alana verir.
- * Seçili oyun açıkça gösterilir ve "Oyunu kaldır" düğmesiyle temizlenir. `showLabel` etiketi görünür yapar (form).
+ * Seçili oyun açıkça gösterilir ve "Oyunu kaldır" düğmesiyle temizlenir. Seçilen seçenek DOM'dan kalktığı için odak
+ * kaybolmasın diye seçimden sonra odak "Oyunu kaldır" düğmesine, kaldırınca arama alanına taşınır. Dışarıdan gelen
+ * (ör. düzenleme formunun başlangıç) değeri odağı çalmaz. `showLabel` etiketi görünür yapar (form).
  */
 export function GameSearchField({ label, value, onChange, showLabel = false, className }: { label: string; value: GameChoice | null; onChange: (game: GameChoice | null) => void; showLabel?: boolean; className?: string }) {
   const t = useTranslations("Performance.experiences");
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  /** Yalnız bu alandaki seçim/kaldırma sonrası odak hedefi; değer değişince bir kez uygulanır. */
+  const focusAfter = useRef<"clear" | "input" | null>(null);
   const [query, setQuery] = useState("");
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const [result, setResult] = useState<{ q: string; items: GameChoice[]; failed: boolean }>();
@@ -52,6 +57,17 @@ export function GameSearchField({ label, value, onChange, showLabel = false, cla
   const open = Boolean(trimmed) && closedFor !== trimmed;
   const options = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>("[data-game-option]") ?? []);
   const input = () => root.current?.querySelector<HTMLInputElement>("input");
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === "clear") clearButton.current?.focus();
+    else if (target === "input") root.current?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [value]);
+
+  function choose(game: GameChoice | null) {
+    focusAfter.current = game ? "clear" : "input";
+    onChange(game);
+  }
 
   function onKeyDown(event: KeyboardEvent) {
     if (!open) return;
@@ -76,7 +92,7 @@ export function GameSearchField({ label, value, onChange, showLabel = false, cla
       <span className={showLabel ? "mb-1.5 block text-sm font-medium text-text-primary" : "sr-only"}>{label}</span>
       <div className="flex h-10 min-w-0 items-center justify-between gap-2 rounded-xl border border-control-border bg-surface-elevated ps-3.5 pe-1.5">
         <span className="truncate text-sm font-medium" data-testid="selected-game">{value.title}</span>
-        <button type="button" aria-label={t("clearGame")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => onChange(null)}>
+        <button ref={clearButton} type="button" aria-label={t("clearGame")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => choose(null)}>
           <Icon name="close" className="size-4" />
         </button>
       </div>
@@ -92,7 +108,7 @@ export function GameSearchField({ label, value, onChange, showLabel = false, cla
         : shown.failed ? <p role="alert" className="px-3 py-2 text-sm text-text-secondary">{t("gameSearchFailed")}</p>
         : shown.items.length === 0 ? <p role="status" className="px-3 py-2 text-sm text-text-secondary">{t("noGames")}</p>
         : <ul>{shown.items.map((game) => <li key={game.gameId}>
-          <button type="button" data-game-option className={cn(menuItemClass, "break-words")} onClick={() => { onChange(game); setQuery(""); }}>{game.title}</button>
+          <button type="button" data-game-option className={cn(menuItemClass, "break-words")} onClick={() => { choose(game); setQuery(""); }}>{game.title}</button>
         </li>)}</ul>}
     </div> : null}
   </div>;

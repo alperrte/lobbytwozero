@@ -139,6 +139,50 @@ describe("Performans akışı", () => {
     expect(screen.queryByTestId("selected-game")).toBeNull();
   });
 
+  it("klavye: Enter ile seçimden sonra odak Oyunu kaldır düğmesine, kaldırınca arama alanına geçer; Tab engellenmez", async () => {
+    searchGames.mockResolvedValue([{ gameId: "g1", title: "Test Oyunu" }]);
+    setup();
+    await screen.findAllByTestId("experience-card");
+    fireEvent.click(screen.getByRole("button", { name: "Filtreler" }));
+    const search = screen.getByRole("searchbox", { name: "Oyun" });
+    search.focus();
+    fireEvent.change(search, { target: { value: "test" } });
+    const option = await screen.findByRole("button", { name: "Test Oyunu" }, { timeout: 2000 });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(option).toHaveFocus();
+    // Tab varsayılanı engellenmez: odak tarayıcının doğal sırasıyla listeden çıkabilir.
+    expect(fireEvent.keyDown(option, { key: "Tab" })).toBe(true);
+    // Tarayıcıda odaktaki düğmede Enter click üretir; jsdom bunu yapmadığı için click ile temsil edilir.
+    expect(fireEvent.keyDown(option, { key: "Enter" })).toBe(true);
+    fireEvent.click(option);
+    expect(screen.getByTestId("selected-game")).toHaveTextContent("Test Oyunu");
+    const clear = screen.getByRole("button", { name: "Oyunu kaldır" });
+    expect(clear).toHaveFocus();
+    expect(clear).not.toHaveAttribute("tabindex");
+    expect(fireEvent.keyDown(clear, { key: "Tab" })).toBe(true);
+    fireEvent.keyDown(clear, { key: "Enter" });
+    fireEvent.click(clear);
+    expect(screen.queryByTestId("selected-game")).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Oyun" })).toHaveFocus();
+    // Kaldırma sonrası liste kendiliğinden açılmaz.
+    expect(screen.queryByRole("group", { name: "Oyun sonuçları" })).toBeNull();
+  });
+
+  it("eski yanıt: authorId alanı olmayan veya null olan kartlar nötr yazar etiketiyle çizilir, liste çökmez", async () => {
+    const legacy: Partial<ReturnType<typeof item>> = item("e1", ADA);
+    delete legacy.authorId;
+    experiences.mockResolvedValue({ page: 0, size: 12, hasNext: false, totalElements: 3, items: [legacy, { ...item("e2", ADA), authorId: null }, item("e3", ADA)] });
+    setup();
+    const list = await screen.findAllByTestId("experience-card");
+    expect(list).toHaveLength(3);
+    expect(within(list[0]).getByText(tr.Hardware.author.unavailable)).toBeInTheDocument();
+    expect(within(list[1]).getByText(tr.Hardware.author.unavailable)).toBeInTheDocument();
+    expect(within(list[0]).queryByRole("link")).toBeNull();
+    expect(await within(list[2]).findByText("Ada Oyuncu")).toBeInTheDocument();
+    expect(cards).toHaveBeenCalledTimes(1);
+    expect(cards.mock.calls[0][0]).toEqual([ADA]);
+  });
+
   it("boş ve filtreli boş durumları dürüst gösterir", async () => {
     experiences.mockResolvedValue(page([]));
     setup();

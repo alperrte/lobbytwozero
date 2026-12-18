@@ -44,7 +44,7 @@ export function ExperienceList({ items, view = "grid" }: { items: SharedExperien
   const { profiles, resolved } = useAuthorProfiles(items.map((item) => item.authorId));
   return <ul className={view === "list" ? "grid gap-3" : "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3"}>
     {items.map((item) => <li key={item.id} className="contents">
-      <ExperienceCard item={item} view={view} profile={profiles.get(item.authorId.toLowerCase())} resolved={resolved} />
+      <ExperienceCard item={item} view={view} profile={item.authorId ? profiles.get(item.authorId.toLowerCase()) : undefined} resolved={resolved} />
     </li>)}
   </ul>;
 }

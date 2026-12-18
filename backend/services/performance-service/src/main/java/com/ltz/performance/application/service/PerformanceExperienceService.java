@@ -7,6 +7,7 @@ import com.ltz.performance.api.dto.response.ExperiencePreviewResponse;
 import com.ltz.performance.api.dto.response.HardwareSummaryResponse;
 import com.ltz.performance.api.dto.response.MyExperienceResponse;
 import com.ltz.performance.api.dto.response.SharedExperienceResponse;
+import com.ltz.performance.application.port.AuthorDirectory;
 import com.ltz.performance.application.port.GameCatalog;
 import com.ltz.performance.application.port.HardwareProfileDirectory;
 import com.ltz.performance.application.port.HardwareSnapshot;
@@ -30,7 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Oyuncu deneyimi paylaşımı. Yalnız açık onayla yayımlanan kayıtlar keşfe girer; mevcut özel oturum ve raporlar
  * hiç okunmaz veya taşınmaz. Oyun (Game) ve donanım özeti (Hardware, çağıranın Bearer'ı ile sahiplik doğrulanarak)
- * veritabanı işleminin dışında alınır; donanım özeti yayın anında dondurulur.
+ * veritabanı işleminin dışında alınır; donanım özeti yayın anında dondurulur. Keşifte yazar kimliği yalnız User'ın
+ * izleyiciye kartını döndürdüğü yazarlar için verilir ({@link AuthorDirectory}).
  */
 @Service
 public class PerformanceExperienceService {
@@ -51,6 +53,7 @@ public class PerformanceExperienceService {
     private final PerformanceExperienceDiscovery discovery;
     private final GameCatalog games;
     private final HardwareProfileDirectory hardware;
+    private final AuthorDirectory authors;
     private final PerformanceAccountAccessGuard guard;
     private final PerformanceWriteLimits limits;
     private final TransactionTemplate transaction;
@@ -58,12 +61,13 @@ public class PerformanceExperienceService {
 
     public PerformanceExperienceService(PerformanceExperienceRepository experiences,
             PerformanceExperienceDiscovery discovery, GameCatalog games, HardwareProfileDirectory hardware,
-            PerformanceAccountAccessGuard guard, PerformanceWriteLimits limits, TransactionTemplate transaction,
+            AuthorDirectory authors, PerformanceAccountAccessGuard guard, PerformanceWriteLimits limits, TransactionTemplate transaction,
             Clock clock) {
         this.experiences = experiences;
         this.discovery = discovery;
         this.games = games;
         this.hardware = hardware;
+        this.authors = authors;
         this.guard = guard;
         this.limits = limits;
         this.transaction = transaction;
@@ -170,7 +174,9 @@ public class PerformanceExperienceService {
 
     /**
      * Bir oyunun yayımlanmış deneyimleri. {@code hardwareProfileId} verilirse çağıranın kendi bilgisayarına
-     * benzerler öne alınır (katalog CPU/GPU kimliği, RAM miktarı); verilmezse benzerlik hesaplanmaz.
+     * benzerler öne alınır (katalog CPU/GPU kimliği, RAM miktarı); verilmezse benzerlik hesaplanmaz. Başkasının
+     * deneyiminde {@code authorId}, User kartı izleyiciye dönmüyorsa (engel, yasak, silinme) ya da User'a
+     * ulaşılamıyorsa {@code null} olur; karar DB işleminin dışında, sayfa başına tek toplu istekle alınır.
      */
     public ExperiencePageResponse discover(UUID userId, String authorization, DiscoveryFilter filter) {
         int page = filter.page();
@@ -187,8 +193,11 @@ public class PerformanceExperienceService {
             return discovery.find(userId, query, own);
         });
         long seen = (long) page * size + result.items().size();
-        return new ExperiencePageResponse(result.items().stream().map(SharedExperienceResponse::from).toList(), page,
-                size, seen < result.total(), result.total());
+        var others = result.items().stream().filter(row -> !row.mine())
+                .map(PerformanceExperienceDiscovery.Row::authorId).toList();
+        var visible = authors.visibleAuthors(authorization, others);
+        var cards = result.items().stream().map(row -> SharedExperienceResponse.from(row, visible)).toList();
+        return new ExperiencePageResponse(cards, page, size, seen < result.total(), result.total());
     }
 
     private HardwareSnapshot ownedSnapshot(String authorization, UUID hardwareProfileId) {
