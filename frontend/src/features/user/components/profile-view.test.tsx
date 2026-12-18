@@ -118,7 +118,7 @@ describe("ProfileView", () => {
     const hardware = openTab(tr.Profile.tabs.hardware);
     expect(await hardware.findByText(tr.Profile.hardware.components)).toBeInTheDocument();
     expect(await hardware.findByText(/61,5 fps/)).toBeInTheDocument();
-    expect(openTab(tr.Profile.tabs.performance).getByText(`deneyimler:${ME}`)).toBeInTheDocument();
+    expect(openTab(tr.Profile.tabs.performanceReviews).getByText(`deneyimler:${ME}`)).toBeInTheDocument();
   });
 
   it("boş veride her sekme boş durumunu gösterir", async () => {
@@ -152,7 +152,7 @@ describe("ProfileView", () => {
     expect(selected()).toBe(tr.Profile.tabs.overview);
   });
 
-  it("Donanım Değerlendirmelerim sekmesi kendi profilinde Performans'tan hemen sonra gelir ve kendi panelini açar", async () => {
+  it("Donanım ve Performans Değerlendirmelerim sekmeleri kendi profilinde Donanım'dan sonra sırayla gelir ve kendi panellerini açar", async () => {
     serve(empty);
     renderIt();
     await screen.findByText("merhaba");
@@ -160,8 +160,11 @@ describe("ProfileView", () => {
     const at = names.indexOf(tr.Profile.tabs.hardwareReviews);
     expect(tr.Profile.tabs.hardwareReviews).toBe("Donanım Değerlendirmelerim");
     expect(at).toBeGreaterThan(-1);
-    expect(names[at - 1]).toBe(tr.Profile.tabs.performance);
-    expect(names[at + 1]).toBe(tr.Profile.tabs.friends);
+    expect(names[at - 1]).toBe(tr.Profile.tabs.hardware);
+    expect(names[at + 1]).toBe(tr.Profile.tabs.performanceReviews);
+    expect(names[at + 2]).toBe(tr.Profile.tabs.friends);
+    expect(names).not.toContain("Performans");
+    expect(tr.Profile.tabs.performanceReviews).toBe("Performans Değerlendirmelerim");
     expect(openTab(tr.Profile.tabs.hardwareReviews).getByText("donanim-degerlendirmeleri")).toBeInTheDocument();
   });
 

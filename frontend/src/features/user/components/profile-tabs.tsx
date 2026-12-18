@@ -8,7 +8,7 @@ import { cn } from "@/shared/utils/cn";
  * Sekme listesi yalnız KENDİ profilinde (`ProfileView`) kullanılır; başkasının profili (`PlayerProfile`) sekme çubuğu çizmez.
  * `hardwareReviews` (Donanım Değerlendirmelerim) bu yüzden başkasına görünmez ve paneline ulaşılamaz.
  */
-export const profileTabs = ["overview", "activity", "games", "hardware", "performance", "hardwareReviews", "friends"] as const;
+export const profileTabs = ["overview", "activity", "games", "hardware", "hardwareReviews", "performanceReviews", "friends"] as const;
 export type ProfileTabId = (typeof profileTabs)[number];
 
 export function tabId(prefix: string, tab: ProfileTabId): string {

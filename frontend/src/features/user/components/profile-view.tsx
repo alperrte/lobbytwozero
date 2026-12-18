@@ -143,10 +143,10 @@ function TabBody({
       return <ProfileFriends friends={friends} />;
     case "hardware":
       return <ProfileHardware hardware={hardware} />;
-    case "performance":
-      return accountId ? <ProfilePerformance accountId={accountId} /> : null;
     case "hardwareReviews":
       return accountId ? <MyHardwareReviews /> : null;
+    case "performanceReviews":
+      return accountId ? <ProfilePerformance accountId={accountId} /> : null;
   }
 }
 
