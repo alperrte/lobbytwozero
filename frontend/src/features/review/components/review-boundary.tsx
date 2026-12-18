@@ -17,7 +17,7 @@ export function ReviewBoundary({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div key={session.me.accountId} className="space-y-6 sm:space-y-8">
+    <div key={session.me.accountId} className="ltz-rounded space-y-6 sm:space-y-8">
       {children}
     </div>
   );
