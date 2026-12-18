@@ -27,6 +27,10 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
     private static final String BEARER_PREFIX = "Bearer ";
     private static final int SNAPSHOT_PAGE_SIZE = 100;
     private static final int SNAPSHOT_MAX_PAGES = 5;
+    /** Deneyim tablosundaki {@code cpu_name}/{@code gpu_name} sütun uzunluğu; uzun adlar kesilir, kayıt reddedilmez. */
+    private static final int MAX_NAME_LENGTH = 200;
+    /** Makul bir bilgisayar için üst sınır; bozuk ya da uydurma kapasite değerleri özete girmez. */
+    private static final int MAX_RAM_GB = 4096;
 
     private final BoundedJsonClient client;
     private final PerformanceClientProperties properties;
@@ -38,11 +42,16 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
         this.mapper = mapper;
     }
 
+    /** Profilin çağırana ait olduğunu, Hardware'in yalnız sahibe yanıt veren batch ucundan doğrular (IDOR yok). */
     @Override
     public boolean isOwnedProfile(String authorization, UUID profileId) {
         return findProfile(authorization, profileId) != null;
     }
 
+    /**
+     * Sahip olunan profilin güncel sürümünü verir; ölçüm bağlamı bu sürüme bağlanır. Sürüm biçimi bozuksa tahmin
+     * edilmez, kapalı başarısızlıkla 503 verilir.
+     */
     @Override
     public OptionalLong ownedProfileVersion(String authorization, UUID profileId) {
         var profile = findProfile(authorization, profileId);
@@ -118,7 +127,7 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
         }
 
         private Integer ramCapacity() {
-            return ramGb > 0 && ramGb <= 4096 ? (int) ramGb : null;
+            return ramGb > 0 && ramGb <= MAX_RAM_GB ? (int) ramGb : null;
         }
     }
 
@@ -155,13 +164,18 @@ public class HardwareServiceProfileDirectory implements HardwareProfileDirectory
     private static String trimToNull(String value) {
         var trimmed = value == null ? "" : value.strip();
         if (trimmed.isEmpty()) return null;
-        return trimmed.length() > 200 ? trimmed.substring(0, 200) : trimmed;
+        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH) : trimmed;
     }
 
     private JsonNode findProfile(String authorization, UUID profileId) {
         return findProfile(authorization, profileId, 0, 1);
     }
 
+    /**
+     * Çağıranın kendi Bearer'ıyla Hardware HW-17 batch ucunu çağırır: yetkiyi Hardware verir, bu servis başka bir
+     * kullanıcının profilini hiçbir yoldan okuyamaz. 404 "yok ya da başkasının" demektir (null); diğer her belirsizlik
+     * (zaman aşımı, 5xx, bozuk gövde) kapalı başarısızlıktır: kayıt yazmak yerine 503 verilir.
+     */
     private JsonNode findProfile(String authorization, UUID profileId, int page, int size) {
         if (authorization == null || !authorization.startsWith(BEARER_PREFIX)
                 || authorization.length() <= BEARER_PREFIX.length()) {

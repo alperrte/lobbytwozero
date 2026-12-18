@@ -1,5 +1,9 @@
 package com.ltz.performance.domain.exception;
 
+/**
+ * Durum çakışması (HTTP 409). {@code code} istemcinin makine tarafından okuduğu kararlı hata kodudur; iletiye
+ * kişisel veri konmaz.
+ */
 public class PerformanceConflictException extends RuntimeException {
     public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
     public static final String DEVICE_LINK_CONFLICT = "DEVICE_LINK_CONFLICT";
@@ -12,6 +16,9 @@ public class PerformanceConflictException extends RuntimeException {
     public static final String SESSION_NOT_ACCEPTING_SAMPLES = "SESSION_NOT_ACCEPTING_SAMPLES";
     public static final String SESSION_SAMPLE_LIMIT_REACHED = "SESSION_SAMPLE_LIMIT_REACHED";
     public static final String USER_SAMPLE_QUOTA_REACHED = "USER_SAMPLE_QUOTA_REACHED";
+
+    public static final String MEASUREMENT_PROFILE_VERSION_CHANGED = "MEASUREMENT_PROFILE_VERSION_CHANGED";
+    public static final String MEASUREMENT_CONTEXT_MISMATCH = "MEASUREMENT_CONTEXT_MISMATCH";
 
     private final String code;
 

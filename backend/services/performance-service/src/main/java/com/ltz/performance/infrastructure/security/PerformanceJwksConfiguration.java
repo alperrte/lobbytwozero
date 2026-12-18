@@ -13,6 +13,10 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+/**
+ * Auth'un JWKS anahtar kaynağı. Yalnız yapılandırılmış adrese gidilir (token içindeki jku/x5u yok sayılır), yönlendirme izlenmez,
+ * yanıt boyutu sınırlıdır ve kesinti durumunda eski anahtarla doğrulama yapılmaz (kapalı-başarısızlık).
+ */
 @Configuration(proxyBeanMethods = false)
 public class PerformanceJwksConfiguration {
     @Bean(destroyMethod = "close")

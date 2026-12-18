@@ -11,7 +11,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,7 +25,7 @@ public class PerformanceInternalController {
     private static final String AUTH_SUBJECT = "svc:auth-service";
     private static final String HARDWARE_SUBJECT = "svc:hardware-service";
     private static final String RECOMMENDATION_SUBJECT = "svc:recommendation-service";
-    private static final String NO_STORE = "private, no-store";
+    private static final String NO_STORE = PerformanceControllerSupport.NO_STORE;
 
     private final PerformanceAccountErasureService erasure;
     private final DeviceActiveCheckService deviceCheck;
@@ -41,7 +40,7 @@ public class PerformanceInternalController {
 
     @DeleteMapping("/internal/v1/accounts/{accountId}")
     public ResponseEntity<Object> erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt jwt) {
-        requireBinding(jwt, AUTH_SUBJECT, accountId);
+        PerformanceControllerSupport.requireBinding(jwt, AUTH_SUBJECT, accountId);
         if (!erasure.erase(accountId)) {
             // Sınırlı parti işlendi; tamamlanmamış silme asla onaylanmaz, Auth yeniden dener.
             var problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
@@ -57,7 +56,7 @@ public class PerformanceInternalController {
     @GetMapping("/internal/v1/accounts/{accountId}/devices/{deviceId}")
     public ResponseEntity<Void> activeDevice(@PathVariable UUID accountId, @PathVariable UUID deviceId,
             @AuthenticationPrincipal Jwt jwt) {
-        requireBinding(jwt, HARDWARE_SUBJECT, accountId);
+        PerformanceControllerSupport.requireBinding(jwt, HARDWARE_SUBJECT, accountId);
         if (!deviceCheck.isActiveOwnedDevice(accountId, deviceId)) throw new PerformanceNotFoundException();
         return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
     }
@@ -69,7 +68,7 @@ public class PerformanceInternalController {
     @GetMapping("/internal/v1/accounts/{accountId}/performance-summary")
     public ResponseEntity<PerformanceSummaryResponse> performanceSummary(@PathVariable UUID accountId,
             @RequestParam UUID hardwareProfileId, @AuthenticationPrincipal Jwt jwt) {
-        requireBinding(jwt, HARDWARE_SUBJECT, accountId);
+        PerformanceControllerSupport.requireBinding(jwt, HARDWARE_SUBJECT, accountId);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, NO_STORE)
                 .body(history.hardwareSummary(accountId, hardwareProfileId));
     }
@@ -82,15 +81,8 @@ public class PerformanceInternalController {
     public ResponseEntity<PerformanceReferenceResponse> performanceReference(@PathVariable UUID accountId,
             @PathVariable UUID gameId, @RequestParam(required = false) UUID hardwareProfileId,
             @AuthenticationPrincipal Jwt jwt) {
-        requireBinding(jwt, RECOMMENDATION_SUBJECT, accountId);
+        PerformanceControllerSupport.requireBinding(jwt, RECOMMENDATION_SUBJECT, accountId);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, NO_STORE)
                 .body(history.gameReference(accountId, gameId, hardwareProfileId));
-    }
-
-    private static void requireBinding(Jwt jwt, String subject, UUID accountId) {
-        if (jwt == null || !subject.equals(jwt.getSubject())
-                || !accountId.toString().equals(jwt.getClaims().get("account_id"))) {
-            throw new AccessDeniedException("Account binding required");
-        }
     }
 }

@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * PERF-17/18: cihazdan gelen telemetri paketlerinin kabulü. Kimlik kullanıcı token'ı değil, kısa ömürlü cihaz token'ıdır
+ * ({@code dev+jwt}); açık senkronizasyon izni ve bağlı cihaz denetimi serviste yapılır. Tekrar gönderimler
+ * {@code Idempotency-Key} ile tek sonuca bağlanır.
+ */
 @RestController
 @RequestMapping("/api/v1/performance/sync/batches")
 public class SyncBatchController {

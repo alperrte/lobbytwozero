@@ -208,7 +208,7 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
     }
 
     @Test
-    void sharedCardsExposeOnlyConsentedFieldsNeverIdentifiers() throws Exception {
+    void sharedCardsExposeAuthorButNoDeviceOrProfileIdentifiers() throws Exception {
         var rig = rig(UUID.randomUUID(), UUID.randomUUID());
         UUID game = game("Hogwarts Legacy");
         var created = publish(rig, game, 201);
@@ -218,9 +218,11 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
         var card = discover(viewer, "gameId=" + game).get("items").get(0);
         List<String> names = new ArrayList<>();
         card.propertyNames().forEach(names::add);
-        assertThat(names).containsExactlyInAnyOrder("id", "gameId", "gameTitle", "hardware", "resolution",
+        assertThat(names).containsExactlyInAnyOrder("id", "authorId", "gameId", "gameTitle", "hardware", "resolution",
                 "graphicsPreset", "avgFps", "note", "publishedAt", "matchReasons", "mine");
-        assertThat(card.toString()).doesNotContain(rig.account().toString()).doesNotContain(rig.profile().toString())
+        // Yazar kimliği yalnız authorId alanındadır; bilgisayar profili ve katalog ürün kimlikleri hiç dönmez.
+        assertThat(card.get("authorId").asString()).isEqualTo(rig.account().toString());
+        assertThat(card.toString()).doesNotContain(rig.profile().toString())
                 .doesNotContain(rig.cpu().toString()).doesNotContain(rig.gpu().toString()).doesNotContain("Gizli SSD")
                 .doesNotContain("SN-GIZLI");
         assertThat(card.get("hardware").get("gpuName").asString()).isEqualTo("RTX 3060");

@@ -18,6 +18,11 @@ public class PerformanceAccountAccessGuard {
 
     public static String accountHash(UUID accountId) { return PerformanceDigest.hash(accountId.toString()); }
 
+    /**
+     * Hesap başına işlem ömürlü danışma kilidi alır: aynı hesabın yazmaları (oturum, örnek, silme) sıraya girer, kota
+     * ve "tek aktif oturum" gibi sayaçlar eşzamanlı isteklerle aşılamaz. Kilit işlem bitince kendiliğinden bırakılır.
+     * Anahtar hesap özetidir; ham kimlik kilit tablosuna yazılmaz.
+     */
     public void lock(UUID accountId) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Account lock requires a transaction");
@@ -25,6 +30,10 @@ public class PerformanceAccountAccessGuard {
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 42))", accountHash(accountId));
     }
 
+    /**
+     * Hesap silme çiti varsa erişimi reddeder. Yazma işlemlerinde önce hesap kilidi alınır ki silme ile yarışan bir istek
+     * silinen hesaba yeniden kayıt yazamasın; salt okunur işlemde kilit alınmaz (okuma silmeyi bekletmesin).
+     */
     public void requireActive(UUID accountId) {
         if (TransactionSynchronizationManager.isActualTransactionActive()
                 && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) lock(accountId);

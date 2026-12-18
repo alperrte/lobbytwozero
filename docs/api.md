@@ -15979,7 +15979,7 @@ tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 mod�
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler. Profil > Performans: Paylaşımlarım. Oyun sayfası > Performans deneyimleri: `gameId` filtreli keşif.)
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, deneyim akışı. Profil > Performans Değerlendirmelerim: kendi paylaşımları. Oyun sayfası > Oyuncu deneyimleri: `gameId` filtreli keşif.)
 
 Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
 otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
@@ -16034,7 +16034,7 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
 ```json
 {
   "items": [{
-    "id": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
+    "id": "UUID", "authorId": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
     "hardware": { "cpuName": "Ryzen 5 5600", "gpuName": "RTX 3060", "ramGb": 16 },
     "resolution": "1920x1080", "graphicsPreset": "HIGH", "avgFps": 75.0, "note": "…",
     "publishedAt": "2026-11-30T10:00:00Z", "matchReasons": ["SAME_GPU"], "mine": false
@@ -16042,7 +16042,10 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
   "page": 0, "size": 20, "hasNext": false, "totalElements": 1
 }
 ```
-Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ham sensör verisi dönmez.
+`authorId` paylaşanın hesap kimliğidir (2026-12-18, geriye uyumlu alan eklemesi). Ad, kullanıcı adı ve avatar
+istemcide User Service toplu kartıyla (`POST /api/v1/user/profiles/batch`, sayfa başına tek istek) çözülür; kart
+dönmeyen hesap (gizli, engelli, silinmiş, yasaklı) için istemci nötr "erişilemeyen kullanıcı" gösterir. Cihaz kimliği,
+bilgisayar profili kimliği, katalog ürün kimlikleri, bilgisayar adı, seri numarası ve ham sensör verisi dönmez.
 `GET /mine` yanıtı (`MyExperienceResponse`) yalnız sahibine `hardwareProfileId`, `status`
 (`PUBLISHED|UNPUBLISHED`), `consentedAt`, `publishedAt`, `createdAt`, `updatedAt`, `version` ekler.
 
@@ -16065,8 +16068,8 @@ Diğer mikroservisler:
 Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı)
 
 #### Test Durumu
-INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (15) — 401,
-önizleme ve sızıntı yokluğu, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
+INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (17, 2026-12-18) — 401,
+önizleme ve sızıntı yokluğu, kartta `authorId` dönmesi ve cihaz/profil kimliği olmaması, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
 retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
 düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
 FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`

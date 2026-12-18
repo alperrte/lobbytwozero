@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * PERF-17: kullanıcının cihaz verisi senkronizasyonu için açık izin uçları. İzin yoksa senkronizasyon reddedilir;
+ * izin verme ve geri alma idempotenttir.
+ */
 @RestController
 @RequestMapping("/api/v1/performance/sync-consent")
 public class SyncConsentController {

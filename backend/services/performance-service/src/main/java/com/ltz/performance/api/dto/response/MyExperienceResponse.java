@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Sahibin kendi deneyimi: yayın durumu ve onay zamanını içerir. {@code hardwareProfileId} sahibine döner (yalnız
- * kendi kaydı), herkese açık yanıtlarda yoktur. Kullanıcı kimliği hiçbir yanıtta yoktur.
+ * kendi kaydı), herkese açık yanıtlarda yoktur. Sahibin hesap kimliği bu yanıtta döndürülmez (çağıran zaten sahibidir).
  */
 public record MyExperienceResponse(UUID id, UUID gameId, String gameTitle, UUID hardwareProfileId,
         HardwareSummaryResponse hardware, String resolution, GraphicsPreset graphicsPreset, double avgFps, String note,

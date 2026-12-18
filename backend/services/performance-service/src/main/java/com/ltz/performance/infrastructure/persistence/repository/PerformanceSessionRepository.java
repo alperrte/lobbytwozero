@@ -10,6 +10,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Performans oturumları için JPA deposu; sahiplik sorgu içinde zorlanır.
+ */
 public interface PerformanceSessionRepository
         extends JpaRepository<PerformanceSession, UUID>, JpaSpecificationExecutor<PerformanceSession> {
     /** Sahiplik sorguya gömülüdür: yabancı kayıt ile olmayan kayıt aynı şekilde "yok" döner (IDOR). */

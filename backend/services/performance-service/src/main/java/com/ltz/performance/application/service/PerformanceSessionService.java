@@ -63,6 +63,11 @@ public class PerformanceSessionService {
         this.clock = clock;
     }
 
+    /**
+     * Oturum başlatır. Game ve Hardware doğrulamaları (eş çağrıları) veritabanı işleminin dışında yapılır: yavaş bir eş
+     * servis küçük bağlantı havuzunu tutamasın. Kota, aktif oturum ve cihaz bağı denetimleri ise işlem ve hesap kilidi
+     * içindedir; eşzamanlı iki başlatma isteği iki aktif oturum üretemez.
+     */
     public SessionResponse start(UUID userId, String authorization, StartSessionRequest request, String peer) {
         limits.session(userId, peer);
         var game = games.find(request.gameId())
@@ -152,6 +157,11 @@ public class PerformanceSessionService {
         if (!usable) throw new PerformanceUnprocessableException(PerformanceUnprocessableException.DEVICE_LINK_NOT_FOUND);
     }
 
+    /**
+     * Donanım profilinin çağırana ait olduğunu Hardware'den çağıranın kendi Bearer'ıyla doğrular (başkasının profili
+     * 422). Ölçüm bağlamı varsa profil sürümü de eşleşmelidir: sürüm değiştiyse ölçüm eski donanıma ait olurdu, bu
+     * yüzden 409 ile reddedilir. Bağlamsız eski istekler yalnız sahiplik denetimi görür.
+     */
     private com.ltz.performance.domain.entity.MeasurementContext requireHardware(String authorization, StartSessionRequest request) {
         if (request.measurementContext() != null) {
             var context = request.measurementContext().toDomain();
@@ -161,7 +171,7 @@ public class PerformanceSessionService {
             var version = hardware.ownedProfileVersion(authorization, request.hardwareProfileId());
             if (version.isEmpty()) throw new PerformanceUnprocessableException(PerformanceUnprocessableException.HARDWARE_PROFILE_NOT_FOUND);
             if (version.getAsLong() != context.hardwareProfileVersion()) {
-                throw new PerformanceConflictException("MEASUREMENT_PROFILE_VERSION_CHANGED");
+                throw new PerformanceConflictException(PerformanceConflictException.MEASUREMENT_PROFILE_VERSION_CHANGED);
             }
             return context;
         }

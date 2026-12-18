@@ -62,6 +62,11 @@ public class SyncBatchService {
         this.clock = clock;
     }
 
+    /**
+     * Cihaz paketini kabul eder. Ucuz denetimler (şema biçimi, hız sınırı, örnek ayrıştırma, istek özeti) işlemin
+     * dışında yapılır: veritabanı bağlantısı yalnız gerçekten yazılacağında tutulur. Asıl yazım tek işlemdedir;
+     * herhangi bir hata hiçbir örnek ya da makbuz bırakmaz (hep-ya-hiç).
+     */
     public SyncBatchResponse accept(AuthenticatedPerformanceDevice device, UUID idempotencyKey,
             SyncBatchRequest request, String peer) {
         request.requireShape();
@@ -71,6 +76,11 @@ public class SyncBatchService {
         return transaction.execute(_ -> persist(device, idempotencyKey, request, parsed, requestHash));
     }
 
+    /**
+     * Sıra bilerek böyledir: hesap çiti ve açık izin, cihaz bağı, istemci saati; sonra idempotency makbuzu. Aynı anahtar
+     * ve aynı özetle gelen tekrar yeni yazım yapmadan önceki sonucu döner ({@code replayed=true}); aynı anahtar farklı
+     * içerikle gelirse 409 verilir, böylece anahtar çalınarak eski sonucun başka veriye bağlanması engellenir.
+     */
     private SyncBatchResponse persist(AuthenticatedPerformanceDevice device, UUID idempotencyKey,
             SyncBatchRequest request, List<TelemetrySample> parsed, String requestHash) {
         guard.requireActive(device.userId());
@@ -103,6 +113,7 @@ public class SyncBatchService {
         return response(created, false);
     }
 
+    /** İzin kaydı yoksa ya da geri alınmışsa senkronizasyon reddedilir: kullanıcı açıkça vermedikçe veri kabul edilmez. */
     private void requireConsent(UUID userId) {
         var consent = consents.findById(userId).orElse(null);
         if (consent == null || !consent.isGranted()) {

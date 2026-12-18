@@ -28,6 +28,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * PERF-22: topluluğa açık donanım + FPS deneyimleri (önizleme, açık onayla yayımlama, keşif, düzenleme, geri çekme).
+ * Yetkilendirme ve sahiplik kontrolü servis katmanındadır; denetleyici yalnız çağıranın kimliğini ve Bearer'ı iletir
+ * (donanım özeti çağıranın kendi yetkisiyle Hardware'dan okunur).
+ */
 @RestController
 @RequestMapping("/api/v1/performance/experiences")
 public class PerformanceExperienceController {
