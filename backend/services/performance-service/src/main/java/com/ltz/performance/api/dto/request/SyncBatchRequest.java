@@ -33,6 +33,8 @@ public record SyncBatchRequest(
     public SyncBatchRequest(Integer schemaVersion, Instant clientSentAt, Integer sampleCount, UUID sessionId,
             List<SampleItemRequest> samples) { this(schemaVersion, clientSentAt, sampleCount, sessionId, samples, null); }
 
+    public boolean isV2() { return schemaVersion != null && schemaVersion == SCHEMA_V2; }
+
     public boolean hasSamples() { return schemaVersion != null && (schemaVersion == SCHEMA_V2 || schemaVersion == SCHEMA_V3); }
 
     /** Şema ile alanların uyumunu denetler; uyumsuzluk {@link IllegalArgumentException} (→ 400 INVALID_REQUEST). */

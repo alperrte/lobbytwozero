@@ -28,11 +28,16 @@ public class SampleIngestion {
      * (422, ihlal eden örneğin sırasıyla) → oturum ve hesap kotası (409) → yazım.
      */
     public SampleOutcome ingest(UUID sessionId, UUID userId, UUID deviceLinkId, UUID batchId,
+            List<TelemetrySample> batch, Instant now) {
+        return ingest(sessionId, userId, deviceLinkId, batchId, batch, now, null);
+    }
+
+    public SampleOutcome ingest(UUID sessionId, UUID userId, UUID deviceLinkId, UUID batchId,
             List<TelemetrySample> batch, Instant now, MeasurementContext context) {
         var session = samples.lockOwnedSession(sessionId, userId).orElseThrow(PerformanceNotFoundException::new);
         if (context != null) {
-            if (!deviceLinkId.equals(session.deviceLinkId())) throw new PerformanceForbiddenException(PerformanceForbiddenException.MEASUREMENT_DEVICE_MISMATCH);
-            if (!context.equals(session.measurementContext())) throw new PerformanceConflictException(PerformanceConflictException.MEASUREMENT_CONTEXT_MISMATCH);
+            if (!deviceLinkId.equals(session.deviceLinkId())) throw new PerformanceForbiddenException("MEASUREMENT_DEVICE_MISMATCH");
+            if (!context.equals(session.measurementContext())) throw new PerformanceConflictException("MEASUREMENT_CONTEXT_MISMATCH");
         }
         SampleBatchRules.requireAccepting(session.status(), session.startedAt(), session.endedAt(), now);
         SampleBatchRules.validate(batch, session.startedAt(), session.endedAt(), now);

@@ -171,7 +171,7 @@ public class PerformanceSessionService {
             var version = hardware.ownedProfileVersion(authorization, request.hardwareProfileId());
             if (version.isEmpty()) throw new PerformanceUnprocessableException(PerformanceUnprocessableException.HARDWARE_PROFILE_NOT_FOUND);
             if (version.getAsLong() != context.hardwareProfileVersion()) {
-                throw new PerformanceConflictException(PerformanceConflictException.MEASUREMENT_PROFILE_VERSION_CHANGED);
+                throw new PerformanceConflictException("MEASUREMENT_PROFILE_VERSION_CHANGED");
             }
             return context;
         }
