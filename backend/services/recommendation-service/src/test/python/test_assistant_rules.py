@@ -10,12 +10,15 @@ SPEC.loader.exec_module(RULES)
 
 
 def data(topic="GAME", intent="SELECT_GAME"):
+    """Geçerli bir temel girdi üretir; testler tek alanı değiştirerek sapmayı denetler."""
     return {"contractVersion": "assistant-v1", "topic": topic, "intent": intent, "locale": "tr",
             "genreProvided": True, "missingFields": [], "minimum": "UNKNOWN",
             "recommended": "UNKNOWN", "compatibility": "UNKNOWN"}
 
 
 class AssistantRulesTest(unittest.TestCase):
+    """Kural motorunun belirleyiciliğini, kapalı şemasını ve FPS/sonuç uydurmadığını doğrular."""
+
     def test_game_is_deterministic_and_does_not_claim_catalog_results(self):
         result = RULES.advise(data())
         self.assertEqual(result, RULES.advise(data()))

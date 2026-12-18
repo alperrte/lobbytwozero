@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { ModalDialog } from "@/shared/components/ui/modal-dialog";
 import { Select } from "@/shared/components/ui/select";
 import { useAssessment } from "../../hooks/use-hardware-recommendation";
@@ -51,7 +51,7 @@ export function AssessmentDialog({ target, onClose }: { target: AssessmentTarget
         </div>
       </div>
       <p className="text-xs leading-5 text-text-secondary">{t("contextNote")}</p>
-      <button type="button" className={buttonClass("primary", "md", "w-full sm:w-auto")} disabled={assessment.pending || assessment.cooldown > 0} aria-busy={assessment.pending} onClick={submit}>
+      <button type="button" className={hardwareButtonClass({ variant: "primary", className: "w-full sm:w-auto" })} disabled={assessment.pending || assessment.cooldown > 0} aria-busy={assessment.pending} onClick={submit}>
         <GenerateLabel pending={assessment.pending} cooldown={assessment.cooldown} idle={assessment.result ? t("reassess") : t("submit")} />
       </button>
       {assessment.error ? <RecommendationError error={assessment.error} compact /> : null}
