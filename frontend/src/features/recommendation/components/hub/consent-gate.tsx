@@ -3,7 +3,7 @@
 import { useId, useMemo, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/features/auth";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -60,10 +60,10 @@ function ConsentRequired({ compact, saving, saveError, onGrant }: { compact: boo
           <li>{t("revocable")}</li>
         </ul>}
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" className={buttonClass("primary", compact ? "sm" : "md")} disabled={saving} aria-busy={saving} onClick={onGrant}>
+          <button type="button" className={hardwareButtonClass({ variant: "primary", size: compact ? "compact" : "default" })} disabled={saving} aria-busy={saving} onClick={onGrant}>
             {saving ? t("saving") : t("grant")}
           </button>
-          <Link href="/profile/settings" className={buttonClass("ghost", compact ? "sm" : "md")}>{t("settings")}</Link>
+          <Link href="/profile/settings" className={hardwareButtonClass({ variant: "ghost", size: compact ? "compact" : "default" })}>{t("settings")}</Link>
         </div>
         {saveError ? <div className="mt-3"><InlineError error={saveError} /></div> : null}
       </div>

@@ -7,15 +7,21 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
+/**
+ * rules-v1 algoritması: tür, kişisel puan, favori ve tamamlanan benzerliği ile katalog sırasını sabit
+ * ağırlıklarla birleştirir (0..10000 ölçeği).
+ */
 @Component
 public class RuleBasedRecommendationEngine implements RecommendationAlgorithm {
+    /** Algoritma sürümü; geçmişe ve analitiğe yazıldığı için ağırlık değişince yeni sürüm açılmalıdır. */
+    public static final String VERSION = "rules-v1";
     private static final Map<Signal, Integer> WEIGHTS = Map.of(
             Signal.FAVORITE_AFFINITY, 40, Signal.RATING_AFFINITY, 30,
             Signal.GENRE_AFFINITY, 20, Signal.COMPLETED_AFFINITY, 10, Signal.CATALOG_POSITION, 100);
 
     @Override
     public String version() {
-        return "rules-v1";
+        return VERSION;
     }
 
     @Override

@@ -116,6 +116,22 @@ class HttpPersonalizationLibrarySignalsTest {
         });
     }
 
+    @Test
+    void uppercaseGenreFilterStillMatchesLowercaseFavoriteGenre() {
+        var http = http(json("{\"items\":[],\"page\":0,\"size\":50,\"totalElements\":0}"));
+        UUID game = new UUID(0, 43);
+        doReturn(json("{\"page\":0,\"includeAdultApplied\":false,\"items\":[{\"adult\":false,\"game\":{\"gameId\":\""
+                + game + "\",\"gameType\":\"MAIN_GAME\"}}]}"))
+                .when(http).get(argThat(uri -> uri != null && uri.getPath().equals("/api/v1/game/games")
+                        && uri.getQuery().contains("genre=rpg")), any());
+        // İstemci "RPG" gönderse de tercih kodu "rpg" olduğundan boş sonuç dönmemeli.
+        var matches = source(http, tokens()).candidates(ACTOR, new Filters("RPG", null, 20));
+        assertThat(matches).singleElement().satisfies(match -> {
+            assertThat(match.gameId()).isEqualTo(game);
+            assertThat(match.matchedGenres()).containsExactly("rpg");
+        });
+    }
+
     private static void candidates(RecommendationHttpClient http) {
         source(http, tokens()).candidates(ACTOR, new Filters(null, null, 20));
     }

@@ -18,6 +18,10 @@ import java.util.Set;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Hardware servisinin profil yanıtını sıkı doğrulayıp alan sözleşmesine çevirir; bozuk veya eksik veri
+ * 503 sayılır.
+ */
 final class HardwareAssessmentResponseReader {
     private HardwareAssessmentResponseReader() { }
 

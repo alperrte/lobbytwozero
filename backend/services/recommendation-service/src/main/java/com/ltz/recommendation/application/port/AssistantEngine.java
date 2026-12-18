@@ -2,6 +2,9 @@ package com.ltz.recommendation.application.port;
 
 import java.util.List;
 
+/**
+ * LTZ Rehber motoru portu; uygulama katmanını Python süreç ayrıntısından ayırır.
+ */
 public interface AssistantEngine {
     Reply advise(Input input);
 

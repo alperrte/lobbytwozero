@@ -6,12 +6,13 @@ import com.ltz.recommendation.application.port.GameMetadataSource;
 import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
 import com.ltz.recommendation.application.port.PlayerCandidateSource;
 import com.ltz.recommendation.application.port.PlayerCandidateSource.Taste;
+import com.ltz.recommendation.application.port.RecommendationAlgorithm;
+import com.ltz.recommendation.application.port.SocialRelationSource;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,8 +26,10 @@ import org.springframework.stereotype.Service;
 /**
  * REC-15: izleyicinin tür ve platform tercihine uyan yaklaşan etkinlikler. Saklanmaz (stateless). Yalnız Event'in
  * gerçekten sunduğu veriye dayanır: PLANNED/ACTIVE ve bitmemiş, kendi düzenlemediği ve Event'in izleyici için
- * {@code joinable} saydığı (zaten katılmamış, dolu olmayan) etkinlikler. Katılım cezası öneriyle ilgisizdir: cezalı
- * kullanıcıya da öneri yapılır (katılım denetimi Event'te). Öneri katılım mutasyonu yapmaz.
+ * {@code joinable} saydığı (zaten katılmamış, dolu olmayan) etkinlikler. İzleyicinin Social'da engellediği
+ * kullanıcıların düzenlediği etkinlikler önerilmez; izleyiciyi engelleyen düzenleyici bu sözleşmeyle görülemez.
+ * Katılım cezası öneriyle ilgisizdir: cezalı kullanıcıya da öneri yapılır (katılım denetimi Event'te). Öneri katılım
+ * mutasyonu yapmaz.
  */
 @Service
 public class EventRecommendationService {
@@ -35,7 +38,6 @@ public class EventRecommendationService {
     public static final int MAX_SIZE = 20;
     static final int GENRE_WEIGHT = 60;
     static final int PLATFORM_WEIGHT = 40;
-    private static final int GAME_BATCH = 100;
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]");
 
     public record Item(UUID eventId, String type, String title, Instant startsAt, Instant endsAt, UUID gameId, int score,
@@ -46,21 +48,24 @@ public class EventRecommendationService {
     private final EventDiscoverySource events;
     private final PlayerCandidateSource viewers;
     private final GameMetadataSource games;
+    private final SocialRelationSource relations;
     private final PersonalizedRecommendationService consent;
     private final RecommendationRateLimiter limits;
     private final Clock clock;
 
     @Autowired
     public EventRecommendationService(EventDiscoverySource events, PlayerCandidateSource viewers, GameMetadataSource games,
-            PersonalizedRecommendationService consent, RecommendationRateLimiter limits) {
-        this(events, viewers, games, consent, limits, Clock.systemUTC());
+            SocialRelationSource relations, PersonalizedRecommendationService consent, RecommendationRateLimiter limits) {
+        this(events, viewers, games, relations, consent, limits, Clock.systemUTC());
     }
 
     EventRecommendationService(EventDiscoverySource events, PlayerCandidateSource viewers, GameMetadataSource games,
-            PersonalizedRecommendationService consent, RecommendationRateLimiter limits, Clock clock) {
+            SocialRelationSource relations, PersonalizedRecommendationService consent, RecommendationRateLimiter limits,
+            Clock clock) {
         this.events = events;
         this.viewers = viewers;
         this.games = games;
+        this.relations = relations;
         this.consent = consent;
         this.limits = limits;
         this.clock = clock;
@@ -77,7 +82,9 @@ public class EventRecommendationService {
         }
         var scan = events.upcoming(actor);
         Instant now = clock.instant();
-        List<Event> open = scan.events().stream().filter(event -> open(event, actor, now)).toList();
+        Set<UUID> blocked = relations.blockedByViewer(actor);
+        List<Event> open = scan.events().stream().filter(event -> open(event, actor, now))
+                .filter(event -> event.organizerId() == null || !blocked.contains(event.organizerId())).toList();
         Map<UUID, List<String>> genres = genres(open);
         List<Item> items = new ArrayList<>();
         for (Event event : open) {
@@ -100,11 +107,7 @@ public class EventRecommendationService {
 
     private Map<UUID, List<String>> genres(List<Event> open) {
         List<UUID> ids = open.stream().map(Event::gameId).filter(java.util.Objects::nonNull).distinct().toList();
-        Map<UUID, List<String>> found = new HashMap<>();
-        for (int from = 0; from < ids.size(); from += GAME_BATCH) {
-            found.putAll(games.genres(List.copyOf(ids.subList(from, Math.min(ids.size(), from + GAME_BATCH)))));
-        }
-        return found;
+        return GameMetadataSource.genresInBatches(games, ids);
     }
 
     static Item score(Taste viewer, Event event, List<String> gameGenres) {
@@ -112,13 +115,13 @@ public class EventRecommendationService {
         Set<String> eventGenres = normalized(gameGenres);
         Set<String> viewerPlatforms = normalized(viewer.platforms());
         Set<String> eventPlatforms = normalized(event.platforms());
-        Set<String> sharedGenres = intersection(viewerGenres, eventGenres);
-        Set<String> sharedPlatforms = intersection(viewerPlatforms, eventPlatforms);
+        Set<String> sharedGenres = SetSimilarity.intersection(viewerGenres, eventGenres);
+        Set<String> sharedPlatforms = SetSimilarity.intersection(viewerPlatforms, eventPlatforms);
         if (sharedGenres.isEmpty() && sharedPlatforms.isEmpty()) return null;
-        long score = GENRE_WEIGHT * jaccard(sharedGenres, viewerGenres, eventGenres)
-                + PLATFORM_WEIGHT * jaccard(sharedPlatforms, viewerPlatforms, eventPlatforms);
+        long score = GENRE_WEIGHT * SetSimilarity.jaccard(sharedGenres, viewerGenres, eventGenres)
+                + PLATFORM_WEIGHT * SetSimilarity.jaccard(sharedPlatforms, viewerPlatforms, eventPlatforms);
         return new Item(event.id(), event.type(), event.title(), event.startsAt(), event.endsAt(), event.gameId(),
-                Math.clamp(score, 1, 10000), List.copyOf(sharedGenres), List.copyOf(sharedPlatforms));
+                Math.clamp(score, 1, RecommendationAlgorithm.SCORE_SCALE), List.copyOf(sharedGenres), List.copyOf(sharedPlatforms));
     }
 
     /** Küçük harf ve harf/rakam dışı karakterler atılır: NINTENDO_SWITCH ile nintendo-switch eşleşir. */
@@ -129,18 +132,6 @@ public class EventRecommendationService {
             if (!key.isEmpty()) result.add(key);
         }
         return result;
-    }
-
-    private static long jaccard(Set<String> shared, Set<String> left, Set<String> right) {
-        Set<String> union = new TreeSet<>(left);
-        union.addAll(right);
-        return union.isEmpty() ? 0 : shared.size() * 100L / union.size();
-    }
-
-    private static Set<String> intersection(Set<String> left, Set<String> right) {
-        Set<String> shared = new TreeSet<>(left);
-        shared.retainAll(right);
-        return shared;
     }
 
     private Result result(List<Item> items, List<String> limitations) {

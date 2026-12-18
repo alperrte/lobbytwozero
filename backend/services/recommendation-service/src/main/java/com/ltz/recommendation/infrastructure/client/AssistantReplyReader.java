@@ -2,6 +2,7 @@ package com.ltz.recommendation.infrastructure.client;
 
 import static com.ltz.recommendation.infrastructure.client.BoundedPythonProcess.failure;
 
+import com.ltz.recommendation.application.port.AssistantContract;
 import com.ltz.recommendation.application.port.AssistantEngine.Input;
 import com.ltz.recommendation.application.port.AssistantEngine.Reply;
 import java.util.List;
@@ -9,8 +10,13 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Python motorunun JSON çıktısını sıkı doğrular (alan kümesi, şablon, adım, mesaj uzunluğu);
+ * beklenmeyen her şey ASSISTANT_INVALID_OUTPUT olarak reddedilir.
+ */
 final class AssistantReplyReader {
-    private static final String INVALID_OUTPUT = "ASSISTANT_INVALID_OUTPUT";
+    static final String INVALID_OUTPUT = "ASSISTANT_INVALID_OUTPUT";
+    private static final int MAX_LIST_SIZE = 4;
     private static final Set<String> FIELDS = Set.of("contractVersion", "algorithmVersion", "topic", "intent", "locale",
             "status", "template", "message", "steps", "missingFields");
     private static final Set<String> TEMPLATES = Set.of("MISSING_INPUT", "GAME_SELECTION", "HARDWARE_DEFICIT",
@@ -33,24 +39,26 @@ final class AssistantReplyReader {
             if (!Set.of("GUIDANCE", "NEEDS_INPUT", "INSUFFICIENT_DATA").contains(status) || !TEMPLATES.contains(template)) {
                 throw failure(INVALID_OUTPUT);
             }
-            var steps = list(value.path("steps"), STEPS, 4);
+            var steps = list(value.path("steps"), STEPS, MAX_LIST_SIZE);
             AssistantPlan.validate(input, status, template, steps);
-            var missing = list(value.path("missingFields"), Set.of("GENRE", "HARDWARE_PROFILE_ID", "GAME_ID", "PLATFORM"), 4);
+            var missing = list(value.path("missingFields"), Set.of("GENRE", "HARDWARE_PROFILE_ID", "GAME_ID", "PLATFORM"),
+                    MAX_LIST_SIZE);
             if (!missing.equals(input.missingFields())) throw failure(INVALID_OUTPUT);
             String message = text(value, "message");
             validateMessage(message);
-            return new Reply(input.contractVersion(), "assistant-rules-v1", input.topic(), input.intent(), input.locale(),
+            return new Reply(input.contractVersion(), AssistantContract.ALGORITHM_VERSION, input.topic(), input.intent(), input.locale(),
                     status, template, message, steps, missing);
         } catch (tools.jackson.core.JacksonException exception) { throw failure(INVALID_OUTPUT, exception); }
     }
 
     private static void validateMessage(String message) {
-        if (message.isBlank() || message.length() > 1500 || message.chars().anyMatch(Character::isISOControl)
+        if (message.isBlank() || message.length() > AssistantContract.MAX_MESSAGE_LENGTH || message.chars().anyMatch(Character::isISOControl)
                 || message.contains("<") || message.contains(">")) throw failure(INVALID_OUTPUT);
     }
 
     private static void binding(JsonNode value, Input input) {
-        if (!"assistant-v1".equals(text(value, "contractVersion")) || !"assistant-rules-v1".equals(text(value, "algorithmVersion"))
+        if (!AssistantContract.CONTRACT_VERSION.equals(text(value, "contractVersion"))
+                || !AssistantContract.ALGORITHM_VERSION.equals(text(value, "algorithmVersion"))
                 || !input.topic().equals(text(value, "topic")) || !input.intent().equals(text(value, "intent"))
                 || !input.locale().equals(text(value, "locale"))) throw failure(INVALID_OUTPUT);
     }

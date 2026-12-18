@@ -2,7 +2,7 @@ import type { IconName } from "@/shared/components/ui/icons";
 import type { AppPathname } from "@/shared/lib/i18n/routing";
 
 /**
- * Global kenar çubuğu navigasyonu: 13 öğe: 3 grup (Genel, Sosyal, Donanım & Performans) ve alta sabit Mesajlar.
+ * Global kenar çubuğu navigasyonu: 12 öğe: 3 grup (Genel, Sosyal, Donanım & Performans) ve alta sabit Mesajlar.
  * Ayarlar bağlantısı ve daralt/genişlet alt bölümdedir; ana listede yer almaz.
  *
  * - Menü, backend servislerine değil kullanıcının göreceği işlevlere göre kurulur; `service`
@@ -13,7 +13,8 @@ import type { AppPathname } from "@/shared/lib/i18n/routing";
  *   "Yakında" etiketi kalkar, bağlantı etkinleşir, aktif sayfa vurgusu otomatik çalışır.
  * - Menüye eklenmeyen servisler: auth, user, mail (mevcut akışlara gömülü), notification
  *   (navbar bildirimleri), admin (yalnız yetkililer için ayrı yüzey).
- * - Arkadaşlar kenar çubuğunda değil, navbar kullanıcı menüsünde (ve profil sayfasının sekmesinde) yer alır.
+ * - Arkadaşlar ve Sana Özel kenar çubuğunda değil, navbar kullanıcı menüsünde yer alır (Arkadaşlar ayrıca profil
+ *   sayfasının sekmesindedir). Sana Özel footer'da bağlantı olarak kaldığı için `forYouNavigation` ayrıca dışa aktarılır.
  * - Donanım Detayı katalogdan açılır; ayrı menü öğesi değildir.
  */
 export type NavLabelKey =
@@ -59,14 +60,7 @@ export const navigationGroups: readonly NavGroup[] = [
       { id: "games", labelKey: "games", icon: "gamepad", service: "game-service", href: "/games" },
       { id: "library", labelKey: "library", icon: "library", service: "library-service", href: "/library" },
       { id: "reviews", labelKey: "reviews", icon: "star", service: "review-service", href: "/reviews" },
-      { id: "news", labelKey: "news", icon: "newspaper", href: "/news", service: "content-service" },
-      {
-        id: "forYou",
-        labelKey: "forYou",
-        icon: "sparkles",
-        service: "recommendation-service",
-        href: "/for-you"
-      }
+      { id: "news", labelKey: "news", icon: "newspaper", href: "/news", service: "content-service" }
     ]
   },
   {
@@ -94,6 +88,18 @@ export const navigationGroups: readonly NavGroup[] = [
     ]
   }
 ];
+
+/**
+ * Sana Özel: kenar çubuğunda değil kullanıcı menüsünde durur; footer bağlantısı ve etiketi bu öğeden okunur.
+ * `primaryNavigation` içinde olmadığı için kenar çubuğu sayımına ve aktif öğe vurgusuna girmez.
+ */
+export const forYouNavigation: NavItem = {
+  id: "forYou",
+  labelKey: "forYou",
+  icon: "sparkles",
+  service: "recommendation-service",
+  href: "/for-you"
+};
 
 /** Alt bölüm: Mesajlar kayan menüde değil, Ayarlar'ın hemen üstünde sabit durur. */
 export const messagesNavigation: NavItem = {

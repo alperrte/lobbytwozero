@@ -11,8 +11,22 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
+/**
+ * Tek oyun için minimum/önerilen gereksinimleri kullanıcının donanım profiliyle karşılaştırır;
+ * kanıtlanamayan her alanı UNKNOWN bırakır, uydurma sıralama yapmaz.
+ */
 @Service
 public class HardwareAssessmentService {
+    /** Gereksinim seviyeleri (Game metadata `level` değerleri). */
+    static final String LEVEL_MINIMUM = "MINIMUM";
+    static final String LEVEL_RECOMMENDED = "RECOMMENDED";
+    /** Kanıtlanamayan her durum bu değerle işaretlenir; "uyumsuz" anlamına gelmez. */
+    static final String UNKNOWN = "UNKNOWN";
+    /** Her donanım yanıtında bulunan ortak sınırlama kodları (tek ve toplu değerlendirme paylaşır). */
+    static final String LIMIT_DECLARED_DATA_ONLY = "DECLARED_TECHNICAL_DATA_ONLY";
+    static final String LIMIT_OS_DRIVERS_NOT_VERIFIED = "OS_DRIVERS_AND_FREE_SPACE_NOT_VERIFIED";
+    static final String LIMIT_NO_MODEL_ORDER = "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER";
+
     private final HardwareAssessmentSource source;
     private final PersonalizedRecommendationService consent;
     private final RecommendationRateLimiter limits;
@@ -40,8 +54,8 @@ public class HardwareAssessmentService {
         consent.verifyConsent(actor);
         var profile = source.profile(actor, profileId);
         var game = source.requirements(actor, gameId, platform);
-        Level minimum = requirements.evaluate(profile, level(game, "MINIMUM"), "MINIMUM");
-        Level recommended = requirements.evaluate(profile, level(game, "RECOMMENDED"), "RECOMMENDED");
+        Level minimum = requirements.evaluate(profile, level(game, LEVEL_MINIMUM), LEVEL_MINIMUM);
+        Level recommended = requirements.evaluate(profile, level(game, LEVEL_RECOMMENDED), LEVEL_RECOMMENDED);
         var compatibility = components.evaluate(profile);
         var fps = fpsEstimator.estimate(actor, profileId, gameId, profile.profileVersion(), resolution, preset, renderingMode);
         boolean suggestLow = minimum.computeStatus() == Status.MEETS && minimum.overallStatus() != Status.BELOW
@@ -49,10 +63,10 @@ public class HardwareAssessmentService {
         var graphics = new Graphics(suggestLow ? "CONDITIONAL" : "INSUFFICIENT_DATA", suggestLow ? "LOW" : null,
                 suggestLow ? "IF_AVAILABLE_START_LOW_AND_MEASURE_NO_FPS_PROMISE" : "MINIMUM_COMPUTE_OR_COMPONENTS_NOT_CONFIRMED");
         return new Assessment(profileId, profile.profileVersion(), gameId, platform, Instant.now(),
-                minimum.overallStatus() == Status.BELOW ? "BELOW_MINIMUM" : "UNKNOWN", minimum, recommended,
+                minimum.overallStatus() == Status.BELOW ? "BELOW_MINIMUM" : UNKNOWN, minimum, recommended,
                 fps, graphics, requirements.upgrades(minimum, recommended), compatibility,
-                List.of("DECLARED_TECHNICAL_DATA_ONLY", "OS_DRIVERS_AND_FREE_SPACE_NOT_VERIFIED",
-                        "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER", "NO_CATALOG_WIDE_HARDWARE_FILTER",
+                List.of(LIMIT_DECLARED_DATA_ONLY, LIMIT_OS_DRIVERS_NOT_VERIFIED,
+                        LIMIT_NO_MODEL_ORDER, "NO_CATALOG_WIDE_HARDWARE_FILTER",
                         "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE"));
     }
 

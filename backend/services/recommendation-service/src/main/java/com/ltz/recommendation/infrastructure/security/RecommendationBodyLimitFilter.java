@@ -9,11 +9,15 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * POST/PUT gövdesini 16 KiB ile sınırlar; aşımda 413 REQUEST_TOO_LARGE ProblemDetail döner, aksi halde
+ * okunan gövdeyi zincire yeniden verir.
+ */
 final class RecommendationBodyLimitFilter extends OncePerRequestFilter {
+    static final int MAX_BODY_BYTES = 16384;
     private final ObjectMapper mapper;
     RecommendationBodyLimitFilter(ObjectMapper mapper) { this.mapper = mapper; }
 
@@ -24,14 +28,10 @@ final class RecommendationBodyLimitFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        byte[] bytes = request.getInputStream().readNBytes(16385);
-        if (bytes.length > 16384) {
-            ProblemDetail body = ProblemDetail.forStatus(413);
-            body.setProperty("code", "REQUEST_TOO_LARGE");
-            response.setStatus(413);
-            response.setContentType("application/problem+json");
-            response.setHeader("Cache-Control", "private, no-store");
-            mapper.writeValue(response.getOutputStream(), body);
+        // Sınırdan bir bayt fazla okunur: yalnız aşımı anlamak yeter, tüm gövdeyi belleğe almaya gerek yok.
+        byte[] bytes = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
+        if (bytes.length > MAX_BODY_BYTES) {
+            RecommendationProblemWriter.write(response, mapper, 413, "REQUEST_TOO_LARGE");
             return;
         }
         chain.doFilter(new HttpServletRequestWrapper(request) {

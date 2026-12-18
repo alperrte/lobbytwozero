@@ -1,5 +1,6 @@
 package com.ltz.recommendation.infrastructure.persistence;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,8 +41,13 @@ class RecommendationSecuritySurfaceTest {
 
     @Test
     void defaultCsrfProtectionRejectsUntrustedMutation() throws Exception {
-        mvc.perform(post("/internal/events").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"userId\":\"00000000-0000-0000-0000-000000000001\"}"))
+        String body = "{\"userId\":\"00000000-0000-0000-0000-000000000001\"}";
+        // Bearer'sız mutasyon CSRF'de durur ama istemcinin oturumu yenileyebilmesi için kimlik hatası (401) döner.
+        mvc.perform(post("/internal/events").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        // CSRF koruması açık kalır: kimliği doğrulanmış ama token'sız/Bearer'sız bağlam yine 403 ile reddedilir.
+        mvc.perform(post("/api/v1/recommendation/games").with(user("untrusted").roles("PLAYER"))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
     }
 }

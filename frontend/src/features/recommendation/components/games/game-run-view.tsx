@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useCatalogTerms, useGameCards, useGameMetadata } from "../../hooks/use-enrichment";
 import { useItemFeedback } from "../../hooks/use-item-feedback";
@@ -15,21 +15,27 @@ import { GameRecommendationCard } from "./game-recommendation-card";
 
 const PAGE = 12;
 
-/** Çalışmanın üst bilgisi: oluşturulma zamanı ve kullanılan filtreler. */
-export function RunMeta({ run }: { run: RecommendationRun }) {
-  const t = useTranslations("Recommendation.games");
-  const format = useFormatter();
+/** Çalışmada kullanılan tür/platform filtrelerinin katalogdaki adları; filtresiz çalışmada boş dizi. */
+export function useRunFilterLabels() {
   const genres = useCatalogTerms("GENRE");
   const platforms = useCatalogTerms("PLATFORM");
   const labels = useLabels();
-  const filters = [
+  return (run: Pick<RecommendationRun, "genre" | "platform">) => [
     run.genre ? labels.term(genres.data, run.genre) : null,
     run.platform ? labels.term(platforms.data, run.platform) : null
   ].filter((entry): entry is string => entry !== null);
-  return <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary">
+}
+
+/** Çalışmanın üst bilgisi: oluşturulma zamanı, kullanılan filtreler ve (varsa) sonucun sınırları küçük katlanır not olarak. */
+export function RunMeta({ run }: { run: RecommendationRun }) {
+  const t = useTranslations("Recommendation.games");
+  const format = useFormatter();
+  const filters = useRunFilterLabels()(run);
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-secondary">
     <span>{t("createdAt", { date: format.dateTime(new Date(run.createdAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>
     <span>{filters.length ? t("filtersUsed", { filters: filters.join(", ") }) : t("noFilters")}</span>
-  </p>;
+    <LimitationsNotice codes={run.limitations} />
+  </div>;
 }
 
 /**
@@ -50,16 +56,12 @@ export function GameRunView({ run, fresh = false }: { run: RecommendationRun; fr
   const views = toGameViews(shown, cards, metadata.data);
 
   if (run.status === "EMPTY" || run.items.length === 0) {
-    return <div className="space-y-4">
-      <RecommendationEmpty icon="gamepad" title={t("emptyRunTitle")} description={t("emptyRunDescription")}>
-        <Link href="/profile/edit" className={buttonClass("secondary", "md")}>{t("editProfile")}</Link>
-      </RecommendationEmpty>
-      <LimitationsNotice codes={run.limitations} />
-    </div>;
+    return <RecommendationEmpty icon="gamepad" title={t("emptyRunTitle")} description={t("emptyRunDescription")}>
+      <Link href="/profile/edit" className={hardwareButtonClass({ variant: "secondary" })}>{t("editProfile")}</Link>
+    </RecommendationEmpty>;
   }
 
   return <div className="space-y-5">
-    <LimitationsNotice codes={run.limitations} />
     {cards.failed ? <p className="text-sm text-text-secondary">{t("detailsUnavailable")}</p> : null}
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("listLabel")}>
       {views.map((view) => {
@@ -74,7 +76,7 @@ export function GameRunView({ run, fresh = false }: { run: RecommendationRun; fr
       })}
     </ul>
     {visible < run.items.length
-      ? <div className="flex justify-center"><button type="button" className={buttonClass("secondary", "md")} onClick={() => setVisible((count) => count + PAGE)}>{t("showMore", { count: Math.min(PAGE, run.items.length - visible) })}</button></div>
+      ? <div className="flex justify-center"><button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setVisible((count) => count + PAGE)}>{t("showMore", { count: Math.min(PAGE, run.items.length - visible) })}</button></div>
       : null}
   </div>;
 }

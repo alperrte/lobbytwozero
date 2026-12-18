@@ -62,6 +62,17 @@ describe("yardımcı göstergeler", () => {
     expect(items).toEqual([tr.Recommendation.limitations.VIEWER_PREFERENCES_MISSING, tr.Recommendation.limitations.UNKNOWN]);
   });
 
+  it("sınırlamalar büyük kart değil, kapalı başlayan küçük bir açılır bilgidir", () => {
+    wrap(<LimitationsNotice codes={["VIEWER_PREFERENCES_MISSING"]} />);
+    const details = document.querySelector("details") as HTMLDetailsElement;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.className).toContain("text-xs");
+    expect(screen.getByText(tr.Recommendation.limitations.title)).toBeInTheDocument();
+    fireEvent.click(details.querySelector("summary") as HTMLElement);
+    expect(details.open).toBe(true);
+  });
+
   it("sıra rozeti yüzde değil sıra okur", () => {
     wrap(<RankBadge rank={3} />);
     expect(screen.getByLabelText("3. sıra")).toHaveTextContent("#3");

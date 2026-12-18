@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { GameCover, coverOf } from "@/features/game/components/game-cover";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -32,7 +32,7 @@ export function EventSuggestionCard({ view, compact = false }: { view: EventSugg
   const typeLabel = t.has(`type.${event.type}`) ? t(`type.${event.type}`) : event.type;
   const joined = join.outcome === "JOINED" || join.outcome === "ALREADY_JOINED";
 
-  return <article aria-labelledby={titleId} className={cn(panelClass, "flex min-w-0 flex-col overflow-hidden")}>
+  return <article aria-labelledby={titleId} className={cn(panelClass, "flex h-full min-w-0 flex-col overflow-hidden")}>
     {!compact && game ? <GameCover url={coverOf(game)} className="border-b border-border" /> : null}
     <div className={cn("flex min-w-0 flex-1 flex-col gap-3", compact ? "p-3" : "p-4")}>
       <div className="min-w-0">
@@ -57,7 +57,7 @@ export function EventSuggestionCard({ view, compact = false }: { view: EventSugg
           ? <p role="status" className="flex min-h-9 items-center justify-center gap-1.5 rounded-control border border-border px-3 text-sm text-text-secondary"><Icon name="check" className="size-4 shrink-0 text-success" />{t(`outcome.${join.outcome}`)}</p>
           : join.outcome
             ? <p role="status" className="flex min-h-9 items-center justify-center gap-1.5 rounded-control border border-border px-3 text-center text-sm text-text-secondary"><Icon name="info" className="size-4 shrink-0" />{t(`outcome.${join.outcome}`)}</p>
-            : <button type="button" className={buttonClass("primary", "sm", "w-full")} disabled={join.pending || join.cooldown > 0} aria-busy={join.pending} aria-label={t("joinLabel", { title: event.title })} onClick={() => void join.join()}>
+            : <button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact", className: "w-full" })} disabled={join.pending || join.cooldown > 0} aria-busy={join.pending} aria-label={t("joinLabel", { title: event.title })} onClick={() => void join.join()}>
               {join.pending ? common("working") : join.cooldown > 0 ? common("retryIn", { seconds: join.cooldown }) : t("join")}
             </button>}
         <InlineError error={join.error} />

@@ -7,6 +7,9 @@ import java.util.UUID;
 
 /** Servis içinde kullanılan sürümlü algoritma sınırı; HTTP veya güvenilir veri kaynağı değildir. */
 public interface RecommendationAlgorithm {
+    /** Tüm sinyal, katkı ve skorların ortak üst sınırı; 10000 tam eşleşme (%100) anlamına gelir. */
+    int SCORE_SCALE = 10000;
+
     String version();
 
     List<Item> rank(Input input);
@@ -19,7 +22,7 @@ public interface RecommendationAlgorithm {
         public Candidate {
             Objects.requireNonNull(targetId, "targetId");
             signals = Map.copyOf(signals);
-            if (signals.values().stream().anyMatch(value -> value < 0 || value > 10000)) {
+            if (signals.values().stream().anyMatch(value -> value < 0 || value > SCORE_SCALE)) {
                 throw new IllegalArgumentException("Signal must be between 0 and 10000");
             }
             if (signals.containsKey(Signal.CATALOG_POSITION) && signals.size() != 1) {
@@ -44,7 +47,7 @@ public interface RecommendationAlgorithm {
     record Reason(Signal signal, int contribution) {
         public Reason {
             Objects.requireNonNull(signal, "signal");
-            if (contribution < 1 || contribution > 10000) {
+            if (contribution < 1 || contribution > SCORE_SCALE) {
                 throw new IllegalArgumentException("Invalid contribution");
             }
         }
@@ -54,7 +57,7 @@ public interface RecommendationAlgorithm {
         public Item {
             Objects.requireNonNull(targetId, "targetId");
             reasons = List.copyOf(reasons);
-            if (score < 1 || score > 10000 || rank < 1 || rank > 50
+            if (score < 1 || score > SCORE_SCALE || rank < 1 || rank > 50
                     || reasons.stream().mapToInt(Reason::contribution).sum() != score
                     || reasons.stream().map(Reason::signal).distinct().count() != reasons.size()) {
                 throw new IllegalArgumentException("Invalid ranking or explanation");

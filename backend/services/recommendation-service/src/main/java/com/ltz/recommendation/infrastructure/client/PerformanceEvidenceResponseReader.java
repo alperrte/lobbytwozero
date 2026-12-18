@@ -6,6 +6,7 @@ import static com.ltz.recommendation.infrastructure.client.AssessmentValues.inst
 import static com.ltz.recommendation.infrastructure.client.AssessmentValues.invalid;
 import static com.ltz.recommendation.infrastructure.client.AssessmentValues.uuid;
 
+import com.ltz.recommendation.application.port.FpsEvidenceContract;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.Evidence;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.EvidenceContext;
 import java.time.Duration;
@@ -15,8 +16,11 @@ import java.util.List;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Performance servisinin FPS kanıt yanıtını doğrular; yöntem ve kaynak alanları beklenen sabitlerle
+ * eşleşmezse reddeder.
+ */
 final class PerformanceEvidenceResponseReader {
-    static final String METHOD = "SESSION_MEDIAN_P10_P90_IQR_1_5_V1";
     private static final Set<String> LIMITATIONS = Set.of("DEVICE_CONTEXT_NOT_ATTESTED", "GAME_BUILD_AND_BACKGROUND_LOAD_UNCONTROLLED",
             "HISTORICAL_RANGE_NOT_CURRENT_MEASUREMENT", "MAX_20_SESSIONS_600_SAMPLES_30_DAYS");
     private PerformanceEvidenceResponseReader() { }
@@ -47,9 +51,10 @@ final class PerformanceEvidenceResponseReader {
     private static void binding(JsonNode value, EvidenceContext context) {
         if (!context.gameId().equals(uuid(value.path("gameId"))) || !context.profileId().equals(uuid(value.path("hardwareProfileId")))
                 || context.profileVersion() != count(value.path("hardwareProfileVersion"))) throw invalid();
-        var expected = java.util.Map.of("contractVersion", "fps-evidence-v1", "resolution", context.resolution(),
-                "graphicsPreset", context.graphicsPreset(), "renderingMode", context.renderingMode(), "source", "AUTHENTICATED_DEVICE",
-                "contextVerification", "OWNER_SNAPSHOT_DEVICE_DECLARATION", "method", METHOD, "confidenceCeiling", "LOW");
+        var expected = java.util.Map.of("contractVersion", FpsEvidenceContract.FPS_EVIDENCE_CONTRACT, "resolution", context.resolution(),
+                "graphicsPreset", context.graphicsPreset(), "renderingMode", context.renderingMode(), "source", FpsEvidenceContract.FPS_EVIDENCE_SOURCE,
+                "contextVerification", FpsEvidenceContract.FPS_CONTEXT_VERIFICATION,
+                "method", FpsEvidenceContract.FPS_EVIDENCE_METHOD, "confidenceCeiling", "LOW");
         expected.forEach((key, text) -> {
             if (!value.path(key).isString() || !text.equals(value.path(key).asString())) throw invalid();
         });

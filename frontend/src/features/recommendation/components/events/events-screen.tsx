@@ -11,7 +11,7 @@ export function EventsScreen() {
   const t = useTranslations("Recommendation.events");
   const headingId = useId();
   return <section aria-labelledby={headingId}>
-    <SectionHeading id={headingId} title={t("title")} description={t("description")} />
+    <SectionHeading id={headingId} title={t("title")} srOnly />
     <EventSuggestions size={SIZE_LIMITS.events.fallback} />
   </section>;
 }

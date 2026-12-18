@@ -14,8 +14,15 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * LTZ Rehber motorunu paketlenmiş assistant_rules.py ile çalıştırır; eşzamanlı süreç sayısı ve süre
+ * sınırlıdır, slot yoksa ASSISTANT_BUSY ile 503 döner.
+ */
 @Component
 public class PythonAssistantEngine implements AssistantEngine, AutoCloseable {
+    /** Eşzamanlı Python süreci sayısı ve istek başına izin verilen en uzun süre (ms). */
+    private static final int MAX_CONCURRENT_PROCESSES = 2;
+    private static final long MAX_TIMEOUT_MS = 2000;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final String executable;
     private final long timeoutMs;
@@ -25,11 +32,11 @@ public class PythonAssistantEngine implements AssistantEngine, AutoCloseable {
     @Autowired
     public PythonAssistantEngine(@Value("${ltz.recommendation.assistant.python-executable:python3}") String executable,
             @Value("${ltz.recommendation.assistant.timeout-ms:2000}") long timeoutMs) {
-        this(executable, timeoutMs, new Semaphore(2));
+        this(executable, timeoutMs, new Semaphore(MAX_CONCURRENT_PROCESSES));
     }
 
     PythonAssistantEngine(String executable, long timeoutMs, Semaphore slots) {
-        if (executable == null || executable.isBlank() || timeoutMs < 1 || timeoutMs > 2000) {
+        if (executable == null || executable.isBlank() || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
             throw new IllegalArgumentException("Invalid assistant runtime configuration");
         }
         this.executable = executable;

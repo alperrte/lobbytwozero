@@ -1,12 +1,17 @@
 package com.ltz.recommendation.application.service;
 
+import com.ltz.recommendation.application.port.AssistantContract;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * LTZ Rehber girdisinin doğrulanmış hali; geçersiz konu/niyet/alan birleşimi daha oluşturulurken
+ * reddedilir.
+ */
 public record AssistantQuery(String contractVersion, String topic, String intent, String locale, String genre,
         UUID hardwareProfileId, UUID gameId, String platform) {
     public AssistantQuery {
-        if (!"assistant-v1".equals(contractVersion) || !Set.of("tr", "en").contains(locale == null ? "" : locale)) {
+        if (!AssistantContract.CONTRACT_VERSION.equals(contractVersion) || !Set.of("tr", "en").contains(locale == null ? "" : locale)) {
             throw new IllegalArgumentException("Unsupported assistant contract");
         }
         validateIntent(topic, intent);

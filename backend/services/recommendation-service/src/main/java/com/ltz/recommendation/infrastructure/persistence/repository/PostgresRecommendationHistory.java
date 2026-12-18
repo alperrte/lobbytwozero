@@ -15,11 +15,23 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Öneri geçmişini PostgreSQL'de saklar; hesap başına tek yazar (advisory lock), 500 canlı run sınırı
+ * ve 30 gün saklama burada uygulanır.
+ */
 @Repository
 public class PostgresRecommendationHistory implements RecommendationHistory {
+    private static final int MAX_ACTIVE_RUNS = 500;
+    private static final int RETENTION_DAYS = 30;
+    private static final int PURGE_BATCH_SIZE = 1000;
+    private static final long PURGE_INTERVAL_MS = 60000;
     private final JdbcTemplate jdbc;
     public PostgresRecommendationHistory(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /**
+     * Aynı hesabın eşzamanlı üretimlerini sıraya sokar: 500 run sınırı ve saklama kontrolü ancak tek yazarla
+     * tutarlı olur. Kilit işlem sonunda otomatik bırakılır; yalnız çağıran işlemin içinde anlamlıdır.
+     */
     @Override
     public void lockAccount(UUID accountId) {
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", accountId.toString());
@@ -29,12 +41,12 @@ public class PostgresRecommendationHistory implements RecommendationHistory {
     public Run save(UUID owner, Run run) {
         Long count = jdbc.queryForObject("SELECT count(*) FROM recommendation_runs WHERE user_id = ? AND expires_at > now()",
                 Long.class, owner);
-        if (count != null && count >= 500) throw new RecommendationRequestException(429, "HISTORY_LIMIT_REACHED");
+        if (count != null && count >= MAX_ACTIVE_RUNS) throw new RecommendationRequestException(429, "HISTORY_LIMIT_REACHED");
         jdbc.update("""
                 INSERT INTO recommendation_runs(id,user_id,algorithm_version,genre,platform,result_limit,created_at,expires_at)
                 VALUES (?,?,?,?,?,?,?,?)
                 """, run.runId(), owner, run.algorithmVersion(), run.filters().genre(), run.filters().platform(),
-                run.filters().size(), Timestamp.from(run.createdAt()), Timestamp.from(run.createdAt().plus(30, ChronoUnit.DAYS)));
+                run.filters().size(), Timestamp.from(run.createdAt()), Timestamp.from(run.createdAt().plus(RETENTION_DAYS, ChronoUnit.DAYS)));
         jdbc.batchUpdate("""
                 INSERT INTO recommendation_items(id,run_id,game_id,score,rank,matched_genres) VALUES (?,?,?,?,?,?)
                 """, run.items(), Math.max(1, run.items().size()), (statement, item) -> {
@@ -90,6 +102,10 @@ public class PostgresRecommendationHistory implements RecommendationHistory {
         return new Page(page, more ? page.getLast().runId() : null);
     }
 
+    /**
+     * Geri bildirimi iyimser sürüm kontrolüyle yazar: aynı değer tekrar gelirse işlem idempotenttir (olduğu gibi
+     * döner), farklı değerde istemcinin bildiği sürüm güncel değilse 409 döner ki eşzamanlı güncelleme ezilmesin.
+     */
     @Override
     public Feedback feedback(UUID owner, UUID runId, UUID itemId, FeedbackValue value, long version) {
         Feedback previous = readFeedback(owner, runId, itemId);
@@ -132,16 +148,18 @@ public class PostgresRecommendationHistory implements RecommendationHistory {
                 """, UUID.class, owner));
     }
 
-    @Scheduled(fixedDelay = 60000)
+    @Scheduled(fixedDelay = PURGE_INTERVAL_MS)
     @Transactional
     public void purgeExpired() {
+        // Silme sınırlı parçalarla yapılır; büyük birikimde tek işlem uzun süre satır kilidi tutmasın.
         jdbc.update("DELETE FROM recommendation_runs WHERE id IN "
-                + "(SELECT id FROM recommendation_runs WHERE expires_at<=now() ORDER BY expires_at LIMIT 1000)");
+                + "(SELECT id FROM recommendation_runs WHERE expires_at<=now() ORDER BY expires_at LIMIT ?)", PURGE_BATCH_SIZE);
     }
 
     private static Summary summary(ResultSet row, int index) throws SQLException {
         return new Summary(row.getObject("id", UUID.class), row.getString("algorithm_version"),
-                row.getTimestamp("created_at").toInstant(), row.getInt("result_count"));
+                row.getTimestamp("created_at").toInstant(), row.getString("genre"), row.getString("platform"),
+                row.getInt("result_count"));
     }
     private static RecommendationRequestException notFound() { return new RecommendationRequestException(404, "RECOMMENDATION_NOT_FOUND"); }
 }

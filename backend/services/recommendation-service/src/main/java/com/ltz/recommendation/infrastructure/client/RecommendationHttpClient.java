@@ -15,8 +15,14 @@ import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Dış servis çağrıları için sabit origin, sınırlı gövde, yönlendirmesiz ve yeniden denemesiz HTTP
+ * istemcisi; 404/403 sabit koda, diğer her hata SOURCE_UNAVAILABLE'a çevrilir.
+ */
 @Component
 public class RecommendationHttpClient {
+    /** Aşağı akış yanıtının kabul edilen en büyük boyutu; aşan yanıt kaynak hatası sayılır. */
+    private static final int MAX_REPLY_BYTES = 262144;
     private final RestClient client;
     private final ObjectMapper mapper;
 
@@ -47,8 +53,9 @@ public class RecommendationHttpClient {
 
     private JsonNode readReply(ClientHttpResponse response, boolean resourceLookup) throws IOException {
         requireJsonOk(response, resourceLookup);
-        byte[] bytes = response.getBody().readNBytes(262145);
-        if (bytes.length > 262144) throw unavailable();
+        // Bir bayt fazla okunur; yalnız sınırın aşıldığını anlamak yeter, yanıtın tamamı belleğe alınmaz.
+        byte[] bytes = response.getBody().readNBytes(MAX_REPLY_BYTES + 1);
+        if (bytes.length > MAX_REPLY_BYTES) throw unavailable();
         JsonNode reply = mapper.readTree(bytes);
         if (reply == null || !reply.isObject()) throw unavailable();
         return reply;

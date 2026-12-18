@@ -4,6 +4,10 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Auth servisi bağlantı ayarları (origin, issuer, audience, zaman aşımı); geçersiz origin veya zaman
+ * aşımı açılışta reddedilir.
+ */
 @ConfigurationProperties("ltz.recommendation.auth")
 public record RecommendationAuthProperties(URI serviceUrl, String issuer, String audience,
         Duration connectTimeout, Duration readTimeout) {

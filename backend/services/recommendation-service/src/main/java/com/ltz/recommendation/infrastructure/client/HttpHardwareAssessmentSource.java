@@ -9,6 +9,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
+/**
+ * Hardware profilini ve Game metadata'sını kullanıcı token'ıyla, Performance referans/kanıtını hesaba
+ * bağlı servis token'ıyla okur; yabancı profil 404 olarak yansır (IDOR koruması Hardware'dedir).
+ */
 @Component
 public class HttpHardwareAssessmentSource implements HardwareAssessmentSource {
     private final RecommendationHttpClient http;

@@ -21,15 +21,15 @@ export function useTermOptions(kind: "GENRE" | "PLATFORM", allLabel: string): { 
 
 /**
  * Oyun önerisi filtreleri. Tür/platform seçenekleri Game Service kataloğundan gelir (backend aynı kodlarla eşleştirir);
- * katalog alınamazsa yalnız "Tümü" kalır ve bu durum açıkça yazılır.
+ * katalog alınamazsa yalnız "Tümü" kalır ve bu durum açıkça yazılır. `stack`: dar pencerede (diyalog) tek sütun.
  */
-export function GameFilters({ value, onChange, sizes, disabled }: { value: GameFilterValue; onChange: (value: GameFilterValue) => void; sizes: readonly number[]; disabled?: boolean }) {
+export function GameFilters({ value, onChange, sizes, disabled, layout = "row" }: { value: GameFilterValue; onChange: (value: GameFilterValue) => void; sizes: readonly number[]; disabled?: boolean; layout?: "row" | "stack" }) {
   const t = useTranslations("Recommendation.filters");
   const id = useId();
   const genres = useTermOptions("GENRE", t("allGenres"));
   const platforms = useTermOptions("PLATFORM", t("allPlatforms"));
   const sizeOptions = sizes.map((size) => ({ value: String(size), label: t("sizeOption", { count: size }) }));
-  return <div className="grid gap-4 sm:grid-cols-3">
+  return <div className={layout === "stack" ? "grid gap-4" : "grid gap-4 sm:grid-cols-3"}>
     <div className="min-w-0">
       <label htmlFor={`${id}-genre`} className="mb-1.5 block text-sm font-medium">{t("genre")}</label>
       <Select id={`${id}-genre`} options={genres.options} value={value.genre} disabled={disabled} onChange={(genre) => onChange({ ...value, genre })} className="w-full" />
@@ -42,6 +42,6 @@ export function GameFilters({ value, onChange, sizes, disabled }: { value: GameF
       <label htmlFor={`${id}-size`} className="mb-1.5 block text-sm font-medium">{t("size")}</label>
       <Select id={`${id}-size`} options={sizeOptions} value={String(value.size)} disabled={disabled} onChange={(size) => onChange({ ...value, size: Number(size) })} className="w-full" />
     </div>
-    {genres.failed || platforms.failed ? <p className="text-xs text-text-secondary sm:col-span-3">{t("termsUnavailable")}</p> : null}
+    {genres.failed || platforms.failed ? <p className={layout === "stack" ? "text-xs text-text-secondary" : "text-xs text-text-secondary sm:col-span-3"}>{t("termsUnavailable")}</p> : null}
   </div>;
 }

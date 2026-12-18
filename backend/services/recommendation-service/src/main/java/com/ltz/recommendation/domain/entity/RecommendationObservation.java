@@ -11,6 +11,10 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Kimliksiz öneri ölçümü (çalışma sonucu, aday/sonuç sayısı, toplam skor); kullanıcı veya oyun bilgisi
+ * tutulmaz.
+ */
 @Entity
 @Table(name = "recommendation_observations")
 public class RecommendationObservation {

@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Icon } from "@/shared/components/ui/icons";
+import { ModalDialog } from "@/shared/components/ui/modal-dialog";
 import { Link } from "@/shared/lib/i18n/navigation";
-import { cn } from "@/shared/utils/cn";
 import { useRecommendationQuery } from "../../hooks/use-recommendation-query";
 import { useGenerateRun, useLatestRun } from "../../hooks/use-runs";
 import { GAME_SIZE_OPTIONS, PLATFORM_PATTERN, clampSize, optionalCode } from "../../schemas/filters";
 import { enrichmentApi } from "../../services/enrichment-api";
-import { InlineError, RecommendationEmpty, RecommendationError, RecommendationSkeleton, SectionHeading, panelClass } from "../recommendation-ui";
+import { InlineError, RecommendationEmpty, RecommendationError, RecommendationSkeleton, SectionHeading } from "../recommendation-ui";
 import { GameFilters, type GameFilterValue } from "./game-filters";
 import { GameRunView, RunMeta } from "./game-run-view";
 
@@ -23,55 +23,59 @@ export function GenerateLabel({ pending, cooldown, idle }: { pending: boolean; c
 }
 
 /**
- * Kişisel oyun önerileri. Sayfa açılışında profil tercihleri ve son kayıtlı çalışma okunur; yeni öneri "Öneri oluştur" ile
- * üretilir (her üretim geçmişe yazılır ve dakikalık kotadan düşer).
+ * Kişisel oyun önerileri. Sayfa açılışında profil tercihleri ve son kayıtlı çalışma okunur; yeni öneri yalnız
+ * "Yeni öneri oluştur" penceresindeki "Oluştur" ile üretilir (her üretim geçmişe yazılır ve dakikalık kotadan düşer).
+ * Pencereyi açmak istek göndermez; filtreler pencere kapanıp açılsa da korunur.
  */
 export function GamesScreen() {
   const t = useTranslations("Recommendation.games");
-  const headingId = useId();
+  const common = useTranslations("Recommendation.common");
   const resultId = useId();
   const preferenceHintId = useId();
+  const noteId = useId();
   const resultSection = useRef<HTMLElement>(null);
+  const focusResultOnClose = useRef(false);
   const preferences = useRecommendationQuery("games:favorite-genres", enrichmentApi.hasFavoriteGenres);
   const latest = useLatestRun();
   const generator = useGenerateRun();
+  const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState<GameFilterValue>({ genre: "", platform: "", size: 12 });
   const run = generator.run ?? latest.data ?? null;
   const fresh = generator.run !== undefined;
   const usesCatalog = preferences.data === false;
 
+  // Pencere kapanınca ModalDialog odağı açan düğmeye geri verir (unmount temizliği); sonuç alanına odak bundan SONRA taşınır.
   useEffect(() => {
-    if (generator.run) resultSection.current?.focus();
-  }, [generator.run]);
+    if (open || !focusResultOnClose.current) return;
+    focusResultOnClose.current = false;
+    resultSection.current?.focus();
+  }, [open]);
 
-  async function generate() {
-    await generator.generate({
+  async function generate(event: FormEvent) {
+    event.preventDefault();
+    const result = await generator.generate({
       genre: optionalCode(filters.genre),
       platform: optionalCode(filters.platform, PLATFORM_PATTERN),
       size: clampSize("games", filters.size)
     });
+    // Hata olursa pencere açık kalır ve hata orada görünür; yalnız başarıda kapanıp sonuca gidilir.
+    if (result?.ok) {
+      focusResultOnClose.current = true;
+      setOpen(false);
+    }
   }
 
-  return <div className="space-y-10">
-    <section aria-labelledby={headingId} className={cn(panelClass, "p-5 sm:p-6")}>
-      <SectionHeading id={headingId} title={t("generateTitle")} description={t("generateDescription")} />
-      <GameFilters value={filters} onChange={setFilters} sizes={GAME_SIZE_OPTIONS} disabled={generator.pending} />
-      {usesCatalog ? <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p id={preferenceHintId} role="status" className="text-sm text-text-secondary">{t("missingFavoriteGenres")}</p>
-        <Link href="/profile/edit" className={buttonClass("secondary", "sm")}>{t("editProfile")}</Link>
-      </div> : null}
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" className={buttonClass("primary", "md")} disabled={generator.pending || generator.cooldown > 0} aria-busy={generator.pending} aria-describedby={usesCatalog ? `${preferenceHintId} ${headingId}-note` : `${headingId}-note`} onClick={() => void generate()}>
-          <Icon name="sparkles" className="size-4" />
-          <GenerateLabel pending={generator.pending} cooldown={generator.cooldown} idle={t("generate")} />
-        </button>
-        <InlineError error={generator.error} />
-      </div>
-      <p id={`${headingId}-note`} className="mt-3 text-xs leading-5 text-text-secondary">{t("generateNote")}</p>
-    </section>
+  const blocked = generator.pending || generator.cooldown > 0;
 
+  return <div className="space-y-6">
     <section ref={resultSection} tabIndex={-1} aria-labelledby={resultId} aria-busy={latest.loading && !generator.run} className="scroll-mt-24">
-      <SectionHeading id={resultId} title={fresh ? t("freshTitle") : t("latestTitle")} action={<Link href="/for-you/history" className={buttonClass("ghost", "sm")}><Icon name="clock" className="size-4" />{t("openHistory")}</Link>} />
+      <SectionHeading id={resultId} title={fresh ? t("freshTitle") : t("latestTitle")} action={<>
+        <Link href="/for-you/history" className={hardwareButtonClass({ variant: "ghost", size: "compact" })}><Icon name="clock" className="size-4" />{t("openHistory")}</Link>
+        <button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact" })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <Icon name="sparkles" className="size-4" />
+          {t("generateTitle")}
+        </button>
+      </>} />
       {run ? <div className="mb-5"><RunMeta run={run} /></div> : null}
       {run
         ? <GameRunView key={run.runId} run={run} fresh={fresh} />
@@ -81,5 +85,24 @@ export function GamesScreen() {
             ? <RecommendationError error={latest.error} retry={latest.reload} />
             : <RecommendationEmpty icon="sparkles" title={t("noRunTitle")} description={t("noRunDescription")} />}
     </section>
+
+    {open ? <ModalDialog title={t("generateTitle")} description={t("generateDescription")} onClose={() => setOpen(false)} dismissible={!generator.pending} closeLabel={common("close")}>
+      <form onSubmit={(event) => void generate(event)} className="space-y-4">
+        <GameFilters value={filters} onChange={setFilters} sizes={GAME_SIZE_OPTIONS} disabled={generator.pending} layout="stack" />
+        {usesCatalog ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p id={preferenceHintId} role="status" className="text-sm text-text-secondary">{t("missingFavoriteGenres")}</p>
+          <Link href="/profile/edit" className={hardwareButtonClass({ variant: "secondary", size: "compact" })}>{t("editProfile")}</Link>
+        </div> : null}
+        <p id={noteId} className="text-xs leading-5 text-text-secondary">{t("generateNote")}</p>
+        <InlineError error={generator.error} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <button type="button" className={hardwareButtonClass({ variant: "outline" })} disabled={generator.pending} onClick={() => setOpen(false)}>{common("cancel")}</button>
+          <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={blocked} aria-busy={generator.pending} aria-describedby={usesCatalog ? `${preferenceHintId} ${noteId}` : noteId}>
+            <Icon name="sparkles" className="size-4" />
+            <GenerateLabel pending={generator.pending} cooldown={generator.cooldown} idle={t("generate")} />
+          </button>
+        </div>
+      </form>
+    </ModalDialog> : null}
   </div>;
 }

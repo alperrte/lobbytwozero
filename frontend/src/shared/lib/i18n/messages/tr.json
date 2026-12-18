@@ -503,10 +503,11 @@
       "items": {
         "info": "Profil bilgisi",
         "profile": "Profilim",
-        "friends": "Arkadaşlar",
+        "friends": "Arkadaşlarım",
         "account": "Hesap ayarları",
         "logout": "Çıkış yap",
-        "computers": "Bilgisayarlarım"
+        "computers": "Bilgisayarlarım",
+        "forYou": "Sana Özel"
       },
       "logoutConfirm": {
         "title": "Çıkış yapıyorsun",
@@ -4733,32 +4734,25 @@
     },
     "sections": {
       "overview": {
-        "title": "Sana Özel",
-        "description": "Tercihlerine, puanlarına ve donanımına göre hazırlanan öneriler. Yeni öneri yalnız sen istediğinde oluşturulur."
+        "title": "Sana Özel"
       },
       "games": {
-        "title": "Sana özel oyunlar",
-        "description": "Puanladığın oyunların türlerinden yola çıkan kişisel oyun önerileri."
+        "title": "Sana özel oyunlar"
       },
       "hardware": {
-        "title": "Donanımına uygun oyunlar",
-        "description": "Kayıtlı bilgisayarının beyan edilen CPU, GPU ve RAM bilgisi oyunların minimum gereksinimiyle karşılaştırılır."
+        "title": "Donanımına uygun oyunlar"
       },
       "friends": {
-        "title": "Arkadaş önerileri",
-        "description": "Ortak tür, platform ve oyuncu tipine göre tanışabileceğin oyuncular."
+        "title": "Arkadaş önerileri"
       },
       "players": {
-        "title": "Benzer oyuncular",
-        "description": "Oyun tercihleri seninkine benzeyen oyuncular. Arkadaşların bu listede yer almaz."
+        "title": "Benzer oyuncular"
       },
       "events": {
-        "title": "Sana uygun etkinlikler",
-        "description": "İlgi alanlarınla örtüşen, katılıma açık yaklaşan etkinlikler."
+        "title": "Sana uygun etkinlikler"
       },
       "history": {
-        "title": "Öneri geçmişi",
-        "description": "Son 30 gün içinde oluşturduğun oyun önerileri ve verdiğin geri bildirimler."
+        "title": "Öneri geçmişi"
       }
     },
     "guide": {
@@ -4831,7 +4825,8 @@
       "retryIn": "{seconds} sn sonra tekrar dene",
       "retry": "Tekrar dene",
       "rank": "{rank}. sıra",
-      "close": "Kapat"
+      "close": "Kapat",
+      "cancel": "Vazgeç"
     },
     "consent": {
       "title": "Kişisel öneriler için izin gerekiyor",
@@ -4845,24 +4840,14 @@
     },
     "overview": {
       "gamesTitle": "Son oyun önerilerin",
-      "gamesDescription": "En son oluşturduğun öneri listesinden ilk oyunlar.",
       "openGames": "Tüm oyun önerileri",
       "noRunTitle": "Henüz oyun önerin yok",
       "noRunDescription": "Oyun önerileri yalnız sen istediğinde oluşturulur. Tür ve platform seçip ilk listeni oluştur.",
       "createFirst": "Oyun önerisi oluştur",
       "friendsTitle": "Tanışabileceğin oyuncular",
-      "friendsDescription": "Ortak ilgi alanlarına göre arkadaş önerileri.",
       "openFriends": "Tüm arkadaş önerileri",
       "eventsTitle": "Sana uygun etkinlikler",
-      "eventsDescription": "Katılıma açık, ilgi alanlarınla örtüşen etkinlikler.",
-      "openEvents": "Tüm etkinlikler",
-      "moreTitle": "Diğer öneriler",
-      "hardwareTitle": "Donanımına uygun oyunlar",
-      "hardwareDescription": "Bilgisayarını seç, minimum gereksinimi karşılayan oyunları gör.",
-      "playersTitle": "Benzer oyuncular",
-      "playersDescription": "Oyun zevki seninkine benzeyen oyuncuları keşfet.",
-      "historyTitle": "Öneri geçmişi",
-      "historyDescription": "Son 30 günün listelerine dön, geri bildirim ver."
+      "openEvents": "Tüm etkinlikler"
     },
     "filters": {
       "genre": "Tür",
@@ -4871,19 +4856,20 @@
       "allGenres": "Tüm türler",
       "allPlatforms": "Tüm platformlar",
       "sizeOption": "{count} oyun",
-      "termsUnavailable": "Tür ve platform listesi yüklenemedi; öneriyi filtresiz oluşturabilirsin."
+      "termsUnavailable": "Tür ve platform listesi yüklenemedi; öneriyi filtresiz oluşturabilirsin.",
+      "toolbar": "Filtreler"
     },
     "games": {
       "generateTitle": "Yeni öneri oluştur",
       "generateDescription": "İstersen tür ve platform seç. Liste, puanladığın oyunların türlerine göre sıralanır.",
-      "generate": "Öneri oluştur",
+      "generate": "Oluştur",
       "missingFavoriteGenres": "Henüz favori oyun türü seçmedin. Öneriler katalogdan gelir. Profiline favori tür ekleyerek önerilerini kişiselleştirebilirsin.",
       "generateNote": "Her oluşturma geçmişine kaydedilir. Dakikada en fazla 10 öneri isteği yapılabilir.",
       "freshTitle": "Yeni önerilerin",
       "latestTitle": "Son önerilerin",
       "openHistory": "Geçmiş",
       "noRunTitle": "Henüz öneri oluşturmadın",
-      "noRunDescription": "Filtreleri seçip “Öneri oluştur” düğmesine bastığında listen burada görünür.",
+      "noRunDescription": "Yeni öneri oluşturduğunda listen burada görünür. Tür ve platform filtreleri isteğe bağlıdır.",
       "emptyRunTitle": "Bu listede oyun yok",
       "emptyRunDescription": "Öneriler profilindeki favori oyun türlerinden seçilir. Profiline katalogdan favori tür ekle veya tür ve platform filtrelerini temizleyip tekrar dene.",
       "editProfile": "Profili düzenle",
@@ -4896,7 +4882,7 @@
       "reason": "Yüksek puan verdiğin türlerle eşleşiyor: {genres}.",
       "reasonGeneric": "Puanladığın oyunların genel tür eğilimine göre sıralandı.",
       "reasonCatalog": "Katalogdaki popülerlik sırasına göre seçildi.",
-      "alsoGenres": "Türler: {genres}",
+      "alsoGenres": "Diğer türler: {genres}",
       "unavailable": "Bu oyun artık katalogda değil.",
       "unknownTitle": "Bilinmeyen oyun",
       "detailsUnavailable": "Oyun ayrıntıları şu an alınamıyor; liste sırası yine de doğrudur."
@@ -4923,41 +4909,6 @@
       "detailTitle": "Öneri listesi",
       "notFoundTitle": "Bu öneri listesi bulunamadı",
       "notFoundDescription": "Liste 30 günlük saklama süresini doldurmuş, silinmiş ya da sana ait değil."
-    },
-    "hardware": {
-      "filtersTitle": "Bilgisayar ve platform",
-      "filtersDescription": "Karşılaştırma, bilgisayar profilinde beyan ettiğin donanım bilgileriyle yapılır.",
-      "profile": "Bilgisayar",
-      "platform": "Platform",
-      "fetch": "Uygun oyunları getir",
-      "fetchNote": "Bu sonuç bir FPS veya performans garantisi değildir.",
-      "manageProfiles": "Bilgisayarlarımı yönet",
-      "noProfileTitle": "Kayıtlı bilgisayarın yok",
-      "noProfileDescription": "Donanımına uygun oyunları görmek için önce bir bilgisayar profili ekle.",
-      "addProfile": "Bilgisayar ekle",
-      "idleTitle": "Bilgisayarını seç",
-      "idleDescription": "Bilgisayar ve platform seçip “Uygun oyunları getir” düğmesine bas.",
-      "resultsTitle": "Sonuçlar",
-      "resultsFor": "{profile} · {platform}",
-      "excluded": "{count, plural, other {Minimum gereksinimin altında kaldığı belli olan # oyun listeden çıkarıldı.}}",
-      "emptyTitle": "Gösterilecek oyun yok",
-      "emptyDescription": "Bu bilgisayar ve platform için önerilebilecek oyun bulunamadı. Farklı bir tür veya platform dene.",
-      "listLabel": "Donanımına göre oyunlar",
-      "detailsUnavailable": "Oyun ayrıntıları şu an alınamıyor.",
-      "why": "Neden?",
-      "reason": "İlgilendiğin türlerle eşleşiyor: {genres}.",
-      "assess": "Ayrıntılı değerlendir",
-      "unavailable": "Bu oyun artık katalogda değil.",
-      "unknownTitle": "Bilinmeyen oyun",
-      "compatibility": {
-        "MEETS_MINIMUM_COMPUTE": "Minimum CPU/GPU/RAM karşılanıyor",
-        "UNKNOWN": "Doğrulanamadı"
-      },
-      "compatibilityReason": {
-        "MINIMUM_CPU_GPU_RAM_PROVEN": "Yalnız işlemci, ekran kartı ve RAM beyanı minimumla karşılaştırıldı; işletim sistemi, sürücü ve boş alan doğrulanmadı.",
-        "MINIMUM_NOT_PROVEN": "Bilgisayarın minimumu karşılayıp karşılamadığı beyan edilen bilgilerle kanıtlanamadı. Bu, oyunun çalışmayacağı anlamına gelmez.",
-        "REQUIREMENTS_MISSING": "Oyunun minimum gereksinimleri katalogda yok."
-      }
     },
     "assessment": {
       "title": "{game} — donanım değerlendirmesi",
@@ -5083,8 +5034,6 @@
       "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER": "Farklı işlemci ve ekran kartı modelleri performansa göre sıralanmıyor.",
       "NO_CATALOG_WIDE_HARDWARE_FILTER": "Bu değerlendirme tüm kataloğu donanıma göre süzmez.",
       "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE": "Farklı ayarlardaki ölçümler karıştırılarak FPS tahmini yapılmaz.",
-      "SOME_CANDIDATES_UNAVAILABLE": "Bazı oyunlar katalogda bulunamadığı için atlandı.",
-      "SOME_REQUIREMENTS_MISSING": "Bazı oyunların gereksinimleri eksik; bunlar “Doğrulanamadı” olarak gösterilir.",
       "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE": "“Doğrulanamadı” sonucu, oyunun uyumsuz olduğu anlamına gelmez.",
       "CHIPSET_BIOS_NOT_VERIFIED": "Yonga seti ve BIOS sürümü doğrulanmadı.",
       "RAM_FORM_FACTOR_NOT_VERIFIED": "RAM form faktörü doğrulanmadı.",
@@ -5204,7 +5153,6 @@
       },
       "friends": {
         "title": "Tanışabileceğin oyuncular",
-        "description": "Ortak tür, platform ve oyuncu tipine göre sıralandı.",
         "compactTitle": "Arkadaş önerileri",
         "compactDescription": "Ortak ilgi alanlarına göre.",
         "seeAll": "Tümünü gör",
@@ -5214,7 +5162,6 @@
       },
       "players": {
         "title": "Sana benzeyen oyuncular",
-        "description": "Arkadaşların bu listede yer almaz.",
         "platformFilter": "Platform",
         "emptyTitle": "Benzer oyuncu bulunamadı",
         "emptyDescription": "Filtreleri değiştir ya da profiline oyun tercihlerini ekle.",
@@ -5223,7 +5170,6 @@
     },
     "events": {
       "title": "Etkinlik önerileri",
-      "description": "Katılıma açık, ilgi alanlarınla örtüşen etkinlikler. Katıldığın etkinlikler listede yer almaz.",
       "emptyTitle": "Şu an önerilecek etkinlik yok",
       "emptyDescription": "İlgi alanlarınla örtüşen yaklaşan bir etkinlik bulunamadı. Daha sonra tekrar bak.",
       "listLabel": "Önerilen etkinlikler",
