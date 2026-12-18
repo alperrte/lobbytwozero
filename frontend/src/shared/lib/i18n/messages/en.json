@@ -676,8 +676,8 @@
       "description": "Saved hardware, performance history and linked devices."
     },
     "performanceDashboard": {
-      "title": "Performance dashboard",
-      "description": "Review your own hardware profiles, saved sessions and game reports."
+      "title": "Performance",
+      "description": "Explore game performance experiences players shared on different hardware and share your own."
     },
     "forYou": {
       "title": "For You",

@@ -676,8 +676,8 @@
       "description": "Kayıtlı donanım, performans geçmişi ve bağlı cihazlar."
     },
     "performanceDashboard": {
-      "title": "Performans paneli",
-      "description": "Kendi donanım profillerini, kayıtlı oturumlarını ve oyun raporlarını incele."
+      "title": "Performans",
+      "description": "Oyuncuların farklı donanımlarda paylaştığı oyun performansı deneyimlerini keşfet ve kendi deneyimini paylaş."
     },
     "forYou": {
       "title": "Sana Özel",
