@@ -5034,8 +5034,6 @@
       "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER": "Farklı işlemci ve ekran kartı modelleri performansa göre sıralanmıyor.",
       "NO_CATALOG_WIDE_HARDWARE_FILTER": "Bu değerlendirme tüm kataloğu donanıma göre süzmez.",
       "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE": "Farklı ayarlardaki ölçümler karıştırılarak FPS tahmini yapılmaz.",
-      "SOME_CANDIDATES_UNAVAILABLE": "Bazı oyunlar katalogda bulunamadığı için atlandı.",
-      "SOME_REQUIREMENTS_MISSING": "Bazı oyunların gereksinimleri eksik; bunlar “Doğrulanamadı” olarak gösterilir.",
       "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE": "“Doğrulanamadı” sonucu, oyunun uyumsuz olduğu anlamına gelmez.",
       "CHIPSET_BIOS_NOT_VERIFIED": "Yonga seti ve BIOS sürümü doğrulanmadı.",
       "RAM_FORM_FACTOR_NOT_VERIFIED": "RAM form faktörü doğrulanmadı.",

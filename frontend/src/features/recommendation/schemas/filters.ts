@@ -13,8 +13,7 @@ export const SIZE_LIMITS = {
   games: { min: 1, max: 50, fallback: 20 },
   runs: { min: 1, max: 20, fallback: 10 },
   people: { min: 1, max: 20, fallback: 12 },
-  events: { min: 1, max: 20, fallback: 12 },
-  compatible: { min: 1, max: 20, fallback: 10 }
+  events: { min: 1, max: 20, fallback: 12 }
 } as const;
 
 export const GAME_SIZE_OPTIONS = [6, 12, 20, 30, 50] as const;

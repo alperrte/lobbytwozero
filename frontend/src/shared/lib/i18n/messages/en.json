@@ -5034,8 +5034,6 @@
       "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER": "Different processor and graphics card models are not ranked by performance.",
       "NO_CATALOG_WIDE_HARDWARE_FILTER": "This assessment does not filter the whole catalog by hardware.",
       "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE": "Measurements from different settings are not mixed into an FPS estimate.",
-      "SOME_CANDIDATES_UNAVAILABLE": "Some games were skipped because they were not found in the catalog.",
-      "SOME_REQUIREMENTS_MISSING": "Some games are missing requirements; they are shown as “Could not verify”.",
       "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE": "“Could not verify” does not mean the game is incompatible.",
       "CHIPSET_BIOS_NOT_VERIFIED": "Chipset and BIOS version were not verified.",
       "RAM_FORM_FACTOR_NOT_VERIFIED": "RAM form factor was not verified.",

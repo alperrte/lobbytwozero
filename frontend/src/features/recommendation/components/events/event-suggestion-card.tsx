@@ -32,7 +32,7 @@ export function EventSuggestionCard({ view, compact = false }: { view: EventSugg
   const typeLabel = t.has(`type.${event.type}`) ? t(`type.${event.type}`) : event.type;
   const joined = join.outcome === "JOINED" || join.outcome === "ALREADY_JOINED";
 
-  return <article aria-labelledby={titleId} className={cn(panelClass, "flex min-w-0 flex-col overflow-hidden")}>
+  return <article aria-labelledby={titleId} className={cn(panelClass, "flex h-full min-w-0 flex-col overflow-hidden")}>
     {!compact && game ? <GameCover url={coverOf(game)} className="border-b border-border" /> : null}
     <div className={cn("flex min-w-0 flex-1 flex-col gap-3", compact ? "p-3" : "p-4")}>
       <div className="min-w-0">

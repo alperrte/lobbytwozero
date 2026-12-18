@@ -14305,7 +14305,7 @@ CANLI (2026-12-18, DEV yığını): `/events` 200, 3 öneri, `limitations` boş;
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (geçici olarak kapalı)
+Tüketici servisler: Yok (frontend istemcisi 2026-12-19'da kaldırıldı; backend sözleşmesi korunur)
 
 #### Endpoint
 GET /api/v1/recommendation/games/hardware-compatible
@@ -14336,7 +14336,7 @@ UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE, SOME_CANDIDATES_UNAVAILABLE, SOME_REQUIREMENT
 429 oran sınırı; 503 Hardware/User/Library/Game kaynağı kullanılamıyor ya da bozuk yanıt (fail-closed, kısmi sonuç yok).
 
 #### Bağlantı
-Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. Kullanılmayan liste ekranı ve kartı (`hardware-screen`, `compatible-game-card`) 2026-12-18'de silindi; `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi ve ayrıştırıcısı test edilmiş sözleşme adaptörü olarak korunur, şu an UI tüketicisi yoktur.
+Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. Kullanılmayan liste ekranı ve kartı (`hardware-screen`, `compatible-game-card`) 2026-12-18'de silindi. UI tüketicisi olmadığı için `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi, `parseHardwareCompatible` ayrıştırıcısı, ilgili tipler ve yalnız bu uca ait iki sınırlama çevirisi 2026-12-19'da frontendden kaldırıldı. Backend uç noktası ve sözleşmesi değişmedi; ekran yeniden açılırsa istemci bu kayda göre yeniden yazılır.
 Hardware (profil batch), User (`/user/me`, rıza), Game (keşif + herkese açık `POST /api/v1/game/games/recommendation-metadata/batch`, GAME-15; servis token'ı gerekmez, tek toplu çağrı),
 Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` değer kullanılır, `UNKNOWN`/`UNCOMPARABLE` uyumluluğu UNKNOWN bırakır;
 `adult=true` veya `visible=false` oyun elenir (unavailable sayılır).

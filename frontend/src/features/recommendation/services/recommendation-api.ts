@@ -4,7 +4,6 @@ import {
   parseAssistantResponse,
   parseEventRecommendations,
   parseFeedback,
-  parseHardwareCompatible,
   parsePlayerRecommendations,
   parseRun,
   parseRunPage
@@ -14,8 +13,7 @@ import type {
   AssistantRequest,
   FeedbackValue,
   GenerateGamesRequest,
-  PlayerFilters,
-  RequirementPlatform
+  PlayerFilters
 } from "../types/recommendation";
 import { queryString, readJson, writeJson } from "./recommendation-http";
 
@@ -44,10 +42,6 @@ export const recommendationApi = {
   },
   async putFeedback(runId: string, itemId: string, feedback: FeedbackValue, version: number, signal?: AbortSignal) {
     return parseFeedback(await writeJson("PUT", `${base}/runs/${id(runId)}/items/${id(itemId)}/feedback`, { feedback, version }, signal));
-  },
-  async hardwareCompatible(options: { profileId: string; platform: RequirementPlatform; genre?: string; size?: number }, signal?: AbortSignal) {
-    const query = queryString({ profileId: options.profileId, platform: options.platform, genre: optionalCode(options.genre), size: clampSize("compatible", options.size) });
-    return parseHardwareCompatible(await readJson(`${base}/games/hardware-compatible${query}`, signal));
   },
   async assessHardware(request: AssessmentRequest, signal?: AbortSignal) {
     const body: AssessmentRequest = {

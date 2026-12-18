@@ -10,7 +10,7 @@ describe("istek filtreleri", () => {
     ["runs", 30, 20],
     ["people", -4, 1],
     ["events", 7, 7],
-    ["compatible", Number.NaN, 10]
+    ["events", Number.NaN, 12]
   ] as const)("clampSize(%s, %s) = %s", (kind, value, expected) => {
     expect(clampSize(kind, value)).toBe(expected);
   });

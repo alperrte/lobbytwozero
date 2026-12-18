@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAssessment, parseAssistantResponse, parseFeedback, parseHardwareCompatible, parsePlayerRecommendations, parseRun, parseRunPage } from "./response-guards";
+import { parseAssessment, parseAssistantResponse, parseFeedback, parsePlayerRecommendations, parseRun, parseRunPage } from "./response-guards";
 
 const item = (rank: number) => ({ itemId: `i${rank}`, gameId: `g${rank}`, score: 100 - rank, rank, reasonCode: "GENRE_RATING_AFFINITY", contribution: 100 - rank, matchedGenres: ["rpg"] });
 const run = { runId: "r", algorithmVersion: "v", createdAt: "t", status: "PARTIAL", genre: null, platform: "pc", items: [item(2), item(1)], limitations: [] };
@@ -38,12 +38,6 @@ describe("yanıt doğrulayıcıları", () => {
     expectInvalid(() => parseRunPage({ items: [{ runId: "r", algorithmVersion: "v", createdAt: "t", genre: 5, resultCount: 3 }], nextCursor: null }));
     expect(parseFeedback({ itemId: "i", value: null, version: 0 })).toEqual({ itemId: "i", value: null, version: 0 });
     expectInvalid(() => parseFeedback({ itemId: "i", value: "DISLIKE", version: 1 }));
-  });
-
-  it("uyumluluk durumu yalnız sözleşmedeki değerlerdir", () => {
-    const body = { algorithmVersion: "v", createdAt: "t", hardwareProfileId: "p", platform: "windows", excludedBelowMinimum: 2, limitations: [], items: [{ gameId: "g", affinity: 5, matchedGenres: [], compatibility: "UNKNOWN", reason: "REQUIREMENTS_MISSING" }] };
-    expect(parseHardwareCompatible(body).items[0].compatibility).toBe("UNKNOWN");
-    expectInvalid(() => parseHardwareCompatible({ ...body, items: [{ ...body.items[0], compatibility: "COMPATIBLE" }] }));
   });
 
   it("değerlendirme: INSUFFICIENT_DATA aralıksız geçerlidir, ESTIMATED aralıksız geçersizdir", () => {
