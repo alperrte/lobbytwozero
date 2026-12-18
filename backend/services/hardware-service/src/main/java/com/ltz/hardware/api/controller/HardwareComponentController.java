@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * HW-02/HW-03: Sahibi olunan profile bileşen ekleme, güncelleme ve kaldırma;
- * iyimser kilit için istemcinin güncel profil sürümü gerekir.
+ * iyimser kilit için istemcinin güncel profil sürümü gerekir. Profil sahipliği servis katmanında doğrulanır.
  */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles/{profileId}/components")

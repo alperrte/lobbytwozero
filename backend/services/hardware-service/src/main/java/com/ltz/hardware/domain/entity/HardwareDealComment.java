@@ -15,18 +15,22 @@ import java.util.UUID;
 import lombok.Getter;
 
 /**
- * Fırsat gönderisine yapılan yorum; {@code parentId} doluysa yanıttır. Silme yumuşaktır:
- * durum DELETED olur ve gövde null'lanır, satır ağaç yapısı için kalır.
+ * Fırsat gönderisine yapılan yorum ({@code hardware_deal_comments} tablosu); {@code parentId}
+ * doluysa yanıttır. Silme yumuşaktır: durum DELETED olur ve gövde null'lanır, satır ağaç yapısı
+ * için kalır. İyimser kilitleme {@code version} ile yapılır.
  */
 @Entity
 @Table(name = "hardware_deal_comments")
 @Getter
 public class HardwareDealComment {
+    /** Yorum metni üst sınırı; {@code body} kolonu ve DTO body alanıyla aynıdır. */
+    public static final int BODY_MAX_LENGTH = 2000;
+
     @Id private UUID id;
     @Column(name = "post_id", nullable = false, updatable = false) private UUID postId;
     @Column(name = "parent_id", updatable = false) private UUID parentId;
     @Column(name = "author_id", nullable = false, updatable = false) private UUID authorId;
-    @Column(length = 2000) private String body;
+    @Column(length = BODY_MAX_LENGTH) private String body;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16) private DealContentStatus status;
     @Version private Long version;
@@ -41,20 +45,24 @@ public class HardwareDealComment {
         this.postId = Objects.requireNonNull(postId);
         this.parentId = parentId;
         this.authorId = Objects.requireNonNull(authorId);
-        this.body = HardwareReviewText.clean(body, 2000);
+        this.body = HardwareReviewText.clean(body, BODY_MAX_LENGTH);
         status = DealContentStatus.VISIBLE;
         createdAt = Instant.now();
         updatedAt = createdAt;
     }
 
     /**
-      * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
-      * fırlatır.
+     * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+     * fırlatır.
      */
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }
 
+    /**
+     * Yorumu yumuşak siler: gövde temizlenir, {@code deletedAt} ile {@code updatedAt} aynı anı
+     * taşır. Zaten silinmişse HardwareConflictException fırlatır.
+     */
     public void delete() {
         if (status == DealContentStatus.DELETED) throw new HardwareConflictException();
         status = DealContentStatus.DELETED;

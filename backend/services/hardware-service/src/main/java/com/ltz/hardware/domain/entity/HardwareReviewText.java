@@ -15,6 +15,11 @@ import java.util.Locale;
 public final class HardwareReviewText {
     private HardwareReviewText() { }
 
+    /**
+     * Metni NFKC ile normalleştirir, satır sonlarını {@code \n}'e çevirir ve kırpar. Boş/null metin,
+     * sınır aşımı ve yasaklı karakter IllegalArgumentException fırlatır. Denetim ham girdide ve
+     * normalleştirilmiş sonuçta ayrı ayrı yapılır; NFKC uzunluğu ve karakterleri değiştirebilir.
+     */
     public static String clean(String value, int limit) {
         validate(value, limit);
         String result = Normalizer.normalize(value, Normalizer.Form.NFKC)
@@ -23,6 +28,7 @@ public final class HardwareReviewText {
         return result;
     }
 
+    /** Boş olmayan, sınırı aşmayan, {@code <}/{@code >} ve (satır sonu/sekme dışında) kontrol karakteri içermeyen metin. */
     private static void validate(String value, int limit) {
         if (value == null || value.isBlank() || value.length() > limit || value.codePoints().anyMatch(c ->
                 c == '<' || c == '>' || (Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'))) {
@@ -32,12 +38,17 @@ public final class HardwareReviewText {
 
     /**
      * Kopya yorum tespiti için parmak izi: küçük harfe çevrilmiş, boşlukları teke indirilmiş
-     * metnin SHA-256 özeti (hex).
+     * metnin SHA-256 özeti (hex). Metin yorum gövdesi sınırıyla ({@link HardwareReview#BODY_MAX_LENGTH})
+     * temizlenir.
      */
     public static String fingerprint(String body) {
-        return hash(clean(body, 5000).toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+", " "));
+        return hash(clean(body, HardwareReview.BODY_MAX_LENGTH).toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+", " "));
     }
 
+    /**
+     * Metnin UTF-8 baytlarının SHA-256 özetini hex olarak döner. {@link HardwareSyncDigest#hash} ile aynı
+     * özeti üretir.
+     */
     public static String hash(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));

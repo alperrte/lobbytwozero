@@ -4,6 +4,7 @@ import com.ltz.hardware.api.dto.request.CreateDealCommentRequest;
 import com.ltz.hardware.api.dto.request.CreateDealPostRequest;
 import com.ltz.hardware.api.dto.request.CreateDealReportRequest;
 import com.ltz.hardware.api.dto.request.DealLinkPreviewRequest;
+import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.UpdateDealPostRequest;
 import com.ltz.hardware.api.dto.response.DealCommentPageResponse;
 import com.ltz.hardware.api.dto.response.DealCommentResponse;
@@ -49,11 +50,17 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Kampanya forumu: gönderi, görsel, oy, yorum, rapor ve bağlantı önizleme uç noktaları.
- * İstemci IP'si servis katmanına hız sınırı için iletilir; sahiplik ve sürüm kontrolleri servislerde yapılır.
+ * Her uç nokta doğrulanmış kullanıcı ister; rol gerekmez. İstemci IP'si servis katmanına hız sınırı için iletilir;
+ * sahiplik (IDOR) ve sürüm kontrolleri controller'da değil servislerde yapılır.
  */
 @RestController
 @RequestMapping("/api/v1/hardware/deal-posts")
 public class HardwareDealPostController {
+    /** Forum listeleri için sayfa boyutu üst sınırı; katalog listelerinden (100) bilerek daha düşüktür. */
+    private static final int MAX_PAGE_SIZE = 50;
+    /** Gönderi arama sorgusunun en çok karakter sayısı. */
+    private static final int SEARCH_QUERY_MAX_LENGTH = 80;
+
     private final HardwareDealPostService posts;
     private final HardwareDealCommentService comments;
     private final HardwareDealReportService reports;
@@ -94,9 +101,9 @@ public class HardwareDealPostController {
     @Operation(summary = "Kampanya forumu: gönderileri yeni/popüler/yorumlanan sıralamasıyla sayfalar")
     public ResponseEntity<DealPostPageResponse> list(@RequestParam(defaultValue = "NEW") DealSort sort,
             @RequestParam(required = false) DealCategory category,
-            @RequestParam(required = false) @Size(max = 80) String q,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+            @RequestParam(required = false) @Size(max = SEARCH_QUERY_MAX_LENGTH) String q,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return ok().body(posts.list(sort, category, q, page, size));
     }
 
@@ -167,8 +174,8 @@ public class HardwareDealPostController {
     @GetMapping("/{id}/comments")
     @Operation(summary = "Kampanya forumu: kök yorumları yanıtlarıyla sayfalar")
     public ResponseEntity<DealCommentPageResponse> comments(@PathVariable UUID id,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return ok().body(comments.list(id, page, size));
     }
 

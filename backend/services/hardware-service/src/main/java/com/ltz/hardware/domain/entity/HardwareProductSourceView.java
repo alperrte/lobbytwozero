@@ -20,7 +20,13 @@ import org.hibernate.type.SqlTypes;
 public class HardwareProductSourceView {
     @Id private UUID id;
     @Column(name = "product_id") private UUID productId;
+    /** Kaynak kalitesi (ör. VERIFIED); yalnız doğrulanmış kaynaklar karşılaştırmada kullanılır. */
     @Column(nullable = false, length = 32) private String quality;
+    /**
+     * JSONB kolonu: tipli değer anahtarından {@link HardwareCatalogContent.Value} biçimindeki
+     * ({@code number}, {@code text}, {@code unit}, {@code featureId}) nesneye eşleme; entity'de ham JSON
+     * metni olarak tutulur.
+     */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "typed_specs", nullable = false)
     private String typedSpecs;

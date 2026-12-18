@@ -34,12 +34,17 @@ public class HardwareSyncConsentService {
         this.policy = policy; this.mapper = mapper; this.limits = limits;
     }
 
+    /** İzin durumunu profil sahibine döner; kayıt yoksa {@code NOT_GRANTED}. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareSyncConsentResponse get(UUID profileId) {
         var profile = profiles.findByIdAndUserId(profileId, actor.requireUserId()).orElseThrow(HardwareNotFoundException::new);
         return mapper.consent(profile, consents.findByProfileId(profileId).orElse(null));
     }
 
+    /**
+     * İzin verir: profil kilitlenir, sürüm ve açık onay doğrulanır, cihaz hesaba ait aktif bir cihaz olmalıdır, ardından hız sınırı.
+     * Yeni izin kaydı açılır ya da var olan kayıt yeniden verilir; profil sürümü artar ki istemci eski görünümle yazamasın.
+     */
     @Transactional
     public HardwareSyncConsentResponse grant(UUID profileId, GrantHardwareSyncRequest request, String peer) {
         var userId = actor.requireUserId();
@@ -56,6 +61,7 @@ public class HardwareSyncConsentService {
         return mapper.consent(profile, state);
     }
 
+    /** İzni geri alır. Zaten verilmemiş izin için değişiklik yapılmaz (idempotent); yalnız gerçek geri almada profil sürümü artar. */
     @Transactional
     public HardwareSyncConsentResponse revoke(UUID profileId, long version, String peer) {
         var userId = actor.requireUserId();

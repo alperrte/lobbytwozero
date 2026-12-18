@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Birden çok profilin bileşenlerini tek istekte sayfalı okur. En fazla toplam 200 satır ve tekil profil
- * kimliği gerekir; tüm profiller isteyen kullanıcıya ait olmalıdır, biri bile değilse 404 döner (IDOR).
+ * Birden çok profilin bileşenlerini tek istekte sayfalı okur. En fazla toplam {@value #MAX_TOTAL_ROWS} satır ve
+ * tekil profil kimliği gerekir; tüm profiller isteyen kullanıcıya ait olmalıdır, biri bile değilse 404 döner (IDOR).
  * Tek REPEATABLE_READ anlık görüntüsü kullanıldığından profil sürümü, toplamlar ve sayfa içeriği tutarlıdır.
  */
 @Service
@@ -44,13 +44,18 @@ public class HardwareBatchService {
         this.mapper = mapper;
     }
 
+    /**
+     * Veri kaynakları: profiller (sahiplik), bileşen toplamları (profil başına sayım), {@code HardwareBatchQuery}
+     * (profil başına sayfa penceresindeki bileşen kimlikleri) ve bileşen kayıtları. Salt okunur ve
+     * REPEATABLE_READ'dir; dört sorgu aynı anlık görüntüyü gördüğü için toplam ile sayfa içeriği çelişmez.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareBatchResponse read(HardwareBatchRequest request) {
         var userId = actor.requireUserId();
         var ids = request.profiles().stream().map(HardwareBatchRequest.ProfilePage::profileId).toList();
         if (new HashSet<>(ids).size() != ids.size()
                 || request.profiles().stream().mapToInt(HardwareBatchRequest.ProfilePage::size).sum() > MAX_TOTAL_ROWS) {
-            throw new IllegalArgumentException("Tekil profiller ve toplam en fazla 200 satır gerekli");
+            throw new IllegalArgumentException("Tekil profiller ve toplam en fazla " + MAX_TOTAL_ROWS + " satır gerekli");
         }
         var owned = profiles.findAllByIdInAndUserId(ids, userId).stream()
                 .collect(Collectors.toMap(HardwareProfile::getId, Function.identity()));

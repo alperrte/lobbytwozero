@@ -7,10 +7,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Senkronizasyon önizleme, izin değişikliği ve uygulama için hız sınırları (dakika penceresi,
-  * {@code hardware_write_limits}): önizleme kullanıcı başına 20/dk; izin verme/iptal ayrı kovada
-  * kullanıcı başına 20/dk (yoğun önizleme izin iptalini engellemez); uygulama kullanıcı başına 30/dk
-  * ve cihaz başına 10/dk; bağlantı ucu (özetlenmiş) 120/dk.
+ * Senkronizasyon önizleme, izin değişikliği ve uygulama için hız sınırları (dakika penceresi,
+ * {@code hardware_write_limits}): önizleme kullanıcı başına 20/dk; izin verme/iptal ayrı kovada
+ * kullanıcı başına 20/dk (yoğun önizleme izin iptalini engellemez); uygulama kullanıcı başına
+ * 30/dk ve cihaz başına 10/dk; bağlantı ucu (özetlenmiş) 120/dk.
  */
 @Repository
 public class HardwareSyncLimits {
@@ -24,6 +24,7 @@ public class HardwareSyncLimits {
     private final JdbcTemplate jdbc;
     public HardwareSyncLimits(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** Önizleme isteği için kullanıcı ve bağlantı ucu kovalarını artırır. */
     public void preview(UUID userId, String peer) {
         acquire("sync-user:" + userId, PREVIEW_PER_USER);
         peer(peer);
@@ -35,20 +36,24 @@ public class HardwareSyncLimits {
         peer(peer);
     }
 
+    /** Uygulama isteği için kullanıcı, cihaz ve bağlantı ucu kovalarını artırır. */
     public void apply(UUID userId, UUID deviceId, String peer) {
         acquire("sync-apply-user:" + userId, APPLY_PER_USER);
         acquire("sync-device:" + userId + ":" + deviceId, APPLY_PER_DEVICE);
         peer(peer);
     }
 
+    /** Bağlantı ucunu doğrular ve özetleyerek sayar; ham değer saklanmaz. */
     private void peer(String peer) {
-        if (peer == null || peer.isBlank() || peer.length() > MAX_PEER_LENGTH) throw new IllegalArgumentException("Geçersiz bağlantı");
+        if (peer == null || peer.isBlank() || peer.length() > MAX_PEER_LENGTH) {
+            throw new IllegalArgumentException("Geçersiz bağlantı");
+        }
         acquire("sync-peer:" + HardwareSyncDigest.hash(peer), PER_PEER);
     }
 
     /**
-      * Sayacı atomik artırır; satır dönmezse limit dolmuştur ({@code
-      * HardwareReviewWriteRepository.acquire} ile aynı mantık).
+     * Sayacı atomik artırır; satır dönmezse limit dolmuştur ve {@code HardwareRateLimitException}
+     * fırlatılır (HardwareReviewWriteRepository.acquire ile aynı mantık).
      */
     private void acquire(String key, int limit) {
         var rows = jdbc.queryForList("""
@@ -59,5 +64,4 @@ public class HardwareSyncLimits {
             """, Integer.class, key, limit);
         if (rows.isEmpty()) throw new HardwareRateLimitException();
     }
-
 }

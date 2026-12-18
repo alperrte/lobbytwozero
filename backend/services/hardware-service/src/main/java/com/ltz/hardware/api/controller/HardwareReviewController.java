@@ -1,6 +1,7 @@
 package com.ltz.hardware.api.controller;
 
 import com.ltz.hardware.api.dto.request.CreateHardwareReviewRequest;
+import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.UpdateHardwareReviewRequest;
 import com.ltz.hardware.api.dto.response.HardwareOwnReviewPageResponse;
 import com.ltz.hardware.api.dto.response.HardwareReviewPageResponse;
@@ -26,7 +27,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** HW-12: Genel katalog ürünleri için yorum oluşturma, listeleme, güncelleme ve silme. */
+/**
+ * HW-12: Genel katalog ürünleri için yorum oluşturma, listeleme, güncelleme ve silme.
+ * Doğrulanmış kullanıcı ister; yorumu yalnız yazarı güncelleyebilir veya silebilir (servis katmanında kontrol edilir).
+ */
 @RestController
 @RequestMapping("/api/v1/hardware")
 public class HardwareReviewController {
@@ -45,16 +49,16 @@ public class HardwareReviewController {
     @GetMapping("/catalog/products/{productId}/reviews")
     @Operation(summary = "HW-12: Görünürlük/engel filtresinden sonra yorumları ve puan özetini sayfalar")
     public ResponseEntity<HardwareReviewPageResponse> list(@PathVariable UUID productId,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.list(productId, page, size));
     }
 
     @GetMapping("/reviews/mine")
     @Operation(summary = "HW-12: Yalnız owner'ın silinmemiş yorumlarını sayfalar")
     public ResponseEntity<HardwareOwnReviewPageResponse> mine(
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.mine(page, size));
     }
 

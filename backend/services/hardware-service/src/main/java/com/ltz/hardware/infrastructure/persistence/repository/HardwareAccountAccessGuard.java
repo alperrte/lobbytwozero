@@ -10,13 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
-  * Hesap silme (erasure) ile eşzamanlı yazmaları sıralayan koruma. Hesap başına {@code
-  * pg_advisory_xact_lock}
-  * (anahtar sınıfı 41) işlem sonuna kadar tutulur; silme çiti varsa erişim {@code
-  * CredentialsExpiredException} ile reddedilir.
+ * Hesap silme (erasure) ile eşzamanlı yazmaları sıralayan koruma. Hesap başına
+ * {@code pg_advisory_xact_lock} işlem sonuna kadar tutulur (41 yalnız kilit ad alanı tohumudur;
+ * başka kilitlerle çakışmaz); silme çiti varsa erişim {@code CredentialsExpiredException} ile
+ * reddedilir.
  */
 @Repository
 public class HardwareAccountAccessGuard {
+    /** Süresi dolan silme çitlerinin temizlik aralığı (ilk çalışma gecikmesiyle aynı), milisaniye. */
+    private static final long FENCE_SWEEP_INTERVAL_MS = 60_000L;
     private final JdbcTemplate jdbc;
     public HardwareAccountAccessGuard(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -32,8 +34,8 @@ public class HardwareAccountAccessGuard {
     }
 
     /**
-      * Yazma işleminde önce hesap kilidini alır, sonra süresi dolmamış bir silme çiti varsa erişimi
-      * reddeder.
+     * Yazma işleminde önce hesap kilidini alır, sonra süresi dolmamış bir silme çiti varsa erişimi
+     * reddeder. Salt okunur işlemde kilit alınmaz; yalnız çit denetlenir.
      */
     public void requireActive(UUID accountId) {
         if (TransactionSynchronizationManager.isActualTransactionActive()
@@ -45,9 +47,9 @@ public class HardwareAccountAccessGuard {
         if (Boolean.TRUE.equals(erased)) throw new CredentialsExpiredException("Hesap erişimi sona erdi");
     }
 
-    @Scheduled(initialDelay = 60000, fixedDelay = 60000)
+    /** Süresi dolan silme çitlerini dakikada bir temizler (tablo sınırsız büyümesin). */
+    @Scheduled(initialDelay = FENCE_SWEEP_INTERVAL_MS, fixedDelay = FENCE_SWEEP_INTERVAL_MS)
     @Transactional
-    /** Süresi dolan silme çitlerini dakikada bir temizler. */
     public void clearExpiredFences() {
         jdbc.update("DELETE FROM hardware_account_erasure_fences WHERE expires_at <= clock_timestamp()");
     }

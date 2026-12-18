@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(HardwareAuthProperties.class)
 public class HardwareJwtConfiguration {
+    /** Token süre denetimlerinin saati; testlerde değiştirilebilsin diye ayrı bean'dir. */
     @Bean Clock hardwareAuthClock() { return Clock.systemUTC(); }
 
     @Bean("hardwareUserDecoder")
@@ -42,12 +43,14 @@ public class HardwareJwtConfiguration {
     private JwtDecoder decoder(HardwareAuthProperties properties, JWKSource<SecurityContext> source,
             Clock clock, boolean service) {
         return decoder(properties, source, HardwareJwtValidators.validator(properties.issuer(),
-                service ? "hardware-service" : properties.audience(), service, clock));
+                service ? HardwareJwtValidators.SERVICE_AUDIENCE : properties.audience(), service, clock));
     }
 
     private JwtDecoder decoder(HardwareAuthProperties properties, JWKSource<SecurityContext> source,
             OAuth2TokenValidator<Jwt> validator) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.jwksUri().toString())
+                // typ denetimi Nimbus'a bırakılmaz: kullanıcı, servis ve cihaz için farklı tipler
+                // (at+jwt, svc+jwt, dev+jwt) doğrulayıcı zincirinde ayrıca zorlanır.
                 .jwsAlgorithm(SignatureAlgorithm.RS256).validateType(false)
                 .jwtProcessorCustomizer(processor -> processor.setJWSKeySelector(
                         new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, source))).build();
@@ -58,7 +61,8 @@ public class HardwareJwtConfiguration {
             catch (org.springframework.security.oauth2.jwt.JwtException _) {
                 // Sınırlı JWKS hatalarını da kapsar: uzak adres veya claim'ler sızdırılmadan
                 // reddedilir (fail closed).
-                throw new org.springframework.security.oauth2.jwt.BadJwtException("Token validation failed");
+                throw new org.springframework.security.oauth2.jwt.BadJwtException(
+                        HardwareJwtValidators.INVALID_TOKEN_MESSAGE);
             }
         };
     }

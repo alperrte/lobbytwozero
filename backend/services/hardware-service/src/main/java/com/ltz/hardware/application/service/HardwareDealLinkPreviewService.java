@@ -28,6 +28,11 @@ public class HardwareDealLinkPreviewService {
         this.actor = actor;
     }
 
+    /**
+     * URL'yi temizleyip hız sınırını uygular, ardından sayfa meta verisinden öneri üretir. İzinli olmayan ana makine
+     * {@code UNSUPPORTED_HOST}, sayfa alınamaz veya hiç meta yoksa {@code UNAVAILABLE} döner. Bilerek {@code @Transactional}
+     * değildir: dış HTTP çağrısı sırasında veritabanı bağlantısı tutulmaz.
+     */
     public DealLinkPreviewResponse preview(String url, String peer) {
         var viewer = actor.requireUserId();
         var uri = URI.create(DealUrl.clean(url));

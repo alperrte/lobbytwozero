@@ -14,11 +14,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Her okumada yeni, hesaba bağlı summary:read token'ı; bozuk/erişilemeyen yanıt asla boş özet
- * sayılmaz.
+ * Performance servisinden ({@code GET /internal/v1/accounts/{id}/performance-summary}) profil özetini
+ * okur. Her okumada yeni, hesaba bağlı summary:read token'ı kullanılır; bozuk/erişilemeyen yanıt
+ * asla boş özet sayılmaz, {@link HardwarePerformanceUnavailableException} fırlatılır.
  */
 @Component
 public class PerformanceServiceSummaryReader implements PerformanceSummaryReader {
+    private static final String ACCOUNTS_PATH = "/internal/v1/accounts/";
+    /** Metrik adı ve birim metinleri için uzunluk sınırı; bozuk yanıtı erken reddeder. */
+    private static final int MAX_TEXT_LENGTH = 64;
     private static final Map<String, String> UNITS = Map.of("CPU_TEMP_C", "°C", "GPU_TEMP_C", "°C",
             "CPU_USAGE_PERCENT", "%", "GPU_USAGE_PERCENT", "%", "RAM_USED_MB", "MB", "VRAM_USED_MB", "MB",
             "DISK_READ_MBPS", "MB/s", "DISK_WRITE_MBPS", "MB/s", "FAN_RPM", "RPM", "FPS", "FPS");
@@ -35,11 +39,12 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
         this.mapper = mapper;
     }
 
+    /** Hesap ve profil için özet okur; her türlü hata tek tip "performans kullanılamıyor" olur. */
     @Override
     public HardwarePerformanceSummaryResponse read(UUID accountId, UUID hardwareProfileId) {
         try {
             if (accountId == null || hardwareProfileId == null) throw invalid();
-            var uri = properties.performanceServiceUrl().resolve("/internal/v1/accounts/" + accountId
+            var uri = properties.performanceServiceUrl().resolve(ACCOUNTS_PATH + accountId
                     + "/performance-summary?hardwareProfileId=" + hardwareProfileId);
             return parse(mapper.readTree(http.get(uri, tokens.summaryToken(accountId))), hardwareProfileId);
         } catch (RuntimeException _) {
@@ -49,10 +54,9 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
     }
 
     /**
-      * Yanıtı sıkı doğrular: profil kimliği eşleşmeli, metrik adları tekil olmalı, metrik sayıları
-      * toplamı örnek sayısına
-      * ve en yeni ölçüm zamanı {@code lastMeasuredAt}'e eşit olmalıdır. Tutarsızlık hata sayılır
-      * (boş özet döndürülmez).
+     * Yanıtı sıkı doğrular: profil kimliği eşleşmeli, metrik adları tekil olmalı, metrik sayıları
+     * toplamı örnek sayısına ve en yeni ölçüm zamanı {@code lastMeasuredAt}'e eşit olmalıdır.
+     * Tutarsızlık hata sayılır (boş özet döndürülmez).
      */
     private static HardwarePerformanceSummaryResponse parse(JsonNode root, UUID profileId) {
         if (root == null || !profileId.toString().equals(text(root, "hardwareProfileId"))) throw invalid();
@@ -76,8 +80,8 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
     }
 
     /**
-      * Tek metrik satırı: birim bilinen metriğin birimiyle uyuşmalı, 0 ≤ min ≤ ortalama ≤ max ve
-      * ilk ölçüm ≤ son ölçüm olmalıdır.
+     * Tek metrik satırı: birim bilinen metriğin birimiyle uyuşmalı, 0 ≤ min ≤ ortalama ≤ max ve
+     * ilk ölçüm ≤ son ölçüm olmalıdır.
      */
     private static Metric metric(JsonNode row, long sessions) {
         String name = text(row, "metric");
@@ -90,16 +94,21 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
         Instant first = instant(row, "firstAt");
         Instant last = instant(row, "lastAt");
         if (!unit.equals(UNITS.get(name)) || count == 0 || measuredSessions == 0 || measuredSessions > sessions
-                || measuredSessions > count || min < 0 || min > max || avg < min || avg > max || first.isAfter(last)) throw invalid();
+                || measuredSessions > count || min < 0 || min > max || avg < min || avg > max
+                || first.isAfter(last)) {
+            throw invalid();
+        }
         return new Metric(name, unit, count, measuredSessions, avg, min, max, first, last);
     }
 
+    /** Metrik dizisi bilinen metrik sayısından fazla olamaz. */
     private static JsonNode metricRows(JsonNode root) {
         JsonNode rows = root.get("metrics");
         if (rows == null || !rows.isArray() || rows.size() > UNITS.size()) throw invalid();
         return rows;
     }
 
+    /** Hiç ölçüm yoksa null; alanın hiç bulunmaması ise geçersiz yanıttır. */
     private static Instant lastMeasured(JsonNode root) {
         JsonNode measured = root.get("lastMeasuredAt");
         if (measured == null) throw invalid();
@@ -108,13 +117,18 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
 
     private static String text(JsonNode node, String key) {
         JsonNode value = node.get(key);
-        if (value == null || !value.isString() || value.asString().isBlank() || value.asString().length() > 64) throw invalid();
+        if (value == null || !value.isString() || value.asString().isBlank()
+                || value.asString().length() > MAX_TEXT_LENGTH) {
+            throw invalid();
+        }
         return value.asString();
     }
 
     private static long count(JsonNode node, String key) {
         JsonNode value = node.get(key);
-        if (value == null || !value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 0) throw invalid();
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 0) {
+            throw invalid();
+        }
         return value.asLong();
     }
 
@@ -125,5 +139,8 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
     }
 
     private static Instant instant(JsonNode node, String key) { return Instant.parse(text(node, key)); }
-    private static IllegalArgumentException invalid() { return new IllegalArgumentException("Performans özeti geçersiz"); }
+
+    private static IllegalArgumentException invalid() {
+        return new IllegalArgumentException("Performans özeti geçersiz");
+    }
 }

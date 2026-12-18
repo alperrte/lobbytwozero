@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** HW-13: Yorum raporu oluşturma ve raporlayanın kendi raporunu okuması. */
+/** HW-13: Yorum raporu oluşturma ve raporlayanın kendi raporunu okuması; rapora yalnız raporlayan erişir. */
 @RestController
 @RequestMapping("/api/v1/hardware")
 public class HardwareReviewReportController {

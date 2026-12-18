@@ -22,12 +22,14 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Component
 public class HardwareSyncMapper {
+    private static final String NOT_GRANTED = "NOT_GRANTED";
     private final ObjectMapper json;
     private final HardwareScanMapper scans;
     public HardwareSyncMapper(ObjectMapper json, HardwareScanMapper scans) { this.json = json; this.scans = scans; }
 
     public HardwareScan scan(ApplyHardwareSyncRequest request) { return scans.toScan(request.scan()); }
 
+    /** İstek parmak izi (SHA-256, kanonik JSON); aynı Idempotency-Key ile gelen yeniden denemenin içeriğini karşılaştırmak için. */
     public String fingerprint(UUID profileId, AuthenticatedHardwareDevice device,
             ApplyHardwareSyncRequest request, HardwareScan scan) {
         var canonical = new TreeMap<String, Object>();
@@ -76,8 +78,11 @@ public class HardwareSyncMapper {
     public String encode(HardwareSyncReceiptResponse response) { return json.writeValueAsString(response); }
     public HardwareSyncReceiptResponse decode(String body) { return json.readValue(body, HardwareSyncReceiptResponse.class); }
 
+    /** İzin yanıtı; izin kaydı yoksa durum {@code NOT_GRANTED} ve alanlar boştur. */
     public HardwareSyncConsentResponse consent(HardwareProfile profile, HardwareSyncConsent state) {
-        if (state == null) return new HardwareSyncConsentResponse(profile.getVersion(), "NOT_GRANTED", null, null, null, null, 0, null, null);
+        if (state == null) {
+            return new HardwareSyncConsentResponse(profile.getVersion(), NOT_GRANTED, null, null, null, null, 0, null, null);
+        }
         return new HardwareSyncConsentResponse(profile.getVersion(), state.getStatus(), state.getDeviceId(), state.getGeneration(),
                 state.getGrantedAt(), state.getRevokedAt(), state.getLastSequence(), state.getLastCapturedAt(), state.getLastSyncedAt());
     }

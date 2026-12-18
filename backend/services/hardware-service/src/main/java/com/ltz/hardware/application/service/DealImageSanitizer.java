@@ -26,8 +26,17 @@ import org.springframework.util.unit.DataSize;
  */
 @Component
 public class DealImageSanitizer {
+    /** Tek kenar sınırı (piksel); aşırı geniş/uzun görseller çözülmeden reddedilir. */
     public static final int MAX_SIDE_PIXELS = 6000;
+    /**
+     * Toplam piksel sınırı (genişlik x yükseklik). Küçük dosyaya sıkıştırılmış çok büyük görsel (decompression
+     * bomb) bellek tüketmesin diye boyutlar başlıktan okunur ve bu sınır çözmeden önce uygulanır.
+     */
     public static final int MAX_PIXELS = 12_000_000;
+    private static final String FORMAT_PNG = "png";
+    private static final String FORMAT_JPEG = "jpeg";
+    private static final String MIME_PNG = "image/png";
+    private static final String MIME_JPEG = "image/jpeg";
 
     private final int maxBytes;
 
@@ -44,6 +53,7 @@ public class DealImageSanitizer {
     /** Kabul edilen en büyük görsel boyutu (bayt); yüklenen ve yeniden kodlanan içerik için geçerlidir. */
     public int maxBytes() { return maxBytes; }
 
+    /** Yeniden kodlanmış görsel; boyutlar özgün görselin boyutlarıdır, içerik metadata taşımaz. */
     public record SanitizedImage(byte[] content, String mimeType, int width, int height) {
         @Override
         public boolean equals(Object other) {
@@ -64,6 +74,10 @@ public class DealImageSanitizer {
         }
     }
 
+    /**
+     * Sıra: boş/boyut kontrolü, içerikten okuyucu seçimi (yalnız JPEG/PNG), boyut doğrulaması, çözme ve
+     * yeniden kodlama. Çözme veya okuma hatası CORRUPT sayılır; tanımlı ret nedenleri aynen yukarı iletilir.
+     */
     public SanitizedImage sanitize(byte[] upload) {
         if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(HardwareInvalidImageReason.EMPTY);
         if (upload.length > maxBytes) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
@@ -81,16 +95,17 @@ public class DealImageSanitizer {
         }
     }
 
+    /** Boyutlar görsel çözülmeden önce doğrulanır; PNG PNG olarak, diğerleri (JPEG) JPEG olarak yeniden kodlanır. */
     private SanitizedImage readAndEncode(ImageInputStream input, ImageReader reader) throws IOException {
         reader.setInput(input, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
         validateDimensions(width, height);
-        boolean png = "png".equalsIgnoreCase(reader.getFormatName());
+        boolean png = FORMAT_PNG.equalsIgnoreCase(reader.getFormatName());
         BufferedImage decoded = reader.read(0);
         byte[] encoded = png ? encodePng(decoded) : encodeJpeg(decoded);
         if (encoded.length > maxBytes) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
-        return new SanitizedImage(encoded, png ? "image/png" : "image/jpeg", width, height);
+        return new SanitizedImage(encoded, png ? MIME_PNG : MIME_JPEG, width, height);
     }
 
     private static void validateDimensions(int width, int height) {
@@ -100,12 +115,13 @@ public class DealImageSanitizer {
         }
     }
 
+    /** İçeriğin gerçek biçimine bakar; JPEG/PNG dışındaki (SVG, GIF, WebP...) okuyucular kapatılır ve reddedilir. */
     private static ImageReader pickReader(ImageInputStream input) throws IOException {
         Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
         while (readers.hasNext()) {
             ImageReader reader = readers.next();
             String format = reader.getFormatName();
-            if ("jpeg".equalsIgnoreCase(format) || "png".equalsIgnoreCase(format)) return reader;
+            if (FORMAT_JPEG.equalsIgnoreCase(format) || FORMAT_PNG.equalsIgnoreCase(format)) return reader;
             reader.dispose();
         }
         throw new HardwareInvalidImageException(HardwareInvalidImageReason.UNSUPPORTED_TYPE);
@@ -113,10 +129,11 @@ public class DealImageSanitizer {
 
     private static byte[] encodePng(BufferedImage image) throws IOException {
         var out = new ByteArrayOutputStream();
-        if (!ImageIO.write(image, "png", out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
+        if (!ImageIO.write(image, FORMAT_PNG, out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
         return out.toByteArray();
     }
 
+    /** JPEG saydamlık taşımaz; alfa kanalı olan görsel beyaz zemine çizilerek RGB'ye indirilir. */
     private static byte[] encodeJpeg(BufferedImage image) throws IOException {
         BufferedImage rgb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = rgb.createGraphics();
@@ -126,7 +143,7 @@ public class DealImageSanitizer {
             graphics.dispose();
         }
         var out = new ByteArrayOutputStream();
-        if (!ImageIO.write(rgb, "jpeg", out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
+        if (!ImageIO.write(rgb, FORMAT_JPEG, out)) throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT);
         return out.toByteArray();
     }
 }

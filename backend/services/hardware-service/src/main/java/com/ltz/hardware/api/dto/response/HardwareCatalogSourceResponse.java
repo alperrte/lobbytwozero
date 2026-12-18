@@ -12,5 +12,6 @@ public record HardwareCatalogSourceResponse(String provider, String externalProd
         String manufacturerPartNumber, List<String> gtins, String locale, Instant sourceUpdatedAt,
         Instant lastSuccessfulSync, String quality, Map<String, Value> typedSpecifications,
         List<Group> featureGroups, List<Image> images) {
+    /** Dış kaynaktaki ürün görseli; {@code rightsVerified} görselin kullanım hakkının doğrulanıp doğrulanmadığını belirtir. */
     public record Image(UUID id, String url, String alt, int width, int height, boolean primary, boolean rightsVerified) { }
 }

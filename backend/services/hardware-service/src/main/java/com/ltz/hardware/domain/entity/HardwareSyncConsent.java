@@ -13,7 +13,8 @@ import java.util.UUID;
 import lombok.Getter;
 
 /**
- * Profilin masaüstü cihazından senkronizasyon izni. {@code generation} her yeni izinde değişir;
+ * Profilin masaüstü cihazından senkronizasyon izni ({@code hardware_sync_consents} tablosu).
+ * {@code generation} her yeni izinde değişir;
  * eski izne ait istekler bu yüzden reddedilir. {@code lastSequence} ve {@code lastCapturedAt}
  * geri sarmayı (tekrar/eski paket) engeller.
  */
@@ -21,7 +22,10 @@ import lombok.Getter;
 @Table(name = "hardware_sync_consents")
 @Getter
 public class HardwareSyncConsent {
+    /** Aktif izin durumu; {@code status} kolonu serbest metin olduğundan sabitlerle yönetilir. */
     private static final String GRANTED = "GRANTED";
+    /** İptal edilmiş izin durumu. */
+    private static final String REVOKED = "REVOKED";
     @Id private UUID id;
     @Column(name = "profile_id", nullable = false, updatable = false) private UUID profileId;
     @Column(name = "device_id", nullable = false) private UUID deviceId;
@@ -37,6 +41,8 @@ public class HardwareSyncConsent {
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
     protected HardwareSyncConsent() { }
+
+    /** Profil için ilk izni verir (GRANTED). */
     public HardwareSyncConsent(UUID profileId, UUID deviceId) {
         this.id = UUID.randomUUID();
         this.profileId = Objects.requireNonNull(profileId);
@@ -45,9 +51,9 @@ public class HardwareSyncConsent {
     }
 
     /**
-      * Yeni izin verir: yeni generation üretir, sıra ve zaman sayaçlarını sıfırlar. İzin zaten
-      * aktifse
-     * çakışma sayılır.
+     * Yeni izin verir: yeni generation üretir, sıra ve zaman sayaçlarını sıfırlar. İzin zaten
+     * aktifse çakışma sayılır. İptal edilmiş izin aynı satır üzerinde yeniden verilebilir; yeni
+     * generation, eski izinle üretilmiş istekleri geçersiz kılar.
      */
     public void grant(UUID deviceId) {
         if (GRANTED.equals(status)) throw new HardwareConflictException();
@@ -62,8 +68,12 @@ public class HardwareSyncConsent {
         updatedAt = grantedAt;
     }
 
+    /**
+     * İzni iptal eder. Durum denetimi yoktur: zaten iptal edilmişse {@code revokedAt} yeniden
+     * yazılır.
+     */
     public void revoke() {
-        status = "REVOKED";
+        status = REVOKED;
         revokedAt = Instant.now();
         updatedAt = revokedAt;
     }
@@ -80,6 +90,8 @@ public class HardwareSyncConsent {
     /**
      * Başarılı senkronizasyondan sonra sayaçları ilerletir. Sıra numarası kesin artmalı ve
      * tarama zamanı geriye gitmemelidir; aksi hâlde (tekrar/eski paket) çakışma fırlatılır.
+     * {@code updatedAt} UpdateInstant ile değil doğrudan {@code appliedAt} olur; çağıran servis
+     * saati verir.
      */
     public void advance(long sequence, Instant capturedAt, Instant appliedAt) {
         if (!GRANTED.equals(status) || sequence <= lastSequence ||

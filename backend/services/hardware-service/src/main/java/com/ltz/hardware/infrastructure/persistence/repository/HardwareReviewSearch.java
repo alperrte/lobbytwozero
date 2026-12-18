@@ -21,29 +21,29 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Yorum listesi, puan özeti ve yazar sorguları. Bir yorum yalnız VISIBLE iken ve izleyiciye
-  * uygunsa görünür: izleyici kendi
-  * yorumunu her zaman görür; başkalarının yorumları kitle kararına ({@code Decision.allowOthers})
-  * ve engelli yazarlara göre süzülür.
+ * Yorum listesi, puan özeti ve yazar sorguları. Bir yorum yalnız VISIBLE iken ve izleyiciye
+ * uygunsa görünür: izleyici kendi yorumunu her zaman görür; başkalarının yorumları kitle kararına
+ * ({@code Decision.allowOthers}) ve engelli yazarlara göre süzülür.
  */
 @Repository
 public class HardwareReviewSearch {
     private static final String RATING = "rating";
+    private static final String USER_ID = "userId";
+    private static final String CREATED_AT = "createdAt";
+    /** Ortalama puanın ondalık basamak sayısı (yarım puan adımlı puanlardan 2 hane yeter). */
+    private static final int RATING_SCALE = 2;
     private final EntityManager entityManager;
     public HardwareReviewSearch(EntityManager entityManager) { this.entityManager = entityManager; }
 
-    /**
-     * REPEATABLE_READ liste transaction'ının aynı snapshot'ındaki tüm adaylar; yorum gövdesi
-     * yüklenmez.
-     */
+    /** Tek ürün için {@link #authors(Set)} kısayolu; yorum gövdesi yüklenmez. */
     public Set<UUID> authors(UUID productId) {
         return authors(Set.of(productId));
     }
 
     /**
-      * Görünür yorumların farklı yazarları; sonuç {@code MAX_AUTHORS + 1} ile sınırlanır, böylece
-      * çağıran
-     * sınır aşımını (gizlilik kararını topluca reddetmeyi) anlayabilir.
+     * Görünür yorumların farklı yazarları; sonuç {@code MAX_AUTHORS + 1} ile sınırlanır, böylece
+     * çağıran sınır aşımını (gizlilik kararını topluca reddetmeyi) anlayabilir. Yorum gövdesi
+     * yüklenmez, yalnız yazar kimlikleri okunur.
      */
     public Set<UUID> authors(Set<UUID> productIds) {
         return new HashSet<>(entityManager.createQuery("""
@@ -60,8 +60,8 @@ public class HardwareReviewSearch {
     public Specification<HardwareReview> visible(UUID productId, UUID viewer, Decision decision) {
         return (root, query, cb) -> {
             if (query != null && !Long.class.equals(query.getResultType())) {
-                var ownFirst = cb.selectCase().when(cb.equal(root.get("userId"), viewer), 0).otherwise(1);
-                query.orderBy(cb.asc(ownFirst), cb.asc(root.get("createdAt")), cb.asc(root.get("id")));
+                var ownFirst = cb.selectCase().when(cb.equal(root.get(USER_ID), viewer), 0).otherwise(1);
+                query.orderBy(cb.asc(ownFirst), cb.asc(root.get(CREATED_AT)), cb.asc(root.get("id")));
             }
             return filter(root, cb, productId, viewer, decision);
         };
@@ -73,22 +73,22 @@ public class HardwareReviewSearch {
     }
 
     /**
-      * VISIBLE durumu ve izleyici kitlesi: kendi yorumu her zaman, başkaları yalnız izinliyse ve
-      * yazar engelli listesinde değilse.
+     * VISIBLE durumu ve izleyici kitlesi: kendi yorumu her zaman, başkaları yalnız izinliyse ve
+     * yazar engelli listesinde değilse.
      */
     private Predicate visibleTo(Root<HardwareReview> root, CriteriaBuilder cb, UUID viewer, Decision decision) {
-        var own = cb.equal(root.get("userId"), viewer);
+        var own = cb.equal(root.get(USER_ID), viewer);
         Predicate audience = own;
         if (decision.allowOthers()) {
             audience = decision.blockedAuthors().isEmpty() ? cb.conjunction()
-                    : cb.or(own, cb.not(root.get("userId").in(decision.blockedAuthors())));
+                    : cb.or(own, cb.not(root.get(USER_ID).in(decision.blockedAuthors())));
         }
         return cb.and(cb.equal(root.get("status"), HardwareReviewStatus.VISIBLE), audience);
     }
 
     /**
-      * Süzülmüş görünür yorumların sayısı ve ortalama puanı (2 ondalığa HALF_UP yuvarlanır); yorum
-      * yoksa ortalama null.
+     * Süzülmüş görünür yorumların sayısı ve ortalama puanı (2 ondalığa HALF_UP yuvarlanır); yorum
+     * yoksa ortalama null.
      */
     public RatingSummary summary(UUID productId, UUID viewer, Decision decision) {
         var cb = entityManager.getCriteriaBuilder();
@@ -119,7 +119,9 @@ public class HardwareReviewSearch {
         return summaries;
     }
 
+    /** Veritabanı ortalamasını {@code RATING_SCALE} basamağa HALF_UP yuvarlar; ortalama yoksa null. */
     private static BigDecimal roundedAverage(Number average) {
-        return average == null ? null : BigDecimal.valueOf(average.doubleValue()).setScale(2, RoundingMode.HALF_UP);
+        return average == null ? null
+                : BigDecimal.valueOf(average.doubleValue()).setScale(RATING_SCALE, RoundingMode.HALF_UP);
     }
 }

@@ -12,8 +12,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /**
-  * Fırsat gönderileri. {@code findOwnedForUpdate} yalnız yazarın silinmemiş gönderisini yazma
-  * kilidiyle getirir.
+ * Fırsat gönderileri. {@code findOwnedForUpdate} yalnız yazarın silinmemiş gönderisini yazma
+ * kilidiyle getirir.
  */
 public interface HardwareDealPostRepository
         extends JpaRepository<HardwareDealPost, UUID>, JpaSpecificationExecutor<HardwareDealPost> {

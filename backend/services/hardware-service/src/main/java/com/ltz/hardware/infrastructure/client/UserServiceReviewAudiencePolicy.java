@@ -12,10 +12,19 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** REVIEW_AUTHOR profil HARDWARE ayarından bağımsızdır; eksik tek karar bütün dış izni kapatır. */
+/**
+ * Değerlendirme yazarlarının görünürlüğünü User servisinden ({@code POST /internal/v1/privacy/decisions})
+ * toplu sorar. REVIEW_AUTHOR profil HARDWARE ayarından bağımsızdır; eksik tek karar bütün dış izni
+ * kapatır (fail closed).
+ */
 @Component
 public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePolicy {
+    /** Tek istekte sorulan en çok yazar sayısı; User servisinin toplu karar sınırıdır. */
     private static final int BATCH_SIZE = 100;
+    private static final String DECISIONS_PATH = "/internal/v1/privacy/decisions";
+    private static final String OWNER_ID = "ownerId";
+    private static final String ALLOWED = "allowed";
+    private static final String SETTING = "setting";
     private final HardwareClientProperties properties;
     private final HardwareServiceTokenClient tokens;
     private final HardwareHttpClient http;
@@ -29,8 +38,11 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
         this.mapper = mapper;
     }
 
-    @Override public Decision evaluate(UUID viewerId, Set<UUID> authors) {
-        if (viewerId == null || authors == null || authors.size() > MAX_AUTHORS || authors.stream().anyMatch(Objects::isNull)) {
+    /** Yazarları sıralı gruplara bölüp sorar; reddedilenleri döner, herhangi bir hata tüm izni kapatır. */
+    @Override
+    public Decision evaluate(UUID viewerId, Set<UUID> authors) {
+        if (viewerId == null || authors == null || authors.size() > MAX_AUTHORS
+                || authors.stream().anyMatch(Objects::isNull)) {
             return Decision.denyOthers();
         }
         if (authors.isEmpty()) return Decision.denyOthers();
@@ -41,7 +53,7 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
             for (int offset = 0; offset < ordered.size(); offset += BATCH_SIZE) {
                 var batch = ordered.subList(offset, Math.min(offset + BATCH_SIZE, ordered.size()));
                 var request = Map.of("viewerId", viewerId, "field", "REVIEW_AUTHOR", "ownerIds", batch);
-                JsonNode root = mapper.readTree(http.post(properties.userServiceUrl().resolve("/internal/v1/privacy/decisions"),
+                JsonNode root = mapper.readTree(http.post(properties.userServiceUrl().resolve(DECISIONS_PATH),
                         request, tokens.userToken()));
                 if (!collect(root, batch, denied)) return Decision.denyOthers();
             }
@@ -52,9 +64,9 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
     }
 
     /**
-      * Bir toplu yanıtı doğrular ve reddedilen yazarları {@code denied}'a ekler. Her yazar için tam
-      * bir karar gelmelidir;
-     * ayar PUBLIC ya da (PRIVATE ve izin yok) dışındaysa yanıt güvenilmez sayılır.
+     * Bir toplu yanıtı doğrular ve reddedilen yazarları {@code denied}'a ekler. Her yazar için tam
+     * bir karar gelmelidir; ayar PUBLIC ya da (PRIVATE ve izin yok) dışındaysa yanıt güvenilmez
+     * sayılır.
      */
     private static boolean collect(JsonNode root, List<UUID> batch, Set<UUID> denied) {
         JsonNode decisions = root == null ? null : root.get("decisions");
@@ -62,9 +74,9 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
         var remaining = new HashSet<>(batch);
         for (JsonNode item : decisions) {
             if (!typed(item)) return false;
-            String owner = item.get("ownerId").asString();
-            boolean allowed = item.get("allowed").asBoolean();
-            String setting = item.get("setting").asString();
+            String owner = item.get(OWNER_ID).asString();
+            boolean allowed = item.get(ALLOWED).asBoolean();
+            String setting = item.get(SETTING).asString();
             UUID id = UUID.fromString(owner);
             if (!id.toString().equalsIgnoreCase(owner) || !remaining.remove(id)) return false;
             // User kaynağı pasif hesap için PRIVATE döndürür; PUBLIC dışı izin asla kabul edilmez.
@@ -76,10 +88,10 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
 
     /** Karar nesnesinin alan türlerini denetler. */
     private static boolean typed(JsonNode item) {
-        JsonNode owner = item.get("ownerId");
-        JsonNode allowed = item.get("allowed");
+        JsonNode owner = item.get(OWNER_ID);
+        JsonNode allowed = item.get(ALLOWED);
         JsonNode friends = item.get("friends");
-        JsonNode setting = item.get("setting");
+        JsonNode setting = item.get(SETTING);
         return owner != null && owner.isString() && allowed != null && allowed.isBoolean()
                 && friends != null && friends.isBoolean() && setting != null && setting.isString();
     }

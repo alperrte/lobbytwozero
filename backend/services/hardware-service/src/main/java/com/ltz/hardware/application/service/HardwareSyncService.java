@@ -43,6 +43,12 @@ public class HardwareSyncService {
         this.access = access; this.mapper = mapper; this.limits = limits; this.receipts = receipts;
     }
 
+    /**
+     * Taramayı uygular. Sıra önemlidir: önce yineleme (aynı anahtar) kontrolü yapılır, çünkü ilk uygulama profil sürümünü
+     * artırmıştır ve yeniden deneme eski sürümle gelir; yineleme değilse sürüm ve tarama zamanı doğrulanır, sıra ilerletilir,
+     * bileşenler uzlaştırılır ve makbuz saklanır. Zaman {@code MICROS} duyarlığına kırpılır, çünkü veritabanı mikrosaniye
+     * saklar; böylece saklanan ve döndürülen zaman aynıdır. Hepsi tek işlemdedir, hata olursa sıra ilerlemez.
+     */
     @Transactional
     public HardwareSyncReceiptResponse apply(UUID profileId, UUID key, ApplyHardwareSyncRequest request, String peer) {
         var device = access.requireDevice();
@@ -74,14 +80,16 @@ public class HardwareSyncService {
 
     /**
      * DESKTOP_SYNC kaynaklı bileşenleri tarama ile uzlaştırır: yeni olan eklenir, olan güncellenir, taramada olmayan
-     * silinir. Elle girilen (MANUAL) bileşenlere dokunulmaz; profil toplamı en fazla 200 bileşen olabilir.
+     * silinir. Elle girilen (MANUAL) bileşenlere dokunulmaz; profil toplamı en fazla
+     * {@value HardwareProfile#MAX_COMPONENTS} bileşen olabilir.
      */
     private Changes synchronize(UUID profileId, HardwareScan scan) {
-        if (components.countByProfileIdAndSource(profileId, "MANUAL") + scan.components().size() > HardwareProfile.MAX_COMPONENTS) {
+        var manualCount = components.countByProfileIdAndSource(profileId, HardwareComponent.SOURCE_MANUAL);
+        if (manualCount + scan.components().size() > HardwareProfile.MAX_COMPONENTS) {
             throw new IllegalArgumentException("Profil bileşen sınırı aşıldı");
         }
         var remaining = new HashMap<UUID, HardwareComponent>();
-        components.findAllByProfileIdAndSource(profileId, "DESKTOP_SYNC")
+        components.findAllByProfileIdAndSource(profileId, HardwareComponent.SOURCE_DESKTOP_SYNC)
                 .forEach(c -> remaining.put(c.getSyncComponentKey(), c));
         int created = 0;
         int updated = 0;

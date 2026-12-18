@@ -31,6 +31,10 @@ public class HardwareScanService {
         this.limits = limits;
     }
 
+    /**
+     * Taramayı kaydetmeden önizler. Sıra: profil sahipliği (aksi 404), açık onay, tarama doğrulaması ve zaman denetimi, ardından
+     * hız sınırı; geçersiz istekler sınırı tüketmez.
+     */
     @Transactional
     public HardwareScanPreviewResponse preview(UUID profileId, PreviewHardwareScanRequest request, String peer) {
         var userId = actor.requireUserId();

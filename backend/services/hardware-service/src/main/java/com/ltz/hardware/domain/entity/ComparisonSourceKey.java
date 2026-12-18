@@ -9,6 +9,7 @@ import com.ltz.hardware.domain.enums.ComparisonProvider;
  * @param unit boş değilse kaynağın etiketine bakılmaksızın değerin gerçek birimi (ör. PC_PART RAM hızı MT/s'dir)
  */
 public record ComparisonSourceKey(ComparisonProvider provider, String key, String featureId, String unit) {
+    /** Ek doğrulaması olmayan (featureId ve birim zorunluluğu bulunmayan) PC_PART anahtarı. */
     public static ComparisonSourceKey pcPart(String key) {
         return new ComparisonSourceKey(ComparisonProvider.PC_PART_DATASET, key, null, null);
     }
@@ -18,10 +19,12 @@ public record ComparisonSourceKey(ComparisonProvider provider, String key, Strin
         return new ComparisonSourceKey(ComparisonProvider.PC_PART_DATASET, key, featureId, unit);
     }
 
+    /** Open Icecat tipli spesifikasyon anahtarı (featureId ve birim doğrulaması yoktur). */
     public static ComparisonSourceKey icecat(String key) {
         return new ComparisonSourceKey(ComparisonProvider.OPEN_ICECAT, key, null, null);
     }
 
+    /** {@code hardware_product_sources.source_provider} değeri bu anahtarın sağlayıcısına aitse true. */
     public boolean matches(String sourceProvider) {
         return provider.name().equals(sourceProvider);
     }

@@ -18,6 +18,7 @@ public class HardwareCatalogFacetService {
         this.actor = actor;
     }
 
+    /** Seçenekler (marka, temel alan ve tipli özellik değerleri, GPU için üretici) repository'de hesaplanır; salt okunur. */
     @Transactional(readOnly = true)
     public HardwareCatalogFacetsResponse facets(ComponentCategory category) {
         actor.requireUserId();

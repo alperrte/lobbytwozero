@@ -21,14 +21,17 @@ import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
-  * Katalog ürün listesi için JPA {@code Specification} üretir. Değerler bağlı parametredir; SQL
-  * kimlikleri
- * istekten gelmez. Arama {@code LIKE} ile yapılır, özel karakterler {@code '!'} ile kaçışlanır.
+ * Katalog ürün listesi için JPA {@code Specification} üretir. Değerler bağlı parametredir; SQL
+ * kimlikleri istekten gelmez. Arama {@code LIKE} ile yapılır, özel karakterler {@code '!'} ile
+ * kaçışlanır.
  */
 public final class HardwareCatalogSearch {
     private static final String JSONB_EXTRACT_PATH_TEXT = "jsonb_extract_path_text";
     private static final String TYPED_SPECS = "typedSpecs";
     private static final String STATUS = "status";
+    /** {@code typed_specs} içindeki sayısal ve metinsel değer alanlarının JSON anahtarları. */
+    private static final String JSON_NUMBER = "number";
+    private static final String JSON_TEXT = "text";
     private HardwareCatalogSearch() { }
 
     public record NumericRange(String attribute, Integer min, Integer max) { }
@@ -37,9 +40,8 @@ public final class HardwareCatalogSearch {
     /** Sütun değerlerden birine eşit olmalıdır; değer yoksa koşul yoktur. */
     public record NumericIn(String attribute, List<Integer> values) { }
     /**
-      * Kaynağın {@code typed_specs} JSON'undaki bir anahtarda tam eşleşme; {@code key} her zaman
-      * sunucu tarafı izin listesinden gelir.
-     * Birden çok değer alternatiftir (OR).
+     * Kaynağın {@code typed_specs} JSON'undaki bir anahtarda tam eşleşme; {@code key} her zaman
+     * sunucu tarafı izin listesinden gelir. Birden çok değer alternatiftir (OR).
      */
     public record TypedSpec(String key, List<String> texts, List<Integer> numbers) {
         public TypedSpec {
@@ -49,14 +51,14 @@ public final class HardwareCatalogSearch {
         public boolean active() { return !texts.isEmpty() || !numbers.isEmpty(); }
     }
     /**
-      * {@code key} altındaki metin {@code prefixes} değerlerinden biriyle (küçük harf, sunucu izin
-      * listesinden) başlamalıdır.
+     * {@code key} altındaki metin {@code prefixes} değerlerinden biriyle (küçük harf, sunucu izin
+     * listesinden) başlamalıdır.
      */
     public record TypedPrefix(String key, List<String> prefixes) { }
 
     /**
-      * {@code required} ise anahtar dolu olmalıdır: null, boş veya {@code "false"} olmayan bir
-      * değer.
+     * {@code required} ise anahtar dolu olmalıdır: null, boş veya {@code "false"} olmayan bir
+     * değer.
      */
     public record TypedPresence(String key, boolean required) { }
     public record Selection(String model, CatalogStatus status,
@@ -82,11 +84,12 @@ public final class HardwareCatalogSearch {
     }
 
     /**
-      * Teknik değerler yalnız DOĞRULANMIŞ (VERIFIED) kaynaklarda aranır; ürünün en az bir kaynağı
-      * tüm koşulları sağlamalıdır
-      * ({@code EXISTS} alt sorgusu). Sayısal değer {@code jsonb_extract_path_text(typed_specs,
-      * anahtar, 'number')} ile, metin ise
-     * {@code 'text'} ile okunur.
+     * Teknik değerler yalnız DOĞRULANMIŞ (VERIFIED) kaynaklarda aranır; ürünün en az bir kaynağı
+     * tüm koşulları sağlamalıdır ({@code EXISTS} alt sorgusu). Sayısal değer
+     * {@code jsonb_extract_path_text(typed_specs, anahtar, 'number')} ile, metin ise
+     * {@code 'text'} ile okunur. Bu fonksiyon JPA'da tanımlı olmadığından Criteria
+     * {@code function} çağrısıyla kullanılır; böylece sorgu yerel SQL'e düşmeden Specification
+     * ile sayfalanabilir kalır.
      */
     private static void typedSpecs(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             List<TypedSpec> typed, List<TypedPrefix> prefixes, List<TypedPresence> present, List<Predicate> predicates) {
@@ -102,25 +105,25 @@ public final class HardwareCatalogSearch {
             List<Predicate> alternatives = new ArrayList<>();
             if (!spec.numbers().isEmpty()) {
                 Expression<String> value = cb.function(JSONB_EXTRACT_PATH_TEXT, String.class,
-                        source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal("number"));
+                        source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal(JSON_NUMBER));
                 alternatives.add(((org.hibernate.query.criteria.JpaExpression<String>) value).cast(BigDecimal.class)
                         .in(spec.numbers().stream().map(BigDecimal::valueOf).toList()));
             }
             if (!spec.texts().isEmpty()) {
                 Expression<String> value = cb.function(JSONB_EXTRACT_PATH_TEXT, String.class,
-                        source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal("text"));
+                        source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal(JSON_TEXT));
                 alternatives.add(cb.lower(value).in(spec.texts().stream().map(t -> t.strip().toLowerCase(Locale.ROOT)).toList()));
             }
             inner.add(cb.or(alternatives.toArray(Predicate[]::new)));
         }
         for (TypedPrefix spec : prefixed) {
             Expression<String> value = cb.lower(cb.function(JSONB_EXTRACT_PATH_TEXT, String.class,
-                    source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal("text")));
+                    source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal(JSON_TEXT)));
             inner.add(cb.or(spec.prefixes().stream().map(p -> cb.like(value, p + "%")).toArray(Predicate[]::new)));
         }
         for (TypedPresence spec : required) {
             Expression<String> value = cb.function(JSONB_EXTRACT_PATH_TEXT, String.class,
-                    source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal("text"));
+                    source.get(TYPED_SPECS), cb.literal(spec.key()), cb.literal(JSON_TEXT));
             inner.add(cb.isNotNull(value));
             inner.add(cb.notEqual(cb.trim(value), ""));
             inner.add(cb.notEqual(cb.lower(cb.trim(value)), "false"));
@@ -129,25 +132,25 @@ public final class HardwareCatalogSearch {
         predicates.add(root.get("id").in(sources));
     }
 
+    /** Serbest metin aramasında değerlendirilen en fazla belirteç sayısı (sorgu karmaşıklığını sınırlar). */
     private static final int MAX_SEARCH_TOKENS = 8;
     /**
-      * Bu uzunluktan kısa belirteçler yalnız kelime başında eşleşir; uzun olanlar kelimenin içinde
-      * de eşleşebilir.
+     * Bu uzunluktan kısa belirteçler yalnız kelime başında eşleşir; uzun olanlar kelimenin içinde
+     * de eşleşebilir.
      */
     private static final int SUBSTRING_FROM = 3;
 
     /**
-      * Serbest metin araması: metin boşluklardan bölünür (en çok 8 belirteç) ve her belirteç
-      * modelle ya da markalardan biriyle
-      * eşleşmelidir; {@code "amd ryzen 98"} Ryzen 9 9800X3D'yi bulur. {@code "r"} gibi kısa
-      * belirteç yalnız kelime başında
-      * (model kelimeleri boşluk veya tireden sonra başlar), üç ve daha uzun belirteç ({@code
-      * "x3d"}) kelime içinde de eşleşir.
+     * Serbest metin araması: metin boşluklardan bölünür (en çok {@value #MAX_SEARCH_TOKENS}
+     * belirteç) ve her belirteç modelle ya da markalardan biriyle eşleşmelidir;
+     * {@code "amd ryzen 98"} Ryzen 9 9800X3D'yi bulur. {@code "r"} gibi kısa belirteç yalnız
+     * kelime başında (model kelimeleri boşluk veya tireden sonra başlar), üç ve daha uzun belirteç
+     * ({@code "x3d"}) kelime içinde de eşleşir.
      */
     private static void search(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb, String text,
             List<Predicate> predicates) {
         if (text == null || text.isBlank()) return;
-        String[] tokens = CatalogText.normalize(text, 160).split(" ");
+        String[] tokens = CatalogText.normalize(text, HardwareProduct.MODEL_MAX_LENGTH).split(" ");
         for (int index = 0; index < tokens.length && index < MAX_SEARCH_TOKENS; index++) {
             String token = tokens[index].replace("!", "!!").replace("%", "!%").replace("_", "!_");
             if (token.isEmpty()) continue;
@@ -173,8 +176,8 @@ public final class HardwareCatalogSearch {
     }
 
     /**
-      * Marka kimliği veya adıyla süzer; yalnız aktif markalar sayılır, çoklu marka eşleşmesi için
-      * sonuç DISTINCT yapılır.
+     * Marka kimliği veya adıyla süzer; yalnız aktif markalar sayılır, çoklu marka eşleşmesi için
+     * sonuç DISTINCT yapılır.
      */
     private static void manufacturer(Root<HardwareProduct> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             List<UUID> brandIds, String name, List<Predicate> predicates) {
@@ -183,9 +186,10 @@ public final class HardwareCatalogSearch {
         query.distinct(true);
         predicates.add(cb.equal(joined.get(STATUS), CatalogStatus.ACTIVE));
         if (!brandIds.isEmpty()) predicates.add(joined.get("id").in(brandIds));
-        contains(cb, joined.get("normalizedName"), name, 100, predicates);
+        contains(cb, joined.get("normalizedName"), name, HardwareBrand.NAME_MAX_LENGTH, predicates);
     }
 
+    /** Kaçışlı {@code LIKE '%metin%'} koşulu ekler; metin önce {@code limit} uzunluğa normalleştirilir. */
     private static void contains(CriteriaBuilder cb, Expression<String> path, String text, int limit,
             List<Predicate> predicates) {
         if (text == null || text.isBlank()) return;

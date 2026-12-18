@@ -9,5 +9,6 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SharedHardwareProfileResponse(UUID profileId, String name, DeviceType deviceType,
         List<SharedHardwareComponentResponse> components, Page page) {
+    /** Paylaşılan bileşen sayfasının konumu ve toplamları. */
     public record Page(int number, int size, long totalElements, int totalPages) { }
 }

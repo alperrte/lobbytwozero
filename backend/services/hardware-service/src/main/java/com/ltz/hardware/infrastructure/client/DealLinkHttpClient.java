@@ -24,20 +24,26 @@ import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
 
 /**
- * Sabit allowlist, iç adres engeli, yönlendirme/çerez/kimlik bilgisi yok, gövde ve toplam süre
- * sınırlı.
+ * Kullanıcının paylaştığı kampanya bağlantısının sayfa meta verisini ve görselini çeker. Sabit
+ * allowlist, iç adres engeli (SSRF), yönlendirme/çerez/kimlik bilgisi yok; gövde ve toplam süre
+ * sınırlıdır. Başarısızlıkta boş sonuç döner, çağıran bağlantıyı yine kabul edebilir.
  */
 @Component
 public class DealLinkHttpClient implements DealLinkSource {
+    /** Sayfa gövdesi üst sınırı (1 MiB); meta etiketleri sayfanın başındadır. */
     private static final int MAX_PAGE_BYTES = 1024 * 1024;
+    /** İstek başına toplam süre (bağlantı + okuma); yavaş sunucular iş parçacığını tutamaz. */
     private static final Duration TOTAL = Duration.ofSeconds(5);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final String CONTENT_TYPE = "Content-Type";
+    private static final String IMAGE_TYPE_PREFIX = "image/";
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final DealImageSanitizer sanitizer;
 
     public DealLinkHttpClient(DealImageSanitizer sanitizer) { this.sanitizer = sanitizer; }
 
+    /** Bağlantı mağaza allowlist'indeyse sayfa meta verisi okunabilir. */
     @Override
     public boolean supportsPage(URI uri) {
         return DealLinkAddressPolicy.store(uri);
@@ -50,10 +56,11 @@ public class DealLinkHttpClient implements DealLinkSource {
         return exchange(uri, "text/html", MAX_PAGE_BYTES, true, TOTAL);
     }
 
+    /** Görsel yalnız allowlist'teki mağaza/CDN ana makinelerinden ve genel adresten indirilir. */
     @Override
     public Optional<byte[]> image(URI uri) {
         if (!DealLinkAddressPolicy.image(uri) || !resolvesPublicly(uri)) return Optional.empty();
-        return exchange(uri, "image/", sanitizer.maxBytes(), false, TOTAL).map(Page::body);
+        return exchange(uri, IMAGE_TYPE_PREFIX, sanitizer.maxBytes(), false, TOTAL).map(Page::body);
     }
 
     /** Ana makinenin tüm DNS kayıtları genel adres olmalıdır; çözümlenemeyen ad reddedilir. */
@@ -69,19 +76,21 @@ public class DealLinkHttpClient implements DealLinkSource {
     }
 
     /**
-      * Tek GET isteği: yönlendirme yok, yalnız sıkıştırmasız (identity) 200 yanıtı ve beklenen
-      * içerik türü kabul edilir.
-      * Gövde {@code maxBytes} ile sınırlanır; toplam süre aşılırsa istek iptal edilir ve boş sonuç
-      * döner.
+     * Tek GET isteği: yönlendirme yok, yalnız sıkıştırmasız (identity) 200 yanıtı ve beklenen
+     * içerik türü kabul edilir. Gövde {@code maxBytes} ile sınırlanır; toplam süre aşılırsa istek
+     * iptal edilir ve boş sonuç döner.
      */
     Optional<Page> exchange(URI uri, String expectedType, int maxBytes, boolean truncate, Duration total) {
-        var request = HttpRequest.newBuilder(uri).timeout(total).header("Accept", expectedType + ("image/".equals(expectedType)
-                ? "jpeg,image/png" : "")).header("User-Agent", "LTZ-LinkPreview/1.0").GET().build();
+        // Görsel isteğinde Accept yalnız JPEG ve PNG'yi bildirir; sayfa isteğinde yalnız beklenen tür.
+        String accept = expectedType + (IMAGE_TYPE_PREFIX.equals(expectedType) ? "jpeg,image/png" : "");
+        var request = HttpRequest.newBuilder(uri).timeout(total).header("Accept", accept)
+                .header("User-Agent", "LTZ-LinkPreview/1.0").GET().build();
         var pending = http.sendAsync(request, info -> accepted(info, expectedType)
                 ? new Capped(maxBytes, truncate) : new Capped(0, false));
         try {
             var response = pending.get(total.toMillis(), TimeUnit.MILLISECONDS);
-            return response.body().map(body -> new Page(body, contentType(response.headers().firstValue("Content-Type"))));
+            return response.body().map(body -> new Page(body,
+                    contentType(response.headers().firstValue(CONTENT_TYPE))));
         } catch (InterruptedException _) {
             pending.cancel(true);
             Thread.currentThread().interrupt();
@@ -96,9 +105,10 @@ public class DealLinkHttpClient implements DealLinkSource {
     private static boolean accepted(HttpResponse.ResponseInfo info, String expectedType) {
         var encoding = info.headers().firstValue("Content-Encoding").orElse("identity");
         return info.statusCode() == 200 && "identity".equalsIgnoreCase(encoding)
-                && contentType(info.headers().firstValue("Content-Type")).startsWith(expectedType);
+                && contentType(info.headers().firstValue(CONTENT_TYPE)).startsWith(expectedType);
     }
 
+    /** Başlık yoksa boş metin; karşılaştırma için küçük harfe çevrilip kırpılır. */
     private static String contentType(Optional<String> header) {
         return header.orElse("").toLowerCase(Locale.ROOT).strip();
     }

@@ -14,9 +14,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /**
-  * Marka kayıtları. {@code findForUpdate} yazma kilidi, {@code findActiveForSelection} ise seçim
-  * sırasında markaların
- * etkin kalmasını sağlayan okuma kilidi uygular (kilit sırası için id'ye göre sıralı).
+ * Marka kayıtları. {@code findForUpdate} yazma kilidi, {@code findActiveForSelection} ise seçim
+ * sırasında markaların etkin kalmasını sağlayan okuma kilidi uygular (kilitlenme riskini azaltmak
+ * için id'ye göre sıralı).
  */
 public interface HardwareBrandRepository extends JpaRepository<HardwareBrand, UUID> {
     Page<HardwareBrand> findByStatus(CatalogStatus status, Pageable pageable);

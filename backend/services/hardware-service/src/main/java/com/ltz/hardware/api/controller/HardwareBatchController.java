@@ -19,6 +19,7 @@ public class HardwareBatchController {
     private final HardwareBatchService service;
     public HardwareBatchController(HardwareBatchService service) { this.service = service; }
 
+    /** Profil kimlikleri gövdede gönderildiği için okuma olsa da POST kullanılır; URL uzunluk sınırına takılmaz. */
     @PostMapping
     @Operation(summary = "HW-17: Owner teknik profillerini sınırlı ve sayfalı toplu DTO olarak sunar")
     public ResponseEntity<HardwareBatchResponse> read(@Valid @RequestBody HardwareBatchRequest request) {

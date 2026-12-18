@@ -16,10 +16,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Auth servisinin hesap silme çağrısını karşılayan iç (internal) uç nokta.
- * Yalnız {@code svc:auth-service} servis token'ı ve yol parametresiyle aynı {@code account_id} claim'i kabul edilir.
+ * Güvenlik filtresi {@code account:erase} yetkisini ister; controller bunun üstüne token konusunun
+ * {@code svc:auth-service} olmasını ve {@code account_id} claim'inin yol parametresiyle aynı olmasını da doğrular.
+ * Böylece başka bir servis token'ı veya başka hesap için üretilmiş bir token ile silme yapılamaz.
  */
 @RestController
 public class HardwareAccountErasureController {
+    /** Hesap silme çağrısını yapmasına izin verilen tek servis token konusu. */
+    private static final String AUTH_SERVICE_SUBJECT = "svc:auth-service";
+
     private final HardwareAccountErasureService service;
     public HardwareAccountErasureController(HardwareAccountErasureService service) { this.service = service; }
 
@@ -29,7 +34,7 @@ public class HardwareAccountErasureController {
      */
     @DeleteMapping("/internal/v1/accounts/{accountId}")
     public ResponseEntity<Object> erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt jwt) {
-        if (jwt == null || !"svc:auth-service".equals(jwt.getSubject())
+        if (jwt == null || !AUTH_SERVICE_SUBJECT.equals(jwt.getSubject())
                 || !accountId.toString().equals(jwt.getClaims().get("account_id"))) {
             throw new AccessDeniedException("Hesap silme bağlantısı gerekli");
         }

@@ -1,6 +1,8 @@
 package com.ltz.hardware.infrastructure.persistence.repository;
 
 import com.ltz.hardware.domain.entity.CatalogText;
+import com.ltz.hardware.domain.entity.HardwareBrand;
+import com.ltz.hardware.domain.entity.HardwareProduct;
 import com.ltz.hardware.domain.entity.PcPartProduct;
 import com.ltz.hardware.domain.enums.PcPartImportOutcome;
 import java.sql.Timestamp;
@@ -11,13 +13,14 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /**
-  * PC part veri seti içe aktarmasının veritabanı yazmaları (çevrimdışı CLI, {@code
-  * PcPartImportCommand}). Ürün, marka ve kaynak
-  * ({@code hardware_product_sources}) kaydı birlikte tutulur; ürün kimliği {@code catalog_variant =
-  * PC_PART_DATASET:<kimlik>} ile bağlanır.
+ * PC part veri seti içe aktarmasının veritabanı yazmaları (çevrimdışı CLI,
+ * {@code PcPartImportCommand}). Ürün, marka ve kaynak ({@code hardware_product_sources}) kaydı
+ * birlikte tutulur; ürün kimliği {@code catalog_variant = PC_PART_DATASET:<kimlik>} ile bağlanır.
+ * Elle yönetilen ürüne dokunulmaz.
  */
 @Repository
 public class PcPartImportRepository {
+    /** {@code catalog_variant} öneki; bu önekle başlamayan ürün veri setine ait sayılmaz. */
     private static final String PC_PART_DATASET = "PC_PART_DATASET:";
     private record Existing(UUID product, String hash, String status, String variant) { }
     private final JdbcTemplate jdbc;
@@ -26,8 +29,9 @@ public class PcPartImportRepository {
     public PcPartImportRepository(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
 
     /**
-      * Aynı anda tek içe aktarma çalışsın diye danışma kilidi (71826040) alır; kilit 5 sn, sorgu 30
-      * sn ile sınırlıdır (işlem içinde).
+     * Aynı anda tek içe aktarma çalışsın diye danışma kilidi (71826040) alır; kilit 5 sn, sorgu 30
+     * sn ile sınırlıdır (işlem içinde). {@code SET LOCAL} parametre bağlamayı desteklemediğinden
+     * süreler SQL metninde sabittir.
      */
     public void lock() {
         jdbc.execute("SET LOCAL lock_timeout='5s'");
@@ -36,11 +40,10 @@ public class PcPartImportRepository {
     }
 
     /**
-      * Satırı ekler/günceller. Sonuç: ADDED (yeni), UPDATED (içerik özeti değişti), UNCHANGED
-      * (aynı), SKIPPED (mevcut ürün aktif değil ya da
-      * bu veri setinin sahibi değil; elle yönetilen ürüne dokunulmaz). {@code dryRun} ise yalnız
-      * sonucu hesaplar, yazmaz.
-     * Not: UNCHANGED için de kaynak satırı yenilenir (eşitleme zamanı ve revizyon).
+     * Satırı ekler/günceller. Sonuç: ADDED (yeni), UPDATED (içerik özeti değişti), UNCHANGED
+     * (aynı), SKIPPED (mevcut ürün aktif değil ya da bu veri setinin sahibi değil; elle yönetilen
+     * ürüne dokunulmaz). {@code dryRun} ise yalnız sonucu hesaplar, yazmaz. Not: UNCHANGED için de
+     * kaynak satırı yenilenir (eşitleme zamanı ve revizyon).
      */
     public PcPartImportOutcome upsert(PcPartProduct row, String revision, boolean dryRun) {
         var found = jdbc.query("""
@@ -60,38 +63,41 @@ public class PcPartImportRepository {
         else if (outcome == PcPartImportOutcome.UPDATED) updateProduct(id, row);
         if (outcome != PcPartImportOutcome.UNCHANGED) {
             UUID brand = brand(row.brand());
-            jdbc.update("INSERT INTO hardware_product_brands(product_id,brand_id) VALUES (?,?) ON CONFLICT DO NOTHING", id, brand);
+            jdbc.update("INSERT INTO hardware_product_brands(product_id,brand_id) VALUES (?,?) ON CONFLICT DO NOTHING",
+                    id, brand);
         }
         saveSource(id, row, revision);
         return outcome;
     }
 
     /**
-      * Markayı normalize adıyla bulur, yoksa oluşturur (eşzamanlı eklemede ON CONFLICT sonrası
-      * yeniden okur).
+     * Markayı normalize adıyla bulur, yoksa oluşturur (eşzamanlı eklemede ON CONFLICT sonrası
+     * yeniden okur).
      */
     private UUID brand(String name) {
-        String normalized = CatalogText.normalize(name, 100);
+        String normalized = CatalogText.normalize(name, HardwareBrand.NAME_MAX_LENGTH);
         var existing = jdbc.queryForList("SELECT id FROM hardware_brands WHERE normalized_name=?", UUID.class, normalized);
         if (!existing.isEmpty()) return existing.getFirst();
-        jdbc.update("INSERT INTO hardware_brands(id,name,normalized_name) VALUES (?,?,?) ON CONFLICT DO NOTHING", UUID.randomUUID(), name, normalized);
+        jdbc.update("INSERT INTO hardware_brands(id,name,normalized_name) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                UUID.randomUUID(), name, normalized);
         return jdbc.queryForObject("SELECT id FROM hardware_brands WHERE normalized_name=?", UUID.class, normalized);
     }
 
+    /** Yeni ürünü veri seti çeşidiyle ekler; teknik alanlar sütunlara açılır. */
     private void insertProduct(UUID id, PcPartProduct row) {
         var specs = row.specifications();
         jdbc.update("""
             INSERT INTO hardware_products(id,category,model,normalized_model,catalog_variant,capacity_gb,clock_mhz,
                 core_count,power_watts,memory_type,socket,interface_type,form_factor)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, id, row.category().name(), row.model(), CatalogText.normalize(row.model(), 160), PC_PART_DATASET + row.identity(),
+            """, id, row.category().name(), row.model(), CatalogText.normalize(row.model(), HardwareProduct.MODEL_MAX_LENGTH), PC_PART_DATASET + row.identity(),
                 specs.getCapacityGb(), specs.getClockMhz(), specs.getCoreCount(), specs.getPowerWatts(),
                 specs.getMemoryType(), specs.getSocket(), specs.getInterfaceType(), specs.getFormFactor());
     }
 
     /**
-      * Yalnız aynı veri setinin aktif ürününü günceller; satır değiştirilemediyse işlem başarısız
-      * olur.
+     * Yalnız aynı veri setinin aktif ürününü günceller; satır değiştirilemediyse işlem başarısız
+     * olur (araya giren elle değişikliği sessizce ezmemek için).
      */
     private void updateProduct(UUID id, PcPartProduct row) {
         var specs = row.specifications();
@@ -99,12 +105,13 @@ public class PcPartImportRepository {
             UPDATE hardware_products SET model=?,normalized_model=?,capacity_gb=?,clock_mhz=?,core_count=?,
                 power_watts=?,memory_type=?,socket=?,interface_type=?,form_factor=?,version=version+1,updated_at=now()
             WHERE id=? AND catalog_variant=? AND status='ACTIVE'
-            """, row.model(), CatalogText.normalize(row.model(), 160), specs.getCapacityGb(), specs.getClockMhz(),
+            """, row.model(), CatalogText.normalize(row.model(), HardwareProduct.MODEL_MAX_LENGTH), specs.getCapacityGb(), specs.getClockMhz(),
                 specs.getCoreCount(), specs.getPowerWatts(), specs.getMemoryType(), specs.getSocket(),
                 specs.getInterfaceType(), specs.getFormFactor(), id, PC_PART_DATASET + row.identity());
         if (changed != 1) throw new IllegalStateException("IMPORTED_PRODUCT_CHANGED");
     }
 
+    /** Kaynak satırını ekler veya yeniler; (sağlayıcı, dış kimlik) çifti benzersizdir. */
     private void saveSource(UUID id, PcPartProduct row, String revision) {
         jdbc.update("""
             INSERT INTO hardware_product_sources(id,product_id,source_provider,external_product_id,category,brand,
@@ -118,8 +125,8 @@ public class PcPartImportRepository {
     }
 
     /**
-      * İçe aktarma çalışmasının özetini yazar: sorun veya atlanan varsa PARTIAL, aksi halde
-      * SUCCEEDED.
+     * İçe aktarma çalışmasının özetini yazar: sorun veya atlanan varsa PARTIAL, aksi halde
+     * SUCCEEDED.
      */
     public void report(String revision, Object files, Object summary, boolean partial, Instant started) {
         jdbc.update("""

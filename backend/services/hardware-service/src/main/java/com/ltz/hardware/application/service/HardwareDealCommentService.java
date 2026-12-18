@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HardwareDealCommentService {
+    /** Bir üst yorumun alabileceği en fazla yanıt; aşılırsa {@code HardwareConflictException} fırlatılır. */
     static final int MAX_REPLIES = 100;
 
     private final HardwareDealCommentRepository comments;
@@ -47,6 +48,10 @@ public class HardwareDealCommentService {
         this.actor = actor;
     }
 
+    /**
+     * Gönderinin üst yorumlarını sayfalar; sayfadaki tüm yanıtlar tek sorguyla çekilip üst yoruma gruplanır (N+1 yok).
+     * Yanıtların altında ayrıca yanıt listesi yoktur, çünkü yanıta yanıt verilemez. Gizli veya silinmiş gönderi 404'tür.
+     */
     @Transactional(readOnly = true)
     public DealCommentPageResponse list(UUID postId, int page, int size) {
         var viewer = actor.requireUserId();
@@ -62,6 +67,11 @@ public class HardwareDealCommentService {
                 roots.getTotalPages());
     }
 
+    /**
+     * Yorum veya yanıt ekler. Sıra: hız sınırı, görünür gönderi, üst yorum denetimi (aynı gönderiye ait olmalı; yanıta
+     * yanıt {@code IllegalArgumentException}, görünür olmayan üst yorum 404, {@link #MAX_REPLIES} aşımı çakışma).
+     * Yorum, gönderi yorum sayacı ve denetim kaydı tek işlemde yazılır; hata olursa sayaç ile satır ayrışmaz.
+     */
     @Transactional
     public DealCommentResponse create(UUID postId, CreateDealCommentRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -79,6 +89,10 @@ public class HardwareDealCommentService {
         return mapper.toResponse(comment, viewer, List.of());
     }
 
+    /**
+     * Yorumu yalnız sahibi siler ({@code findOwnedForUpdate}; başkasının veya olmayan yorum 404, IDOR yok). Sürüm doğrulanır,
+     * silme mantıksaldır ve gönderi yorum sayacı aynı işlemde bir azaltılır.
+     */
     @Transactional
     public void delete(UUID postId, UUID commentId, long version, String peer) {
         var viewer = actor.requireUserId();

@@ -38,6 +38,10 @@ public class HardwareComponentService {
         this.mapper = mapper;
     }
 
+    /**
+     * Profil sahibi için yazma kilidiyle okunur; kilit, aynı profile eşzamanlı yazmaların sürüm yarışını önler.
+     * Bileşen kaydı ve profil sürüm artışı tek işlemdedir.
+     */
     @Transactional
     public ComponentMutationResponse add(UUID profileId, SaveHardwareComponentRequest request) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -49,6 +53,7 @@ public class HardwareComponentService {
         return new ComponentMutationResponse(profile.getVersion(), mapper.toResponse(component));
     }
 
+    /** Bileşen yalnız aynı profilin içinden bulunur; böylece başka profilin bileşen kimliği kullanılamaz (IDOR). */
     @Transactional
     public ComponentMutationResponse update(UUID profileId, UUID componentId, SaveHardwareComponentRequest request) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -62,6 +67,7 @@ public class HardwareComponentService {
         return new ComponentMutationResponse(profile.getVersion(), mapper.toResponse(component));
     }
 
+    /** Silme sonrası profilin yeni sürümü döner; istemci sonraki isteklerde bu sürümü kullanır. */
     @Transactional
     public long remove(UUID profileId, UUID componentId, long expectedVersion) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -98,6 +104,7 @@ public class HardwareComponentService {
         return new HardwareComponent(profileId, selection, request.quantity());
     }
 
+    /** Marka kimliği verilmişse markanın ürüne tanımlı ve aktif olduğu doğrulanır; yanıtta marka adı kopyalanır. */
     private String resolveBrandName(UUID productId, UUID brandId) {
         if (brandId == null) return null;
         if (!products.supportsBrand(productId, brandId)) {

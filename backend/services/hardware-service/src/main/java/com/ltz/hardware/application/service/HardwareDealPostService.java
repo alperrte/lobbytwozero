@@ -34,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HardwareDealPostService {
+    /** Kullanıcının {@link #DAILY_WINDOW} içinde açabileceği en fazla gönderi; aşılırsa hız sınırı hatası. */
     static final int DAILY_POST_LIMIT = 10;
+    private static final Duration DAILY_WINDOW = Duration.ofDays(1);
 
     private final HardwareDealPostRepository posts;
     private final HardwareDealJdbcRepository jdbc;
@@ -54,11 +56,15 @@ public class HardwareDealPostService {
         this.actor = actor;
     }
 
+    /**
+     * Gönderi açar: hız sınırı, son 24 saatteki gönderi sayısı ({@link #DAILY_POST_LIMIT}) ve aynı yazarın aktif aynı başlığı
+     * (çakışma) denetlenir. Gönderi ve denetim kaydı tek işlemde yazılır.
+     */
     @Transactional
     public DealPostResponse create(CreateDealPostRequest request, String peer) {
         var viewer = actor.requireUserId();
         writes.limit(viewer, peer, false);
-        if (posts.countByAuthorIdAndCreatedAtAfter(viewer, Instant.now().minus(Duration.ofDays(1))) >= DAILY_POST_LIMIT) {
+        if (posts.countByAuthorIdAndCreatedAtAfter(viewer, Instant.now().minus(DAILY_WINDOW)) >= DAILY_POST_LIMIT) {
             throw new HardwareRateLimitException();
         }
         if (posts.existsActiveTitle(viewer, request.title().strip())) throw new HardwareConflictException();
@@ -67,6 +73,7 @@ public class HardwareDealPostService {
         return mapper.toResponse(post, viewer, null, null);
     }
 
+    /** Akışı kategori, arama ve sıralamaya göre sayfalar; oy ve görsel bilgisi sayfa için tek toplu sorguyla eklenir. */
     @Transactional(readOnly = true)
     public DealPostPageResponse list(DealSort sort, DealCategory category, String query, int page, int size) {
         var viewer = actor.requireUserId();
@@ -80,6 +87,7 @@ public class HardwareDealPostService {
                 result.getTotalPages());
     }
 
+    /** Silinmiş gönderi 404'tür; gizli gönderiyi yalnız yazarı görür (başkası için varlığı sızmaz, yine 404). */
     @Transactional(readOnly = true)
     public DealPostResponse detail(UUID id) {
         var viewer = actor.requireUserId();
@@ -90,6 +98,7 @@ public class HardwareDealPostService {
         return withViewerState(post, viewer);
     }
 
+    /** Gönderiyi yalnız sahibi günceller ({@code findOwnedForUpdate}; aksi 404, IDOR yok). İstemci sürümü doğrulanır. */
     @Transactional
     public DealPostResponse update(UUID id, UpdateDealPostRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -102,6 +111,7 @@ public class HardwareDealPostService {
         return withViewerState(post, viewer);
     }
 
+    /** Gönderiyi yalnız sahibi siler (mantıksal silme). Eki görsel aynı işlemde silinir, yetim bayt kalmaz. */
     @Transactional
     public void delete(UUID id, long version, String peer) {
         var viewer = actor.requireUserId();
@@ -114,6 +124,11 @@ public class HardwareDealPostService {
         jdbc.audit(viewer, "DELETE_POST", id, "USER_DEAL_POST_DELETED");
     }
 
+    /**
+     * Oy verir veya değiştirir; aynı yönde tekrar oy değişiklik yapmaz. Gönderi satırı {@code lockPost} ile kilitlenir:
+     * aynı gönderiye eşzamanlı oylar sıraya girer, böylece sayaçlar oy satırlarıyla tutarlı kalır. Yazar kendi gönderisine
+     * oy veremez. Sayaç değişimi {@link #delta} ile hesaplanır.
+     */
     @Transactional
     public DealVoteResponse vote(UUID id, DealVoteDirection direction, String peer) {
         var viewer = actor.requireUserId();
@@ -130,6 +145,7 @@ public class HardwareDealPostService {
         return voteResponse(id, direction);
     }
 
+    /** Oyu geri alır; oy yoksa sessizce başarılıdır (idempotent). Kilit ve sayaç kuralı {@link #vote} ile aynıdır. */
     @Transactional
     public DealVoteResponse unvote(UUID id, String peer) {
         var viewer = actor.requireUserId();
@@ -150,11 +166,13 @@ public class HardwareDealPostService {
         return (next == counted ? 1 : 0) - (previous == counted ? 1 : 0);
     }
 
+    /** Güncel sayaçları ve görüntüleyicinin oyunu döner; {@code voted} yalnız yukarı oy için doğrudur. */
     private DealVoteResponse voteResponse(UUID id, DealVoteDirection vote) {
         var counts = jdbc.voteCounts(id);
         return new DealVoteResponse(vote == DealVoteDirection.UP, counts.up(), counts.down(), vote);
     }
 
+    /** Gönderiyi görüntüleyicinin oyu ve görseliyle zenginleştirir. */
     private DealPostResponse withViewerState(HardwareDealPost post, UUID viewer) {
         var id = post.getId();
         return mapper.toResponse(post, viewer, jdbc.votesAmong(viewer, Set.of(id)).get(id), jdbc.imagesAmong(Set.of(id)).get(id));

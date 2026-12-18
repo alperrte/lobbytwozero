@@ -17,22 +17,39 @@ import javax.imageio.ImageReader;
 import org.springframework.stereotype.Component;
 
 /**
-  * Katalog görselleri için açık bir yerel geliştirme bağdaştırıcısı; üretim için bir depolama
-  * servisi sağlanmamıştır.
-  * Görsel PNG olarak yeniden kodlanır (yeniden kodlama dosya içeriğini temizler), en çok 5.000.000
-  * bayt, 4096 piksel kenar
-  * ve 4 milyon piksel olabilir. Anahtar içeriğin SHA-256 özeti + {@code .png}'dir (içerik
-  * adreslemeli). Yol kaçışı ve
- * sembolik bağ reddedilir, yazma geçici dosya + atomik taşıma ile yapılır.
+ * Katalog görselleri için açık bir yerel geliştirme bağdaştırıcısı; üretim için bir depolama
+ * servisi sağlanmamıştır. Görsel PNG olarak yeniden kodlanır (yeniden kodlama dosya içeriğini
+ * temizler), en çok 5.000.000 bayt, 4096 piksel kenar ve 4 milyon piksel olabilir. Anahtar
+ * içeriğin SHA-256 özeti + {@code .png}'dir (içerik adreslemeli). Yol kaçışı ve sembolik bağ
+ * reddedilir, yazma geçici dosya + atomik taşıma ile yapılır.
  */
 @Component
 public class LocalCatalogMediaStorage implements CatalogMediaStorage {
+    /** Girdi ve kodlanmış çıktı için bayt sınırı (5 MB); bellek tüketimini sınırlar. */
+    private static final int MAX_MEDIA_BYTES = 5_000_000;
+    /** Tek kenar için en büyük piksel (4096). */
+    private static final int MAX_MEDIA_EDGE_PX = 4096;
+    /** Toplam piksel sınırı (4 milyon); kenar sınırı tek başına çok büyük bir bitmap'e izin verirdi. */
+    private static final long MAX_MEDIA_PIXELS = 4_000_000L;
+    private static final String PNG_EXTENSION = ".png";
+    /** Anahtar biçimi: SHA-256'nın 64 onaltılık karakteri + uzantı. */
+    private static final String KEY_PATTERN = "[a-f0-9]{64}\\.png";
+
     private final IcecatProperties properties;
+
     public LocalCatalogMediaStorage(IcecatProperties properties) { this.properties = properties; }
+
     /** Yalnız yerel medya ve medya hakları açıkça etkinse kullanılabilir. */
-    @Override public boolean available() { return properties.isLocalMediaEnabled() && properties.isMediaRightsVerified(); }
-    @Override public Stored store(byte[] input) {
-        if (!available() || input.length > 5_000_000) throw new IllegalArgumentException("MEDIA_DISABLED_OR_TOO_LARGE");
+    @Override
+    public boolean available() { return properties.isLocalMediaEnabled() && properties.isMediaRightsVerified(); }
+
+    /**
+     * Görseli çözer, PNG olarak yeniden kodlayıp içerik özetiyle kaydeder. Boyutlar okuyucu
+     * başlıktan alındığı için dev bitmap, piksel okunmadan reddedilir.
+     */
+    @Override
+    public Stored store(byte[] input) {
+        if (!available() || input.length > MAX_MEDIA_BYTES) throw new IllegalArgumentException("MEDIA_DISABLED_OR_TOO_LARGE");
         try (var stream = ImageIO.createImageInputStream(new ByteArrayInputStream(input))) {
             var readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) throw new IllegalArgumentException("MEDIA_UNSUPPORTED");
@@ -54,18 +71,19 @@ public class LocalCatalogMediaStorage implements CatalogMediaStorage {
         var buffer = new ByteArrayOutputStream();
         if (!ImageIO.write(pixels, "png", buffer)) throw new IOException("PNG kodlayıcı kullanılamıyor");
         var output = buffer.toByteArray();
-        if (output.length > 5_000_000) throw new IllegalArgumentException("MEDIA_ENCODED_LIMIT");
+        if (output.length > MAX_MEDIA_BYTES) throw new IllegalArgumentException("MEDIA_ENCODED_LIMIT");
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(output));
-        String key = hash + ".png";
+        String key = hash + PNG_EXTENSION;
         persist(key, output);
         return new Stored(key, hash, width, height);
     }
 
     private static void requireDimensions(int width, int height) {
-        if (width < 1 || height < 1 || width > 4096 || height > 4096
-                || (long) width * height > 4_000_000) throw new IllegalArgumentException("MEDIA_DIMENSIONS");
+        if (width < 1 || height < 1 || width > MAX_MEDIA_EDGE_PX || height > MAX_MEDIA_EDGE_PX
+                || (long) width * height > MAX_MEDIA_PIXELS) throw new IllegalArgumentException("MEDIA_DIMENSIONS");
     }
 
+    /** Geçici dosyaya yazıp atomik taşır; yarım yazılmış bir görsel hiçbir zaman okunamaz. */
     private void persist(String key, byte[] output) throws IOException {
         Path root = directory();
         Path target = root.resolve(key).normalize();
@@ -78,19 +96,22 @@ public class LocalCatalogMediaStorage implements CatalogMediaStorage {
         } finally { Files.deleteIfExists(temporary); }
     }
     /**
-      * Yalnız {@code <64 onaltılık>.png} biçimli anahtarı ve kök dizin içindeki normal dosyayı okur
-      * (sembolik bağ izlenmez).
+     * Yalnız {@code <64 onaltılık>.png} biçimli anahtarı ve kök dizin içindeki normal dosyayı okur
+     * (sembolik bağ izlenmez).
      */
-    @Override public byte[] read(String key) {
-        if (!available() || !key.matches("[a-f0-9]{64}\\.png")) throw new IllegalArgumentException("MEDIA_KEY");
+    @Override
+    public byte[] read(String key) {
+        if (!available() || !key.matches(KEY_PATTERN)) throw new IllegalArgumentException("MEDIA_KEY");
         try {
             var root = directory();
             var target = root.resolve(key).normalize();
             if (!target.startsWith(root) || !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
-                    || Files.size(target) > 5_000_000) throw new IllegalArgumentException("MEDIA_UNAVAILABLE");
+                    || Files.size(target) > MAX_MEDIA_BYTES) throw new IllegalArgumentException("MEDIA_UNAVAILABLE");
             return Files.readAllBytes(target);
         } catch (IOException exception) { throw new IllegalStateException("MEDIA_READ_FAILED", exception); }
     }
+
+    /** Medya kökünü oluşturur ve gerçek yolunu verir; kökün kendisi sembolik bağ olamaz. */
     private Path directory() throws IOException {
         Path root = properties.getMediaDirectory().toAbsolutePath().normalize();
         Files.createDirectories(root);

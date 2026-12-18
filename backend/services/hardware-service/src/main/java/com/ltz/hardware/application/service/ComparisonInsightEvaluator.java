@@ -32,6 +32,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class ComparisonInsightEvaluator {
 
+    /**
+     * Kategoriye ait her ölçüt için içgörü üretir. Giriş sırası (ürün kimliklerinin istek sırası) yanıtta korunur.
+     * Genel sonuç hiçbir zaman tek kazanan ilan etmez: karar verilebilir ölçüt varsa NO_SINGLE_WINNER, yoksa
+     * INSUFFICIENT_DATA döner.
+     */
     public ComparisonInsightsResponse evaluate(ComponentCategory category, Map<UUID, List<CatalogSourceSpecs>> sources) {
         boolean generationsDiffer = category == ComponentCategory.RAM && memoryTypesDiffer(sources);
         var criteria = Arrays.stream(ComparisonCriterion.values()).filter(item -> item.category() == category)
@@ -42,6 +47,7 @@ public class ComparisonInsightEvaluator {
                 decisive ? ComparisonOverall.NO_SINGLE_WINNER : ComparisonOverall.INSUFFICIENT_DATA, criteria);
     }
 
+    /** Tek ölçüt için her ürünün değerini çözer; lider yalnız LEADER durumunda, eksik ürünler ise her durumda listelenir. */
     private CriterionInsight insight(ComparisonCriterion criterion, Map<UUID, List<CatalogSourceSpecs>> sources,
             boolean generationsDiffer) {
         var resolved = new LinkedHashMap<UUID, ComparisonResolvedValue>();
@@ -55,6 +61,11 @@ public class ComparisonInsightEvaluator {
                 criterion.preference(), status, leaders, missing, values);
     }
 
+    /**
+     * Durum sırası önemlidir: bellek nesli uyuşmazlığı, ardından çelişki, ardından eksik veri kontrol edilir; bu
+     * kontrollerden biri tutarsa değerler karşılaştırılmaz. Yalnız hepsi güvenilirse MATCH/MISMATCH (metin) veya
+     * TIE/LEADER (sayı) belirlenir.
+     */
     private ComparisonInsightStatus status(ComparisonCriterion criterion, Map<UUID, ComparisonResolvedValue> resolved,
             boolean generationsDiffer) {
         if (criterion.generationBound() && generationsDiffer) return ComparisonInsightStatus.MISMATCH;
@@ -69,6 +80,7 @@ public class ComparisonInsightEvaluator {
                 ? ComparisonInsightStatus.TIE : ComparisonInsightStatus.LEADER;
     }
 
+    /** En iyi değere sahip tüm ürünler lider sayılır (HIGHER için en büyük, LOWER için en küçük); eşitlik birden çok lider verir. */
     private List<UUID> leaders(ComparisonPreference preference, Map<UUID, ComparisonResolvedValue> resolved) {
         var numbers = resolved.values().stream().map(ComparisonResolvedValue::number);
         BigDecimal best = (preference == ComparisonPreference.HIGHER ? numbers.max(BigDecimal::compareTo)
@@ -77,6 +89,10 @@ public class ComparisonInsightEvaluator {
                 .map(Map.Entry::getKey).toList();
     }
 
+    /**
+     * Güvenilir bellek türü (DDR4, DDR5...) bilinen ürünler arasında en az iki farklı tür var mı? Türü bilinmeyen
+     * ürün tek başına uyuşmazlık sayılmaz; o ürünün hız/gecikme ölçütü zaten INCOMPLETE olur.
+     */
     private boolean memoryTypesDiffer(Map<UUID, List<CatalogSourceSpecs>> sources) {
         return sources.values().stream().map(specs -> ComparisonValueResolver.resolve(ComparisonCriterion.RAM_MEMORY_TYPE, specs))
                 .filter(value -> value.text() != null).map(value -> ComparisonValueResolver.normalizeText(value.text()))

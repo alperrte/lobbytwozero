@@ -10,11 +10,11 @@ import com.ltz.hardware.domain.entity.ComparisonSourceKey;
 import java.util.List;
 
 /**
-  * Kategori bazında karşılaştırılan ölçütler. {@code unit} ölçütün kanonik birimidir (kaynak
-  * değerler buna
-  * çevrilir); {@code sourceKeys} her sağlayıcıdaki tipli anahtarı söyler. RAM gerçek gecikmesi
-  * türetilmiş
- * olduğundan kaynak anahtarı taşımaz.
+ * Kategori bazında karşılaştırılan ölçütler. {@code unit} ölçütün kanonik birimidir (kaynak
+ * değerler buna çevrilir); {@code sourceKeys} her sağlayıcıdaki tipli anahtarı söyler.
+ * {@link #RAM_TRUE_LATENCY} türetilmiş olduğundan kaynak anahtarı taşımaz: değer CL x 2000 / MT/s
+ * formülüyle ComparisonValueResolver'da hesaplanır. {@link #GPU_VRAM} PC_PART verisinde
+ * {@code capacityGb} anahtarından okunur.
  */
 public enum ComparisonCriterion {
     CPU_CORE_COUNT(ComponentCategory.CPU, "coreCount", "", HIGHER, pcPart("coreCount"), icecat("coreCount")),

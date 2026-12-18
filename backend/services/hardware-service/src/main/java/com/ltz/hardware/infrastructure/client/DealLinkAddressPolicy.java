@@ -6,9 +6,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
-  * SECURITY.md §7: kullanıcı bağlantısına sunucu isteği yalnız burada listelenen ana makinelere
-  * gider.
- * Liste bir güvenlik sınırıdır; genişletmek kod incelemesi gerektirir, joker yoktur.
+ * SECURITY.md §7: kullanıcı bağlantısına sunucu isteği yalnız burada listelenen ana makinelere
+ * gider. Liste bir güvenlik sınırıdır; genişletmek kod incelemesi gerektirir, joker yoktur.
  */
 final class DealLinkAddressPolicy {
     private static final Set<String> STORES = Set.of("amazon.com.tr", "amazon.com", "hepsiburada.com", "trendyol.com",
@@ -29,13 +28,14 @@ final class DealLinkAddressPolicy {
     }
 
     /**
-      * Görsel bağlantısı: mağaza ana makineleri veya ek görsel CDN'leri; aynı https kuralları
-      * geçerlidir.
+     * Görsel bağlantısı: mağaza ana makineleri veya ek görsel CDN'leri; aynı https kuralları
+     * geçerlidir.
      */
     static boolean image(URI uri) {
         return https(uri) && (listed(STORES, uri.getHost()) || listed(IMAGE_HOSTS, uri.getHost()));
     }
 
+    /** Şema https, ana makine var, kimlik bilgisi yok ve port varsayılan (443) olmalıdır. */
     private static boolean https(URI uri) {
         return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
                 && (uri.getPort() == -1 || uri.getPort() == 443);
@@ -51,8 +51,8 @@ final class DealLinkAddressPolicy {
     }
 
     /**
-      * DNS çözümlemesinden dönen adresin genel ağa ait olduğunu doğrular (SSRF engeli); yerel,
-      * özel, bağlantı-yerel ve multicast adresler reddedilir.
+     * DNS çözümlemesinden dönen adresin genel ağa ait olduğunu doğrular (SSRF engeli); yerel,
+     * özel, bağlantı-yerel ve multicast adresler reddedilir.
      */
     static boolean publicAddress(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isSiteLocalAddress()
@@ -64,8 +64,8 @@ final class DealLinkAddressPolicy {
     }
 
     /**
-      * Ek olarak 0.0.0.0/8, 224.0.0.0 ve üstü, CGNAT (100.64.0.0/10), benchmark (198.18.0.0/15) ve
-      * 192.0.0.0/24 aralıklarını dışarıda bırakır.
+     * Ek olarak 0.0.0.0/8, 224.0.0.0 ve üstü (multicast/rezerve, RFC 5735), CGNAT
+     * (100.64.0.0/10), benchmark (198.18.0.0/15) ve 192.0.0.0/24 aralıklarını dışarıda bırakır.
      */
     private static boolean publicV4(byte[] bytes) {
         int first = bytes[0] & 0xff;

@@ -30,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HardwareReviewModerationService {
+    /** Moderatör gerekçesinin denetim kaydına yazılan en büyük uzunluğu (karakter). */
+    private static final int REASON_MAX_LENGTH = 500;
+
     private final HardwareReviewRepository reviews;
     private final HardwareReviewReportRepository reports;
     private final HardwareReviewModerationAccess access;
@@ -50,6 +53,7 @@ public class HardwareReviewModerationService {
         this.products = products;
     }
 
+    /** Yorumu ve raporlarını (teslim durumlarıyla) tek anlık görüntüde döner; yalnız moderatör erişir. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareReviewModerationDetailResponse detail(UUID reviewId, int page, int size) {
         var viewer = access.requireModeratorId();
@@ -61,13 +65,17 @@ public class HardwareReviewModerationService {
                 page, size, rows.getTotalElements(), rows.getTotalPages());
     }
 
+    /**
+     * HIDE/RESTORE uygular. Sıra: moderatör ve 60/dk sınırı, yorumu kilitle, sürümü doğrula, RESTORE'da ürün aktif olmalı,
+     * durumu değiştir, denetim kaydı ve outbox olayı. Hepsi tek işlemdedir; olay işlemle birlikte kesinleşir.
+     */
     @Transactional
     public HardwareReviewModerationResponse apply(UUID reviewId, ModerateHardwareReviewRequest request, String peer) {
         var moderator = access.requireModeratorId();
         writes.limit(moderator, peer, true);
         var review = reviews.findForUpdate(reviewId).orElseThrow(HardwareNotFoundException::new);
         review.requireVersion(request.reviewVersion());
-        var reason = CatalogText.clean(request.reason(), 500);
+        var reason = CatalogText.clean(request.reason(), REASON_MAX_LENGTH);
         if (request.action() == HardwareReviewModerationAction.RESTORE) {
             products.findActiveForSelection(review.getProductId()).orElseThrow(HardwareNotFoundException::new);
         }
@@ -76,6 +84,7 @@ public class HardwareReviewModerationService {
         writes.append(moderator, request.action().name() + "_REVIEW", reviewId, reason);
         var event = HardwareReviewEvent.moderated(review);
         outbox.append(event);
-        return new HardwareReviewModerationResponse(mapper.toModerationResponse(review, moderator), event.eventId(), "NOT_DELIVERED");
+        return new HardwareReviewModerationResponse(mapper.toModerationResponse(review, moderator), event.eventId(),
+                HardwareReviewReportMapper.NOT_DELIVERED);
     }
 }

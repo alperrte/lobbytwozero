@@ -1,6 +1,7 @@
 package com.ltz.hardware.domain.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Varlıkların {@code updatedAt} değerini kesin artan tutar: saat ilerlemediyse önceki değere 1 mikrosaniye
@@ -12,6 +13,6 @@ final class UpdateInstant {
     /** Önceki değer null ise (yeni varlık) şu anı, değilse önceki değerden kesin büyük bir zamanı döner. */
     static Instant next(Instant previous) {
         var now = Instant.now();
-        return previous != null && !now.isAfter(previous) ? previous.plusNanos(1000) : now;
+        return previous != null && !now.isAfter(previous) ? previous.plus(1, ChronoUnit.MICROS) : now;
     }
 }

@@ -31,6 +31,7 @@ public class HardwareStatisticsService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    /** Cihaz türü ve kategori sayımlarını toplar; RAM ve depolama kapasite toplamları yalnız RAM/STORAGE kategorilerinden alınır. */
     public HardwareStatisticsResponse statistics() {
         var userId = actor.requireUserId();
         var devices = new EnumMap<DeviceType, Long>(DeviceType.class);

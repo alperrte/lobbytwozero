@@ -10,9 +10,9 @@ import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Birden çok profilin bileşen kimliklerini tek sorguda sayfalar. Her profil için ayrı bir (sayfa,
-  * boyut) penceresi
- * LATERAL alt sorguyla {@code created_at, id} sırasında okunur; sonuç pencere sırasını korur.
+ * Birden çok profilin bileşen kimliklerini tek sorguda sayfalar (profil başına sorgu yerine tek
+ * gidiş-dönüş). Her profil için ayrı bir (sayfa, boyut) penceresi LATERAL alt sorguyla
+ * {@code created_at, id} sırasında okunur; sonuç pencere sırasını korur.
  */
 @Repository
 public class HardwareBatchQuery {
@@ -22,6 +22,7 @@ public class HardwareBatchQuery {
 
     public HardwareBatchQuery(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** Her pencere için {@code hardware_profile_components} bileşen kimliklerini profil kimliğine göre gruplar. */
     public Map<UUID, List<UUID>> componentIds(List<Window> windows) {
         var sql = """
             SELECT requested.profile_id, selected.id

@@ -15,20 +15,24 @@ import java.util.UUID;
 import lombok.Getter;
 
 /**
- * Fırsat gönderisine ya da (commentId doluysa) yoruma yapılan şikâyet. Oluşturulunca PENDING
- * durumundadır; neden ve açıklama değiştirilemez.
+ * Fırsat gönderisine ya da (commentId doluysa) yoruma yapılan şikâyet
+ * ({@code hardware_deal_reports} tablosu). Oluşturulunca PENDING durumundadır; neden ve
+ * açıklama değiştirilemez.
  */
 @Entity
 @Table(name = "hardware_deal_reports")
 @Getter
 public class HardwareDealReport {
+    /** Şikâyet açıklaması üst sınırı; {@code details} kolonu ve DTO details alanıyla aynıdır. */
+    public static final int DETAILS_MAX_LENGTH = 500;
+
     @Id private UUID id;
     @Column(name = "post_id", nullable = false, updatable = false) private UUID postId;
     @Column(name = "comment_id", updatable = false) private UUID commentId;
     @Column(name = "reporter_id", nullable = false, updatable = false) private UUID reporterId;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 24) private DealReportReason reason;
-    @Column(updatable = false, length = 500) private String details;
+    @Column(updatable = false, length = DETAILS_MAX_LENGTH) private String details;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16) private DealReportStatus status;
     @Version private Long version;
@@ -36,13 +40,14 @@ public class HardwareDealReport {
 
     protected HardwareDealReport() { }
 
+    /** Açıklama isteğe bağlıdır: null ya da boşluktan ibaretse null saklanır (HardwareReviewReport'tan farkı). */
     public HardwareDealReport(UUID postId, UUID commentId, UUID reporterId, DealReportReason reason, String details) {
         id = UUID.randomUUID();
         this.postId = Objects.requireNonNull(postId);
         this.commentId = commentId;
         this.reporterId = Objects.requireNonNull(reporterId);
         this.reason = Objects.requireNonNull(reason);
-        this.details = details == null || details.isBlank() ? null : HardwareReviewText.clean(details, 500);
+        this.details = details == null || details.isBlank() ? null : HardwareReviewText.clean(details, DETAILS_MAX_LENGTH);
         status = DealReportStatus.PENDING;
         createdAt = Instant.now();
     }

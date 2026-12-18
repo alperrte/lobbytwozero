@@ -10,27 +10,34 @@ import java.util.regex.Pattern;
  * gösterilir; sunucu tarafında yalnız izin listesindeki bağlantı önizlemesi bunlara istek atar.
  */
 public final class DealUrl {
-    private static final int MAX_LENGTH = 2048;
+    /** Bağlantının en çok karakter sayısı; DTO sourceUrl alanları ve {@code source_url} kolonlarıyla aynıdır. */
+    public static final int MAX_LENGTH = 2048;
+    /** HTTPS varsayılan portu; açıkça yazılırsa yalnız bu değer kabul edilir. */
+    private static final int HTTPS_PORT = 443;
+    /** {@link URI#getPort()} port belirtilmemişse bu değeri döner. */
+    private static final int NO_PORT = -1;
+    private static final String INVALID_URL = "Geçersiz bağlantı";
     private static final Pattern IPV4 = Pattern.compile("^[0-9.]+$");
 
     private DealUrl() { }
 
     /**
      * Bağlantıyı doğrular: yalnız https, 443 portu (veya port yok), userinfo ve fragment yok,
-     * boşluk/kontrol karakteri yok, en çok 2048 karakter. Boş değer için null döner.
+     * boşluk/kontrol karakteri yok, en çok {@value #MAX_LENGTH} karakter. Boş değer için null döner.
+     * Dönen metin kırpılmış hâlidir; adres yeniden yazılmaz.
      */
     public static String clean(String value) {
         if (value == null || value.isBlank()) return null;
         var text = value.strip();
         if (text.length() > MAX_LENGTH
                 || text.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) {
-            throw new IllegalArgumentException("Geçersiz bağlantı");
+            throw new IllegalArgumentException(INVALID_URL);
         }
         URI uri;
         try {
             uri = new URI(text);
         } catch (URISyntaxException exception) {
-            throw new IllegalArgumentException("Geçersiz bağlantı", exception);
+            throw new IllegalArgumentException(INVALID_URL, exception);
         }
         if (!isSupportedHttps(uri)) {
             throw new IllegalArgumentException("Yalnız https bağlantıları kabul edilir");
@@ -43,7 +50,7 @@ public final class DealUrl {
 
     private static boolean isSupportedHttps(URI uri) {
         return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
-                && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
+                && uri.getFragment() == null && (uri.getPort() == NO_PORT || uri.getPort() == HTTPS_PORT);
     }
 
     /**

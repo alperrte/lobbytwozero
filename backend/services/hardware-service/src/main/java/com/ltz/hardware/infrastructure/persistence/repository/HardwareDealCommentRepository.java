@@ -15,8 +15,9 @@ import org.springframework.data.jpa.repository.Query;
 /** Fırsat yorumları; kök yorumlar sayfalanır, yanıtlar kök kimliklerine göre toplu okunur. */
 public interface HardwareDealCommentRepository extends JpaRepository<HardwareDealComment, UUID> {
     /**
-      * Kök yorumlar; kaldırılmış bir kök, yalnız görünür yanıtı olduğu sürece yer tutucu olarak
-      * listelenir.
+     * Kök yorumlar; kaldırılmış bir kök, yalnız görünür yanıtı olduğu sürece yer tutucu olarak
+     * listelenir. {@code countQuery} ayrı verilir çünkü sayfalama sayısı {@code order by}
+     * içeremez.
      */
     @Query(value = "select c from HardwareDealComment c where c.postId = :postId and c.parentId is null "
             + "and (c.status = 'VISIBLE' or exists (select 1 from HardwareDealComment r "

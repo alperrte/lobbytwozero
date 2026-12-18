@@ -6,10 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Auth'un hesap silme çağrısını uygular: hesap kilidini alır, 17 dakikalık bir silme çiti yazar
-  * (çit
- * süresi kısalmaz) ve {@code erase_hardware_account} SQL fonksiyonuyla hesabın verilerini siler.
- * Çit, silme sürerken eski jetonlarla yeni yazma yapılmasını engeller.
+ * Auth'un hesap silme çağrısını uygular: hesap kilidini alır, 17 dakikalık bir silme çiti yazar
+ * (çit süresi kısalmaz) ve {@code erase_hardware_account} SQL fonksiyonuyla hesabın verilerini
+ * siler. Çit, silme sürerken eski jetonlarla yeni yazma yapılmasını engeller.
  */
 @Repository
 public class HardwareAccountErasureRepository implements HardwareAccountErasure {
@@ -20,6 +19,10 @@ public class HardwareAccountErasureRepository implements HardwareAccountErasure 
         this.guard = guard;
     }
 
+    /**
+     * Hesabı siler; silme gerçekleştiyse true döner. İşlem içinde çağrılmalıdır: {@code set_config}
+     * üçüncü parametresi true olduğundan zaman aşımları yalnız bu işlem için geçerlidir.
+     */
     @Override public boolean erase(UUID accountId) {
         // Kilit ve sorgu beklemeleri Auth'un 5 saniyelik HTTP zaman aşımının altında tutulur.
         jdbc.queryForList("SELECT set_config('lock_timeout','2000ms',true)");

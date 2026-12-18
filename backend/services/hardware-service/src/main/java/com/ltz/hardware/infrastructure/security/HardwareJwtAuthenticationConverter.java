@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class HardwareJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     private static final String ADMIN = "ADMIN";
-    private static final Set<String> ROLES = Set.of("PLAYER", "CONTENT_CREATOR", "GAME_DEVELOPER", "MODERATOR", ADMIN);
+    private static final String MODERATOR = "MODERATOR";
+    private static final Set<String> ROLES = Set.of("PLAYER", "CONTENT_CREATOR", "GAME_DEVELOPER", MODERATOR, ADMIN);
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
@@ -31,7 +32,7 @@ public class HardwareJwtAuthenticationConverter implements Converter<Jwt, Abstra
             roles.stream().map(String.class::cast).filter(ROLES::contains).distinct()
                     .forEach(role -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role)));
             if (roles.contains(ADMIN)) authorities.add(new SimpleGrantedAuthority(CatalogWriteAccess.PERMISSION));
-            if (roles.contains(ADMIN) || roles.contains("MODERATOR")) {
+            if (roles.contains(ADMIN) || roles.contains(MODERATOR)) {
                 authorities.add(new SimpleGrantedAuthority(HardwareReviewModerationAccess.PERMISSION));
             }
         }

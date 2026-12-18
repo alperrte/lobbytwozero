@@ -26,15 +26,19 @@ public final class HardwareProblems {
     public static final String SYNC_RECEIPT_LIMIT_REACHED_DETAIL = "Senkronizasyon kayıt sınırı aşıldı.";
     public static final String PERFORMANCE_SERVICE_UNAVAILABLE = "PERFORMANCE_SERVICE_UNAVAILABLE";
     public static final String PERFORMANCE_SERVICE_UNAVAILABLE_DETAIL = "Performans özeti şu anda alınamıyor.";
+    /** İstek gövdesi sınırı aşıldığında kullanılır; bu kodu altyapıdaki gövde boyutu filtresi de üretir. */
     public static final String REQUEST_TOO_LARGE = "REQUEST_TOO_LARGE";
     public static final String ACCOUNT_ERASURE_PENDING = "ACCOUNT_ERASURE_PENDING";
     public static final String ACCOUNT_ERASURE_PENDING_DETAIL = "Hesap temizliği devam ediyor; tekrar deneyin.";
 
+    /** Hız sınırı ve hesap temizliği için ortak, bir dakikalık bekleme önerisi (saniye). */
+    private static final String DEFAULT_RETRY_AFTER_SECONDS = "60";
+
     /** Retry-After değerleri saniye cinsindendir. */
-    public static final String RETRY_AFTER_RATE_LIMITED_SECONDS = "60";
+    public static final String RETRY_AFTER_RATE_LIMITED_SECONDS = DEFAULT_RETRY_AFTER_SECONDS;
     public static final String RETRY_AFTER_SYNC_RECEIPT_SECONDS = "3600";
     public static final String RETRY_AFTER_PERFORMANCE_SECONDS = "30";
-    public static final String RETRY_AFTER_ERASURE_PENDING_SECONDS = "60";
+    public static final String RETRY_AFTER_ERASURE_PENDING_SECONDS = DEFAULT_RETRY_AFTER_SECONDS;
 
     private HardwareProblems() { }
 }

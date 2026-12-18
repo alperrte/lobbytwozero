@@ -44,6 +44,7 @@ public class HardwareCampaignService {
         this.mapper = mapper;
     }
 
+    /** Ürün aktif olmalıdır; kampanya ve denetim kaydı tek işlemde yazılır. Sürüm gönderilemez (yeni kayıt). */
     @Transactional
     public HardwareCampaignResponse create(SaveHardwareCampaignRequest request) {
         UUID actorId = access.requireWriter();
@@ -57,6 +58,10 @@ public class HardwareCampaignService {
         return mapper.toResponse(campaign);
     }
 
+    /**
+     * Satır yazma kilidiyle okunur, istemci sürümü doğrulanır ve kampanyanın ürünü hâlâ aktif olmalıdır.
+     * Ürün değiştirilemez; yalnız kampanya koşulları güncellenir.
+     */
     @Transactional
     public HardwareCampaignResponse update(UUID id, SaveHardwareCampaignRequest request) {
         UUID actorId = access.requireWriter();
@@ -72,6 +77,7 @@ public class HardwareCampaignService {
         return mapper.toResponse(campaign);
     }
 
+    /** Kampanya silinmez, arşivlenir; arşivlenen kampanya okuma uçlarında görünmez. */
     @Transactional
     public void archive(UUID id, ArchiveCatalogEntryRequest request) {
         UUID actorId = access.requireWriter();
@@ -82,12 +88,17 @@ public class HardwareCampaignService {
         audit.append(actorId, "ARCHIVE_CAMPAIGN", id, request.reason());
     }
 
+    /** Yalnız görünür kampanya döner; arşivli veya geçerlilik penceresi dışındaki kampanya 404 verir. */
     @Transactional(readOnly = true)
     public HardwareCampaignResponse detail(UUID id) {
         actor.requireUserId();
         return mapper.toResponse(campaigns.findVisibleById(id, Instant.now()).orElseThrow(HardwareNotFoundException::new));
     }
 
+    /**
+     * Görünür kampanyalar başlangıç zamanı ve id sırasıyla sayfalanır. Sayfa ve toplam sayısı iki ayrı sorgudur;
+     * REPEATABLE_READ ikisinin aynı anlık görüntüyü görmesini sağlar.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareCatalogPageResponse<HardwareCampaignResponse> list(UUID productId, int page, int size) {
         actor.requireUserId();
@@ -97,10 +108,12 @@ public class HardwareCampaignService {
                 result.getTotalElements(), result.getTotalPages());
     }
 
+    /** Kampanya yalnız aktif (arşivlenmemiş) katalog ürününe bağlanabilir; yoksa 404. */
     private void requireProduct(UUID id) {
         products.findActiveForSelection(id).orElseThrow(HardwareNotFoundException::new);
     }
 
+    /** İstekteki fiyat, kaynak ve geçerlilik alanlarını entity'nin doğrulayan değer nesnesine taşır. */
     private static HardwareCampaign.Terms terms(SaveHardwareCampaignRequest request) {
         return new HardwareCampaign.Terms(request.title(), request.sourceName(), request.sourceUrl(),
                 request.originalPrice(), request.salePrice(), request.currency(),

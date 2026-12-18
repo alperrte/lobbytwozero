@@ -58,6 +58,7 @@ public class HardwareReviewService {
         this.writes = writes;
     }
 
+    /** Aktif ürüne yorum yazar; hız sınırı ve denetim kaydı aynı işlemdedir. */
     @Transactional
     public HardwareReviewResponse create(UUID productId, CreateHardwareReviewRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -68,6 +69,7 @@ public class HardwareReviewService {
         return mapper.toResponse(review, viewer);
     }
 
+    /** Yorumu yalnız sahibi günceller (aksi 404); kilit ve sürüm doğrulaması sonrası ürün hâlâ aktif olmalıdır. */
     @Transactional
     public HardwareReviewResponse update(UUID id, UpdateHardwareReviewRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -81,6 +83,7 @@ public class HardwareReviewService {
         return mapper.toResponse(review, viewer);
     }
 
+    /** Yorumu yalnız sahibi siler (mantıksal silme); sürüm doğrulanır. */
     @Transactional
     public void delete(UUID id, long version, String peer) {
         var viewer = actor.requireUserId();
@@ -92,6 +95,7 @@ public class HardwareReviewService {
         writes.append(viewer, "DELETE_REVIEW", id, "USER_REVIEW_DELETED");
     }
 
+    /** Silinmiş yorum 404'tür. Başkasının yorumu için VISIBLE durumu, yazar kitlesi kararı ve aktif ürün şarttır. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareReviewResponse detail(UUID id) {
         var viewer = actor.requireUserId();
@@ -107,6 +111,7 @@ public class HardwareReviewService {
         return mapper.toResponse(review, viewer);
     }
 
+    /** Ürünün görünür yorumlarını ve özetini aynı anlık görüntüde döner; yazar kitlesi kararı hem listeyi hem özeti süzer. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareReviewPageResponse list(UUID productId, int page, int size) {
         var viewer = actor.requireUserId();
@@ -144,6 +149,10 @@ public class HardwareReviewService {
 
     private PageRequest pageable(int page, int size) { return PageRequest.of(page, size, Sort.by("createdAt", "id")); }
 
+    /**
+     * Yazar kitlesi kararını alır. Sağlayıcı hata verir veya karar dönmezse başkalarının yorumları kapatılır (fail closed);
+     * kullanıcı kendi yorumlarını yine görür.
+     */
     public HardwareReviewAudiencePolicy.Decision decision(UUID viewer, Set<UUID> authors) {
         try {
             var result = audience.evaluate(viewer, authors);

@@ -50,12 +50,14 @@ public class HardwarePrivacyService {
         this.mapper = mapper;
     }
 
+    /** Gizlilik ayarını yalnız profil sahibi okur; başkasının veya olmayan profil 404'tür. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwarePrivacyResponse get(UUID profileId) {
         return privacy(profiles.findByIdAndUserId(profileId, actor.requireUserId())
                 .orElseThrow(HardwareNotFoundException::new));
     }
 
+    /** Gizlilik ayarını günceller; profil kilitlenir ve istemci sürümü doğrulanır (eşzamanlı ayar ezilmez). */
     @Transactional
     public HardwarePrivacyResponse update(UUID profileId, UpdateHardwarePrivacyRequest request) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -71,6 +73,12 @@ public class HardwarePrivacyService {
                 profile.getFieldVisibilities(), profile.getCategoryVisibilities());
     }
 
+    /**
+     * Paylaşılan profil görünümü. Sahip her şeyi görür. Diğerleri için dış karar alınamazsa veya izin vermezse, ya da profil
+     * görünürlüğü kararı karşılamazsa 404 döner. Bileşen listesi, bileşen alanlarından en az biri (ad ve cihaz türü dışında)
+     * görünürse ve görünür kategori varsa yüklenir; böylece gizli bilgi için gereksiz sorgu yapılmaz.
+     * Okumalar tek REPEATABLE_READ anlık görüntüsündedir; profil ve bileşen sayfası tutarlı kalır.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public SharedHardwareProfileResponse shared(UUID profileId, int page, int size) {
         var viewer = actor.requireUserId();
@@ -98,6 +106,7 @@ public class HardwarePrivacyService {
                 items, new SharedHardwareProfileResponse.Page(page, size, visible.getTotalElements(), visible.getTotalPages()));
     }
 
+    /** Görüntüleyicinin görebildiği alanlar; sahip hepsini görür, diğerleri için alan görünürlüğü arkadaşlık durumuna bakar. */
     private Set<HardwarePrivacyField> visibleFields(HardwareProfile profile, boolean owner, boolean friends) {
         var fields = EnumSet.noneOf(HardwarePrivacyField.class);
         for (var field : HardwarePrivacyField.values()) {

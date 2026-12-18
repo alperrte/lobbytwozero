@@ -25,8 +25,14 @@ public final class HardwareJwtValidators {
     public static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
     public static final Duration MAX_USER_LIFETIME = Duration.ofSeconds(60);
     public static final Duration MAX_SERVICE_LIFETIME = Duration.ofSeconds(60);
+    /** Servis ve cihaz token'larının beklediği audience; kullanıcı token'ı yapılandırılan audience'ı kullanır. */
+    static final String SERVICE_AUDIENCE = "hardware-service";
+    /** Tüm token hatalarında dönen tek tip mesaj; hatanın nedeni dışarı sızmaz. */
+    static final String INVALID_TOKEN_MESSAGE = "Token validation failed";
+    /** JWS başlığındaki kid için üst sınır; anormal uzun değerler reddedilir. */
+    static final int MAX_KID_LENGTH = 256;
     private static final OAuth2TokenValidatorResult INVALID = OAuth2TokenValidatorResult.failure(
-            new OAuth2Error("invalid_token", "Token validation failed", null));
+            new OAuth2Error("invalid_token", INVALID_TOKEN_MESSAGE, null));
 
     private HardwareJwtValidators() { }
 
@@ -60,7 +66,7 @@ public final class HardwareJwtValidators {
             String subject = jwt.getSubject();
             String tokenId = jwt.getId();
             Duration limit = service ? MAX_SERVICE_LIFETIME : MAX_USER_LIFETIME;
-            boolean valid = kid instanceof String id && !id.isBlank() && id.length() <= 256
+            boolean valid = kid instanceof String id && !id.isBlank() && id.length() <= MAX_KID_LENGTH
                     && audiences != null && audiences.contains(audience)
                     && (!service || audiences.size() == 1)
                     && issued != null && expires != null && notBefore != null

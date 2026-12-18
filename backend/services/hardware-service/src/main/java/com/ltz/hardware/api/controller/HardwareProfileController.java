@@ -1,6 +1,7 @@
 package com.ltz.hardware.api.controller;
 
 import com.ltz.hardware.api.dto.request.CreateHardwareProfileRequest;
+import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.UpdateHardwareProfileRequest;
 import com.ltz.hardware.api.dto.response.HardwareProfileResponse;
 import com.ltz.hardware.api.dto.response.HardwareProfilePageResponse;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 /**
  * HW-01/HW-03/HW-04/HW-05/HW-15/HW-16: Bilgisayar profili CRUD, istatistik ve
  * Performance servisinden alınan oturum özeti.
+ * Doğrulanmış kullanıcı ister; profil sahipliği kontrolü servis katmanındadır.
  */
 @RestController
 @RequestMapping("/api/v1/hardware/profiles")
@@ -66,16 +68,16 @@ public class HardwareProfileController {
     @GetMapping
     @Operation(summary = "HW-04: Yalnız aktöre ait bilgisayarları sayfalar")
     public ResponseEntity<HardwareProfilePageResponse> list(
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.list(page, size));
     }
 
     @GetMapping("/{profileId}")
     @Operation(summary = "HW-05: Sahibi olunan profilin teknik bileşenlerini sayfalı döndürür")
     public ResponseEntity<HardwareProfileDetailResponse> detail(@PathVariable UUID profileId,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(service.detail(profileId, page, size));
     }

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SecurityContextHardwareReviewModerationAccess implements HardwareReviewModerationAccess {
     private final CurrentActor actor;
+
     public SecurityContextHardwareReviewModerationAccess(CurrentActor actor) { this.actor = actor; }
 
     @Override

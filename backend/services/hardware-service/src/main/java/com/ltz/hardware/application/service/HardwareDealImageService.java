@@ -23,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HardwareDealImageService {
+    /** Kullanıcının {@link #DAILY_WINDOW} içinde yazabileceği en fazla görsel sayısı; aşılırsa hız sınırı hatası. */
     static final int DAILY_IMAGE_WRITE_LIMIT = 30;
+    private static final Duration DAILY_WINDOW = Duration.ofDays(1);
 
     private final HardwareDealPostRepository posts;
     private final HardwareDealJdbcRepository jdbc;
@@ -40,13 +42,18 @@ public class HardwareDealImageService {
         this.actor = actor;
     }
 
+    /**
+     * Görseli ekler veya değiştirir. Sıra: hız sınırı, gönderiyi sahibi için kilitle (başkasının gönderisi 404), gönderi VISIBLE
+     * olmalı, günlük görsel sınırı, {@link DealImageSanitizer} ile doğrulama/yeniden kodlama, upsert ve denetim kaydı.
+     * Sınır sayacı son 24 saatte güncellenen kendi görsellerini sayar. Hepsi tek işlemdedir.
+     */
     @Transactional
     public DealImageInfo put(UUID postId, byte[] upload, String peer) {
         var viewer = actor.requireUserId();
         writes.limit(viewer, peer, false);
         var post = posts.findOwnedForUpdate(postId, viewer).orElseThrow(HardwareNotFoundException::new);
         if (post.getStatus() != DealContentStatus.VISIBLE) throw new HardwareNotFoundException();
-        if (jdbc.imageWritesSince(viewer, Instant.now().minus(Duration.ofDays(1))) >= DAILY_IMAGE_WRITE_LIMIT) {
+        if (jdbc.imageWritesSince(viewer, Instant.now().minus(DAILY_WINDOW)) >= DAILY_IMAGE_WRITE_LIMIT) {
             throw new HardwareRateLimitException();
         }
         var image = sanitizer.sanitize(upload);
@@ -55,6 +62,7 @@ public class HardwareDealImageService {
         return jdbc.imagesAmong(Set.of(postId)).get(postId);
     }
 
+    /** Görseli yalnız gönderi sahibi siler (aksi 404); denetim kaydı yalnız gerçekten silinen görsel için yazılır. */
     @Transactional
     public void delete(UUID postId, String peer) {
         var viewer = actor.requireUserId();
@@ -63,6 +71,7 @@ public class HardwareDealImageService {
         if (jdbc.deleteImage(postId)) jdbc.audit(viewer, "DELETE_POST_IMAGE", postId, "USER_DEAL_IMAGE_DELETED");
     }
 
+    /** Görsel baytlarını döner. Gizli gönderinin görselini yalnız yazarı görür; silinmiş gönderi ve görselsiz gönderi 404'tür. */
     @Transactional(readOnly = true)
     public DealImageContent content(UUID postId) {
         var viewer = actor.requireUserId();

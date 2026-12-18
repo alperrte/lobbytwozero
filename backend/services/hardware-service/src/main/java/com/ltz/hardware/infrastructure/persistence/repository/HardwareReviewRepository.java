@@ -15,7 +15,8 @@ import org.springframework.data.jpa.repository.Query;
 /**
  * Donanım yorumları; sahiplik ve kilitli sorgular silinmiş (DELETED) yorumları dışarıda bırakır.
  */
-public interface HardwareReviewRepository extends JpaRepository<HardwareReview, UUID>, JpaSpecificationExecutor<HardwareReview> {
+public interface HardwareReviewRepository
+        extends JpaRepository<HardwareReview, UUID>, JpaSpecificationExecutor<HardwareReview> {
     Page<HardwareReview> findAllByUserIdAndStatusNot(UUID userId, HardwareReviewStatus status, Pageable pageable);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from HardwareReview r where r.id = :id and r.userId = :userId and r.status <> 'DELETED'")

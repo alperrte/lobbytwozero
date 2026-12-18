@@ -9,6 +9,7 @@ import java.util.Map;
  * Tablo dışı bir birim güvenilmez sayılır ve {@code null} döner; birim tahmin edilmez.
  */
 final class ComparisonUnits {
+    /** SI (1000 tabanlı) önek çarpanı; GHz→MHz ve TB→GB çevrimlerinde kullanılır, MB→GB için 0,001 yazılır. */
     private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
     /** Kanonik birim → (kaynak birim → çarpan); anahtarlar küçük harflidir, birimsiz değer boş metindir. */
     private static final Map<String, Map<String, BigDecimal>> FACTORS = Map.of(
@@ -22,11 +23,13 @@ final class ComparisonUnits {
 
     private ComparisonUnits() { }
 
+    /** Değeri kanonik birime çevirir; kaynak birim kanonik birimin tablosunda yoksa null döner (değer güvenilmez). */
     static BigDecimal convert(BigDecimal number, String from, String canonical) {
         var factor = FACTORS.getOrDefault(normalize(canonical), Map.of()).get(normalize(from));
         return factor == null ? null : number.multiply(factor);
     }
 
+    /** Boşlukları kırpıp küçük harfe çevirir; null birim, birimsiz (boş metin) sayılır. */
     private static String normalize(String unit) {
         return unit == null ? "" : unit.strip().toLowerCase(Locale.ROOT);
     }

@@ -15,13 +15,15 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
-  * Oy, sayaç ve yalnız eklenen denetim kaydı için tek ifadelik atomik yazmalar. Sayaçlar JPA
-  * version sütununa dokunmaz,
-  * böylece bir oy yazarın düzenleme formunu geçersiz kılmaz. Görsel de burada saklanır (gönderi
-  * başına tek kayıt).
+ * Oy, sayaç ve yalnız eklenen denetim kaydı için tek ifadelik atomik yazmalar. Sayaçlar JPA
+ * version sütununa dokunmaz, böylece bir oy yazarın düzenleme formunu geçersiz kılmaz. Görsel de
+ * burada saklanır (gönderi başına tek kayıt).
  */
 @Repository
 public class HardwareDealJdbcRepository {
+    /** Denetim gerekçesi üst sınırı; reason varchar(500) kolonu ve CHECK kısıtıyla aynıdır. */
+    private static final int MAX_REASON_LENGTH = 500;
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
@@ -31,8 +33,8 @@ public class HardwareDealJdbcRepository {
     }
 
     /**
-      * Bir gönderinin oy değişikliklerini sıraya alır; sayaçlar kayıtlı oy satırlarıyla her zaman
-      * eşit kalır.
+     * Bir gönderinin oy değişikliklerini sıraya alır ({@code FOR UPDATE} satır kilidi, işlem
+     * sonunda bırakılır); sayaçlar kayıtlı oy satırlarıyla her zaman eşit kalır.
      */
     public void lockPost(UUID postId) {
         jdbc.queryForList("SELECT id FROM hardware_deal_posts WHERE id = ? FOR UPDATE", UUID.class, postId);
@@ -47,6 +49,7 @@ public class HardwareDealJdbcRepository {
                 UUID.randomUUID(), postId, userId, direction.name());
     }
 
+    /** Kullanıcının oyunu siler; sayaç düzeltmesi çağıranın işidir ({@code adjustVotes}). */
     public void removeVote(UUID postId, UUID userId) {
         jdbc.update("DELETE FROM hardware_deal_votes WHERE post_id = ? AND user_id = ?", postId, userId);
     }
@@ -57,10 +60,12 @@ public class HardwareDealJdbcRepository {
                 + "WHERE id = ?", upDelta, downDelta, postId);
     }
 
+    /** Yorum sayacını tek ifadede artırır/azaltır. */
     public void adjustComments(UUID postId, int delta) {
         jdbc.update("UPDATE hardware_deal_posts SET comment_count = comment_count + ? WHERE id = ?", delta, postId);
     }
 
+    /** Gönderinin güncel yukarı/aşağı oy sayaçları. */
     public VoteCounts voteCounts(UUID postId) {
         return jdbc.queryForObject("SELECT upvote_count, downvote_count FROM hardware_deal_posts WHERE id = ?",
                 (rs, row) -> new VoteCounts(rs.getInt(1), rs.getInt(2)), postId);
@@ -77,8 +82,8 @@ public class HardwareDealJdbcRepository {
     }
 
     /**
-      * Görseli ekler veya değiştirir (gönderi başına tek görsel); sürüm her değişimde artar ve
-      * önbellek anahtarı olur.
+     * Görseli ekler veya değiştirir (gönderi başına tek görsel); sürüm her değişimde artar ve
+     * önbellek anahtarı olur.
      */
     public void upsertImage(UUID postId, String mimeType, int width, int height, byte[] content) {
         jdbc.update("INSERT INTO hardware_deal_post_images(post_id,mime_type,width,height,size_bytes,content,version,created_at,updated_at) "
@@ -94,8 +99,8 @@ public class HardwareDealJdbcRepository {
     }
 
     /**
-      * Günlük yükleme kotası için: yazarın {@code since} sonrasında eklediği veya değiştirdiği
-      * görsel sayısı.
+     * Günlük yükleme kotası için: yazarın {@code since} sonrasında eklediği veya değiştirdiği
+     * görsel sayısı.
      */
     public int imageWritesSince(UUID authorId, java.time.Instant since) {
         var value = jdbc.queryForObject("SELECT count(*) FROM hardware_deal_post_images i JOIN hardware_deal_posts p "
@@ -104,11 +109,13 @@ public class HardwareDealJdbcRepository {
         return value == null ? 0 : value;
     }
 
+    /** Görselin ham baytları ve MIME türü; yoksa boş döner. */
     public Optional<DealImageContent> imageContent(UUID postId) {
         return jdbc.query("SELECT content, mime_type FROM hardware_deal_post_images WHERE post_id = ?",
                 (rs, row) -> new DealImageContent(rs.getBytes(1), rs.getString(2)), postId).stream().findFirst();
     }
 
+    /** Verilen gönderilerin görsel üst verisi (boyut, tür, sürüm); baytlar okunmaz. */
     public Map<UUID, DealImageInfo> imagesAmong(Collection<UUID> postIds) {
         if (postIds.isEmpty()) return Map.of();
         var found = new HashMap<UUID, DealImageInfo>();
@@ -118,10 +125,10 @@ public class HardwareDealJdbcRepository {
         return found;
     }
 
-    /** Denetim kaydı ekler; gerekçe temizlenir ve 500 karakterle sınırlanır. */
+    /** Denetim kaydı ekler; gerekçe temizlenir ve MAX_REASON_LENGTH karakterle sınırlanır. */
     public void audit(UUID actorId, String action, UUID targetId, String reason) {
         jdbc.update("INSERT INTO hardware_deal_audit(id,actor_id,action,target_id,reason) VALUES (?,?,?,?,?)",
-                UUID.randomUUID(), actorId, action, targetId, CatalogText.clean(reason, 500));
+                UUID.randomUUID(), actorId, action, targetId, CatalogText.clean(reason, MAX_REASON_LENGTH));
     }
 
     public record VoteCounts(int up, int down) { }

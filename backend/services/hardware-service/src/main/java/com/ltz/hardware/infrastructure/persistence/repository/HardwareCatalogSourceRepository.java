@@ -20,15 +20,13 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /**
-  * Ürünlerin dış kaynak kayıtları ({@code hardware_product_sources}) ve medya kayıtları. Okuma
-  * tarafı ({@code load},
-  * {@code loadVerifiedSpecs}, {@code mediaKey}) katalog yanıtlarında kullanılır. Icecat'e özgü
-  * yazma yöntemleri
-  * ({@code find}, {@code conflicts}, {@code save}, {@code quarantine}, {@code mark}, {@code
-  * refreshed}, {@code media},
-  * {@code clearMedia}) Icecat içe aktarma hattı içindir. Icecat aktarımı 2026-11-07'de iptal
-  * edildi (güncel kaynak PC Part Dataset, docs/service-docs/docs-hardware/decisions/pc-part-dataset-import.md);
-  * bu yöntemleri main kodunda çağıran yoktur ve geçmiş uyumluluk için korunur.
+ * Ürünlerin dış kaynak kayıtları ({@code hardware_product_sources}) ve medya kayıtları. Okuma
+ * tarafı ({@code load}, {@code loadVerifiedSpecs}, {@code mediaKey}) katalog yanıtlarında
+ * kullanılır. Icecat'e özgü yazma yöntemleri ({@code find}, {@code conflicts}, {@code save},
+ * {@code quarantine}, {@code mark}, {@code refreshed}, {@code media}, {@code clearMedia}) Icecat
+ * içe aktarma hattı içindir. Icecat aktarımı 2026-11-07'de iptal edildi (güncel kaynak PC Part
+ * Dataset, docs/service-docs/docs-hardware/decisions/pc-part-dataset-import.md); bu yöntemleri
+ * main kodunda çağıran yoktur ve geçmiş uyumluluk için korunur.
  */
 @Repository
 public class HardwareCatalogSourceRepository {
@@ -36,8 +34,8 @@ public class HardwareCatalogSourceRepository {
     private final ObjectMapper mapper;
     public HardwareCatalogSourceRepository(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
     /**
-      * Mevcut kaynak satırının özeti; içerik özeti ({@code hash}) değişmemiş içeriği atlamak için
-      * kullanılır.
+     * Mevcut kaynak satırının özeti; içerik özeti ({@code hash}) değişmemiş içeriği atlamak için
+     * kullanılır.
      */
     public record Existing(UUID id, UUID productId, String brand, String mpn, String hash, String quality) { }
     /** Icecat kaynağını dış kimliğiyle bulur ve {@code FOR UPDATE} ile kilitler; yoksa null. */
@@ -51,9 +49,9 @@ public class HardwareCatalogSourceRepository {
     }
     /**
      * Başka bir DOĞRULANMIŞ kaynakla çakışma var mı: aynı marka+MPN ya da ortak GTIN.
-      * Not: jsonb {@code ?|} operatörü JDBC'de yer tutucu sayıldığından {@code ??|} biçiminde
-      * kaçırılır; GTIN listesi metin dizisi sabiti yerine JSON olarak verilir, böylece virgül ya da
-      * tırnak içeren değer sorguyu bozmaz.
+     * Not: jsonb {@code ?|} operatörü JDBC'de yer tutucu sayıldığından {@code ??|} biçiminde
+     * kaçırılır; GTIN listesi metin dizisi sabiti yerine JSON olarak verilir, böylece virgül ya da
+     * tırnak içeren değer sorguyu bozmaz.
      */
     public boolean conflicts(HardwareCatalogContent content) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -64,8 +62,8 @@ public class HardwareCatalogSourceRepository {
                 mapper.writeValueAsString(content.gtins())));
     }
     /**
-      * Kaynağı DOĞRULANMIŞ olarak ekler ya da günceller (sağlayıcı + dış kimlik benzersizdir);
-      * sürüm artar, önceki sorun kodu silinir.
+     * Kaynağı DOĞRULANMIŞ olarak ekler ya da günceller (sağlayıcı + dış kimlik benzersizdir);
+     * sürüm artar, önceki sorun kodu silinir.
      */
     public void save(UUID sourceId, UUID productId, HardwareCatalogContent content) {
         jdbc.update("""
@@ -83,8 +81,8 @@ public class HardwareCatalogSourceRepository {
                 mapper.writeValueAsString(content.typedSpecs()), mapper.writeValueAsString(content.featureGroups()));
     }
     /**
-      * İçeriği karantinaya alır (yoksa ürüne bağlanmamış bir satır olarak oluşturur) ve sorun
-      * kodunu yazar.
+     * İçeriği karantinaya alır (yoksa ürüne bağlanmamış bir satır olarak oluşturur) ve sorun
+     * kodunu yazar.
      */
     public void quarantine(HardwareCatalogContent content, String code) {
         var existing = find(content.externalId());
@@ -98,8 +96,8 @@ public class HardwareCatalogSourceRepository {
         } else mark(content.externalId(), "QUARANTINED", code);
     }
     /**
-      * Kaynağın kalitesini işaretler ve bağlı ürünlerin katalog yayınını kapatır ({@code
-      * catalog_published=false}).
+     * Kaynağın kalitesini işaretler ve bağlı ürünlerin katalog yayınını kapatır ({@code
+     * catalog_published=false}).
      */
     public void mark(String externalId, String quality, String code) {
         jdbc.update("""
@@ -116,10 +114,10 @@ public class HardwareCatalogSourceRepository {
         jdbc.update("UPDATE hardware_product_sources SET synced_at=now() WHERE external_product_id=?", externalId);
     }
     /**
-      * Ürün başına tek DOĞRULANMIŞ kaynağı ve hakkı doğrulanmış görsellerini okur (görsel adresi
-      * API yoludur,
-      * dosya anahtarı dışarı verilmez). Aynı ürün için birden çok doğrulanmış kaynak varsa biri
-      * döner.
+     * Ürün başına tek DOĞRULANMIŞ kaynağı ve hakkı doğrulanmış görsellerini okur (görsel adresi
+     * API yoludur,
+     * dosya anahtarı dışarı verilmez). Aynı ürün için birden çok doğrulanmış kaynak varsa biri
+     * döner.
      */
     public Map<UUID, HardwareCatalogSourceResponse> load(Collection<UUID> productIds) {
         if (productIds.isEmpty()) return Map.of();
@@ -156,8 +154,8 @@ public class HardwareCatalogSourceRepository {
     }
 
     /**
-      * Ürünlerin TÜM DOĞRULANMIŞ kaynaklarını (sağlayıcı + tipli değerler) tek sorguyla okur;
-      * {@link #load} ürün başına tek
+     * Ürünlerin TÜM DOĞRULANMIŞ kaynaklarını (sağlayıcı + tipli değerler) tek sorguyla okur;
+     * {@link #load} ürün başına tek
      * kaynak döner, karşılaştırma ise kaynak çelişkisini görebilmek için hepsini ister.
      */
     public Map<UUID, List<CatalogSourceSpecs>> loadVerifiedSpecs(Collection<UUID> productIds) {
@@ -188,8 +186,8 @@ public class HardwareCatalogSourceRepository {
     }
     public void clearMedia(UUID sourceId) { jdbc.update("DELETE FROM hardware_product_media WHERE source_id=?", sourceId); }
     /**
-      * Görselin depolama anahtarı; yalnız DOĞRULANMIŞ kaynak, hakkı doğrulanmış medya, aktif ve
-      * yayınlanmış ürün için döner, aksi halde null.
+     * Görselin depolama anahtarı; yalnız DOĞRULANMIŞ kaynak, hakkı doğrulanmış medya, aktif ve
+     * yayınlanmış ürün için döner, aksi halde null.
      */
     public String mediaKey(UUID productId, UUID imageId) {
         var rows = jdbc.queryForList("""

@@ -38,6 +38,11 @@ public class HardwareComparisonInsightService {
         this.actor = actor;
     }
 
+    /**
+     * Sıra: kimlik doğrulama, benzersiz 2-4 kimlik, her ürünün aktifliği, aynı kategori. Kaynaklar yalnız
+     * DOĞRULANMIŞ olarak işaretli kayıtlardan okunur ({@code loadVerifiedSpecs}); isteğin ürün sırası korunur.
+     * REPEATABLE_READ, ürün ve kaynak okumalarının tutarlı olmasını sağlar.
+     */
     public ComparisonInsightsResponse catalogProducts(CompareProductInsightsRequest request) {
         actor.requireUserId();
         var ids = requireUniqueIds(request.productIds());
@@ -52,6 +57,7 @@ public class HardwareComparisonInsightService {
         return evaluator.evaluate(category, ordered);
     }
 
+    /** Sayı sınırı ve tekrarsızlık denetimi; DTO doğrulaması atlansa da servis kendini korur. */
     private List<UUID> requireUniqueIds(List<UUID> ids) {
         if (ids == null || ids.size() < CompareProductInsightsRequest.MIN_COMPARED_PRODUCTS
                 || ids.size() > CompareProductInsightsRequest.MAX_COMPARED_PRODUCTS
@@ -61,6 +67,7 @@ public class HardwareComparisonInsightService {
         return List.copyOf(ids);
     }
 
+    /** Arşivli veya olmayan ürün 404 döner. */
     private HardwareProduct activeProduct(UUID id) {
         return products.findByIdAndStatus(id, CatalogStatus.ACTIVE).orElseThrow(HardwareNotFoundException::new);
     }

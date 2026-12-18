@@ -12,4 +12,4 @@ import jakarta.validation.constraints.Size;
  */
 public record ArchiveCatalogEntryRequest(
         @NotNull @PositiveOrZero Long version,
-        @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String reason) { }
+        @NotBlank @Size(max = RequestText.AUDIT_REASON_MAX_LENGTH) @Pattern(regexp = RequestText.SAFE_TEXT) String reason) { }

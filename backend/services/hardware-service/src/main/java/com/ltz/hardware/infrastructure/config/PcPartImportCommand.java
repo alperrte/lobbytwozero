@@ -24,6 +24,8 @@ import tools.jackson.databind.ObjectMapper;
 public final class PcPartImportCommand {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PcPartImportCommand.class);
     private static final String POSTGRES = "postgres";
+    private static final int DEFAULT_BATCH_SIZE = 50;
+    private static final String BATCH_OPTION = "--batch=";
     private record Options(Path directory, boolean dryRun, int batchSize) { }
     private PcPartImportCommand() { }
 
@@ -68,13 +70,16 @@ public final class PcPartImportCommand {
     private static Options options(String[] args) {
         if (args.length < 1 || args.length > 3) throw new IllegalArgumentException("DATASET_DIRECTORY_REQUIRED");
         boolean dryRun = true;
-        int batchSize = 50;
+        int batchSize = DEFAULT_BATCH_SIZE;
         for (int index = 1; index < args.length; index++) {
             if ("--execute".equals(args[index])) dryRun = false;
-            else if (args[index].startsWith("--batch=")) batchSize = Integer.parseInt(args[index].substring(8));
-            else throw new IllegalArgumentException("UNKNOWN_ARGUMENT");
+            else if (args[index].startsWith(BATCH_OPTION)) {
+                batchSize = Integer.parseInt(args[index].substring(BATCH_OPTION.length()));
+            } else throw new IllegalArgumentException("UNKNOWN_ARGUMENT");
         }
-        if (batchSize < 1 || batchSize > 100) throw new IllegalArgumentException("INVALID_BATCH_SIZE");
+        if (batchSize < 1 || batchSize > PcPartImportService.MAX_BATCH_SIZE) {
+            throw new IllegalArgumentException(PcPartImportService.INVALID_BATCH_SIZE);
+        }
         return new Options(Path.of(args[0]), dryRun, batchSize);
     }
 

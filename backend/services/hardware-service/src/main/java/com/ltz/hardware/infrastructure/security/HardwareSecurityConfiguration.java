@@ -34,25 +34,30 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Configuration
 public class HardwareSecurityConfiguration {
+    private static final String SNAPSHOTS_PATH = "/api/v1/hardware/profiles/*/sync/snapshots";
+    private static final String PROBLEM_CONTENT_TYPE = "application/problem+json";
+    /** Hesap silme çağrısı (servisler arası): yalnız {@code account:erase} kapsamlı servis token'ı geçer. */
     private static final org.springframework.security.web.util.matcher.RequestMatcher ACCOUNT_ERASURE =
             org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
                     .matcher(org.springframework.http.HttpMethod.DELETE, "/internal/v1/accounts/*");
     private static final org.springframework.security.web.util.matcher.RequestMatcher SNAPSHOTS =
             org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
-                    .matcher(org.springframework.http.HttpMethod.POST, "/api/v1/hardware/profiles/*/sync/snapshots");
-    @Bean
+                    .matcher(org.springframework.http.HttpMethod.POST, SNAPSHOTS_PATH);
+
     /**
      * Yol bazlı yetkilendirme: sağlık uç noktası açık; hesap silme {@code SCOPE_account:erase}
-      * servis yetkisi ister; senkronizasyon yüklemesi cihaz token'ı, moderasyon moderatör yetkisi
-      * ister;
-      * profil/yorum/fırsat yollarında doğrulanmış kullanıcı yeter; katalog ve kampanya okuması
-      * kullanıcıya,
-     * yazması katalog yazma iznine bağlıdır.
+     * servis yetkisi ister; senkronizasyon yüklemesi cihaz token'ı, moderasyon moderatör yetkisi
+     * ister; profil/yorum/fırsat yollarında doğrulanmış kullanıcı yeter; katalog ve kampanya
+     * okuması kullanıcıya, yazması katalog yazma iznine bağlıdır. Hiçbir kurala uymayan istek
+     * {@code denyAll} ile reddedilir. Gövde sınırı filtresi CSRF filtresinden önce eklenir; çoklu
+     * parça sınırı {@code spring.servlet.multipart.max-request-size} ayarından gelir.
      */
+    @Bean
     SecurityFilterChain hardwareSecurity(HttpSecurity http, ObjectMapper mapper,
             @Qualifier("hardwareUserDecoder") JwtDecoder decoder,
             @Qualifier("hardwareServiceDecoder") JwtDecoder serviceDecoder,
-            @Qualifier("hardwareDeviceDecoder") JwtDecoder deviceDecoder, HardwareJwtAuthenticationConverter converter,
+            @Qualifier("hardwareDeviceDecoder") JwtDecoder deviceDecoder,
+            HardwareJwtAuthenticationConverter converter,
             @Value("${spring.servlet.multipart.max-request-size}")
             DataSize multipartRequestLimit) {
         var userProvider = new JwtAuthenticationProvider(decoder);
@@ -61,20 +66,22 @@ public class HardwareSecurityConfiguration {
         var serviceManager = new ProviderManager(new JwtAuthenticationProvider(serviceDecoder));
         var deviceProvider = new JwtAuthenticationProvider(deviceDecoder);
         deviceProvider.setJwtAuthenticationConverter(new HardwareDeviceJwtAuthenticationConverter());
+        // Senkronizasyon yüklemesi hem kullanıcı hem cihaz token'ı kabul eder; yetkiyi deviceAccess verir.
         var snapshotManager = new ProviderManager(userProvider, deviceProvider);
         // Çerez kimlik doğrulaması Gateway'indir; Hardware yalnız Bearer token çözer.
         http.httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
-                .addFilterBefore(new HardwareRequestBodyLimitFilter(mapper, multipartRequestLimit.toBytes()), CsrfFilter.class)
+                .addFilterBefore(new HardwareRequestBodyLimitFilter(mapper, multipartRequestLimit.toBytes()),
+                        CsrfFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         // Yalnız mevcut hazırlık/canlılık sözleşmesi; iş verisi içermez.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(ACCOUNT_ERASURE)
                         .hasAuthority("SCOPE_account:erase")
-                        .requestMatchers("/api/v1/hardware/profiles/*/sync/snapshots")
+                        .requestMatchers(SNAPSHOTS_PATH)
                         .access((authentication, context) -> deviceAccess(authentication.get()))
                         .requestMatchers("/api/v1/hardware/moderation/reviews/**")
                         .access((authentication, context) -> moderationAccess(authentication.get()))
@@ -90,7 +97,10 @@ public class HardwareSecurityConfiguration {
                                 context.getRequest().getMethod()))
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.authenticationManagerResolver(request -> {
-                    if (request.getRequestURI().startsWith("/internal/", request.getContextPath().length())) return serviceManager;
+                    // /internal/ yolları yalnız servis token'ı çözücüsüne gider.
+                    if (request.getRequestURI().startsWith("/internal/", request.getContextPath().length())) {
+                        return serviceManager;
+                    }
                     return SNAPSHOTS.matches(request) ? snapshotManager : userManager;
                 })
                         .authenticationEntryPoint((request, response, error) ->
@@ -102,11 +112,9 @@ public class HardwareSecurityConfiguration {
                                 writeProblem(response, mapper, 401, HardwareProblems.AUTHENTICATION_REQUIRED))
                         .accessDeniedHandler((request, response, error) -> {
                             // Bearer'lı istek CSRF'den muaftır; CSRF reddi yalnız Authorization
-                            // başlığı olmayan
-                            // çağrıda oluşur. Süresi dolmuş çerezden Gateway'in Bearer üretememesi
-                            // de buna girer ve
-                            // istemcinin oturumu yenileyebilmesi için 401 olmalıdır. İstek yine de
-                            // reddedilir.
+                            // başlığı olmayan çağrıda oluşur. Süresi dolmuş çerezden Gateway'in
+                            // Bearer üretememesi de buna girer ve istemcinin oturumu
+                            // yenileyebilmesi için 401 olmalıdır. İstek yine de reddedilir.
                             // Kimliği zaten doğrulanmış (Bearer'sız) bağlam üretimde oluşmaz; varsa
                             // 403 kalır.
                             boolean missingBearer = error instanceof CsrfException
@@ -127,11 +135,13 @@ public class HardwareSecurityConfiguration {
                 && auth.getPrincipal() instanceof AuthenticatedActor);
     }
 
+    /** Doğrulanmış kullanıcı ve moderasyon izni birlikte gerekir. */
     private static AuthorizationDecision moderationAccess(org.springframework.security.core.Authentication auth) {
         return new AuthorizationDecision(ownerAccess(auth).isGranted() && auth.getAuthorities().stream().anyMatch(a ->
                 com.ltz.hardware.application.port.HardwareReviewModerationAccess.PERMISSION.equals(a.getAuthority())));
     }
 
+    /** Yalnız cihaz token'ı ve senkronizasyon izni olan kimlik geçer; kullanıcı kimliği yetmez. */
     private static AuthorizationDecision deviceAccess(org.springframework.security.core.Authentication auth) {
         boolean device = auth != null && auth.isAuthenticated() && auth.getPrincipal()
                 instanceof com.ltz.hardware.application.port.AuthenticatedHardwareDevice;
@@ -140,22 +150,25 @@ public class HardwareSecurityConfiguration {
     }
 
     /**
-      * Okuma (GET) için doğrulanmış kullanıcı yeter; değiştirme için katalog yazma yetkisi de
-      * gerekir.
+     * Okuma (GET) için doğrulanmış kullanıcı yeter; değiştirme için katalog yazma yetkisi de
+     * gerekir.
      */
-    private static AuthorizationDecision catalogAccess(org.springframework.security.core.Authentication auth, String method) {
+    private static AuthorizationDecision catalogAccess(org.springframework.security.core.Authentication auth,
+            String method) {
         boolean trusted = auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof AuthenticatedActor;
         boolean read = method.equals("GET");
         return new AuthorizationDecision(trusted && (read || auth.getAuthorities().stream()
                 .anyMatch(a -> com.ltz.hardware.application.port.CatalogWriteAccess.PERMISSION.equals(a.getAuthority()))));
     }
 
+    /** Anonim olmayan, doğrulanmış bir kimlik bağlamda var mı. */
     private static boolean authenticated() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken);
     }
 
+    /** 401/403 yanıtını ProblemDetail olarak yazar; 401'de Bearer çağrısı için WWW-Authenticate eklenir. */
     private static void writeProblem(HttpServletResponse response, ObjectMapper mapper,
                                      int status, String code) throws IOException {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status),
@@ -163,7 +176,7 @@ public class HardwareSecurityConfiguration {
                         : HardwareProblems.ACCESS_DENIED_DETAIL);
         problem.setProperty(HardwareProblems.CODE_PROPERTY, code);
         response.setStatus(status);
-        response.setContentType("application/problem+json");
+        response.setContentType(PROBLEM_CONTENT_TYPE);
         response.setCharacterEncoding("UTF-8");
         response.setHeader(HttpHeaders.CACHE_CONTROL, HardwareProblems.CACHE_CONTROL_VALUE);
         if (status == 401) response.setHeader(HttpHeaders.WWW_AUTHENTICATE, HardwareProblems.BEARER);
