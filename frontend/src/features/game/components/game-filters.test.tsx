@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,13 @@ import enMessages from "@/shared/lib/i18n/messages/en.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { loadGameResource } from "../services/game-api";
 import type { GameResource, TermList } from "../types/game";
-import { GameActiveFilters, GameFilters } from "./game-filters";
+import { GameActiveFilters, GameFilters as GameFiltersPanel, GameFiltersButton, gameFiltersPanelId } from "./game-filters";
+
+/** Katalogdaki yerleşimin eşi: düğme araç çubuğunda, panel altında; açık/kapalı durumu üstte tutulur. */
+function GameFilters({ params, onApply }: { params: URLSearchParams; onApply: (changes: Record<string, string>) => void }) {
+  const [open, setOpen] = useState(false);
+  return <><GameFiltersButton params={params} open={open} onToggle={() => setOpen(!open)} panelId={gameFiltersPanelId} /><GameFiltersPanel params={params} onApply={onApply} open={open} /></>;
+}
 
 type SessionStub = { status: string; me: { adultVerified?: boolean } | null };
 const session = vi.hoisted(() => ({ value: { status: "authenticated", me: { adultVerified: true } } as SessionStub }));

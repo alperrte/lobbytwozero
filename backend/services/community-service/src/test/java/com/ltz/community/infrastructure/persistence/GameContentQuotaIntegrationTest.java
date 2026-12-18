@@ -44,6 +44,22 @@ class GameContentQuotaIntegrationTest extends PostgreSqlIntegrationTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+    @Test
+    void replaysOnlyTheSameAuthorAndPayload() {
+        UUID author = UUID.randomUUID();
+        UUID game = UUID.randomUUID();
+        var since = NOW.minusSeconds(3600);
+        String body = "Hidden arcade cabinet\n\nSource: https://example.org/guide";
+        var first = quota.saveWithinQuota(Post.publishGameContent(author, game, GameContentType.EASTER_EGGS,
+                "Arcade", body, NOW), since, 10);
+        var repeated = quota.saveWithinQuota(Post.publishGameContent(author, game, GameContentType.EASTER_EGGS,
+                "Arcade", body, NOW.plusSeconds(3)), since, 10);
+        var otherAuthor = quota.saveWithinQuota(Post.publishGameContent(UUID.randomUUID(), game, GameContentType.EASTER_EGGS,
+                "Arcade", body, NOW.plusSeconds(3)), since, 10);
+        assertThat(repeated.getId()).isEqualTo(first.getId());
+        assertThat(otherAuthor.getId()).isNotEqualTo(first.getId());
+    }
+
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	void twoConcurrentRequestsCanFillOnlyOneRemainingSlot() throws Exception {

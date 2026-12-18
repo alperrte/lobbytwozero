@@ -65,16 +65,18 @@ class MigrationArchitectureTest {
         expected.add("175");
         expected.add("176");
         expected.add("177");
+        expected.add("178");
+        expected.add("179");
         try (var paths = Files.list(CURRENT)) {
             var files = paths.filter(p -> p.toString().endsWith(".sql")).toList();
-            assertEquals(17, files.size());
+            assertEquals(19, files.size());
             var versions = new ArrayList<String>();
             for (Path file : files) {
                 String sql = Files.readString(file);
                 // V174 (DLC ana oyun ilişkisi) gerçek bir şema yükseltmesidir: mevcut tabloyu değiştirir. Başlangıç zinciri (V31–V40, V171–V173) ALTER içermez;
                 // Steam durum kolonları (V31) ve fiyat kaynağı kısıtı (V173) bu yüzden tablo tanımlarının içindedir (kullanıcı onaylı tek seferlik istisna).
                 String name = file.getFileName().toString();
-                if (!name.startsWith("V174__"))
+                if (!name.startsWith("V174__") && !name.startsWith("V178__") && !name.startsWith("V179__"))
                     assertFalse(ALTER_TABLE.matcher(sql).find(), file.toString());
                 versions.add(VERSION_SEPARATOR.split(file.getFileName().toString())[0].substring(1));
             }
@@ -157,10 +159,11 @@ class MigrationArchitectureTest {
         Path chain = copyChain(source, name);
         Files.copy(CURRENT.resolve("V174__add_game_parent_relation.sql"), chain.resolve("V174__add_game_parent_relation.sql"));
         Files.copy(CURRENT.resolve("V175__create_game_localized_descriptions.sql"), chain.resolve("V175__create_game_localized_descriptions.sql"));
+        Files.copy(CURRENT.resolve("V178__sync_steam_achievements.sql"), chain.resolve("V178__sync_steam_achievements.sql"));
         // Tarihsel zincir Steam durum kolonlarına sahip değildir (güncel V31 taşır); entity eşlemesi için yalnız test amaçlı bir adımla eklenir.
         if (source.equals(HISTORY)) Files.writeString(chain.resolve("V176__test_steam_status_columns.sql"), STEAM_STATUS_COLUMNS + ";", StandardCharsets.UTF_8);
         var database = database();
-        assertEquals(source.equals(HISTORY) ? 16 : 12, flyway(database, chain).migrate().migrationsExecuted);
+        assertEquals(source.equals(HISTORY) ? 17 : 13, flyway(database, chain).migrate().migrationsExecuted);
         return database;
     }
 
@@ -171,7 +174,7 @@ class MigrationArchitectureTest {
                 String fileName = file.getFileName().toString();
                 if (source.equals(CURRENT) && (fileName.startsWith("V171__") || fileName.startsWith("V172__") || fileName.startsWith("V173__")
                         || fileName.startsWith("V174__") || fileName.startsWith("V175__") || fileName.startsWith("V176__")
-                        || fileName.startsWith("V177__"))) continue;
+                        || fileName.startsWith("V177__") || fileName.startsWith("V178__") || fileName.startsWith("V179__"))) continue;
                 Files.copy(file, destination.resolve(file.getFileName()));
             }
         }

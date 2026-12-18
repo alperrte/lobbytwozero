@@ -2,6 +2,7 @@ package com.ltz.game.application.service;
 import com.ltz.game.api.dto.response.GameModuleResponse;
 import com.ltz.game.application.mapper.AchievementMapper;
 import com.ltz.game.application.port.Actor;
+import com.ltz.game.application.port.GameProvider;
 import com.ltz.game.domain.entity.GameAchievementDefinition;
 import com.ltz.game.domain.enums.ActorRole;
 import com.ltz.game.domain.enums.AdminAuditAction;
@@ -11,8 +12,10 @@ import com.ltz.game.domain.exception.GameConflictException;
 import com.ltz.game.domain.exception.GameNotFoundException;
 import com.ltz.game.domain.exception.InvalidGameRequestException;
 import com.ltz.game.infrastructure.persistence.repository.GameAchievementRepository;
+import com.ltz.game.infrastructure.persistence.repository.GameAchievementSyncRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,9 @@ public class GameModuleService {
     private final AdminAuditService audit;
     private final Clock clock;
     private final GameIdentityLocalGuard identityGuard;
+    private final GameAchievementSyncRepository achievementSync;
+    private final GameProvider provider;
+    private final AchievementDemand achievementDemand;
 
     @Transactional(readOnly=true)
     public GameModuleResponse read(UUID gameId,GameModuleType type,int page,int size) {
@@ -49,13 +55,42 @@ public class GameModuleService {
         }
         if(type!=GameModuleType.ACHIEVEMENTS)
             return new GameModuleResponse(gameId,type,GameModuleResponse.State.INTEGRATION_PENDING,List.of(),page,size,null);
-        return response(gameId,achievements.findByGameIdAndVisibleTrue(gameId,paging),page,size);
+        var result = response(gameId,achievements.findByGameIdAndVisibleTrue(gameId,paging),page,size);
+        if (contractVersion == 1) return result;
+        return new GameModuleResponse(gameId,type,result.state(),result.items(),page,size,result.totalElements(),null,syncState(gameId));
     }
+    private GameModuleResponse.AchievementSync syncState(UUID gameId) {
+        String externalId = achievementSync.steamAppId(gameId);
+        if (externalId == null) return new GameModuleResponse.AchievementSync(GameModuleResponse.SyncState.UNSUPPORTED, null);
+        achievementDemand.touch(gameId, true);
+        return achievementSync.status(gameId).filter(status -> externalId.equals(status.externalId()))
+                .map(this::describeStatus)
+                .orElseGet(() -> describeSync("PENDING", null));
+    }
+
+    private GameModuleResponse.AchievementSync describeStatus(GameAchievementSyncRepository.Status status) {
+        String outcome = status.leased() && status.lastSuccess() == null && clock.instant().isBefore(status.nextAttempt())
+                ? "SYNCING" : status.outcome();
+        return describeSync(outcome, status.lastSuccess());
+    }
+
+    private GameModuleResponse.AchievementSync describeSync(String outcome, Instant success) {
+        var state = GameModuleResponse.SyncState.valueOf(outcome);
+        boolean stale = success != null && (state == GameModuleResponse.SyncState.UNAVAILABLE
+                || !clock.instant().isBefore(success.plus(state == GameModuleResponse.SyncState.EMPTY
+                        ? GameAchievementSyncService.EMPTY_FRESHNESS : GameAchievementSyncService.FRESHNESS)));
+        if (stale) state = GameModuleResponse.SyncState.STALE;
+        if (state == GameModuleResponse.SyncState.PENDING && !provider.achievementsEnabled()) {
+            state = GameModuleResponse.SyncState.UNAVAILABLE;
+        }
+        return new GameModuleResponse.AchievementSync(state, success);
+    }
+
     @Transactional(readOnly=true)
     public GameModuleResponse management(Actor actor,UUID gameId,int page,int size) {
         requireAdmin(actor);
         games.findById(gameId).orElseThrow(GameNotFoundException::new);
-        return response(gameId,achievements.findByGameId(gameId,paging(page,size)),page,size);
+        return response(gameId,achievements.findByGameIdAndProviderIsNull(gameId,paging(page,size)),page,size);
     }
     @Transactional
     public GameModuleResponse.Achievement put(Actor actor,UUID gameId,String code,AchievementEdit edit) {
@@ -69,7 +104,7 @@ public class GameModuleService {
         var value=achievements.findByGameIdAndCode(gameId,code).orElse(null);
         if(value==null) {
             if(edit.version()!=null) throw new GameConflictException("VERSION_CONFLICT");
-            if(achievements.countByGameId(gameId)>=1000) throw new GameConflictException("ACHIEVEMENT_LIMIT_REACHED");
+            if(achievements.countByGameIdAndProviderIsNull(gameId)>=1000) throw new GameConflictException("ACHIEVEMENT_LIMIT_REACHED");
             value=new GameAchievementDefinition(); value.setGameId(gameId); value.setCode(code); value.setCreatedAt(clock.instant());
         } else if(edit.version()==null || edit.version()!=value.getVersion()) throw new GameConflictException("VERSION_CONFLICT");
         value.setTitle(validTitle); value.setDescription(validDescription); value.setVisible(edit.visible()); value.setUpdatedAt(clock.instant());

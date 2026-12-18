@@ -19,7 +19,13 @@ public record RepostSourceResponse(
 		PostCategory category,
 		String body,
 		Instant createdAt,
-		List<PostImageResponse> images) {
+        List<PostImageResponse> images,
+        boolean spoiler) {
+
+    public RepostSourceResponse(UUID postId, boolean available, UUID authorId, UUID gameId, PostCategory category,
+            String body, Instant createdAt, List<PostImageResponse> images) {
+        this(postId, available, authorId, gameId, category, body, createdAt, images, false);
+    }
 
 	public static RepostSourceResponse unavailable(UUID postId) {
 		return new RepostSourceResponse(postId, false, null, null, null, null, null, List.of());

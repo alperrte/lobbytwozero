@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
-import { loadGameResource } from "./game-api";
+import { createPost } from "@/features/community/services/community-api";
+import { loadGameResource, publishEasterEgg } from "./game-api";
 
 vi.mock("@/shared/lib/api/client", async (original) => ({ ...await original<typeof import("@/shared/lib/api/client")>(), apiRequest: vi.fn() }));
+vi.mock("@/features/community/services/community-api", () => ({ createPost: vi.fn() }));
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 const signal = new AbortController().signal;
 const request = vi.mocked(apiRequest);
@@ -18,6 +20,18 @@ describe("Game ekranının Community entegrasyonu", () => {
     expect(request).toHaveBeenNthCalledWith(1, `/api/v1/game/games/${gameId}/modules/${type}?contractVersion=2&page=2&size=20`, { signal, cache: "no-store" });
     expect(request).toHaveBeenNthCalledWith(2, path, { signal, cache: "no-store" });
     expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("kaynaklı Easter Egg gönderisini mevcut türlü içerik API'siyle oluşturur", async () => {
+    await publishEasterEgg(gameId, "Discovery", "What the player finds", "https://example.org/source");
+    expect(createPost).toHaveBeenCalledWith({
+      gameId, contentType: "EASTER_EGGS", title: "Discovery", body: "What the player finds\n\nSource: https://example.org/source",
+    });
+    expect(() => publishEasterEgg(gameId, "Discovery", "Description", "javascript:alert(1)")).toThrow("INVALID_EASTER_EGG");
+  });
+  it("başka oyunun Easter Egg detayını reddeder", async () => {
+    request.mockResolvedValueOnce({ id: gameId, gameId: "other", type: "EASTER_EGGS" });
+    await expect(loadGameResource({ kind: "content", gameId, contentId: gameId, type: "EASTER_EGGS" }, signal))
+      .rejects.toThrow("INVALID_GAME_CONTENT");
   });
   it("başarımlarda Community'ye çağrı yapmaz", async () => {
     request.mockResolvedValueOnce({ state: "EMPTY", items: [], totalElements: 0 });
@@ -36,6 +50,7 @@ describe("Game ekranının Community entegrasyonu", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
   it("içerik detayını aynı oyun altında okur ve geçersiz kimliği reddeder", async () => {
+    request.mockResolvedValueOnce({ id: gameId, gameId, type: "EASTER_EGGS" });
     await loadGameResource({ kind: "content", gameId, contentId: gameId }, signal);
     expect(request).toHaveBeenCalledWith(`/api/v1/community/games/${gameId}/content/${gameId}`, { signal, cache: "no-store" });
     await expect(loadGameResource({ kind: "content", gameId, contentId: "../private" }, signal)).rejects.toThrow("INVALID_CONTENT_ID");

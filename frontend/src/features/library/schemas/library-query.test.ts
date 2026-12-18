@@ -10,9 +10,9 @@ describe("Library URL sözleşmesi", () => {
   it.each(["page=-1&size=51", "page=2147483648&size=0", "page=NaN&size=abc", "page=1.2&size=-5"])("geçersiz sınırları güvenli varsayılana alır: %s", (value) => {
     expect(libraryQuery(new URLSearchParams(value))).toMatchObject({ page: 0, size: 20 });
   });
-  it("favori/bitirildi sayfalarının temel filtresi query ile kapatılamaz", () => {
-    expect(libraryQuery(new URLSearchParams("favorite=false&completed=false"), "favorites")).toMatchObject({ favorite: true, completed: false });
-    expect(libraryQuery(new URLSearchParams("favorite=false&completed=false"), "completed")).toMatchObject({ favorite: false, completed: true });
+  it("favori ve bitirildi süzgeçleri query'den okunur; tanımsız değer süzgeç koymaz", () => {
+    expect(libraryQuery(new URLSearchParams("favorite=true&completed=false"))).toMatchObject({ favorite: true, completed: false });
+    expect(libraryQuery(new URLSearchParams("favorite=yes"))).toMatchObject({ favorite: undefined, completed: undefined });
   });
   it("katalog sağlayıcı kimliğini kanonik UUID kabul etmez", () => {
     expect(isLibraryId("730")).toBe(false);

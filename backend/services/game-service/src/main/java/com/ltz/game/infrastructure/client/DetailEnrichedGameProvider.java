@@ -53,6 +53,10 @@ public class DetailEnrichedGameProvider implements GameProvider {
 
     @Override public boolean storePricesEnabled() { return catalog.storePricesEnabled(); }
 
+    @Override public boolean achievementsEnabled() { return catalog.achievementsEnabled(); }
+
+    @Override public java.util.List<Achievement> achievements(String externalId) { return catalog.achievements(externalId); }
+
     @Override public boolean backgroundWorkAllowed() { return catalog.backgroundWorkAllowed(); }
 
     @Override public java.util.Map<String, String> shortDescriptions(java.util.Collection<String> externalIds, String language) { return catalog.shortDescriptions(externalIds, language); }

@@ -164,6 +164,19 @@ class OutboxDispatcherIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void reportOnlyRelayClaimsReportsWithoutLeasingNotificationEvents() {
+		UUID report = publish("ContentReported", Map.of("reportId", "r1"));
+		UUID notification = publish("PostLiked", Map.of("postId", "p1"));
+		Instant now = clock.instant();
+		Instant lease = now.plusSeconds(60);
+
+		assertThat(store.claimDue(now, 10, lease, "ContentReported")).singleElement()
+				.satisfies(event -> assertThat(event.aggregateId()).isEqualTo(report));
+		assertThat(store.claimDue(now, 10, lease)).singleElement()
+				.satisfies(event -> assertThat(event.aggregateId()).isEqualTo(notification));
+	}
+
+	@Test
 	void eventBecomesFailedAfterTheMaximumNumberOfAttempts() {
 		publish("PostLiked", Map.of("postId", "p1"));
 		failure.set(new RestClientException("alıcı kapalı"));

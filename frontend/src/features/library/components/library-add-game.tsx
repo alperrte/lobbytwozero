@@ -26,7 +26,7 @@ function AddGame() {
     if (!actions.length) actions.push({ kind: "add", gameId: game.gameId });
     if (await mutation.run(actions)) router.push("/library");
   }
-  return <LibraryShell section="add"><div className="max-w-2xl space-y-5">
+  return <LibraryShell section="add"><div className="mx-auto w-full max-w-2xl space-y-5">
     <p className="text-sm leading-6 text-text-secondary">{t("collectionHint")}</p>
     <fieldset disabled={mutation.pending} className="space-y-5">
       <legend className="sr-only">{t("chooseGame")}</legend>

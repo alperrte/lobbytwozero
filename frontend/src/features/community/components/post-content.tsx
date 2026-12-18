@@ -1,10 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import type { GameContentType, PostCategory, RepostSource } from "../types/community.types";
+import { splitEasterEggBody } from "../services/easter-egg-source";
 import { CommunityIcon } from "./community-icons";
 import { chipClass } from "./community-ui";
 import { ExpandableText } from "./expandable-text";
@@ -57,7 +58,10 @@ export function PostContent({
 }) {
   const t = useTranslations("Community");
   const showCategory = category !== "GENERAL" && !contentType;
-  const text = body ?? "";
+  const easterEgg = contentType === "EASTER_EGGS";
+  const [revealed, setRevealed] = useState(false);
+  const showContent = !easterEgg || revealed;
+  const { description: text, source } = contentType ? splitEasterEggBody(body ?? "") : { description: body ?? "", source: null };
 
   return (
     <>
@@ -86,7 +90,13 @@ export function PostContent({
         </p>
       ) : null}
 
-      {title ? (
+      {easterEgg && (
+        <button type="button" className="mt-3 min-h-11 text-sm font-medium text-brand-text underline"
+          aria-expanded={revealed} onClick={() => setRevealed(value => !value)}>
+          {t(revealed ? "post.hideSpoiler" : "post.revealSpoiler")}
+        </button>
+      )}
+      {showContent && title ? (
         <h2 id={headingId} className={cn("mt-4 break-words font-display text-xl font-semibold leading-snug text-text-primary", clamp && "line-clamp-2")}>
           {titleHref ? (
             <Link href={titleHref} className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
@@ -102,7 +112,7 @@ export function PostContent({
         </h2>
       )}
 
-      {text ? (
+      {showContent && text ? (
         clamp ? (
           <div className="mt-4">
             <ExpandableText text={text} />
@@ -112,7 +122,9 @@ export function PostContent({
         )
       ) : null}
       {repostOf ? <RepostBlock source={repostOf} lookups={lookups} /> : null}
-      {media}
+      {showContent && source && <a href={source} target="_blank" rel="noopener noreferrer"
+        className="mt-3 inline-block text-brand-text underline">{t("post.source")}</a>}
+      {showContent && media}
     </>
   );
 }

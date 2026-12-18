@@ -67,15 +67,17 @@ public class PostMapper {
 
 	/** Orijinal gönderi erişilebilirse sahibi ve içeriğiyle, değilse içeriksiz iskelet olarak. */
 	public RepostSourceResponse toSource(Post original, List<PostImageMeta> images) {
+        boolean spoiler = original.getContentType() == com.ltz.community.domain.enums.GameContentType.EASTER_EGGS;
 		return new RepostSourceResponse(
 				original.getId(),
 				true,
 				original.getAuthorId(),
 				original.getGameId(),
 				original.getCategory(),
-				original.getBody(),
-				original.getCreatedAt(),
-				images.stream().map(this::toResponse).toList());
+                spoiler ? null : original.getBody(),
+                original.getCreatedAt(),
+                spoiler ? List.of() : images.stream().map(this::toResponse).toList(),
+                spoiler);
 	}
 
 	public PostImageResponse toResponse(PostImageMeta image) {

@@ -1,9 +1,8 @@
 "use client";
 
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { Pager } from "@/shared/components/ui/pager";
 import { cn } from "@/shared/utils/cn";
-import { controlClass } from "./game-status";
 
 export const primaryButtonClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-secondary hover:border-secondary disabled:cursor-not-allowed disabled:opacity-50";
 /**
@@ -14,6 +13,9 @@ export const checkboxClass = "grid size-5 shrink-0 cursor-pointer appearance-non
   + "hover:border-primary checked:border-primary checked:bg-primary disabled:cursor-not-allowed disabled:opacity-50 "
   + "before:size-3 before:scale-0 before:bg-primary-foreground before:transition-transform before:[clip-path:polygon(14%_44%,0_65%,50%_100%,100%_16%,80%_0%,43%_62%)] "
   + "checked:before:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:before:transition-none";
+/** Oval seçenek düğmesi (sekme/seçici): ortak oval kontrol dili (`rounded-xl`, yüzey zemini, hover kenarlığı); seçili hâl marka kenarlığı. */
+export const ovalChoiceClass = "inline-flex min-h-10 items-center rounded-xl border border-transparent bg-surface-elevated px-4 text-sm font-semibold text-text-primary transition-colors "
+  + "hover:border-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-primary aria-pressed:text-brand-text";
 export const panelClass = "rounded-panel border border-border bg-surface p-5";
 
 /**
@@ -51,15 +53,14 @@ export function EmptyState({ title, children, action }: { title: string; childre
   </div>;
 }
 
+/**
+ * Sayfalama (0 tabanlı `page`): ortak `Pager` kullanılır; en başa/en sona düğmeleri ve elle sayfa numarası yazma vardır.
+ * Gidilecek sayfası olmayan yönün düğmesi gösterilmez; tek sayfalık sonuçta sayfalama hiç görünmez. Sayfa üst sınırı 10001'dir.
+ */
 export function Pagination({ page, totalElements, size, onChange }: { page: number; totalElements: number; size: number; onChange: (page: number) => void }) {
-  const t = useTranslations("Game");
-  const pages = Math.max(1, Math.ceil(totalElements / size));
-  if (pages <= 1 && page === 0) return null;
-  return <nav aria-label={t("pagination")} className="mt-8 flex flex-wrap items-center justify-center gap-3">
-    <button type="button" className={controlClass} disabled={page === 0} onClick={() => onChange(page - 1)}>{t("previous")}</button>
-    <span aria-current="page" className="text-sm tabular-nums text-text-secondary">{t("pageOf", { page: page + 1, pages })}</span>
-    <button type="button" className={controlClass} disabled={page + 1 >= pages || page >= 10000} onClick={() => onChange(page + 1)}>{t("next")}</button>
-  </nav>;
+  const pages = Math.min(10001, Math.max(1, Math.ceil(totalElements / size)));
+  if (pages <= 1) return null;
+  return <div className="mt-8"><Pager page={page + 1} pageCount={pages} edges hideUnavailable onChange={(next) => onChange(next - 1)} /></div>;
 }
 
 export type TabItem = { id: string; label: string; badge?: ReactNode };

@@ -22,6 +22,8 @@ public class SteamProviderConfiguration {
         if (enabled && key.isBlank()) {
             throw new IllegalStateException("Steam kataloğu etkin ancak API anahtarı yapılandırılmamış.");
         }
-        return new SteamGameProvider(builder.build(), key, enabled, new SteamRequestBudget(Clock.systemUTC(), minIntervalMillis, dailyBudget));
+        var client = GameRatingConfiguration.restClient(builder, "https://api.steampowered.com",
+                java.time.Duration.ofSeconds(2), java.time.Duration.ofSeconds(8));
+        return new SteamGameProvider(client, key, enabled, new SteamRequestBudget(Clock.systemUTC(), minIntervalMillis, dailyBudget));
     }
 }

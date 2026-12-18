@@ -46,9 +46,9 @@ export function RecommendationPicker({ value, onChange, disabled = false, label,
             onClick={() => onChange(choice.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-semibold transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-55",
+              "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-55",
               focusRing,
-              checked ? "border-primary bg-primary text-primary-foreground" : "border-control-border bg-surface-elevated text-text-primary hover:border-primary/60"
+              checked ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-surface-elevated text-text-primary hover:border-control-border"
             )}
           >
             <span aria-hidden="true">{checked ? "●" : "○"}</span>

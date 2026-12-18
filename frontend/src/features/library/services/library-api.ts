@@ -1,7 +1,7 @@
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { CSRF_HEADER, CSRF_PATH, readCsrfCookie } from "@/shared/lib/session/csrf";
 import { isLibraryId, libraryQueryString } from "../schemas/library-query";
-import type { LibraryEntry, LibraryMutation, LibraryPage, LibraryPrivacy, LibraryResource, LibraryStatistics } from "../types/library";
+import type { LibraryEntry, LibraryGameState, LibraryMutation, LibraryPage, LibraryResource, LibraryStatistics } from "../types/library";
 
 function requireId(id: string): string {
   if (!isLibraryId(id)) throw new ApiHttpError(400);
@@ -17,14 +17,14 @@ export const libraryApi = {
     return apiRequest<LibraryPage>(`/api/v1/library/users/${requireId(userId)}/entries?page=${params.get("page")}&size=${params.get("size")}`, options(signal));
   },
   profileStatistics: (userId: string, signal: AbortSignal) => apiRequest<LibraryStatistics>(`/api/v1/library/users/${requireId(userId)}/entries/statistics`, options(signal)),
-  privacy: (signal: AbortSignal) => apiRequest<LibraryPrivacy>("/api/v1/user/me/privacy", options(signal))
+  gameState: (gameId: string, signal: AbortSignal) => apiRequest<LibraryGameState>(`/api/v1/library/entries/${requireId(gameId)}/state`, options(signal))
 };
 
 export async function loadLibraryResource(resource: LibraryResource, signal: AbortSignal): Promise<unknown> {
   switch (resource.kind) {
     case "collection": return libraryApi.list(resource.query, signal);
     case "statistics": return libraryApi.statistics(signal);
-    case "privacy": return libraryApi.privacy(signal);
+    case "gameState": return libraryApi.gameState(resource.gameId, signal);
     case "profile": {
       // İzinli liste gelmeden sayaç istenmez. İkinci izin kontrolü de başarısızsa ikisi de gösterilmez.
       const collection = await libraryApi.profile(resource.userId, resource.page, resource.size, signal);
@@ -41,20 +41,11 @@ async function primeCsrf(signal: AbortSignal): Promise<string> {
   return token;
 }
 
-export async function mutateLibrary(action: LibraryMutation, signal: AbortSignal): Promise<LibraryEntry | LibraryPrivacy | undefined> {
-  let path: `/${string}`;
-  let method: string;
-  let body: string | undefined;
-  if (action.kind === "privacy") {
-    path = "/api/v1/user/me/privacy"; method = "PUT";
-    const { version, friendsList, hardware, performance, guestProfileAccess } = action.settings;
-    body = JSON.stringify({ version, friendsList, library: action.library, hardware, performance, guestProfileAccess });
-  } else {
-    const id = requireId(action.gameId);
-    path = action.kind === "add" ? "/api/v1/library/entries" : `/api/v1/library/entries/${id}${action.kind === "remove" ? "" : `/${action.kind}`}`;
-    method = action.kind === "add" ? "POST" : action.kind === "remove" || ("enabled" in action && !action.enabled) ? "DELETE" : "PUT";
-    if (action.kind === "add") body = JSON.stringify({ gameId: id });
-  }
+export async function mutateLibrary(action: LibraryMutation, signal: AbortSignal): Promise<LibraryEntry | undefined> {
+  const id = requireId(action.gameId);
+  const path: `/${string}` = action.kind === "add" ? "/api/v1/library/entries" : `/api/v1/library/entries/${id}${action.kind === "remove" ? "" : `/${action.kind}`}`;
+  const method = action.kind === "add" ? "POST" : action.kind === "remove" || ("enabled" in action && !action.enabled) ? "DELETE" : "PUT";
+  const body = action.kind === "add" ? JSON.stringify({ gameId: id }) : undefined;
   let token = readCsrfCookie() ?? await primeCsrf(signal);
   for (let attempt = 0; ; attempt++) {
     try {

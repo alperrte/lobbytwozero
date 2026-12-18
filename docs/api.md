@@ -2547,7 +2547,7 @@ Filtreler AND ile birleşir. İlgili metadata bilinmiyorsa o filtreye eşleşmez
 
 #### Response — 200
 - items: her elemanda `game` (ortak GameCardResponse), nullable `releaseDate`, nullable `earlyAccess`, nullable `free`, nullable `comingSoon`, nullable `adult` (Steam yetişkin içerik işareti; null = bilinmiyor), `languages`, nullable `editorialRank`, nullable `popularityUpdatedAt`, `rating`. `earlyAccess`, `free` (ücretsiz oyun) ve `comingSoon` (henüz çıkmamış) Steam'in mağaza bilgisidir; **null = bilinmiyor** (Steam oyunu tanımadı veya henüz taranmadı), false değildir. Yeni alanlar eklenmiştir (geriye dönük uyumlu); keşif filtresi yoktur.
-- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (1–10) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
+- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (0,5–10; yarım yıldız desteğiyle, V179) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
 - **`includeAdultApplied`** (boolean): +18 oyunlar bu yanıta katıldı mı. Yalnız istek `includeAdult=true` gönderdi **ve** kullanıcı doğrulanmışsa `true`; aksi halde (gönderilmediyse de) `false`. İstemci `includeAdult=true` isteyip `false` alırsa "yaşını doğrula" ipucunu gösterir. `includeAdult=true` istenen yanıtlarda `Cache-Control: private, no-store` ve `Vary: Authorization, Cookie` gönderilir (kullanıcıya göre değişebilen yanıt aracı önbellekte paylaşılmasın); diğer yanıtların başlıkları değişmez.
 - page, size, totalElements; sort, direction; popularityBasis=EDITORIAL; `ratingsSyncedAt`: puan projeksiyonunun son hatasız tamamlanan tarama zamanı (ISO-8601 UTC) veya hiç tamamlanmadıysa `null`.
 - Kayıt yoksa boş items ve gerçek totalElements. Aynı veri kümesinde kararlı sayfalama; farklı istekler arasında katalog değişirse snapshot devamlılığı garanti edilmez.
@@ -3379,13 +3379,28 @@ contractVersion=1 (varsayılan, eski sözleşme) veya 2 (Community kaynak yönle
 
 #### Response — 200
 `{gameId,type,state,items,page,size,totalElements}`. ACHIEVEMENTS için state
-AVAILABLE/EMPTY; items `{id,code,title,description,visible,version,source,updatedAt}`.
-source yalnız ADMIN; bu veri kişisel başarım ilerlemesi değildir. Başarım yanıtı iki
-sürümde de aynıdır ve `contentSource` alanı bulunmaz.
+AVAILABLE/EMPTY görünür tanım listesini anlatır. `items` alanları
+`{id,code,title,description,visible,version,source,updatedAt,externalId,iconUrl,lockedIconUrl,hidden,globalPercent,titleTr,descriptionTr}`.
+`source` değeri ADMIN veya STEAM olur. Global yüzde Steam oyuncu topluluğuna aittir.
+Sağlayıcının vermediği isteğe bağlı alanlar null döner. Gizli Steam başarımlarının açıklamaları null döner. Türkçe metin sağlanmadığında arayüz İngilizceye döner.
+
+Sözleşme v2 ayrıca `achievementSync: {state,lastSuccessfulSyncAt}` döndürür. Durumlar
+AVAILABLE, EMPTY, UNSUPPORTED, PENDING, SYNCING, UNAVAILABLE ve STALE'dir. SYNCING, ilk
+veri çekimi sırasında süreli iş kilidi bulunan oyunları gösterir. Oyun detayı ve v2
+başarım paneli arka plan sırasına talep ekler. HTTP isteği Steam çağrısı beklemez. EMPTY doğrulanmış boş
+Steam koleksiyonunu ifade eder. STALE durumunda son başarılı tanımlar sunulmaya devam eder.
+`lastSuccessfulSyncAt` ilk başarılı senkronizasyona dek null olur.
 
 GUIDES/EASTER_EGGS/EXPERIENCES için `contractVersion=2` yanıtı:
 `{gameId,type,state:"EXTERNAL",items:[],page,size,totalElements:null,contentSource:{service:"COMMUNITY",listPath:"/api/v1/community/games/{gameId}/content?type=GUIDES&page=0&size=20"}}`.
 Yol istenen tür ve sayfalama değerleriyle üretilir; yalnız aktif oyun için verilir.
+EASTER_EGGS sekmesi, oturumlu manuel yazma için mevcut Community
+`POST /api/v1/community/posts` sözleşmesini `contentType=EASTER_EGGS`, kanonik `gameId`,
+başlık ve sonunda `Source: <https-url>` satırı bulunan açıklamayla kullanır. Liste,
+başlığı, açıklamayı, kaynak bağlantısını ve görselleri spoiler açılana dek gizler.
+Açılan karttaki bağlantı Community'deki aynı gönderiyi gösterir. Liste, oturuma
+göre Community görünürlüğünü uygular.
+
 EXTERNAL, sağlayıcının o anda erişilebilir veya içeriğin dolu olduğu iddiası değildir.
 İçerik ve gerçek toplam, istemcinin kendi kullanıcı oturumu ile bu Gateway yolundan
 alınır. Game servis token'ı kullanmaz, UGC saklamaz ve kullanıcıya özel sonuç cache'lemez.
@@ -4111,6 +4126,36 @@ Frontend Gateway üzerinden aynı path; yalnız library_db transaction'ı.
 INTEGRATION — LibraryApiTest: gerçek PostgreSQL üzerinde iki kullanıcı izolasyonu,
 iki bayrakla birlikte silme, tekrar, anonim erişim ve geçersiz UUID.
 
+### LIBRARY — Tek oyunun kendi durumu (oyun sayfası favori yıldızı)
+
+Durum: IMPLEMENTED (17 Aralık 2026)
+Sorumlu: Hamza
+Tüketici servisler: Frontend (oyun detay sayfasındaki favori yıldızı)
+
+#### Endpoint
+GET /api/v1/library/entries/{gameId}/state
+
+#### Yetkilendirme
+Korumalı; kullanıcı JWT'si ve izinli kullanıcı rolü. Kullanıcı yalnız `sub`'dan alınır; başkasının durumu okunamaz (IDOR yok).
+
+#### Path/Query Parameters
+- gameId: zorunlu kanonik UUID. Query/body yoktur.
+
+#### Response — 200
+`{gameId, inCollection, favorite, completed}`. Kullanıcının bu oyun için kaydı yoksa 404 değil, hepsi `false` olan durum döner ("kayıt yok" ≠ hata). Yanıt `Cache-Control: no-store, private`. Game Service çağrılmaz.
+
+#### Hata Durumları
+- 400: Geçersiz yol UUID'si.
+- 401: Kimlik yok/geçersiz kullanıcı token'ı.
+- 403: İzin verilen kullanıcı rolü yok.
+- 500: Beklenmeyen hata. Yanıtlar ProblemDetail.
+
+#### Bağlantı
+`LibraryController → LibraryService.state → LibraryEntryReader → LibraryEntryRepository.find` (yalnız `library_db`). Frontend yıldıza basınca mevcut `PUT/DELETE /entries/{gameId}/favorite` uçlarını kullanır; oyuna sahip olmak gerekmez, favori işareti kaydı otomatik oluşturur (LIB-15).
+
+#### Test Durumu
+INTEGRATION — `LibraryApiTest.gameStateReportsOnlyOwnFlagsWithoutCatalogCallAndRequiresUserJwt` (kayıt yok → hepsi false, yalnız kendi bayrakları, katalog çağrısı yok, JWT zorunlu); gerçek PostgreSQL.
+
 ### LIBRARY — Favori işaretiyle otomatik koleksiyon kaydı (LIB-03, LIB-15)
 
 Durum: IMPLEMENTED
@@ -4503,9 +4548,9 @@ Owner — Korumalı; yalnız kendi puanı, `userId=sub`.
 #### Path/Query Parameters
 `gameId` zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
-`{"rating":7}`; zorunlu 1–10 tam sayı. Ondalık ve null reddedilir.
+`{"rating":7.5}`; zorunlu, 0,5–10 arası ve **0,5 adımlı** sayı (örn. 0.5, 7, 7.5, 10). 0,5 adımına uymayan (7.3), aralık dışı (0, 10.5), metin ve null reddedilir (17 Aralık 2026: yarım yıldız desteği; eskiden yalnız 1–10 tam sayı).
 #### Response
-200; `gameId`, `rating`, `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
+200; `gameId`, `rating` (ondalık sayı, örn. `7.5`), `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
 #### Hata Durumları
 ortak 400/401/403/404/503/500.
 #### Bağlantı
@@ -4513,7 +4558,7 @@ ortak 400/401/403/404/503/500.
 #### Test Durumu
 UNIT + INTEGRATION — PostgreSQL/Flyway; sınırlar, aynı/farklı kullanıcı, tekrar, eşzamanlılık; gerçek imza/JWKS HTTP güvenlik doğrulaması.
 
-Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE ve `rating BETWEEN 1 AND 10` CHECK V51'de korunur. Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
+Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE V51'de; puan kolonu **V199** ile `numeric(3,1)` olup `rating BETWEEN 0.5 AND 10 AND rating*2 = trunc(rating*2)` CHECK'i korur (eski tam sayı puanlar aynen geçerlidir). Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
 
 ### REVIEW — REV-01 — Kendi puanını okuma
 
@@ -4551,7 +4596,7 @@ Korumalı ve kullanıcıya özel. Review mevcut kullanıcı JWT doğrulaması ve
 `size` isteğe bağlı, 1–50 tam sayı (varsayılan 50). `after` yalnız önceki yanıtın `nextCursor` değeriyle gönderilir. İlk istekte `after` yoktur. İmleç hesapla ilişkilidir ve en çok 200 karakterdir. Boş, tekrarlı veya tanınmayan parametreler reddedilir. İstek gövdesi yoktur.
 
 #### Response
-200 `{items:[{gameId,rating,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` mevcut Review kuralına göre 1–10 tam sayı, `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
+200 `{items:[{gameId,rating,score,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` **geriye uyumlu tam sayı kovasıdır** (1–10; kesin puanın yukarı yuvarlanmışı, örn. 7.5 → 8, 0.5 → 1) ve Recommendation'ın `isIntegralNumber` 1–10 doğrulamasını bozmaz; `score` kesin 0,5 adımlı puandır (örn. `7.5`, 17 Aralık 2026'da eklendi; Recommendation isterse ağırlıkta bunu kullanabilir). `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
 
 - Oyun UUID'sine göre artan keyset sırası kullanılır. İlk sayfa, hesap yazmalarıyla eşgüdümlü olarak pencerenin başlangıç anını belirler. İzleyen sayfalar bu andan önce oluşturulmuş kayıtları okur. Güncellemeler sırayı değiştirmez. Sonraki okumalar güncel puanı kullanır ve silinmiş satırı atlar.
 - Puan yoksa `items:[]`, `nextCursor:null` ve `truncated:false` döner. Hesap silme sonrasında eski erişim token'ı hâlâ geçerliyse okuma boş döner.
@@ -4921,7 +4966,7 @@ gameId zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
 Yok.
 #### Response
-200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP; ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
+200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP (yarım yıldız nedeniyle 1'den küçük olabilir; alt sınır 0,5); ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
 #### Hata Durumları
 400 geçersiz UUID (ProblemDetail), 401 kimlik yok/geçersiz/servis token'ı, 403 izinli kullanıcı rolü yok, 500 beklenmeyen hata.
 #### Bağlantı
@@ -5027,7 +5072,7 @@ Authenticated — Mevcut kullanıcı at+jwt ve PLAYER/CONTENT_CREATOR/GAME_DEVEL
   }
 }
 ```
-  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir, boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
+  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir; yarım yıldız nedeniyle kova *n*, `(n-1, n]` aralığındaki puanları sayar (örn. 7.5 → kova 8, 0.5 → kova 1); boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
   - `reviews.activeCount`: yalnız `VISIBLE` metin incelemeleri. Silinmişler sayılmaz; puan veren veya tavsiye veren kullanıcı sayısıyla ilgisi yoktur (puan/tavsiye verip metin yazmayan kullanıcı bu sayıya girmez).
   - `recommendations`: yalnız `game_recommendations`. `totalCount = recommendedCount + notRecommendedCount`. Yüzde = `100 × sayı / totalCount`, iki ondalık, HALF_UP, **0–100 ölçeği**; payda `totalCount`'tur (tavsiye vermeyen veya yalnız puan veren kullanıcılar paydaya girmez). `totalCount=0` ise iki yüzde de `null` (0 değil). Her yüzde bağımsız yuvarlandığından tam eşitlik durumlarında toplam 100,01 veya 99,99 olabilir (örn. 1/800 → 0,13 ve 99,88).
   - Boş oyun (bilinmeyen UUID dahil): tüm sayılar 0, `averageRating=null`, 10 sıfırlı kova, yüzdeler `null`; HTTP 200, Game kataloğu çağrılmaz ve oyun varlığı doğrulanmaz (REV-08 ile aynı politika).
@@ -8024,7 +8069,11 @@ Authenticated. Gönderi sahibi (`authorId`) yalnız doğrulanmış JWT'nin `sub`
   "title": "string, contentType verilirse zorunlu, contentType yoksa verilemez; baştaki/sondaki boşluk kırpılır, 1-120 karakter, kontrol karakteri (satır sonu dahil) içermez (düz metin)"
 }
 ```
-**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez (türlü içerik forum konusu olamaz); `gameId` mevcut COM-14 doğrulamasıyla game-service'te aranır. Tür, `category`'den bağımsız bir alandır: `category=GUIDE` olan eski ya da yeni bir gönderi `GUIDES` sayılmaz; `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde (`body`) ve `title` **düz metindir**: HTML/Markdown yorumlanmaz, sanitizasyon yoktur, istemci metin olarak göstermelidir (`dangerouslySetInnerHTML` yasak). Zengin metin bu sürümde yoktur. Dış bağlantı ayrıştırılmaz; dosya yalnız mevcut görsel yükleme ucuyla (COM-10: JPEG/PNG, doğrulanır) eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir (silinenler sayılır); kota denetimi ve kayıt aynı veritabanı işleminde kullanıcı bazında kilitlenir, eşzamanlı istekler sınırı aşamaz.
+**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez; `gameId` mevcut COM-14 doğrulamasıyla Game Service'te aranır. Tür, `category`'den bağımsızdır. `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde ve başlık düz metindir. Görseller COM-10 yükleme ucuyla eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir ve silinenler de sayılır. Kota denetimi ve kayıt aynı işlemde kullanıcı bazında kilitlenir.
+
+Game ve Community formları `EASTER_EGGS` açıklamasına `Source: <https-url>` satırı ekler. API, mevcut kaynaksız düz metni kabul eder. Kaynak satırı verildiğinde başında açıklama, adresinde HTTPS ve sunucu adı gerekir. Kullanıcı bilgisi içeren veya 500 karakteri aşan adresler 422 döner. Community bağlantıya sunucu tarafından istek göndermez. Aynı yazar, oyun, başlık ve metinle 120 saniye içinde tekrarlanan görünür Easter Egg isteği, kota izin verdiğinde mevcut gönderiyi 201 ile döndürür. Farklı yazarlar bağımsız paylaşabilir.
+
+Community paylaşım formunda `GUIDES` ve `EXPERIENCES` seçenekleri kanonik oyun ve başlık ister. İsteğe bağlı HTTPS kaynak adresi aynı düz metin biçiminde açıklamaya eklenir ve Game ile Community detaylarında bağlantı olarak gösterilir. Genel oyun gönderisi ayrı seçenektir ve eski, türsüz istek sözleşmesini korur. Oyuncu deneyimleri sekmesinde Community yazıları ve Performance Service ölçüm paylaşımları kendi servislerinden okunur.
 
 Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). `gameId` verilmezse (ve forumdan miras alınmıyorsa) game-service çağrılmaz. Geçersiz `category` (bilinmeyen ad, küçük harf, sayı, boş metin) 400 döner.
 
@@ -8109,7 +8158,7 @@ Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset s
       "commentCount": 0,
       "likedByMe": "boolean (kimlik yoksa her zaman false)",
       "images": [ { "id": "UUID", "postId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": 0, "contentUrl": "/api/v1/community/posts/{postId}/images/{id}", "createdAt": "ISO-8601 UTC" } ],
-      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[] } (bkz. 'Repost' kaydı)",
+      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[], spoiler: boolean } (bkz. 'Repost' kaydı)",
       "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (GAME-11; türsüz gönderide null)",
       "title": "string | null (yalnız türlü içerikte dolu)"
     }
@@ -8372,7 +8421,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). İçerik ve kategori değ
 - 403: Gönderi başkasına ait
 - 404: Gönderi yok, silinmiş ya da çağıran için görünmez
 - 409: Gönderi sahibi için düzenlenemez durumda (ör. HIDDEN; **repost düzenlenemez**, yalnız silinebilir) ya da eşzamanlı değişiklik (optimistic lock)
-- 422: `title` türsüz gönderide verilmiş ya da türlü içerikte boş verilmiş (GAME-11)
+- 422: `title` türsüz gönderide verilmiş, türlü içerikte boş verilmiş veya Easter Egg kaynak satırı geçersiz (GAME-11)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -9147,7 +9196,8 @@ Akıştaki bir öğe ile aynı alanlar (`PostViewResponse`); `authorId` reposter
     "authorId": "UUID (orijinal gönderinin sahibi)",
     "gameId": "UUID | null",
     "category": "GENERAL | GUIDE | QUESTION | SCREENSHOT",
-    "body": "string (orijinal içerik)",
+    "body": "string | null (Easter Egg spoiler önizlemesinde null)",
+    "spoiler": "boolean (EASTER_EGGS kaynağında true ve images boş)",
     "createdAt": "ISO-8601 UTC",
     "images": []
   }
@@ -16087,4 +16137,22 @@ INTEGRATION PASS
 
 Sorumlu: Ortak (belirlenecek) · Gateway: `/api/v1/admin/**`
 
-_Kayıt yok._
+### ADMIN — Community gönderi moderasyonu (GAME-11)
+
+Durum **IMPLEMENTED**. Sorumlu **Admin Service**. Tüketiciler **Admin frontend, Community Service**.
+
+#### Endpoint ve Yetkilendirme
+
+- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,postId,authorId,reportCount,status,pendingAction,failedAction}]`. `status` değeri `OPEN` veya `RESOLVED`, `pendingAction` değeri `HIDE`, `RESTORE` veya null olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
+- `POST /api/v1/admin/moderation/cases/{caseId}/actions` — aynı rol ve Gateway oturum kuralları. `caseId` UUID. Gövde `{ "action": "HIDE | RESTORE", "reason": "1–500 karakter" }`. Yanıt 202 ve `{id,applyStatus:"PENDING_APPLY"}`. Kararı veren kullanıcı imzalı oturumdan alınır. Kullanıcı, yazarı kendisi olan gönderi için karar veremez (403). Son karar `FAILED` olduysa aynı vaka için yeni karar verilebilir.
+- `POST /internal/events` — yalnız `sub=svc:community-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi raporları `PROCESSED` veya `DUPLICATE`, desteklenmeyen hedef türü `IGNORED` döner.
+
+#### Hata Durumları
+
+400 geçersiz giriş, 401 geçersiz veya eksik oturum, 403 yetersiz rol, servis kimliği ya da kendi gönderisi için karar, 404 bulunmayan dosya, 409 bekleyen karar veya geçersiz durum geçişi, 422 iç uçta desteklenmeyen olay.
+
+#### Bağlantı ve Test Durumu
+
+`/en/admin/moderation` ve `/tr/yonetim/moderasyon` kuyruk ve karar ekranıdır. Görünür gönderi önizlemesi kullanıcı etkileşimiyle açılır ve mevcut Community detay ve oyun bağlantılarını kullanır. Admin, Community'ye `ModerationActionTaken` v1 olayını `POST /internal/events` ile gönderir. Aynı karar tekrar gönderildiğinde olay kimliği korunur. Başarılı alım kararı `APPLIED` yapar. Teslim denemesi sınırlıdır (`ltz.admin.moderation.max-attempts`, varsayılan 20, artan bekleme en çok 3840 sn): sınır aşılırsa karar `FAILED` olur, hata günlüğe yazılır, ekran "iletilemedi" uyarısı gösterir ve vaka yeni karara açılır. `AUTH_ADMIN_SERVICE_CLIENT_SECRET` boşsa açılışta ve bekleyen karar varken en çok 10 dakikada bir WARN yazılır; `prod` ya da `production` profilinde servis açılmaz. PostgreSQL V161 kuyruk, teslim durumu ve yalnız eklemeli denetim kaydını oluşturur. V162 `FAILED` durumunu ve `last_reported_at` sıralama kolonunu ekler.
+
+Admin paketi derlendi ve yerel Gateway anonim liste isteğini 401 ile reddetti. İzole PostgreSQL ile beş Admin testi geçti. Bu testler rol denetimini, V161 uygulamasını, rapor tekilleştirmeyi, audit kaydını ve geçici Community hatasında aynı olay kimliğiyle yeniden teslimi kapsar. Moderasyon ekranının hedefli testleri ve üretim derlemesi geçti. Kalıcı yerel ortamda Community raporu Admin kuyruğuna ulaştı. MODERATOR oturumunda ekran üzerinden verilen HIDE ve RESTORE kararları 202 döndü, audit kayıtlarıyla eşleşti ve Game ile Community arayüzlerine yansıdı. Gateway eksik ve geçersiz CSRF başlıklı istekleri 403 ile reddetti.

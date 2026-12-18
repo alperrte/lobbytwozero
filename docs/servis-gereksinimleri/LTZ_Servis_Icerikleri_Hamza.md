@@ -110,7 +110,7 @@ Hiçbir servis başka servisin veritabanı tablolarını doğrudan sorgulamaz. P
 
 ### 1.4. Önceden mevcut görevler — MVP sonrası
 
-- [ ] **GAME-11 — Genişletilebilir oyun detayları (MVP sonrası):** Başarımlar, rehberler, easter egg'ler ve kullanıcı deneyimleri için modüler detay alanları. İçeriğin sahibi başka servis ise API üzerinden entegre edilir; veri sahipliği taşınmaz.
+- [x] **GAME-11 — Genişletilebilir oyun detayları (MVP sonrası):** Başarımlar, rehberler, easter egg'ler ve kullanıcı deneyimleri için modüler detay alanları. İçeriğin sahibi başka servis ise API üzerinden entegre edilir; veri sahipliği taşınmaz.
 - [ ] **GAME-14 — Geliştirici geri bildirimleri (MVP sonrası olarak yeniden planlandı):** Oyuncuların geliştiriciye oyun bağlamında geri bildirim, hata raporu ve erken erişim geri bildirimi göndermesi; ayrı durum takibi ve yetki kurallarının tasarlanması. **Gerekçe:** Rapor yönetimi ve iş akışı kapsamı çekirdek oyun kataloğundan bağımsız ve geniştir.
 
 ### 1.5. Önerilen katalog veri modeli (uygulama öncesi netleştirilecek)

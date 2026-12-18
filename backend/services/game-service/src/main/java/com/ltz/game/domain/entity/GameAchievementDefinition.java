@@ -18,6 +18,14 @@ public class GameAchievementDefinition {
     @Column(nullable=false,length=120) private String title;
     @Column(length=2000) private String description;
     @Column(nullable=false) private boolean visible=true;
+    @Column(length=32) private String provider;
+    @Column(length=128) private String externalId;
+    @Column(length=512) private String iconUrl;
+    @Column(length=512) private String lockedIconUrl;
+    @Column(nullable=false) private boolean hidden;
+    @Column(length=120) private String titleTr;
+    @Column(length=2000) private String descriptionTr;
+    private Double globalPercent;
     @Version private long version;
     @Column(nullable=false) private Instant createdAt;
     @Column(nullable=false) private Instant updatedAt;

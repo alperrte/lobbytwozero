@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
+import { ViewToggle } from "@/shared/components/ui/view-toggle";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { useAdultVerified } from "../hooks/use-adult-verified";
 import { useGameResource } from "../hooks/use-game-resource";
@@ -12,9 +13,8 @@ import { catalogueSize, lastPageIndex, sanitizedDiscoveryQuery } from "../servic
 import { defaultCurrencyForLocale } from "../services/price-markets";
 import type { CatalogStatus, DiscoveryPage } from "../types/game";
 import { GameCardList, GameCardSkeletons, type CatalogueView } from "./game-card";
-import { GameCatalogStatus } from "./game-catalog-status";
 import { GameEditorsPicks } from "./game-editors-picks";
-import { GameActiveFilters, GameFilters } from "./game-filters";
+import { GameActiveFilters, GameFilters, GameFiltersButton, gameFiltersPanelId } from "./game-filters";
 import { GameSectionNav } from "./game-section-nav";
 import { controlClass, GameStatus } from "./game-status";
 import { cn } from "@/shared/utils/cn";
@@ -87,6 +87,7 @@ export function GameCatalogue() {
   const router = useRouter();
   const urlParams = new URLSearchParams(params.toString());
   const query = params.get("q") ?? "";
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState({ query, draft: query });
   if (search.query !== query) setSearch({ query, draft: query });
   const draft = search.query === query ? search.draft : query;
@@ -127,17 +128,17 @@ export function GameCatalogue() {
             options={[{ value: "TITLE", label: t("sortTitle") }, { value: "RELEASE_DATE", label: t("releaseDate") }, { value: "POPULARITY", label: t("sortPopularity") }, { value: "RATING", label: t("rating") }]} /></div>
           <div className="flex min-w-36 flex-col gap-2 text-sm"><span aria-hidden="true">{t("direction")}</span><Select aria-label={t("direction")} value={direction} onChange={(value) => navigate({ direction: value === "ASC" ? "" : value, page: "" })} options={[{ value: "ASC", label: t("ascending") }, { value: "DESC", label: t("descending") }]} /></div>
         </>}
-        <div role="group" aria-label={t("viewMode")} className="flex gap-1">
-          {(["grid", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => navigate({ view: value === "grid" ? "" : value })} className={`${controlClass} aria-pressed:border-primary aria-pressed:text-brand-text`}>{t(value === "grid" ? "viewGrid" : "viewList")}</button>)}
+        <div className="ms-auto flex items-end gap-3">
+          {tab === "all" && <GameFiltersButton params={urlParams} open={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} panelId={gameFiltersPanelId} />}
+          <div className="w-44"><ViewToggle fill value={view} onChange={(value) => navigate({ view: value === "grid" ? "" : value })} groupLabel={t("viewMode")} gridLabel={t("viewGrid")} listLabel={t("viewList")} /></div>
         </div>
       </div>
       {tab === "all" && <>
-        <GameFilters params={urlParams} onApply={navigate} />
+        <GameFilters params={urlParams} onApply={navigate} open={filtersOpen} />
         <GameActiveFilters params={urlParams} onChange={navigate} />
         <Results params={urlParams} view={view} page={page} navigate={navigate} />
       </>}
       {tab === "picks" && <GameEditorsPicks page={page} view={view} onPage={(next) => navigate({ page: next ? String(next) : "" })} />}
     </div>
-    <GameCatalogStatus />
   </div>;
 }

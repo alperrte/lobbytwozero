@@ -13,9 +13,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class GameIdentityLocalReferenceRepository {
     private static final String[] TABLES = {"game_developer_grants", "game_developer_contents", "game_developer_media",
-        "game_update_notes", "game_achievement_definitions", "game_developer_feedback"};
+        "game_update_notes", "game_developer_feedback"};
     private static final String COUNT_SQL = countSql();
     private static final List<String> DERIVED_CACHE_DELETES = List.of(
+        "DELETE FROM game_achievement_definitions WHERE game_id IN (?, ?) AND provider IS NOT NULL",
+        "DELETE FROM game_achievement_sync WHERE game_id IN (?, ?)",
         "DELETE FROM game_price_quotes WHERE game_id IN (?, ?)",
         "DELETE FROM game_price_refresh_state WHERE game_id IN (?, ?)",
         "DELETE FROM game_localized_descriptions WHERE game_id IN (?, ?)",
@@ -32,12 +34,12 @@ public class GameIdentityLocalReferenceRepository {
         for (int i = 0; i < TABLES.length; i++) {
             sql.append(i == 0 ? "" : " + ").append("(SELECT count(*) FROM ").append(TABLES[i]).append(" WHERE game_id = ?)");
         }
-        return sql.toString();
+        return sql.append(" + (SELECT count(*) FROM game_achievement_definitions WHERE game_id = ? AND provider IS NULL)").toString();
     }
 
     /** Oyun başına toplam yerel ilişki sayısı. */
     public long count(UUID gameId) {
-        Object[] arguments = new Object[TABLES.length];
+        Object[] arguments = new Object[TABLES.length + 1];
         java.util.Arrays.fill(arguments, gameId);
         Long total = jdbc.queryForObject(COUNT_SQL, Long.class, arguments);
         return total == null ? 0 : total;

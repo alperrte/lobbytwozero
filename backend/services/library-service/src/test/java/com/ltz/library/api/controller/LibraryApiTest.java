@@ -359,6 +359,24 @@ class LibraryApiTest {
         verifyNoInteractions(catalog);
     }
 
+    @Test void gameStateReportsOnlyOwnFlagsWithoutCatalogCallAndRequiresUserJwt() throws Exception {
+        String bearer = token(USER, List.of("PLAYER"));
+        String url = "/api/v1/library/entries/" + GAME + "/state";
+        mvc.perform(get(url).header("Authorization", "Bearer " + bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.gameId").value(GAME.toString())).andExpect(jsonPath("$.inCollection").value(false))
+                .andExpect(jsonPath("$.favorite").value(false)).andExpect(jsonPath("$.completed").value(false));
+        assertEquals(0, count());
+        mark(bearer, "favorite").andExpect(status().isOk());
+        org.mockito.Mockito.clearInvocations(catalog);
+        mvc.perform(get(url).header("Authorization", "Bearer " + bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorite").value(true)).andExpect(jsonPath("$.completed").value(false));
+        mvc.perform(get(url).queryParam("userId", UUID.randomUUID().toString())
+                .header("Authorization", "Bearer " + token(UUID.randomUUID(), List.of("PLAYER")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorite").value(false));
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(catalog);
+    }
+
     @Test void missingUnfavoriteDoesNotCreateAndFavoritesCanBeReappliedToSameEntry() throws Exception {
         String bearer = token(USER, List.of("PLAYER"));
         clear(bearer, "favorite").andExpect(status().isNoContent());

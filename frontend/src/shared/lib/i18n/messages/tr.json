@@ -1,28 +1,41 @@
 {
+  "AdminModeration": {
+    "title": "Topluluk moderasyonu",
+    "reports": "{count} rapor",
+    "author": "Yazar kimliği {id}",
+    "post": "Topluluk gönderisi {id}",
+    "game": "Oyunu aç",
+    "OPEN": "Görünür",
+    "RESOLVED": "Gizli",
+    "HIDE": "Gönderiyi gizle",
+    "RESTORE": "Gönderiyi geri aç",
+    "reason": "Karar gerekçesi",
+    "queued": "Community kararın uygulanmasını bekliyor.",
+    "deliveryFailed": "Son karar Community'ye iletilemedi ve iptal edildi. Yeniden karar verebilirsiniz.",
+    "ownContent": "Kendi gönderiniz için karar veremezsiniz.",
+    "accepted": "Karar kaydedildi.",
+    "failed": "Karar kaydedilemedi. Listeyi yenileyip tekrar deneyin.",
+    "refresh": "Listeyi yenile",
+    "loading": "Raporlar yükleniyor…",
+    "loadFailed": "Raporlar yüklenemedi.",
+    "empty": "Bu sayfada moderasyon kaydı yok.",
+    "forbidden": "Moderatör veya yönetici hesabı gerekli.",
+    "reveal": "Gönderi önizlemesini aç",
+    "closePreview": "Önizlemeyi gizle",
+    "previewUnavailable": "Gönderi önizlemesi kullanılamıyor.",
+    "pagination": "Rapor sayfaları",
+    "previous": "Önceki",
+    "next": "Sonraki"
+  },
   "Library": {
     "cover": "{title} oyun kapağı",
     "titles": {
       "all": "Oyun Kütüphanem",
-      "favorites": "Favori Oyunlarım",
-      "completed": "Bitirdiğim Oyunlar",
       "add": "Kütüphaneye Oyun Ekle",
-      "privacy": "Kütüphane Gizliliği",
       "profile": "Oyuncunun Kütüphanesi"
     },
-    "descriptions": {
-      "all": "Oyunlarını bir arada tut, favorilerini seç ve bitirdiğin oyunları takip et.",
-      "favorites": "Tekrar dönmek istediğin oyunlar. Favoriden çıkarmak koleksiyonunu etkilemez.",
-      "completed": "Tamamladığın oyunlar bir arada. Bitirildi işareti favorilerinden bağımsızdır.",
-      "add": "LTZ kataloğundan bir oyun seçerek kendi koleksiyonuna ekle.",
-      "privacy": "Kütüphaneni kimlerin görebileceğini belirle.",
-      "profile": "Yalnız erişimine izin verilen koleksiyon bilgileri gösterilir."
-    },
     "tabs": {
-      "all": "Tüm oyunlar",
-      "favorites": "Favoriler",
-      "completed": "Bitirilenler",
-      "add": "Oyun ekle",
-      "privacy": "Gizlilik"
+      "all": "Tüm oyunlar"
     },
     "navigation": "Kütüphane gezinmesi",
     "addGame": "Oyun Ekle",
@@ -61,8 +74,8 @@
     "metadataPartial": "Bazı oyun bilgileri eksik veya son bilinen bilgilerden gösteriliyor. Kütüphane kayıtların korunuyor.",
     "filters": {
       "all": "Tümü",
-      "yes": "İşaretli",
-      "no": "İşaretsiz"
+      "favorites": "Favoriler",
+      "completed": "Bitirilenler"
     },
     "sort": "Sıralama",
     "sorting": {
@@ -90,19 +103,6 @@
     "automaticCollection": "Favori veya bitirildi seçimi oyunu otomatik olarak koleksiyonuna da ekler. Aynı oyunu tekrar seçmek yeni kayıt oluşturmaz.",
     "addFailureHint": "İşlemin bir bölümü kaydedilmiş olabilir. Yeniden göndermeden önce koleksiyonunu kontrol et.",
     "checkCollection": "Kütüphanemi kontrol et",
-    "visibility": "Kütüphane görünürlüğü",
-    "save": "Kaydet",
-    "privacyHint": "Bu ayar User Service tarafından yönetilir. Diğer gizlilik tercihlerin korunur. Library görüntülemek için oturum gerekir; herkese açık seçimi anonim erişim sağlamaz.",
-    "privacyReloaded": "Güncel gizlilik ayarları yeniden yüklendi.",
-    "privacySaved": "Kütüphane gizliliğin kaydedildi.",
-    "privacy": {
-      "PUBLIC": "Herkese açık",
-      "FRIENDS": "Arkadaşlar",
-      "PRIVATE": "Yalnız ben",
-      "PUBLICHint": "Giriş yapmış oyuncular, backend erişim izni verdiğinde görüntüleyebilir.",
-      "FRIENDSHint": "Arkadaşların, arkadaşlık ve engel kontrolleri izin verdiğinde görüntüleyebilir.",
-      "PRIVATEHint": "Koleksiyonunu yalnız sen görüntüleyebilirsin."
-    },
     "errors": {
       "400": "İstek veya sayfa bilgisi geçersiz. Seçimlerini kontrol et.",
       "401": "Oturumun sona erdi. Devam etmek için giriş yap.",
@@ -116,7 +116,11 @@
       "private": "Bu kütüphaneyi görüntüleme iznin yok. Görünürlük veya ilişki ayarları erişimi sınırlıyor.",
       "decision": "Kütüphane görünürlüğü şu anda doğrulanamıyor. Gizlilik için bilgiler gösterilmiyor.",
       "network": "Bağlantı kurulamadı veya istek zaman aşımına uğradı. İşlem yaptıysan tekrar göndermeden önce güncel durumu kontrol et."
-    }
+    },
+    "list": "Liste",
+    "favoriteAdded": "Favorilere eklendi.",
+    "favoriteRemoved": "Favorilerden çıkarıldı.",
+    "favoriteFailed": "Favori durumu güncellenemedi. Tekrar dene."
   },
   "Review": {
     "meta": {
@@ -205,30 +209,29 @@
       "overview": "Özet",
       "reviewsLink": "Oyun incelemeleri",
       "mineTitle": "Senin değerlendirmen",
-      "mineDescription": "Puan ve tavsiye birbirinden ve inceleme metninden bağımsız kayıtlardır; her biri ayrı kaydedilir.",
-      "openMine": "İncelemeni aç"
+      "mineDescription": "Puanın ve tavsiyen burada görünür. Değiştirmek için inceleme yazma sayfasını aç.",
+      "openMine": "İncelemeni aç",
+      "mineNone": "Henüz puan veya tavsiye vermedin.",
+      "mineEdit": "Değerlendirmeni düzenle",
+      "mineGive": "Puan ve tavsiye ver"
     },
     "rating": {
       "title": "Puanın",
-      "description": "1–10 arası tam sayı. Metin yazmadan da verebilirsin.",
+      "description": "10 yıldız üzerinden, 0,5 adımlarla. İstersen boş bırakabilirsin.",
       "label": "Oyun puanı",
-      "option": "{value} puan",
-      "none": "Henüz puan vermedin.",
-      "saved": "Kayıtlı puanın: {value} / 10",
-      "save": "Puanı kaydet",
-      "done": "Puanın kaydedildi."
+      "none": "Henüz puan vermedin",
+      "value": "{value, number} / {max, number}",
+      "clear": "Puanı temizle"
     },
     "recommendation": {
       "title": "Tavsiyen",
-      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır.",
+      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır; boş bırakabilirsin.",
       "label": "Oyun tavsiyesi",
       "yes": "Öneriyorum",
       "no": "Önermiyorum",
       "none": "Henüz tavsiye vermedin.",
       "savedYes": "Kayıtlı tavsiyen: Öneriyorum",
-      "savedNo": "Kayıtlı tavsiyen: Önermiyorum",
-      "save": "Tavsiyeyi kaydet",
-      "done": "Tavsiyen kaydedildi."
+      "savedNo": "Kayıtlı tavsiyen: Önermiyorum"
     },
     "featured": {
       "title": "Öne çıkan incelemeler",
@@ -272,22 +275,24 @@
         "required": "İnceleme boş olamaz.",
         "tooLong": "İnceleme en fazla {max} karakter olabilir.",
         "invalidCharacters": "İnceleme desteklenmeyen denetim karakterleri içeriyor."
-      }
+      },
+      "optionalLabel": "İnceleme metni (isteğe bağlı)"
     },
     "write": {
       "title": "İnceleme yaz",
-      "description": "Bu oyun için tek bir inceleme yazabilirsin. Sonradan düzenleyebilir ya da silebilirsin.",
+      "description": "Puan, tavsiye ve inceleme metni tek formdan, tek seferde gönderilir. Üçü de isteğe bağlıdır; en az birini doldurman yeterli.",
       "summary": "LTZ puanı {average} / 10 · {count} puan",
       "summaryNone": "Bu oyun henüz puanlanmadı.",
-      "submit": "İncelemeyi yayınla",
+      "submit": "Değerlendirmeyi gönder",
       "duplicateHint": "Yeni inceleme yazmak yerine mevcut incelemeni düzenleyebilirsin.",
       "foundMine": "İncelemeni aç ve düzenle",
       "asideTitle": "Bilmen gerekenler",
-      "asideIndependent": "Puanın ve tavsiyen bu metinden bağımsızdır; onları oyun incelemeleri sayfasından ayrıca verirsin.",
       "asideDelete": "İncelemeyi silersen yalnız metin kalkar. Puanın ve tavsiyen korunur.",
       "asidePlain": "İnceleme düz metin olarak gösterilir; bağlantılar ve biçimlendirme çalışmaz.",
-      "asideLink": "Puan ve tavsiye ver",
       "alreadyHave": "Bu oyun için zaten bir incelemen var.",
+      "asideOptional": "Puan, tavsiye ve metin birbirinden bağımsız kaydedilir. Metin yazmadan da puan veya tavsiye verebilirsin.",
+      "needOne": "Puan, tavsiye veya inceleme metninden en az birini doldur.",
+      "partial": "Önceki adımlar kaydedildi. Yeniden gönderirsen yalnız kalan kısım gönderilir.",
       "draftKept": "Yazdığın taslak bu sayfada duruyor; yeni inceleme olarak gönderilmez."
     },
     "detail": {
@@ -1120,6 +1125,33 @@
     "platforms": "Platformlar",
     "modules": "Oyuna dair",
     "total": "{count} sonuç",
+    "easterEgg": {
+      "communityDetail": "Community gönderisini aç",
+      "publishing": "Yayımlanıyor…",
+      "published": "Easter Egg yayımlandı.",
+      "unauthorized": "Paylaşım için oturum açın veya yetkinizi kontrol edin.",
+      "add": "Easter Egg paylaş",
+      "title": "Başlık",
+      "description": "Keşfin açıklaması",
+      "source": "Kaynak bağlantısı",
+      "publish": "Yayımla",
+      "manual": "Oyunu doğrulayan bir HTTPS kaynağı ekleyin ve keşfi kendi sözlerinizle anlatın. Yayımlamak için oturum açmanız gerekir.",
+      "error": "Paylaşım yayımlanamadı. Oturumunuzu ve kaynak bağlantısını kontrol edin.",
+      "empty": "Bu oyun için henüz Easter Egg paylaşımı bulunmuyor.",
+      "reveal": "Spoilerı göster",
+      "image": "Easter Egg görseli",
+      "imageUnavailable": "Görsel yüklenemedi."
+    },
+    "hiddenAchievement": "Gizli başarım",
+    "globalAchievementPercent": "Oyuncuların {percent} kadarı bu başarımı açtı",
+    "achievementSync": {
+      "SYNCING": "Steam başarımları alınıyor.",
+      "EMPTY": "Steam bu oyun için başarım bildirmedi.",
+      "UNSUPPORTED": "Bu oyun için desteklenen bir başarım kaynağı yok.",
+      "PENDING": "Steam başarımları henüz eşitlenmedi.",
+      "UNAVAILABLE": "Steam başarımları şu anda alınamıyor.",
+      "STALE": "Son eşitlenen başarımlar gösteriliyor."
+    },
     "emptyModule": "Bu bölümde henüz görünür içerik bulunmuyor.",
     "emptyCatalogue": "Bu arama için oyun bulunamadı. Aramanı değiştirebilirsin.",
     "emptySearch": "“{query}” için eşleşen oyun yok. Yazımı değiştirebilir veya Steam indeksinde arayabilirsin.",
@@ -1154,7 +1186,7 @@
       "ACHIEVEMENTS": "Başarımlar",
       "GUIDES": "Rehberler",
       "EASTER_EGGS": "Easter egg’ler",
-      "EXPERIENCES": "Performans deneyimleri"
+      "EXPERIENCES": "Oyuncu deneyimleri"
     },
     "errors": {
       "400": "İstek geçerli değil. Aramanı veya seçimini kontrol et.",
@@ -3442,6 +3474,9 @@
       "repostSubmit": "Yeniden paylaş",
       "repostUnavailable": "Orijinal gönderi artık görüntülenemiyor.",
       "openOriginal": "Orijinal gönderiyi aç",
+      "source": "Kaynak bağlantısı",
+      "revealSpoiler": "Spoilerı göster",
+      "hideSpoiler": "Spoilerı gizle",
       "contentType": {
         "GUIDES": "Rehber",
         "EASTER_EGGS": "Easter egg",
@@ -3506,6 +3541,7 @@
       "own": "Kendi içeriğini raporlayamazsın."
     },
     "form": {
+      "easterSourceInvalid": "HTTPS kaynak bağlantısı girin.",
       "titlePost": "Gönderi oluştur",
       "titleTopic": "Konu aç",
       "description": "Oyun deneyimini, sorularını ve ekran görüntülerini topluluğa duyur.",
@@ -5576,7 +5612,11 @@
     "label": "Sayfalar",
     "previous": "Önceki",
     "next": "Sonraki",
-    "page": "Sayfa numarası"
+    "page": "Sayfa numarası",
+    "first": "İlk",
+    "last": "Son",
+    "firstLabel": "İlk sayfaya git",
+    "lastLabel": "Son sayfaya git"
   },
   "Lfp": {
     "meta": {

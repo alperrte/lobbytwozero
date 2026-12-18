@@ -146,8 +146,9 @@ export function RepostBlock({ source, lookups }: { source: RepostSource; lookups
   return (
     <div className="mt-3 rounded-control border border-border bg-surface-elevated/60 p-4">
       <AuthorLine authorId={source.authorId} lookups={lookups} createdAt={source.createdAt} size="sm" trailing={<GameChip gameId={source.gameId} lookups={lookups} />} />
-      {source.body ? <div className="mt-2"><ExpandableText text={source.body} lines={4} className="text-sm leading-6" /></div> : null}
-      <PostImages images={source.images ?? []} variant="preview" />
+      {source.spoiler && <p className="mt-2 text-text-secondary">{t("revealSpoiler")}</p>}
+      {!source.spoiler && source.body ? <div className="mt-2"><ExpandableText text={source.body} lines={4} className="text-sm leading-6" /></div> : null}
+      {!source.spoiler && <PostImages images={source.images ?? []} variant="preview" />}
       <Link
         href={{ pathname: "/community/posts/[postId]", params: { postId: source.postId } }}
         className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

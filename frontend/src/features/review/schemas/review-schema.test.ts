@@ -26,9 +26,9 @@ describe("kimlik doğrulama", () => {
 });
 
 describe("puan sınırları", () => {
-  it("yalnız 1–10 tam sayıları geçerli sayar", () => {
-    for (const value of [1, 5, 10]) expect(isValidRating(value)).toBe(true);
-    for (const value of [0, 11, -1, 7.5, Number.NaN, Infinity, "7", null, undefined]) expect(isValidRating(value)).toBe(false);
+  it("yalnız 0,5–10 arası 0,5 adımlı değerleri geçerli sayar", () => {
+    for (const value of [0.5, 1, 5, 7.5, 9.5, 10]) expect(isValidRating(value)).toBe(true);
+    for (const value of [0, 0.25, 7.3, 10.5, 11, -1, Number.NaN, Infinity, "7", null, undefined]) expect(isValidRating(value)).toBe(false);
   });
 });
 

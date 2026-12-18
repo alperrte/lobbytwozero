@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.community.application.port.GameContentQuotaPort;
 import com.ltz.community.application.service.GameIdentityGuard;
 import com.ltz.community.domain.entity.Post;
+import com.ltz.community.domain.enums.GameContentType;
+import com.ltz.community.domain.enums.PostStatus;
 import com.ltz.community.domain.exception.TooManyGameContentException;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 
@@ -34,6 +36,12 @@ public class GameContentQuotaAdapter implements GameContentQuotaPort {
 		// Transaction boyunca aynı yazarın tüm oluşturma isteklerini sıraya sokar; başka yazarlar bağımsız kalır.
 		long lockKey = authorId.getMostSignificantBits() ^ authorId.getLeastSignificantBits();
 		jdbc.query("select pg_advisory_xact_lock(?)", statement -> statement.setLong(1, lockKey), result -> { });
+        if (post.getContentType() == GameContentType.EASTER_EGGS) {
+            var duplicate = postRepository.findFirstByAuthorIdAndGameIdAndContentTypeAndTitleAndBodyAndStatusAndCreatedAtAfterOrderByCreatedAtDesc(
+                    authorId, post.getGameId(), post.getContentType(), post.getTitle(), post.getBody(),
+                    PostStatus.VISIBLE, post.getCreatedAt().minusSeconds(120));
+            if (duplicate.isPresent()) return duplicate.get();
+        }
 		if (postRepository.countByAuthorIdAndContentTypeIsNotNullAndCreatedAtAfter(authorId, since) >= maximum) {
 			throw new TooManyGameContentException();
 		}

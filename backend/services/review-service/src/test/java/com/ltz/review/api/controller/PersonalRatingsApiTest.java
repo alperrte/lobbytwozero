@@ -51,10 +51,27 @@ class PersonalRatingsApiTest {
         jdbc.sql("DELETE FROM game_ratings WHERE user_id IN (?, ?)").params(owner, other).update();
     }
 
+    @Test void halfStarScoreIsExactAndLegacyRatingIsTheIntegerStarBucket() throws Exception {
+        writer.put(owner, game(10), new java.math.BigDecimal("7.5"));
+        writer.put(owner, game(20), new java.math.BigDecimal("0.5"));
+        writer.put(owner, game(30), new java.math.BigDecimal("8"));
+        var body = mvc.perform(get(PATH).with(actor(owner))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var items = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).get("items");
+        java.util.Map<String, int[]> bucket = new java.util.HashMap<>();
+        java.util.Map<String, Double> score = new java.util.HashMap<>();
+        for (var item : items) { bucket.put(item.get("gameId").asText(), new int[] {item.get("rating").asInt()}); score.put(item.get("gameId").asText(), item.get("score").asDouble()); }
+        org.junit.jupiter.api.Assertions.assertEquals(3, items.size());
+        org.junit.jupiter.api.Assertions.assertEquals(8, bucket.get(game(10).toString())[0]);
+        org.junit.jupiter.api.Assertions.assertEquals(7.5, score.get(game(10).toString()));
+        org.junit.jupiter.api.Assertions.assertEquals(1, bucket.get(game(20).toString())[0]);
+        org.junit.jupiter.api.Assertions.assertEquals(0.5, score.get(game(20).toString()));
+        org.junit.jupiter.api.Assertions.assertEquals(8, bucket.get(game(30).toString())[0]);
+    }
+
     @Test void usesOnlyVerifiedSubjectAndReturnsMinimalPrivatePayload() throws Exception {
         UUID game = UUID.randomUUID();
-        writer.put(owner, game, 1);
-        writer.put(other, game, 10);
+        writer.put(owner, game, java.math.BigDecimal.valueOf(1));
+        writer.put(other, game, java.math.BigDecimal.valueOf(10));
         mvc.perform(get(PATH).with(actor(owner)).header("X-User-Id", other).header("X-Role", "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", allOf(containsString("private"), containsString("no-store"))))
@@ -62,7 +79,8 @@ class PersonalRatingsApiTest {
                 .andExpect(jsonPath("$.items[0].gameId").value(game.toString()))
                 .andExpect(jsonPath("$.items[0].rating").value(1))
                 .andExpect(jsonPath("$.items[0].updatedAt").value(org.hamcrest.Matchers.endsWith("Z")))
-                .andExpect(jsonPath("$.items[0].length()").value(3))
+                .andExpect(jsonPath("$.items[0].score").value(1.0))
+                .andExpect(jsonPath("$.items[0].length()").value(4))
                 .andExpect(jsonPath("$.nextCursor").value(nullValue()))
                 .andExpect(jsonPath("$.truncated").value(false));
         mvc.perform(get(PATH).with(actor(other))).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].rating").value(10));
@@ -72,15 +90,15 @@ class PersonalRatingsApiTest {
     }
 
     @Test void keepsStableOrderAcrossEditsAndExcludesNewAndRemovedRowsFromContinuation() throws Exception {
-        writer.put(owner, game(10), 1);
-        writer.put(owner, game(30), 2);
-        writer.put(owner, game(40), 3);
-        writer.put(owner, game(50), 4);
+        writer.put(owner, game(10), java.math.BigDecimal.valueOf(1));
+        writer.put(owner, game(30), java.math.BigDecimal.valueOf(2));
+        writer.put(owner, game(40), java.math.BigDecimal.valueOf(3));
+        writer.put(owner, game(50), java.math.BigDecimal.valueOf(4));
         String cursor = cursor(mvc.perform(get(PATH).with(actor(owner)).param("size", "1"))
                 .andExpect(jsonPath("$.items[0].gameId").value(game(10).toString())));
-        writer.put(owner, game(10), 10);
-        writer.put(owner, game(20), 9);
-        writer.put(owner, game(40), 8);
+        writer.put(owner, game(10), java.math.BigDecimal.valueOf(10));
+        writer.put(owner, game(20), java.math.BigDecimal.valueOf(9));
+        writer.put(owner, game(40), java.math.BigDecimal.valueOf(8));
         jdbc.sql("DELETE FROM game_ratings WHERE user_id = ? AND game_id = ?").params(owner, game(30)).update();
         mvc.perform(get(PATH).with(actor(other)).param("after", cursor)).andExpect(status().isBadRequest());
         mvc.perform(get(PATH).with(actor(owner)).param("after", cursor).param("size", "2"))

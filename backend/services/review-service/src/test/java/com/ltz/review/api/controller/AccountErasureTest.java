@@ -181,7 +181,7 @@ class AccountErasureTest {
         call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path)
                 .contentType("application/json").content("{\"rating\":7}"), sign(user, header)).andExpect(status().isOk());
         verify(context.getBean(com.ltz.review.application.service.RatingService.class))
-                .rate(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq(7));
+                .rate(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq(java.math.BigDecimal.valueOf(7)));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path)
                 .cookie(new jakarta.servlet.http.Cookie("ltz_access", sign(user, header)))
                 .contentType("application/json").content("{\"rating\":7}")).andExpect(status().isUnauthorized());

@@ -20,6 +20,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -119,6 +121,29 @@ class GameContentCreationTest {
 		assertThat(post.getForumId()).isNull();
 		assertThat(response.contentType()).isEqualTo(GameContentType.EASTER_EGGS);
 		assertThat(response.title()).isEqualTo("Gizli oda");
+	}
+
+	@Test
+	void keepsTheHttpsSourceOnAnEasterEgg() {
+		String body = "Gizli oda\n\nSource: https://example.org/guide";
+		when(currentUser.requireUserId()).thenReturn(userId);
+		when(gameCatalog.isAvailable(GAME_ID)).thenReturn(true);
+		when(gameContentQuota.saveWithinQuota(any(Post.class), any(Instant.class), anyInt()))
+				.thenAnswer(invocation -> invocation.getArgument(0));
+
+		assertThat(postService.createPost(new CreatePostRequest(body, GAME_ID, null, null,
+				GameContentType.EASTER_EGGS, "Başlık")).body()).isEqualTo(body);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"http://example.org/guide", "https://guide@example.org", "https://example.org/a b"})
+	void rejectsAnInvalidEasterEggSourceBeforeSaving(String source) {
+		when(currentUser.requireUserId()).thenReturn(userId);
+		CreatePostRequest post = new CreatePostRequest("Gizli oda\n\nSource: " + source, GAME_ID, null, null,
+				GameContentType.EASTER_EGGS, "Başlık");
+
+		assertThatThrownBy(() -> postService.createPost(post)).isInstanceOf(GameContentRuleException.class);
+		verifyNoInteractions(gameCatalog, gameContentQuota);
 	}
 
 	@Test

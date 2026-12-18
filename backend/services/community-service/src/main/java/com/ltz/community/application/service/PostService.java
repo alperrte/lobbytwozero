@@ -19,6 +19,7 @@ import com.ltz.community.application.port.GameContentQuotaPort;
 import com.ltz.community.domain.entity.Forum;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.PostStatus;
+import com.ltz.community.domain.enums.GameContentType;
 import com.ltz.community.domain.exception.ForumGameMismatchException;
 import com.ltz.community.domain.exception.ForumNotFoundException;
 import com.ltz.community.domain.exception.GameContentRuleException;
@@ -95,6 +96,7 @@ public class PostService {
 		if (title.isEmpty()) {
 			throw new GameContentRuleException("Game content requires a title.");
 		}
+        validateSource(request.contentType(), request.body());
 		Instant now = Instant.now(clock);
 		if (postRepository.countByAuthorIdAndContentTypeIsNotNullAndCreatedAtAfter(authorId,
 				now.minus(Duration.ofHours(1))) >= MAX_GAME_CONTENT_PER_HOUR) {
@@ -115,12 +117,32 @@ public class PostService {
 		if (request.title() != null) {
 			editTitle(post, request.title(), now);
 		}
+		validateSource(post.getContentType(), request.body());
 		post.editBody(request.body().strip(), now);
 		if (request.category() != null) {
 			post.changeCategory(request.category(), now);
 		}
 		return postMapper.toResponse(postRepository.save(post));
 	}
+
+    private static void validateSource(GameContentType type, String body) {
+        if (type != GameContentType.EASTER_EGGS) return;
+        String value = body.strip();
+        String last = value.substring(value.lastIndexOf('\n') + 1);
+        if (!last.startsWith("Source:")) return;
+        String link = last.substring("Source:".length()).strip();
+        if (value.lastIndexOf('\n') > 0 && link.length() <= 500 && isHttpsSource(link)) return;
+        throw new GameContentRuleException("Easter Egg source must be an HTTPS URL after the description.");
+    }
+
+    private static boolean isHttpsSource(String link) {
+        try {
+            var uri = java.net.URI.create(link);
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getRawUserInfo() == null;
+        } catch (IllegalArgumentException _) {
+            return false;
+        }
+    }
 
 	private static void editTitle(Post post, String rawTitle, Instant now) {
 		if (!post.isGameContent()) {
