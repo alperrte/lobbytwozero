@@ -1,5 +1,6 @@
 package com.ltz.recommendation.application.service;
 
+import com.ltz.recommendation.application.port.FpsEvidenceContract;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.EvidenceContext;
 import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
@@ -31,9 +32,9 @@ public class HardwareFpsEstimator {
                     reference.fpsSampleCount() == 0 ? "NO_FPS_SAMPLES" : "RESOLUTION_PRESET_PROVENANCE_AND_PROFILE_VERSION_UNBOUND", null);
         }
         var evidence = source.evidence(actor, new EvidenceContext(profile, game, version, resolution, preset, renderingMode));
-        var provenance = new Provenance(HardwareAssessmentSource.FPS_EVIDENCE_CONTRACT,
-                HardwareAssessmentSource.FPS_EVIDENCE_SOURCE, HardwareAssessmentSource.FPS_CONTEXT_VERIFICATION,
-                HardwareAssessmentSource.FPS_EVIDENCE_METHOD, renderingMode, evidence.consideredSessionCount(), evidence.inlierSampleCount(),
+        var provenance = new Provenance(FpsEvidenceContract.FPS_EVIDENCE_CONTRACT,
+                FpsEvidenceContract.FPS_EVIDENCE_SOURCE, FpsEvidenceContract.FPS_CONTEXT_VERIFICATION,
+                FpsEvidenceContract.FPS_EVIDENCE_METHOD, renderingMode, evidence.consideredSessionCount(), evidence.inlierSampleCount(),
                 evidence.excludedSampleCount(), evidence.firstMeasuredAt(), evidence.windowLimited(), evidence.limitations());
         return new Fps(evidence.sufficient() ? "ESTIMATED" : "INSUFFICIENT_DATA",
                 evidence.sufficient() ? Math.floor(evidence.lowerReferenceFps()) : null,

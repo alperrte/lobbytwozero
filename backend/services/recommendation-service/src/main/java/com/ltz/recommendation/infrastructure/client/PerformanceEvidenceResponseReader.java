@@ -6,7 +6,7 @@ import static com.ltz.recommendation.infrastructure.client.AssessmentValues.inst
 import static com.ltz.recommendation.infrastructure.client.AssessmentValues.invalid;
 import static com.ltz.recommendation.infrastructure.client.AssessmentValues.uuid;
 
-import com.ltz.recommendation.application.port.HardwareAssessmentSource;
+import com.ltz.recommendation.application.port.FpsEvidenceContract;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.Evidence;
 import com.ltz.recommendation.application.port.HardwareAssessmentSource.EvidenceContext;
 import java.time.Duration;
@@ -51,10 +51,10 @@ final class PerformanceEvidenceResponseReader {
     private static void binding(JsonNode value, EvidenceContext context) {
         if (!context.gameId().equals(uuid(value.path("gameId"))) || !context.profileId().equals(uuid(value.path("hardwareProfileId")))
                 || context.profileVersion() != count(value.path("hardwareProfileVersion"))) throw invalid();
-        var expected = java.util.Map.of("contractVersion", HardwareAssessmentSource.FPS_EVIDENCE_CONTRACT, "resolution", context.resolution(),
-                "graphicsPreset", context.graphicsPreset(), "renderingMode", context.renderingMode(), "source", HardwareAssessmentSource.FPS_EVIDENCE_SOURCE,
-                "contextVerification", HardwareAssessmentSource.FPS_CONTEXT_VERIFICATION,
-                "method", HardwareAssessmentSource.FPS_EVIDENCE_METHOD, "confidenceCeiling", "LOW");
+        var expected = java.util.Map.of("contractVersion", FpsEvidenceContract.FPS_EVIDENCE_CONTRACT, "resolution", context.resolution(),
+                "graphicsPreset", context.graphicsPreset(), "renderingMode", context.renderingMode(), "source", FpsEvidenceContract.FPS_EVIDENCE_SOURCE,
+                "contextVerification", FpsEvidenceContract.FPS_CONTEXT_VERIFICATION,
+                "method", FpsEvidenceContract.FPS_EVIDENCE_METHOD, "confidenceCeiling", "LOW");
         expected.forEach((key, text) -> {
             if (!value.path(key).isString() || !text.equals(value.path(key).asString())) throw invalid();
         });

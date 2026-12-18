@@ -2,7 +2,7 @@ package com.ltz.recommendation.infrastructure.client;
 
 import static com.ltz.recommendation.infrastructure.client.BoundedPythonProcess.failure;
 
-import com.ltz.recommendation.application.port.AssistantEngine;
+import com.ltz.recommendation.application.port.AssistantContract;
 import com.ltz.recommendation.application.port.AssistantEngine.Input;
 import com.ltz.recommendation.application.port.AssistantEngine.Reply;
 import java.util.List;
@@ -46,19 +46,19 @@ final class AssistantReplyReader {
             if (!missing.equals(input.missingFields())) throw failure(INVALID_OUTPUT);
             String message = text(value, "message");
             validateMessage(message);
-            return new Reply(input.contractVersion(), AssistantEngine.ALGORITHM_VERSION, input.topic(), input.intent(), input.locale(),
+            return new Reply(input.contractVersion(), AssistantContract.ALGORITHM_VERSION, input.topic(), input.intent(), input.locale(),
                     status, template, message, steps, missing);
         } catch (tools.jackson.core.JacksonException exception) { throw failure(INVALID_OUTPUT, exception); }
     }
 
     private static void validateMessage(String message) {
-        if (message.isBlank() || message.length() > AssistantEngine.MAX_MESSAGE_LENGTH || message.chars().anyMatch(Character::isISOControl)
+        if (message.isBlank() || message.length() > AssistantContract.MAX_MESSAGE_LENGTH || message.chars().anyMatch(Character::isISOControl)
                 || message.contains("<") || message.contains(">")) throw failure(INVALID_OUTPUT);
     }
 
     private static void binding(JsonNode value, Input input) {
-        if (!AssistantEngine.CONTRACT_VERSION.equals(text(value, "contractVersion"))
-                || !AssistantEngine.ALGORITHM_VERSION.equals(text(value, "algorithmVersion"))
+        if (!AssistantContract.CONTRACT_VERSION.equals(text(value, "contractVersion"))
+                || !AssistantContract.ALGORITHM_VERSION.equals(text(value, "algorithmVersion"))
                 || !input.topic().equals(text(value, "topic")) || !input.intent().equals(text(value, "intent"))
                 || !input.locale().equals(text(value, "locale"))) throw failure(INVALID_OUTPUT);
     }

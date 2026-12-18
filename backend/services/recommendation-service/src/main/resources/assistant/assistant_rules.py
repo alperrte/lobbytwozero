@@ -6,7 +6,7 @@ VERSION, ALGORITHM ve boyut sınırları Java sabitleriyle aynı kalmalıdır.
 import json
 import sys
 
-# Java: AssistantEngine.CONTRACT_VERSION ve ALGORITHM_VERSION ile aynı olmalı.
+# Java: AssistantContract.CONTRACT_VERSION ve ALGORITHM_VERSION ile aynı olmalı.
 VERSION = "assistant-v1"
 ALGORITHM = "assistant-rules-v1"
 # Java: BoundedPythonProcess.MAX_INPUT_BYTES ve MAX_OUTPUT_BYTES ile aynı olmalı.

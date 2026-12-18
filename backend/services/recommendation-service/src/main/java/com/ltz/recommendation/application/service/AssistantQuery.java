@@ -1,6 +1,6 @@
 package com.ltz.recommendation.application.service;
 
-import com.ltz.recommendation.application.port.AssistantEngine;
+import com.ltz.recommendation.application.port.AssistantContract;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,7 +11,7 @@ import java.util.UUID;
 public record AssistantQuery(String contractVersion, String topic, String intent, String locale, String genre,
         UUID hardwareProfileId, UUID gameId, String platform) {
     public AssistantQuery {
-        if (!AssistantEngine.CONTRACT_VERSION.equals(contractVersion) || !Set.of("tr", "en").contains(locale == null ? "" : locale)) {
+        if (!AssistantContract.CONTRACT_VERSION.equals(contractVersion) || !Set.of("tr", "en").contains(locale == null ? "" : locale)) {
             throw new IllegalArgumentException("Unsupported assistant contract");
         }
         validateIntent(topic, intent);

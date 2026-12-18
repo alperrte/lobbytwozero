@@ -27,9 +27,10 @@ public interface RecommendationAnalytics {
             if (algorithmVersion == null || !ALGORITHM_VERSION.matcher(algorithmVersion).matches()) {
                 throw new IllegalArgumentException("Invalid algorithm version");
             }
+            int maxTotalScore = resultCount * RecommendationAlgorithm.SCORE_SCALE;
             if (candidateCount < 0 || candidateCount > 500 || resultCount < 0
                     || resultCount > Math.min(50, candidateCount) || totalScore < resultCount
-                    || totalScore > resultCount * RecommendationAlgorithm.SCORE_SCALE
+                    || totalScore > maxTotalScore
                     || (outcome == RecommendationOutcome.GENERATED) != (resultCount > 0)) {
                 throw new IllegalArgumentException("Invalid observation counts");
             }
