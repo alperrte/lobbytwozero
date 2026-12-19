@@ -69,6 +69,7 @@ public class SecurityConfig {
     /** Servisler arası uçlar: yalnız servis token'ı kabul edilir. */
     static final RequestMatcher INTERNAL_ENDPOINTS = PATHS.matcher(InternalApiPaths.BASE + "/**");
 
+    /** Yol kurallarını kurar ve token doğrulayıcısını yola göre seçer. */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Qualifier("userTokenDecoder") JwtDecoder userTokenDecoder,
@@ -136,6 +137,7 @@ public class SecurityConfig {
         return registration;
     }
 
+    /** İsteğe uygulanacak bayt sınırı: görsel yüklemede türün sınırı, diğerlerinde JSON sınırı. */
     private static long bodyLimit(HttpServletRequest request, long json, long avatar, long cover) {
         if (HttpMethod.PUT.matches(request.getMethod())) {
             String path = request.getRequestURI();
@@ -149,6 +151,7 @@ public class SecurityConfig {
         return json;
     }
 
+    /** Verilen çözücü ve yetki dönüştürücüsüyle kimlik doğrulayıcı kurar. */
     private static AuthenticationManager jwtManager(JwtDecoder decoder, JwtAuthenticationConverter converter) {
         JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);

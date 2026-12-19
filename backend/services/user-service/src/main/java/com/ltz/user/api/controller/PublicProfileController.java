@@ -37,23 +37,27 @@ public class PublicProfileController {
     private final PlayerSearchService search;
     private final SearchRateLimiter searchLimiter;
 
+    /** Verilen kimlikteki oyuncunun açık profilini, izleyicinin görebildiği kadarıyla döner. */
     @GetMapping(UserApiPaths.PROFILE)
     public ResponseEntity<PublicProfileResponse> byId(@PathVariable UUID userId, @AuthenticationPrincipal Jwt token) {
         return noStore(PublicProfileResponse.from(profiles.byId(userId, viewer(token))));
     }
 
+    /** Kullanıcı adına göre açık profili döner. */
     @GetMapping(UserApiPaths.PROFILE_BY_USERNAME)
     public ResponseEntity<PublicProfileResponse> byUsername(@PathVariable String username,
                                                             @AuthenticationPrincipal Jwt token) {
         return noStore(PublicProfileResponse.from(profiles.byUsername(username, viewer(token))));
     }
 
+    /** Birden çok kullanıcının profil kartını tek istekte döner. */
     @PostMapping(UserApiPaths.PROFILES_BATCH)
     public ResponseEntity<ProfileCardsResponse> batch(@AuthenticationPrincipal Jwt token,
                                                       @Valid @RequestBody BatchProfilesRequest request) {
         return noStore(ProfileCardsResponse.from(search.batch(viewer(token), request.userIds())));
     }
 
+    /** Oyuncu arar; yalnız üyelere açıktır ve hız sınırlıdır. */
     @GetMapping(UserApiPaths.SEARCH)
     public ResponseEntity<ProfileCardsResponse> search(@AuthenticationPrincipal Jwt token, @RequestParam String q) {
         UUID viewer = member(token);
@@ -72,6 +76,7 @@ public class PublicProfileController {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Yanıtı {@code Cache-Control: no-store, private} ile sarar. */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(body);
     }

@@ -11,6 +11,7 @@ import com.ltz.user.TestImages;
 /** EXIF yönlendirme okuyucusu: geçerli değerler okunur, bozuk/kısa veri güvenle {@code 1} döner. */
 class ExifOrientationTest {
 
+    /** 1-8 arası yönlendirme değerleri okunur. */
     @Test
     void sekizYonlendirmeDegeriOkunur() {
         for (int orientation = 1; orientation <= 8; orientation++) {
@@ -19,17 +20,20 @@ class ExifOrientationTest {
         }
     }
 
+    /** EXIF'siz JPEG normal yön sayılır. */
     @Test
     void exifOlmayanJpegNormalSayilir() {
         assertThat(ExifOrientation.read(TestImages.jpeg(20, 10))).isEqualTo(ExifOrientation.NORMAL);
     }
 
+    /** Aralık dışı değer normal yön sayılır. */
     @Test
     void gecersizDegerNormalSayilir() {
         assertThat(ExifOrientation.read(TestImages.jpegWithOrientation(20, 10, 0))).isEqualTo(ExifOrientation.NORMAL);
         assertThat(ExifOrientation.read(TestImages.jpegWithOrientation(20, 10, 9))).isEqualTo(ExifOrientation.NORMAL);
     }
 
+    /** Kesik ya da bozuk veri sınır dışı okumaya yol açmaz. */
     @Test
     void kesilmisVeBozukVeriHicbirZamanSinirDisinaTasmaz() {
         byte[] valid = TestImages.jpegWithOrientation(20, 10, 6);
@@ -41,6 +45,7 @@ class ExifOrientationTest {
                 (byte) 0xFF})).isEqualTo(ExifOrientation.NORMAL);
     }
 
+    /** Küçük uçlu TIFF başlığı da okunur. */
     @Test
     void kucukEndianTiffDeOkunur() {
         byte[] jpeg = TestImages.jpegWithOrientation(20, 10, 3);

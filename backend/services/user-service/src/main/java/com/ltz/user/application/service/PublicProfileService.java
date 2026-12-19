@@ -55,11 +55,13 @@ public class PublicProfileService {
     private final LinkedAccountRepository links;
     private final SocialProperties socialProperties;
 
+    /** Kimliğe göre açık profili döner. */
     @Transactional(readOnly = true)
     public PublicProfileView byId(UUID ownerId, Optional<UUID> viewer) {
         return view(profiles.findById(ownerId), viewer);
     }
 
+    /** Kullanıcı adına göre açık profili döner. */
     @Transactional(readOnly = true)
     public PublicProfileView byUsername(String username, Optional<UUID> viewer) {
         // Biçime uymayan ad için veritabanına gidilmez.
@@ -69,6 +71,7 @@ public class PublicProfileService {
         return view(profiles.findByUsernameNormalized(UserProfile.normalize(username)), viewer);
     }
 
+    /** İzleyicinin ilişkisine ve sahibin ayarlarına göre görünen profili kurar. */
     private PublicProfileView view(Optional<UserProfile> found, Optional<UUID> viewer) {
         // Görünür olmayan hesap, hiç olmayan profille aynı 404 yanıtını alır.
         UserProfile profile = found.filter(UserProfile::isPubliclyVisible).orElseThrow(PublicProfileService::notFound);
@@ -90,6 +93,7 @@ public class PublicProfileService {
                 details, sections, summary(ownerId, relation, privacy, sections));
     }
 
+    /** Sahibi göstermeye izin verdiyse Steam profil bağlantısını döner. */
     private SteamLink steamLink(UUID ownerId) {
         return links.findByUserIdAndProvider(ownerId, LinkedProvider.STEAM).filter(LinkedAccount::isPubliclyShown)
                 .map(link -> new SteamLink(link.getExternalId(), LinkedProvider.STEAM.profileUrl(link.getExternalId())))
@@ -111,6 +115,7 @@ public class PublicProfileService {
         return social.areFriends(viewerId, ownerId) ? ViewerRelation.FRIEND : ViewerRelation.MEMBER;
     }
 
+    /** Arkadaş, kütüphane ve inceleme özetlerini izin ve veri durumuna göre hazırlar. */
     private Summary summary(UUID ownerId, ViewerRelation relation, PrivacySettings privacy, Sections sections) {
         Optional<Counters> stored = counters.find(ownerId);
         Count friends;
@@ -142,10 +147,12 @@ public class PublicProfileService {
         return new Summary(friends, library, reviews);
     }
 
+    /** Bölümün bu izleyiciye açık olup olmadığı. */
     private static boolean allows(ViewerRelation relation, PrivacySettings privacy, PrivacyField field) {
         return PrivacyRules.allows(relation, privacy.visibilityOf(field), privacy.getGuestAccess());
     }
 
+    /** Profil bulunamadı hatasını üretir. */
     private static UserException notFound() {
         return new UserException(UserErrorCode.PROFILE_NOT_FOUND);
     }

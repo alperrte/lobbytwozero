@@ -11,11 +11,13 @@ public enum LinkedProvider {
     private final Pattern subjectFormat;
     private final String profileUrlPrefix;
 
+    /** Sağlayıcının kimlik biçimini ve profil adresi önekini bağlar. */
     LinkedProvider(Pattern subjectFormat, String profileUrlPrefix) {
         this.subjectFormat = subjectFormat;
         this.profileUrlPrefix = profileUrlPrefix;
     }
 
+    /** Kimlik sağlayıcının biçimine uyuyor mu (Steam: 17 rakam). */
     public boolean isValidSubject(String subject) {
         return subjectFormat.matcher(subject).matches();
     }

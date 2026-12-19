@@ -26,6 +26,7 @@ public class SocialProjectionRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
+    /** Arkadaşlık durumunu yazar; daha eski tarihli olay yok sayılır. */
     public void upsertFriendship(UUID low, UUID high, boolean active, Instant changedAt) {
         jdbc.update("""
                 INSERT INTO social_friendships (user_low_id, user_high_id, active, changed_at)
@@ -37,6 +38,7 @@ public class SocialProjectionRepository {
                         .addValue("changedAt", Timestamp.from(changedAt)));
     }
 
+    /** Engel durumunu yazar; daha eski tarihli olay yok sayılır. */
     public void upsertBlock(UUID blocker, UUID blocked, boolean active, Instant changedAt) {
         jdbc.update("""
                 INSERT INTO social_blocks (blocker_id, blocked_id, active, changed_at)
@@ -48,6 +50,7 @@ public class SocialProjectionRepository {
                         .addValue("changedAt", Timestamp.from(changedAt)));
     }
 
+    /** İki kullanıcı arkadaş mı. */
     public boolean areFriends(UUID first, UUID second) {
         return !friendsAmong(first, List.of(second)).isEmpty();
     }
@@ -61,6 +64,7 @@ public class SocialProjectionRepository {
                 relation(viewer, others), UUID.class);
     }
 
+    /** İki kullanıcı arasında herhangi bir yönde engel var mı. */
     public boolean blockedEitherWay(UUID first, UUID second) {
         return !blockedAmong(first, List.of(second)).isEmpty();
     }
@@ -74,6 +78,7 @@ public class SocialProjectionRepository {
                 relation(viewer, others), UUID.class);
     }
 
+    /** Kullanıcının etkin arkadaşlık sayısı. */
     public long countFriends(UUID userId) {
         Long count = jdbc.queryForObject(
                 "SELECT count(*) FROM social_friendships WHERE active AND (user_low_id = :a OR user_high_id = :a)",
@@ -88,6 +93,7 @@ public class SocialProjectionRepository {
                 + jdbc.update("DELETE FROM social_blocks WHERE blocker_id = :a OR blocked_id = :a", params);
     }
 
+    /** Arkadaşlık ve engel sorgularının ortak parametreleri. */
     private static MapSqlParameterSource relation(UUID viewer, Collection<UUID> others) {
         return new MapSqlParameterSource(RELATION_SOURCE, viewer).addValue(RELATION_TARGET, others);
     }

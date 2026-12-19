@@ -60,6 +60,7 @@ public class PrivacyDecisionService {
     public record Decision(UUID ownerId, Visibility setting, boolean allowed, boolean friends) {
     }
 
+    /** Verilen sahiplerin her biri için izleyicinin istenen alanı görüp göremeyeceğine karar verir. */
     @Transactional(readOnly = true)
     public List<Decision> decide(Optional<UUID> viewer, DecisionField field, List<UUID> owners) {
         Set<UUID> ids = new LinkedHashSet<>(owners);
@@ -114,6 +115,7 @@ public class PrivacyDecisionService {
         }).toList();
     }
 
+    /** İzleyicinin sahiple ilişkisini (misafir, sahip, arkadaş, üye) belirler. */
     private static ViewerRelation relation(Optional<UUID> viewer, UUID owner, boolean friend) {
         if (viewer.isEmpty()) {
             return ViewerRelation.GUEST;

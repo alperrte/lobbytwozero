@@ -38,6 +38,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ avatar dönüştürme
 
+    /** Avatar kareye kırpılır ve iki boyutta sunulur. */
     @Test
     void avatarPngKareyeKirpilirVeIkiBoyutluSunulur() throws Exception {
         UUID user = newUser();
@@ -61,6 +62,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(smallImage.getHeight()).isEqualTo(128);
     }
 
+    /** Hedeften küçük görsel büyütülmez. */
     @Test
     void kucukGorselBuyutulmez() throws Exception {
         UUID user = newUser();
@@ -73,6 +75,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(large.getHeight()).isEqualTo(100);
     }
 
+    /** Saydam PNG PNG kalır; opak alfalı PNG JPEG olur. */
     @Test
     void saydamPngPngKalirOpakAlfaliPngJpegOlur() throws Exception {
         String transparent = put(UserApiPaths.ME_AVATAR, newUser(), "image/png", TestImages.transparentPng(300, 300))
@@ -87,6 +90,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kapak
 
+    /** Kapak en-boy oranını koruyarak sınırlara sığdırılır. */
     @Test
     void kapakEnBoyOraniniKorurVeSinirlaraSigdirilir() throws Exception {
         UUID user = newUser();
@@ -104,6 +108,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(small.getHeight()).isEqualTo(200);
     }
 
+    /** EXIF yönlendirmesi piksellere uygulanır. */
     @Test
     void exifYonlendirmesiUygulanirTelefonFotografiYanDonukGorunmez() throws Exception {
         UUID user = newUser();
@@ -119,6 +124,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ GIF
 
+    /** GIF yeniden kodlanmaz; yorum atılır, döngü bloğu kalır. */
     @Test
     void gifYenidenKodlanmazAmaTemizlenirYorumGiderDongKalir() throws Exception {
         UUID user = newUser();
@@ -139,6 +145,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(served).hasSizeLessThan(gif.length);
     }
 
+    /** GIF'te kare sayısı ve ekran boyutu sınırlıdır. */
     @Test
     void gifKareSayisiVeEkranBoyutuSiniri() throws Exception {
         UUID user = newUser();
@@ -153,6 +160,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ reddedilenler
 
+    /** SVG, HTML, bozuk ve türü uyuşmayan içerik reddedilir. */
     @Test
     void svgHtmlMetinVeUyumsuzIcerikReddedilir() throws Exception {
         UUID user = newUser();
@@ -181,6 +189,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(currentRows(user)).isZero();
     }
 
+    /** Kenar ya da piksel sayısı sınırını aşan görsel reddedilir. */
     @Test
     void asiriBuyukBoyutVePikselSayisiReddedilir() throws Exception {
         UUID user = newUser();
@@ -192,6 +201,7 @@ class MediaControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_IMAGE_DIMENSIONS"));
     }
 
+    /** Desteklenmeyen içerik türü {@code 415}, boş gövde {@code 400} döner. */
     @Test
     void desteklenmeyenIcerikTuru415BosGovde400() throws Exception {
         UUID user = newUser();
@@ -203,6 +213,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         put(UserApiPaths.ME_AVATAR, user, "image/png", new byte[0]).andExpect(status().isBadRequest());
     }
 
+    /** Avatar ve kapak için ayrı bayt sınırı aşılınca {@code 413} döner. */
     @Test
     void tureGoreBaytSiniri413() throws Exception {
         UUID user = newUser();
@@ -218,6 +229,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ değiştirme ve kaldırma
 
+    /** Yeniden yükleme eski dosyayı kapatır ve yenisini sunar. */
     @Test
     void yenidenYuklemeEskiDosyayiSilerYenisiniSunar() throws Exception {
         UUID user = newUser();
@@ -240,6 +252,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         me(user).andExpect(jsonPath("$.avatar.large").value(secondLarge));
     }
 
+    /** Avatar ve kapak birbirinden bağımsız tutulur. */
     @Test
     void avatarVeKapakBirbirindenBagimsiz() throws Exception {
         UUID user = newUser();
@@ -251,6 +264,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(currentRows(user)).isEqualTo(2);
     }
 
+    /** Kaldırma görseli profilden ve diskten siler; tekrarı sorunsuzdur. */
     @Test
     void kaldirmaProfildenVeDiskdenSilerIkinciCagriDaBasarili() throws Exception {
         UUID user = newUser();
@@ -266,11 +280,13 @@ class MediaControllerTest extends IntegrationTestSupport {
         assertThat(currentRows(user)).isZero();
     }
 
+    /** Profili olmayan kullanıcı için kaldırma {@code 204} döner. */
     @Test
     void profilYokkenKaldirma204() throws Exception {
         remove(UserApiPaths.ME_COVER, newUser()).andExpect(status().isNoContent());
     }
 
+    /** Bir kullanıcının işlemi başkasının görselini etkilemez. */
     @Test
     void herkesYalnizKendiGorseliniDegistirir() throws Exception {
         UUID owner = newUser();
@@ -286,6 +302,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         me(owner).andExpect(jsonPath("$.avatar.large").value(ownerLarge));
     }
 
+    /** Eşzamanlı yüklemelerden sonra tek güncel görsel kalır. */
     @Test
     void eszamanliYuklemelerdeTekGuncelGorselKalir() throws Exception {
         UUID user = newUser();
@@ -305,6 +322,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yükleme sınırı
 
+    /** Saatlik yükleme sınırı aşılınca yalnız o kullanıcı {@code 429} alır. */
     @Test
     void saatlikYuklemeSiniri429() throws Exception {
         UUID user = newUser();
@@ -320,6 +338,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ herkese açık sunum
 
+    /** Görsel token'sız okunur ve değişmez önbellek ile güvenlik başlıkları taşır. */
     @Test
     void gorselTokensizOkunurVeDegismezOnbellekBasliklariVardir() throws Exception {
         String body = put(UserApiPaths.ME_AVATAR, newUser(), "image/png", TestImages.png(300, 300))
@@ -333,6 +352,7 @@ class MediaControllerTest extends IntegrationTestSupport {
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "inline"));
     }
 
+    /** Geçersiz ya da olmayan dosya adı {@code 404} döner; yol atlatma işlemez. */
     @Test
     void gecersizVeOlmayanDosyaAdlari404() throws Exception {
         String missing = "0".repeat(32);
@@ -348,6 +368,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik
 
+    /** Yazma uçları yalnız kullanıcı token'ını kabul eder. */
     @Test
     void yazmaUclariTokenIsterServisVeKullaniciOlmayanTokenReddedilir() throws Exception {
         byte[] image = TestImages.png(64, 64);
@@ -360,6 +381,7 @@ class MediaControllerTest extends IntegrationTestSupport {
                 .content(image)).andExpect(status().isUnauthorized());
     }
 
+    /** Çerezdeki token kimlik sayılmaz. */
     @Test
     void cerezleKimlikOkunmaz() throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.put(UserApiPaths.ME_AVATAR).contentType(MediaType.IMAGE_PNG)
@@ -369,6 +391,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ hesap silme
 
+    /** Hesap silme, değiştirilenler dahil kullanıcının tüm görsellerini siler. */
     @Test
     void hesapSilmeTumGorselDosyalariniSilerDegistirilenlerDahil() throws Exception {
         UUID user = newUser();
@@ -398,6 +421,7 @@ class MediaControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Ham içerikle görsel yükleme isteği gönderir. */
     private ResultActions put(String path, UUID user, String contentType, byte[] content) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.put(path)
                 .header(HttpHeaders.AUTHORIZATION, bearer(user))
@@ -405,19 +429,23 @@ class MediaControllerTest extends IntegrationTestSupport {
                 .content(content));
     }
 
+    /** Görsel kaldırma isteği gönderir. */
     private ResultActions remove(String path, UUID user) throws Exception {
         return mockMvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    /** Kullanıcının profilini ister. */
     private ResultActions me(UUID user) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.get(UserApiPaths.ME)
                 .header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    /** Kimliksiz GET isteği yapar. */
     private ResultActions get(String path) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.get(path));
     }
 
+    /** Sunulan görseli tür denetimiyle indirip çözer. */
     private BufferedImage fetchImage(String path, String expectedType) throws Exception {
         MockHttpServletResponse response = get(path).andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, expectedType)).andReturn().getResponse();
@@ -426,6 +454,7 @@ class MediaControllerTest extends IntegrationTestSupport {
         return image;
     }
 
+    /** Kullanıcının güncel görsel satırı sayısı. */
     private int currentRows(UUID user) {
         return jdbc.queryForObject("select count(*) from user_media where user_id = ? and status = 'CURRENT'",
                 Integer.class, user);

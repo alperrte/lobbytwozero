@@ -10,11 +10,13 @@ import com.ltz.user.application.service.InboxCleanupService;
 
 import org.junit.jupiter.api.Test;
 
+/** Zamanlanmış olay kaydı temizleyicisinin hata dayanıklılığını sınar. */
 class InboxCleanupWorkerTest {
 
     private final InboxCleanupService cleanup = mock(InboxCleanupService.class);
     private final InboxCleanupWorker worker = new InboxCleanupWorker(cleanup);
 
+    /** Bir turdaki hata sonraki turları durdurmaz. */
     @Test
     void hataZamanlamayiDurdurmaz() {
         when(cleanup.purge()).thenThrow(new IllegalStateException("db")).thenReturn(3).thenReturn(0);

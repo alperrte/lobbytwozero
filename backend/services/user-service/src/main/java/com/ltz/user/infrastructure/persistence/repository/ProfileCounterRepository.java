@@ -30,6 +30,7 @@ public class ProfileCounterRepository {
                            Integer reviews) {
     }
 
+    /** Kütüphane sayılarını yazar; daha eski tarihli olay yok sayılır. */
     public void upsertLibrary(UUID userId, int collection, int completed, int favorite, Instant changedAt) {
         jdbc.update("""
                 INSERT INTO profile_counters (user_id, library_collection_count, library_completed_count,
@@ -47,6 +48,7 @@ public class ProfileCounterRepository {
                         .addValue(CHANGED_AT, Timestamp.from(changedAt)));
     }
 
+    /** İnceleme sayısını yazar; daha eski tarihli olay yok sayılır. */
     public void upsertReviews(UUID userId, int reviews, Instant changedAt) {
         jdbc.update("""
                 INSERT INTO profile_counters (user_id, review_count, review_changed_at)
@@ -59,6 +61,7 @@ public class ProfileCounterRepository {
                         .addValue(CHANGED_AT, Timestamp.from(changedAt)));
     }
 
+    /** Kullanıcının sayaçlarını okur; satır yoksa boş. */
     public Optional<Counters> find(UUID userId) {
         List<Counters> rows = jdbc.query("""
                 SELECT library_collection_count, library_completed_count, library_favorite_count, review_count
@@ -69,6 +72,7 @@ public class ProfileCounterRepository {
         return rows.stream().findFirst();
     }
 
+    /** Hesap silmede kullanıcının sayaç satırını siler. */
     public int deleteFor(UUID userId) {
         return jdbc.update("DELETE FROM profile_counters WHERE user_id = :userId",
                 new MapSqlParameterSource(USER, userId));

@@ -11,6 +11,7 @@ import com.ltz.user.domain.enums.MediaKind;
 /** {@link UserProfile} → uygulama katmanı görünümü. Listeler değiştirilemez kopya olarak döner. */
 public final class ProfileMapper {
 
+    /** Yalnız statik çeviri içerir; nesnesi oluşturulmaz. */
     private ProfileMapper() {
     }
 

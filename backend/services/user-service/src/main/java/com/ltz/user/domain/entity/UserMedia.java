@@ -69,6 +69,7 @@ public class UserMedia {
                          int frameCount) {
     }
 
+    /** Yeni yüklenen görsel için {@code CURRENT} satırı oluşturur. */
     public static UserMedia create(UUID userId, MediaKind kind, Upload upload, Instant now) {
         UserMedia media = new UserMedia();
         media.id = UUID.randomUUID();
@@ -85,10 +86,12 @@ public class UserMedia {
         return media;
     }
 
+    /** Satırı, dosyası silinecek olarak işaretler. */
     public void markPendingDelete() {
         this.status = MediaStatus.PENDING_DELETE;
     }
 
+    /** Görsel birden çok kareli mi (hareketli GIF). */
     public boolean isAnimated() {
         return frameCount > 1;
     }
@@ -103,6 +106,7 @@ public class UserMedia {
         return GIF.equals(contentType) ? null : storageKey + "-s." + extension();
     }
 
+    /** İçerik türüne göre dosya uzantısı. */
     private String extension() {
         return switch (contentType) {
             case PNG -> "png";

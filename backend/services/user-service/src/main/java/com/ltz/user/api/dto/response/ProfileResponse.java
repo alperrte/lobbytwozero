@@ -12,6 +12,7 @@ public record ProfileResponse(UUID userId, String username, String displayName, 
                               MediaResponse avatar, MediaResponse cover, Instant memberSince,
                               Instant onboardingCompletedAt, Instant updatedAt, long version) {
 
+    /** Uygulama katmanı görünümünü yanıt biçimine çevirir. */
     public static ProfileResponse from(ProfileView view) {
         return new ProfileResponse(view.userId(), view.username(), view.displayName(), view.bio(),
                 view.playerTypes(), view.favoriteGenres(), view.favoritePlatforms(), view.country(),

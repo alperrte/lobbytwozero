@@ -23,6 +23,7 @@ class NoAgeDataInResponsesTest {
     private static final Pattern FORBIDDEN = Pattern.compile("adult|birth|ageverif|minor|dob",
             Pattern.CASE_INSENSITIVE);
 
+    /** Hiçbir yanıt tipinde yaşla ilgili alan adı bulunmaz. */
     @Test
     void hicbirYanitTipiYasDogumTarihiVeyaYasDogrulamaAlaniTasimaz() throws Exception {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);

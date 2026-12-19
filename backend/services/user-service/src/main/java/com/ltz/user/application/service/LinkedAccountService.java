@@ -51,11 +51,13 @@ public class LinkedAccountService {
         return LinkedAccountView.of(account);
     }
 
+    /** Sağlayıcının bağlantı kaydını görünüme çevirir; kayıt yoksa "bağlı değil" döner. */
     private LinkedAccountView view(UUID userId, LinkedProvider provider) {
         return accounts.findByUserIdAndProvider(userId, provider).map(LinkedAccountView::of)
                 .orElseGet(() -> LinkedAccountView.unlinked(provider));
     }
 
+    /** Bağlantı bulunamadı hatasını üretir. */
     private static UserException notFound() {
         return new UserException(UserErrorCode.LINKED_ACCOUNT_NOT_FOUND);
     }

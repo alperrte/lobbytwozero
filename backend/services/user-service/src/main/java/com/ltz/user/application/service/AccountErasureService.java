@@ -46,6 +46,7 @@ public class AccountErasureService {
     private final ErasedAccountRepository erased;
     private final Clock clock;
 
+    /** Hesabın görsel dosyalarını ve tüm veri satırlarını siler; dosya silinemezse hiçbir veri silinmez. */
     @Transactional
     public void erase(UUID accountId) {
         // Kilit dosyalar listelenmeden alınır: eşzamanlı bir yükleme ya bu listede görünür ya da silme izine takılır.

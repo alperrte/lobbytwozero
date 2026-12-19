@@ -18,6 +18,7 @@ import com.ltz.user.domain.enums.LinkedProvider;
  */
 public interface LinkedAccountRepository extends JpaRepository<LinkedAccount, UUID> {
 
+    /** Kullanıcının o sağlayıcıdaki bağlantı kaydı. */
     Optional<LinkedAccount> findByUserIdAndProvider(UUID userId, LinkedProvider provider);
 
     /** Aynı dış kimlik başka bir hesapta etkin mi (Auth'un tekillik kuralı bozulduysa olay reddedilir). */

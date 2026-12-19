@@ -22,6 +22,7 @@ public class SearchRateLimiter {
     private static final long WINDOW_MILLIS = 60_000L;
     private static final int PURGE_THRESHOLD = 50_000;
 
+    /** Bir kullanıcının geçerli penceresi: başlangıç zamanı ve istek sayısı. */
     private record Window(long start, int count) {
     }
 
@@ -29,6 +30,7 @@ public class SearchRateLimiter {
     private final int perMinute;
     private final Clock clock;
 
+    /** Dakikalık sınır ve saatle sayacı kurar. */
     public SearchRateLimiter(SearchLimitProperties properties, Clock clock) {
         this.perMinute = properties.perMinute();
         this.clock = clock;

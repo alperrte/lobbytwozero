@@ -18,10 +18,13 @@ import com.ltz.user.domain.enums.MediaStatus;
 /** Profil görsellerinin üst verisi; dosyanın kendisi depodadır. */
 public interface UserMediaRepository extends JpaRepository<UserMedia, UUID> {
 
+    /** Kullanıcının verilen durumdaki görselleri. */
     List<UserMedia> findByUserIdAndStatus(UUID userId, MediaStatus status);
 
+    /** Kullanıcının verilen tür ve durumdaki görselleri. */
     List<UserMedia> findByUserIdAndKindAndStatus(UUID userId, MediaKind kind, MediaStatus status);
 
+    /** Kullanıcının tüm görsel satırları (hesap silme için). */
     List<UserMedia> findByUserId(UUID userId);
 
     /** Kart listeleri (arama, toplu okuma): birden çok kullanıcının güncel görselleri tek sorguda. */

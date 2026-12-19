@@ -26,11 +26,13 @@ public class ConsentController {
 
     private final ConsentsService consents;
 
+    /** Kendi rızalarımı döner. */
     @GetMapping(UserApiPaths.ME_CONSENTS)
     public ResponseEntity<ConsentsResponse> consents(@AuthenticationPrincipal Jwt token) {
         return noStore(ConsentsResponse.from(consents.get(userId(token))));
     }
 
+    /** Rızalarımı günceller; istekteki sürüm eskiyse {@code 409} döner. */
     @PutMapping(UserApiPaths.ME_CONSENTS)
     public ResponseEntity<ConsentsResponse> updateConsents(@AuthenticationPrincipal Jwt token,
                                                            @Valid @RequestBody UpdateConsentsRequest request) {
@@ -38,10 +40,12 @@ public class ConsentController {
         return noStore(ConsentsResponse.from(consents.update(userId(token), command)));
     }
 
+    /** Token'ın {@code sub} değerinden kullanıcı kimliğini çıkarır. */
     private static UUID userId(Jwt token) {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Yanıtı {@code Cache-Control: no-store} ile sarar (kişisel veri önbelleğe alınmaz). */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

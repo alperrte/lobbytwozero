@@ -29,6 +29,7 @@ public enum PlayerType {
         return count > MAX_PER_PROFILE;
     }
 
+    /** Adın karşılığı olan türü döner; bilinmiyorsa boş. */
     public static Optional<PlayerType> parse(String name) {
         for (PlayerType type : values()) {
             if (type.name().equals(name)) {

@@ -18,6 +18,7 @@ import com.ltz.user.IntegrationTestSupport;
 /** Yönetim paneli profil araması: yalnız ADMIN, hesap durumundan bağımsız, yalnız ad ve durum döner. */
 class AdminProfileSearchTest extends IntegrationTestSupport {
 
+    /** ADMIN, {@code @} ile yazılan kullanıcı adıyla profili ve kimliğini bulur. */
     @Test
     void adminAtIsaretliKullaniciAdiylaBulurVeUserIdDoner() throws Exception {
         String prefix = "a" + PublicProfileControllerTest.suffix();
@@ -34,6 +35,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].bio").doesNotExist());
     }
 
+    /** Askıdaki, yasaklı ve silinmeyi bekleyen hesaplar da sonuçta yer alır. */
     @Test
     void askidakiYasakliVeSilinmeSurecindekiHesaplariDaBulur() throws Exception {
         String prefix = "d" + PublicProfileControllerTest.suffix();
@@ -47,6 +49,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
                         Matchers.contains("ACTIVE", "SUSPENDED", "BANNED", "DELETION_REQUESTED")));
     }
 
+    /** Engel ilişkisi yönetim aramasında sonucu gizlemez. */
     @Test
     void engelIliskisiSonucuGizlemez() throws Exception {
         String prefix = "e" + PublicProfileControllerTest.suffix();
@@ -58,6 +61,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
         search(adminBearer(admin), prefix).andExpect(jsonPath("$.items.length()").value(1));
     }
 
+    /** Sonuç 20 ile sınırlıdır ve {@code %} joker olarak yorumlanmaz. */
     @Test
     void enCokYirmiSonucDonerVeLikeOzelKarakterleriJokerDegildir() throws Exception {
         String prefix = "l" + PublicProfileControllerTest.suffix();
@@ -69,6 +73,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
         search(adminBearer(), "%" + prefix).andExpect(jsonPath("$.items.length()").value(0));
     }
 
+    /** Kısa, boş ya da eksik sorgu {@code 400} döner. */
     @Test
     void gecersizSorgu400() throws Exception {
         search(adminBearer(), "a").andExpect(status().isBadRequest())
@@ -79,6 +84,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest());
     }
 
+    /** ADMIN olmayan roller {@code 403}, misafir {@code 401} alır. */
     @Test
     void adminOlmayanRolVeMisafirErisemez() throws Exception {
         String q = "abc" + PublicProfileControllerTest.suffix();
@@ -90,6 +96,7 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
         mockMvc.perform(get(UserApiPaths.ADMIN_PROFILES_SEARCH).param("q", q)).andExpect(status().isUnauthorized());
     }
 
+    /** Halka açık arama ADMIN'e de askıdaki hesabı göstermez. */
     @Test
     void herkeseAcikAramaYoluAdminYetkisiVermez() throws Exception {
         // Aynı sorgu halka açık uçta askıdaki hesabı vermez; yalnız admin ucu verir.
@@ -101,19 +108,23 @@ class AdminProfileSearchTest extends IntegrationTestSupport {
         search(adminBearer(), prefix).andExpect(jsonPath("$.items.length()").value(1));
     }
 
+    /** Yönetim arama ucunu verilen yetkiyle çağırır. */
     private ResultActions search(String authorization, String q) throws Exception {
         return mockMvc.perform(get(UserApiPaths.ADMIN_PROFILES_SEARCH).param("q", q)
                 .header(HttpHeaders.AUTHORIZATION, authorization));
     }
 
+    /** Yeni bir ADMIN için Authorization değeri. */
     private static String adminBearer() {
         return adminBearer(newUser());
     }
 
+    /** Verilen kimlikle ADMIN Authorization değeri. */
     private static String adminBearer(UUID admin) {
         return bearerWithRoles(admin, List.of("ADMIN"));
     }
 
+    /** Verilen rolleri taşıyan Authorization değeri. */
     private static String bearerWithRoles(UUID user, List<String> roles) {
         return "Bearer " + accessToken(user, claims -> claims.claim("roles", roles));
     }

@@ -12,9 +12,11 @@ final class EventPayload {
     /** Sayaçlar için mantıklı üst sınır; bunun üstü bozuk veri sayılır. */
     private static final long MAX_COUNT = 10_000_000L;
 
+    /** Yalnız statik yardımcılar içerir; nesnesi oluşturulmaz. */
     private EventPayload() {
     }
 
+    /** Alanı boş olmayan metin olarak okur. */
     static String text(Map<String, Object> payload, String field) {
         if (payload.get(field) instanceof String value && !value.isBlank()) {
             return value;
@@ -22,6 +24,7 @@ final class EventPayload {
         throw invalid();
     }
 
+    /** Alanı UUID olarak okur. */
     static UUID uuid(Map<String, Object> payload, String field) {
         try {
             return UUID.fromString(text(payload, field));
@@ -40,6 +43,7 @@ final class EventPayload {
         throw invalid();
     }
 
+    /** Geçersiz yük hatasını üretir. */
     static UserException invalid() {
         return new UserException(UserErrorCode.INVALID_EVENT);
     }

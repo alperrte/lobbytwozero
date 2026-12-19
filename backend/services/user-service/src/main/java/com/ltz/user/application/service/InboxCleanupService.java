@@ -20,6 +20,7 @@ public class InboxCleanupService {
     private final InboxProperties properties;
     private final Clock clock;
 
+    /** Saklama süresinden eski inbox kayıtlarını siler ve silinen sayıyı döner. */
     @Transactional
     public int purge() {
         return inbox.deleteProcessedBefore(clock.instant().minus(properties.retention()));

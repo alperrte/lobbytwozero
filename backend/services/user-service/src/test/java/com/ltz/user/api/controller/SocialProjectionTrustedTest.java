@@ -24,6 +24,7 @@ import com.ltz.user.IntegrationTestSupport;
 @TestPropertySource(properties = "ltz.user.social.projection-enabled=true")
 class SocialProjectionTrustedTest extends IntegrationTestSupport {
 
+    /** Karar ucu arkadaşlığa, üyeliğe ve misafirliğe göre izin verir. */
     @Test
     void kararUcuIliskiyeGoreIzinVerir() throws Exception {
         UUID owner = newUser();
@@ -43,6 +44,7 @@ class SocialProjectionTrustedTest extends IntegrationTestSupport {
         decide(null, "LIBRARY", owner).andExpect(jsonPath("$.decisions[0].allowed").value(false));
     }
 
+    /** Engel, arkadaşlık olsa da iki yönde izni kaldırır. */
     @Test
     void engelHerIkiYondeIzniKaldirir() throws Exception {
         UUID owner = newUser();
@@ -60,6 +62,7 @@ class SocialProjectionTrustedTest extends IntegrationTestSupport {
         decide(null, "LIBRARY", owner).andExpect(jsonPath("$.decisions[0].allowed").value(true));
     }
 
+    /** Açık profil yalnız etkin arkadaşlıkları sayar. */
     @Test
     void acikProfilArkadasSayisiniGosterir() throws Exception {
         UUID owner = newUser();
@@ -76,6 +79,7 @@ class SocialProjectionTrustedTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.summary.friends.count").value(2));
     }
 
+    /** Tek sahip için karar ister. */
     private ResultActions decide(UUID viewer, String field, UUID owner) throws Exception {
         String viewerJson = viewer == null ? "null" : "\"" + viewer + "\"";
         String body = "{\"viewerId\":%s,\"field\":\"%s\",\"ownerIds\":[%s]}".formatted(viewerJson, field,

@@ -16,6 +16,7 @@ class ProfileTextTest {
 
     // ------------------------------------------------------------ görünen ad
 
+    /** Görünen ad kırpılır, boşluklar birleşir ve NFC'ye çevrilir. */
     @Test
     void gorunenAdKirpilirBosluklarBirlestirilirUnicodeNfcOlur() {
         assertThat(ProfileText.displayName("  Gölge   Avcı  ")).isEqualTo("Gölge Avcı");
@@ -23,6 +24,7 @@ class ProfileTextTest {
         assertThat(ProfileText.displayName("Café")).isEqualTo("Café");
     }
 
+    /** Boş ya da yalnız boşluklu ad, alanı temizleme sayılır. */
     @Test
     void gorunenAdBosVeyaYalnizBosluksaTemizlemeSayilir() {
         assertThat(ProfileText.displayName(null)).isNull();
@@ -30,6 +32,7 @@ class ProfileTextTest {
         assertThat(ProfileText.displayName("   ")).isNull();
     }
 
+    /** Uzunluk sınırı karaktere değil kod noktasına göredir. */
     @Test
     void gorunenAdUzunlukKodNoktasiIleSayilir() {
         assertThat(ProfileText.displayName("ab")).isEqualTo("ab");
@@ -41,6 +44,7 @@ class ProfileTextTest {
         assertThatCode("33 emoji", UserErrorCode.INVALID_DISPLAY_NAME, () -> ProfileText.displayName("😀".repeat(33)));
     }
 
+    /** Yeni görünen ad en çok 15 kod noktasıdır. */
     @Test
     void yeniGorunenAdEnCok15KodNoktasiOlur() {
         ProfileText.requireNewDisplayName("a".repeat(15));
@@ -51,6 +55,7 @@ class ProfileTextTest {
                 () -> ProfileText.requireNewDisplayName("😀".repeat(16)));
     }
 
+    /** Küfürlü biyografi reddedilir; masum kelimeler yakalanmaz. */
     @Test
     void yeniBiyografiKufurIcermez() {
         for (String value : List.of("Ben bir orospu cocuguyum", "SİKTİR git", "what the fuck", "s.i.k")) {
@@ -62,6 +67,7 @@ class ProfileTextTest {
         }
     }
 
+    /** Küfürlü görünen ad reddedilir; masum kelimeler yakalanmaz. */
     @Test
     void yeniGorunenAdKufurIcermez() {
         for (String value : List.of("Orospu Cocugu", "SİKTİR", "s.i.k", "5iktir", "fuckboy", "Big Shiiit")) {
@@ -73,6 +79,7 @@ class ProfileTextTest {
         }
     }
 
+    /** Gizli, kontrol ve yön değiştiren karakterler reddedilir. */
     @Test
     void gorunenAdGizliVeYonDegistirenKarakterlerReddedilir() {
         String[] forbidden = {"Ad\u202Esoyad", "Ad\u200Bsoyad", "Ad\u0000soyad", "Ad\tsoyad", "Ad\nsoyad",
@@ -84,12 +91,14 @@ class ProfileTextTest {
 
     // ------------------------------------------------------------ biyografi
 
+    /** Biyografide satır sonları korunur ve {@code \n} olarak normalize edilir. */
     @Test
     void biyografiSatirSonlariNormalizeEdilirAmaIzinlidir() {
         assertThat(ProfileText.bio("bir\r\niki\riki")).isEqualTo("bir\niki\niki");
         assertThat(ProfileText.bio("  \n  ")).isNull();
     }
 
+    /** Biyografi uzunluk sınırı ve yasak karakterler. */
     @Test
     void biyografiSinirVeYasakKarakter() {
         assertThat(ProfileText.bio("b".repeat(500))).hasSize(500);
@@ -98,6 +107,7 @@ class ProfileTextTest {
         assertThatCode("tab", UserErrorCode.INVALID_BIO, () -> ProfileText.bio("a\tb"));
     }
 
+    /** HTML içeriği dönüştürülmeden düz metin kalır. */
     @Test
     void biyografiHtmlDuzMetinOlarakKalir() {
         assertThat(ProfileText.bio("<script>alert(1)</script>")).isEqualTo("<script>alert(1)</script>");
@@ -105,6 +115,7 @@ class ProfileTextTest {
 
     // ------------------------------------------------------------ ülke
 
+    /** Ülke kodu büyük harfe çevrilir; boş değer temizlemedir. */
     @Test
     void ulkeIsoKoduBuyukHarfeCevrilir() {
         assertThat(ProfileText.country("tr")).isEqualTo("TR");
@@ -113,6 +124,7 @@ class ProfileTextTest {
         assertThat(ProfileText.country(null)).isNull();
     }
 
+    /** ISO listesinde olmayan ülke kodu reddedilir. */
     @Test
     void ulkeGecersizKodReddedilir() {
         for (String value : List.of("ZZ", "TUR", "T", "1A", "T R")) {
@@ -122,12 +134,14 @@ class ProfileTextTest {
 
     // ------------------------------------------------------------ oyuncu türleri
 
+    /** Oyuncu türleri büyük harfe çevrilir ve yinelenenler birleşir. */
     @Test
     void oyuncuTurleriBuyukHarfeCevrilirYinelenenlerBirlesir() {
         assertThat(ProfileText.playerTypes(List.of("casual", "CASUAL", " story "))).containsExactly("CASUAL", "STORY");
         assertThat(ProfileText.playerTypes(List.of())).isEmpty();
     }
 
+    /** Genişletilmiş oyuncu türleri kabul edilir. */
     @Test
     void oyuncuTurleriGenisletilmisDegerleriKabulEder() {
         assertThat(ProfileText.playerTypes(List.of("team_player", "SPEEDRUNNER")))
@@ -137,6 +151,7 @@ class ProfileTextTest {
         }
     }
 
+    /** Beşten fazla ya da bilinmeyen oyuncu türü reddedilir. */
     @Test
     void oyuncuTurleriBestenFazlaVeBilinmeyenReddedilir() {
         assertThat(ProfileText.playerTypes(List.of("CASUAL", "STORY", "SOCIAL", "EXPLORER", "CREATIVE"))).hasSize(5);
@@ -150,6 +165,7 @@ class ProfileTextTest {
 
     // ------------------------------------------------------------ tür ve platform kodları
 
+    /** Tür ve platform kodları küçük harfe çevrilip benzersizleştirilir. */
     @Test
     void kodlarKucukHarfeCevrilirBenzersizYapilir() {
         assertThat(ProfileText.favoriteGenres(List.of("RPG", "rpg", " Action-Adventure ", "co_op")))
@@ -157,6 +173,7 @@ class ProfileTextTest {
         assertThat(ProfileText.favoritePlatforms(List.of("PC", "ps5"))).containsExactly("pc", "ps5");
     }
 
+    /** Geçersiz biçimli ya da sınırı aşan kodlar reddedilir. */
     @Test
     void kodlarGecersizBicimVeSinirReddedilir() {
         for (String value : List.of("", "-rpg", "rpg!", "r p g", "rp\ng", "a".repeat(49), "tür")) {
@@ -169,6 +186,7 @@ class ProfileTextTest {
                 () -> ProfileText.favoritePlatforms(List.of("PC!")));
     }
 
+    /** İşlemin beklenen hata koduyla başarısız olduğunu doğrular. */
     private static void assertThatCode(String label, UserErrorCode expected, Runnable action) {
         assertThatThrownBy(action::run).as(label)
                 .isInstanceOfSatisfying(UserException.class, exception -> assertThat(exception.errorCode()).isEqualTo(expected));

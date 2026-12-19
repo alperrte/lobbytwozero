@@ -8,6 +8,7 @@ import com.ltz.user.domain.enums.Visibility;
 public record PrivacySettingsResponse(Visibility friendsList, Visibility library, Visibility hardware,
                                       Visibility performance, GuestAccess guestProfileAccess, long version) {
 
+    /** Uygulama katmanı görünümünü yanıt biçimine çevirir. */
     public static PrivacySettingsResponse from(PrivacySettingsView view) {
         return new PrivacySettingsResponse(view.friendsList(), view.library(), view.hardware(), view.performance(),
                 view.guestProfileAccess(), view.version());

@@ -32,10 +32,12 @@ public class LocalFileMediaStorage implements MediaStoragePort {
 
     private final Path root;
 
+    /** Ayardaki kök klasörü mutlak ve sadeleştirilmiş yola çevirir. */
     public LocalFileMediaStorage(MediaProperties properties) {
         this.root = properties.root().toAbsolutePath().normalize();
     }
 
+    /** Dosyayı geçici dosya üzerinden yazar; yarım dosya görünmez. */
     @Override
     public void write(String fileName, byte[] content) {
         Path target = resolve(fileName);
@@ -53,6 +55,7 @@ public class LocalFileMediaStorage implements MediaStoragePort {
         }
     }
 
+    /** Dosyayı siler; zaten yoksa sorun sayılmaz. */
     @Override
     public void delete(String fileName) {
         try {
@@ -62,6 +65,7 @@ public class LocalFileMediaStorage implements MediaStoragePort {
         }
     }
 
+    /** Ad geçerli ve dosya varsa kaynağını döner. */
     @Override
     public Optional<Resource> open(String fileName) {
         if (!FILE_NAME.matcher(fileName).matches()) {
@@ -71,6 +75,7 @@ public class LocalFileMediaStorage implements MediaStoragePort {
         return Files.isRegularFile(file) ? Optional.of(new FileSystemResource(file)) : Optional.empty();
     }
 
+    /** Atomik taşır; dosya sistemi desteklemiyorsa normal taşımaya düşer. */
     private static void move(Path source, Path target) throws IOException {
         try {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -79,6 +84,7 @@ public class LocalFileMediaStorage implements MediaStoragePort {
         }
     }
 
+    /** Dosya adını doğrulayıp kök altındaki tam yola çevirir. */
     private Path resolve(String fileName) {
         if (fileName == null || !FILE_NAME.matcher(fileName).matches()) {
             throw new IllegalArgumentException("Invalid media file name");

@@ -39,6 +39,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ uygunluk
 
+    /** Uygun aday yalnız tercih sinyalleriyle döner. */
     @Test
     void uygunAdayYalnizTercihSinyalleriniDondurur() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -55,6 +56,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.nextCursor").doesNotExist());
     }
 
+    /** Yanıt kişisel profil alanı taşımaz. */
     @Test
     void yanitYalnizIzinliAlanlariIcerir() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -64,6 +66,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         assertThat(json).doesNotContain("displayName", "bio", "country", "email", "username", "avatar");
     }
 
+    /** İzleyicinin kendisi, rızasız, kurulumsuz ve etkin olmayan hesaplar aday olmaz. */
     @Test
     void kendisiRizasizOnboardingsizAskidaVeSilinmisAdaylarDonmez() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -79,6 +82,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         candidates(viewer, "").andExpect(status().isOk()).andExpect(jsonPath("$.candidates.length()").value(0));
     }
 
+    /** Uygun olmayan izleyiciye hata yerine boş sayfa döner. */
     @Test
     void izleyiciUygunDegilseBosSayfaDonerHataVermez() throws Exception {
         eligible("rpg", "pc");
@@ -95,6 +99,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         }
     }
 
+    /** Etkin engel iki yönde de adayı gizler; kaldırılmış engel gizlemez. */
     @Test
     void engelHerIkiYondeAdayiGizler() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -112,6 +117,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.candidates[?(@.userId=='%s')]".formatted(blocker)).exists());
     }
 
+    /** {@code excludeFriends=true} etkin arkadaşları iki yönde de dışlar. */
     @Test
     void excludeFriendsAktifArkadaslariHerIkiYondeGizler() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -136,22 +142,26 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.candidates[?(@.userId=='%s')]".formatted(stranger)).exists());
     }
 
+    /** Geçersiz {@code excludeFriends} değeri {@code 400} döner. */
     @Test
     void excludeFriendsGecersizDegerIstekReddedilir() throws Exception {
         UUID viewer = eligible("rpg", "pc");
         candidates(viewer, "?excludeFriends=maybe").andExpect(status().isBadRequest());
     }
 
+    /** Arkadaşlık satırı için küçük kimliği seçer. */
     private static UUID lower(UUID first, UUID second) {
         return first.toString().compareTo(second.toString()) < 0 ? first : second;
     }
 
+    /** Arkadaşlık satırı için büyük kimliği seçer. */
     private static UUID higher(UUID first, UUID second) {
         return lower(first, second).equals(first) ? second : first;
     }
 
     // ------------------------------------------------------------ süzgeç ve sayfalama
 
+    /** Tür ve platform süzgeci sunucuda uygulanır. */
     @Test
     void turVePlatformSuzgeciSunucudaUygulanir() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -167,6 +177,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         candidates(viewer, "?platform=pc").andExpect(jsonPath("$.candidates.length()").value(2));
     }
 
+    /** İmleçle sayfalama sıralı, tekrarsız ve eksiksizdir. */
     @Test
     void sayfalamaDeterministikVeEksiksizdir() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -194,6 +205,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         assertThat(seen).containsExactlyElementsOf(sorted);
     }
 
+    /** Geçersiz sınır, imleç ve süzgeç değerleri {@code 400} döner. */
     @Test
     void limitVeImlecDogrulanir() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -207,6 +219,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik ve yetki
 
+    /** Yanlış servis, kapsam ya da hesap bağı {@code 403} alır. */
     @Test
     void yanlisServisKapsamVeHesapBagi403() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -221,6 +234,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         request(viewer, "", serviceToken(RECOMMENDATION, SCOPE, UnaryOperator.identity())).andExpect(status().isForbidden());
     }
 
+    /** Kullanıcı token'ı ve token'sız istek {@code 401}, yanlış yöntem {@code 403} alır. */
     @Test
     void kullaniciTokeniTokensizVeYanlisYontem() throws Exception {
         UUID viewer = eligible("rpg", "pc");
@@ -243,6 +257,7 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         return id;
     }
 
+    /** Verilen durumda adlandırılmış profil açar; istenirse kurulumu tamamlanmış işaretler. */
     private UUID profile(String status, boolean onboarded) {
         UUID id = newUser();
         insertNamedProfile(id, "u" + PublicProfileControllerTest.suffix(), "Ad", status);
@@ -252,25 +267,30 @@ class RecommendationCandidateTest extends IntegrationTestSupport {
         return id;
     }
 
+    /** Rıza satırı ekler. */
     private void consent(UUID id, boolean granted) {
         jdbc.update("""
                 insert into user_consents (user_id, recommendation_granted, recommendation_changed_at, updated_at, version)
                 values (?, ?, now(), now(), 0)""", id, granted);
     }
 
+    /** İzleyici için geçerli token'la aday listesini ister. */
     private ResultActions candidates(UUID viewer, String query) throws Exception {
         return request(viewer, query, token(RECOMMENDATION, SCOPE, viewer));
     }
 
+    /** Verilen token'la aday listesini ister. */
     private ResultActions request(UUID viewer, String query, String token) throws Exception {
         return mockMvc.perform(get(InternalApiPaths.RECOMMENDATION_CANDIDATES.replace("{accountId}", viewer.toString())
                 + query).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
+    /** Hesaba bağlı servis token'ı. */
     private static String token(String subject, String scope, UUID accountId) {
         return serviceToken(subject, scope, claims -> claims.claim("account_id", accountId.toString()));
     }
 
+    /** Claim'leri değiştirilebilen servis token'ı. */
     private static String serviceToken(String subject, String scope, UnaryOperator<JWTClaimsSet.Builder> change) {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, change.apply(serviceClaims(subject, scope)).build());
     }

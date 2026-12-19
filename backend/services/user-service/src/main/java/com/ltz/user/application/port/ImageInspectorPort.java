@@ -13,6 +13,7 @@ import com.ltz.user.domain.enums.MediaKind;
  */
 public interface ImageInspectorPort {
 
+    /** Görseli doğrular ve sunulacak büyük/küçük sürümleri üretir. */
     ProcessedImage process(MediaKind kind, byte[] content, String declaredContentType);
 
     /**
@@ -23,6 +24,7 @@ public interface ImageInspectorPort {
     record ProcessedImage(String extension, String contentType, byte[] large, byte[] small, int width, int height,
                           int frameCount) {
 
+        /** Bayt dizilerini içerik olarak karşılaştırır (record'un varsayılanı referans karşılaştırır). */
         @Override
         public boolean equals(Object other) {
             return other instanceof ProcessedImage(String otherExtension, String otherContentType, byte[] otherLarge,
@@ -33,12 +35,14 @@ public interface ImageInspectorPort {
                     && Arrays.equals(small, otherSmall);
         }
 
+        /** {@link #equals} ile tutarlı özet; bayt dizilerinin içeriğini kullanır. */
         @Override
         public int hashCode() {
             return 31 * (31 * Objects.hash(extension, contentType, width, height, frameCount)
                     + Arrays.hashCode(large)) + Arrays.hashCode(small);
         }
 
+        /** Görsel baytlarını yazmadan yalnız boyut ve ölçüleri gösterir. */
         @Override
         public String toString() {
             return "ProcessedImage[extension=" + extension + ", contentType=" + contentType + ", large="

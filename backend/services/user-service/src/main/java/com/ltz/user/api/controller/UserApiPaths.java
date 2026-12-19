@@ -25,6 +25,7 @@ public final class UserApiPaths {
     /** Yalnız ADMIN: hesap durumundan bağımsız profil arama (yönetim paneli). */
     public static final String ADMIN_PROFILES_SEARCH = BASE + "/admin/profiles/search";
 
+    /** Yalnız yol sabitlerini tutar; nesnesi oluşturulmaz. */
     private UserApiPaths() {
     }
 }

@@ -13,9 +13,11 @@ final class ExifOrientation {
     private static final int MAX_ORIENTATION = 8;
     private static final byte[] EXIF_HEADER = {'E', 'x', 'i', 'f', 0, 0};
 
+    /** Yalnız statik okuyucu içerir; nesnesi oluşturulmaz. */
     private ExifOrientation() {
     }
 
+    /** JPEG bölümlerini gezip EXIF yönlendirme değerini döner; yoksa {@code 1}. */
     static int read(byte[] jpeg) {
         int position = 2; // SOI (FFD8) sonrası
         while (position + 4 <= jpeg.length && (jpeg[position] & 0xFF) == 0xFF) {
@@ -35,6 +37,7 @@ final class ExifOrientation {
         return NORMAL;
     }
 
+    /** Bölümün EXIF başlığıyla başlayıp başlamadığı. */
     private static boolean startsWithExif(byte[] data, int offset, int available) {
         if (available < EXIF_HEADER.length) {
             return false;
@@ -47,6 +50,7 @@ final class ExifOrientation {
         return true;
     }
 
+    /** TIFF başlığından bayt sırasını ve ilk dizinin yerini çözer. */
     private static int fromTiff(byte[] data, int start, int available) {
         if (available < 8) {
             return NORMAL;
@@ -66,10 +70,12 @@ final class ExifOrientation {
         return readEntries(data, start, available, (int) ifdOffset, littleEndian);
     }
 
+    /** Bayt sırası işareti ({@code II} ya da {@code MM}) var mı. */
     private static boolean hasMarker(byte[] data, int start, char marker) {
         return data[start] == marker && data[start + 1] == marker;
     }
 
+    /** Dizin kayıtlarında yönlendirme etiketini arar. */
     private static int readEntries(byte[] data, int start, int available, int ifdOffset, boolean littleEndian) {
         int entries = unsigned16(data, start + ifdOffset, littleEndian);
         int entryStart = start + ifdOffset + 2;
@@ -87,12 +93,14 @@ final class ExifOrientation {
         return NORMAL;
     }
 
+    /** İki bayttan işaretsiz sayı okur. */
     private static int unsigned16(byte[] data, int offset, boolean littleEndian) {
         int first = data[offset] & 0xFF;
         int second = data[offset + 1] & 0xFF;
         return littleEndian ? (second << 8) | first : (first << 8) | second;
     }
 
+    /** Dört bayttan işaretsiz sayı okur. */
     private static long unsigned32(byte[] data, int offset, boolean littleEndian) {
         long low = unsigned16(data, littleEndian ? offset : offset + 2, littleEndian);
         long high = unsigned16(data, littleEndian ? offset + 2 : offset, littleEndian);

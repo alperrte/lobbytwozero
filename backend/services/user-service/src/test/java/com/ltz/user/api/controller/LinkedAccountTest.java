@@ -25,6 +25,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ olay girişi
 
+    /** Bağlanma olayı satırı etkin ve gösterim izni kapalı yazar. */
     @Test
     void baglanmaSatiriEtkinVeIzinsizYazar() throws Exception {
         UUID user = newUser();
@@ -36,6 +37,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         assertThat(profileCount(user)).isEqualTo(1);
     }
 
+    /** Aynı Steam kimliği izni korur; farklı kimlik izni sıfırlar. */
     @Test
     void ayniKimlikIzniKorurFarkliKimlikSifirlar() throws Exception {
         UUID user = newUser();
@@ -52,6 +54,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
                 Boolean.class, user)).isTrue();
     }
 
+    /** Kaldırma kimliği siler; daha eski bağlama olayı geri getirmez. */
     @Test
     void kaldirmaKimligiSilerSatirKalirVeEskiBaglamaGeriAlmaz() throws Exception {
         UUID user = newUser();
@@ -66,6 +69,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject(SELECT_ACTIVE, Boolean.class, user)).isFalse();
     }
 
+    /** Bağlantı yokken gelen kaldırma, sonraki eski bağlamayı engeller. */
     @Test
     void baglantiOlmadanGelenKaldirmaSonrakiEskiBaglamayiEngeller() throws Exception {
         UUID user = newUser();
@@ -77,6 +81,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject(SELECT_ACTIVE, Boolean.class, user)).isFalse();
     }
 
+    /** Geçersiz ya da başka hesaba ait Steam kimlikli olaylar {@code 400} alır. */
     @Test
     void gecersizOlaylar400() throws Exception {
         UUID user = newUser();
@@ -97,6 +102,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
                 .isZero();
     }
 
+    /** Bilinmeyen sağlayıcı yok sayılır, tekrar etkisizdir, yanlış üretici reddedilir. */
     @Test
     void bilinmeyenSaglayiciYokSayilirYanlisUreticiVeTekrarEtkisiz() throws Exception {
         UUID user = newUser();
@@ -121,6 +127,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kullanıcı uçları
 
+    /** Liste, bağlantı yokken ve varken doğru alanları döner. */
     @Test
     void listeBagliOlmayanVeBagliDurumuGosterir() throws Exception {
         UUID user = newUser();
@@ -136,6 +143,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.accounts[0].showOnProfile").value(false));
     }
 
+    /** Gösterim izni açılıp kapanır; sürüm yalnız değişiklikte artar. */
     @Test
     void izinAcKapatIdempotentVeSurumKurali() throws Exception {
         UUID user = newUser();
@@ -151,6 +159,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         patch(user, 1, false).andExpect(status().isOk()).andExpect(jsonPath("$.showOnProfile").value(false));
     }
 
+    /** Bağlantı yok, bilinmeyen sağlayıcı ve geçersiz gövde hataları döner. */
     @Test
     void patchHatalari() throws Exception {
         UUID user = newUser();
@@ -168,6 +177,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         patch(user, 3, true).andExpect(status().isNotFound());
     }
 
+    /** Token'sız ve servis token'lı çağrılar {@code 401} alır. */
     @Test
     void tokenKurallari() throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.get(UserApiPaths.ME_LINKED_ACCOUNTS))
@@ -178,6 +188,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ açık profil
 
+    /** Açık profilde yalnız izin verilmiş ve etkin bağlantı görünür. */
     @Test
     void aciProfildeYalnizIzinliVeEtkinBaglantiGorunur() throws Exception {
         UUID owner = newUser();
@@ -200,43 +211,52 @@ class LinkedAccountTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Testler arasında çakışmayan rastgele Steam kimliği. */
     private static String randomSteamId() {
         return "7656119" + String.format("%010d", java.util.concurrent.ThreadLocalRandom.current().nextLong(10_000_000_000L));
     }
 
+    /** Bağlantının profilde gösterim iznini okur. */
     private boolean showOnProfile(UUID user) {
         return jdbc.queryForObject("select show_on_profile from linked_accounts where user_id = ?", Boolean.class, user);
     }
 
+    /** İzleyici olarak sahibin açık profilini okur. */
     private ResultActions profile(UUID owner, UUID viewer) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.get(UserApiPaths.PROFILES + "/" + owner)
                 .header(HttpHeaders.AUTHORIZATION, bearer(viewer))).andExpect(status().isOk());
     }
 
+    /** Kullanıcının bağlı hesap listesini ister. */
     private ResultActions get(UUID user) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.get(UserApiPaths.ME_LINKED_ACCOUNTS)
                 .header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    /** Gösterim iznini verilen sürümle değiştirir. */
     private ResultActions patch(UUID user, long version, boolean show) throws Exception {
         return patchRaw(user, "{\"version\":%d,\"showOnProfile\":%s}".formatted(version, show));
     }
 
+    /** Ham gövdeyle Steam bağlantısını günceller. */
     private ResultActions patchRaw(UUID user, String body) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.patch(UserApiPaths.ME_LINKED_ACCOUNTS + "/steam")
                 .header(HttpHeaders.AUTHORIZATION, bearer(user)).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Steam bağlama olayı gönderir. */
     private ResultActions linked(UUID user, String steamId, Instant at) throws Exception {
         return send("auth-service", event("ExternalIdentityLinked", user,
                 "{\"accountId\":\"%s\",\"provider\":\"STEAM\",\"providerSubject\":\"%s\"}".formatted(user, steamId), at));
     }
 
+    /** Steam bağlantısını kaldırma olayı gönderir. */
     private ResultActions unlinked(UUID user, Instant at) throws Exception {
         return send("auth-service", event("ExternalIdentityUnlinked", user,
                 "{\"accountId\":\"%s\",\"provider\":\"STEAM\"}".formatted(user), at));
     }
 
+    /** Çağıran servise uygun token'la olayı gönderir. */
     private ResultActions send(String caller, String body) throws Exception {
         String token = "auth-service".equals(caller) ? eventToken(aggregateOf(body), claims -> claims)
                 : sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, serviceClaims("svc:" + caller, EVENTS_SCOPE).build());
@@ -252,6 +272,7 @@ class LinkedAccountTest extends IntegrationTestSupport {
         return UUID.fromString(matcher.group(1));
     }
 
+    /** Verilen tür ve zamanla Auth olay zarfı kurar. */
     private static String event(String type, UUID aggregate, String payload, Instant at) {
         return """
                 {"eventId":"%s","eventType":"%s","eventVersion":1,"occurredAt":"%s","producer":"auth-service",\
