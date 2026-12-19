@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import com.ltz.mail.application.port.RecipientResolverPort;
 import com.ltz.mail.infrastructure.client.AuthRecipientResolver;
 
+/** Uygulama genelindeki ayar sınıflarını, zamanlanmış işleri ve ortak bean'leri (saat, alıcı çözücü) tanımlar. */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties({
@@ -31,6 +32,7 @@ public class MailApplicationConfig {
     private static final Duration RESOLVER_CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration RESOLVER_READ_TIMEOUT = Duration.ofSeconds(5);
 
+    /** UTC saat; testlerde değiştirilebilsin diye bean'dir. */
     @Bean
     Clock clock() {
         return Clock.systemUTC();

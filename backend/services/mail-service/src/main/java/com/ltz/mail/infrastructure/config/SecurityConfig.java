@@ -49,6 +49,7 @@ public class SecurityConfig {
             PATHS.matcher(HttpMethod.GET, HEALTH),
             PATHS.matcher(HttpMethod.GET, HEALTH + "/**"));
 
+    /** Uç başına kapsam kurallarını, durumsuz oturumu ve servis token doğrulamasını tanımlayan güvenlik zinciri. */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Qualifier("serviceTokenDecoder") JwtDecoder serviceTokenDecoder,
@@ -106,6 +107,7 @@ public class SecurityConfig {
         return registration;
     }
 
+    /** Token çözücü ve yetki dönüştürücüden kimlik doğrulama yöneticisi kurar. */
     private static AuthenticationManager jwtManager(JwtDecoder decoder, JwtAuthenticationConverter converter) {
         JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);

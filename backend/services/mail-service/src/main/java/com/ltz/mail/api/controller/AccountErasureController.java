@@ -27,6 +27,10 @@ public class AccountErasureController {
 
     private final AccountErasureService erasure;
 
+    /**
+     * {@code DELETE /internal/v1/accounts/{accountId}}: token bu hesaba ve Auth'a ait mi diye bakar, sonra hesabın
+     * bütün mail kayıtlarını siler ve {@code 204} döner.
+     */
     @DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {

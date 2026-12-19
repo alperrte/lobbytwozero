@@ -14,6 +14,7 @@ class MailWorkersTest {
     private final MailDispatchService dispatch = mock(MailDispatchService.class);
     private final MailRetentionService retention = mock(MailRetentionService.class);
 
+    /** Gönderim işleyicisi her çalıştığında gönderim servisini çağırır. */
     @Test
     void gonderimIsleyicisiHerTurServisiCagirir() {
         MailDispatchWorker worker = new MailDispatchWorker(dispatch);
@@ -25,6 +26,7 @@ class MailWorkersTest {
         verify(dispatch, times(2)).dispatchDue();
     }
 
+    /** Gönderim turundaki hata dışarı taşmaz. */
     @Test
     void gonderimTuruHataVerirseIstisnaDisariTasmaz() {
         when(dispatch.dispatchDue()).thenThrow(new IllegalStateException("veritabanı yok"));
@@ -32,6 +34,7 @@ class MailWorkersTest {
         assertThatCode(() -> new MailDispatchWorker(dispatch).run()).doesNotThrowAnyException();
     }
 
+    /** Saklama işleyicisi temizlik servisini çağırır. */
     @Test
     void saklamaIsleyicisiTemizlikServisiniCagirir() {
         when(retention.purge()).thenReturn(5, 0);
@@ -43,6 +46,7 @@ class MailWorkersTest {
         verify(retention, times(2)).purge();
     }
 
+    /** Temizlik turundaki hata dışarı taşmaz. */
     @Test
     void saklamaTuruHataVerirseIstisnaDisariTasmaz() {
         when(retention.purge()).thenThrow(new IllegalStateException("veritabanı yok"));

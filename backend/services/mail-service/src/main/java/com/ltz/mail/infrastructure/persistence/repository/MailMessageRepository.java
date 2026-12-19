@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.mail.domain.entity.MailMessage;
 
+/** Mail kuyruğunun veritabanı erişimi: idempotent ekleme, vadesi gelenleri kilitleme, hız sınırı sayımı ve silme. */
 public interface MailMessageRepository extends JpaRepository<MailMessage, UUID> {
 
     /**
@@ -61,6 +62,7 @@ public interface MailMessageRepository extends JpaRepository<MailMessage, UUID> 
     @Query("SELECT COUNT(m) FROM MailMessage m WHERE m.caller = :caller AND m.createdAt > :since")
     long countForCallerSince(@Param("caller") String caller, @Param("since") Instant since);
 
+    /** Aynı anahtarla daha önce kaydedilen isteğin parmak izini döner. */
     @Query("SELECT m.requestHash FROM MailMessage m WHERE m.idempotencyKey = :key")
     Optional<String> findRequestHashByIdempotencyKey(@Param("key") UUID key);
 

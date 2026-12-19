@@ -17,6 +17,7 @@ import com.ltz.mail.IntegrationTestSupport;
 import com.ltz.mail.application.service.MailRetentionService;
 import com.ltz.mail.domain.enums.MailType;
 
+/** Veritabanı kısıtlarının ve saklama temizliğinin gerçek PostgreSQL üzerindeki testleri. */
 class MailSchemaAndRetentionTest extends IntegrationTestSupport {
 
     private static final String INSERT_TERMINAL = """
@@ -29,6 +30,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
     @Autowired
     private MailRetentionService retention;
 
+    /** Verilen durumda ve yaşta, hassas verisi silinmiş bir kayıt ekler. */
     private UUID insertTerminal(String status, int ageDays) {
         UUID key = UUID.randomUUID();
         String sentAt = "SENT".equals(status) ? "now()" : "null";
@@ -36,11 +38,13 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
         return key;
     }
 
+    /** Şablon tablosu veritabanında artık yoktur. */
     @Test
     void templatesLiveInFilesNotInTheDatabase() {
         assertThat(jdbc.queryForObject("select to_regclass('mail_templates') is null", Boolean.class)).isTrue();
     }
 
+    /** Java'daki her e-posta türü veritabanı tür kısıtında izinlidir. */
     @Test
     void everyMailTypeIsAllowedByTheTypeConstraint() {
         for (MailType type : MailType.values()) {
@@ -54,6 +58,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
         }
     }
 
+    /** Adressiz bekleyen kayıt yalnız platform bildiriminde kabul edilir. */
     @Test
     void pendingRowWithoutAnAddressIsOnlyAllowedForPlatformMessages() {
         String insert = """
@@ -95,6 +100,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
                                 now(), now(), now(), now(), 0)"""));
     }
 
+    /** Gizlilik ve tür kısıtlarını ihlal eden satırlar veritabanında reddedilir. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("rejectedInserts")
     void constraintViolatingRowsAreRejected(String scenario, String insert) {
@@ -107,6 +113,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Aynı idempotency anahtarı ikinci kez yazılamaz. */
     @Test
     void idempotencyKeyIsUnique() {
         UUID key = insertTerminal("FAILED", 0);
@@ -119,6 +126,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Bilinmeyen e-posta türü reddedilir. */
     @Test
     void unknownTypeAndStatusAreRejected() {
         String insert = """
@@ -135,6 +143,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Temizlik yalnız süresi dolmuş bitmiş kayıtları siler. */
     @Test
     void retentionRemovesOnlyOldTerminalRows() {
         UUID oldSent = insertTerminal("SENT", 100);
@@ -150,6 +159,7 @@ class MailSchemaAndRetentionTest extends IntegrationTestSupport {
                 Integer.class, recentSent)).isEqualTo(1);
     }
 
+    /** Eski olsa da bekleyen kayıt silinmez. */
     @Test
     void retentionKeepsOldRowsThatAreStillActive() {
         UUID key = UUID.randomUUID();

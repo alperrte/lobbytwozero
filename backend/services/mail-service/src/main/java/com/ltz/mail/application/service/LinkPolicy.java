@@ -25,6 +25,7 @@ public class LinkPolicy {
 
     private final Set<String> allowedHosts;
 
+    /** İzinli host listesini küçük harfe çevirip boşları atarak hazırlar. */
     public LinkPolicy(LinkProperties properties) {
         this.allowedHosts = properties.allowedHosts().stream()
                 .map(host -> host.strip().toLowerCase(Locale.ROOT))
@@ -39,6 +40,10 @@ public class LinkPolicy {
         }
     }
 
+    /**
+     * Bağlantının adres biçimini, kimlik bilgisi içermediğini, host'un izinli olduğunu ve şemanın güvenli olduğunu
+     * denetler.
+     */
     private boolean isAllowed(String link) {
         URI uri;
         try {

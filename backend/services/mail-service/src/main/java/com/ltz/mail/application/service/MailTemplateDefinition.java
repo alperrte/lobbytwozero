@@ -15,6 +15,7 @@ import java.util.List;
 record MailTemplateDefinition(String subject, String kind, String label, String title, String noteKind,
                               List<Block> blocks) {
 
+    /** Blok listesini değiştirilemez kopya olarak saklar. */
     MailTemplateDefinition {
         blocks = List.copyOf(blocks);
     }
@@ -26,14 +27,17 @@ record MailTemplateDefinition(String subject, String kind, String label, String 
 
         private final String key;
 
+        /** Blok türünü şablon dosyasındaki anahtarla eşler. */
         BlockType(String key) {
             this.key = key;
         }
 
+        /** Şablon dosyasında bu bloğu belirten anahtar. */
         String key() {
             return key;
         }
 
+        /** Anahtarın blok türünü döner; tanınmıyorsa {@code null}. */
         static BlockType fromKey(String key) {
             for (BlockType type : values()) {
                 if (type.key.equals(key)) {

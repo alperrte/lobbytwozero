@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 @ConfigurationProperties("ltz.mail.crypto")
 public record CryptoProperties(@NotBlank String payloadKey) {
 
+    /** Şifreleme anahtarını gizler. */
     @Override
     public String toString() {
         return "CryptoProperties[payloadKey=***]";

@@ -105,6 +105,7 @@ public abstract class IntegrationTestSupport {
 
     protected MockMvc mockMvc;
 
+    /** Uygulamayı test veritabanına, sahte JWKS sunucusuna ve test ayarlarına bağlar. */
     @DynamicPropertySource
     static void testProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -137,6 +138,7 @@ public abstract class IntegrationTestSupport {
         resolver.reset();
     }
 
+    /** Rastgele yeni hesap kimliği. */
     protected static UUID newAccount() {
         return UUID.randomUUID();
     }
@@ -146,10 +148,12 @@ public abstract class IntegrationTestSupport {
         return "Bearer " + serviceToken(accountId, scope, UnaryOperator.identity());
     }
 
+    /** Geçerli servis token'ını verilen değişiklikle üretir; hatalı token senaryoları için. */
     protected static String serviceToken(UUID accountId, String scope, UnaryOperator<JWTClaimsSet.Builder> change) {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, change.apply(serviceClaims(accountId, scope)).build());
     }
 
+    /** Geçerli bir Auth servis token'ının claim'lerini hazırlar. */
     protected static JWTClaimsSet.Builder serviceClaims(UUID accountId, String scope) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
@@ -180,6 +184,7 @@ public abstract class IntegrationTestSupport {
         return sign(SIGNING_KEY, ACCESS_TOKEN_TYPE, claims);
     }
 
+    /** Claim'leri verilen anahtar ve token türüyle RS256 imzalar. */
     protected static String sign(RSAKey key, JOSEObjectType type, JWTClaimsSet claims) {
         try {
             JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).type(type).build();
@@ -196,38 +201,45 @@ public abstract class IntegrationTestSupport {
         return platformBearer(PLATFORM_SUBJECT, MAIL_NOTIFY_SCOPE);
     }
 
+    /** Verilen subject ve kapsamla, hesap claim'i olmayan platform token'ı. */
     protected static String platformBearer(String subject, String scope) {
         return "Bearer " + serviceToken(newAccount(), scope, builder -> builder.subject(subject).claim("account_id", null));
     }
 
+    /** Platform bildirimi isteğinin JSON gövdesi. */
     protected static String noticeBody(UUID key, UUID accountId, String title, String message) {
         return """
                 {"idempotencyKey":"%s","accountId":"%s","kind":"INFO","title":"%s","message":"%s"}"""
                 .formatted(key, accountId, title, message);
     }
 
+    /** Doğrulama kodu isteğinin JSON gövdesi. */
     protected static String verificationBody(UUID key, UUID accountId, String email, String code) {
         return """
                 {"idempotencyKey":"%s","accountId":"%s","recipientEmail":"%s","code":"%s","validitySeconds":600}"""
                 .formatted(key, accountId, email, code);
     }
 
+    /** Parola sıfırlama isteğinin JSON gövdesi. */
     protected static String resetBody(UUID key, UUID accountId, String email, String link) {
         return """
                 {"idempotencyKey":"%s","accountId":"%s","recipientEmail":"%s","resetLink":"%s","validitySeconds":900}"""
                 .formatted(key, accountId, email, link);
     }
 
+    /** Güvenlik bildirimi isteğinin JSON gövdesi. */
     protected static String notificationBody(UUID key, UUID accountId, String email, String type) {
         return """
                 {"idempotencyKey":"%s","accountId":"%s","recipientEmail":"%s","type":"%s","occurredAt":"%s"}"""
                 .formatted(key, accountId, email, type, Instant.now());
     }
 
+    /** Idempotency anahtarıyla kuyruk kaydını okur. */
     protected Map<String, Object> messageByKey(UUID idempotencyKey) {
         return jdbc.queryForMap("select * from mail_messages where idempotency_key = ?", idempotencyKey);
     }
 
+    /** Kuyruktaki toplam kayıt sayısı. */
     protected int messageCount() {
         Integer count = jdbc.queryForObject("select count(*) from mail_messages", Integer.class);
         return count == null ? 0 : count;
@@ -239,6 +251,7 @@ public abstract class IntegrationTestSupport {
                 idempotencyKey);
     }
 
+    /** Testte token imzalamak için RSA anahtarı üretir. */
     private static RSAKey generateKey() {
         try {
             return new RSAKeyGenerator(TEST_RSA_BITS).keyID(KEY_ID).generate();
@@ -247,6 +260,7 @@ public abstract class IntegrationTestSupport {
         }
     }
 
+    /** Test anahtarının açık kısmını yayınlayan yerel JWKS sunucusunu başlatır. */
     private static HttpServer startJwksServer() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

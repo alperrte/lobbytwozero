@@ -15,6 +15,7 @@ public class RecordingMailSender implements MailSenderPort {
     private final List<OutgoingMail> sent = new CopyOnWriteArrayList<>();
     private final Deque<MailDeliveryException> failures = new ConcurrentLinkedDeque<>();
 
+    /** Programlanmış hata varsa fırlatır, yoksa e-postayı kaydeder. */
     @Override
     public void send(OutgoingMail mail) {
         MailDeliveryException failure = failures.pollFirst();
@@ -24,14 +25,17 @@ public class RecordingMailSender implements MailSenderPort {
         sent.add(mail);
     }
 
+    /** Sıradaki gönderimin verilen hatayla başarısız olmasını sağlar. */
     public void failNext(MailDeliveryException failure) {
         failures.addLast(failure);
     }
 
+    /** Şimdiye kadar gönderilen e-postaların kopyası. */
     public List<OutgoingMail> sent() {
         return List.copyOf(sent);
     }
 
+    /** Kayıtları ve programlanmış hataları temizler. */
     public void reset() {
         sent.clear();
         failures.clear();

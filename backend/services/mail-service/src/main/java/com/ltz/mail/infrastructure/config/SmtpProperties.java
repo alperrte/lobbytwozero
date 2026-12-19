@@ -22,14 +22,17 @@ public record SmtpProperties(String host, Integer port, String username, String 
     static final int DEV_PORT = 1025;
     static final String DEV_FROM = "no-reply@ltz.local";
 
+    /** SMTP sunucusu tanımlanmış mı. */
     public boolean hostConfigured() {
         return host != null && !host.isBlank();
     }
 
+    /** Kullanılacak sunucu; tanımlı değilse geliştirme için Mailpit. */
     public String effectiveHost() {
         return hostConfigured() ? host.strip() : DEV_HOST;
     }
 
+    /** Kullanılacak aktarım güvenliği; belirtilmemişse gerçek sunucuda STARTTLS, Mailpit'te yok. */
     public SmtpSecurity effectiveSecurity() {
         if (security != null) {
             return security;
@@ -37,6 +40,7 @@ public record SmtpProperties(String host, Integer port, String username, String 
         return hostConfigured() ? SmtpSecurity.STARTTLS : SmtpSecurity.NONE;
     }
 
+    /** Kullanılacak port; belirtilmemişse güvenlik türüne göre seçilir. */
     public int effectivePort() {
         if (port != null) {
             return port;
@@ -51,18 +55,22 @@ public record SmtpProperties(String host, Integer port, String username, String 
         };
     }
 
+    /** Gönderen adresi; tanımlı değilse geliştirme adresi. */
     public String effectiveFromAddress() {
         return fromAddress == null || fromAddress.isBlank() ? DEV_FROM : fromAddress.strip();
     }
 
+    /** Gönderen adresi açıkça tanımlanmış mı. */
     public boolean fromConfigured() {
         return fromAddress != null && !fromAddress.isBlank();
     }
 
+    /** SMTP kimlik doğrulaması kullanılacak mı (kullanıcı adı dolu mu). */
     public boolean authenticated() {
         return username != null && !username.isBlank();
     }
 
+    /** Kullanıcı adı ve parolayı gizleyerek ayarları yazar. */
     @Override
     public String toString() {
         return "SmtpProperties[host=" + host + ", port=" + port + ", username=***, password=***, security=" + security + "]";

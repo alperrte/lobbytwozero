@@ -37,16 +37,19 @@ class SmtpMailSenderTest {
 
     private FakeSmtpServer server;
 
+    /** Her testten önce sahte SMTP sunucusunu açar. */
     @BeforeEach
     void start() throws IOException {
         server = new FakeSmtpServer();
     }
 
+    /** Sahte SMTP sunucusunu kapatır. */
     @AfterEach
     void stop() throws IOException {
         server.close();
     }
 
+    /** E-posta düz metin + HTML ve gömülü logo ile gider. */
     @Test
     void epostaIkiBicimliVeLogoyuGomuluGider() {
         sender(server.port()).send(mail("kullanici@example.test"));
@@ -60,6 +63,7 @@ class SmtpMailSenderTest {
         });
     }
 
+    /** SMTP selamlamasında makine adı değil gönderen alan adı kullanılır. */
     @Test
     void makineAdiYerineGonderenAlanAdiKullanilir() {
         sender(server.port()).send(mail("kullanici@example.test"));
@@ -69,6 +73,7 @@ class SmtpMailSenderTest {
                 .containsPattern("Message-ID: <[^\\n]*@ltz\\.local>"));
     }
 
+    /** Biçimsiz alıcı adresi sunucuya gitmeden kalıcı hata olur. */
     @Test
     void gecersizAliciKaliciHatadir() {
         assertThatThrownBy(() -> sender(server.port()).send(mail("bu bir adres degil")))
@@ -79,6 +84,7 @@ class SmtpMailSenderTest {
         assertThat(server.sessions()).isEmpty();
     }
 
+    /** Sunucunun 5xx yanıtı kalıcı hatadır, kod korunur, adres sızmaz. */
     @Test
     void sunucu5xxVerirseKaliciHatadirVeKodTasir() {
         server.rejectRecipientWith("550 5.1.1 no such user");
@@ -92,6 +98,7 @@ class SmtpMailSenderTest {
                 });
     }
 
+    /** Sunucunun 4xx yanıtı geçici hatadır. */
     @Test
     void sunucu4xxVerirseGeciciHatadir() {
         server.rejectRecipientWith("450 4.2.0 mailbox busy");
@@ -103,6 +110,7 @@ class SmtpMailSenderTest {
                 });
     }
 
+    /** Ulaşılamayan sunucu geçici hatadır. */
     @Test
     void ulasilamayanSunucuGeciciHatadir() throws IOException {
         int closedPort = server.port();
@@ -115,6 +123,7 @@ class SmtpMailSenderTest {
                 });
     }
 
+    /** Yanlış SMTP parolası geçici yapılandırma hatasıdır. */
     @Test
     void yanlisKimlikBilgisiGeciciYapilandirmaHatasidir() {
         SmtpProperties properties = new SmtpProperties("127.0.0.1", server.port(), "kullanici", "parola",
@@ -127,11 +136,13 @@ class SmtpMailSenderTest {
                 });
     }
 
+    /** Verilen porta TLS'siz bağlanan gönderici kurar. */
     private static SmtpMailSender sender(int port) {
         return new SmtpMailSender(new SmtpProperties("127.0.0.1", port, null, null, SmtpSecurity.NONE, null,
                 TIMEOUT, TIMEOUT, TIMEOUT));
     }
 
+    /** Test e-postası oluşturur. */
     private static OutgoingMail mail(String to) {
         return new OutgoingMail(UUID.randomUUID(), to, "Doğrulama kodunuz", "Kod: 123456",
                 "<p>Kod: <b>123456</b></p><img src=\"cid:" + SmtpMailSender.LOGO_CONTENT_ID + "\">");
@@ -140,6 +151,7 @@ class SmtpMailSenderTest {
     /** Tek bağlantılı döngüyle HELO/MAIL/RCPT/DATA/QUIT konuşan minimal SMTP sunucusu. */
     private static final class FakeSmtpServer implements AutoCloseable {
 
+        /** Sunucunun aldığı tek e-posta: alıcı ve ham içerik. */
         record Session(String recipient, String data) {
         }
 
@@ -149,27 +161,33 @@ class SmtpMailSenderTest {
         private final List<String> greetings = new CopyOnWriteArrayList<>();
         private volatile String recipientReply = "250 OK";
 
+        /** Boş bir yerel portta dinlemeye başlar. */
         FakeSmtpServer() throws IOException {
             socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
             acceptor = Thread.ofVirtual().start(this::acceptLoop);
         }
 
+        /** Sunucunun dinlediği port. */
         int port() {
             return socket.getLocalPort();
         }
 
+        /** Teslim alınan e-postalar. */
         List<Session> sessions() {
             return List.copyOf(sessions);
         }
 
+        /** İstemcinin gönderdiği EHLO/HELO satırları. */
         List<String> greetings() {
             return List.copyOf(greetings);
         }
 
+        /** Alıcı komutuna verilecek yanıtı ayarlar (ret senaryoları). */
         void rejectRecipientWith(String reply) {
             recipientReply = reply;
         }
 
+        /** Sunucu kapanana kadar bağlantıları sırayla kabul eder. */
         private void acceptLoop() {
             while (!socket.isClosed()) {
                 try (Socket client = socket.accept()) {
@@ -183,6 +201,7 @@ class SmtpMailSenderTest {
             }
         }
 
+        /** Tek bağlantının okuma ve yazma akışlarını açar. */
         private void serve(Socket client) throws IOException {
             try (BufferedReader in = new BufferedReader(
                          new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
@@ -192,6 +211,7 @@ class SmtpMailSenderTest {
             }
         }
 
+        /** SMTP komutlarını yanıtlar ve gelen e-postayı kaydeder. */
         private void converse(BufferedReader in, BufferedWriter out) throws IOException {
             reply(out, "220 fake ESMTP");
             String recipient = null;
@@ -222,11 +242,13 @@ class SmtpMailSenderTest {
             }
         }
 
+        /** İstemciye tek satır SMTP yanıtı yazar. */
         private static void reply(BufferedWriter out, String text) throws IOException {
             out.write(text + "\r\n");
             out.flush();
         }
 
+        /** Soketi ve kabul iş parçacığını kapatır. */
         @Override
         public void close() throws IOException {
             socket.close();

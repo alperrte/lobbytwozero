@@ -19,6 +19,7 @@ public record VerificationCodeMailRequest(
         @NotNull @Min(60) @Max(3600) Integer validitySeconds,
         @Pattern(regexp = "^(tr|en)$") String locale) {
 
+    /** Loga düşse bile alıcı adresi ve doğrulama kodu görünmesin diye bunları gizler. */
     @Override
     public String toString() {
         return "VerificationCodeMailRequest[idempotencyKey=" + idempotencyKey + ", recipientEmail=***, code=***]";

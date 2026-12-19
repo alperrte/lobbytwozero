@@ -32,24 +32,38 @@ public class MailDeliveryController {
 
     private final MailEnqueueService enqueue;
 
+    /**
+     * {@code POST /internal/v1/mail/verification-codes}: 6 haneli doğrulama kodu e-postasını kuyruğa alır (MAIL-01).
+     */
     @PostMapping(InternalApiPaths.VERIFICATION_CODES)
     public ResponseEntity<Void> verificationCode(@Valid @RequestBody VerificationCodeMailRequest request,
                                                  @AuthenticationPrincipal Jwt token) {
         return accept(request.accountId(), token, MailRequestMapper.toCommand(request));
     }
 
+    /**
+     * {@code POST /internal/v1/mail/password-resets}: parola sıfırlama bağlantısı e-postasını kuyruğa alır (MAIL-02).
+     */
     @PostMapping(InternalApiPaths.PASSWORD_RESETS)
     public ResponseEntity<Void> passwordReset(@Valid @RequestBody PasswordResetMailRequest request,
                                               @AuthenticationPrincipal Jwt token) {
         return accept(request.accountId(), token, MailRequestMapper.toCommand(request));
     }
 
+    /**
+     * {@code POST /internal/v1/mail/account-deletions}: hesap silme onay bağlantısı e-postasını kuyruğa alır
+     * (MAIL-03).
+     */
     @PostMapping(InternalApiPaths.ACCOUNT_DELETIONS)
     public ResponseEntity<Void> accountDeletion(@Valid @RequestBody AccountDeletionMailRequest request,
                                                 @AuthenticationPrincipal Jwt token) {
         return accept(request.accountId(), token, MailRequestMapper.toCommand(request));
     }
 
+    /**
+     * {@code POST /internal/v1/mail/security-notifications}: güvenlik ve hesap durumu bildirimini (parola değişti,
+     * yeni giriş vb.) kuyruğa alır (MAIL-03, MAIL-04).
+     */
     @PostMapping(InternalApiPaths.SECURITY_NOTIFICATIONS)
     public ResponseEntity<Void> securityNotification(@Valid @RequestBody SecurityNotificationMailRequest request,
                                                      @AuthenticationPrincipal Jwt token) {

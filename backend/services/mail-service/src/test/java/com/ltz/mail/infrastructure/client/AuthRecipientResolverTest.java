@@ -43,6 +43,7 @@ class AuthRecipientResolverTest {
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-11-09T12:00:00Z"));
     private AuthRecipientResolver resolver;
 
+    /** Auth'u taklit eden yerel HTTP sunucusunu ve çözücüyü hazırlar. */
     @BeforeEach
     void start() throws IOException {
         contactBody.set("{\"accountId\":\"" + ACCOUNT + "\",\"status\":\"ACTIVE\",\"email\":\"kerem@example.com\","
@@ -63,25 +64,30 @@ class AuthRecipientResolverTest {
         resolver = resolver(SECRET);
     }
 
+    /** Taklit sunucuyu kapatır. */
     @AfterEach
     void stop() {
         server.stop(0);
     }
 
+    /** Verilen gizli anahtarla, saati testten yönetilen bir çözücü kurar. */
     private AuthRecipientResolver resolver(String secret) {
         AuthClientProperties properties = new AuthClientProperties("http://127.0.0.1:" + server.getAddress().getPort(),
                 "mail-service", secret, "/internal/v1/service-tokens", "/internal/v1/accounts/{accountId}/contact");
         Clock clock = new Clock() {
+            /** Test saatinin dilimi UTC'dir. */
             @Override
             public java.time.ZoneId getZone() {
                 return ZoneOffset.UTC;
             }
 
+            /** Dilim değişse de aynı test saati kullanılır. */
             @Override
             public Clock withZone(java.time.ZoneId zone) {
                 return this;
             }
 
+            /** Testin ayarladığı anı döner. */
             @Override
             public Instant instant() {
                 return now.get();
@@ -90,6 +96,7 @@ class AuthRecipientResolverTest {
         return new AuthRecipientResolver(RestClient.builder().baseUrl(properties.baseUrl()).build(), clock, properties);
     }
 
+    /** Taklit sunucudan verilen durum ve gövdeyle yanıt yazar. */
     private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {
         byte[] bytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -100,6 +107,7 @@ class AuthRecipientResolverTest {
         exchange.close();
     }
 
+    /** Yeni token ile iletişim bilgisi alınır, fazladan alanlar yok sayılır. */
     @Test
     void resolvesTheContactWithAFreshTokenAndIgnoresUnknownFields() {
         AccountContact contact = resolver.resolve(ACCOUNT);
@@ -113,6 +121,7 @@ class AuthRecipientResolverTest {
                 .doesNotContain("audience");
     }
 
+    /** Token süresi bitmeye yaklaşana kadar yeniden kullanılır. */
     @Test
     void theTokenIsReusedUntilShortlyBeforeItExpiresThenRenewed() {
         resolver.resolve(ACCOUNT);
@@ -126,6 +135,7 @@ class AuthRecipientResolverTest {
         assertThat(authorizations).containsExactly("Bearer tok-1", "Bearer tok-1", "Bearer tok-2");
     }
 
+    /** Bilinmeyen hesap kalıcı hatadır. */
     @Test
     void unknownAccountIsPermanent() {
         contactStatus.set(404);
@@ -136,6 +146,7 @@ class AuthRecipientResolverTest {
         });
     }
 
+    /** Reddedilen token geçici hatadır ve sonraki çağrıda yenisi alınır. */
     @Test
     void rejectedTokenIsTransientAndForcesANewTokenNextTime() {
         resolver.resolve(ACCOUNT);
@@ -151,6 +162,7 @@ class AuthRecipientResolverTest {
         assertThat(tokenCalls.get()).isEqualTo(2);
     }
 
+    /** {@code 403}, {@code 500} ve bağlantı kopması geçici hatadır. */
     @Test
     void forbiddenServerErrorsAndOutagesAreAllTransient() {
         contactStatus.set(403);
@@ -168,6 +180,7 @@ class AuthRecipientResolverTest {
                 exception -> assertThat(exception.isPermanent()).isFalse());
     }
 
+    /** Token alınamaması geçici hatadır ve gizli anahtar hata mesajına sızmaz. */
     @Test
     void tokenEndpointFailureIsTransientAndNeverLeaksTheSecret() {
         tokenStatus.set(401);
@@ -180,6 +193,7 @@ class AuthRecipientResolverTest {
         assertThat(contactCalls.get()).isZero();
     }
 
+    /** Gizli anahtar yoksa hiçbir istek gönderilmez. */
     @Test
     void missingSecretMeansNotConfiguredAndNoRequestIsSent() {
         AuthRecipientResolver unconfigured = resolver("");
@@ -189,6 +203,7 @@ class AuthRecipientResolverTest {
         assertThat(tokenCalls.get()).isZero();
     }
 
+    /** Adresi olmayan hesap olduğu gibi döner; karar çağırana aittir. */
     @Test
     void accountWithoutAnAddressIsReturnedAsIsForTheCallerToDecide() {
         contactBody.set("{\"accountId\":\"" + ACCOUNT + "\",\"status\":\"ACTIVE\",\"email\":null,\"emailVerified\":false}");
@@ -200,6 +215,7 @@ class AuthRecipientResolverTest {
         assertThat(contact.toString()).doesNotContain("kerem");
     }
 
+    /** Ayar nesnesinin metni gizli anahtarı içermez. */
     @Test
     void propertiesNeverPrintTheSecret() {
         AuthClientProperties properties = new AuthClientProperties("http://auth", "mail-service", SECRET, "/t", "/c");

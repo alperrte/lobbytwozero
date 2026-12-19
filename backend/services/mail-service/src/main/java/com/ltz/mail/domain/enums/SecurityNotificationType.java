@@ -25,10 +25,12 @@ public enum SecurityNotificationType {
 
     private final MailType mailType;
 
+    /** Auth bildirim türünü gönderilecek e-posta türüyle eşler. */
     SecurityNotificationType(MailType mailType) {
         this.mailType = mailType;
     }
 
+    /** Bu bildirim için gönderilecek e-posta türü. */
     public MailType mailType() {
         return mailType;
     }

@@ -7,7 +7,9 @@ public enum MailStatus {
     SENT,
     FAILED;
 
-    /** Terminal durumda tam alıcı adresi ve şifreli içerik tutulmaz (V81 CHECK kısıtı). */
+    /**
+     * Terminal durumda tam alıcı adresi ve şifreli içerik tutulmaz ({@code ck_mail_messages_sensitive_data} kısıtı).
+     */
     public boolean isTerminal() {
         return this == SENT || this == FAILED;
     }

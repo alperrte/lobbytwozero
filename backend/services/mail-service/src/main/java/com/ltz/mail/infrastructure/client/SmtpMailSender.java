@@ -33,10 +33,11 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * SMTP ile teslim (MAIL-10). Gönderici bilerek Spring bean'i değildir (elle kurulur): Boot'un mail health göstergesi
- * devreye girmez ve SMTP kesintisi {@code /actuator/health}'i düşürmez. TLS ayarlanabilir, sunucu kimliği
- * doğrulanır; üretimde {@code NONE} reddedilir ({@code MailStartupGuard}). E-posta {@code multipart/alternative}
- * (düz metin + HTML) gider, LTZ logosu inline (CID) eklenir; izleme pikseli veya uzak görsel yoktur.
+ * SMTP ile teslim (MAIL-10). İçteki {@code JavaMailSenderImpl} bilerek bean yapılmaz, burada elle kurulur: böylece
+ * Boot'un mail health göstergesi devreye girmez ve SMTP kesintisi {@code /actuator/health}'i düşürmez. TLS
+ * ayarlanabilir, sunucu kimliği doğrulanır; üretimde {@code NONE} reddedilir ({@code MailStartupGuard}). E-posta
+ * {@code multipart/alternative} (düz metin + HTML) gider,
+ * LTZ logosu inline (CID) eklenir; izleme pikseli veya uzak görsel yoktur.
  *
  * <p>Hata sınıflandırması: bağlantı/zaman aşımı/kimlik doğrulama/4xx geçici; 5xx ve geçersiz alıcı kalıcıdır. Hata
  * mesajları sağlayıcı yanıtını (alıcı adresi içerebilir) taşımaz; yalnız SMTP durum kodu ve sabit bir kod döner.
@@ -56,6 +57,7 @@ public class SmtpMailSender implements MailSenderPort {
     private final InternetAddress from;
     private final byte[] logo;
 
+    /** Gönderen adresini, SMTP istemcisini ve logoyu açılışta bir kez hazırlar. */
     public SmtpMailSender(SmtpProperties properties) {
         this.from = parseFrom(properties.effectiveFromAddress());
         this.mailSender = buildSender(properties, from.getAddress());
@@ -64,6 +66,7 @@ public class SmtpMailSender implements MailSenderPort {
                 properties.effectivePort(), properties.effectiveSecurity());
     }
 
+    /** E-postayı SMTP'ye teslim eder; hataları geçici veya kalıcı {@code MailDeliveryException}'a çevirir. */
     @Override
     public void send(OutgoingMail mail) {
         MimeMessage message = buildMessage(mail);
@@ -79,6 +82,7 @@ public class SmtpMailSender implements MailSenderPort {
         }
     }
 
+    /** Düz metin + HTML ve gömülü logo içeren MIME mesajını kurar; geçersiz alıcı kalıcı hatadır. */
     private MimeMessage buildMessage(OutgoingMail mail) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -98,6 +102,7 @@ public class SmtpMailSender implements MailSenderPort {
         }
     }
 
+    /** SMTP yanıt koduna bakar: 5xx kalıcı, 4xx veya kodsuz hata geçicidir. */
     private static MailDeliveryException classify(MailSendException exception) {
         Integer code = replyCode(exception);
         if (code == null) {
@@ -129,6 +134,7 @@ public class SmtpMailSender implements MailSenderPort {
         return null;
     }
 
+    /** Host, port, TLS, kimlik doğrulama ve zaman aşımı ayarlarıyla Jakarta Mail istemcisini kurar. */
     private static JavaMailSenderImpl buildSender(SmtpProperties properties, String fromAddress) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         SmtpSecurity security = properties.effectiveSecurity();
@@ -164,6 +170,7 @@ public class SmtpMailSender implements MailSenderPort {
         return sender;
     }
 
+    /** Gönderen adresine "LTZ" görünen adını ekler. */
     private static InternetAddress parseFrom(String address) {
         try {
             return new InternetAddress(address, SENDER_NAME, ENCODING);
@@ -172,6 +179,7 @@ public class SmtpMailSender implements MailSenderPort {
         }
     }
 
+    /** E-postaya gömülecek logo görselini classpath'ten okur. */
     private static byte[] loadLogo() {
         try (InputStream stream = new ClassPathResource(LOGO_RESOURCE).getInputStream()) {
             return stream.readAllBytes();

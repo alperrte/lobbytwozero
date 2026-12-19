@@ -51,6 +51,7 @@ public class MailDeliveryAttempt {
     @Column(name = "duration_ms", nullable = false, updatable = false)
     private int durationMs;
 
+    /** Yeni kimlikle bir deneme satırı oluşturur; sonradan güncellenmez. */
     public MailDeliveryAttempt(UUID messageId, int attemptNo, Instant attemptedAt, AttemptResult result,
                                Integer smtpCode, String errorCode, int durationMs) {
         this.id = UUID.randomUUID();

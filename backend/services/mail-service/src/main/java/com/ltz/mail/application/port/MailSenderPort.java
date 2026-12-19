@@ -6,5 +6,6 @@ package com.ltz.mail.application.port;
  */
 public interface MailSenderPort {
 
+    /** Hazır e-postayı teslim eder. */
     void send(OutgoingMail mail);
 }

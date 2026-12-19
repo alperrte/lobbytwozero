@@ -19,6 +19,7 @@ import com.ltz.mail.IntegrationTestSupport;
 /** Platform kapısı ({@code POST /internal/v1/mail/notices}): yetki, doğrulama, idempotency, hız sınırı, saklama. */
 class NoticeControllerTest extends IntegrationTestSupport {
 
+    /** Bildirim ucuna verilen yetki başlığı ve gövdeyle istek atar. */
     private ResultActions send(String authorization, String body) throws Exception {
         var request = post(InternalApiPaths.NOTICES).contentType(MediaType.APPLICATION_JSON).content(body);
         if (authorization != null) {
@@ -27,10 +28,12 @@ class NoticeControllerTest extends IntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
+    /** Kayıtlı platform servisinin token'ıyla bildirim ister. */
     private ResultActions postNotice(UUID key, UUID account, String title, String message) throws Exception {
         return send(platformBearer(), noticeBody(key, account, title, message));
     }
 
+    /** Sabit başlık ve mesajlı gövdeye ek alanlar ekler. */
     private static String body(UUID key, UUID account, String extraFields) {
         return """
                 {"idempotencyKey":"%s","accountId":"%s","kind":"INFO","title":"Başlık","message":"Mesaj"%s}"""
@@ -39,6 +42,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- kabul ve saklama
 
+    /** Bildirim kuyruğa adressiz ve içeriği şifreli yazılır; adres bu aşamada Auth'tan sorulmaz. */
     @Test
     void noticeIsQueuedWithoutStoringAnyRecipientAddress() throws Exception {
         UUID account = newAccount();
@@ -59,6 +63,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(resolver.calls()).as("adres istekte değil gönderim anında çözülür").isZero();
     }
 
+    /** İzinli bağlantılı düğmesi olan bildirim kabul edilir. */
     @Test
     void actionButtonWithAnAllowedLinkIsAccepted() throws Exception {
         UUID account = newAccount();
@@ -72,6 +77,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- kimlik ve yetki
 
+    /** Token'sız ya da kullanıcı token'lı istek reddedilir. */
     @Test
     void registeredCallerWithoutAnyTokenOrWithAUserTokenIsRejected() throws Exception {
         UUID account = newAccount();
@@ -82,6 +88,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** İzin tablosunda olmayan servis, imzası ve kapsamı geçerli olsa da reddedilir. */
     @Test
     void unregisteredServiceTokenIsRejectedEvenWithAValidSignatureAndScope() throws Exception {
         String body = noticeBody(UUID.randomUUID(), newAccount(), "T", "M");
@@ -90,6 +97,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Auth platform kapısını, platform servisleri de Auth'un uçlarını kullanamaz. */
     @Test
     void authCannotUseThePlatformGateAndPlatformCallersCannotUseTheAuthGate() throws Exception {
         UUID account = newAccount();
@@ -114,6 +122,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Auth istemcisi yapılandırılmamışsa platform kapısı {@code 503} döner. */
     @Test
     void platformGateIsClosedWhileAuthClientIsNotConfigured() throws Exception {
         resolver.setConfigured(false);
@@ -125,6 +134,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- içerik doğrulaması
 
+    /** Boş, fazla uzun ya da bilinmeyen alanlı içerik reddedilir ve kayıt oluşmaz. */
     @Test
     void invalidContentIsRejectedWithoutQueueingAnything() throws Exception {
         UUID account = newAccount();
@@ -142,6 +152,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Kontrol ve yön değiştirme karakterleri reddedilir; mesajdaki satır sonu kabul edilir. */
     @Test
     void controlAndDirectionOverrideCharactersAreRejected() throws Exception {
         UUID account = newAccount();
@@ -157,6 +168,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(1);
     }
 
+    /** Düğme yazısı ve bağlantısı birlikte gelmeli, bağlantı izinli olmalıdır. */
     @Test
     void actionLabelAndLinkMustComeTogetherAndLinkMustBeAllowed() throws Exception {
         UUID account = newAccount();
@@ -176,6 +188,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- idempotency ve hız sınırı
 
+    /** Aynı anahtar ve içerik tek kayıt açar; farklı içerik {@code 409} alır. */
     @Test
     void sameKeyAndContentIsAcceptedOnceAndDifferentContentConflicts() throws Exception {
         UUID account = newAccount();
@@ -189,6 +202,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(1);
     }
 
+    /** Hesap başına saatlik sınır dolunca {@code 429}; aynı isteğin tekrarı sınıra sayılmaz. */
     @Test
     void accountRateLimitAppliesPerCallerAndAccountButNotToRepeats() throws Exception {
         UUID account = newAccount();
@@ -207,6 +221,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(4);
     }
 
+    /** Çağıran başına toplam sınır farklı hesaplara yayılan istekleri de durdurur. */
     @Test
     void callerRateLimitCapsTheTotalAcrossAccounts() throws Exception {
         for (int index = 0; index < 6; index++) {
@@ -219,6 +234,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- hesap silme
 
+    /** Hesap silme platform bildirimlerini de kaldırır. */
     @Test
     void accountErasureAlsoRemovesPlatformNotices() throws Exception {
         UUID account = newAccount();
@@ -234,6 +250,7 @@ class NoticeControllerTest extends IntegrationTestSupport {
 
     // ---------------------------------------------------------------- silinen hesap
 
+    /** Silinmiş hesaba bildirim {@code 202} alır ama saklanmaz. */
     @Test
     void noticeForAnErasedAccountIsAcceptedButNeverStored() throws Exception {
         UUID account = newAccount();

@@ -19,6 +19,7 @@ public record AccountDeletionMailRequest(
         @NotNull @Min(60) @Max(86400) Integer validitySeconds,
         @Pattern(regexp = "^(tr|en)$") String locale) {
 
+    /** Loga düşse bile alıcı adresi ve onay bağlantısı görünmesin diye bunları gizler. */
     @Override
     public String toString() {
         return "AccountDeletionMailRequest[idempotencyKey=" + idempotencyKey

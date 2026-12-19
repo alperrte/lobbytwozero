@@ -13,15 +13,18 @@ public enum MailErrorCode {
     private final int httpStatus;
     private final String detail;
 
+    /** Her hata kodunu HTTP durumu ve istemciye gösterilecek açıklamayla eşler. */
     MailErrorCode(int httpStatus, String detail) {
         this.httpStatus = httpStatus;
         this.detail = detail;
     }
 
+    /** Yanıtta kullanılacak HTTP durum kodu. */
     public int httpStatus() {
         return httpStatus;
     }
 
+    /** Yanıtta kullanılacak, kişisel veri içermeyen açıklama. */
     public String detail() {
         return detail;
     }

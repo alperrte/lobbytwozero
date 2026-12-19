@@ -26,6 +26,7 @@ public record PlatformProperties(Map<String, Caller> callers) {
     private static final Pattern CALLER_NAME = Pattern.compile("[a-z][a-z0-9-]{1,38}");
     private static final String SUBJECT_PREFIX = "svc:";
 
+    /** Çağıran adlarını doğrular; {@code auth-service} platform çağıranı olamaz. */
     public PlatformProperties {
         callers = callers == null ? Map.of() : Map.copyOf(callers);
         callers.keySet().forEach(name -> {
@@ -56,6 +57,7 @@ public record PlatformProperties(Map<String, Caller> callers) {
         static final int DEFAULT_ACCOUNT_PER_HOUR = 5;
         static final int DEFAULT_CALLER_PER_HOUR = 500;
 
+        /** Verilmeyen sınırlara varsayılanı atar; sınırlar pozitif olmalıdır. */
         public Caller {
             accountPerHour = accountPerHour == null ? DEFAULT_ACCOUNT_PER_HOUR : accountPerHour;
             callerPerHour = callerPerHour == null ? DEFAULT_CALLER_PER_HOUR : callerPerHour;

@@ -33,7 +33,8 @@ import com.nimbusds.jwt.proc.JWTClaimsSetVerifier;
 /**
  * Servis token'larını Auth Service'in JWKS anahtarıyla bu serviste yeniden doğrular (Gateway'e güvenilmez). Yalnız RS256
  * kabul edilir (alg=none/HS256 reddedilir). Mail Service'in tek token türü {@code svc+jwt}'dir: {@code typ}, {@code iss},
- * {@code aud=mail-service}, {@code sub=svc:auth-service}, {@code jti}, {@code iat} zorunlu ve ömür en fazla 60 sn
+ * {@code aud=mail-service}, {@code sub} (Auth ya da platform izin tablosundaki servis), {@code jti}, {@code iat}
+ * zorunlu ve ömür en fazla 60 sn
  * (docs-auth/servis-sozlesmeleri.md §3). Kullanıcı token'ı ({@code at+jwt}) {@code typ} nedeniyle reddedilir. Kapsam
  * ({@code scope}) yetkilendirme kuralında denetlenir.
  */
@@ -53,6 +54,7 @@ public class JwtConfig {
         }
     };
 
+    /** Servis token'larını Auth'un JWKS anahtarıyla doğrulayan çözücüyü kurar. */
     @Bean
     JwtDecoder serviceTokenDecoder(AuthProperties properties, PlatformProperties platform, Clock clock) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.jwksUri())
@@ -78,6 +80,10 @@ public class JwtConfig {
         return Set.copyOf(subjects);
     }
 
+    /**
+     * İmza dışındaki kuralların tamamı: süre, issuer, tür, audience, zorunlu claim'ler, izinli çağıran ve en fazla
+     * ömür.
+     */
     public static OAuth2TokenValidator<Jwt> serviceTokenValidator(String issuer, String serviceAudience, Clock clock,
                                                                   Set<String> allowedSubjects) {
         JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
