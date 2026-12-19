@@ -80,6 +80,7 @@ class ProjectionEventHandler {
         return first && second;
     }
 
+    /** Yükteki kullanıcı kimliğini okur ve zarftakiyle aynı olduğunu denetler. */
     private static UUID subject(IncomingEvent event) {
         UUID userId = EventPayload.uuid(event.payload(), "userId");
         if (!userId.equals(event.aggregateId())) {

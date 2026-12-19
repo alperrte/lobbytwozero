@@ -26,11 +26,13 @@ public class PrivacyController {
 
     private final PrivacyService privacy;
 
+    /** Kendi gizlilik ayarlarımı döner. */
     @GetMapping(UserApiPaths.ME_PRIVACY)
     public ResponseEntity<PrivacySettingsResponse> get(@AuthenticationPrincipal Jwt token) {
         return noStore(PrivacySettingsResponse.from(privacy.get(userId(token))));
     }
 
+    /** Gizlilik ayarlarımın tamamını yazar. */
     @PutMapping(UserApiPaths.ME_PRIVACY)
     public ResponseEntity<PrivacySettingsResponse> update(@AuthenticationPrincipal Jwt token,
                                                           @Valid @RequestBody UpdatePrivacyRequest request) {
@@ -39,10 +41,12 @@ public class PrivacyController {
         return noStore(PrivacySettingsResponse.from(privacy.update(userId(token), command)));
     }
 
+    /** Token'ın {@code sub} değerinden kullanıcı kimliğini çıkarır. */
     private static UUID userId(Jwt token) {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Yanıtı {@code Cache-Control: no-store} ile sarar. */
     private static ResponseEntity<PrivacySettingsResponse> noStore(PrivacySettingsResponse body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

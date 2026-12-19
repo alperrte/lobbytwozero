@@ -44,11 +44,13 @@ public class RecommendationCandidateService {
 
     /** Aday sayfası ve varsa sonraki sayfa imleci. */
     public record CandidatePage(List<UserProfile> candidates, UUID nextCursor) {
+        /** Adayı olmayan sayfa. */
         static CandidatePage empty() {
             return new CandidatePage(List.of(), null);
         }
     }
 
+    /** İzleyici uygunsa süzgeçlere uyan adayları imleçli sayfa olarak döner. */
     @Transactional(readOnly = true)
     public CandidatePage candidates(UUID viewer, Integer limit, UUID cursor, String genre, String platform,
             boolean excludeFriends) {
@@ -66,6 +68,7 @@ public class RecommendationCandidateService {
         return new CandidatePage(List.copyOf(page), more ? page.getLast().getUserId() : null);
     }
 
+    /** İzleyici aktif, kurulumu tamam ve rızası açık mı. */
     private boolean eligibleViewer(UUID viewer) {
         return profiles.findById(viewer)
                 .filter(profile -> profile.getAccountStatus() == AccountStatus.ACTIVE && profile.isOnboardingCompleted())
@@ -74,6 +77,7 @@ public class RecommendationCandidateService {
                 .isPresent();
     }
 
+    /** İstenen sayfa boyutunu doğrular; verilmemişse varsayılanı döner. */
     private static int pageSize(Integer limit) {
         if (limit == null) {
             return DEFAULT_LIMIT;

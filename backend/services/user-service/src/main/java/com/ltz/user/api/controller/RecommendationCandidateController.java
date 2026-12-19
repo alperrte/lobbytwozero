@@ -36,6 +36,7 @@ public class RecommendationCandidateController {
 
     private final RecommendationCandidateService candidates;
 
+    /** Recommendation'a, oyuncu için önerilebilecek adayların tercih sinyallerini sayfa sayfa döner. */
     @GetMapping(InternalApiPaths.RECOMMENDATION_CANDIDATES)
     public ResponseEntity<RecommendationCandidatesResponse> candidates(@PathVariable UUID accountId,
             @RequestParam(required = false) Integer limit, @RequestParam(required = false) UUID cursor,

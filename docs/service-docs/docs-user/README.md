@@ -17,6 +17,7 @@ Görev kimlikleri: `LTZ-KER-USER-01..04` (USER-01..13). Tek API sözleşmesi [do
 ## Dizin
 
 - [AKIS.md](AKIS.md) — akış özeti: giriş noktaları, ana akışlar, önemli sınıflar
+- [migrations.md](migrations.md) — tablolar, kolonlar ve V71–V78'in ne yaptığı
 - [decisions/kararlar.md](decisions/kararlar.md) — proje sahibi kararları ve ertelenen/kapsam dışı maddeler
 - [progress/LTZ-KER-USER-01.md](progress/LTZ-KER-USER-01.md) — faz 1 ilerleme ve test kanıtı
 - [progress/LTZ-KER-USER-02.md](progress/LTZ-KER-USER-02.md) — faz 2 ilerleme ve test kanıtı

@@ -12,10 +12,12 @@ import com.ltz.user.domain.enums.LinkedProvider;
 public record LinkedAccountView(LinkedProvider provider, boolean linked, String externalId, String profileUrl,
                                 boolean showOnProfile, Instant linkedAt, long version) {
 
+    /** Hiç bağlanmamış sağlayıcı için boş görünüm (sürüm 0). */
     static LinkedAccountView unlinked(LinkedProvider provider) {
         return new LinkedAccountView(provider, false, null, null, false, null, 0);
     }
 
+    /** Kaydı görünüme çevirir; bağlantı kaldırılmışsa kimlik alanları boş kalır ama sürüm korunur. */
     static LinkedAccountView of(LinkedAccount account) {
         if (!account.isActive()) {
             return new LinkedAccountView(account.getProvider(), false, null, null, false, null, account.getVersion());

@@ -38,6 +38,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ UserRegistered
 
+    /** Kayıt olayı profili açar ve kullanıcı adını yazar. */
     @Test
     void userRegisteredProfiliAcarVeKullaniciAdiniYazar() throws Exception {
         UUID account = newUser();
@@ -54,6 +55,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 account)).isEqualTo("ACTIVE");
     }
 
+    /** Profil varsa kayıt olayı yalnız kullanıcı adını doldurur. */
     @Test
     void userRegisteredVarOlanProfildeSadeceKullaniciAdiniDoldurur() throws Exception {
         UUID account = newUser();
@@ -68,6 +70,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 account)).isEqualTo("oyuncu");
     }
 
+    /** Olayla gelen kullanıcı adı {@code /me} yanıtında görünür. */
     @Test
     void userRegisteredKullaniciAdiGelinceProfilMeUcundaGorunur() throws Exception {
         UUID account = newUser();
@@ -79,6 +82,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.username").value("gorunen"));
     }
 
+    /** Üyelik tarihi olayın gerçekleşme zamanından alınır. */
     @Test
     void userRegisteredUyelikTarihiniOlayZamanindanYazar() throws Exception {
         UUID account = newUser();
@@ -90,6 +94,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(memberSinceOf(account)).isEqualTo(registeredAt);
     }
 
+    /** Olay gelmeden açılan profilde üyelik tarihi açılış anıdır. */
     @Test
     void uyelikTarihiOlayGelmedenOnceProfilinAcildigiAniGosterir() throws Exception {
         UUID account = newUser();
@@ -100,6 +105,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.memberSince").isNotEmpty());
     }
 
+    /** Geç gelen kayıt olayı üyelik tarihini geriye çeker. */
     @Test
     void gecKalanKayitOlayiTembelAcilanProfildeUyelikTarihiniDuzeltir() throws Exception {
         UUID account = newUser();
@@ -115,6 +121,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.memberSince").value(registeredAt.toString()));
     }
 
+    /** Daha geç zamanlı ikinci kayıt olayı üyelik tarihini ileri almaz. */
     @Test
     void ikinciKayitOlayiDahaGecZamanlaUyelikTarihiniIleriAlmaz() throws Exception {
         UUID account = newUser();
@@ -128,6 +135,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(memberSinceOf(account)).isEqualTo(first);
     }
 
+    /** Gelecek tarihli kayıt zamanı şimdiyle sınırlanır. */
     @Test
     void gelecekteBirKayitZamaniSimdiyleSinirlanir() throws Exception {
         UUID account = newUser();
@@ -139,6 +147,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(memberSinceOf(account)).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
     }
 
+    /** Kayıt olayı yasaklı hesabı yeniden etkinleştirmez. */
     @Test
     void userRegisteredBannedOlanHesabiTekrarAktifYapmaz() throws Exception {
         UUID account = newUser();
@@ -156,6 +165,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ tekilleştirme
 
+    /** Aynı olay kimliği ikinci kez gelirse {@code DUPLICATE} döner ve uygulanmaz. */
     @Test
     void ayniEventIdIkinciKezGelirseDuplicate() throws Exception {
         UUID account = newUser();
@@ -174,6 +184,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 account)).isEqualTo("Elle");
     }
 
+    /** Aynı olayın eşzamanlı teslimlerinden yalnız biri işlenir. */
     @Test
     void eszamanliAyniOlayBirIslenirDigeriDuplicate() throws Exception {
         UUID account = newUser();
@@ -197,6 +208,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isEqualTo(1);
     }
 
+    /** Geçersiz yüklü olay inbox'a yazılmaz; düzeltilince işlenebilir. */
     @Test
     void gecersizYukIsleninisSayilmazInboxaYazilmaz() throws Exception {
         UUID account = newUser();
@@ -215,6 +227,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ AccountStatusChanged
 
+    /** Durum olayı mevcut profilin durumunu günceller. */
     @Test
     void statusChangedVarOlanProfilinDurumunuGunceller() throws Exception {
         UUID account = newUser();
@@ -226,6 +239,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(statusOf(account)).isEqualTo("SUSPENDED");
     }
 
+    /** Daha eski tarihli durum olayı yenisini ezmez. */
     @Test
     void statusChangedEskiOlayYeniDurumuEzmez() throws Exception {
         UUID account = newUser();
@@ -244,6 +258,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(statusOf(account)).isEqualTo("ACTIVE");
     }
 
+    /** Profil yokken kısıtlayıcı durum kaydedilir. */
     @Test
     void statusChangedProfilYokkenKisitlayiciDurumKaydedilir() throws Exception {
         UUID account = newUser();
@@ -254,6 +269,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(statusOf(account)).isEqualTo("BANNED");
     }
 
+    /** Profil yokken {@code ACTIVE} durumu profil oluşturmaz. */
     @Test
     void statusChangedProfilYokkenActiveProfilOlusturmaz() throws Exception {
         UUID account = newUser();
@@ -264,6 +280,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Tanımsız durum değeri profili değiştirmez. */
     @Test
     void statusChangedTanimsizDurumProfiliDegistirmez() throws Exception {
         UUID account = newUser();
@@ -277,6 +294,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ AccountEmailChanged ve bilinmeyen tür
 
+    /** E-posta değişikliği olayı kabul edilir ama profili değiştirmez. */
     @Test
     void emailChangedKabulEdilirAmaProfiliDegistirmez() throws Exception {
         UUID account = newUser();
@@ -290,6 +308,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(statusOf(account)).isEqualTo("ACTIVE");
     }
 
+    /** Bilinmeyen olay türü {@code IGNORED} döner ve kaydedilmez. */
     @Test
     void bilinmeyenOlayTuruIgnoredVeKaydedilmez() throws Exception {
         UUID account = newUser();
@@ -306,6 +325,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ doğrulama (400)
 
+    /** Olay türünün üreticisi olmayan servisten gelen olay {@code 400} alır. */
     @Test
     void ureticiOlayTuruyleEslesmezse400() throws Exception {
         UUID account = newUser();
@@ -319,6 +339,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Yükteki {@code accountId} ile {@code aggregateId} uyuşmazsa {@code 400} döner. */
     @Test
     void yukteAccountIdAggregateIdIleUyusmazsa400() throws Exception {
         UUID account = newUser();
@@ -332,6 +353,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(other)).isZero();
     }
 
+    /** Desteklenmeyen olay sürümü {@code 400} döner. */
     @Test
     void desteklenmeyenSurum400() throws Exception {
         UUID account = newUser();
@@ -341,6 +363,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 eventToken(account, UnaryOperator.identity())).andExpect(status().isBadRequest());
     }
 
+    /** Zarfta tanımsız alan {@code 400} döner. */
     @Test
     void zarfaTanimsizAlanEklenirse400() throws Exception {
         UUID account = newUser();
@@ -349,6 +372,7 @@ class InternalEventTest extends IntegrationTestSupport {
         send(body, eventToken(account, UnaryOperator.identity())).andExpect(status().isBadRequest());
     }
 
+    /** Zorunlu alanları eksik zarf {@code 400} döner. */
     @Test
     void zarfEksikAlanlarla400() throws Exception {
         UUID account = newUser();
@@ -358,6 +382,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
+    /** Boyut sınırını aşan gövde {@code 413} döner. */
     @Test
     void asiriBuyukGovde413() throws Exception {
         UUID account = newUser();
@@ -368,6 +393,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik ve yetki
 
+    /** Token'sız olay {@code 401} alır. */
     @Test
     void tokensiz401() throws Exception {
         mockMvc.perform(post(InternalApiPaths.EVENTS).contentType(MediaType.APPLICATION_JSON)
@@ -375,6 +401,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Kullanıcı token'ı olay girişinde {@code 401} alır. */
     @Test
     void kullaniciTokeni401() throws Exception {
         UUID account = newUser();
@@ -385,6 +412,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Silme kapsamlı token olay gönderemez. */
     @Test
     void yanlisKapsam403SilmeKapsamiOlayGirisineYetmez() throws Exception {
         UUID account = newUser();
@@ -395,6 +423,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Auth dışındaki servis Auth adına olay yayınlayamaz. */
     @Test
     void baskaServisAuthAdinaOlayYayinlayamaz403() throws Exception {
         UUID account = newUser();
@@ -405,6 +434,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Token başka hesaba bağlıysa ya da hesaba bağlı değilse {@code 403} döner. */
     @Test
     void tokenBaskaHesabaBagliysaVeyaBaglidegilse403() throws Exception {
         UUID account = newUser();
@@ -417,6 +447,7 @@ class InternalEventTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Yanlış audience'lı token {@code 401} alır. */
     @Test
     void yanlisAudience401() throws Exception {
         UUID account = newUser();
@@ -425,6 +456,7 @@ class InternalEventTest extends IntegrationTestSupport {
                 eventToken(account, claims -> claims.audience("community-service"))).andExpect(status().isUnauthorized());
     }
 
+    /** Olay ucu GET ile açılmaz. */
     @Test
     void olayUcuGetIleAcilmaz() throws Exception {
         mockMvc.perform(get(InternalApiPaths.EVENTS)
@@ -434,6 +466,7 @@ class InternalEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Verilen token'la olay gövdesini gönderir. */
     private ResultActions send(String body, String token) throws Exception {
         return mockMvc.perform(post(InternalApiPaths.EVENTS)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -441,35 +474,42 @@ class InternalEventTest extends IntegrationTestSupport {
                 .content(body));
     }
 
+    /** Profilin hesap durumunu okur. */
     private String statusOf(UUID account) {
         return jdbc.queryForObject("select account_status from user_profiles where user_id = ?", String.class, account);
     }
 
+    /** Profilin üyelik tarihini okur. */
     private Instant memberSinceOf(UUID account) {
         return jdbc.queryForObject("select member_since from user_profiles where user_id = ?", OffsetDateTime.class,
                 account).toInstant();
     }
 
+    /** Kayıt olayının JSON zarfını kurar. */
     private static String registered(UUID eventId, UUID account, String username) {
         return envelope(eventId, USER_REGISTERED, "auth-service", account,
                 "{\"accountId\":\"%s\",\"username\":\"%s\"}".formatted(account, username), 1);
     }
 
+    /** Verilen gerçekleşme zamanıyla kayıt olayı zarfı. */
     private static String registered(UUID eventId, UUID account, String username, Instant occurredAt) {
         return envelope(eventId, USER_REGISTERED, "auth-service", account,
                 "{\"accountId\":\"%s\",\"username\":\"%s\"}".formatted(account, username), 1, occurredAt);
     }
 
+    /** Hesap durumu değişikliği olayının zarfı. */
     private static String statusChanged(UUID eventId, UUID account, String status, Instant occurredAt) {
         return envelope(eventId, STATUS_CHANGED, "auth-service", account,
                 "{\"accountId\":\"%s\",\"status\":\"%s\"}".formatted(account, status), 1, occurredAt);
     }
 
+    /** Şimdiki zamanla olay zarfı kurar. */
     private static String envelope(UUID eventId, String type, String producer, UUID aggregate, String payload,
                                    int version) {
         return envelope(eventId, type, producer, aggregate, payload, version, Instant.now());
     }
 
+    /** Tüm alanları verilen olay zarfını kurar. */
     private static String envelope(UUID eventId, String type, String producer, UUID aggregate, String payload,
                                    int version, Instant occurredAt) {
         return """

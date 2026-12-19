@@ -23,6 +23,7 @@ class NoCookieAuthenticationTest {
     private static final Pattern COOKIE_READ = Pattern.compile(
             "getCookies\\s*\\(|@CookieValue|WebUtils\\s*\\.\\s*getCookie|BearerTokenResolver|CookieBearer");
 
+    /** Ana kodda çerezden kimlik okuyan sınıf yoktur. */
     @Test
     void servisCerezdenKimlikOkumaz() throws IOException {
         assertThat(MAIN_SOURCES).isDirectory();
@@ -37,12 +38,14 @@ class NoCookieAuthenticationTest {
         }
     }
 
+    /** CSRF kapatma gerekçesi {@code SecurityConfig} içinde yazılıdır. */
     @Test
     void csrfKararinaDairGerekceSecurityConfigteYazilidir() throws IOException {
         Path config = MAIN_SOURCES.resolve(Path.of("com", "ltz", "user", "infrastructure", "config", "SecurityConfig.java"));
         assertThat(Files.readString(config)).contains("Gateway").contains("csrf");
     }
 
+    /** Kaynak dosyada çerez okuma ifadesi var mı. */
     private static boolean readsCookies(Path path) {
         try {
             return COOKIE_READ.matcher(Files.readString(path)).find();

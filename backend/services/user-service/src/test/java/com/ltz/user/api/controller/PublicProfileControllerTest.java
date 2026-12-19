@@ -25,6 +25,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ misafir (K5)
 
+    /** Misafir varsayılan ayarlarda yalnız temel kartı görür. */
     @Test
     void misafirVarsayilandaYalnizTemelKartiGorur() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -42,6 +43,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.summary.friends.status").value("HIDDEN"));
     }
 
+    /** Ayrıntılı misafir izninde ayrıntılar ve herkese açık bölümler görünür. */
     @Test
     void misafirAyrintiliIzindeAyrintiVePublicBolumleriGorur() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -59,6 +61,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ üye, arkadaş, sahip
 
+    /** Üye ayrıntıları ve herkese açık bölümleri görür, arkadaşlara özel olanları görmez. */
     @Test
     void uyeAyrintiVePublicBolumleriGorurFriendsBolumleriniGormez() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -74,6 +77,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.summary.reviews.status").value("UNAVAILABLE"));
     }
 
+    /** Arkadaş, arkadaşlara özel bölümleri görür; gizli olanları görmez. */
     @Test
     void arkadasFriendsBolumleriniGorurPrivateGormez() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -88,6 +92,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.summary.friends.status").value("UNAVAILABLE"));
     }
 
+    /** Sahip tüm bölümleri görür. */
     @Test
     void sahipHerSeyiGorur() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -101,6 +106,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.visible.performance").value(true));
     }
 
+    /** Gizli kütüphane sayıları saklanır, profil görünür kalır. */
     @Test
     void privateKutuphaneUyeyeVeArkadasaGizliProfilYineGorunur() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -117,6 +123,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
         view(owner, null).andExpect(jsonPath("$.summary.library.status").value("HIDDEN"));
     }
 
+    /** Sayaç verisi varsa özet sayıları gösterilir. */
     @Test
     void ozetSayilariKaynaktanGelirseGosterilir() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -132,6 +139,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ gizleme: engel, durum, yokluk
 
+    /** Engel iki yönde de profili yok gibi gösterir. */
     @Test
     void engelHerIkiYondeProfiliGizler404AyniYanit() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -146,6 +154,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
         view(owner, newUser()).andExpect(status().isOk());
     }
 
+    /** Kapalı hesap durumları {@code 404} döner; askıdaki görünür. */
     @Test
     void yasakliDevreDisiVeSilinmekteOlanHesap404AskidakiGorunur() throws Exception {
         for (String hidden : new String[] {"BANNED", "DISABLED", "DELETION_REQUESTED", "PENDING_VERIFICATION"}) {
@@ -158,6 +167,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));
     }
 
+    /** Kaldırılmış engel profili gizlemez. */
     @Test
     void kaldirilmisEngelArtikGizlemez() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -170,6 +180,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kullanıcı adıyla
 
+    /** Kullanıcı adıyla arama harf büyüklüğüne duyarsızdır; geçersiz ad {@code 404} döner. */
     @Test
     void kullaniciAdiylaBuyukKucukHarfeDuyarsiz() throws Exception {
         UUID owner = newUser();
@@ -187,6 +198,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ token kuralları
 
+    /** Süresi dolmuş ya da servis token'ı misafir sayılmaz, {@code 401} alır. */
     @Test
     void gecersizTokenMisafirSayilmaz401ServisTokeni401() throws Exception {
         UUID owner = profile("ACTIVE");
@@ -204,12 +216,14 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Verilen durumda adlandırılmış bir profil açar. */
     private UUID profile(String status) {
         UUID owner = newUser();
         insertNamedProfile(owner, "u" + suffix(), "Gorunen Ad", status);
         return owner;
     }
 
+    /** Profil sayaçlarını doğrudan yazar. */
     private void insertCounters(UUID owner, int collection, int completed, int favorite, int reviews) {
         jdbc.update("""
                 insert into profile_counters (user_id, library_collection_count, library_completed_count,
@@ -217,6 +231,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
                 values (?, ?, ?, ?, now(), ?, now())""", owner, collection, completed, favorite, reviews);
     }
 
+    /** Açık profili izleyiciyle ya da misafir olarak ister. */
     private ResultActions view(UUID owner, UUID viewer) throws Exception {
         var request = get(UserApiPaths.PROFILE, owner);
         if (viewer != null) {
@@ -225,6 +240,7 @@ class PublicProfileControllerTest extends IntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
+    /** Açık profili kullanıcı adıyla ister. */
     private ResultActions byUsername(String username, UUID viewer) throws Exception {
         var request = get(UserApiPaths.PROFILE_BY_USERNAME, username);
         if (viewer != null) {

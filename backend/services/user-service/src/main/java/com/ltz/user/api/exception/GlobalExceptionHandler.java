@@ -43,6 +43,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final String TOO_LARGE_DETAIL = "Request body is too large.";
     private static final String MALFORMED = "MALFORMED_REQUEST";
 
+    /** İş kuralı hatasını kendi HTTP durumu ve koduyla döner. */
     @ExceptionHandler(UserException.class)
     ResponseEntity<ProblemDetail> handleUser(UserException exception) {
         UserErrorCode errorCode = exception.errorCode();
@@ -65,27 +66,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.CONFLICT, errorCode.name(), errorCode.detail());
     }
 
+    /** Gövde boyutu sınırı aşıldığında {@code 413} döner. */
     @ExceptionHandler(ContentTooLargeException.class)
     ResponseEntity<ProblemDetail> handleContentTooLarge() {
         return respond(HttpStatus.CONTENT_TOO_LARGE, TOO_LARGE_CODE, TOO_LARGE_DETAIL);
     }
 
+    /** Kimlik doğrulama hatasını {@code 401} olarak döner. */
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ProblemDetail> handleAuthentication() {
         return respond(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication is required.");
     }
 
+    /** Yetki hatasını {@code 403} olarak döner. */
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> handleAccessDenied() {
         return respond(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access to this resource is denied.");
     }
 
+    /** Beklenmeyen hatayı loglar ve ayrıntı vermeden {@code 500} döner. */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred.");
     }
 
+    /** Doğrulama hatasında yalnız alan adlarını ve kural kodlarını içeren {@code 400} döner. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
                                                                   HttpHeaders headers, HttpStatusCode status,
@@ -99,6 +105,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    /** Okunamayan gövdede {@code 400}, neden boyut aşımıysa {@code 413} döner. */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
                                                                   HttpHeaders headers, HttpStatusCode status,
@@ -129,10 +136,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested resource was not found."));
     }
 
+    /** Verilen durum ve kodla ProblemDetail yanıtı kurar. */
     private static ResponseEntity<ProblemDetail> respond(HttpStatus status, String code, String detail) {
         return ResponseEntity.status(status).body(problem(status, code, detail));
     }
 
+    /** {@code code} alanı eklenmiş ProblemDetail gövdesi oluşturur. */
     private static ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty(CODE, code);

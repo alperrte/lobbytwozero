@@ -79,6 +79,7 @@ public class PrivacySettings {
         return settings;
     }
 
+    /** İstenen bölümün görünürlük ayarını döner. */
     public Visibility visibilityOf(PrivacyField field) {
         return switch (field) {
             case FRIENDS_LIST -> friendsList;

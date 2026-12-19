@@ -38,11 +38,13 @@ public class OnboardingService {
     private final UserPreferencesRepository preferences;
     private final Clock clock;
 
+    /** İlk kurulum durumunu döner; profil yoksa oluşturur. */
     @Transactional
     public OnboardingView status(UUID userId) {
         return view(profiles.loadOrProvision(userId));
     }
 
+    /** Seçimleri profile ve tercihlere yazıp kurulumu tamamlar; zaten tamamlandıysa hiçbir şeyi değiştirmez. */
     @Transactional
     public OnboardingView complete(UUID userId, CompleteOnboardingCommand command) {
         UserProfile profile = profiles.loadOrProvision(userId);
@@ -86,6 +88,7 @@ public class OnboardingService {
         }
     }
 
+    /** Profilden kurulum durumunu ve eksik adımları çıkarır. */
     private static OnboardingView view(UserProfile profile) {
         List<String> missing = new ArrayList<>();
         if (!profile.isOnboardingCompleted()) {
@@ -100,6 +103,7 @@ public class OnboardingService {
                 List.copyOf(missing), profile.getVersion());
     }
 
+    /** {@code null} listeyi boş listeye çevirir. */
     private static List<String> orEmpty(List<String> list) {
         return list == null ? List.of() : list;
     }

@@ -25,6 +25,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ arama
 
+    /** Kullanıcı adı ve görünen ad önekiyle, harf büyüklüğünden bağımsız bulur. */
     @Test
     void kullaniciAdiVeGorunenAdOnekiyleBuyukKucukHarfeDuyarsizBulur() throws Exception {
         String prefix = "s" + PublicProfileControllerTest.suffix();
@@ -43,6 +44,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].bio").doesNotExist());
     }
 
+    /** Türkçe karakterli görünen ad, i harfi biçimlerinden bağımsız bulunur. */
     @Test
     void turkceKarakterliGorunenAdBulunur() throws Exception {
         // Görünen ad en çok 15 karakter: "Çağrı Öz" (8) + 7 karakterlik benzersiz ek.
@@ -62,6 +64,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
         }
     }
 
+    /** Askıdaki, yasaklı ve engel ilişkili hesaplar sonuçta çıkmaz. */
     @Test
     void askidakiYasakliVeEngelliHesaplarCikmaz() throws Exception {
         String prefix = "h" + PublicProfileControllerTest.suffix();
@@ -81,6 +84,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].userId").value(active.toString()));
     }
 
+    /** Sonuç 20 ile sınırlı ve kullanıcı adına göre sıralıdır. */
     @Test
     void enCokYirmiSonucDoner() throws Exception {
         String prefix = "l" + PublicProfileControllerTest.suffix();
@@ -92,6 +96,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].username").value(prefix + "00"));
     }
 
+    /** {@code LIKE} özel karakterleri joker sayılmaz. */
     @Test
     void likeOzelKarakterleriJokerSayilmaz() throws Exception {
         String unique = PublicProfileControllerTest.suffix();
@@ -102,6 +107,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
         search(newUser(), "\\" + unique).andExpect(jsonPath("$.items.length()").value(0));
     }
 
+    /** Kısa, uzun, boş ya da gizli karakterli sorgu {@code 400} döner. */
     @Test
     void gecersizSorgu400() throws Exception {
         UUID viewer = newUser();
@@ -114,11 +120,13 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Misafir arama yapamaz. */
     @Test
     void misafirAramaYapamaz401() throws Exception {
         mockMvc.perform(get(UserApiPaths.SEARCH).param("q", "abc")).andExpect(status().isUnauthorized());
     }
 
+    /** Arama hız sınırı kullanıcı başınadır ve {@code Retry-After} döner. */
     @Test
     void aramaHizSiniriniAsinca429RetryAfterIleDonerSayacKullaniciBasinadir() throws Exception {
         UUID noisy = newUser();
@@ -141,6 +149,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ toplu kart
 
+    /** Toplu kart istek sırasını korur; yasaklı, engelli ve bilinmeyen kimlikleri atlar. */
     @Test
     void topluKartIstekSirasiniKorurGizlenenleriAtlar() throws Exception {
         UUID viewer = newUser();
@@ -163,6 +172,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[1].avatar").doesNotExist());
     }
 
+    /** Kimlik listesinin sınırlarını ve geçersiz token'ı sınar. */
     @Test
     void topluKartSinirlari() throws Exception {
         UUID viewer = newUser();
@@ -179,6 +189,7 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .content("{\"userIds\":[\"%s\"]}".formatted(UUID.randomUUID()))).andExpect(status().isUnauthorized());
     }
 
+    /** Toplu kart misafire açıktır ve gizlenen hesapları yine atlar. */
     @Test
     void topluKartMisafireAcikGizlenenleriYineAtlar() throws Exception {
         UUID shown = newUser();
@@ -195,10 +206,12 @@ class PlayerSearchTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].displayName").value("Misafir"));
     }
 
+    /** Verilen izleyiciyle arama yapar. */
     private ResultActions search(UUID viewer, String q) throws Exception {
         return mockMvc.perform(get(UserApiPaths.SEARCH).param("q", q).header(HttpHeaders.AUTHORIZATION, bearer(viewer)));
     }
 
+    /** Toplu profil kartı isteği gönderir. */
     private ResultActions batch(UUID viewer, List<UUID> ids) throws Exception {
         String body = ids.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(",", "{\"userIds\":[", "]}"));
         return mockMvc.perform(post(UserApiPaths.PROFILES_BATCH).header(HttpHeaders.AUTHORIZATION, bearer(viewer))

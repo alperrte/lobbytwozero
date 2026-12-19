@@ -18,6 +18,7 @@ public class MediaCleanupWorker {
 
     private final MediaCleanupService cleanup;
 
+    /** Belirli aralıklarla artık görselleri temizler; hata olursa sonraki turda yeniden dener. */
     @Scheduled(fixedDelayString = "${ltz.user.media.cleanup-interval:PT5M}",
             initialDelayString = "${ltz.user.media.cleanup-interval:PT5M}")
     void run() {

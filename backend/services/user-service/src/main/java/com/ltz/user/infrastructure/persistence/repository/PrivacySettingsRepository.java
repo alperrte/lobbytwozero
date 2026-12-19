@@ -11,5 +11,6 @@ import com.ltz.user.domain.entity.PrivacySettings;
 /** Gizlilik ayarları; satırı olmayan kullanıcıda varsayılanlar geçerlidir. */
 public interface PrivacySettingsRepository extends JpaRepository<PrivacySettings, UUID> {
 
+    /** Birden çok kullanıcının ayarlarını tek sorguda okur. */
     List<PrivacySettings> findByUserIdIn(Collection<UUID> userIds);
 }

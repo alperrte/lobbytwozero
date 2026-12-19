@@ -23,6 +23,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ arkadaşlık
 
+    /** Arkadaşlık olayı yansımayı açar ve kapatır. */
     @Test
     void arkadaslikEklenirVeKaldirilir() throws Exception {
         UUID low = newUser();
@@ -36,6 +37,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
         assertThat(friendshipActive(low, high)).isFalse();
     }
 
+    /** Geç gelen eski ekleme olayı kaldırmayı ezmez. */
     @Test
     void siraBozukEskiEklemeKaldirmayiEzmez() throws Exception {
         UUID low = newUser();
@@ -48,6 +50,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
         assertThat(friendshipActive(low, high)).isFalse();
     }
 
+    /** Kendisiyle, tanımsız değişiklikli ya da bozuk kimlikli arkadaşlık yükü {@code 400} alır. */
     @Test
     void gecersizArkadaslikYuku400() throws Exception {
         UUID user = newUser();
@@ -62,6 +65,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ engel
 
+    /** Engel konur ve kaldırılır; gecikmiş eski olay sonucu değiştirmez. */
     @Test
     void engelKonurVeKaldirilirSiraBozuklugunaDayanikli() throws Exception {
         UUID blocker = newUser();
@@ -77,6 +81,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
         assertThat(blockActive(blocker, blocked)).isFalse();
     }
 
+    /** Kendini engelleme olayı {@code 400} alır. */
     @Test
     void kendiniEngelleme400() throws Exception {
         UUID user = newUser();
@@ -86,6 +91,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ üretici kuralları
 
+    /** Social olayı başka servis tarafından yayınlanamaz. */
     @Test
     void socialOlayiniBaskaServisYayinlayamaz() throws Exception {
         UUID low = newUser();
@@ -103,6 +109,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ özet sayaçları (önerilen sözleşme)
 
+    /** Özet olayları sayaçları mutlak değerle yazar; eski olay ezmez. */
     @Test
     void kutuphaneVeIncelemeOzetleriMutlakSayiOlarakYazilir() throws Exception {
         UUID user = newUser();
@@ -124,6 +131,7 @@ class ProjectionEventTest extends IntegrationTestSupport {
                 .isEqualTo(3);
     }
 
+    /** Negatif, sayı olmayan ya da başka kullanıcıya ait özet yükü {@code 400} alır. */
     @Test
     void gecersizOzetYuku400() throws Exception {
         UUID user = newUser();
@@ -152,26 +160,31 @@ class ProjectionEventTest extends IntegrationTestSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Arkadaşlık satırının etkin olup olmadığını okur. */
     private boolean friendshipActive(UUID low, UUID high) {
         return jdbc.queryForObject("select active from social_friendships where user_low_id = ? and user_high_id = ?",
                 Boolean.class, low, high);
     }
 
+    /** Engel satırının etkin olup olmadığını okur. */
     private boolean blockActive(UUID blocker, UUID blocked) {
         return jdbc.queryForObject("select active from social_blocks where blocker_id = ? and blocked_id = ?",
                 Boolean.class, blocker, blocked);
     }
 
+    /** Arkadaşlık olayı zarfı kurar. */
     private static String friendship(UUID low, UUID high, String change, Instant at) {
         return envelope("FriendshipChanged", "social-service", UUID.randomUUID(),
                 "{\"userLowId\":\"%s\",\"userHighId\":\"%s\",\"change\":\"%s\"}".formatted(low, high, change), at);
     }
 
+    /** Engel ya da engel kaldırma olayı zarfı kurar. */
     private static String block(String type, UUID blocker, UUID blocked, Instant at) {
         return envelope(type, "social-service", UUID.randomUUID(),
                 "{\"blockerId\":\"%s\",\"blockedId\":\"%s\"}".formatted(blocker, blocked), at);
     }
 
+    /** Verilen alanlarla olay zarfı kurar. */
     private static String envelope(String type, String producer, UUID aggregate, String payload, Instant occurredAt) {
         return """
                 {"eventId":"%s","eventType":"%s","eventVersion":1,"occurredAt":"%s","producer":"%s",\

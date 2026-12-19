@@ -14,6 +14,7 @@ import com.ltz.user.application.service.PublicProfileView.Summary;
 public record PublicProfileResponse(UUID userId, String username, String displayName, MediaResponse avatar,
                                     MediaResponse cover, Details details, Sections visible, Summary summary) {
 
+    /** Uygulama katmanı görünümünü yanıt biçimine çevirir. */
     public static PublicProfileResponse from(PublicProfileView view) {
         return new PublicProfileResponse(view.userId(), view.username(), view.displayName(),
                 MediaResponse.from(view.avatar()), MediaResponse.from(view.cover()), view.details(), view.visible(),

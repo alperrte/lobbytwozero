@@ -15,7 +15,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
  * Saf görsel dönüşümleri: EXIF yönü uygulama, kare kırpma, kaliteli küçültme, saydamlık denetimi ve kodlama. Durum
- * tutmaz; kaynağı değiştirmez, her zaman yeni görsel döner.
+ * tutmaz; kaynağı değiştirmez. Dönüş gerekmiyorsa kaynağın kendisi, kare kırpmada ise kaynağın alt görünümü döner.
  */
 final class ImageTransforms {
 
@@ -23,6 +23,7 @@ final class ImageTransforms {
     private static final int OPAQUE = 0xFF;
     private static final int ALPHA_SHIFT = 24;
 
+    /** Yalnız statik dönüşümler içerir; nesnesi oluşturulmaz. */
     private ImageTransforms() {
     }
 
@@ -53,6 +54,7 @@ final class ImageTransforms {
         return result;
     }
 
+    /** Görselin ortasından en büyük kare alanı alır. */
     static BufferedImage centerSquare(BufferedImage source) {
         int side = Math.min(source.getWidth(), source.getHeight());
         int x = (source.getWidth() - side) / 2;
@@ -115,6 +117,7 @@ final class ImageTransforms {
         return bytes.toByteArray();
     }
 
+    /** Bikübik yumuşatmayla verilen boyuta ölçekler. */
     private static BufferedImage resize(BufferedImage source, int width, int height) {
         BufferedImage result = blank(width, height, source.getColorModel().hasAlpha());
         Graphics2D graphics = result.createGraphics();
@@ -128,6 +131,7 @@ final class ImageTransforms {
         return result;
     }
 
+    /** Saydamlığa uygun türde boş görsel açar. */
     private static BufferedImage blank(int width, int height, boolean alpha) {
         return new BufferedImage(width, height, alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
     }

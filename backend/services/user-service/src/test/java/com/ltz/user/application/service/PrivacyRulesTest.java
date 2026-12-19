@@ -12,6 +12,7 @@ import com.ltz.user.domain.enums.ViewerRelation;
 /** Tek gizlilik kuralının tam matrisi: 4 izleyici × 3 görünürlük × 2 misafir izni. */
 class PrivacyRulesTest {
 
+    /** İzleyici, görünürlük ve misafir iznine göre bölüm erişimi. */
     @ParameterizedTest(name = "{0} {1} {2} -> {3}")
     @CsvSource({
             "OWNER,  PUBLIC,  BASIC,    true",
@@ -35,6 +36,7 @@ class PrivacyRulesTest {
         assertThat(PrivacyRules.allows(relation, visibility, guest)).isEqualTo(expected);
     }
 
+    /** Profil ayrıntılarını kimin gördüğü. */
     @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({
             "OWNER,  BASIC,    true",

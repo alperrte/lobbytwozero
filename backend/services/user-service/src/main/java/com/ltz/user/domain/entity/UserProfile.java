@@ -194,6 +194,7 @@ public class UserProfile {
         return text.toLowerCase(Locale.ROOT).replace("i̇", "i").replace('ı', 'i');
     }
 
+    /** İlk kurulum tamamlanmış mı. */
     public boolean isOnboardingCompleted() {
         return onboardingCompletedAt != null;
     }
@@ -211,6 +212,7 @@ public class UserProfile {
         return accountStatus == AccountStatus.ACTIVE || accountStatus == AccountStatus.SUSPENDED;
     }
 
+    /** Liste gönderildi ve farklıysa kopyasını atar; değiştiyse {@code true}. */
     private static boolean replaceList(List<String> incoming, List<String> current,
                                        Consumer<List<String>> setter) {
         if (incoming == null || incoming.equals(current)) {
