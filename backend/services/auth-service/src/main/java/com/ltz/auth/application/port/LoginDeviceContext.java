@@ -8,5 +8,6 @@ import java.util.Optional;
  */
 public interface LoginDeviceContext {
 
+    /** Geçerli isteğin cihaz çerezi değerini döner. */
     Optional<String> deviceToken();
 }

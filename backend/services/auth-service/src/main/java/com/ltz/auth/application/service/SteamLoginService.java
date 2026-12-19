@@ -71,6 +71,7 @@ public class SteamLoginService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** State üretip Steam'e yönlendirme adresini döner. */
     public StartedFlow start() {
         String state = flowService.start(ExternalProvider.STEAM);
         return new StartedFlow(authorizationUri(returnTo(state)), state);
@@ -140,6 +141,7 @@ public class SteamLoginService {
         return loginService.loginVerifiedIdentity(accountId, AuthMethod.EXTERNAL);
     }
 
+    /** Kayıt token'ını tüketip Steam hesabını açar (ya da bağlı mevcut hesabı döner). */
     private UUID createAccountFromRegistration(String registrationToken, String username) {
         try {
             return transactionTemplate.execute(status -> {
@@ -180,6 +182,7 @@ public class SteamLoginService {
         }
     }
 
+    /** SteamID için kısa ömürlü kayıt token'ı üretir; yalnız özeti saklanır. */
     private String issueRegistrationToken(String steamId) {
         String token = secureTokens.newOpaqueToken();
         transactionTemplate.executeWithoutResult(status -> {
@@ -199,20 +202,24 @@ public class SteamLoginService {
         return proof;
     }
 
+    /** E-posta doğrulama kanıtını ayrı bir işlemde üretir. */
     private String issueVerificationProofInNewTransaction(String steamId) {
         return transactionTemplate.execute(status -> issueVerificationProof(steamId, clock.instant()));
     }
 
+    /** State taşıyan callback adresi. */
     private String returnTo(String state) {
         return UriComponentsBuilder.fromUriString(urls.publicUrl(AuthApiPaths.STEAM_CALLBACK))
                 .queryParam("state", state).build().toUriString();
     }
 
+    /** Başarısız girişi olay olarak yazar ve fırlatılacak hatayı döner. */
     private AuthException failed() {
         securityEventRecorder.recordEvent(SecurityEventType.EXTERNAL_LOGIN_FAILED, null);
         return new AuthException(AuthErrorCode.EXTERNAL_AUTH_FAILED);
     }
 
+    /** Parametre tam bir kez verilmişse değeri, değilse null. */
     private static String single(Map<String, String[]> params, String name) {
         String[] values = params.get(name);
         return values != null && values.length == 1 ? values[0] : null;

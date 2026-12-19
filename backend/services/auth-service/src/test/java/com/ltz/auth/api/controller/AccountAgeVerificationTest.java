@@ -32,6 +32,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Beyan ----
 
+    /** Güvenceli hesabın beyanı hem /me yanıtında hem token iddiasında görünür. */
     @Test
     void guvenilirHesapBeyanEderMeVeTokenDogrulanmisGosterir() throws Exception {
         UUID accountId = securedAccount();
@@ -49,6 +50,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "AGE_VERIFIED")).isEqualTo(1);
     }
 
+    /** Tekrar beyan tek kayıt ve tek olay üretir, deneme hakkı harcamaz. */
     @Test
     void tekrarBeyanIdempotenttirVeDenemeHakkiHarcamaz() throws Exception {
         UUID accountId = securedAccount();
@@ -63,6 +65,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "AGE_VERIFIED")).isEqualTo(1);
     }
 
+    /** 18 yaş altı beyan reddedilir, kayıt oluşmaz, red olayı yazılır. */
     @Test
     void onSekizYasAltiReddedilirKayitOlusmazOlayYazilir() throws Exception {
         UUID accountId = securedAccount();
@@ -74,6 +77,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "AGE_VERIFICATION_REJECTED")).isEqualTo(1);
     }
 
+    /** Gelecek veya 120 yıldan eski tarih geçersizdir ve deneme hakkından düşer. */
     @Test
     void gelecekVeYuzYirmiYilOncesiTarihGecersizdirVeDenemeHakkiHarcar() throws Exception {
         UUID accountId = securedAccount();
@@ -91,6 +95,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "AGE_VERIFICATION_REJECTED")).isEqualTo(3);
     }
 
+    /** Biçimi bozuk veya eksik tarih 400 döner. */
     @Test
     void bozukBicimliVeEksikTarih400Doner() throws Exception {
         String bearer = bearerFor(securedAccount());
@@ -101,6 +106,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Deneme sınırı ----
 
+    /** Üç denemeden sonra doğru tarihle bile 429 alınır. */
     @Test
     void ucDenemedenSonraDorduncuDenemeKilitlenirBasariSayaciSifirlar() throws Exception {
         UUID accountId = securedAccount();
@@ -116,6 +122,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(rows(accountId)).isZero();
     }
 
+    /** Başarılı beyan deneme sayacını sıfırlar. */
     @Test
     void basariliBeyanSayaciSifirlarGeriAlipYenidenDenenebilir() throws Exception {
         UUID accountId = securedAccount();
@@ -133,6 +140,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Güvence (K7) ve yetki ----
 
+    /** Güvencesiz hesap ek doğrulama ister, kayıt oluşmaz. */
     @Test
     void guvenilirOlmayanHesapStepUpRequiredAlirKayitOlusmaz() throws Exception {
         UUID accountId = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -143,6 +151,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(rows(accountId)).isZero();
     }
 
+    /** Kimliksiz istek 401 alır. */
     @Test
     void kimliksizIstek401() throws Exception {
         mockMvc.perform(post(AuthApiPaths.ACCOUNT_AGE_VERIFICATION).with(xsrf())
@@ -152,6 +161,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Gövdeyle başka hesap hedeflenemez; yalnız token sahibi doğrulanır. */
     @Test
     void govdedeBaskaHesapKimligiReddedilirYalnizTokenSahibiDogrulanir() throws Exception {
         UUID owner = securedAccount();
@@ -167,6 +177,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Geri alma ----
 
+    /** Geri alma idempotenttir, satır silinmez ve yeniden beyan edilebilir. */
     @Test
     void geriAlmaIdempotenttirIddiaDuserSatirKalirYenidenBeyanEdilebilir() throws Exception {
         UUID accountId = securedAccount();
@@ -191,6 +202,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
                 + "where account_id = ?", Boolean.class, accountId)).isTrue();
     }
 
+    /** Token yenileme güncel doğrulama durumunu yeni token'a yansıtır. */
     @Test
     void yenilemeDogrulamayiTokenaYansitir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -208,6 +220,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Silme, veri minimizasyonu ----
 
+    /** Hesap satırı silinince yaş kaydı da silinir. */
     @Test
     void hesapSilinincePasifKayitDaGider() throws Exception {
         UUID accountId = securedAccount();
@@ -220,6 +233,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(rows(accountId)).isZero();
     }
 
+    /** Doğum tarihi ne yanıtta döner ne veritabanında saklanır. */
     @Test
     void dogumTarihiSaklanmazYanittaDonmezYalnizSonucTutulur() throws Exception {
         UUID accountId = securedAccount();
@@ -237,6 +251,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Doğum tarihi hiçbir durumda loglara yazılmaz. */
     @Test
     void dogumTarihiHicbirLogaYazilmaz(CapturedOutput output) throws Exception {
         UUID accountId = securedAccount();
@@ -256,6 +271,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Yönetici geri alma (B3) ----
 
+    /** Yönetici geri alırsa kullanıcı, engel kaldırılana kadar yeniden beyan edemez. */
     @Test
     void yoneticiGeriAlirKullaniciYenidenBeyanEdemezEngelKalkincaEdebilir() throws Exception {
         UUID accountId = securedAccount();
@@ -285,6 +301,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         assertThat(claims(bearerFor(accountId))).contains("\"adult_verified\":true");
     }
 
+    /** Yönetici geri alma idempotenttir ve kullanıcının kendi geri alımını engellemez. */
     @Test
     void yoneticiGeriAlmaIdempotenttirYoksaSessizDonerKullaniciGeriAlimiEngellemez() throws Exception {
         UUID accountId = securedAccount();
@@ -301,6 +318,7 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
         verify(bearerFor(accountId), adultBirthDate()).andExpect(status().isNoContent());
     }
 
+    /** Yönetici uçlarında CSRF, rol, gerekçe, kendi hesabı ve bilinmeyen hesap kuralları. */
     @Test
     void yoneticiUclariYetkiGerekcesiKendiHesabiVeBilinmeyenHesapKurallari() throws Exception {
         UUID accountId = securedAccount();
@@ -322,62 +340,75 @@ class AccountAgeVerificationTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** ADMIN rollü ve güvenceli yeni hesap. */
     private UUID newAdmin() throws Exception {
         UUID admin = securedAccount();
         grantRole(admin, "ADMIN");
         return admin;
     }
 
+    /** Yönetici hesabı ucuna gerekçeli istek gönderir. */
     private ResultActions adminPost(String bearer, UUID accountId, String suffix, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.ADMIN + "/accounts/" + accountId + suffix)
                 .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Gerekçe taşıyan istek gövdesi. */
     private static String reasonJson(String reason) {
         return "{\"reason\":\"%s\"}".formatted(reason);
     }
 
+    /** TOTP etkin, yani güvenceli yeni hesap. */
     private UUID securedAccount() throws Exception {
         UUID accountId = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
         enableTotp(accountId);
         return accountId;
     }
 
+    /** Hesabın yaş doğrulama satırı sayısı. */
     private int rows(UUID accountId) {
         return jdbc.queryForObject("select count(*) from account_age_verifications where account_id = ?",
                 Integer.class, accountId);
     }
 
+    /** 30 yaşındaki birinin doğum tarihi. */
     private static LocalDate adultBirthDate() {
         return LocalDate.now(ZoneOffset.UTC).minusYears(30);
     }
 
+    /** 17 yaşındaki birinin doğum tarihi. */
     private static LocalDate underageBirthDate() {
         return LocalDate.now(ZoneOffset.UTC).minusYears(17);
     }
 
+    /** Beyan isteği gövdesi. */
     private static String body(LocalDate date) {
         return "{\"birthDate\":\"%s\"}".formatted(date);
     }
 
+    /** Verilen doğum tarihiyle yaş beyanı gönderir. */
     private ResultActions verify(String bearer, LocalDate date) throws Exception {
         return postRaw(bearer, body(date));
     }
 
+    /** Yaş beyanı ucuna ham gövdeyle istek gönderir. */
     private ResultActions postRaw(String bearer, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.ACCOUNT_AGE_VERIFICATION).with(xsrf())
                 .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Kendi yaş beyanını geri alır. */
     private ResultActions revoke(String bearer) throws Exception {
         return mockMvc.perform(delete(AuthApiPaths.ACCOUNT_AGE_VERIFICATION).with(xsrf())
                 .header(HttpHeaders.AUTHORIZATION, bearer));
     }
 
+    /** /me yanıtını ister. */
     private ResultActions me(String bearer) throws Exception {
         return mockMvc.perform(get(AuthApiPaths.ME).header(HttpHeaders.AUTHORIZATION, bearer));
     }
 
+    /** Token'ın claim bölümünü çözülmüş JSON metni olarak döner. */
     private static String claims(String bearer) {
         String token = bearer.substring("Bearer ".length());
         return new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);

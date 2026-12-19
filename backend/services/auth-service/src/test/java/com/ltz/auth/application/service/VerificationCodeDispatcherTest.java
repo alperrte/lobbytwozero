@@ -30,6 +30,7 @@ import com.ltz.auth.domain.enums.SecurityEventType;
 import com.ltz.auth.domain.enums.VerificationPurpose;
 import com.ltz.auth.infrastructure.persistence.repository.EmailVerificationCodeRepository;
 
+/** Doğrulama kodu gönderiminin dil ve teslim hatası davranışını doğrular. */
 class VerificationCodeDispatcherTest {
 
     private static final Instant NOW = Instant.parse("2026-10-21T10:00:00Z");
@@ -43,6 +44,7 @@ class VerificationCodeDispatcherTest {
     private final VerificationCodeDispatcher dispatcher = new VerificationCodeDispatcher(mailPort, executor,
             transactionTemplate, codeRepository, recorder, Clock.fixed(NOW, ZoneOffset.UTC), () -> Optional.of("en"));
 
+    /** İstek dili istek iş parçacığında yakalanıp mail kaydına yazılır. */
     @Test
     void istekDiliIstekIsParcacigindaYakalanipMailKaydinaYazilir() {
         doAnswer(invocation -> {
@@ -60,6 +62,7 @@ class VerificationCodeDispatcherTest {
         org.assertj.core.api.Assertions.assertThat(sent.getValue().requestLocale()).isEqualTo("en");
     }
 
+    /** Kuyruk doluysa kod teslim edilemedi olarak geçersiz kılınır. */
     @Test
     void kuyrukDoluysaKodTeslimEdilemediOlarakGecersizKilinir() {
         UUID accountId = UUID.randomUUID();
@@ -81,6 +84,7 @@ class VerificationCodeDispatcherTest {
         verifyNoInteractions(mailPort);
     }
 
+    /** Zaten kullanılmış kod teslim hatasında değiştirilmez. */
     @Test
     void zatenTuketilmisKodTeslimHatasindaDegistirilmez() {
         UUID accountId = UUID.randomUUID();
@@ -105,6 +109,7 @@ class VerificationCodeDispatcherTest {
         verifyNoInteractions(recorder);
     }
 
+    /** İşlem şablonunu işi hemen çalıştıracak şekilde ayarlar. */
     @SuppressWarnings("unchecked")
     private void runTransactionsInline() {
         doAnswer(invocation -> {

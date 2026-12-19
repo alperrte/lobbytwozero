@@ -16,6 +16,7 @@ class TotpCodesTest {
 
     private final TotpCodes totp = new TotpCodes();
 
+    /** RFC 6238 test vektörleri için beklenen kodların üretildiğini doğrular. */
     @ParameterizedTest
     @CsvSource({"59, 287082", "1111111109, 081804", "1111111111, 050471", "1234567890, 005924",
             "2000000000, 279037", "20000000000, 353130"})
@@ -23,6 +24,7 @@ class TotpCodesTest {
         assertThat(totp.codeAt(RFC_SECRET, totp.stepAt(Instant.ofEpochSecond(epochSeconds)))).isEqualTo(expected);
     }
 
+    /** Saat penceresi içindeki adımın kabul, dışındakinin ret edildiğini doğrular. */
     @Test
     void saatPenceresiIcindekiAdimiBulurDisindakiniReddeder() {
         Instant now = Instant.ofEpochSecond(1111111111);
@@ -33,6 +35,7 @@ class TotpCodesTest {
         assertThat(totp.matchingStep(RFC_SECRET, totp.codeAt(RFC_SECRET, step - 1), now, 0)).isEmpty();
     }
 
+    /** Base32 kodlamasının, otpauth adresinin ve gizli anahtar üretiminin standarda uyduğunu doğrular. */
     @Test
     void base32VeOtpauthUriStandartBicimdedir() {
         assertThat(totp.base32(RFC_SECRET)).isEqualTo("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");

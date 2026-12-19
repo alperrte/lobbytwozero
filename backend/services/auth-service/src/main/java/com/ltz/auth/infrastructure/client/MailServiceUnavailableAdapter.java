@@ -23,21 +23,25 @@ import com.ltz.auth.application.port.VerificationCodeMailPort;
 public class MailServiceUnavailableAdapter implements VerificationCodeMailPort, PasswordResetMailPort,
         AccountDeletionMailPort, SecurityNotificationMailPort {
 
+    /** Doğrulama kodu teslimini reddeder. */
     @Override
     public void sendVerificationCode(VerificationCodeMail mail) {
         throw new VerificationCodeDeliveryException("Mail Service verification delivery is not available");
     }
 
+    /** Parola sıfırlama teslimini reddeder. */
     @Override
     public void sendPasswordReset(PasswordResetMail mail) {
         throw new VerificationCodeDeliveryException("Mail Service password reset delivery is not available");
     }
 
+    /** Hesap silme onayı teslimini reddeder. */
     @Override
     public void sendAccountDeletionConfirmation(AccountDeletionMail mail) {
         throw new VerificationCodeDeliveryException("Mail Service account deletion delivery is not available");
     }
 
+    /** Güvenlik bildirimi teslimini reddeder. */
     @Override
     public void sendSecurityNotification(SecurityNotificationMail mail) {
         throw new VerificationCodeDeliveryException("Mail Service security notification delivery is not available");

@@ -37,14 +37,17 @@ public class AttemptThrottle {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Anahtar şu an kilitli mi. */
     public boolean isLockedAt(Instant now) {
         return lockedUntil != null && now.isBefore(lockedUntil);
     }
 
+    /** Kilidin bitmesine kalan süre; yalnız kilitliyken çağrılır. */
     public Duration remainingLock(Instant now) {
         return Duration.between(now, lockedUntil);
     }
 
+    /** Denemeyi sayar; sınıra ulaşıldıysa kilitler. */
     public void reserveAttempt(Instant now, Duration window, int maxFailures, Duration lockDuration) {
         // Kilidi bitmiş ya da penceresi dolmuş sayaç baştan başlar.
         if (lockedUntil != null || !now.isBefore(windowStartedAt.plus(window))) {
@@ -57,6 +60,7 @@ public class AttemptThrottle {
         updatedAt = now;
     }
 
+    /** Sayacı ve kilidi sıfırlayıp yeni pencere başlatır. */
     public void reset(Instant now) {
         failedAttempts = 0;
         lockedUntil = null;

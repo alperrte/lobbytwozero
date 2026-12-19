@@ -10,6 +10,7 @@ public record PendingDeletionTaskResponse(UUID requestId, UUID accountId, String
                                           String lastError, Instant nextAttemptAt, Instant createdAt,
                                           boolean stuck) {
 
+    /** Bekleyen silme görevinden yanıtı kurar. */
     public static PendingDeletionTaskResponse from(PendingDeletionTask task) {
         return new PendingDeletionTaskResponse(task.requestId(), task.accountId(), task.service(), task.attempts(),
                 task.lastError(), task.nextAttemptAt(), task.createdAt(), task.stuck());

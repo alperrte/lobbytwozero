@@ -22,6 +22,7 @@ import com.ltz.auth.application.port.SecurityNotificationType;
 @Import(RecordingMailPortConfiguration.class)
 class AccountDeletionGraceTest extends AccountDeletionTestSupport {
 
+    /** Bekleme süresinde silme görevi çalışmaz, kimlik bilgisi korunur ve giriş kapalıdır. */
     @Test
     void beklemeSuresindeGorevCalismazVeKimlikKorunur() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -40,6 +41,7 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DELETION_PENDING"));
     }
 
+    /** Doğru parolayla vazgeçme hesabı açar, görevleri siler ve bildirim gönderir. */
     @Test
     void dogruParolaylaIptalHesabiAktifEderVeGorevleriSiler() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -62,6 +64,7 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
         login(email, VALID_PASSWORD).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AUTHENTICATED"));
     }
 
+    /** Yanlış parola ile bilinmeyen hesap aynı yanıtı alır, hesap kapalı kalır. */
     @Test
     void yanlisParolaVeBilinmeyenHesapAyniYanitiAlirHesapKapaliKalir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -80,6 +83,7 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
         assertThat(pendingTasks(accountId)).isEqualTo(2);
     }
 
+    /** Silme bekleyen olmayan hesap için vazgeçme reddedilir. */
     @Test
     void aktifHesapIcinIptalReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -88,6 +92,7 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("DELETION_NOT_PENDING"));
     }
 
+    /** Süre bitince vazgeçilemez; ilk görevle birlikte kimlik anonimleşir. */
     @Test
     void beklemeSuresiBitinceIptalReddedilirGorevlerBaslayincaKimlikAnonimlesir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -110,6 +115,7 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
         cancel(email, VALID_PASSWORD).andExpect(status().isUnauthorized());
     }
 
+    /** Vazgeçtikten sonra yeniden silme istendiğinde aynı talep yeni beklemeyle açılır. */
     @Test
     void iptalSonrasiYenidenSilmeIstegiTalebiYeniBeklemeyleAcar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -133,10 +139,12 @@ class AccountDeletionGraceTest extends AccountDeletionTestSupport {
                 Integer.class, accountId)).isEqualTo(1);
     }
 
+    /** Hesabın durumu. */
     private String statusOf(UUID accountId) {
         return jdbc.queryForObject("select status from accounts where id = ?", String.class, accountId);
     }
 
+    /** Silmeden vazgeçme isteği gönderir. */
     private ResultActions cancel(String identifier, String password) throws Exception {
         return postJson(AuthApiPaths.ACCOUNT_DELETION_CANCEL,
                 "{\"identifier\":\"%s\",\"password\":\"%s\"}".formatted(identifier, password));

@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+/** Parola özetleme ayarını sınar: Argon2id parametreleri, tuzlama, girdinin değiştirilmemesi ve hesaplama süresi. */
 class PasswordEncoderConfigTest {
 
     private static final String PASSWORD = "Correct-Horse-Battery-9";
@@ -20,6 +21,9 @@ class PasswordEncoderConfigTest {
     private final PasswordEncoder encoder = new PasswordEncoderConfig()
             .passwordEncoder(new PasswordHashingProperties(1, Duration.ofSeconds(5)));
 
+    /**
+     * Parolanın OWASP parametreleriyle Argon2id olarak özetlendiğini ve yalnız doğru parolanın eşleştiğini doğrular.
+     */
     @Test
     void parolaOwaspParametreleriyleArgon2idOlarakHashlenir() {
         String encoded = encoder.encode(PASSWORD);
@@ -30,11 +34,13 @@ class PasswordEncoderConfigTest {
         assertThat(encoder.upgradeEncoding(encoded)).isFalse();
     }
 
+    /** Aynı parolanın her özetlemede farklı tuzla farklı sonuç ürettiğini doğrular. */
     @Test
     void ayniParolaHerSeferindeFarkliTuzlaHashlenir() {
         assertThat(encoder.encode(PASSWORD)).isNotEqualTo(encoder.encode(PASSWORD));
     }
 
+    /** Paroladaki baş ve son boşlukların kırpılmadığını doğrular. */
     @Test
     void parolaIcerigiDonusturulmez() {
         String encoded = encoder.encode(" " + PASSWORD + " ");
@@ -43,6 +49,7 @@ class PasswordEncoderConfigTest {
         assertThat(encoder.matches(" " + PASSWORD + " ", encoded)).isTrue();
     }
 
+    /** Ortanca özetleme süresinin üst sınırın altında kaldığını ölçer. */
     @Test
     void hashMaliyetiKabulEdilebilirSuredeKalir() {
         List<Duration> durations = new ArrayList<>();

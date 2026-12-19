@@ -33,15 +33,18 @@ public final class JwtSigningKey {
     /** JWKS'te yayınlanan, yalnız doğrulama için ek açık anahtarlar (rotasyon geçişi). */
     private final List<RSAKey> additionalPublicKeys;
 
+    /** İmza anahtarı ve ek açık anahtarlarla nesne kurar. */
     private JwtSigningKey(RSAKey jwk, List<RSAKey> additionalPublicKeys) {
         this.jwk = jwk;
         this.additionalPublicKeys = additionalPublicKeys;
     }
 
+    /** Yalnız özel anahtardan imza anahtarı yükler. */
     public static JwtSigningKey fromBase64Pkcs8(String encodedKey) {
         return fromBase64Pkcs8(encodedKey, List.of());
     }
 
+    /** Özel anahtarı ve ek açık anahtarları doğrulayıp yükler. */
     public static JwtSigningKey fromBase64Pkcs8(String encodedKey, List<String> additionalPublicKeys) {
         RSAPrivateCrtKey privateKey;
         RSAPublicKey publicKey;
@@ -73,14 +76,17 @@ public final class JwtSigningKey {
         }
     }
 
+    /** Özel anahtarı da içeren imza JWK'si. */
     public RSAKey jwk() {
         return jwk;
     }
 
+    /** Anahtarın {@code kid} değeri. */
     public String keyId() {
         return jwk.getKeyID();
     }
 
+    /** İmza doğrulamasında kullanılan açık anahtar. */
     public RSAPublicKey publicKey() {
         try {
             return jwk.toRSAPublicKey();
@@ -112,6 +118,7 @@ public final class JwtSigningKey {
         return List.copyOf(byKeyId.values());
     }
 
+    /** Base64 X.509 açık anahtarını JWK'ye çevirir. */
     private static RSAKey parsePublicKey(String encoded) {
         try {
             byte[] der = Base64.getDecoder().decode(encoded.strip());
@@ -129,11 +136,13 @@ public final class JwtSigningKey {
         }
     }
 
+    /** Ek anahtar hata mesajı. */
     private static String invalidAdditionalKeyMessage() {
         return "ltz.auth.jwt.additional-public-keys entries must be Base64 X.509 RSA public keys of at least "
                 + MIN_KEY_BITS + " bits";
     }
 
+    /** Özel anahtar hata mesajı. */
     private static String invalidKeyMessage() {
         return "ltz.auth.jwt.private-key (AUTH_JWT_PRIVATE_KEY) must be a Base64 PKCS#8 RSA private key of at least "
                 + MIN_KEY_BITS + " bits";

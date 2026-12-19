@@ -11,6 +11,7 @@ import com.ltz.auth.IntegrationTestSupport;
 /** Varsayılan yapılandırmada Google kimlik bilgisi yoktur: Google girişi kapalıdır, Steam çalışır. */
 class ProviderNotConfiguredTest extends IntegrationTestSupport {
 
+    /** Google ayarı yoksa giriş başlatılamaz. */
     @Test
     void googleKimlikBilgisiYoksaGirisKapalidir() throws Exception {
         mockMvc.perform(get(AuthApiPaths.GOOGLE_START)).andExpect(status().isServiceUnavailable())
@@ -19,6 +20,7 @@ class ProviderNotConfiguredTest extends IntegrationTestSupport {
                 .andExpect(status().isFound());
     }
 
+    /** Steam anahtar gerektirmediği için girişi açıktır. */
     @Test
     void steamAnahtarGerektirmedigindenBaslangicAcikTir() throws Exception {
         mockMvc.perform(get(AuthApiPaths.STEAM_START)).andExpect(status().isFound());

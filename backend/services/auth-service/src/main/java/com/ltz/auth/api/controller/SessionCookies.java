@@ -55,10 +55,15 @@ public class SessionCookies {
     private final String deviceCookieName;
     private final LoginDeviceContext deviceContext;
 
+    /** Cihaz bağlamı olmadan kurar (cihaz çerezi yazılmaz). */
     public SessionCookies(SessionProperties properties, Environment environment) {
         this(properties, environment, Optional::empty);
     }
 
+    /**
+     * Çerez adlarını güvenlik ayarına göre belirler; {@code dev}/{@code test} dışında Secure kapalıysa açılışı
+     * durdurur.
+     */
     @Autowired
     public SessionCookies(SessionProperties properties, Environment environment, LoginDeviceContext deviceContext) {
         this.deviceContext = deviceContext;
@@ -74,22 +79,27 @@ public class SessionCookies {
         this.deviceCookieName = secure ? HOST_PREFIX + DEVICE_COOKIE : DEVICE_COOKIE;
     }
 
+    /** Access token çerezinin adını döner. */
     public String accessCookieName() {
         return accessCookieName;
     }
 
+    /** CSRF çerezinin adını döner. */
     public String csrfCookieName() {
         return csrfCookieName;
     }
 
+    /** Cihaz tanıma çerezinin adını döner. */
     public String deviceCookieName() {
         return deviceCookieName;
     }
 
+    /** Oturum ipucu çerezinin adını döner. */
     public String sessionHintCookieName() {
         return sessionHintCookieName;
     }
 
+    /** Açılan oturumun access, refresh, ipucu ve (varsa) cihaz çerezlerini yanıta yazar. */
     public void write(HttpServletResponse response, IssuedSession session, Instant now) {
         add(response, accessCookie(session.accessToken(), Duration.between(now, session.accessTokenExpiresAt())));
         add(response, refreshCookie(session.refreshToken(), Duration.between(now, session.refreshTokenExpiresAt())));
@@ -98,11 +108,13 @@ public class SessionCookies {
         deviceContext.deviceToken().ifPresent(token -> add(response, deviceCookie(token)));
     }
 
+    /** Tarayıcıyı sonraki girişlerde tanımak için uzun ömürlü cihaz çerezini kurar. */
     private ResponseCookie deviceCookie(String value) {
         return ResponseCookie.from(deviceCookieName, value)
                 .httpOnly(true).secure(secure).sameSite(SAME_SITE_LAX).path(ROOT_PATH).maxAge(DEVICE_COOKIE_TTL).build();
     }
 
+    /** Oturum çerezlerini (access, refresh, ipucu) siler; cihaz çerezi kalır. */
     public void clear(HttpServletResponse response) {
         add(response, accessCookie("", Duration.ZERO));
         add(response, refreshCookie("", Duration.ZERO));
@@ -117,32 +129,38 @@ public class SessionCookies {
         add(response, oauthStateCookie(state, ttl));
     }
 
+    /** Harici giriş state çerezini siler. */
     public void clearOAuthState(HttpServletResponse response) {
         add(response, oauthStateCookie("", Duration.ZERO));
     }
 
+    /** İstekteki harici giriş state değerini döner. */
     public Optional<String> oauthState(HttpServletRequest request) {
         return Optional.ofNullable(WebUtils.getCookie(request, oauthCookieName))
                 .map(Cookie::getValue)
                 .filter(value -> !value.isBlank());
     }
 
+    /** Harici giriş state çerezini kurar. */
     private ResponseCookie oauthStateCookie(String value, Duration maxAge) {
         return ResponseCookie.from(oauthCookieName, value)
                 .httpOnly(true).secure(secure).sameSite(SAME_SITE_LAX).path(ROOT_PATH).maxAge(maxAge).build();
     }
 
+    /** İstekteki refresh token'ı döner. */
     public Optional<String> refreshToken(HttpServletRequest request) {
         return Optional.ofNullable(WebUtils.getCookie(request, refreshCookieName))
                 .map(Cookie::getValue)
                 .filter(value -> !value.isBlank());
     }
 
+    /** Access token çerezini kurar. */
     private ResponseCookie accessCookie(String value, Duration maxAge) {
         return ResponseCookie.from(accessCookieName, value)
                 .httpOnly(true).secure(secure).sameSite(SAME_SITE_LAX).path(ROOT_PATH).maxAge(maxAge).build();
     }
 
+    /** Yalnız oturum yollarına gönderilen refresh token çerezini kurar. */
     private ResponseCookie refreshCookie(String value, Duration maxAge) {
         return ResponseCookie.from(refreshCookieName, value)
                 .httpOnly(true).secure(secure).sameSite(SAME_SITE_STRICT).path(AuthApiPaths.SESSION).maxAge(maxAge)
@@ -160,6 +178,7 @@ public class SessionCookies {
                 .build();
     }
 
+    /** Çerezi {@code Set-Cookie} başlığı olarak ekler. */
     private static void add(HttpServletResponse response, ResponseCookie cookie) {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }

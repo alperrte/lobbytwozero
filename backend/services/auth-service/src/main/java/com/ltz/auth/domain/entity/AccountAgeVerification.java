@@ -55,6 +55,7 @@ public class AccountAgeVerification {
     @Version
     private long version;
 
+    /** Yeni, etkin yaş doğrulaması kaydı oluşturur. */
     public static AccountAgeVerification verified(UUID accountId, AgeVerificationMethod method, Instant now) {
         AccountAgeVerification verification = new AccountAgeVerification();
         verification.accountId = accountId;

@@ -18,6 +18,7 @@ class OAuthConfigTest {
     private static final String HTTPS = "https://ltz.example";
     private static final String HTTP = "http://ltz.example";
 
+    /** Verilen temel adreslerle ve Google kimlik bilgisiyle harici giriş ayarlarını kurar. */
     private static OAuthProperties properties(String publicBase, String frontend, String steam, String google,
                                               String clientId, String clientSecret) {
         return new OAuthProperties(URI.create(publicBase), URI.create(frontend), Duration.ofMinutes(10),
@@ -29,12 +30,14 @@ class OAuthConfigTest {
                         Duration.ofMinutes(15), Duration.ofMinutes(15)));
     }
 
+    /** Tek profili etkin sahte Spring ortamı döndürür. */
     private static MockEnvironment profile(String name) {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles(name);
         return environment;
     }
 
+    /** Prod profilinde tüm adresler https olduğunda yapılandırmanın açıldığını doğrular. */
     @Test
     void prodProfilindeTumAdreslerHttpsIseKabulEdilir() {
         OAuthProperties all = properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "id",
@@ -42,11 +45,13 @@ class OAuthConfigTest {
         assertThatCode(() -> new OAuthConfig(all, profile("prod"))).doesNotThrowAnyException();
     }
 
+    /** Ayarların verilen ortamda açılışı durdurduğunu ve hata mesajının beklenen parçayı içerdiğini doğrular. */
     private static void rejects(OAuthProperties properties, MockEnvironment environment, String message) {
         assertThatThrownBy(() -> new OAuthConfig(properties, environment))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining(message);
     }
 
+    /** Prod profilinde herhangi bir adres http ise açılışın durduğunu, her adres için ayrı ayrı doğrular. */
     @Test
     void prodProfilindeHttpAdresleriAcilisiDurdurur() {
         String https = "https://steamcommunity.com";
@@ -60,6 +65,7 @@ class OAuthConfigTest {
                 "google.");
     }
 
+    /** Prod dışında yerel http adreslerine izin verildiğini doğrular. */
     @Test
     void prodDisindaYerelHttpAdreslerineIzinVerilir() {
         OAuthProperties local = properties("http://localhost:8080", "http://localhost:5001", "http://localhost:9",
@@ -67,6 +73,7 @@ class OAuthConfigTest {
         assertThatCode(() -> new OAuthConfig(local, profile("dev"))).doesNotThrowAnyException();
     }
 
+    /** Google istemci kimliği ile sırrından yalnız biri doluysa her profilde açılışın durduğunu doğrular. */
     @Test
     void yarimGoogleKimlikBilgisiHerProfildeAcilisiDurdurur() {
         rejects(properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "id", ""),
@@ -75,6 +82,7 @@ class OAuthConfigTest {
                 profile("prod"), "set together");
     }
 
+    /** Google kimlik bilgisi hiç yoksa uygulamanın Google girişi kapalı olarak açıldığını doğrular. */
     @Test
     void googleKimlikBilgisiHicYoksaGirisKapaliOlarakAcilir() {
         OAuthProperties none = properties(HTTPS, HTTPS, "https://steamcommunity.com", "https://google.example", "",

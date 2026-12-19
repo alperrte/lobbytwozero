@@ -63,6 +63,7 @@ public class DeletionSupportService {
         return submit(accountId, message);
     }
 
+    /** Talep açabilecek hesabı (aktif, ADMIN ve A türü değil) denetler ve parolası olup olmadığını döner. */
     private boolean eligiblePasswordSet(UUID accountId) {
         Account account = accountRepository.findWithRolesById(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -75,6 +76,7 @@ public class DeletionSupportService {
         return account.passwordHash().isPresent();
     }
 
+    /** Talebi işlem içinde açar; eşzamanlı istekte kazanan talebi döner. */
     private DeletionSupportRequest submit(UUID accountId, String message) {
         String text = normalize(message);
         try {
@@ -87,6 +89,7 @@ public class DeletionSupportService {
         }
     }
 
+    /** Bekleyen talep varsa onu döner; yoksa ret sonrası bekleme dolmuşsa yeni talep açar. */
     private DeletionSupportRequest open(UUID accountId, String message) {
         Account account = accountRepository.findWithRolesById(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -156,6 +159,7 @@ public class DeletionSupportService {
         });
     }
 
+    /** Talebi kilitleyerek okur; yoksa ya da karara bağlanmışsa reddeder. */
     private DeletionSupportRequest pendingRequest(UUID requestId) {
         DeletionSupportRequest request = requestRepository.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.DELETION_SUPPORT_REQUEST_NOT_FOUND));
@@ -165,6 +169,7 @@ public class DeletionSupportService {
         return request;
     }
 
+    /** Notu kırpar ve üst sınıra kısaltır; boşsa {@code null}. */
     private static String normalize(String text) {
         if (text == null || text.isBlank()) {
             return null;

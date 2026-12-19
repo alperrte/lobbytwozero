@@ -53,6 +53,7 @@ public class TotpCredential {
     @Version
     private long version;
 
+    /** PENDING durumda yeni TOTP kaydı oluşturur. */
     public static TotpCredential pending(UUID accountId, byte[] ciphertext, byte[] nonce, short keyVersion,
                                          Instant now) {
         TotpCredential credential = new TotpCredential();
@@ -61,6 +62,7 @@ public class TotpCredential {
         return credential;
     }
 
+    /** TOTP etkin mi. */
     public boolean isActive() {
         return status == TotpStatus.ACTIVE;
     }
@@ -72,6 +74,7 @@ public class TotpCredential {
         this.keyVersion = keyVersion;
     }
 
+    /** Bekleyen kurulumun secret'ını değiştirir; etkin secret değiştirilemez. */
     public void replaceSecret(byte[] ciphertext, byte[] nonce, short keyVersion, Instant now) {
         if (isActive()) {
             throw new IllegalStateException("Active TOTP secret cannot be replaced");
@@ -84,14 +87,17 @@ public class TotpCredential {
         createdAt = now;
     }
 
+    /** Zaman adımı son kullanılandan yeni mi. */
     public boolean acceptsStep(long step) {
         return lastUsedStep == null || step > lastUsedStep;
     }
 
+    /** Adımı kullanıldı olarak kaydeder. */
     public void markStepUsed(long step) {
         lastUsedStep = step;
     }
 
+    /** İlk doğru kodla TOTP'yi etkinleştirir. */
     public void activate(long step, Instant now) {
         markStepUsed(step);
         status = TotpStatus.ACTIVE;

@@ -12,8 +12,10 @@ import com.ltz.auth.domain.enums.ExternalProvider;
 /** Hesaba bağlı Google/Steam kimlikleri. */
 public interface ExternalIdentityRepository extends JpaRepository<ExternalIdentity, UUID> {
 
+    /** Sağlayıcı kimliğinin bağlı olduğu kayıt. */
     Optional<ExternalIdentity> findByProviderAndProviderSubject(ExternalProvider provider, String providerSubject);
 
+    /** Hesabın bu sağlayıcıdaki kimliği. */
     Optional<ExternalIdentity> findByAccountIdAndProvider(UUID accountId, ExternalProvider provider);
 
     /** Hesaba bağlı tüm harici kimlikler (hesap türü ve profil için). */

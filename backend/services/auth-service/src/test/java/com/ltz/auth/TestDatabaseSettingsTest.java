@@ -8,8 +8,10 @@ import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
+/** Harici test veritabanı seçiminin yalnız izole CI veritabanını kabul ettiğini doğrular. */
 class TestDatabaseSettingsTest {
 
+    /** CI sözleşmesine uyan örnek ayar kümesi. */
     private static Properties external() {
         Properties properties = new Properties();
         properties.setProperty("ltz.test.external-postgres", "true");
@@ -19,16 +21,19 @@ class TestDatabaseSettingsTest {
         return properties;
     }
 
+    /** Ayar yoksa test kendi Testcontainer'ını kullanır. */
     @Test
     void standaloneUsesOwnedTestcontainer() {
         assertFalse(TestDatabaseSettings.useExternal(new Properties()));
     }
 
+    /** Yalnız açıkça istenen tek kullanımlık veritabanı kabul edilir. */
     @Test
     void acceptsOnlyExplicitDisposableDatabaseContract() {
         assertTrue(TestDatabaseSettings.useExternal(external()));
     }
 
+    /** Uzak sunucu, yanlış veritabanı veya geçersiz port reddedilir. */
     @Test
     void refusesRemoteWrongDatabaseAndInvalidPort() {
         for (String url : new String[] { "jdbc:postgresql://db.invalid:5432/auth-service",
@@ -41,6 +46,7 @@ class TestDatabaseSettingsTest {
         }
     }
 
+    /** Geçersiz bayrak veya kimlik bilgisi reddedilir ve hata mesajı değeri yazmaz. */
     @Test
     void refusesUnknownFlagAndCredentialsWithoutEchoingValues() {
         for (String key : new String[] { "ltz.test.external-postgres", "spring.datasource.username",

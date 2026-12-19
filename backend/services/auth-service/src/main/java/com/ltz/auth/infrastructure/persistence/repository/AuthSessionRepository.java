@@ -17,6 +17,7 @@ import jakarta.persistence.LockModeType;
 /** Oturumlar. */
 public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> {
 
+    /** Oturumu kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from AuthSession s where s.id = :id")
     Optional<AuthSession> findByIdForUpdate(UUID id);

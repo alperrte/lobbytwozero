@@ -31,7 +31,8 @@ import lombok.RequiredArgsConstructor;
  * Tarayıcı gezinmesiyle çalışan harici giriş uçları. Sonuç, yapılandırmadaki SABİT frontend adresine URL fragment'i
  * ile iletilir (fragment sunucuya, log'lara ve Referer'a gitmez); token'lar yalnız HttpOnly cookie'dedir.
  * Fragment: status=authenticated | status=mfa_required&challenge=… | status=mfa_enrollment_required&challenge=… |
- * status=registration_required&provider=google|steam&token=… | error=KOD
+ * status=registration_required&provider=google|steam&token=… |
+ * status=email_verification_required&proof=… | error=KOD
  */
 @RestController
 @RequiredArgsConstructor
@@ -43,11 +44,13 @@ public class ExternalLoginController {
     private final OAuthProperties properties;
     private final Clock clock;
 
+    /** Google ile girişi başlatır: state çerezini yazıp Google'a yönlendirir. */
     @GetMapping(AuthApiPaths.GOOGLE_START)
     public ResponseEntity<Void> googleStart(HttpServletResponse response) {
         return redirectTo(googleLoginService.start(), response);
     }
 
+    /** Google dönüşünü işler ve sonucu frontend'e iletir. */
     @GetMapping(AuthApiPaths.GOOGLE_CALLBACK)
     public ResponseEntity<Void> googleCallback(@RequestParam(required = false) String code,
                                                @RequestParam(required = false) String state,
@@ -56,11 +59,13 @@ public class ExternalLoginController {
                 response);
     }
 
+    /** Steam ile girişi başlatır: state çerezini yazıp Steam'e yönlendirir. */
     @GetMapping(AuthApiPaths.STEAM_START)
     public ResponseEntity<Void> steamStart(HttpServletResponse response) {
         return redirectTo(steamLoginService.start(), response);
     }
 
+    /** Steam dönüşünü doğrulayıp sonucu frontend'e iletir. */
     @GetMapping(AuthApiPaths.STEAM_CALLBACK)
     public ResponseEntity<Void> steamCallback(HttpServletRequest request, HttpServletResponse response) {
         return finish(() -> steamLoginService.callback(request.getParameterMap(),
@@ -84,6 +89,7 @@ public class ExternalLoginController {
         return establish(googleLoginService.completeRegistration(request.registrationToken(), request.username()), response);
     }
 
+    /** Giriş sonucuna göre oturum çerezlerini yazar ya da ikinci faktör / 2FA kurulumu yanıtını döner. */
     private SessionStatusResponse establish(LoginResult result, HttpServletResponse response) {
         if (result.requiresEnrollment()) {
             return SessionStatusResponse.enrollmentRequired(result.challengeId(), result.challengeExpiresAt());
@@ -95,11 +101,16 @@ public class ExternalLoginController {
         return SessionStatusResponse.authenticated(result.session().accessTokenExpiresAt());
     }
 
+    /** State çerezini yazıp kullanıcıyı sağlayıcıya yönlendirir. */
     private ResponseEntity<Void> redirectTo(StartedFlow flow, HttpServletResponse response) {
         sessionCookies.writeOAuthState(response, flow.state(), properties.flowTtl());
         return ResponseEntity.status(HttpStatus.FOUND).location(flow.redirectUri()).build();
     }
 
+    /**
+     * Dönüş işlemini çalıştırır; başarıda çerezleri yazar, hatada kodu fragment'e koyar, state çerezini her durumda
+     * siler.
+     */
     private ResponseEntity<Void> finish(CallbackAction action, HttpServletResponse response) {
         try {
             ExternalLoginResult result = action.run();
@@ -115,6 +126,7 @@ public class ExternalLoginController {
         }
     }
 
+    /** Giriş sonucunu frontend'in okuduğu URL fragment'ine çevirir. */
     private static String fragment(ExternalLoginResult result) {
         return switch (result.outcome()) {
             case AUTHENTICATED -> "status=authenticated";
@@ -126,13 +138,16 @@ public class ExternalLoginController {
         };
     }
 
+    /** Verilen fragment'le sabit frontend adresine {@code 302} döner. */
     private ResponseEntity<Void> frontend(String fragment) {
         URI location = UriComponentsBuilder.fromUri(properties.frontendRedirectUrl()).fragment(fragment).build().toUri();
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
     }
 
+    /** {@link AuthException} fırlatabilen sağlayıcı dönüş işlemi. */
     @FunctionalInterface
     private interface CallbackAction {
+        /** İşlemi çalıştırır. */
         ExternalLoginResult run();
     }
 }

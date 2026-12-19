@@ -32,12 +32,14 @@ import com.ltz.auth.application.port.VerificationCodeMailPort;
 @TestConfiguration(proxyBeanMethods = false)
 public class RecordingMailPortConfiguration {
 
+    /** Gerçek mail portlarının yerine geçen kayıt tutan adaptör. */
     @Bean
     @Primary
     RecordingMailPort recordingMailPort() {
         return new RecordingMailPort();
     }
 
+    /** Gönderilen mailleri bellekte tutan ve bildirim arızası taklit edebilen test adaptörü. */
     public static class RecordingMailPort implements VerificationCodeMailPort, PasswordResetMailPort,
             AccountDeletionMailPort, SecurityNotificationMailPort {
 
@@ -63,6 +65,7 @@ public class RecordingMailPortConfiguration {
             failures.put(email.toLowerCase(Locale.ROOT), new AtomicInteger(times));
         }
 
+        /** Kancayı çalıştırır, arıza ayarlıysa hata fırlatır, değilse bildirimi kaydeder. */
         @Override
         public void sendSecurityNotification(SecurityNotificationMail mail) {
             Runnable hook = hooks.remove(mail.recipientEmail().toLowerCase(Locale.ROOT));
@@ -76,6 +79,7 @@ public class RecordingMailPortConfiguration {
             notifications.add(mail);
         }
 
+        /** Adrese gönderilen güvenlik bildirimleri. */
         public List<SecurityNotificationMail> notificationsTo(String email) {
             return notifications.stream().filter(mail -> mail.recipientEmail().equalsIgnoreCase(email)).toList();
         }
@@ -87,39 +91,47 @@ public class RecordingMailPortConfiguration {
             return notificationsTo(email).stream().filter(mail -> mail.type() == type).findFirst().orElseThrow();
         }
 
+        /** Doğrulama kodu mailini kaydeder. */
         @Override
         public void sendVerificationCode(VerificationCodeMail mail) {
             delivered.add(mail);
         }
 
+        /** Parola sıfırlama mailini kaydeder. */
         @Override
         public void sendPasswordReset(PasswordResetMail mail) {
             resets.add(mail);
         }
 
+        /** Hesap silme onay mailini kaydeder. */
         @Override
         public void sendAccountDeletionConfirmation(AccountDeletionMail mail) {
             deletions.add(mail);
         }
 
+        /** Adrese gönderilen silme onay mailleri. */
         public List<AccountDeletionMail> deletionsTo(String email) {
             return deletions.stream().filter(mail -> mail.recipientEmail().equalsIgnoreCase(email)).toList();
         }
 
+        /** Beklenen sayıda silme maili gelene kadar bekler ve son bağlantıdaki token'ı döner. */
         public String awaitLatestDeletionToken(String email, int expectedDeliveries) {
             await().atMost(DELIVERY_TIMEOUT).until(() -> deletionsTo(email).size() >= expectedDeliveries);
             String link = deletionsTo(email).getLast().confirmationLink();
             return link.substring(link.indexOf(TOKEN_MARKER) + TOKEN_MARKER.length());
         }
 
+        /** Adrese gönderilen doğrulama kodu mailleri. */
         public List<VerificationCodeMail> deliveredTo(String email) {
             return delivered.stream().filter(mail -> mail.recipientEmail().equalsIgnoreCase(email)).toList();
         }
 
+        /** Adrese gönderilen parola sıfırlama mailleri. */
         public List<PasswordResetMail> resetsTo(String email) {
             return resets.stream().filter(mail -> mail.recipientEmail().equalsIgnoreCase(email)).toList();
         }
 
+        /** Beklenen sayıda kod maili gelene kadar bekler ve son kodu döner. */
         public String awaitLatestCode(String email, int expectedDeliveries) {
             await().atMost(DELIVERY_TIMEOUT).until(() -> deliveredTo(email).size() >= expectedDeliveries);
             return deliveredTo(email).getLast().code();

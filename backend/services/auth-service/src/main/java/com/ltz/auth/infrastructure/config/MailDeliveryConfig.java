@@ -18,6 +18,7 @@ public class MailDeliveryConfig {
     static final String DEV_PROFILE = "dev";
     static final String PROD_PROFILE = "prod";
 
+    /** Seçilen e-posta adaptörü profile uymuyorsa açılışı durdurur. */
     MailDeliveryConfig(MailDeliveryProperties properties, Environment environment) {
         MailAdapter adapter = properties.adapter();
         boolean prod = environment.matchesProfiles(PROD_PROFILE);

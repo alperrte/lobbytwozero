@@ -23,6 +23,7 @@ import com.ltz.auth.ConcurrentRequests;
 import com.ltz.auth.IntegrationTestSupport;
 import com.ltz.auth.RecordingMailPortConfiguration;
 
+/** Yönetici uçlarının yetki, hesap durumu ve rol yönetimi kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 class AdminAccountTest extends IntegrationTestSupport {
 
@@ -30,6 +31,7 @@ class AdminAccountTest extends IntegrationTestSupport {
 
     // ---- RBAC (AUTH-14): 401 / 403 ayrımı ve yetki yükseltme ----
 
+    /** Kimliksiz 401, oyuncu ve moderatör 403 alır ve hedef değişmez. */
     @Test
     void kimliksiz401PlayerVeModeratorYoneticiUclarinaGiremez403() throws Exception {
         UUID target = newAccount();
@@ -51,6 +53,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         assertThat(accountStatus(target)).isEqualTo("ACTIVE");
     }
 
+    /** Çerezle gelen yönetici isteği CSRF token'ı olmadan reddedilir. */
     @Test
     void yoneticiUclariCookieIleCsrfOlmadanReddedilir() throws Exception {
         UUID admin = newAdmin();
@@ -62,6 +65,7 @@ class AdminAccountTest extends IntegrationTestSupport {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
     }
 
+    /** Yönetici rol listesini alır; hesap görünümü e-posta ve parola içermez. */
     @Test
     void yoneticiRolleriListelerHesapGorunumuEpostaIcermez() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -82,6 +86,7 @@ class AdminAccountTest extends IntegrationTestSupport {
 
     // ---- Hesap durumları (AUTH-12) ----
 
+    /** Kısıtlanan hesap oturum ve token'ını anında kaybeder, giriş yapamaz. */
     @ParameterizedTest
     @ValueSource(strings = {"SUSPENDED", "BANNED", "DISABLED"})
     void kisitlananHesapAnindaOturumVeTokenKaybederGirisEngellenir(String target) throws Exception {
@@ -104,6 +109,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_STATUS_CHANGED")).isEqualTo(1);
     }
 
+    /** Askı kaldırılınca giriş yeniden yapılabilir. */
     @Test
     void askiKaldirilincaYenidenGirisYapilabilir() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -116,6 +122,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         login(email, VALID_PASSWORD).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AUTHENTICATED"));
     }
 
+    /** Yasak kaldırılınca giriş yeniden yapılır ve durum geçmişi tutulur. */
     @Test
     void yasakKaldirilincaYenidenGirisYapilabilir() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -131,6 +138,7 @@ class AdminAccountTest extends IntegrationTestSupport {
                 + "order by created_at", String.class, accountId)).containsExactly("BANNED", "ACTIVE");
     }
 
+    /** Geçersiz durum geçişi, gerekçesiz istek ve kendini değiştirme reddedilir. */
     @Test
     void gecersizDurumGecisleriGerekcesizIstekVeKendiniDegistirmeReddedilir() throws Exception {
         UUID admin = newAdmin();
@@ -158,6 +166,7 @@ class AdminAccountTest extends IntegrationTestSupport {
 
     // ---- Rol yönetimi (AUTH-11) ----
 
+    /** Rol verme ve alma oturumları iptal eder, denetim kaydı yazar. */
     @Test
     void rolVerilirVeAlinirOturumlarIptalEdilirDenetimKaydiYazilir() throws Exception {
         UUID admin = newAdmin();
@@ -185,6 +194,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_ROLE_REVOKED")).isEqualTo(1);
     }
 
+    /** 2FA zorunlu roller yalnız TOTP etkin hesaba verilir. */
     @Test
     void zorunluRollerYalnizTotpEtkinHesabaVerilir() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -202,6 +212,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         assertThat(roles(withTotp)).containsExactlyInAnyOrder("PLAYER", "MODERATOR");
     }
 
+    /** Geçersiz rol işlemleri doğru hata kodlarıyla reddedilir. */
     @Test
     void gecersizRolIslemleriReddedilir() throws Exception {
         UUID admin = newAdmin();
@@ -227,6 +238,7 @@ class AdminAccountTest extends IntegrationTestSupport {
         assertThat(roles(admin)).contains("ADMIN");
     }
 
+    /** Eşzamanlı aynı rol verme isteklerinden yalnız biri başarılı olur. */
     @Test
     void eszamanliAyniRolVermedenYalnizBiriBasarili() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -240,6 +252,7 @@ class AdminAccountTest extends IntegrationTestSupport {
                 target)).isEqualTo(1);
     }
 
+    /** Rolü alınan yöneticinin eski token'ı artık geçmez. */
     @Test
     void rolAlinincaYoneticiEskiTokenlaYonetemez() throws Exception {
         UUID admin = newAdmin();
@@ -255,10 +268,12 @@ class AdminAccountTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Aktif yeni hesap. */
     private UUID newAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Güvenceli, ADMIN rollü yeni hesap. */
     private UUID newAdmin() throws Exception {
         UUID admin = newAccount();
         enableTotp(admin);
@@ -266,24 +281,29 @@ class AdminAccountTest extends IntegrationTestSupport {
         return admin;
     }
 
+    /** Yönetici hesabı ucuna istek gönderir. */
     private ResultActions admin(String bearer, UUID accountId, String suffix, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.ADMIN + "/accounts/" + accountId + suffix)
                 .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Durum değiştirme gövdesi. */
     private static String statusJson(String status) {
         return "{\"status\":\"%s\",\"reason\":\"%s\"}".formatted(status, REASON);
     }
 
+    /** Rol işlemi gövdesi. */
     private static String roleJson(String role) {
         return "{\"role\":\"%s\",\"reason\":\"%s\"}".formatted(role, REASON);
     }
 
+    /** Hesabın rol kodları. */
     private List<String> roles(UUID accountId) {
         return jdbc.queryForList("select r.code from account_roles ar join roles r on r.id = ar.role_id "
                 + "where ar.account_id = ?", String.class, accountId);
     }
 
+    /** Hesabın durumu (kimlikle). */
     private String accountStatus(UUID accountId) {
         return jdbc.queryForObject("select status from accounts where id = ?", String.class, accountId);
     }

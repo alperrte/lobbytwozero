@@ -24,11 +24,13 @@ public class SteamOpenIdClient implements SteamAssertionVerifier {
     private final OAuthProperties.Steam steam;
     private final RestClient restClient;
 
+    /** Steam ayarları ve istek fabrikasıyla istemciyi kurar. */
     public SteamOpenIdClient(OAuthProperties.Steam steam, ClientHttpRequestFactory requestFactory) {
         this.steam = steam;
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
+    /** Yanıtı Steam'e geri sorup geçerli olup olmadığını döner. */
     @Override
     public boolean isValid(Map<String, String> openIdParams) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();

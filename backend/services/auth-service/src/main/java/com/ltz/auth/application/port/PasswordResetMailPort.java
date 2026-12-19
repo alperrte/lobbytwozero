@@ -6,5 +6,6 @@ package com.ltz.auth.application.port;
  */
 public interface PasswordResetMailPort {
 
+    /** Parola sıfırlama bağlantısını teslim için Mail Service'e verir. */
     void sendPasswordReset(PasswordResetMail mail);
 }

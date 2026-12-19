@@ -38,6 +38,7 @@ public class OAuthFlow {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Yeni harici giriş akışı kaydı oluşturur. */
     public static OAuthFlow start(String stateHash, ExternalProvider provider, Instant now, Instant expiresAt) {
         OAuthFlow flow = new OAuthFlow();
         flow.stateHash = stateHash;

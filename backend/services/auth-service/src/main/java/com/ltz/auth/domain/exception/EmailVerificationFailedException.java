@@ -6,6 +6,7 @@ package com.ltz.auth.domain.exception;
  */
 public class EmailVerificationFailedException extends RuntimeException {
 
+    /** Ayrıntı taşımayan sabit mesajlı hata. */
     public EmailVerificationFailedException() {
         super("Email verification failed");
     }

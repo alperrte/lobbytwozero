@@ -58,6 +58,7 @@ public class MfaChallenge {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Giriş için ikinci faktör challenge'ı oluşturur. */
     public static MfaChallenge issue(UUID accountId, String challengeHash, AuthMethod firstFactor, Instant now,
                                      Instant expiresAt) {
         MfaChallenge challenge = new MfaChallenge();
@@ -77,6 +78,7 @@ public class MfaChallenge {
         return challenge;
     }
 
+    /** Challenge zorunlu 2FA kurulumu için mi. */
     public boolean isEnrollment() {
         return purpose == MfaChallengePurpose.ENROLLMENT;
     }
@@ -86,14 +88,17 @@ public class MfaChallenge {
         return consumedAt == null && now.isBefore(expiresAt);
     }
 
+    /** Açık ve deneme hakkı var mı. */
     public boolean acceptsAttempt(Instant now, int maxAttempts) {
         return consumedAt == null && now.isBefore(expiresAt) && attempts < maxAttempts;
     }
 
+    /** Deneme sayacını artırır. */
     public void recordAttempt() {
         attempts++;
     }
 
+    /** Challenge'ı kullanıldı işaretler. */
     public void consume(Instant now) {
         consumedAt = now;
     }

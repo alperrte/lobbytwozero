@@ -28,6 +28,7 @@ public record JwtProperties(
         @NotBlank String privateKey,
         List<String> additionalPublicKeys) {
 
+    /** Ek açık anahtar listesi verilmemişse boş liste yapar. */
     @ConstructorBinding
     public JwtProperties {
         additionalPublicKeys = additionalPublicKeys == null ? List.of() : List.copyOf(additionalPublicKeys);
@@ -41,6 +42,7 @@ public record JwtProperties(
         this(issuer, audience, accessTokenTtl, privateKey, null);
     }
 
+    /** Özel anahtar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "JwtProperties[issuer=" + issuer + ", audience=" + audience + ", accessTokenTtl=" + accessTokenTtl

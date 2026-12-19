@@ -18,6 +18,7 @@ public class AccountContactService {
 
     private final AccountRepository accountRepository;
 
+    /** Hesabın iletişim görünümünü döner; hesap yoksa {@code ACCOUNT_NOT_FOUND}. */
     @Transactional(readOnly = true)
     public AccountContactView get(UUID accountId) {
         return accountRepository.findById(accountId).map(AccountContactView::of)

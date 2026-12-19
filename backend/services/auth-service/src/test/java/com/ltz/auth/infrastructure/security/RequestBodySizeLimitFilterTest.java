@@ -23,6 +23,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
+/** İstek gövdesi boyut sınırı filtresini sınar. */
 class RequestBodySizeLimitFilterTest {
 
     private static final int LIMIT = 16;
@@ -30,6 +31,7 @@ class RequestBodySizeLimitFilterTest {
     private final HandlerExceptionResolver resolver = mock(HandlerExceptionResolver.class);
     private final RequestBodySizeLimitFilter filter = new RequestBodySizeLimitFilter(LIMIT, resolver);
 
+    /** Bildirilen uzunluk sınırı aşınca isteğin zincire geçmeden 413 hatasına yönlendirildiğini doğrular. */
     @Test
     void bildirilenUzunlukSiniriAsarsaGovdeOkunmadan413Doner() throws Exception {
         MockHttpServletRequest request = requestWithBody("x".repeat(LIMIT + 1));
@@ -41,6 +43,7 @@ class RequestBodySizeLimitFilterTest {
         verify(resolver).resolveException(any(), any(), isNull(), any(PayloadTooLargeException.class));
     }
 
+    /** Uzunluğu bildirilmeyen gövdede sınırın okuma sırasında uygulandığını doğrular. */
     @Test
     void uzunluguBilinmeyenGovdeOkunurkenSinirAsilirsaDurdurulur() throws Exception {
         HttpServletRequest chunked = withoutContentLength(requestWithBody("x".repeat(LIMIT + 1)));
@@ -55,6 +58,7 @@ class RequestBodySizeLimitFilterTest {
         verifyNoInteractions(resolver);
     }
 
+    /** Sınır içindeki gövdenin hem okuyucu hem akış ile eksiksiz okunabildiğini doğrular. */
     @Test
     void sinirIcindekiGovdeAkisVeOkuyucuIleOkunur() throws Exception {
         String body = "{\"a\":1}";
@@ -73,14 +77,17 @@ class RequestBodySizeLimitFilterTest {
         assertThat(read.get()).isEqualTo(body);
     }
 
+    /** Verilen gövdeyle sahte kayıt isteği kurar. */
     private static MockHttpServletRequest requestWithBody(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/register");
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
         return request;
     }
 
+    /** İsteği, gövde uzunluğu bilinmiyormuş gibi davranacak şekilde sarar. */
     private static HttpServletRequest withoutContentLength(HttpServletRequest request) {
         return new HttpServletRequestWrapper(request) {
+            /** Uzunluğun bilinmediğini belirten -1 döndürür. */
             @Override
             public long getContentLengthLong() {
                 return -1;

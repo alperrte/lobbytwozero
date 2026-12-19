@@ -14,6 +14,7 @@ class AuthEventReconcileWorkerTest {
     private final AuthEventReconciler reconciler = mock(AuthEventReconciler.class);
     private final AuthEventReconcileWorker worker = new AuthEventReconcileWorker(reconciler);
 
+    /** Yazılan olay olsa da olmasa da tur sorunsuz çalışır. */
     @Test
     void turYenidenYazilanOlayVarkenDeYokkenDeSorunsuzCalisir() {
         when(reconciler.reconcile()).thenReturn(3, 0);
@@ -24,6 +25,7 @@ class AuthEventReconcileWorkerTest {
         verify(reconciler, times(2)).reconcile();
     }
 
+    /** Onarım servisi çökerse istisna yutulur ve döngü sürer. */
     @Test
     void reconcilerCokerseIstisnaYutulurDongudenCikmaz() {
         when(reconciler.reconcile()).thenThrow(new IllegalStateException("kisisel@ornek.test"));

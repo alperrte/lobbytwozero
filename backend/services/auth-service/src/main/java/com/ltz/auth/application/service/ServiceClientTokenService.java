@@ -45,6 +45,7 @@ public class ServiceClientTokenService {
     /** Bilinmeyen/devre dışı istemcide karşılaştırılan rastgele özet (yanıt süresi farkını azaltır). */
     private final byte[] dummyDigest;
 
+    /** Bağımlılıkları alır ve sahte karşılaştırma özetini üretir. */
     public ServiceClientTokenService(ServiceClientProperties properties, ServiceClientTokenIssuer issuer,
                                      SecureTokens secureTokens, AccountRepository accountRepository) {
         this.properties = properties;
@@ -54,6 +55,7 @@ public class ServiceClientTokenService {
         this.dummyDigest = digest(secureTokens.newOpaqueToken());
     }
 
+    /** Varsayılan hedef ({@code auth-service}) için token verir. */
     public IssuedServiceToken issue(String clientId, String clientSecret) {
         return issue(clientId, clientSecret, null);
     }
@@ -96,6 +98,7 @@ public class ServiceClientTokenService {
         return client.get();
     }
 
+    /** İstemcinin istenen hedefteki kapsamlarını döner; hedef izinli değilse reddeder. */
     private Set<String> allowedScopes(ServiceClientProperties.Client client, String loggedClient, String loggedTarget,
                                       String target) {
         Set<String> scopes = TokenClaims.AUTH_SERVICE_AUDIENCE.equals(target)
@@ -120,6 +123,7 @@ public class ServiceClientTokenService {
         }
     }
 
+    /** Gizli değerin karşılaştırmada kullanılan özeti. */
     private byte[] digest(String value) {
         return secureTokens.sha256Hex(value).getBytes(StandardCharsets.US_ASCII);
     }
@@ -133,8 +137,10 @@ public class ServiceClientTokenService {
         return trimmed.matches("^[a-z0-9-]*$") ? trimmed : "?";
     }
 
+    /** Verilen servis token'ı, ömrü ve kapsamı. */
     public record IssuedServiceToken(String accessToken, Duration expiresIn, String scope) {
 
+        /** Token log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "IssuedServiceToken[accessToken=***, expiresIn=" + expiresIn + ", scope=" + scope + "]";

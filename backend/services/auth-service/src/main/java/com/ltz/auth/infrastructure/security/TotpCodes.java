@@ -39,16 +39,19 @@ public class TotpCodes {
 
     private final SecureRandom random = new SecureRandom();
 
+    /** Yeni rastgele TOTP secret'ı. */
     public byte[] newSecret() {
         byte[] secret = new byte[SECRET_BYTES];
         random.nextBytes(secret);
         return secret;
     }
 
+    /** Anın ait olduğu 30 saniyelik zaman adımı. */
     public long stepAt(Instant instant) {
         return instant.getEpochSecond() / TIME_STEP.toSeconds();
     }
 
+    /** Verilen zaman adımının 6 haneli kodunu hesaplar. */
     public String codeAt(byte[] secret, long step) {
         try {
             // RFC 6238 varsayılanı HMAC-SHA1; authenticator uygulamalarıyla uyum için zorunlu (HMAC-SHA1 kırık değildir).
@@ -78,6 +81,7 @@ public class TotpCodes {
         return match;
     }
 
+    /** Authenticator uygulamasının QR ile okuyacağı adres. */
     public String otpauthUri(String issuer, String accountName, byte[] secret) {
         String label = encode(issuer + ":" + accountName);
         return "otpauth://totp/" + label + "?secret=" + base32(secret) + "&issuer=" + encode(issuer)
@@ -103,6 +107,7 @@ public class TotpCodes {
         return encoded.toString();
     }
 
+    /** URI bileşenini kodlar (boşluk {@code %20}). */
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }

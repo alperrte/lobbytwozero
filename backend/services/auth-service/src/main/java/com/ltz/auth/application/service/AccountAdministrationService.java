@@ -66,6 +66,7 @@ public class AccountAdministrationService {
         return AccountAdminView.of(account, twoFactorService.isEnabled(accountId));
     }
 
+    /** Süresiz askı/durum değişikliği kısayolu. */
     @Transactional
     public void changeStatus(UUID actorId, UUID accountId, AccountStatus target, String reason) {
         applyStatusChange(actorId, accountId, target, reason, null);
@@ -82,6 +83,9 @@ public class AccountAdministrationService {
     }
 
     // Satır kilitlenir: iki yönetici aynı anda işlem yaparsa geçiş kuralı ikisi için de güncel duruma göre denetlenir.
+    /**
+     * Geçiş kuralını kilitli satır üzerinde uygular, geçmişi yazar, gerekirse oturumları kapatır ve olay yayınlar.
+     */
     private void applyStatusChange(UUID actorId, UUID accountId, AccountStatus target, String reason,
                                    Instant suspendedUntil) {
         forbidSelfModification(actorId, accountId);
@@ -104,6 +108,7 @@ public class AccountAdministrationService {
         notificationFor(target).ifPresent(type -> notifier.notifyAfterCommit(accountId, account.getEmail(), type));
     }
 
+    /** Askı bitişinin yalnız askıda ve izinli süre aralığında verildiğini denetler. */
     private void requireValidSuspensionEnd(AccountStatus target, Instant suspendedUntil, Instant now) {
         if (suspendedUntil == null) {
             return;
@@ -166,6 +171,7 @@ public class AccountAdministrationService {
     }
 
     // Access token rolleri içinde taşır; oturumlar kapatılmazsa eski yetki token süresi bitene kadar yaşar.
+    /** Rol geçmişini yazar ve eski rolü taşıyan oturumları kapatır. */
     private void finishRoleChange(UUID actorId, UUID accountId, RoleCode role, RoleAction action, String reason,
                                   Instant now) {
         roleHistoryRepository.save(AccountRoleHistory.of(accountId, role, action, reason, actorId, now));
@@ -179,6 +185,7 @@ public class AccountAdministrationService {
         }
     }
 
+    /** Hesabı güncelleme için kilitleyerek okur; yoksa {@code ACCOUNT_NOT_FOUND}. */
     private Account lock(UUID accountId) {
         return accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.ACCOUNT_NOT_FOUND));

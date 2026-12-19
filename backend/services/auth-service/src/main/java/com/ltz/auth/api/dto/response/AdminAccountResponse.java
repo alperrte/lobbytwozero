@@ -13,10 +13,12 @@ import com.ltz.auth.domain.enums.AccountStatus;
 public record AdminAccountResponse(UUID id, String username, AccountStatus status, List<String> roles,
                                    boolean twoFactorEnabled, Instant createdAt, Instant suspendedUntil) {
 
+    /** Rol listesini değiştirilemez kopyayla saklar. */
     public AdminAccountResponse {
         roles = List.copyOf(roles);
     }
 
+    /** Servis görünümünden yanıtı kurar. */
     public static AdminAccountResponse from(AccountAdminView view) {
         return new AdminAccountResponse(view.id(), view.username(), view.status(), view.roles(),
                 view.twoFactorEnabled(), view.createdAt(), view.suspendedUntil());

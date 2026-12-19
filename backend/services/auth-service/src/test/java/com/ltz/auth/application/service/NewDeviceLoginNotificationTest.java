@@ -48,6 +48,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
     @Autowired
     private TransactionTemplate transactions;
 
+    /** İlk ve tanınan cihaz sessizdir; yeni cihaz bildirim maili üretir. */
     @Test
     void ilkGirisVeTaninanCihazSessizYeniCihazMailUretir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -67,6 +68,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
         assertThat(deviceCount(account)).isEqualTo(2);
     }
 
+    /** Bir hesaba 24 saatte en çok bir mail gider, süre geçince yeniden gider. */
     @Test
     void ayniHesapIcin24SaatteEnCokBirMailGiderSonraTekrarGider() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -87,6 +89,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
                 .until(() -> suspicious(email).size() == 2);
     }
 
+    /** Cihaz çerezi HttpOnly'dir, geçersiz değer yenilenir ve yalnız özeti saklanır. */
     @Test
     void cihazCerezHttpOnlyVerilirGecersizDegerYenisiyleDegisirOzetSaklanir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -109,6 +112,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
                 .doesNotContain(issued, replacement);
     }
 
+    /** Başarısız giriş cihaz kaydetmez ve mail üretmez. */
     @Test
     void basarisizGirisCihazKaydetmezVeMailUretmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -124,6 +128,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
         assertThat(suspicious(email)).isEmpty();
     }
 
+    /** Hesap başına en çok 20 cihaz tutulur, en eskiler silinir. */
     @Test
     void hesapBasinaEnCok20CihazTutulurEnEskiBudanir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -145,6 +150,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
                 Integer.class, account, "%064x".formatted(24))).as("en yeni kaldı").isEqualTo(1);
     }
 
+    /** Aynı cihaz iki kez eklenirse tek kayıt kalır. */
     @Test
     void ayniCihazIkiKezEklenirseTekKayitKalir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -161,6 +167,7 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
         assertThat(deviceCount(account)).isEqualTo(1);
     }
 
+    /** Verilen cihaz çereziyle giriş yapar. */
     private ResultActions loginWith(String email, String password, String token)
             throws Exception {
         return mockMvc.perform(post(AuthApiPaths.LOGIN).with(xsrf()).cookie(new Cookie(DEVICE_COOKIE, token))
@@ -168,19 +175,23 @@ class NewDeviceLoginNotificationTest extends IntegrationTestSupport {
                 .content("{\"identifier\":\"%s\",\"password\":\"%s\"}".formatted(email, password)));
     }
 
+    /** Yanıttaki cihaz çerezi başlığını döner. */
     private static String deviceCookieHeader(MvcResult result) {
         return result.getResponse().getHeaders(HttpHeaders.SET_COOKIE).stream()
                 .filter(header -> header.startsWith(DEVICE_COOKIE + "=")).findFirst().orElseThrow();
     }
 
+    /** Geçerli biçimde yeni bir cihaz token'ı üretir. */
     private static String newToken() {
         return (UUID.randomUUID().toString().replace("-", "") + "abcdefghijklmnop").substring(0, 43);
     }
 
+    /** Hesabın kayıtlı cihaz sayısını döner. */
     private int deviceCount(UUID account) {
         return jdbc.queryForObject("select count(*) from known_devices where account_id = ?", Integer.class, account);
     }
 
+    /** Adrese giden yeni cihaz bildirimlerini döner. */
     private List<SecurityNotificationMail> suspicious(String email) {
         return mailPort.notificationsTo(email).stream()
                 .filter(mail -> mail.type() == SecurityNotificationType.SUSPICIOUS_LOGIN).toList();

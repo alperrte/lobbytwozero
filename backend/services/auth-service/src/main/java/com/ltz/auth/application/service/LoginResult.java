@@ -8,20 +8,24 @@ import java.time.Instant;
  */
 public record LoginResult(Kind kind, IssuedSession session, String challengeId, Instant challengeExpiresAt) {
 
+    /** Girişin hangi aşamada kaldığı. */
     public enum Kind {
         AUTHENTICATED,
         MFA_REQUIRED,
         MFA_ENROLLMENT_REQUIRED
     }
 
+    /** Oturum açıldı sonucunu kurar. */
     static LoginResult authenticated(IssuedSession session) {
         return new LoginResult(Kind.AUTHENTICATED, session, null, null);
     }
 
+    /** İkinci faktör bekleniyor sonucunu kurar. */
     static LoginResult mfaRequired(String challengeId, Instant challengeExpiresAt) {
         return new LoginResult(Kind.MFA_REQUIRED, null, challengeId, challengeExpiresAt);
     }
 
+    /** 2FA kurulumu gerekiyor sonucunu kurar. */
     static LoginResult enrollmentRequired(String challengeId, Instant challengeExpiresAt) {
         return new LoginResult(Kind.MFA_ENROLLMENT_REQUIRED, null, challengeId, challengeExpiresAt);
     }
@@ -36,6 +40,7 @@ public record LoginResult(Kind kind, IssuedSession session, String challengeId, 
         return kind == Kind.MFA_ENROLLMENT_REQUIRED;
     }
 
+    /** Challenge log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "LoginResult[kind=" + kind + ", session=" + session + ", challengeId=***, challengeExpiresAt="

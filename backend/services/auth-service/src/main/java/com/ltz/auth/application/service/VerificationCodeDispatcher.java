@@ -35,6 +35,7 @@ public class VerificationCodeDispatcher {
     private final Clock clock;
     private final RequestLocaleContext requestLocale;
 
+    /** Bağımlılıkları alır; teslim için uygulamanın görev yürütücüsünü kullanır. */
     public VerificationCodeDispatcher(VerificationCodeMailPort mailPort,
                                       @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
                                       TransactionTemplate transactionTemplate,
@@ -51,6 +52,7 @@ public class VerificationCodeDispatcher {
         this.requestLocale = requestLocale;
     }
 
+    /** Kodu arayüz diliyle birlikte arka planda teslime verir. */
     public void dispatch(VerificationCodeMail mail) {
         // Arayüz dili istek iş parçacığında yakalanır; teslim ayrı iş parçacığında çalışır.
         VerificationCodeMail localized = mail.withRequestLocale(requestLocale.locale().orElse(null));
@@ -62,6 +64,7 @@ public class VerificationCodeDispatcher {
         }
     }
 
+    /** Kodu gönderir; hata olursa teslim edilemedi olarak işaretler. */
     private void deliver(VerificationCodeMail mail) {
         try {
             mailPort.sendVerificationCode(mail);
@@ -73,6 +76,7 @@ public class VerificationCodeDispatcher {
         }
     }
 
+    /** Aktif kodu DELIVERY_FAILED ile geçersiz kılar ve olay yazar. */
     private void markDeliveryFailed(VerificationCodeMail mail) {
         transactionTemplate.executeWithoutResult(status -> codeRepository
                 .findByIdForUpdate(mail.idempotencyKey())

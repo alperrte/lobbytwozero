@@ -104,6 +104,7 @@ public final class TokenClaims {
     /** Servis adı → servis token'ı {@code aud} değeri: {@code <servis>-service} (Compose ve modül adıyla aynı). */
     public static final String SERVICE_AUDIENCE_SUFFIX = "-service";
 
+    /** Yalnız sabitler; nesnesi oluşturulmaz. */
     private TokenClaims() {
     }
 }

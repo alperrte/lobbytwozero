@@ -10,6 +10,7 @@ public record TwoFactorEnrollmentCompleteRequest(
         @NotBlank @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String challengeId,
         @NotNull @Pattern(regexp = SecondFactor.TOTP_PATTERN) String code) {
 
+    /** Challenge ve kod log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "TwoFactorEnrollmentCompleteRequest[challengeId=***, code=***]";

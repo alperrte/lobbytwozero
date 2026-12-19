@@ -25,6 +25,7 @@ import com.ltz.auth.api.controller.AuthApiPaths;
 @ExtendWith(OutputCaptureExtension.class)
 class SecurityNotificationDeliveryFailureTest extends IntegrationTestSupport {
 
+    /** Bildirim teslim edilemese de parola değişir ve log alıcı adresini yazmaz. */
     @Test
     void teslimBasarisizOlsaDaParolaDegisirLogAliciyiYazmaz(CapturedOutput output) throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));

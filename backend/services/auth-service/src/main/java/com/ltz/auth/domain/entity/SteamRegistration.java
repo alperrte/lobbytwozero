@@ -44,6 +44,7 @@ public class SteamRegistration {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Amaca özel yeni SteamID kanıtı oluşturur. */
     public static SteamRegistration issue(String tokenHash, String steamId, SteamProofPurpose purpose, Instant now,
                                           Instant expiresAt) {
         SteamRegistration registration = new SteamRegistration();
@@ -55,10 +56,12 @@ public class SteamRegistration {
         return registration;
     }
 
+    /** Beklenen amaçta, kullanılmamış ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now, SteamProofPurpose expectedPurpose) {
         return purpose == expectedPurpose && consumedAt == null && now.isBefore(expiresAt);
     }
 
+    /** Kanıtı kullanıldı işaretler. */
     public void consume(Instant now) {
         consumedAt = now;
     }

@@ -19,11 +19,13 @@ public record DeletionSupportOpenRequest(
 
     public static final DeletionSupportOpenRequest EMPTY = new DeletionSupportOpenRequest(null, null, null, null);
 
+    /** TOTP kodu ile kurtarma kodu birlikte gönderilemez. */
     @AssertTrue
     public boolean isAtMostOneSecondFactor() {
         return code == null || recoveryCode == null || recoveryCode.isBlank();
     }
 
+    /** Not, parola ve kodlar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "DeletionSupportOpenRequest[message=***, password=***, code=***, recoveryCode=***]";

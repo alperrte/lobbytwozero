@@ -35,6 +35,7 @@ class AccountDeletionObservabilityTest extends AccountDeletionTestSupport {
     @Autowired
     private DeletionProperties properties;
 
+    /** Takılı görevler yöneticiye görünür; olay her denemede yazılmaz. */
     @Test
     void takiliGorevlerYoneticiyeGorunurOlayHerDenemedeYazilmazTakilinca1KezUyarilir(CapturedOutput output)
             throws Exception {
@@ -65,6 +66,7 @@ class AccountDeletionObservabilityTest extends AccountDeletionTestSupport {
                 .as("eksik servis başarı sayılmaz").isEqualTo("DELETION_REQUESTED");
     }
 
+    /** Yönetici olmayan bekleyen silmeleri göremez. */
     @Test
     void yoneticiOlmayanBekleyenSilmeleriGoremez() throws Exception {
         mockMvc.perform(get(AuthApiPaths.ADMIN_DELETIONS_PENDING)).andExpect(status().isUnauthorized());
@@ -74,6 +76,7 @@ class AccountDeletionObservabilityTest extends AccountDeletionTestSupport {
                 .andExpect(status().isForbidden());
     }
 
+    /** Aralık dışı limit değerleri sınırlanır, hata vermez. */
     @Test
     void limitAralikDisiDegerlerdeSinirlanirHataVermez() throws Exception {
         String adminBearer = bearerFor(newAdmin());
@@ -84,6 +87,7 @@ class AccountDeletionObservabilityTest extends AccountDeletionTestSupport {
                 .header(HttpHeaders.AUTHORIZATION, adminBearer)).andExpect(status().isOk());
     }
 
+    /** Silme onayında bekleyen sıfırlama token'ı ve Steam kanıtı geçersiz kılınır. */
     @Test
     void silmeOnayindaBekleyenSifirlamaKoduMfaVeSteamKanitlariGecersizKilinir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -116,11 +120,13 @@ class AccountDeletionObservabilityTest extends AccountDeletionTestSupport {
                 Integer.class, accountId)).isZero();
     }
 
+    /** Hesabın bekleyen görevlerini hemen çalışacak hale getirir. */
     private void makeDue(UUID accountId) {
         jdbc.update("update account_deletion_tasks set next_attempt_at = now() - interval '1 second' "
                 + "where account_id = ? and status = 'PENDING'", accountId);
     }
 
+    /** TOTP'si etkin bir yönetici hesabı oluşturur. */
     private UUID newAdmin() throws Exception {
         UUID admin = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
         enableTotp(admin);

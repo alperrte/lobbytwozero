@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record SessionStatusResponse(Status status, Instant accessTokenExpiresAt,
                                     String challengeId, Instant challengeExpiresAt) {
 
+    /** Giriş isteğinin hangi aşamada kaldığı. */
     public enum Status {
         AUTHENTICATED,
         MFA_REQUIRED,
@@ -19,18 +20,22 @@ public record SessionStatusResponse(Status status, Instant accessTokenExpiresAt,
         MFA_ENROLLMENT_REQUIRED
     }
 
+    /** Oturum açıldı yanıtını kurar. */
     public static SessionStatusResponse authenticated(Instant accessTokenExpiresAt) {
         return new SessionStatusResponse(Status.AUTHENTICATED, accessTokenExpiresAt, null, null);
     }
 
+    /** İkinci faktör bekleniyor yanıtını kurar. */
     public static SessionStatusResponse mfaRequired(String challengeId, Instant challengeExpiresAt) {
         return new SessionStatusResponse(Status.MFA_REQUIRED, null, challengeId, challengeExpiresAt);
     }
 
+    /** Önce 2FA kurulumu gerekiyor yanıtını kurar. */
     public static SessionStatusResponse enrollmentRequired(String challengeId, Instant challengeExpiresAt) {
         return new SessionStatusResponse(Status.MFA_ENROLLMENT_REQUIRED, null, challengeId, challengeExpiresAt);
     }
 
+    /** Challenge kimliği log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "SessionStatusResponse[status=" + status + ", accessTokenExpiresAt=" + accessTokenExpiresAt

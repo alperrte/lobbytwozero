@@ -68,6 +68,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
     private final URI baseUrl;
     private final UserLocalePort userLocales;
 
+    /** Mail Service adresini ve HTTP istemcisini hazırlar; adres yoksa açılış başarısız olur. */
     public HttpMailServiceAdapter(DeletionProperties properties, ServiceTokenIssuer serviceTokens,
                                   UserLocalePort userLocales) {
         this.baseUrl = properties.serviceUrls().get(MAIL_SERVICE);
@@ -93,6 +94,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         httpClient.close();
     }
 
+    /** Doğrulama kodu e-postasını kuyruğa aldırır. */
     @Override
     public void sendVerificationCode(VerificationCodeMail mail) {
         Map<String, Object> body = base(mail.idempotencyKey(), mail.accountId(), mail.recipientEmail());
@@ -101,6 +103,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         post(VERIFICATION_CODES, mail.accountId(), mail.requestLocale(), body);
     }
 
+    /** Parola sıfırlama e-postasını kuyruğa aldırır. */
     @Override
     public void sendPasswordReset(PasswordResetMail mail) {
         Map<String, Object> body = base(mail.idempotencyKey(), mail.accountId(), mail.recipientEmail());
@@ -109,6 +112,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         post(PASSWORD_RESETS, mail.accountId(), mail.requestLocale(), body);
     }
 
+    /** Hesap silme onay e-postasını kuyruğa aldırır. */
     @Override
     public void sendAccountDeletionConfirmation(AccountDeletionMail mail) {
         Map<String, Object> body = base(mail.idempotencyKey(), mail.accountId(), mail.recipientEmail());
@@ -117,6 +121,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         post(ACCOUNT_DELETIONS, mail.accountId(), mail.requestLocale(), body);
     }
 
+    /** Güvenlik bildirimini kuyruğa aldırır. */
     @Override
     public void sendSecurityNotification(SecurityNotificationMail mail) {
         Map<String, Object> body = base(mail.idempotencyKey(), mail.accountId(), mail.recipientEmail());
@@ -125,6 +130,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         post(SECURITY_NOTIFICATIONS, mail.accountId(), mail.requestLocale(), body);
     }
 
+    /** Tüm e-posta isteklerinde ortak olan alanlar. */
     private static Map<String, Object> base(UUID idempotencyKey, UUID accountId, String recipientEmail) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("idempotencyKey", idempotencyKey);
@@ -149,6 +155,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
                 .ifPresent(value -> body.put("locale", value));
     }
 
+    /** İsteği servis token'ıyla gönderir; 202 dışındaki sonuç teslim hatasıdır. */
     private void post(String endpoint, UUID accountId, String requestLocale, Map<String, Object> body) {
         withLocale(body, accountId, requestLocale);
         String token = serviceTokens.issue(ServiceTokenIssuer.audienceFor(MAIL_SERVICE), TokenClaims.MAIL_SEND_SCOPE,
@@ -171,6 +178,7 @@ public class HttpMailServiceAdapter implements VerificationCodeMailPort, Passwor
         }
     }
 
+    /** Mail Service uç noktasının adresi. */
     private URI uri(String endpoint) {
         return UriComponentsBuilder.newInstance()
                 .scheme(baseUrl.getScheme())

@@ -14,6 +14,7 @@ import jakarta.persistence.LockModeType;
 /** Hesap silme talepleri (hesap başına bir kayıt). */
 public interface AccountDeletionRequestRepository extends JpaRepository<AccountDeletionRequest, UUID> {
 
+    /** Hesabın silme talebini döner. */
     Optional<AccountDeletionRequest> findByAccountId(UUID accountId);
 
     /** Satır kilidi: görevlerin eşzamanlı onayında son görevi onaylayan tek işlem tamamlamayı yapar. */

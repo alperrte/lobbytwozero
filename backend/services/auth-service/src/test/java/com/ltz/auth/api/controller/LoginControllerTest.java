@@ -28,6 +28,7 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 
 import jakarta.servlet.http.Cookie;
 
+/** Parola ile giriş, çerezler, deneme sınırı ve CSRF kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class LoginControllerTest extends IntegrationTestSupport {
@@ -35,6 +36,7 @@ class LoginControllerTest extends IntegrationTestSupport {
     private static final int MAX_FAILURES = 5;
     private static final String WRONG_PASSWORD = "definitely-not-the-password";
 
+    /** E-posta veya kullanıcı adıyla giriş güvenli HttpOnly çerezlerle oturum açar. */
     @Test
     void eMailVeyaKullaniciAdiylaGirisHttpOnlyCookieIleOturumAcar() throws Exception {
         String username = uniqueUsername();
@@ -66,6 +68,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .as("refresh token is stored only as hash").isZero();
     }
 
+    /** Yanlış parola ile bilinmeyen hesap aynı yanıtı alır. */
     @Test
     void yanlisParolaVeBilinmeyenHesapAyniYanitiAlir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -80,6 +83,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "LOGIN_FAILED")).isEqualTo(1);
     }
 
+    /** Aktif olmayan hesap doğru parolayla bile oturum alamaz. */
     @ParameterizedTest
     @ValueSource(strings = {"SUSPENDED", "BANNED", "DISABLED", "DELETION_REQUESTED"})
     void aktifOlmayanHesapDogruParolaylaBileOturumAlamaz(String accountStatus) throws Exception {
@@ -92,6 +96,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
 
+    /** Beş hatadan sonra hesap kilitlenir, doğru parola da reddedilir. */
     @Test
     void besHatadanSonraKimlikKilitlenirDogruParolaDaReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -105,6 +110,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
     }
 
+    /** Kilit hesap bazlıdır; farklı kimlik biçimi yeni hak vermez. */
     @Test
     void kilitHesapBazlidirFarkliKimlikBicimiYeniHakVermez() throws Exception {
         String username = uniqueUsername();
@@ -121,6 +127,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
     }
 
+    /** E-posta ve kullanıcı adı karışık denense de toplam beş hata hakkı vardır. */
     @Test
     void karisikKimlikBicimleriToplamdaYalnizBesHataHakkiVerir() throws Exception {
         String username = uniqueUsername();
@@ -135,6 +142,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         login(username, WRONG_PASSWORD).andExpect(status().isTooManyRequests());
     }
 
+    /** Başarılı giriş, farklı kimlik biçimiyle olsa da hesap sayacını sıfırlar. */
     @Test
     void basariliGirisFarkliKimlikBicimindeDeHesapSayacinaSifirlar() throws Exception {
         String username = uniqueUsername();
@@ -151,6 +159,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         login(username, WRONG_PASSWORD).andExpect(status().isTooManyRequests());
     }
 
+    /** Bilinmeyen kimlik de aynı şekilde kilitlenir, hesap varlığı sızmaz. */
     @Test
     void bilinmeyenKimlikDeAyniSekildeKilitlenirVarlikSizmaz() throws Exception {
         String unknown = uniqueEmail();
@@ -161,6 +170,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         login(unknown, WRONG_PASSWORD).andExpect(status().isTooManyRequests());
     }
 
+    /** Başarılı giriş hata sayacını sıfırlar. */
     @Test
     void basariliGirisHataSayaciniSifirlar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -172,6 +182,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         login(email, WRONG_PASSWORD).andExpect(status().isUnauthorized());
     }
 
+    /** Eşzamanlı denemeler hata sınırını aşamaz. */
     @Test
     void eszamanliDenemelerSiniriAsamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -183,6 +194,7 @@ class LoginControllerTest extends IntegrationTestSupport {
         assertThat(statuses.stream().filter(status -> status == 429)).hasSize(MAX_FAILURES);
     }
 
+    /** CSRF token'ı olmadan giriş reddedilir. */
     @Test
     void csrfTokeniOlmadanGirisReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -194,6 +206,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
     }
 
+    /** CSRF çerezi ve başlığıyla gerçek tarayıcı akışı çalışır. */
     @Test
     void csrfCookieVeBaslikIleGercekTarayiciAkisiCalisir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -209,6 +222,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isOk());
     }
 
+    /** İstek kimliği yanıta ve güvenlik olayına yazılır. */
     @Test
     void istekKimligiYanitaVeGuvenlikOlayinaYazilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -224,6 +238,7 @@ class LoginControllerTest extends IntegrationTestSupport {
                 + "and type = 'LOGIN_SUCCEEDED'", Integer.class, accountId(email), requestId)).isEqualTo(1);
     }
 
+    /** Parola, token ve e-posta loglara yazılmaz. */
     @Test
     void parolaVeTokenLoglaraYazilmaz(CapturedOutput output) throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());

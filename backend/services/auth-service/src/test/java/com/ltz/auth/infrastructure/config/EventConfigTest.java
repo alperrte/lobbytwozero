@@ -18,10 +18,12 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.mock.env.MockEnvironment;
 
+/** Olay hedefi ayarlarının açılış denetimini sınar. */
 class EventConfigTest {
 
     private final MockEnvironment environment = new MockEnvironment();
 
+    /** Hedef listesi boşsa olay gönderimi kapalıdır. */
     @Test
     void hedefListesiBosVarsayilanOlayKapalidir() {
         EventProperties empty = events(null, Duration.ofSeconds(10), Duration.ofHours(1));
@@ -30,6 +32,7 @@ class EventConfigTest {
         assertThatCode(() -> new EventConfig(empty, deletion(Map.of()), environment)).doesNotThrowAnyException();
     }
 
+    /** Her olay hedefinin adresi tanımlı olmalıdır. */
     @Test
     void hedefinAdresiTanimliOlmalidir() {
         EventProperties events = events(Set.of("community"), Duration.ofSeconds(10), Duration.ofHours(1));
@@ -41,6 +44,7 @@ class EventConfigTest {
                 .hasMessageContaining("ltz.auth.deletion.service-urls.community");
     }
 
+    /** Geçersiz hedef adı reddedilir. */
     @Test
     void gecersizHedefAdiReddedilir() {
         EventProperties events = events(Set.of("Community;DROP"), Duration.ofSeconds(10), Duration.ofHours(1));
@@ -51,6 +55,7 @@ class EventConfigTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("plain service names");
     }
 
+    /** Azami geri çekilme ilk beklemeden kısa olamaz. */
     @Test
     void azamiGeriCekilmeIlkindenKisaOlamaz() {
         EventProperties events = events(Set.of("community"), Duration.ofMinutes(10), Duration.ofMinutes(1));
@@ -61,6 +66,7 @@ class EventConfigTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("max-backoff");
     }
 
+    /** prod'da şifresiz hedef açılmaz, dev'de açılır. */
     @Test
     void prodProfilindeSifresizHedefAcilmazDevdeAcilir() {
         EventProperties events = events(Set.of("community"), Duration.ofSeconds(10), Duration.ofHours(1));
@@ -76,6 +82,7 @@ class EventConfigTest {
                 deletion(Map.of("community", URI.create("https://community.internal"))), prod)).doesNotThrowAnyException();
     }
 
+    /** AUTH_EVENT_TARGETS değişkeni properties dosyası üzerinden hedef listesine bağlanır. */
     @Test
     void hedefListesiAuthEventTargetsOrtamDegiskeniylePropertiesDosyasindanBaglanir() throws Exception {
         assertThat(boundTargets(null)).as("ENV yoksa olay kapalı").isEmpty();
@@ -96,11 +103,13 @@ class EventConfigTest {
         return Binder.get(env).bind("ltz.auth.events.targets", Bindable.setOf(String.class)).orElse(Set.of());
     }
 
+    /** Verilen hedef ve beklemelerle olay ayarı üretir. */
     private static EventProperties events(Set<String> targets, Duration initialBackoff, Duration maxBackoff) {
         return new EventProperties(targets, false, Duration.ofSeconds(5), 20, Duration.ofMinutes(2), initialBackoff,
                 maxBackoff, 20, Duration.ofDays(7), Duration.ofSeconds(5));
     }
 
+    /** Verilen servis adresleriyle silme ayarı üretir. */
     private static DeletionProperties deletion(Map<String, URI> serviceUrls) {
         return new DeletionProperties(Set.of(), serviceUrls, Duration.ofSeconds(5), Duration.ofMinutes(30),
                 Duration.ofSeconds(60), Duration.ofMinutes(10), URI.create("https://app.example/account/delete"),

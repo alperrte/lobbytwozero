@@ -34,6 +34,7 @@ import com.ltz.auth.infrastructure.security.TokenClaims;
  */
 class ConsumerContractTest {
 
+    /** JwtProperties'in dört parametreli yapıcısı korunur ve ek açık anahtar listesi boş başlar. */
     @Test
     void jwtPropertiesDortParametreliYapiciKorunur() throws Exception {
         JwtProperties properties = JwtProperties.class
@@ -43,6 +44,7 @@ class ConsumerContractTest {
         assertThat(properties.additionalPublicKeys()).isEmpty();
     }
 
+    /** İmza anahtarı ve JWKS denetleyicisinin dışarıdan kullanılan imzaları korunur. */
     @Test
     void imzaAnahtariVeJwksYuzeyiKorunur() throws Exception {
         assertThat(Modifier.isStatic(JwtSigningKey.class.getMethod("fromBase64Pkcs8", String.class).getModifiers())).isTrue();
@@ -54,6 +56,7 @@ class ConsumerContractTest {
         }).doesNotThrowAnyException();
     }
 
+    /** Erişim, servis ve cihaz token üreticilerinin imzaları korunur. */
     @Test
     void tokenUreticileriKorunur() {
         assertThatCode(() -> {
@@ -68,6 +71,7 @@ class ConsumerContractTest {
         }).doesNotThrowAnyException();
     }
 
+    /** Hesap ve oturum fabrika metotlarının imzaları korunur. */
     @Test
     void hesapVeOturumFabrikalariKorunur() {
         assertThatCode(() -> {
@@ -79,6 +83,7 @@ class ConsumerContractTest {
         }).doesNotThrowAnyException();
     }
 
+    /** Token türü, konu, kapsam ve claim adı sabitleri değişmez. */
     @Test
     void tokenSozlesmesiSabitleriDegismez() {
         assertThat(TokenClaims.ACCESS_TOKEN_TYPE).isEqualTo("at+jwt");

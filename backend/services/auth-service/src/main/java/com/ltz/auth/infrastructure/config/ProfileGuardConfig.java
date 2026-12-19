@@ -16,6 +16,7 @@ public class ProfileGuardConfig {
 
     private static final Set<String> KNOWN = Set.of("dev", "test", "prod");
 
+    /** Verilen profiller arasında dev, test ya da prod yoksa açılışı durdurur. */
     ProfileGuardConfig(Environment environment) {
         String[] active = environment.getActiveProfiles();
         if (active.length > 0 && Arrays.stream(active).noneMatch(KNOWN::contains)) {

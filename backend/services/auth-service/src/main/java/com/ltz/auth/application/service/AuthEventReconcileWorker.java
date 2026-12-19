@@ -22,6 +22,7 @@ public class AuthEventReconcileWorker {
 
     private final AuthEventReconciler reconciler;
 
+    /** Eksik hesap durumu olaylarını yeniden yazar; hata döngüyü durdurmaz. */
     @Scheduled(fixedDelayString = "${ltz.auth.events.reconcile.poll-interval}")
     void run() {
         try {

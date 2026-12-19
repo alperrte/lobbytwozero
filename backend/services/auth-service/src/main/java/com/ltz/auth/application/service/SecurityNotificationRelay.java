@@ -58,6 +58,7 @@ public class SecurityNotificationRelay {
         return delivered;
     }
 
+    /** Tek bildirimi vadesi geldiyse kiralar. */
     private Optional<AuthNotification> claim(UUID notificationId) {
         Instant now = clock.instant();
         Optional<AuthNotification> due = repository.findDueById(notificationId, now);
@@ -65,6 +66,7 @@ public class SecurityNotificationRelay {
         return due;
     }
 
+    /** Vadesi gelen bir parti bildirimi kiralar. */
     private List<AuthNotification> claimDue() {
         Instant now = clock.instant();
         List<AuthNotification> due = repository.findDue(now, PageRequest.of(0, properties.batchSize()));
@@ -72,6 +74,7 @@ public class SecurityNotificationRelay {
         return due;
     }
 
+    /** Bildirimi gönderir; başarıda satırı siler, hatada yeniden denemeye bırakır. */
     private boolean send(AuthNotification notification) {
         try {
             mailPort.sendSecurityNotification(toMail(notification));
@@ -84,6 +87,7 @@ public class SecurityNotificationRelay {
         return true;
     }
 
+    /** Şifreli alıcıyı çözüp e-posta isteğini kurar. */
     private SecurityNotificationMail toMail(AuthNotification notification) {
         byte[] recipient = secretCipher.decrypt(new EncryptedSecret(notification.getRecipientCiphertext(),
                 notification.getRecipientNonce(), notification.getKeyVersion()), notification.getAccountId());
@@ -93,6 +97,7 @@ public class SecurityNotificationRelay {
                 notification.getRequestLocale());
     }
 
+    /** Başarısız denemeyi geri çekilme süresiyle kaydeder. */
     private void recordFailure(AuthNotification claimed, String errorCode) {
         String code = errorCode.substring(0, Math.min(errorCode.length(), 64));
         // Kira dolup satırı başka bir deneme aldıysa (deneme sayısı değiştiyse) onun kirası ezilmez.

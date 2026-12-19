@@ -91,6 +91,7 @@ public final class AuthApiPaths {
     public static final String ADMIN_ACCOUNT_AGE_REVOKE = ADMIN_ACCOUNT + "/age-verification/revoke";
     public static final String ADMIN_ACCOUNT_AGE_LIFT_BLOCK = ADMIN_ACCOUNT + "/age-verification/lift-block";
 
+    /** Yalnız yol sabitlerini tutar; nesnesi oluşturulmaz. */
     private AuthApiPaths() {
     }
 }

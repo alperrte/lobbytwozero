@@ -34,6 +34,7 @@ public final class ServiceTokenContract {
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
     private static final Duration MAX_LIFETIME = Duration.ofSeconds(60);
 
+    /** Yalnız statik yardımcı; örneklenmez. */
     private ServiceTokenContract() {
     }
 
@@ -77,6 +78,7 @@ public final class ServiceTokenContract {
         return authorization.substring(prefix.length());
     }
 
+    /** Ömrü 60 saniyeyi aşan veya zaman alanları eksik token'ı reddeden doğrulayıcı. */
     private static OAuth2TokenValidator<Jwt> maxLifetime(Clock clock) {
         OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(
                 new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Token lifetime is too long", null));

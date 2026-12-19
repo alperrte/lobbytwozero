@@ -84,6 +84,7 @@ public class ExternalIdentityLinkService {
         return new StartedFlow(googleLoginService.authorizationUri(state, googleRedirectUri()), state);
     }
 
+    /** Yeniden doğrular, sağlayıcı bağlı değilse hesaba yazılı tek kullanımlık akış açar ve state döner. */
     private String startFlow(UUID accountId, ExternalProvider provider, String password, String code,
                              String recoveryCode) {
         Account account = activeAccount(accountId);
@@ -128,6 +129,7 @@ public class ExternalIdentityLinkService {
         return accountId;
     }
 
+    /** Kimliği bağlar; tekillik çakışmasını güvenlik olayıyla birlikte hataya çevirir. */
     private void persistLink(UUID accountId, ExternalProvider provider, String subject) {
         try {
             transactionTemplate.executeWithoutResult(status -> link(accountId, provider, subject));
@@ -143,6 +145,7 @@ public class ExternalIdentityLinkService {
         }
     }
 
+    /** Kimlik başka hesapta değilse bağlar, bildirim gönderir ve olay yayınlar. */
     private void link(UUID accountId, ExternalProvider provider, String subject) {
         Account account = accountRepository.findByIdForUpdate(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -167,6 +170,7 @@ public class ExternalIdentityLinkService {
         securityEventRecorder.recordEvent(SecurityEventType.EXTERNAL_LINK_CONFLICT, accountId);
     }
 
+    /** State'i çerezle eşleştirip akışı tek kez tüketir ve hesabı döner. */
     private UUID consumeFlow(String state, String stateFromCookie, ExternalProvider provider) {
         if (state == null || stateFromCookie == null || !MessageDigest.isEqual(
                 state.getBytes(StandardCharsets.UTF_8), stateFromCookie.getBytes(StandardCharsets.UTF_8))) {
@@ -182,6 +186,7 @@ public class ExternalIdentityLinkService {
         return flow.get().getAccountId();
     }
 
+    /** Aktif hesabı okur; değilse oturum geçersiz sayılır. */
     private Account activeAccount(UUID accountId) {
         Optional<Account> active = transactionTemplate.execute(status -> accountRepository.findById(accountId)
                 .filter(Account::isActive));
@@ -206,15 +211,18 @@ public class ExternalIdentityLinkService {
         attemptThrottle.clear(throttleKey);
     }
 
+    /** Google bağlama dönüş adresi. */
     private String googleRedirectUri() {
         return urls.publicUrl(AuthApiPaths.GOOGLE_LINK_CALLBACK);
     }
 
+    /** State taşıyan Steam bağlama dönüş adresi. */
     private String returnTo(String state) {
         return UriComponentsBuilder.fromUriString(urls.publicUrl(AuthApiPaths.STEAM_LINK_CALLBACK))
                 .queryParam("state", state).build().toUriString();
     }
 
+    /** Güvenlik olayı yazıp genel harici doğrulama hatasını döner. */
     private AuthException failed() {
         securityEventRecorder.recordEvent(SecurityEventType.EXTERNAL_LOGIN_FAILED, null);
         return new AuthException(AuthErrorCode.EXTERNAL_AUTH_FAILED);

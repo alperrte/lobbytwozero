@@ -53,6 +53,7 @@ public class HttpAccountDataEraser implements AccountDataEraserPort {
     private final ServiceTokenIssuer serviceTokens;
     private final Map<String, URI> serviceUrls;
 
+    /** Yönlendirme izlemeyen HTTP istemcisini ve hedef adresleri hazırlar. */
     public HttpAccountDataEraser(DeletionProperties properties, ServiceTokenIssuer serviceTokens) {
         this.httpClient = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -71,6 +72,7 @@ public class HttpAccountDataEraser implements AccountDataEraserPort {
         httpClient.close();
     }
 
+    /** Hedef servisten hesap verisini silmesini ister; onay gelmezse hata fırlatır. */
     @Override
     public void erase(String service, UUID requestId, UUID accountId) {
         URI baseUrl = serviceUrls.get(service);
@@ -108,6 +110,7 @@ public class HttpAccountDataEraser implements AccountDataEraserPort {
                 .toUri();
     }
 
+    /** Onaylanmayan silmeyi loglayıp hata kodlu istisna üretir. */
     private static AccountErasureException failure(String service, UUID requestId, String code) {
         log.debug("Account erasure not confirmed service={} requestId={} code={}", service, requestId, code);
         return new AccountErasureException(code);

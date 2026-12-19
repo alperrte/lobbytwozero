@@ -18,6 +18,7 @@ import com.ltz.auth.infrastructure.client.DevSmtpVerificationMailAdapter;
 @EnableConfigurationProperties(DevSmtpProperties.class)
 public class DevSmtpMailConfig {
 
+    /** Mailpit'e gönderen geliştirme adaptörü. */
     @Bean
     DevSmtpVerificationMailAdapter devSmtpVerificationMailAdapter(DevSmtpProperties properties) {
         return new DevSmtpVerificationMailAdapter(properties);

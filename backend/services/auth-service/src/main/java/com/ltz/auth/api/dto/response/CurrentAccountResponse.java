@@ -19,6 +19,7 @@ public record CurrentAccountResponse(UUID accountId, List<String> roles, List<St
                                      boolean totpEnabled, Account.RegistrationMethod registrationMethod,
                                      AccountTier accountTier, boolean trusted, boolean adultVerified) {
 
+    /** Listeleri değiştirilemez kopyayla saklar. */
     public CurrentAccountResponse {
         roles = List.copyOf(roles);
         authMethods = List.copyOf(authMethods);

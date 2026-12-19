@@ -33,6 +33,7 @@ public class SteamAssertionValidator {
 
     private final OAuthProperties.Steam steam;
 
+    /** Steam yapılandırmasını alır. */
     public SteamAssertionValidator(OAuthProperties properties) {
         this.steam = properties.steam();
     }
@@ -68,11 +69,13 @@ public class SteamAssertionValidator {
         return openId;
     }
 
+    /** İmzalanan alan adlarının listesi. */
     private static List<String> signedFields(Map<String, String> openId) {
         String signed = openId.get("openid.signed");
         return signed == null ? List.of() : Arrays.asList(signed.split(","));
     }
 
+    /** Nonce zamanı izin verilen yaş içinde mi. */
     private boolean isFresh(String nonce, Instant now) {
         try {
             Instant issued = Instant.parse(nonce.substring(0, NONCE_TIMESTAMP_LENGTH));
@@ -82,12 +85,14 @@ public class SteamAssertionValidator {
         }
     }
 
+    /** Koşul sağlanmazsa hangi alanın reddedildiğini belirten hata fırlatır. */
     private static void require(boolean condition, String field) {
         if (!condition) {
             throw new ExternalAuthenticationException("Steam assertion rejected: " + field);
         }
     }
 
+    /** Yerel denetimden geçen yanıt: SteamID64, nonce ve parametreler. */
     public record ValidAssertion(String steamId, String responseNonce, Map<String, String> openIdParams) {
     }
 }

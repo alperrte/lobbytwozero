@@ -24,6 +24,7 @@
 | Dosya / klasör | Ne |
 |---|---|
 | [`AUTH_REHBERI.md`](AUTH_REHBERI.md) | **Tek giriş sayfası**, güncel |
+| [`migrations.md`](migrations.md) | Her migration'ın ve tablonun ne işe yaradığı |
 | [`servis-sozlesmeleri.md`](servis-sozlesmeleri.md) | Sözleşmelerin gerekçeli tam hali (JWT, silme, servis token'ı, olaylar) |
 | [`entegrasyon/`](entegrasyon/README.md) | Her servis için "ne hazır, ne yapacaksın" dosyası ve [cihaz kimliği tasarımı](entegrasyon/cihaz-kimligi-tasarimi.md) |
 | [`verilen-cevaplar/`](verilen-cevaplar/README.md) | Servislerin Auth'a sorduklarına açık/kalıcı cevaplar (kapanan talepler temizlendi, git geçmişinde) |
@@ -45,7 +46,7 @@
 | Hesap silme | 14 gün geri alma süresi, sonra servislere silme görevi |
 | Güvenlik olayı saklama | 365 gün |
 | Silme ucu yazılmış servisler | 9 / 16 (Game, Hardware, Library, Performance, Review, Social, User, Community, Mail) |
-| Auth migration aralığı | V61–V70 (V61–V66 kullanımda; V67–V70 boş; bkz. `migration-yazim-kurallari.md`) |
+| Auth migration aralığı | V61–V70 (tamamı kullanımda, boş numara yok; bkz. [`migrations.md`](migrations.md)) |
 
 ---
 

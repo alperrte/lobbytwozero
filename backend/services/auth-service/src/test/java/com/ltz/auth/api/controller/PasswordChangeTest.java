@@ -24,6 +24,7 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 
 import jakarta.servlet.http.Cookie;
 
+/** Oturum açıkken parola değiştirme kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class PasswordChangeTest extends IntegrationTestSupport {
@@ -31,6 +32,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
     private static final String NEW_PASSWORD = "Another-Long-Passphrase-42";
     private static final int MAX_FAILURES = 5;
 
+    /** Parola değişince tüm oturumlar kapanır; yalnız yeni parola geçerlidir. */
     @Test
     void parolaDegisirTumOturumlarKapanirEskiParolaGecersizYeniGecerli(CapturedOutput output) throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -52,6 +54,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         assertThat(output.getAll()).doesNotContain(VALID_PASSWORD).doesNotContain(NEW_PASSWORD);
     }
 
+    /** Yanıt çerezleri siler ve gövde döndürmez. */
     @Test
     void cookieleriSilerVeIstegiGizliBilgiDondurmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -64,6 +67,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         assertThat(result.getResponse().getContentAsString()).isEmpty();
     }
 
+    /** Yanlış mevcut parola ve aynı yeni parola reddedilir. */
     @Test
     void yanlisMevcutParolaVeAyniParolaReddedilirHesapDegismez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -80,6 +84,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         change(access, VALID_PASSWORD, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Parola uzunluk ve tekrar kuralları uygulanır; boşluklar korunur. */
     @Test
     void parolaPolitikasiVeTekrarKontroluUygulanir() throws Exception {
         Cookie access = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access();
@@ -94,6 +99,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         change(access, VALID_PASSWORD, spaced, spaced).andExpect(status().isNoContent());
     }
 
+    /** Zayıf yeni parola reddedilir, hesap değişmez. */
     @Test
     void zayifYeniParolaReddedilirHesapDegismez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -107,6 +113,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         change(access, VALID_PASSWORD, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Kimliksiz istek 401, CSRF'siz çerezli istek 403 alır. */
     @Test
     void kimliksizIstek401CsrfsizCookieIstegi403() throws Exception {
         Cookie access = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access();
@@ -118,6 +125,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
                 .content(body)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
     }
 
+    /** Mevcut parola tahmini hesap bazında sınırlanır. */
     @Test
     void mevcutParolaTahminiHesapBazindaSinirlanir() throws Exception {
         Cookie access = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access();
@@ -129,6 +137,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
     }
 
+    /** Parolasız hesap bu uçtan parola değiştiremez. */
     @Test
     void parolasizHarciHesapParolaDegistiremez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -139,6 +148,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("CURRENT_PASSWORD_INVALID"));
     }
 
+    /** Eşzamanlı iki değişiklikten yalnız biri başarılı olur. */
     @Test
     void eszamanliIkiDegisiklikteYalnizBiriBasarili() throws Exception {
         Cookie access = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access();
@@ -150,6 +160,7 @@ class PasswordChangeTest extends IntegrationTestSupport {
         assertThat(statuses).containsExactlyInAnyOrder(204, 400);
     }
 
+    /** Parola değişikliği bekleyen sıfırlama token'larını geçersiz kılar. */
     @Test
     void degisiklikBekleyenSifirlamaTokenlariniGecersizKilar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -163,16 +174,19 @@ class PasswordChangeTest extends IntegrationTestSupport {
                 String.class, accountId)).isEqualTo("PASSWORD_CHANGED");
     }
 
+    /** Çerezle parola değiştirme isteği gönderir. */
     private ResultActions change(Cookie access, String current, String next, String confirmation) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.PASSWORD_CHANGE).cookie(access).with(xsrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body(current, next, confirmation)));
     }
 
+    /** Parola değiştirme gövdesi. */
     private static String body(String current, String next, String confirmation) {
         return "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\",\"newPasswordConfirmation\":\"%s\"}"
                 .formatted(current, next, confirmation);
     }
 
+    /** Hesabın parola özetini okur. */
     private String hash(String email) {
         return jdbc.queryForObject("select password_hash from accounts where email_normalized = lower(?)",
                 String.class, email);

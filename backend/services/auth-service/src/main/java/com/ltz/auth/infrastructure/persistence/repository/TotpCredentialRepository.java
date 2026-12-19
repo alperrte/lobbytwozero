@@ -20,5 +20,6 @@ public interface TotpCredentialRepository extends JpaRepository<TotpCredential, 
     @Query("select c from TotpCredential c where c.accountId = :accountId")
     Optional<TotpCredential> findByAccountIdForUpdate(UUID accountId);
 
+    /** Hesabın verilen durumda TOTP kaydı var mı. */
     boolean existsByAccountIdAndStatus(UUID accountId, TotpStatus status);
 }
