@@ -85,7 +85,8 @@ export function HardwarePagination({ page, totalPages, onPage }: { page: number;
   const t = useTranslations("Hardware.common");
   if (totalPages < 2) return null;
   return <PageNavigation label={t("pagination")} previous={t("previous")} next={t("next")}
-      className="mt-5 flex flex-wrap items-center justify-between gap-3" buttonClassName={button} hasPrevious={!(page === 0)} hasNext={!(page + 1 >= totalPages)}
+      className="mt-5 flex flex-wrap items-center justify-between gap-3" buttonClassName={button}
+      hasPrevious={page > 0} hasNext={page + 1 < totalPages}
       onPrevious={() => onPage(page - 1)} onNext={() => onPage(page + 1)}>
       <span className="text-sm text-text-secondary">{t("page", { page: page + 1, total: totalPages })}</span>
     </PageNavigation>;

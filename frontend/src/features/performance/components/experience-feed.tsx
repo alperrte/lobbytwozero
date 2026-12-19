@@ -15,7 +15,7 @@ import { GameSearchField, PresetSelect, ResolutionSelect } from "./experience-fi
 import { control, PerformanceError } from "./performance-ui";
 
 function CardSkeleton() {
-  return <div className="h-40 animate-pulse rounded-panel border border-border bg-surface-elevated motion-reduce:animate-none" aria-hidden="true" />;
+  return <div className="h-40 motion-safe:animate-pulse rounded-panel border border-border bg-surface-elevated" aria-hidden="true" />;
 }
 
 type FeedProps = { accountId: string; revision: number; onShare: () => void };
@@ -70,7 +70,7 @@ export function ExperienceFeed({ accountId, revision, onShare }: FeedProps) {
     </div> : null}
     {data?.items.length ? <ExperienceList items={data.items} view={view} /> : null}
     {data && (page > 0 || data.hasNext) ? <PageNavigation label={t("pagination")} previous={t("previous")} next={t("next")}
-      className="flex gap-2" buttonClassName={control} hasPrevious={!(page === 0)} hasNext={!(!data.hasNext)}
+      className="flex gap-2" buttonClassName={control} hasPrevious={page > 0} hasNext={data.hasNext}
       onPrevious={() => setPage(page - 1)} onNext={() => setPage(page + 1)} /> : null}
   </section>;
 }

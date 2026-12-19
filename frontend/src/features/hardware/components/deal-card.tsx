@@ -99,7 +99,7 @@ export function DealCard({ post, view = "grid", preview = false, previewSrc, onE
 /** Kart biçimli iskelet: yüklenirken yerleşim kaymaz. */
 export function DealCardSkeleton({ view = "grid" }: { view?: DealView }) {
   const list = view === "list";
-  return <div aria-hidden="true" className={`flex animate-pulse overflow-hidden rounded-float border border-border bg-surface ${list ? "flex-col @2xl:flex-row" : "flex-col"}`}>
+  return <div aria-hidden="true" className={`flex motion-safe:animate-pulse overflow-hidden rounded-float border border-border bg-surface ${list ? "flex-col @2xl:flex-row" : "flex-col"}`}>
     <div className={`aspect-[16/10] bg-surface-elevated ${list ? "@2xl:w-64" : "w-full"}`} />
     <div className="flex-1 space-y-3 p-4">
       <div className="h-3 w-20 rounded bg-surface-elevated" />

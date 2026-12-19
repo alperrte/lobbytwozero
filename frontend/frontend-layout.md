@@ -302,3 +302,9 @@ import { StatusPanel } from "@/shared/components/ui/status-panel";
 Yeni bileşen eklemeden önce mevcut shared seçenekleri ve Hardware ile Performance kullanımlarını kontrol et. Etkileşimler farklıysa ortak görsel stil veya erişilebilirlik davranışını yeniden kullan. Etkileşimli kontrolü bir Client Component sınırı içinde tut. Açık/koyu temayı, klavye akışını ve dar ekranı mevcut kullanım noktasında doğrula.
 
 Yeni sayfayı mevcut locale layout altında aç ve sayfaya ait dil yollarını i18n rota kaydına ekle. Sayfaya özgü veri ve eylemleri ilgili feature bileşenine bağla. Loading, boş sonuç ve hata durumlarını ayrı ele al. Ortak bileşenin sözleşmesini Vitest ile, sayfa üzerindeki temel kullanıcı akışını gerektiğinde Playwright ile doğrula.
+
+## 7. Hareket stilleri
+
+`PageTransition`, yeni sayfanın `main` içeriğine 220 ms'lik bir opaklık geçişi uygular. Navbar, sidebar ve footer mevcut layout içinde kalır. Sorgu ve sayfa içi bağlantı değişiklikleri geçişi yeniden başlatmaz. Sayfalar kendi giriş animasyonunu eklemeden ortak layout'u kullanır.
+
+Kontroller için `--ltz-motion-control`, açılır bölümler için `--ltz-motion-panel` ve kategori vurguları için `--ltz-motion-emphasis` tokenını kullan. Menü ve popover girişleri `animate-pop-in`, yükleme durumları `motion-safe:animate-pulse` kullanır. `prefers-reduced-motion` açıkken sayfa geçişi, popover girişi ve yükleme hareketi çalışmaz. Auth kartlarının, tema sahnelerinin ve 3D Atölye'nin kendi etkileşim animasyonları feature davranışına bağlıdır.

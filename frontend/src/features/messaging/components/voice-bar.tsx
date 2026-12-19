@@ -24,7 +24,7 @@ export function VoiceBar({ status, seconds, onCancel, onSend }: Readonly<VoiceBa
         <Icon name="trash" />
       </button>
       <p role="status" className="flex min-h-10 flex-1 items-center gap-2 rounded-xl bg-surface-elevated px-3.5 text-sm text-text-secondary">
-        {status === "recording" ? <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-primary motion-reduce:animate-none" /> : null}
+        {status === "recording" ? <span aria-hidden="true" className="size-2 motion-safe:animate-pulse rounded-full bg-primary" /> : null}
         <span className="font-semibold tabular-nums text-text-primary">{time}</span>
         {label}
       </p>

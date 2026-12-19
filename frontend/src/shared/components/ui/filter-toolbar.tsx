@@ -60,7 +60,7 @@ export function FilterToolbar({ filter, search, views, actions, panel }: {
       inert={!filter.open}
       data-state={filter.open ? "open" : "closed"}
       onKeyDown={closeOnEscape}
-      className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-out motion-reduce:transition-none ${filter.open ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"}`}
+      className={`grid transition-[grid-template-rows,opacity,visibility] duration-(--ltz-motion-panel) ease-out motion-reduce:transition-none ${filter.open ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"}`}
     >
       <div className="min-h-0 overflow-hidden">{panel}</div>
     </div> : null}

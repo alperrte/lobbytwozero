@@ -11,7 +11,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost";
 export type ButtonSize = "sm" | "md";
 
 const base =
-  "inline-flex min-w-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 motion-reduce:transition-none";
+  "inline-flex min-w-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-(--ltz-motion-control) ease-out disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 motion-reduce:transition-none";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
@@ -55,7 +55,7 @@ export function buttonClass(variant: ButtonVariant, size: ButtonSize = "md", cla
 export type OvalButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "quiet" | "destructive" | "icon";
 export type OvalButtonSize = "default" | "compact";
 
-const ovalBase = "inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress aria-busy:disabled:cursor-progress motion-reduce:transition-none";
+const ovalBase = "inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors duration-(--ltz-motion-control) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress aria-busy:disabled:cursor-progress motion-reduce:transition-none";
 
 const ovalVariants: Record<OvalButtonVariant, string> = {
   primary: "border-primary bg-primary text-primary-foreground hover:bg-secondary",

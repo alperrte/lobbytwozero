@@ -195,8 +195,8 @@ function PanelLoading() {
       <span className="sr-only">{t("loading")}</span>
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex items-center gap-3 py-1.5">
-          <span className="size-10 shrink-0 animate-pulse rounded-sm bg-surface-elevated" />
-          <span className="h-3 flex-1 animate-pulse rounded-sm bg-surface-elevated" />
+          <span className="size-10 shrink-0 motion-safe:animate-pulse rounded-sm bg-surface-elevated" />
+          <span className="h-3 flex-1 motion-safe:animate-pulse rounded-sm bg-surface-elevated" />
         </div>
       ))}
     </div>
