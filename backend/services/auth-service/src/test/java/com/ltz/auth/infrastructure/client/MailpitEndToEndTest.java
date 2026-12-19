@@ -54,12 +54,14 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
     private final RestClient mailpitApi = RestClient.create(
             "http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(HTTP_PORT));
 
+    /** SMTP ayarını test Mailpit konteynerine yönlendirir. */
     @DynamicPropertySource
     static void mailpitProperties(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.mail.dev-smtp.host", MAILPIT::getHost);
         registry.add("ltz.auth.mail.dev-smtp.port", () -> MAILPIT.getMappedPort(SMTP_PORT));
     }
 
+    /** Kod Mailpit'e ulaşır, hesabı etkinleştirir ve ikinci kullanım reddedilir. */
     @Test
     void kayitMailpiteUlasirKodHesabiAktiflestirirIkinciKullanimReddedilir() throws Exception {
         String email = uniqueEmail();
@@ -81,6 +83,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
         confirm(email, code).andExpect(status().isBadRequest());
     }
 
+    /** Yeniden gönderme yeni kod iletir, eski kod geçersiz olur. */
     @Test
     void yenidenGondermeMailpiteYeniKodGonderirEskiKodGecersizdir() throws Exception {
         String email = uniqueEmail();
@@ -99,6 +102,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
         confirm(email, newCode).andExpect(status().isNoContent());
     }
 
+    /** Bekleme süresinde yeniden gönderme yeni e-posta üretmez. */
     @Test
     void beklemeSuresindeYenidenGondermeYeniEPostaUretmez() throws Exception {
         String email = uniqueEmail();
@@ -111,6 +115,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
         assertThat(searchMessages(email)).hasSize(1);
     }
 
+    /** Aynı kodla eşzamanlı iki doğrulamadan yalnız biri başarılı olur. */
     @Test
     void mailpitKoduylaEszamanliIkiDogrulamadanYalnizBiriBasarili() throws Exception {
         String email = uniqueEmail();
@@ -123,6 +128,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
         assertThat(statuses).containsExactlyInAnyOrder(204, 400);
     }
 
+    /** Kod ve alıcı adresi uygulama loglarına yazılmaz. */
     @Test
     void kodVeAliciAdresiUygulamaLoglarinaYazilmaz(CapturedOutput output) throws Exception {
         String email = uniqueEmail();
@@ -134,6 +140,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
                 .doesNotContain("kodunuz: " + code);
     }
 
+    /** Adrese beklenen sayıda mesaj gelene kadar bekler ve ayrıntılarını döner. */
     private List<Map<String, Object>> awaitMessages(String email, int expected) {
         await().atMost(DELIVERY_TIMEOUT).until(() -> searchMessages(email).size() >= expected);
         return searchMessages(email).stream()
@@ -142,6 +149,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
                 .toList();
     }
 
+    /** Mailpit'te adrese gelen mesajları arar. */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> searchMessages(String email) {
         Map<String, Object> result = mailpitApi.get().uri("/api/v1/search?query={query}", "to:" + email)
@@ -149,6 +157,7 @@ class MailpitEndToEndTest extends IntegrationTestSupport {
         return (List<Map<String, Object>>) result.get("messages");
     }
 
+    /** Mesaj metninden altı haneli kodu çıkarır. */
     private String extractCode(Map<String, Object> message) {
         Matcher matcher = CODE.matcher(String.valueOf(message.get("Text")));
         assertThat(matcher.find()).as("verification code in Mailpit message").isTrue();

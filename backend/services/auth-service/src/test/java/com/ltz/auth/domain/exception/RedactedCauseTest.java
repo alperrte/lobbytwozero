@@ -7,6 +7,7 @@ import java.io.StringWriter;
 
 import org.junit.jupiter.api.Test;
 
+/** Maskelenmiş hata nedeninin özel veri taşımadığını doğrular. */
 class RedactedCauseTest {
 
     private static final String PRIVATE_MESSAGE = "alice@example.test code=123456";
@@ -14,6 +15,7 @@ class RedactedCauseTest {
 
     private final Exception original = new IllegalStateException(PRIVATE_MESSAGE, new RuntimeException(PRIVATE_CAUSE));
 
+    /** Mesaj ve iç neden atılır, yalnız hata türü ve yığın izi kalır. */
     @Test
     void mesajiVeNedeniTasimazSadeceTurVeYiginIziniKorur() {
         RedactedCause cause = RedactedCause.of(original);
@@ -25,6 +27,7 @@ class RedactedCauseTest {
         assertThat(cause.getStackTrace()).isEqualTo(original.getStackTrace());
     }
 
+    /** Loga yazılan yığın izinde özel veri görünmez. */
     @Test
     void saricininGunlugeYazilanYiginIzindeOzelVeriGorunmez() {
         StringWriter log = new StringWriter();

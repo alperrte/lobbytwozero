@@ -13,10 +13,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.env.MockEnvironment;
 
+/** Hesap silme hedef adreslerinin açılış denetimini sınar. */
 class DeletionConfigTest {
 
     private final MockEnvironment environment = new MockEnvironment();
 
+    /** Her silme hedefinin adresi zorunludur. */
     @Test
     void herHedefinAdresiZorunludur() {
         DeletionProperties missing = properties(Set.of("user", "game"), Map.of("user", URI.create("http://user-service:8080")));
@@ -26,6 +28,7 @@ class DeletionConfigTest {
                 .hasMessageContaining("ltz.auth.deletion.service-urls.game");
     }
 
+    /** Yalnız şema, host ve porttan oluşan adres kabul edilir. */
     @ParameterizedTest
     @ValueSource(strings = {"http://user-service:8080", "https://user.internal", "http://user-service:8080/"})
     void yalnizSemaHostVePortKabulEdilir(String url) {
@@ -34,6 +37,7 @@ class DeletionConfigTest {
         assertThatCode(() -> new DeletionConfig(valid, environment)).doesNotThrowAnyException();
     }
 
+    /** Yol, kimlik bilgisi veya sorgu içeren adres reddedilir. */
     @ParameterizedTest
     @ValueSource(strings = {"http://user-service:8080/api", "http://admin:secret@user-service:8080",
             "http://user-service:8080?x=1", "http://user-service:8080#frag", "ftp://user-service", "user-service:8080",
@@ -47,6 +51,7 @@ class DeletionConfigTest {
                 .hasMessageNotContaining("secret");
     }
 
+    /** prod profilinde şifresiz hedef adresi servisi açtırmaz. */
     @Test
     void prodProfilindeSifresizHedefAdresiServisiAcmazMesajTokenIcermez() {
         environment.setActiveProfiles("prod");
@@ -59,6 +64,7 @@ class DeletionConfigTest {
                 .hasMessageContaining("https");
     }
 
+    /** prod'da https kabul edilir, dev'de http de kabul edilir. */
     @Test
     void prodProfilindeHttpsHedefAdresiKabulEdilirDevdeHttpDeKabulEdilir() {
         environment.setActiveProfiles("prod");
@@ -71,10 +77,12 @@ class DeletionConfigTest {
         assertThatCode(() -> new DeletionConfig(plain, dev)).doesNotThrowAnyException();
     }
 
+    /** Varsayılan bağlantı adresiyle silme ayarı üretir. */
     private static DeletionProperties properties(Set<String> targets, Map<String, URI> serviceUrls) {
         return properties(targets, serviceUrls, "http://localhost:5001/account/delete");
     }
 
+    /** Verilen bağlantı adresiyle silme ayarı üretir. */
     private static DeletionProperties properties(Set<String> targets, Map<String, URI> serviceUrls, String linkBaseUrl) {
         return new DeletionProperties(targets, serviceUrls, Duration.ofSeconds(5), Duration.ofMinutes(30),
                 Duration.ofSeconds(60), Duration.ofMinutes(10), URI.create(linkBaseUrl),

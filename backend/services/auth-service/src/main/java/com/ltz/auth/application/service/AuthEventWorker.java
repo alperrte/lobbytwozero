@@ -21,6 +21,7 @@ public class AuthEventWorker {
 
     private final AuthEventRelay relay;
 
+    /** Bekleyen olayları teslim eder; hata döngüyü durdurmaz. */
     @Scheduled(fixedDelayString = "${ltz.auth.events.poll-interval}")
     void run() {
         try {

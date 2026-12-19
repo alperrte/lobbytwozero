@@ -38,6 +38,7 @@ public record CleanupProperties(
         @NotNull @DurationMin(days = 1) Duration sessionRetention,
         @DurationMin(days = 30) Duration securityEventRetention) {
 
+    /** Güvenlik olayı saklama süresi tanımlı mı. */
     public boolean securityEventRetentionConfigured() {
         return securityEventRetention != null;
     }

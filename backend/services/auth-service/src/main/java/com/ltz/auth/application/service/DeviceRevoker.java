@@ -21,6 +21,7 @@ public class DeviceRevoker {
 
     private final DeviceCredentialRepository deviceRepository;
 
+    /** Hesabın etkin tüm cihazlarını verilen nedenle iptal eder. */
     public void revokeAll(UUID accountId, DeviceRevokeReason reason, Instant now) {
         deviceRepository.revokeAllActive(accountId, reason, now);
     }

@@ -23,6 +23,7 @@ import com.ltz.auth.TestServiceTokens;
 import com.ltz.auth.application.port.AccountErasureException;
 import com.ltz.auth.infrastructure.config.DeletionProperties;
 
+/** Servislere hesap silme isteği gönderen istemcinin onay kurallarını doğrular. */
 class HttpAccountDataEraserTest {
 
     private static final Clock CLOCK = Clock.systemUTC();
@@ -32,16 +33,19 @@ class HttpAccountDataEraserTest {
 
     private final HttpAccountDataEraser eraser = eraser(Map.of("social", URI.create(TARGET.baseUrl())));
 
+    /** Her testten önce sahte hedefi sıfırlar. */
     @BeforeEach
     void reset() {
         TARGET.reset();
     }
 
+    /** Sahte hedef sunucuyu kapatır. */
     @AfterAll
     static void stop() {
         TARGET.close();
     }
 
+    /** Yalnız 200 ve 204 silme onayı sayılır. */
     @ParameterizedTest
     @ValueSource(ints = {200, 204})
     void yalniz200Ve204SilmeOnayidir(int status) {
@@ -59,6 +63,7 @@ class HttpAccountDataEraserTest {
         });
     }
 
+    /** Diğer durum kodları onay sayılmaz. */
     @ParameterizedTest
     @ValueSource(ints = {202, 400, 401, 403, 404, 409, 500, 503})
     void digerKodlarOnaySayilmaz(int status) {
@@ -71,6 +76,7 @@ class HttpAccountDataEraserTest {
                 .isEqualTo("SERVICE_ERASURE_HTTP_" + status);
     }
 
+    /** Yönlendirme izlenmez ve onay sayılmaz. */
     @ParameterizedTest
     @ValueSource(ints = {301, 302, 307, 308})
     void yonlendirmeIzlenmezVeOnaySayilmaz(int status) {
@@ -83,6 +89,7 @@ class HttpAccountDataEraserTest {
         assertThat(TARGET.received()).as("token yönlendirilen adrese gönderilmez").hasSize(1);
     }
 
+    /** Zaman aşımı onay sayılmaz. */
     @Test
     void zamanAsimiOnaySayilmaz() {
         TARGET.delay(TIMEOUT.multipliedBy(3));
@@ -94,6 +101,7 @@ class HttpAccountDataEraserTest {
                 .hasMessage("SERVICE_ERASURE_UNREACHABLE");
     }
 
+    /** Ulaşılamayan servis onay sayılmaz. */
     @Test
     void ulasilamayanServisOnaySayilmaz() {
         String closedUrl;
@@ -108,6 +116,7 @@ class HttpAccountDataEraserTest {
                 .hasMessage("SERVICE_ERASURE_UNREACHABLE");
     }
 
+    /** Adresi tanımsız servis için istek gönderilmez. */
     @Test
     void adresiTanimsizServisIcinIstekYapilmaz() {
         UUID accountId = UUID.randomUUID();
@@ -118,6 +127,7 @@ class HttpAccountDataEraserTest {
         assertThat(TARGET.received()).isEmpty();
     }
 
+    /** Her çağrı ayrı bir token kullanır. */
     @Test
     void herCagriAyriTokenKullanir() {
         TARGET.respondWith(204);
@@ -129,6 +139,7 @@ class HttpAccountDataEraserTest {
         assertThat(TARGET.received()).extracting(ErasureTargetStub.Received::authorization).doesNotHaveDuplicates();
     }
 
+    /** Kapatılan istemci kullanılamaz, ikinci kapatma hata vermez. */
     @Test
     void kapatildiktanSonraIstemciYenidenKullanilamazIkinciKapatmaGuvenlidir() {
         HttpAccountDataEraser closed = eraser(Map.of("social", URI.create(TARGET.baseUrl())));
@@ -143,6 +154,7 @@ class HttpAccountDataEraserTest {
         assertThat(TARGET.received()).isEmpty();
     }
 
+    /** Verilen servis adresleriyle silme istemcisi oluşturur. */
     private static HttpAccountDataEraser eraser(Map<String, URI> serviceUrls) {
         DeletionProperties properties = new DeletionProperties(Set.copyOf(serviceUrls.keySet()), serviceUrls, TIMEOUT,
                 Duration.ofMinutes(30), Duration.ofSeconds(60), Duration.ofMinutes(10),

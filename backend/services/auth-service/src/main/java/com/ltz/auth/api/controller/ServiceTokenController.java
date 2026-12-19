@@ -23,6 +23,7 @@ public class ServiceTokenController {
 
     private final ServiceClientTokenService tokenService;
 
+    /** İstemci kimliği ve gizli anahtarını doğrulayıp istenen hedef için servis token'ı verir. */
     @PostMapping(AuthApiPaths.SERVICE_TOKENS)
     public ResponseEntity<ServiceTokenResponse> token(@Valid @RequestBody ServiceTokenRequest request) {
         ServiceTokenResponse body = ServiceTokenResponse.from(

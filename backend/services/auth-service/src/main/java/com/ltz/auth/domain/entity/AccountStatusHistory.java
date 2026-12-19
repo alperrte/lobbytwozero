@@ -48,6 +48,7 @@ public class AccountStatusHistory {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Durum değişikliği için denetim kaydı oluşturur. */
     public static AccountStatusHistory of(UUID accountId, AccountStatus from, AccountStatus to, String reason,
                                           UUID actorId, Instant now) {
         AccountStatusHistory entry = new AccountStatusHistory();

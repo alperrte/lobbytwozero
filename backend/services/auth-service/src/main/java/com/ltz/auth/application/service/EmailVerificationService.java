@@ -61,6 +61,7 @@ public class EmailVerificationService {
                 properties.codeTtl());
     }
 
+    /** E-postayı teslim için sıraya verir. */
     void dispatch(VerificationCodeMail mail) {
         dispatcher.dispatch(mail);
     }
@@ -88,6 +89,7 @@ public class EmailVerificationService {
         }
     }
 
+    /** Doğrulama bekleyen hesapta sınır aşılmamışsa eski kodu geçersiz kılıp yenisini üretir. */
     private Optional<VerificationCodeMail> issueForResend(String email) {
         Optional<Account> pending = accountRepository
                 .findByEmailNormalizedForUpdate(Account.normalizeEmail(email))
@@ -108,6 +110,7 @@ public class EmailVerificationService {
         return Optional.of(issueCode(account, now));
     }
 
+    /** Bekleme süresi ya da günlük kod sınırı dolmuş mu. */
     private boolean isThrottled(Account account, Instant now) {
         boolean coolingDown = codeRepository
                 .findFirstByAccountIdAndPurposeOrderByCreatedAtDesc(account.getId(), PURPOSE)
@@ -117,6 +120,7 @@ public class EmailVerificationService {
                 account.getId(), PURPOSE, now.minus(DAILY_LIMIT_WINDOW)) >= properties.dailyLimit();
     }
 
+    /** Kilitli işlemde kodu ve kanıtı tüketir; başarıda hesabı doğrulanmış yapar. */
     private boolean tryConfirm(String email, String submittedCode, RegistrantProofVerifier.Requirement requirement,
                                String steamProof) {
         Optional<Account> pending = accountRepository.findByEmailNormalized(Account.normalizeEmail(email))

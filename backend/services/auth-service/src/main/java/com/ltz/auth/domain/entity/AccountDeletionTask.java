@@ -75,6 +75,7 @@ public class AccountDeletionTask {
         return task;
     }
 
+    /** Görev henüz onaylanmadı mı. */
     public boolean isPending() {
         return status == DeletionTaskStatus.PENDING;
     }
@@ -85,6 +86,7 @@ public class AccountDeletionTask {
         nextAttemptAt = now.plus(lease);
     }
 
+    /** Servis silmeyi onayladı; görev kapanır. */
     public void confirm(Instant now) {
         status = DeletionTaskStatus.CONFIRMED;
         confirmedAt = now;

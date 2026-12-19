@@ -6,5 +6,6 @@ package com.ltz.auth.application.port;
  */
 public interface AccountDeletionMailPort {
 
+    /** Silme onay bağlantısını teslim için Mail Service'e verir. */
     void sendAccountDeletionConfirmation(AccountDeletionMail mail);
 }

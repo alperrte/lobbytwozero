@@ -38,6 +38,7 @@ public class DevSmtpVerificationMailAdapter implements VerificationCodeMailPort,
     private final JavaMailSenderImpl mailSender;
     private final String from;
 
+    /** Mailpit'e gönderecek SMTP istemcisini kurar. */
     public DevSmtpVerificationMailAdapter(DevSmtpProperties properties) {
         this.mailSender = new JavaMailSenderImpl();
         mailSender.setHost(properties.host());
@@ -54,29 +55,34 @@ public class DevSmtpVerificationMailAdapter implements VerificationCodeMailPort,
         this.from = properties.from();
     }
 
+    /** Doğrulama kodu e-postasını gönderir. */
     @Override
     public void sendVerificationCode(VerificationCodeMail mail) {
         send(mail.recipientEmail(), SUBJECT, BODY_TEMPLATE.formatted(mail.code(), mail.validity().toMinutes()));
     }
 
+    /** Parola sıfırlama bağlantısını gönderir. */
     @Override
     public void sendPasswordReset(PasswordResetMail mail) {
         send(mail.recipientEmail(), RESET_SUBJECT,
                 RESET_BODY_TEMPLATE.formatted(mail.resetLink(), mail.validity().toMinutes()));
     }
 
+    /** Hesap silme onay bağlantısını gönderir. */
     @Override
     public void sendAccountDeletionConfirmation(AccountDeletionMail mail) {
         send(mail.recipientEmail(), DELETION_SUBJECT,
                 DELETION_BODY_TEMPLATE.formatted(mail.confirmationLink(), mail.validity().toMinutes()));
     }
 
+    /** Güvenlik bildirimi e-postasını gönderir. */
     @Override
     public void sendSecurityNotification(SecurityNotificationMail mail) {
         send(mail.recipientEmail(), SecurityNotificationTexts.subject(mail.type()),
                 SecurityNotificationTexts.body(mail.type(), mail.occurredAt()));
     }
 
+    /** Düz metin e-postayı gönderir; SMTP hatasını teslim hatasına çevirir. */
     private void send(String recipient, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

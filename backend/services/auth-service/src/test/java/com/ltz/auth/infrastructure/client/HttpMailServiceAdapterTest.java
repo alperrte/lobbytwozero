@@ -45,6 +45,7 @@ class HttpMailServiceAdapterTest {
 
     private final HttpMailServiceAdapter adapter = adapter(Map.of("mail", URI.create(TARGET.baseUrl())));
 
+    /** Her testten önce sahte hedefi ve dil tercihini sıfırlar. */
     @BeforeEach
     void reset() {
         TARGET.reset();
@@ -52,11 +53,13 @@ class HttpMailServiceAdapterTest {
         locales = account -> Optional.empty();
     }
 
+    /** Sahte hedef sunucuyu kapatır. */
     @AfterAll
     static void stop() {
         TARGET.close();
     }
 
+    /** Doğrulama kodu doğru yola servis token'ı ve beklenen gövdeyle gider. */
     @Test
     void dogrulamaKoduDogruYolaTokenIleVeGovdeyleGider() {
         adapter.sendVerificationCode(new VerificationCodeMail(KEY, ACCOUNT, EMAIL, "123456", Duration.ofMinutes(10)));
@@ -73,6 +76,7 @@ class HttpMailServiceAdapterTest {
         });
     }
 
+    /** Dil tercihi en ise dört mail türünde de locale en gider. */
     @Test
     void dilTercihiEnIkenDortUctaDaLocaleEnGider() {
         locales = account -> Optional.of("en");
@@ -89,6 +93,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).contains("\"locale\":\"en\""));
     }
 
+    /** Dil tercihi tr ise locale tr gider. */
     @Test
     void dilTercihiTrIkenLocaleTrGider() {
         locales = account -> Optional.of("tr");
@@ -100,6 +105,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).contains("\"locale\":\"tr\""));
     }
 
+    /** Dil bilinmiyorsa locale gönderilmez ve mail yine gider. */
     @Test
     void dilBilinmiyorsaLocaleGonderilmezVeMailGider() {
         adapter.sendPasswordReset(new PasswordResetMail(KEY, ACCOUNT, EMAIL, "https://ltz.example/r",
@@ -109,6 +115,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).doesNotContain("locale"));
     }
 
+    /** Kayıtlı tercih yoksa dört mail türünde de istek dili kullanılır. */
     @Test
     void kayitliTercihYoksaIstekDiliDortUctaDaKullanilir() {
         adapter.sendVerificationCode(new VerificationCodeMail(KEY, ACCOUNT, EMAIL, "123456", Duration.ofMinutes(10),
@@ -124,6 +131,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).contains("\"locale\":\"en\""));
     }
 
+    /** Kayıtlı tercih istek dilinden önce gelir. */
     @Test
     void kayitliTercihIstekDilindenOnceGelir() {
         locales = account -> Optional.of("tr");
@@ -135,6 +143,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).contains("\"locale\":\"tr\"").doesNotContain("\"en\""));
     }
 
+    /** Desteklenmeyen istek dili maile eklenmez. */
     @Test
     void gecersizIstekDiliMaileGonderilmez() {
         adapter.sendSecurityNotification(new SecurityNotificationMail(KEY, ACCOUNT, EMAIL,
@@ -144,6 +153,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).doesNotContain("locale", "\"de\""));
     }
 
+    /** Desteklenmeyen kayıtlı dil değeri maile eklenmez. */
     @Test
     void gecersizDegerMaileGonderilmez() {
         locales = account -> Optional.of("de");
@@ -155,6 +165,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).doesNotContain("locale", "\"de\""));
     }
 
+    /** Dil okuma hata verse de mail gider. */
     @Test
     void dilOkumaPatlarsaMailYineGider() {
         locales = account -> {
@@ -167,6 +178,7 @@ class HttpMailServiceAdapterTest {
                 assertThat(request.body()).doesNotContain("locale"));
     }
 
+    /** Parola sıfırlama bağlantısı ve geçerlilik süresi gider. */
     @Test
     void parolaSifirlamaBaglantisiGider() {
         adapter.sendPasswordReset(new PasswordResetMail(KEY, ACCOUNT, EMAIL, "https://ltz.example/reset?t=abc",
@@ -179,6 +191,7 @@ class HttpMailServiceAdapterTest {
         });
     }
 
+    /** Hesap silme onay bağlantısı ve geçerlilik süresi gider. */
     @Test
     void hesapSilmeOnayBaglantisiGider() {
         adapter.sendAccountDeletionConfirmation(new AccountDeletionMail(KEY, ACCOUNT, EMAIL,
@@ -191,6 +204,7 @@ class HttpMailServiceAdapterTest {
         });
     }
 
+    /** Güvenlik bildirimi tür ve zaman taşır; kod veya bağlantı taşımaz. */
     @Test
     void guvenlikBildirimiTurVeZamanTasirIcerikTasimaz() {
         Instant occurredAt = Instant.parse("2026-10-31T12:00:00Z");
@@ -205,6 +219,7 @@ class HttpMailServiceAdapterTest {
         });
     }
 
+    /** Yalnız HTTP 202 kabul sayılır ve hata mesajı kişisel veri içermez. */
     @ParameterizedTest
     @ValueSource(ints = {200, 204, 400, 401, 403, 409, 413, 429, 500, 503})
     void yalnizHttp202KabulSayilir(int status) {
@@ -218,6 +233,7 @@ class HttpMailServiceAdapterTest {
                 .message().doesNotContain("123456", EMAIL);
     }
 
+    /** Yönlendirme izlenmez ve kabul sayılmaz. */
     @ParameterizedTest
     @ValueSource(ints = {301, 302, 307, 308})
     void yonlendirmeIzlenmezVeKabulSayilmaz(int status) {
@@ -231,6 +247,7 @@ class HttpMailServiceAdapterTest {
         assertThat(TARGET.received()).as("token yönlendirilen adrese gitmez").hasSize(1);
     }
 
+    /** Zaman aşımı teslim hatasıdır. */
     @Test
     void zamanAsimiTeslimHatasidir() {
         TARGET.delay(TIMEOUT.multipliedBy(3));
@@ -243,6 +260,7 @@ class HttpMailServiceAdapterTest {
                 .hasMessage("Mail Service is unreachable");
     }
 
+    /** Ulaşılamayan servis teslim hatasıdır. */
     @Test
     void ulasilamayanServisTeslimHatasidir() {
         String closedUrl;
@@ -258,6 +276,7 @@ class HttpMailServiceAdapterTest {
                 .hasMessage("Mail Service is unreachable");
     }
 
+    /** Her çağrı ayrı bir token kullanır. */
     @Test
     void herCagriAyriTokenKullanir() {
         VerificationCodeMail mail = new VerificationCodeMail(KEY, ACCOUNT, EMAIL, "123456", Duration.ofMinutes(10));
@@ -268,6 +287,7 @@ class HttpMailServiceAdapterTest {
         assertThat(TARGET.received()).extracting(ErasureTargetStub.Received::authorization).doesNotHaveDuplicates();
     }
 
+    /** mail hedef adresi yoksa adaptör oluşturulamaz. */
     @Test
     void mailHedefAdresiYoksaAdaptorOlusmaz() {
         Map<String, URI> urls = Map.of("social", URI.create(TARGET.baseUrl()));
@@ -277,6 +297,7 @@ class HttpMailServiceAdapterTest {
                 .hasMessageContaining("service-urls.mail");
     }
 
+    /** Verilen servis adresleriyle Mail Service adaptörü oluşturur. */
     private static HttpMailServiceAdapter adapter(Map<String, URI> serviceUrls) {
         DeletionProperties properties = new DeletionProperties(Set.copyOf(serviceUrls.keySet()), serviceUrls, TIMEOUT,
                 Duration.ofMinutes(30), Duration.ofSeconds(60), Duration.ofMinutes(10),

@@ -24,6 +24,7 @@ public interface AttemptThrottleRepository extends JpaRepository<AttemptThrottle
             """, nativeQuery = true)
     void insertIfAbsent(String keyHash, Instant now);
 
+    /** Sayacı kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AttemptThrottle t where t.keyHash = :keyHash")
     Optional<AttemptThrottle> findByKeyHashForUpdate(String keyHash);

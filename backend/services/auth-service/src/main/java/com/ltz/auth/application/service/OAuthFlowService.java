@@ -35,6 +35,7 @@ public class OAuthFlowService {
     private final OAuthProperties properties;
     private final Clock clock;
 
+    /** Yeni state üretir ve yalnız özetini süreli akış olarak kaydeder. */
     @Transactional
     public String start(ExternalProvider provider) {
         Instant now = clock.instant();
@@ -56,10 +57,12 @@ public class OAuthFlowService {
         return flowRepository.consume(secureTokens.sha256Hex(state), provider, clock.instant()) == 1;
     }
 
+    /** State'ten PKCE doğrulayıcısını türetir. */
     public String codeVerifier(String state) {
         return hasher.hash(PKCE_DOMAIN, state);
     }
 
+    /** State'ten OIDC nonce değerini türetir. */
     public String nonce(String state) {
         return hasher.hash(NONCE_DOMAIN, state);
     }

@@ -27,6 +27,7 @@ import com.ltz.auth.application.port.SecurityNotificationType;
 import com.ltz.auth.domain.enums.VerificationPurpose;
 import com.ltz.auth.infrastructure.security.VerificationCodeHasher;
 
+/** E-posta doğrulama ve kodu yeniden gönderme uçlarının kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class EmailVerificationControllerTest extends IntegrationTestSupport {
@@ -41,6 +42,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
     @Autowired
     private VerificationCodeHasher codeHasher;
 
+    /** Doğru kod hesabı aktifleştirir ve ikinci kez kullanılamaz. */
     @Test
     void dogruKodHesabiAktiflestirirKodIkinciKezKullanilamaz() throws Exception {
         String email = registerNewAccount();
@@ -56,6 +58,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         confirm(email, code).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VERIFICATION_FAILED"));
     }
 
+    /** Hoş geldin bildirimi yalnız başarılı doğrulamada, bir kez gider. */
     @Test
     void dogrulamaWelcomeBildiriminiBirKezGonderirYanlisKodGondermez() throws Exception {
         String email = registerNewAccount();
@@ -77,6 +80,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
                 .containsExactly(SecurityNotificationType.WELCOME);
     }
 
+    /** Sıfırla başlayan kod da doğrulanır. */
     @Test
     void basindaSifirOlanKodDogrulanir() throws Exception {
         String email = registerNewAccount();
@@ -89,6 +93,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         confirm(email, leadingZeroCode).andExpect(status().isNoContent());
     }
 
+    /** Yanlış denemeler hakkı bitirince doğru kod da reddedilir. */
     @Test
     void yanlisKodDenemeHakkiniTuketirHakBitinceDogruKodDaReddedilir() throws Exception {
         String email = registerNewAccount();
@@ -104,6 +109,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(codeAttempts(accountId(email))).isEqualTo(MAX_ATTEMPTS);
     }
 
+    /** Süresi dolmuş kod reddedilir. */
     @Test
     void suresiDolmusKodReddedilir() throws Exception {
         String email = registerNewAccount();
@@ -114,6 +120,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(accountStatus(email)).isEqualTo("PENDING_VERIFICATION");
     }
 
+    /** Bilinmeyen e-posta ile yanlış kod aynı hatayı alır. */
     @Test
     void bilinmeyenEPostaVeYanlisKodAyniHatayiAlir() throws Exception {
         String email = registerNewAccount();
@@ -128,6 +135,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(unknownEmailBody).isEqualTo(wrongCodeBody);
     }
 
+    /** Bekleme süresi içinde yeniden gönderme yeni kod üretmez. */
     @Test
     void yenidenGondermeBeklemeSuresindeYeniKodUretmez() throws Exception {
         String email = registerNewAccount();
@@ -139,6 +147,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "VERIFICATION_CODE_RESEND_THROTTLED")).isEqualTo(1);
     }
 
+    /** Yeniden gönderme eski kodu geçersiz kılar, yeni kod çalışır. */
     @Test
     void yenidenGondermeEskiKoduGecersizKilarYeniKodCalisir() throws Exception {
         String email = registerNewAccount();
@@ -157,6 +166,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
                 """, Integer.class, accountId(email))).isEqualTo(1);
     }
 
+    /** Günlük kod üretim sınırı aşılamaz. */
     @Test
     void gunlukKodSiniriAsilamaz() throws Exception {
         String email = registerNewAccount();
@@ -174,6 +184,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "VERIFICATION_CODE_RESEND_THROTTLED")).isEqualTo(1);
     }
 
+    /** Bilinmeyen ve doğrulanmış hesap için yeniden gönderme aynı yanıtı verir. */
     @Test
     void bilinmeyenVeDogrulanmisHesapIcinYenidenGondermeAyniYanitiVerir() throws Exception {
         String email = registerNewAccount();
@@ -188,6 +199,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(codeCount(accountId(email))).isEqualTo(1);
     }
 
+    /** Eşzamanlı iki doğru doğrulamadan yalnız biri başarılı olur. */
     @Test
     void eszamanliIkiDogruDogrulamadanYalnizBiriBasarili() throws Exception {
         String email = registerNewAccount();
@@ -200,6 +212,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "EMAIL_VERIFIED")).isEqualTo(1);
     }
 
+    /** Eşzamanlı yanlış denemeler deneme sınırını aşamaz. */
     @Test
     void eszamanliYanlisDenemelerDenemeSiniriniAsamaz() throws Exception {
         String email = registerNewAccount();
@@ -212,6 +225,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(codeAttempts(accountId(email))).isEqualTo(MAX_ATTEMPTS);
     }
 
+    /** Doğrulanmamış hesap giriş yapamaz ve çerez almaz. */
     @Test
     void dogrulanmamisHesapOturumAlamaz() throws Exception {
         String email = registerNewAccount();
@@ -224,6 +238,7 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
         assertThat(accountStatus(email)).isEqualTo("PENDING_VERIFICATION");
     }
 
+    /** Parola, kod ve e-posta loglara yazılmaz. */
     @Test
     void parolaKodVeEPostaLoglaraYazilmaz(CapturedOutput output) throws Exception {
         String email = registerNewAccount();
@@ -238,17 +253,20 @@ class EmailVerificationControllerTest extends IntegrationTestSupport {
                 .doesNotContain("\"" + code + "\"");
     }
 
+    /** Doğrulanmamış yeni hesap açar. */
     private String registerNewAccount() throws Exception {
         String email = uniqueEmail();
         register(email, uniqueUsername(), VALID_PASSWORD).andExpect(status().isAccepted());
         return email;
     }
 
+    /** Hesabın kodlarındaki en yüksek deneme sayısı. */
     private int codeAttempts(UUID accountId) {
         return jdbc.queryForObject("select max(attempts) from email_verification_codes where account_id = ?",
                 Integer.class, accountId);
     }
 
+    /** Hesaba üretilen kod sayısı. */
     private int codeCount(UUID accountId) {
         return jdbc.queryForObject("select count(*) from email_verification_codes where account_id = ?",
                 Integer.class, accountId);

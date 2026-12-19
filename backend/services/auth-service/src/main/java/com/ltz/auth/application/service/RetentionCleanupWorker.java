@@ -18,6 +18,7 @@ public class RetentionCleanupWorker {
 
     private final RetentionCleanupService cleanupService;
 
+    /** Temizliği çalıştırır; hata döngüyü durdurmaz. */
     @Scheduled(fixedDelayString = "${ltz.auth.cleanup.interval}")
     void run() {
         try {

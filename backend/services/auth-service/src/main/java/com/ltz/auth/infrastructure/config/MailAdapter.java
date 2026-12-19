@@ -15,10 +15,12 @@ public enum MailAdapter {
 
     private final boolean productionReady;
 
+    /** Adaptörün üretime uygun olup olmadığını tanımlar. */
     MailAdapter(boolean productionReady) {
         this.productionReady = productionReady;
     }
 
+    /** Üretimde kullanılabilir mi. */
     public boolean isProductionReady() {
         return productionReady;
     }

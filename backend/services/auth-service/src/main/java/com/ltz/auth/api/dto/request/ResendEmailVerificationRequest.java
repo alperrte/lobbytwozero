@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 public record ResendEmailVerificationRequest(
         @NotBlank @Email @Size(max = Account.EMAIL_MAX_LENGTH) String email) {
 
+    /** E-posta log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ResendEmailVerificationRequest[email=***]";

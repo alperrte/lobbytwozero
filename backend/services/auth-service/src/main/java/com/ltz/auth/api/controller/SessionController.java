@@ -67,6 +67,7 @@ public class SessionController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
+    /** Token'daki liste claim'ini okur; yoksa boş liste döner. */
     private static List<String> claimList(Jwt jwt, String name) {
         List<String> values = jwt.getClaimAsStringList(name);
         return values == null ? List.of() : List.copyOf(values);

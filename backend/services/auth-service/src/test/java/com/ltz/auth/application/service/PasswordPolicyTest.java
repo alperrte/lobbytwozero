@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.ltz.auth.domain.exception.AuthErrorCode;
 import com.ltz.auth.domain.exception.AuthException;
 
+/** Parola politikasının zayıf ve kabul edilen parola kurallarını doğrular. */
 class PasswordPolicyTest {
 
     private static final String EMAIL = "kerem.test@example.test";
@@ -18,6 +19,7 @@ class PasswordPolicyTest {
 
     private final PasswordPolicy policy = new PasswordPolicy();
 
+    /** Zayıf parolalar reddedilir. */
     @ParameterizedTest
     @ValueSource(strings = {
             // Kara liste: bileşim kuralını geçen yaygın kalıplar
@@ -46,11 +48,13 @@ class PasswordPolicyTest {
                         exception -> assertThat(exception.errorCode()).isEqualTo(AuthErrorCode.WEAK_PASSWORD));
     }
 
+    /** E-postanın yerel kısmını içeren parola reddedilir. */
     @Test
     void epostaYerelKisminiIcerenParolaReddedilir() {
         assertThat(policy.isWeak("Xx-kerem.test-yy-Zz-123", EMAIL, "baska_ad")).isTrue();
     }
 
+    /** Kurallara uyan parolalar kabul edilir. */
     @ParameterizedTest
     @ValueSource(strings = {
             "Kx7!mQ2p",
@@ -65,6 +69,7 @@ class PasswordPolicyTest {
         assertThatCode(() -> policy.require(password, EMAIL, USERNAME)).doesNotThrowAnyException();
     }
 
+    /** Harf ve rakam dışındaki her karakter özel karakter sayılır, boşluk sayılmaz. */
     @Test
     void ozelKarakterHarfVeRakamDisindakiHerSeydir() {
         for (char special : "!@#$%^&*()-_=+[]{};:'\",.<>/?\\|`~".toCharArray()) {
@@ -73,6 +78,7 @@ class PasswordPolicyTest {
         assertThat(PasswordPolicy.hasRequiredComposition("Abcdefg1 ")).isFalse();
     }
 
+    /** Kısa kullanıcı adı parçaları yanlış pozitif üretmez. */
     @Test
     void kisaKimlikParcalariYanlisPozitifUretmez() {
         // Kullanıcı adı 4 karakterden kısaysa parolada aranmaz.

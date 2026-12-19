@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import com.ltz.auth.ServiceTokenContract;
 import com.ltz.auth.TestServiceTokens;
 
+/** Auth'un diğer servislere giderken ürettiği kısa ömürlü token'ı sınar. */
 class ServiceTokenIssuerTest {
 
     private static final Instant NOW = Instant.parse("2026-10-23T10:00:00Z");
@@ -26,6 +27,7 @@ class ServiceTokenIssuerTest {
     private final ServiceTokenIssuer issuer = TestServiceTokens.issuer(CLOCK);
     private final JwtSigningKey key = TestServiceTokens.signingKey();
 
+    /** Token'ın hedef servisin beklediği başlık ve claim'leri taşıdığını, kullanıcı claim'i taşımadığını doğrular. */
     @Test
     void tokenHedefServisinZorunluDenetimleriniGecer() {
         UUID accountId = UUID.randomUUID();
@@ -44,6 +46,7 @@ class ServiceTokenIssuerTest {
                 TokenClaims.TOKEN_VERSION, TokenClaims.AUTH_METHODS);
     }
 
+    /** Token'ın başka serviste ya da başka hesap için kullanılamadığını doğrular. */
     @Test
     void baskaServiseVeyaBaskaHesabaKullanilamaz() {
         UUID accountId = UUID.randomUUID();
@@ -54,6 +57,7 @@ class ServiceTokenIssuerTest {
         assertThatThrownBy(() -> verify(token, SOCIAL, otherAccount, CLOCK)).isInstanceOf(JwtException.class);
     }
 
+    /** Süresi dolan token'ın saat sapması payından sonra reddedildiğini doğrular. */
     @Test
     void suresiDolanTokenSaatSapmasiPayindanSonraReddedilir() {
         UUID accountId = UUID.randomUUID();
@@ -63,6 +67,7 @@ class ServiceTokenIssuerTest {
         assertThatThrownBy(() -> verify(token, SOCIAL, accountId, afterExpiry)).isInstanceOf(JwtException.class);
     }
 
+    /** Her üretimde farklı token kimliği (jti) verildiğini doğrular. */
     @Test
     void herCagriYeniJtiTasir() {
         UUID accountId = UUID.randomUUID();
@@ -73,6 +78,7 @@ class ServiceTokenIssuerTest {
         assertThat(first.getId()).isNotBlank().isNotEqualTo(second.getId());
     }
 
+    /** Geçersiz hedef, kapsam ya da hesap için token üretilmediğini doğrular. */
     @Test
     void gecersizHedefKapsamVeyaHesapIcinTokenUretilmez() {
         UUID accountId = UUID.randomUUID();
@@ -90,12 +96,14 @@ class ServiceTokenIssuerTest {
         assertThatThrownBy(() -> issuer.issue(SOCIAL, ERASE, null)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Servis adının "-service" ekli audience değerine çevrildiğini doğrular. */
     @Test
     void servisAdiAudDegerineCevrilir() {
         assertThat(ServiceTokenIssuer.audienceFor("social")).isEqualTo(SOCIAL);
         assertThat(ServiceTokenIssuer.audienceFor("game")).isEqualTo("game-service");
     }
 
+    /** Token'ı hedef servisin uygulayacağı sözleşmeyle doğrular. */
     private Jwt verify(String token, String audience, UUID accountId, Clock clock) {
         return ServiceTokenContract.verify(token, key.publicKey(), TestServiceTokens.ISSUER, audience, accountId, clock);
     }

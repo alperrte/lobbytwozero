@@ -10,10 +10,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import com.ltz.auth.application.port.SecurityNotificationType;
 
+/** Güvenlik bildirimi e-posta metinlerini doğrular. */
 class SecurityNotificationTextsTest {
 
     private static final Instant WHEN = Instant.parse("2026-10-29T10:15:00Z");
 
+    /** Her tür için iki dilli konu ve gövde üretilir; bağlantı veya token taşımaz. */
     @ParameterizedTest
     @EnumSource(SecurityNotificationType.class)
     void herTurIcinIkiDilliKonuVeGovdeUretilirBaglantiTasimaz(SecurityNotificationType type) {
@@ -27,6 +29,7 @@ class SecurityNotificationTextsTest {
                 .doesNotContain("http").doesNotContain("token").doesNotContain("#");
     }
 
+    /** E-posta değişimi bildirimi eski adrese gittiğini söyler. */
     @Test
     void epostaDegisimiBildirimiEskiAdreseGittiginiSoyler() {
         assertThat(SecurityNotificationTexts.body(SecurityNotificationType.EMAIL_CHANGED, WHEN))

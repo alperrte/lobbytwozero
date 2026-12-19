@@ -16,6 +16,7 @@ public class JwksController {
 
     private final JwtSigningKey signingKey;
 
+    /** Access token imzasını doğrulamaya yarayan açık anahtarları döner. */
     @GetMapping(AuthApiPaths.JWKS)
     public Map<String, Object> jwks() {
         return signingKey.publicJwkSet();

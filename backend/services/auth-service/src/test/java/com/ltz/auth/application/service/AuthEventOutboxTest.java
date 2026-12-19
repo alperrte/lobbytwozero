@@ -58,6 +58,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
     @Autowired
     private AuthEventPublisher eventPublisher;
 
+    /** Olay hedeflerini yakalayan sunucu ve erişilemeyen adres olarak ayarlar. */
     @DynamicPropertySource
     static void eventTargets(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.events.targets", () -> "community,lfp");
@@ -68,6 +69,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         registry.add("ltz.auth.events.max-backoff", () -> "PT1H");
     }
 
+    /** Yerel sunucuyu kapatır. */
     @AfterAll
     static void stop() {
         COMMUNITY.close();
@@ -75,6 +77,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
 
     // ---- Yazım: iş değişikliğiyle birlikte, hedef başına ----
 
+    /** Durum değişikliği her hedef için ortak eventId'li bir satır yazar. */
     @Test
     void durumDegisikligiHerHedefIcinTekEventIdliSatirYazar() throws Exception {
         UUID account = newActive();
@@ -90,6 +93,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         assertThat(rows.get(0)).as("aynı olay, ortak eventId").containsEntry("event_id", rows.get(1).get("event_id"));
     }
 
+    /** UserRegistered olayı e-posta doğrulanınca kullanıcı adıyla yazılır. */
     @Test
     void emailDogrulaninceUserRegisteredKullaniciAdiylaYazilir() throws Exception {
         String email = uniqueEmail();
@@ -106,6 +110,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         assertThat(rows).extracting(row -> row.get("payload_value")).containsOnly(username);
     }
 
+    /** E-posta değişince olay değersiz yazılır; adres taşınmaz. */
     @Test
     void emailDegisincedeAccountEmailChangedDegersizYazilirAdresTasinmaz() throws Exception {
         UUID account = newActive();
@@ -129,6 +134,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
 
     // ---- Teslim ----
 
+    /** Aktarıcı olayı servis token'ıyla teslim eder; hatalı hedef beklemede kalır. */
     @Test
     void aktarimZarfiServisTokeniylaTeslimEderHataliHedefGeriCekilmeylePendingKalir() throws Exception {
         UUID account = newActive();
@@ -208,12 +214,14 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         assertThat(bodies).allSatisfy(request -> assertThat(request.body()).doesNotContain("@").doesNotContain("email"));
     }
 
+    /** Verilen türdeki olayın payload alanını döner. */
     private static Map<String, Object> payloadOf(List<CapturingServer.Request> bodies, String eventType) {
         CapturingServer.Request request = bodies.stream()
                 .filter(captured -> eventType.equals(JsonPath.read(captured.body(), "$.eventType"))).findFirst().orElseThrow();
         return JsonPath.read(request.body(), "$.payload");
     }
 
+    /** Teslim edilen satırlar saklama süresi sonunda silinir, bekleyenler kalır. */
     @Test
     void teslimEdilenSatirlarSaklamaSuresiSonundaSilinirBekleyenKalir() throws Exception {
         UUID account = newActive();
@@ -227,6 +235,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         assertThat(outbox(account)).extracting(row -> row.get("target")).containsExactly("lfp");
     }
 
+    /** Hesap satırı silinince outbox satırları da silinir. */
     @Test
     void hesapSatiriSilinirkenOutboxSatirlariCascadeIleGider() throws Exception {
         UUID account = newActive();
@@ -242,15 +251,18 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Aktif bir test hesabı oluşturur. */
     private UUID newActive() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Hesabın outbox satırlarını döner. */
     private List<Map<String, Object>> outbox(UUID account) {
         return jdbc.queryForList("select event_id, target, event_type, payload_value, status, attempts, last_error, "
                 + "next_attempt_at from auth_event_outbox where account_id = ? order by target", account);
     }
 
+    /** Hesabın belirli hedefe ait outbox satırını döner. */
     private Map<String, Object> row(UUID account, String target) {
         return outbox(account).stream().filter(row -> target.equals(row.get("target"))).findFirst().orElseThrow();
     }
@@ -258,8 +270,10 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
     /** Yalnız test: gelen istekleri (yöntem, yol, Authorization, gövde) kaydeden ve 200 dönen yerel HTTP sunucusu. */
     private static final class CapturingServer implements AutoCloseable {
 
+        /** Yakalanan bir HTTP isteği. */
         record Request(String method, String path, String authorization, String body) {
 
+            /** Authorization değerini gizleyerek metne çevirir. */
             @Override
             public String toString() {
                 return "Request[method=" + method + ", path=" + path + ", authorization=***]";
@@ -269,11 +283,13 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
         private final HttpServer server;
         private final List<Request> requests = new CopyOnWriteArrayList<>();
 
+        /** Sunucuyu istek yakalayıcıya bağlar. */
         private CapturingServer(HttpServer server) {
             this.server = server;
             server.createContext("/", this::handle);
         }
 
+        /** Boş bir yerel portta sunucu başlatır. */
         static CapturingServer start() {
             try {
                 HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -285,14 +301,17 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
             }
         }
 
+        /** Sunucunun adresini döner. */
         String baseUrl() {
             return "http://127.0.0.1:" + server.getAddress().getPort();
         }
 
+        /** Yakalanan isteklerin kopyasını döner. */
         List<Request> requests() {
             return List.copyOf(requests);
         }
 
+        /** İsteği kaydedip 200 döner. */
         private void handle(HttpExchange exchange) throws IOException {
             try (exchange) {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -302,6 +321,7 @@ class AuthEventOutboxTest extends IntegrationTestSupport {
             }
         }
 
+        /** Sunucuyu durdurur. */
         @Override
         public void close() {
             server.stop(0);

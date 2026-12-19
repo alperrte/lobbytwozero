@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Dış kayıt çakışmalarında veritabanı ayrıntısının sızmadığını doğrular. */
 @ExtendWith(MockitoExtension.class)
 class ExternalRegistrationFailureTest {
     @Mock private TransactionTemplate transactions;
@@ -27,6 +28,7 @@ class ExternalRegistrationFailureTest {
     @InjectMocks private GoogleLoginService google;
     @InjectMocks private SteamLoginService steam;
 
+    /** Google kayıt çakışması yalnız maskelenmiş tanı bilgisi taşır. */
     @Test
     void googleConflictPreservesOnlyRedactedDiagnostics() {
         databaseConflict();
@@ -35,6 +37,7 @@ class ExternalRegistrationFailureTest {
         verifyRedacted(failure, AuthErrorCode.ACCOUNT_LINK_REQUIRED);
     }
 
+    /** Steam kayıt çakışması yalnız maskelenmiş tanı bilgisi taşır. */
     @Test
     void steamConflictPreservesOnlyRedactedDiagnostics() {
         databaseConflict();
@@ -43,12 +46,14 @@ class ExternalRegistrationFailureTest {
         verifyRedacted(failure, AuthErrorCode.REGISTRATION_TOKEN_INVALID);
     }
 
+    /** İşlemi veritabanı çakışması fırlatacak şekilde ayarlar. */
     private void databaseConflict() {
         var failure = new DataIntegrityViolationException("private-database-row",
                 new IllegalStateException("private-driver-detail"));
         when(transactions.execute(any())).thenThrow(failure);
     }
 
+    /** Hata kodunu ve özel verinin yığın izine geçmediğini doğrular. */
     private static void verifyRedacted(AuthException failure, AuthErrorCode expected) {
         assertThat(failure.errorCode()).isEqualTo(expected);
         assertThat(failure.retryAfter()).isEmpty();

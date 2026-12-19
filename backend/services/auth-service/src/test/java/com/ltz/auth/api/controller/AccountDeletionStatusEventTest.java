@@ -25,12 +25,14 @@ class AccountDeletionStatusEventTest extends AccountDeletionTestSupport {
 
     private static final String EVENT_TYPE = "ACCOUNT_STATUS_CHANGED";
 
+    /** Olay hedefini user yapar, teslim adresini erişilemez bir porta yöneltir. */
     @DynamicPropertySource
     static void eventTargets(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.events.targets", () -> "user");
         registry.add("ltz.auth.deletion.service-urls.user", () -> "http://127.0.0.1:1");
     }
 
+    /** Silme onayı DELETION_REQUESTED olayı yazar. */
     @Test
     void silmeOnayiDeletionRequestedDurumOlayiYazar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -40,6 +42,7 @@ class AccountDeletionStatusEventTest extends AccountDeletionTestSupport {
         assertThat(statusEvents(accountId)).containsExactly("DELETION_REQUESTED");
     }
 
+    /** Başarılı vazgeçme ACTIVE olayı yazar. */
     @Test
     void basariliVazgecmeActiveDurumOlayiYazar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -51,6 +54,7 @@ class AccountDeletionStatusEventTest extends AccountDeletionTestSupport {
         assertThat(statusEvents(accountId)).containsExactly("DELETION_REQUESTED", "ACTIVE");
     }
 
+    /** Başarısız vazgeçme olay yazmaz. */
     @Test
     void basarisizVazgecmeOlayYazmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -62,6 +66,7 @@ class AccountDeletionStatusEventTest extends AccountDeletionTestSupport {
         assertThat(statusEvents(accountId)).containsExactly("DELETION_REQUESTED");
     }
 
+    /** Aktif hesapta reddedilen vazgeçme olay yazmaz. */
     @Test
     void aktifHesabinReddedilenVazgecmesiOlayYazmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -86,6 +91,7 @@ class AccountDeletionStatusEventTest extends AccountDeletionTestSupport {
                 + "where account_id = ?", accountId);
     }
 
+    /** Silmeden vazgeçme isteği gönderir. */
     private ResultActions cancel(String identifier, String password) throws Exception {
         return postJson(AuthApiPaths.ACCOUNT_DELETION_CANCEL,
                 "{\"identifier\":\"%s\",\"password\":\"%s\"}".formatted(identifier, password));

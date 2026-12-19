@@ -26,17 +26,21 @@ final class SecurityNotificationTexts {
         }
     }
 
+    /** Nesnesi oluşturulmaz. */
     private SecurityNotificationTexts() {
     }
 
+    /** Bildirim türünün e-posta konusu. */
     static String subject(SecurityNotificationType type) {
         return text(type, "subject");
     }
 
+    /** Türkçe ve İngilizce metinle olay zamanını içeren gövde. */
     static String body(SecurityNotificationType type, Instant occurredAt) {
         return BODY.formatted(text(type, "tr"), text(type, "en"), WHEN.format(occurredAt));
     }
 
+    /** Kaynak dosyasındaki bildirim metnini okur. */
     private static String text(SecurityNotificationType type, String part) {
         return DevMailTexts.get("notice." + type.name() + "." + part);
     }

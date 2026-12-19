@@ -22,15 +22,18 @@ public enum AuthEventType {
     private final String eventName;
     private final boolean carriesValue;
 
+    /** Olayın zarf adını ve değer taşıyıp taşımadığını tanımlar. */
     AuthEventType(String eventName, boolean carriesValue) {
         this.eventName = eventName;
         this.carriesValue = carriesValue;
     }
 
+    /** Zarftaki {@code eventType} değeri. */
     public String eventName() {
         return eventName;
     }
 
+    /** Olay payload'ında değer var mı. */
     public boolean carriesValue() {
         return carriesValue;
     }

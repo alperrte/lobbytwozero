@@ -46,6 +46,7 @@ public class DeviceTokenIssuer {
     private final JwtProperties properties;
     private final Clock clock;
 
+    /** Encoder, imza anahtarı, JWT ayarları ve saati alır. */
     public DeviceTokenIssuer(JwtEncoder jwtEncoder, JwtSigningKey signingKey, JwtProperties properties, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.signingKey = signingKey;

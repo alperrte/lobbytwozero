@@ -12,14 +12,17 @@ public class LoginDeviceHolder implements LoginDeviceContext {
 
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
 
+    /** Token'ı bu iş parçacığına yazar. */
     void set(String token) {
         CURRENT.set(token);
     }
 
+    /** İstek bitince değeri siler. */
     void clear() {
         CURRENT.remove();
     }
 
+    /** Bu isteğin cihaz token'ı. */
     @Override
     public Optional<String> deviceToken() {
         return Optional.ofNullable(CURRENT.get());

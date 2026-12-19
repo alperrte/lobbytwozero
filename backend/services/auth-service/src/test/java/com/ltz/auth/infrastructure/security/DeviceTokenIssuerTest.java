@@ -30,6 +30,7 @@ class DeviceTokenIssuerTest {
             TestServiceTokens.signingKey(),
             new JwtProperties(TestServiceTokens.ISSUER, "ltz-api", java.time.Duration.ofMinutes(5), "unused", null), CLOCK);
 
+    /** Tanımlı iki hedef-kapsam çiftinin imzalandığını ve varsayılanın Hardware olduğunu doğrular. */
     @Test
     void tanimliIkiCiftImzalanirVarsayilanHardwaredir() throws Exception {
         UUID device = UUID.randomUUID();
@@ -43,6 +44,7 @@ class DeviceTokenIssuerTest {
                 .isEqualTo("performance:sync:write");
     }
 
+    /** Tanımsız hedef, kapsam, boş değer ve karışık çiftler için token imzalanmadığını doğrular. */
     @Test
     void tanimsizAudienceKapsamVeKarisikCiftlerImzalanmaz() {
         UUID device = UUID.randomUUID();
@@ -69,6 +71,7 @@ class DeviceTokenIssuerTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Token'ın istenen claim değerini metin olarak okur. */
     private static String claims(String token, String name) throws Exception {
         return String.valueOf(SignedJWT.parse(token).getJWTClaimsSet().getClaim(name));
     }

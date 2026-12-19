@@ -14,6 +14,7 @@ import com.ltz.auth.domain.enums.RoleCode;
 @EnableConfigurationProperties(TwoFactorProperties.class)
 public class TwoFactorPolicyConfig {
 
+    /** dev/test dışında ADMIN için 2FA zorunlu değilse açılışı durdurur. */
     TwoFactorPolicyConfig(TwoFactorProperties properties, Environment environment) {
         boolean adminRequired = properties.requiredRoles() != null && properties.requiredRoles().contains(RoleCode.ADMIN);
         if (!adminRequired && !SecurityProfiles.relaxedSecurityAllowed(environment)) {

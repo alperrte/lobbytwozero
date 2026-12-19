@@ -19,6 +19,7 @@ public record InternalStatusChangeRequest(@NotNull UUID actorId, @NotNull Accoun
                                           @NotBlank @Size(max = AdminReason.MAX_LENGTH) String reason,
                                           Instant suspendedUntil) {
 
+    /** Askı bitiş zamanı yalnız {@code SUSPENDED} hedefinde verilebilir. */
     @AssertTrue
     public boolean isSuspensionEndOnlyForSuspended() {
         return suspendedUntil == null || status == AccountStatus.SUSPENDED;

@@ -169,6 +169,7 @@ public class TwoFactorService {
         return createPendingSetup(accountId);
     }
 
+    /** Yeni TOTP secret'ını şifreleyip PENDING olarak yazar. */
     private TotpSetup createPendingSetup(UUID accountId) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -267,6 +268,7 @@ public class TwoFactorService {
                 status -> verifySecondFactor(accountId, code, recoveryCode, clock.instant()).isPresent()));
     }
 
+    /** Challenge'ı kilitleyip ikinci faktörü doğrular; başarılıysa oturum açar, değilse null döner. */
     private IssuedSession verifyChallenge(String challengeHash, String code, String recoveryCode) {
         Instant now = clock.instant();
         MfaChallenge challenge = challengeRepository.findByChallengeHashForUpdate(challengeHash)
@@ -287,6 +289,7 @@ public class TwoFactorService {
     }
 
     // Kod verilmişse yalnız TOTP denenir; kurtarma kodu ancak TOTP kodu gönderilmediğinde kullanılır.
+    /** TOTP ya da kurtarma kodunu doğrular ve hangisinin kullanıldığını döner. */
     private Optional<AuthMethod> verifySecondFactor(UUID accountId, String code, String recoveryCode, Instant now) {
         if (code != null) {
             return useTotpCode(accountId, code, now) ? Optional.of(AuthMethod.OTP) : Optional.empty();
@@ -294,6 +297,7 @@ public class TwoFactorService {
         return useRecoveryCode(accountId, recoveryCode, now) ? Optional.of(AuthMethod.RECOVERY_CODE) : Optional.empty();
     }
 
+    /** TOTP kodunu doğrular ve kullanılan adımı işaretler (tekrar kullanılamaz). */
     private boolean useTotpCode(UUID accountId, String code, Instant now) {
         Optional<TotpCredential> credential = credentialRepository.findByAccountIdForUpdate(accountId)
                 .filter(TotpCredential::isActive);
@@ -320,6 +324,7 @@ public class TwoFactorService {
         credential.rewrapSecret(rewrapped.ciphertext(), rewrapped.nonce(), rewrapped.keyVersion());
     }
 
+    /** Kurtarma kodunu tek kullanımlık tüketir. */
     private boolean useRecoveryCode(UUID accountId, String recoveryCode, Instant now) {
         // Anahtar rotasyonunda (S9) henüz kullanılmamış eski kodlar önceki anahtarın özetiyle kayıtlıdır; kod tek
         // kullanımlık olduğundan eşleşince tüketilir, yeniden özetlemeye gerek kalmaz.
@@ -352,6 +357,7 @@ public class TwoFactorService {
         return step.isPresent() && credential.acceptsStep(step.getAsLong()) ? step : OptionalLong.empty();
     }
 
+    /** Eski kurtarma kodlarını silip yenilerini üretir; düz metinleri döner. */
     private List<String> replaceRecoveryCodes(UUID accountId, Instant now) {
         recoveryCodeRepository.deleteAllByAccountId(accountId);
         List<String> codes = new ArrayList<>();
@@ -363,6 +369,7 @@ public class TwoFactorService {
         return codes;
     }
 
+    /** Kurtarma kodunun hesaba bağlı HMAC özeti. */
     private String recoveryCodeHash(UUID accountId, String code) {
         return hasher.hash(RECOVERY_CODE_DOMAIN, accountId + ":" + secureTokens.normalizeRecoveryCode(code));
     }
@@ -372,6 +379,7 @@ public class TwoFactorService {
         return hasher.allHashes(RECOVERY_CODE_DOMAIN, accountId + ":" + secureTokens.normalizeRecoveryCode(code));
     }
 
+    /** Hesap bazında deneme sınırı anahtarı. */
     private String throttleKey(UUID accountId) {
         return hasher.hash(TOTP_THROTTLE_DOMAIN, accountId.toString());
     }

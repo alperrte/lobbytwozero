@@ -26,6 +26,7 @@ public class AccountTierService {
     private final TotpCredentialRepository totpRepository;
     private final ExternalIdentityRepository identityRepository;
 
+    /** Hesabın güvence görünümünü ve türünü hesaplar. */
     public AccountProfile profileOf(Account account) {
         UUID accountId = account.getId();
         boolean totpEnabled = totpRepository.existsByAccountIdAndStatus(accountId, TotpStatus.ACTIVE);
@@ -36,6 +37,7 @@ public class AccountTierService {
                 account.getRegistrationMethod(), tier);
     }
 
+    /** Yalnız hesap türünü döner. */
     public AccountTier tierOf(Account account) {
         return profileOf(account).tier();
     }

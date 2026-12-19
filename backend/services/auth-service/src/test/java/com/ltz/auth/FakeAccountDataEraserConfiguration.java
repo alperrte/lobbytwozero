@@ -17,17 +17,20 @@ import com.ltz.auth.application.port.AccountErasureException;
 @TestConfiguration(proxyBeanMethods = false)
 public class FakeAccountDataEraserConfiguration {
 
+    /** Testlerde gerçek silme adaptörünün yerine geçen sahte adaptör. */
     @Bean
     @Primary
     FakeEraser fakeEraser() {
         return new FakeEraser();
     }
 
+    /** Silme çağrılarını sayan ve istenen servis için hata veren sahte adaptör. */
     public static class FakeEraser implements AccountDataEraserPort {
 
         private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
         private final Set<String> failing = ConcurrentHashMap.newKeySet();
 
+        /** Çağrıyı sayar; servis arızalı işaretliyse silme hatası fırlatır. */
         @Override
         public void erase(String service, UUID requestId, UUID accountId) {
             calls.computeIfAbsent(service + ":" + accountId, key -> new AtomicInteger()).incrementAndGet();
@@ -36,15 +39,18 @@ public class FakeAccountDataEraserConfiguration {
             }
         }
 
+        /** Servis ve hesap için yapılan silme çağrısı sayısı. */
         public int calls(String service, UUID accountId) {
             AtomicInteger counter = calls.get(service + ":" + accountId);
             return counter == null ? 0 : counter.get();
         }
 
+        /** Verilen servisi arızalı yapar. */
         public void failFor(String service) {
             failing.add(service);
         }
 
+        /** Verilen servisi yeniden çalışır hale getirir. */
         public void recover(String service) {
             failing.remove(service);
         }

@@ -37,6 +37,7 @@ public class RecoveryCode {
     @Column(name = "used_at")
     private Instant usedAt;
 
+    /** Yeni kurtarma kodu kaydı oluşturur. */
     public static RecoveryCode issue(UUID accountId, String codeHash, Instant now) {
         RecoveryCode code = new RecoveryCode();
         code.accountId = accountId;
@@ -45,6 +46,7 @@ public class RecoveryCode {
         return code;
     }
 
+    /** Kodu kullanıldı işaretler; ikinci kullanımda hata. */
     public void markUsed(Instant now) {
         if (usedAt != null) {
             throw new IllegalStateException("Recovery code is already used");

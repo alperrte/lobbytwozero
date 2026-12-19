@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import com.ltz.auth.application.port.ExternalAuthenticationException;
 import com.ltz.auth.infrastructure.config.OAuthProperties;
 
+/** Steam OpenID yanıtının doğrulama kurallarını sınar. */
 class SteamAssertionValidatorTest {
 
     private static final String ENDPOINT = "https://steamcommunity.com/openid/login";
@@ -28,6 +29,7 @@ class SteamAssertionValidatorTest {
             URI.create("https://b.test"), URI.create("https://c.test"), "https://accounts.google.com", Duration.ofMinutes(15)),
             new OAuthProperties.Steam(URI.create(ENDPOINT), Duration.ofMinutes(5), Duration.ofMinutes(15), Duration.ofMinutes(30))));
 
+    /** Geçerli yanıttan SteamID ve nonce çıkarılır. */
     @Test
     void gecerliYanitSteamIdVeNonceVerir() {
         var assertion = validator.validate(params(p -> { }), RETURN_TO, NOW);
@@ -37,6 +39,7 @@ class SteamAssertionValidatorTest {
         assertThat(assertion.openIdParams()).containsKey("openid.sig");
     }
 
+    /** Sahte ve eksik alanlı yanıtlar reddedilir. */
     @Test
     void sahteveEksikAlanlarReddedilir() {
         assertRejected("yanlis ns", p -> p.put("openid.ns", new String[]{"http://evil"}));
@@ -60,6 +63,7 @@ class SteamAssertionValidatorTest {
         assertRejected("nonce yok", p -> p.remove("openid.response_nonce"));
     }
 
+    /** Eski, gelecekteki veya bozuk nonce reddedilir. */
     @Test
     void eskiVeGelecektekiNonceReddedilir() {
         assertRejected("eski nonce", p -> p.put("openid.response_nonce", new String[]{"2026-10-21T11:00:00Zabc"}));
@@ -67,12 +71,14 @@ class SteamAssertionValidatorTest {
         assertRejected("bozuk zaman", p -> p.put("openid.response_nonce", new String[]{"not-a-timestamp-at-all"}));
     }
 
+    /** Aynı OpenID alanının birden çok değeri reddedilir. */
     @Test
     void cogaltilmisOpenIdAlaniReddedilir() {
         assertRejected("parametre kirliligi", p -> p.put("openid.claimed_id", new String[]{
                 "https://steamcommunity.com/openid/id/" + STEAM_ID, "https://steamcommunity.com/openid/id/76561198000000001"}));
     }
 
+    /** Değiştirilmiş yanıtın reddedildiğini doğrular. */
     private void assertRejected(String name, Consumer<Map<String, String[]>> mutation) {
         Map<String, String[]> mutated = params(mutation);
 
@@ -80,6 +86,7 @@ class SteamAssertionValidatorTest {
                 .as(name).isInstanceOf(ExternalAuthenticationException.class);
     }
 
+    /** Geçerli yanıt parametreleri üretip verilen değişikliği uygular. */
     private static Map<String, String[]> params(Consumer<Map<String, String[]>> mutation) {
         Map<String, String[]> params = new HashMap<>();
         params.put("state", new String[]{"abc"});

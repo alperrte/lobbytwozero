@@ -20,6 +20,7 @@ public class RegistrationController {
 
     private final RegistrationService registrationService;
 
+    /** Yeni hesap açar ve doğrulama kodunu e-postaya gönderir. */
     @PostMapping(AuthApiPaths.REGISTER)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public VerificationPendingResponse register(@Valid @RequestBody RegisterAccountRequest request) {

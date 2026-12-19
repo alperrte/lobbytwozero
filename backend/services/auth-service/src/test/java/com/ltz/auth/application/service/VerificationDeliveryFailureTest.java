@@ -20,6 +20,7 @@ class VerificationDeliveryFailureTest extends IntegrationTestSupport {
 
     private static final Duration DELIVERY_TIMEOUT = Duration.ofSeconds(10);
 
+    /** Mail servisi kullanılamazsa kod geçersiz kılınır ve yanıt gönderim iddia etmez. */
     @Test
     void mailServiceKullanilamazsaKodGecersizKilinirYanitGonderimIddiaEtmez() throws Exception {
         String email = uniqueEmail();
@@ -35,6 +36,7 @@ class VerificationDeliveryFailureTest extends IntegrationTestSupport {
         assertThat(activeCodeCount(accountId)).isZero();
     }
 
+    /** Başarısız gönderimden sonra yeniden gönderme yeni kod üretir. */
     @Test
     void basarisizGonderimdenSonraYenidenGondermeYeniKodUretir() throws Exception {
         String email = uniqueEmail();
@@ -50,6 +52,7 @@ class VerificationDeliveryFailureTest extends IntegrationTestSupport {
                 + "where account_id = ?", Integer.class, accountId)).isEqualTo(2);
     }
 
+    /** Beklenen sayıda teslim hatası oluşana kadar bekler. */
     private void awaitFailedDeliveries(UUID accountId, int expected) {
         await().atMost(DELIVERY_TIMEOUT).until(() -> jdbc.queryForObject("""
                 select count(*) from email_verification_codes
@@ -57,6 +60,7 @@ class VerificationDeliveryFailureTest extends IntegrationTestSupport {
                 """, Integer.class, accountId) == expected);
     }
 
+    /** Hesabın hâlâ geçerli kod sayısını döner. */
     private int activeCodeCount(UUID accountId) {
         return jdbc.queryForObject("""
                 select count(*) from email_verification_codes

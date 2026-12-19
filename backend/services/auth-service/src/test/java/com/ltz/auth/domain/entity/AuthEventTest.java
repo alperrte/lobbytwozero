@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.ltz.auth.domain.enums.AuthEventStatus;
 import com.ltz.auth.domain.enums.AuthEventType;
 
+/** Outbox olayının durum, kiralama ve geri çekilme kurallarını doğrular. */
 class AuthEventTest {
 
     private static final Instant NOW = Instant.parse("2026-10-29T10:00:00Z");
@@ -19,11 +20,13 @@ class AuthEventTest {
     private static final Duration INITIAL = Duration.ofSeconds(10);
     private static final Duration MAX = Duration.ofHours(1);
 
+    /** Bekleyen bir durum değişikliği olayı oluşturur. */
     private AuthEvent statusEvent() {
         return AuthEvent.pending(UUID.randomUUID(), UUID.randomUUID(), AuthEventType.ACCOUNT_STATUS_CHANGED, "BANNED",
                 "community", NOW);
     }
 
+    /** Değer isteyen olay değersiz oluşmaz; değersiz türde değer saklanmaz. */
     @Test
     void degerGerektirenOlayDegersizOlusmazDegerTasimayanOlayDegerSaklamaz() {
         UUID eventId = UUID.randomUUID();
@@ -37,6 +40,7 @@ class AuthEventTest {
         assertThat(emailChanged.getValue()).as("değer taşımayan türde değer saklanmaz").isNull();
     }
 
+    /** Yeni olay beklemededir ve hemen gönderilebilir. */
     @Test
     void yeniOlayBeklemedeVeHemenVadesindedir() {
         AuthEvent event = statusEvent();
@@ -46,6 +50,7 @@ class AuthEventTest {
         assertThat(event.getAttempts()).isZero();
     }
 
+    /** Kiralama deneme sayısını artırır ve sonraki zamanı ileri alır. */
     @Test
     void kiralamaDenemeyiSayarVeSatiriIleriAlir() {
         AuthEvent event = statusEvent();
@@ -56,6 +61,7 @@ class AuthEventTest {
         assertThat(event.getNextAttemptAt()).isEqualTo(NOW.plus(LEASE));
     }
 
+    /** Hatada bekleme katlanarak artar ve üst sınırı aşmaz. */
     @Test
     void hataUstelGeriCekilmeUygularVeUstSiniriAsmaz() {
         AuthEvent event = statusEvent();
@@ -75,6 +81,7 @@ class AuthEventTest {
         assertThat(event.getNextAttemptAt()).isEqualTo(NOW.plus(MAX));
     }
 
+    /** Teslim durumu değiştirir ve hata kodunu temizler. */
     @Test
     void teslimDurumuDegistirirHataKodunuTemizler() {
         AuthEvent event = statusEvent();

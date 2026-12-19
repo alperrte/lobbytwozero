@@ -17,8 +17,10 @@ import org.springframework.http.MediaType;
 
 import com.ltz.auth.IntegrationTestSupport;
 
+/** Güvenlik zincirinin varsayılan erişim ve başlık kurallarını doğrular. */
 class SecurityRulesTest extends IntegrationTestSupport {
 
+    /** Health ucu kimliksiz erişilir ama ayrıntı vermez. */
     @Test
     void healthKimlikDogrulamasizErisilebilirAyrintiVermez() throws Exception {
         mockMvc.perform(get("/actuator/health"))
@@ -28,11 +30,13 @@ class SecurityRulesTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.details").doesNotExist());
     }
 
+    /** Diğer actuator uçları kapalıdır. */
     @Test
     void healthDisindakiActuatorUclariKapalidir() throws Exception {
         mockMvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
     }
 
+    /** Tanımsız uç kimliksiz istekte 401 ProblemDetail döner. */
     @Test
     void tanimsizUcKimliksizIstekte401ProblemDetailDoner() throws Exception {
         mockMvc.perform(get(AuthApiPaths.BASE + "/accounts/me"))
@@ -41,6 +45,7 @@ class SecurityRulesTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
+    /** Açıkça izin verilmeyen uç kimlikli kullanıcıya da 403 döner. */
     @Test
     void kimligiOlsaBileAcikcaIzinVerilmeyenUc403Doner() throws Exception {
         mockMvc.perform(get(AuthApiPaths.BASE + "/accounts/me").with(user("player")))
@@ -49,6 +54,7 @@ class SecurityRulesTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    /** Yanıtlar güvenlik başlıklarını taşır ve oturum çerezi yazmaz. */
     @Test
     void yanitlarGuvenlikBasliklariTasirOturumCerezOlusturulmaz() throws Exception {
         List<String> cookies = resend(uniqueEmail())

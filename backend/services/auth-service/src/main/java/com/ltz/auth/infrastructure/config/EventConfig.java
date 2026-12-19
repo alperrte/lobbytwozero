@@ -19,6 +19,7 @@ public class EventConfig {
     private static final String HTTPS = "https";
     private static final Pattern TARGET = Pattern.compile("^[a-z0-9][a-z0-9-]{0,31}$");
 
+    /** Geri çekilme sınırlarını ve her olay hedefini açılışta denetler. */
     EventConfig(EventProperties properties, DeletionProperties deletion, Environment environment) {
         if (properties.maxBackoff().compareTo(properties.initialBackoff()) < 0) {
             throw new IllegalStateException("ltz.auth.events.max-backoff must not be shorter than initial-backoff");
@@ -29,6 +30,7 @@ public class EventConfig {
         }
     }
 
+    /** Hedef adı geçerli, adresi tanımlı ve prod'da https olmalı. */
     private static void requireTarget(String target, URI url, boolean prod) {
         if (!TARGET.matcher(target).matches()) {
             throw new IllegalStateException("ltz.auth.events.targets must contain plain service names");

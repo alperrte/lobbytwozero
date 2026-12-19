@@ -28,6 +28,7 @@ import com.ltz.auth.RecordingMailPortConfiguration.RecordingMailPort;
 import com.ltz.auth.domain.enums.VerificationPurpose;
 import com.ltz.auth.infrastructure.security.VerificationCodeHasher;
 
+/** E-posta ve parola ile kayıt ucunun doğrulama, tekillik ve gizlilik kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class RegistrationControllerTest extends IntegrationTestSupport {
@@ -40,6 +41,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
     @Autowired
     private VerificationCodeHasher codeHasher;
 
+    /** Kayıt bekleyen hesap açar, yalnız PLAYER rolü verir; parola ve kod özetlenerek saklanır. */
     @Test
     void kayitBekleyenHesapOlustururYalnizPlayerRoluVerirSirlariHashler() throws Exception {
         String email = uniqueEmail();
@@ -66,6 +68,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_REGISTERED")).isEqualTo(1);
     }
 
+    /** Aynı e-posta farklı harflerle yeniden kaydedilemez ve yanıt değişmez. */
     @Test
     void kayitliEPostaBuyukKucukHarfFarkiylaTekrarKaydedilemezYanitAyniKalir(CapturedOutput output)
             throws Exception {
@@ -85,6 +88,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(output.getAll()).doesNotContainIgnoringCase(email);
     }
 
+    /** Kullanıcı adı büyük/küçük harf farkıyla çakışırsa 409 döner. */
     @Test
     void kullaniciAdiBuyukKucukHarfFarkiylaCakisirsa409Doner() throws Exception {
         String username = uniqueUsername();
@@ -96,6 +100,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"));
     }
 
+    /** Zayıf veya kısa parolayla hesap açılmaz. */
     @Test
     void zayifVeyaKisaParolaylaKayitReddedilirHesapOlusmaz() throws Exception {
         String email = uniqueEmail();
@@ -113,6 +118,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** Geçersiz kayıt girdisi örnekleri ve beklenen hatalı alan. */
     static List<Arguments> invalidRegistrations() {
         String validEmail = "valid@example.test";
         return List.of(
@@ -125,6 +131,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
                 Arguments.of("uzun parola", validEmail, "valid_name", "a".repeat(129), "password"));
     }
 
+    /** Geçersiz girdi alan hatasıyla reddedilir ve değer yanıtta yansıtılmaz. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidRegistrations")
     void gecersizGirdiAlanHatasiylaReddedilirDegerYansitilmaz(String caseName, String email, String username,
@@ -139,6 +146,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** İstemci rol veya durum gönderemez. */
     @Test
     void istemciRolVeDurumGonderemez() throws Exception {
         String email = uniqueEmail();
@@ -152,6 +160,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** Küfür içeren kullanıcı adı reddedilir; masum kelimeler yakalanmaz. */
     @Test
     void kufurIcerenKullaniciAdiReddedilirHesapOlusmaz() throws Exception {
         for (String bad : new String[]{"SiktirGit_42", "fuck_master", "o_r_o_s_p_u"}) {
@@ -169,6 +178,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isAccepted());
     }
 
+    /** Sınırı aşan istek gövdesi 413 ile reddedilir. */
     @Test
     void sinirAsanGovde413IleReddedilir() throws Exception {
         String email = uniqueEmail();
@@ -180,6 +190,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** Eşzamanlı aynı kayıtlardan yalnız bir hesap oluşur. */
     @Test
     void eszamanliAyniKayitlardanYalnizBirHesapOlusur() throws Exception {
         String email = uniqueEmail();
@@ -193,6 +204,7 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isEqualTo(1);
     }
 
+    /** Aynı e-postayla eşzamanlı farklı kullanıcı adlarından yalnız bir hesap oluşur. */
     @Test
     void eszamanliAyniEPostaFarkliKullaniciAdlarindanYalnizBirHesapOlusur() throws Exception {
         String email = uniqueEmail();
@@ -204,11 +216,13 @@ class RegistrationControllerTest extends IntegrationTestSupport {
         assertThat(accountCount(email)).isEqualTo(1);
     }
 
+    /** Kayıt ucu yalnız POST kabul eder. */
     @Test
     void kayitUcuYalnizPostKabulEder() throws Exception {
         mockMvc.perform(get(AuthApiPaths.REGISTER)).andExpect(status().isUnauthorized());
     }
 
+    /** Bozuk JSON 400 döner. */
     @Test
     void bozukJson400Doner() throws Exception {
         mockMvc.perform(post(AuthApiPaths.REGISTER).contentType(MediaType.APPLICATION_JSON).content("{\"email\":"))

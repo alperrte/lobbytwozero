@@ -40,6 +40,7 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
     @Autowired
     private RecordingMailPort mailPort;
 
+    /** Süreli askının bitişi görünür; süre dolmadan açılmaz, dolunca hesap otomatik açılır. */
     @Test
     void suureliAskiBitisiGorunurErkenAcilmazSureDolunca() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -79,6 +80,7 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
         assertThat(expiryService.expireDue()).isZero();
     }
 
+    /** Süresiz askı ve yasak otomatik açılmaz. */
     @Test
     void suresizAskiVeYasakOtomatikAcilmaz() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -96,6 +98,7 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
         assertThat(accountStatus(banned)).isEqualTo("BANNED");
     }
 
+    /** Geçersiz askı bitiş tarihleri reddedilir. */
     @Test
     void gecersizBitisTarihleriReddedilir() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -114,6 +117,7 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
         assertThat(suspendedUntil(account)).isNull();
     }
 
+    /** Elle açma ve yasaklama askı bitişini temizler. */
     @Test
     void elleAcmaVeYasaklamaBitisiTemizler() throws Exception {
         String bearer = bearerFor(newAdmin());
@@ -137,6 +141,7 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** TOTP'si etkin bir yönetici hesabı oluşturur. */
     private UUID newAdmin() throws Exception {
         UUID admin = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
         enableTotp(admin);
@@ -144,20 +149,24 @@ class SuspensionExpiryTest extends IntegrationTestSupport {
         return admin;
     }
 
+    /** Hesabı verilen bitiş tarihiyle askıya alır. */
     private ResultActions suspend(String bearer, UUID account, Instant until) throws Exception {
         return admin(bearer, account, "{\"status\":\"SUSPENDED\",\"reason\":\"%s\",\"suspendedUntil\":\"%s\"}"
                 .formatted(REASON, until));
     }
 
+    /** Yönetici durum değiştirme isteği gönderir. */
     private ResultActions admin(String bearer, UUID account, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.ADMIN + "/accounts/" + account + "/status")
                 .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Hesabın durumunu okur. */
     private String accountStatus(UUID account) {
         return jdbc.queryForObject("select status from accounts where id = ?", String.class, account);
     }
 
+    /** Hesabın askı bitişini okur. */
     private Object suspendedUntil(UUID account) {
         return jdbc.queryForObject("select suspended_until from accounts where id = ?", Object.class, account);
     }

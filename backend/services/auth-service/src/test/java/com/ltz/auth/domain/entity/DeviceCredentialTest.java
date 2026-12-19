@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import com.ltz.auth.domain.enums.DeviceRevokeReason;
 import com.ltz.auth.domain.enums.DeviceStatus;
 
+/** Cihaz kimliğinin süre, özet, iptal ve son kullanım kurallarını doğrular. */
 class DeviceCredentialTest {
 
     private static final Instant NOW = Instant.parse("2026-10-29T10:00:00Z");
@@ -18,6 +19,7 @@ class DeviceCredentialTest {
 
     private final DeviceCredential device = DeviceCredential.bind(UUID.randomUUID(), "PC", HASH, NOW, Duration.ofDays(365));
 
+    /** Yeni cihaz aktiftir, süresi dolunca kullanılamaz. */
     @Test
     void yeniCihazAktifVeSuresiDolunceKullanilamaz() {
         assertThat(device.getStatus()).isEqualTo(DeviceStatus.ACTIVE);
@@ -25,6 +27,7 @@ class DeviceCredentialTest {
         assertThat(device.isUsableAt(NOW.plus(Duration.ofDays(365)))).isFalse();
     }
 
+    /** Yalnız birebir eşleşen özet kabul edilir, null reddedilir. */
     @Test
     void ozetKarsilastirmasiYalnizTamEsleseniKabulEderNullAdayiReddeder() {
         assertThat(device.hasHash(HASH)).isTrue();
@@ -33,6 +36,7 @@ class DeviceCredentialTest {
         assertThat(device.hasHash(null)).isFalse();
     }
 
+    /** İlk iptal nedeni korunur ve iptalli cihaz kullanılamaz. */
     @Test
     void iptalIdempotentIlkNedenKorunurIptalliCihazKullanilamaz() {
         assertThat(device.revoke(DeviceRevokeReason.USER, NOW)).isTrue();
@@ -43,6 +47,7 @@ class DeviceCredentialTest {
         assertThat(device.isUsableAt(NOW)).isFalse();
     }
 
+    /** Son kullanım zamanı yalnız eşik geçince güncellenir. */
     @Test
     void sonKullanimYalnizEsikGectigindeYazilir() {
         Duration resolution = Duration.ofMinutes(5);

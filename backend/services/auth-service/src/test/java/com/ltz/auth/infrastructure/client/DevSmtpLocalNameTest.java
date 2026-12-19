@@ -33,6 +33,7 @@ class DevSmtpLocalNameTest {
 
     private static final String SENDER = "no-reply@ltz.local";
 
+    /** EHLO adı ve Message-ID alan adı gönderen adresinden gelir. */
     @Test
     void ehloAdiVeMessageIdAlanAdiYapilandirilmisGondericiAdresindenGelir() throws Exception {
         List<String> transcript = new CopyOnWriteArrayList<>();
@@ -52,6 +53,7 @@ class DevSmtpLocalNameTest {
                 .contains("MAIL FROM:<" + SENDER + ">");
     }
 
+    /** Tek bir mesajlık sahte SMTP oturumu yürütür ve satırları kaydeder. */
     private static void serveOneMessage(ServerSocket server, List<String> transcript) {
         try (Socket socket = server.accept();
              BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
@@ -82,6 +84,7 @@ class DevSmtpLocalNameTest {
         }
     }
 
+    /** SMTP yanıt satırını yazar. */
     private static void reply(BufferedWriter out, String line) throws IOException {
         out.write(line);
         out.write("\r\n");

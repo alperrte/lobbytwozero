@@ -51,6 +51,7 @@ public class PasswordResetToken {
     @Column(name = "invalidation_reason", length = 32)
     private PasswordResetInvalidationReason invalidationReason;
 
+    /** Yeni parola sıfırlama token'ı kaydı oluşturur. */
     public static PasswordResetToken issue(UUID accountId, String tokenHash, Instant now, Instant expiresAt) {
         PasswordResetToken token = new PasswordResetToken();
         token.accountId = accountId;
@@ -60,14 +61,17 @@ public class PasswordResetToken {
         return token;
     }
 
+    /** Kullanılmamış ve geçersiz kılınmamış mı. */
     public boolean isActive() {
         return consumedAt == null && invalidatedAt == null;
     }
 
+    /** Aktif ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now) {
         return isActive() && now.isBefore(expiresAt);
     }
 
+    /** Token'ı kullanıldı işaretler; aktif değilse hata. */
     public void consume(Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Password reset token is no longer active");
@@ -75,6 +79,7 @@ public class PasswordResetToken {
         consumedAt = now;
     }
 
+    /** Token'ı nedeniyle birlikte geçersiz kılar; aktif değilse hata. */
     public void invalidate(PasswordResetInvalidationReason reason, Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Password reset token is no longer active");

@@ -17,9 +17,11 @@ final class DevMailTexts {
 
     private static final Properties TEXTS = load();
 
+    /** Nesnesi oluşturulmaz. */
     private DevMailTexts() {
     }
 
+    /** Anahtarın metnini döner; yoksa hata. */
     static String get(String key) {
         String text = TEXTS.getProperty(key);
         if (text == null) {
@@ -28,6 +30,7 @@ final class DevMailTexts {
         return text;
     }
 
+    /** Metin dosyasını UTF-8 olarak yükler. */
     private static Properties load() {
         Properties texts = new Properties();
         // UTF-8 açıkça verilir: Properties'in InputStream sürümü ISO-8859-1 okur ve Türkçe harfleri bozar.

@@ -30,6 +30,7 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 import com.ltz.auth.RecordingMailPortConfiguration.RecordingMailPort;
 import com.nimbusds.jwt.SignedJWT;
 
+/** Steam ile giriş ve kayıt akışını, sahte yanıtlara karşı korumalarıyla doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class SteamLoginTest extends ExternalProviderTestSupport {
@@ -39,11 +40,13 @@ class SteamLoginTest extends ExternalProviderTestSupport {
     @Autowired
     private RecordingMailPort mailPort;
 
+    /** Her testten önce sahte sağlayıcıyı sıfırlar. */
     @BeforeEach
     void resetProviders() {
         PROVIDERS.reset();
     }
 
+    /** Başlatma Steam'e doğru OpenID alanlarıyla yönlendirir. */
     @Test
     void baslangicSteamaDogruAlanlarlaYonlendirir() throws Exception {
         Started started = start(AuthApiPaths.STEAM_START);
@@ -56,6 +59,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         assertThat(started.stateCookie().isHttpOnly()).isTrue();
     }
 
+    /** İlk girişte yalnız kullanıcı adı sorulur, hesap e-postasız açılır; sonraki giriş doğrudandır. */
     @Test
     void ilkSteamGirisindaYalnizKullaniciAdiSorulurHesapEpostasizAcilirSonrakiGirisDogrudandir() throws Exception {
         String steamId = newSteamId();
@@ -101,6 +105,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 Integer.class, steamId)).isEqualTo(1);
     }
 
+    /** İstemci e-posta gönderemez; bilinmeyen alan reddedilir. */
     @Test
     void istemciEpostaGonderemezBilinmeyenAlanReddedilirHesapEpostasizAcilir() throws Exception {
         String token = fragmentValue(steamCallback(newSteamId(), p -> { }), "token");
@@ -119,6 +124,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 accountIdByUsername(username))).isNull();
     }
 
+    /** Aynı nonce ikinci kez kabul edilmez. */
     @Test
     void ayniNonceIkinciKezKabulEdilmez() throws Exception {
         String nonce = Instant.now().toString().substring(0, 19) + "Z-replayed-" + uniqueSuffix();
@@ -130,6 +136,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 .isEqualTo("error=EXTERNAL_AUTH_FAILED");
     }
 
+    /** Steam imzayı geçersiz sayarsa giriş reddedilir. */
     @Test
     void steamImzayiGecersizSayarsaGirisReddedilir() throws Exception {
         PROVIDERS.steamValid = false;
@@ -144,8 +151,10 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 steamId)).isZero();
     }
 
+    /** Sahte veya bozuk yanıtlar Steam'e sorulmadan reddedilir. */
     @Test
     void sahteYanitlarSteamaSorulmadanReddedilir() throws Exception {
+        /** Bir sahte yanıt senaryosu: adı ve parametrelerde yapılan değişiklik. */
         record Case(String name, Consumer<Map<String, String[]>> mutation) {
         }
         List<Case> cases = List.of(
@@ -168,6 +177,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         assertThat(PROVIDERS.steamVerifications).isEmpty();
     }
 
+    /** State çereze bağlıdır ve tek kullanımlıktır. */
     @Test
     void stateCookieyeBagliVeTekKullanimlikDir() throws Exception {
         Started started = start(AuthApiPaths.STEAM_START);
@@ -184,6 +194,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         assertThat(fragment(replay)).as("replayed state").isEqualTo("error=EXTERNAL_AUTH_FAILED");
     }
 
+    /** Kullanıcı adı hataları token'ı tüketmez; sahte, kullanılmış ve süresi dolmuş token reddedilir. */
     @Test
     void kullaniciAdiCakismasi409GecersizVeSuresiDolmusTokenReddedilirCakismadaTokenTuketilmez() throws Exception {
         String taken = uniqueUsername();
@@ -210,6 +221,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 .andExpect(jsonPath("$.code").value("REGISTRATION_TOKEN_INVALID"));
     }
 
+    /** Kayıt tamamlama CSRF ister; aynı token'la eşzamanlı isteklerden tek hesap oluşur. */
     @Test
     void kayitTamamlamaCsrfKorumalidirVeAyniTokenlaEszamanliIstekteTekHesapOlusur() throws Exception {
         String steamId = newSteamId();
@@ -227,6 +239,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 Integer.class, steamId)).isEqualTo(1);
     }
 
+    /** TOTP'si olmayan zorunlu roldeki hesap Steam ile oturum alamaz. */
     @Test
     void baglantiliHesapZorunluRoldeTotpYoksaOturumAlamaz(CapturedOutput output) throws Exception {
         String steamId = newSteamId();
@@ -242,6 +255,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         assertThat(output.getAll()).doesNotContain(token).doesNotContain(steamId);
     }
 
+    /** E-postasız hesap, e-posta isteyen işlemlerde açık hata alır. */
     @Test
     void epostasizHesapEpostaGerektirenIslemlerdeAcikHataVerirSahteBasariVermez() throws Exception {
         String username = uniqueUsername();
@@ -266,6 +280,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         assertThat(mailPort).isNotNull();
     }
 
+    /** E-postasız hesap TOTP ile yeniden doğrulayıp e-posta ekleyebilir; adres kodla doğrulanır. */
     @Test
     void epostasizSteamHesabiTotpIleYenidenDogrulayipSonradanEpostaEkleyebilirAdresKodlaDogrulanir() throws Exception {
         String username = uniqueUsername();
@@ -301,6 +316,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
                 accountId)).isTrue();
     }
 
+    /** Eski bekleyen Steam hesabı, sahiplik kanıtıyla e-posta doğrulanmadan oturum alamaz. */
     @Test
     void eskiBekleyenSteamHesabiOturumAlamazDogrulamaSahipKanitiIsterKanitTekKullanimlikVeSteamIdyeBagli() throws Exception {
         String steamId = newSteamId();
@@ -346,12 +362,14 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         resend(email).andExpect(status().isAccepted());
     }
 
+    /** Başlatıp verilen değişiklikle Steam geri dönüşünü çağırır. */
     private MvcResult steamCallback(String steamId, Consumer<Map<String, String[]>> mutation) throws Exception {
         Started started = start(AuthApiPaths.STEAM_START);
         return mockMvc.perform(callbackRequest(started.state(), steamId, mutation).cookie(started.stateCookie()))
                 .andExpect(status().isFound()).andReturn();
     }
 
+    /** Sahte Steam geri dönüş isteğini kurar ve parametrelere değişikliği uygular. */
     private MockHttpServletRequestBuilder callbackRequest(String state, String steamId,
                                                           Consumer<Map<String, String[]>> mutation) {
         Map<String, String[]> params = new LinkedHashMap<>();
@@ -373,6 +391,7 @@ class SteamLoginTest extends ExternalProviderTestSupport {
         return request;
     }
 
+    /** Rastgele bir SteamID üretir. */
     private static String newSteamId() {
         return "7656119" + String.format("%010d", Math.abs(UUID.randomUUID().getMostSignificantBits()) % 10_000_000_000L);
     }

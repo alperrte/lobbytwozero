@@ -33,6 +33,7 @@ class PasswordSetTest extends IntegrationTestSupport {
     @Autowired
     private RecordingMailPort mailPort;
 
+    /** Kod hesabın kendi adresine gider; parola belirlenince oturumlar kapanır ve bildirim gider. */
     @Test
     void kodHesabinKendiAdresineGiderParolaBelirlenirOturumlarKapanirBildirimGider() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -59,6 +60,7 @@ class PasswordSetTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("PASSWORD_ALREADY_SET"));
     }
 
+    /** Parolalı hesap bu yolu kullanamaz. */
     @Test
     void parolaliHesapBuYoluKullanamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -71,6 +73,7 @@ class PasswordSetTest extends IntegrationTestSupport {
         assertThat(mailPort.deliveredTo(email)).as("yalnız kayıt kodu gitti").hasSize(1);
     }
 
+    /** Kod deneme hakkı bitince doğru kod da reddedilir. */
     @Test
     void yanlisKodDenemeleriSinirlidirHakBitinceDogruKodDaReddedilir() throws Exception {
         String email = passwordlessAccount();
@@ -88,6 +91,7 @@ class PasswordSetTest extends IntegrationTestSupport {
         assertThat(passwordHashOf(account)).isNull();
     }
 
+    /** Zayıf parola ve uyuşmayan tekrar reddedilir, kod harcanmaz. */
     @Test
     void zayifParolaVeUyusmayanTekrarReddedilirKodYanmaz() throws Exception {
         String email = passwordlessAccount();
@@ -105,6 +109,7 @@ class PasswordSetTest extends IntegrationTestSupport {
         assertThat(passwordHashOf(account)).isNotNull();
     }
 
+    /** TOTP etkinse ikinci faktör olmadan kod gönderilmez. */
     @Test
     void totpEtkinseIkinciFaktorOlmadanKodGonderilmez() throws Exception {
         String email = passwordlessAccount();
@@ -121,6 +126,7 @@ class PasswordSetTest extends IntegrationTestSupport {
         setPassword(account, code, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Kimliksiz istek reddedilir. */
     @Test
     void kimliksizIstekReddedilir() throws Exception {
         mockMvc.perform(post(AuthApiPaths.PASSWORD_SET_REQUEST).contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -140,12 +146,14 @@ class PasswordSetTest extends IntegrationTestSupport {
         return email;
     }
 
+    /** Parola belirleme kodu ister. */
     private ResultActions requestCode(UUID account, String body) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.PASSWORD_SET_REQUEST)
                 .header(HttpHeaders.AUTHORIZATION, bearerFor(account))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Kodla yeni parolayı belirler. */
     private ResultActions setPassword(UUID account, String code, String password, String confirmation) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.PASSWORD_SET).header(HttpHeaders.AUTHORIZATION, bearerFor(account))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -153,6 +161,7 @@ class PasswordSetTest extends IntegrationTestSupport {
                         .formatted(code, password, confirmation)));
     }
 
+    /** Hesabın parola özetini okur. */
     private String passwordHashOf(UUID account) {
         return jdbc.queryForObject("select password_hash from accounts where id = ?", String.class, account);
     }

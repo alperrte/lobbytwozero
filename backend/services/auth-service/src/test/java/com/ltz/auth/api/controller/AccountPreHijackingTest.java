@@ -28,6 +28,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
     @Autowired
     private RecordingMailPort mailPort;
 
+    /** Kurban e-postadaki kodu girse bile kayıttaki parolayı bilmeden hesap aktifleşmez. */
     @Test
     void kurbaninKoduKaydiYapanParolaOlmadanHesabiAktiflestirmez() throws Exception {
         String email = uniqueEmail();
@@ -46,6 +47,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
         confirmWithPassword(email, codeInVictimsMailbox, ATTACKER_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Aynı e-postayla ikinci kayıt bekleyen hesabın parolasını değiştirmez. */
     @Test
     void ikinciKayitMevcutBekleyenHesabinParolasiniDegistirmez() throws Exception {
         String email = uniqueEmail();
@@ -60,6 +62,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
         confirmWithPassword(email, code, VICTIM_PASSWORD).andExpect(status().isBadRequest());
     }
 
+    /** Yanlış parola denemeleri kodun deneme hakkını tüketmez. */
     @Test
     void yanlisKanitDenemeleriKodDenemeHakkiniTuketmez() throws Exception {
         String email = uniqueEmail();
@@ -76,6 +79,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
         assertThat(accountStatus(email)).isEqualTo("ACTIVE");
     }
 
+    /** Eşzamanlı onaylardan yalnız biri başarılı olur; kod tek kullanımlıktır. */
     @Test
     void esZamanliOnaylarTekBasariUretirKodTekKullanimlik() throws Exception {
         String email = uniqueEmail();
@@ -90,6 +94,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "EMAIL_VERIFIED")).isEqualTo(1);
     }
 
+    /** Onay hata yanıtı kayıtlı olmayan ve bekleyen hesapta aynıdır. */
     @Test
     void yanitKayitliOlmayanVeBekleyenHesapIcinAyniKalir() throws Exception {
         String email = uniqueEmail();
@@ -104,6 +109,7 @@ class AccountPreHijackingTest extends IntegrationTestSupport {
         assertThat(pending).as("hesap varlığı sızdırılmaz").isEqualTo(unknown);
     }
 
+    /** Hesabın parola özetini okur. */
     private String passwordHash(String email) {
         return jdbc.queryForObject("select password_hash from accounts where email_normalized = lower(?)",
                 String.class, email);

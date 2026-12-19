@@ -22,6 +22,7 @@ import com.ltz.auth.infrastructure.persistence.repository.AccountRepository;
 import com.ltz.auth.infrastructure.persistence.repository.AuthDataEraser;
 import com.ltz.auth.infrastructure.persistence.repository.RetentionCleanupRepository;
 
+/** Saklama süresi temizliğinin neyi sildiğini ve neyi koruduğunu doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 class RetentionCleanupTest extends IntegrationTestSupport {
 
@@ -44,6 +45,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
     @Autowired
     private Clock clock;
 
+    /** Süresi dolan geçici kayıtlar silinir, taze olanlar ve aktif kilitler korunur. */
     @Test
     void suresiDolanGeciciKayitlarSilinirTazeOlanlarKorunur() {
         String oldFlow = hash();
@@ -77,6 +79,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(exists("attempt_throttles", "key_hash", activeLock)).as("aktif kilit asla silinmez").isTrue();
     }
 
+    /** Süresi dolan doğrulama kodu ve sıfırlama token'ı silinir, tazesi kalır. */
     @Test
     void suresiDolanKodTokenOturumVeChallengeSilinir() throws Exception {
         UUID accountId = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -97,6 +100,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(exists("password_reset_tokens", "id", resetId)).isFalse();
     }
 
+    /** Doğrulanmamış hesap süresi dolunca anonimleşir, e-posta serbest kalır, olaylar korunur. */
     @Test
     void dogrulanmamisHesapSuresiDoluncaAnonimlesirEpostaSerbestKalirOlaylarKorunur() throws Exception {
         String email = uniqueEmail();
@@ -122,6 +126,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(accountStatus(email)).as("e-posta yeniden kullanılabilir").isEqualTo("PENDING_VERIFICATION");
     }
 
+    /** Temizlik tekrar çalışınca yeni olay üretmez. */
     @Test
     void temizlikIdempotentIkinciCalismaYeniOlayUretmez() throws Exception {
         String email = uniqueEmail();
@@ -135,6 +140,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "PENDING_ACCOUNT_EXPIRED")).isEqualTo(1);
     }
 
+    /** Eşzamanlı temizlikler bir hesabı yalnız bir kez işler. */
     @Test
     void eszamanliTemizliklerHesabiTekKezIsler() throws Exception {
         List<UUID> accounts = new java.util.ArrayList<>();
@@ -155,6 +161,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         }
     }
 
+    /** Küçük parti boyutunda da süresi dolan tüm kayıtlar silinir. */
     @Test
     void kucukPartiBoyutuylaDaTumSuresiDolanKayitlarBosaltilir() {
         List<String> hashes = List.of(hash(), hash(), hash(), hash(), hash());
@@ -167,6 +174,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         hashes.forEach(value -> assertThat(exists("openid_nonces", "nonce_hash", value)).isFalse());
     }
 
+    /** Saklama süresi verilmezse güvenlik olayı silinmez. */
     @Test
     void guvenlikOlayiSaklamaSuresiYapilandirilmadikcaOlaySilinmez() throws Exception {
         UUID accountId = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -182,6 +190,7 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_REGISTERED")).as("yeni olaylar korunur").isEqualTo(1);
     }
 
+    /** Varsayılan süre bir yıldır: eski olay silinir, yenisi kalır. */
     @Test
     void guvenlikOlayiVarsayilanSaklamaSuresiBirYildirEskiOlaySilinirYeniKorunur() throws Exception {
         UUID accountId = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -198,23 +207,27 @@ class RetentionCleanupTest extends IntegrationTestSupport {
         assertThat(exists("security_events", "id", recent)).isTrue();
     }
 
+    /** Verilen ayarlarla temizlik servisi oluşturur. */
     private RetentionCleanupService serviceWith(CleanupProperties properties) {
         return new RetentionCleanupService(cleanupRepository, accountRepository, authDataEraser,
                 securityEventRecorder, properties, transactionTemplate, clock);
     }
 
+    /** Verilen parti boyutu ve olay saklama süresiyle ayar üretir. */
     private static CleanupProperties properties(int batchSize, Duration securityEventRetention) {
         return new CleanupProperties(true, Duration.ofHours(1), batchSize, Duration.ofHours(24), Duration.ofHours(1),
                 Duration.ofHours(1), Duration.ofHours(1), Duration.ofDays(2), Duration.ofDays(7),
                 securityEventRetention);
     }
 
+    /** Tabloda verilen değere sahip satır olup olmadığını döner. */
     private boolean exists(String table, String column, Object value) {
         // Tablo/kolon adları yalnız bu sınıftaki sabit çağrılardan gelir.
         return jdbc.queryForObject("select count(*) from " + table + " where " + column + " = ?", Integer.class,
                 value) > 0;
     }
 
+    /** Rastgele 64 karakterlik özet değeri üretir. */
     private static String hash() {
         String half = UUID.randomUUID().toString().replace("-", "");
         return half + half;

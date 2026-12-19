@@ -18,15 +18,18 @@ public class VerificationCodeGenerator {
 
     private final RandomGenerator random;
 
+    /** Kriptografik rastgele kaynakla kurar. */
     @Autowired
     public VerificationCodeGenerator() {
         this(new SecureRandom());
     }
 
+    /** Testlerde sabit rastgele kaynak vermek için. */
     VerificationCodeGenerator(RandomGenerator random) {
         this.random = random;
     }
 
+    /** Sabit uzunlukta sayısal kod üretir. */
     public String generate() {
         return String.format(Locale.ROOT, CODE_FORMAT, random.nextInt(CODE_SPACE));
     }

@@ -54,6 +54,7 @@ public class AuthDataEraser {
 
     private final JdbcTemplate jdbc;
 
+    /** Hesabın kimlik verilerini ve bekleyen bildirimlerini siler. */
     public void erase(UUID accountId) {
         DELETE_STATEMENTS.forEach(statement -> jdbc.update(statement, accountId));
         // Teslim bekleyen bildirimler eski adresi (şifreli) taşır; kimlik silinince onlar da silinir.

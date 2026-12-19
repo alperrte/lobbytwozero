@@ -36,6 +36,10 @@ public class AccountDeletionController {
     private final DeletionSupportService supportService;
     private final SessionCookies sessionCookies;
 
+    /**
+     * Hesap silme talebini başlatır (parola ya da ikinci faktörle yeniden doğrulama); silme, e-postadaki onayla
+     * kesinleşir.
+     */
     @PostMapping(AuthApiPaths.ACCOUNT_DELETION_REQUEST)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public AccountDeletionResponse request(@AuthenticationPrincipal Jwt jwt,
@@ -71,7 +75,8 @@ public class AccountDeletionController {
     }
 
     /**
-     * Bekleme süresi içinde vazgeçme (herkese açık, çerez okumaz): kimlik parola ile doğrulanır, oturum açılmaz.
+     * Bekleme süresi içinde vazgeçme (herkese açık, çerez okumaz): oturum açılmaz. Kimlik parolayla, parolasız hesapta
+     * TOTP ya da kurtarma koduyla doğrulanır.
      */
     @PostMapping(AuthApiPaths.ACCOUNT_DELETION_CANCEL)
     public AccountDeletionResponse cancel(@Valid @RequestBody CancelAccountDeletionRequest request) {

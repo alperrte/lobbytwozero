@@ -11,11 +11,13 @@ public record TwoFactorLoginRequest(
         @Pattern(regexp = SecondFactor.TOTP_PATTERN) String code,
         @Size(max = SecondFactor.RECOVERY_CODE_MAX_LENGTH) String recoveryCode) {
 
+    /** TOTP kodu ile kurtarma kodundan tam olarak biri gerekir. */
     @AssertTrue
     public boolean isExactlyOneFactor() {
         return SecondFactor.exactlyOne(code, recoveryCode);
     }
 
+    /** Challenge ve kodlar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "TwoFactorLoginRequest[challengeId=***, code=***, recoveryCode=***]";

@@ -37,6 +37,7 @@ public class SecurityNotificationDispatcher {
     private final Clock clock;
     private final RequestLocaleContext requestLocale;
 
+    /** Kuyruk, teslimci, şifreleme ve arka plan yürütücüsünü bağlar. */
     public SecurityNotificationDispatcher(AuthNotificationRepository repository, SecurityNotificationRelay relay,
                                           SecretCipher secretCipher,
                                           @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor, Clock clock,
@@ -49,6 +50,7 @@ public class SecurityNotificationDispatcher {
         this.requestLocale = requestLocale;
     }
 
+    /** Bildirimi kuyruğa yazar ve commit sonrası teslimi dener. */
     public void notifyAfterCommit(UUID accountId, String recipientEmail, SecurityNotificationType type) {
         notifyAfterCommit(accountId, recipientEmail, type, UUID.randomUUID());
     }
@@ -62,6 +64,7 @@ public class SecurityNotificationDispatcher {
                 UUID.nameUUIDFromBytes((type.name() + ":" + accountId).getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Alıcıyı şifreleyip bildirim satırını yazar; adres yoksa hiçbir şey yapmaz. */
     private void notifyAfterCommit(UUID accountId, String recipientEmail, SecurityNotificationType type,
                                    UUID idempotencyKey) {
         if (recipientEmail == null || recipientEmail.isBlank()) {
@@ -82,6 +85,7 @@ public class SecurityNotificationDispatcher {
                 .build()).getId();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                /** İşlem commit edilince ilk teslimi başlatır. */
                 @Override
                 public void afterCommit() {
                     dispatch(notificationId, type);

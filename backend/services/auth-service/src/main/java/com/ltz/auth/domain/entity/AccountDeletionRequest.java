@@ -48,6 +48,7 @@ public class AccountDeletionRequest {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    /** Bekleme süresiyle yeni silme talebi açar. */
     public static AccountDeletionRequest open(UUID accountId, Instant now, Instant scheduledFor) {
         AccountDeletionRequest request = new AccountDeletionRequest();
         request.accountId = accountId;
@@ -57,14 +58,17 @@ public class AccountDeletionRequest {
         return request;
     }
 
+    /** Silme tüm servislerde tamamlandı mı. */
     public boolean isCompleted() {
         return status == DeletionRequestStatus.COMPLETED;
     }
 
+    /** Talep hâlâ yürüyor mu. */
     public boolean isCoordinating() {
         return status == DeletionRequestStatus.COORDINATING;
     }
 
+    /** Talep iptal edilmiş mi. */
     public boolean isCancelled() {
         return status == DeletionRequestStatus.CANCELLED;
     }
@@ -82,6 +86,7 @@ public class AccountDeletionRequest {
         cancelledAt = null;
     }
 
+    /** Talebi tamamlandı olarak işaretler. */
     public void complete(Instant now) {
         status = DeletionRequestStatus.COMPLETED;
         completedAt = now;

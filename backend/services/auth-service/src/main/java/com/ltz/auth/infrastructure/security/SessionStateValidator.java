@@ -28,6 +28,7 @@ public class SessionStateValidator implements OAuth2TokenValidator<Jwt> {
     private final AccountRepository accountRepository;
     private final Clock clock;
 
+    /** Oturum ve hesap depolarını alır. */
     public SessionStateValidator(AuthSessionRepository sessionRepository, AccountRepository accountRepository,
                                  Clock clock) {
         this.sessionRepository = sessionRepository;
@@ -35,6 +36,7 @@ public class SessionStateValidator implements OAuth2TokenValidator<Jwt> {
         this.clock = clock;
     }
 
+    /** Oturum açık, hesap ACTIVE ve token sürümü güncel değilse reddeder. */
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         String subject = jwt.getSubject();

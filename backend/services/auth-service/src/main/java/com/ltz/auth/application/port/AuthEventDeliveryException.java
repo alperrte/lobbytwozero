@@ -5,11 +5,13 @@ public class AuthEventDeliveryException extends RuntimeException {
 
     private final String code;
 
+    /** Kısa hata koduyla oluşturur. */
     public AuthEventDeliveryException(String code) {
         super(code);
         this.code = code;
     }
 
+    /** Olay kaydına yazılan hata kodunu döner. */
     public String code() {
         return code;
     }

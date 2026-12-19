@@ -25,12 +25,14 @@ public class SecureTokens {
 
     private final SecureRandom random = new SecureRandom();
 
+    /** URL'de taşınabilir 256 bitlik rastgele token üretir. */
     public String newOpaqueToken() {
         byte[] bytes = new byte[OPAQUE_TOKEN_BYTES];
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /** Değerin SHA-256 özetini onaltılık döner. */
     public String sha256Hex(String value) {
         try {
             return HexFormat.of().formatHex(

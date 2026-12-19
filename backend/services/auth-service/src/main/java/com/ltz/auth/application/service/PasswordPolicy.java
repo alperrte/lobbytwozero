@@ -35,6 +35,7 @@ public class PasswordPolicy {
 
     private final Set<String> blocklist;
 
+    /** Yaygın parola listesini yükler. */
     public PasswordPolicy() {
         this.blocklist = loadBlocklist();
     }
@@ -46,6 +47,7 @@ public class PasswordPolicy {
         }
     }
 
+    /** Parola bileşim, kara liste, tekrar, dizi ya da kimlik içerme kuralına takılıyor mu. */
     boolean isWeak(String password, String email, String username) {
         String normalized = normalize(password);
         return !hasRequiredComposition(password)
@@ -75,6 +77,7 @@ public class PasswordPolicy {
                 && !Character.isWhitespace(codePoint);
     }
 
+    /** Parola kimlik parçasını (en az 4 karakter) içeriyor mu. */
     private static boolean containsFragment(String normalizedPassword, String identity) {
         if (identity == null) {
             return false;
@@ -83,6 +86,7 @@ public class PasswordPolicy {
         return fragment.length() >= MIN_IDENTITY_FRAGMENT && normalizedPassword.contains(fragment);
     }
 
+    /** E-postanın {@code @} öncesini döner. */
     private static String localPart(String email) {
         if (email == null) {
             return null;
@@ -122,6 +126,7 @@ public class PasswordPolicy {
         return true;
     }
 
+    /** İki karakter arasındaki adımı hesaplar; rakamlarda 9→0 sarması dahildir. */
     private static int delta(char previous, char current, boolean digits) {
         int raw = current - previous;
         if (!digits) {
@@ -134,6 +139,7 @@ public class PasswordPolicy {
         return wrapped == 9 ? -1 : 0;
     }
 
+    /** Küçük harfe çevirip yalnız harf ve rakamları bırakır. */
     static String normalize(String value) {
         StringBuilder builder = new StringBuilder(value.length());
         value.toLowerCase(Locale.ROOT).chars()
@@ -142,6 +148,7 @@ public class PasswordPolicy {
         return builder.toString();
     }
 
+    /** Kara liste dosyasını okur; dosya yoksa uygulama açılmaz. */
     private static Set<String> loadBlocklist() {
         try (InputStream stream = PasswordPolicy.class.getResourceAsStream(BLOCKLIST_RESOURCE)) {
             if (stream == null) {

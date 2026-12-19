@@ -45,16 +45,19 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 @Configuration(proxyBeanMethods = false)
 public class JwtConfig {
 
+    /** Ortam anahtarından imza anahtarını yükler. */
     @Bean
     JwtSigningKey jwtSigningKey(JwtProperties properties) {
         return JwtSigningKey.fromBase64Pkcs8(properties.privateKey(), properties.additionalPublicKeys());
     }
 
+    /** Access ve servis token'larını imzalayan encoder. */
     @Bean
     JwtEncoder jwtEncoder(JwtSigningKey signingKey) {
         return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey.jwk())));
     }
 
+    /** Kullanıcı access token'larını doğrulayan decoder. */
     @Bean
     JwtDecoder jwtDecoder(JwtSigningKey signingKey, JwtProperties properties,
                           SessionStateValidator sessionStateValidator, Clock clock) {
@@ -109,6 +112,7 @@ public class JwtConfig {
         return new ProviderManager(provider);
     }
 
+    /** Token {@code kid} değerinin güncel imza anahtarı olmasını ister. */
     private static OAuth2TokenValidator<Jwt> keyIdValidator(String expectedKeyId) {
         OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(
                 new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Unknown signing key", null));

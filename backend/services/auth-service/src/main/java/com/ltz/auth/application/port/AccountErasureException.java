@@ -5,11 +5,13 @@ public class AccountErasureException extends RuntimeException {
 
     private final String code;
 
+    /** Kısa hata koduyla oluşturur. */
     public AccountErasureException(String code) {
         super(code);
         this.code = code;
     }
 
+    /** Silme görevine yazılan hata kodunu döner. */
     public String code() {
         return code;
     }

@@ -41,6 +41,7 @@ public class ExternalIdentity {
     @Column(name = "linked_at", nullable = false, updatable = false)
     private Instant linkedAt;
 
+    /** Hesapla sağlayıcı kimliği arasında yeni bağ oluşturur. */
     public static ExternalIdentity link(UUID accountId, ExternalProvider provider, String subject, Instant now) {
         ExternalIdentity identity = new ExternalIdentity();
         identity.accountId = accountId;

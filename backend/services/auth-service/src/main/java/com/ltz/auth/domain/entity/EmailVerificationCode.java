@@ -74,6 +74,7 @@ public class EmailVerificationCode {
     @Column(name = "invalidation_reason", length = 32)
     private CodeInvalidationReason invalidationReason;
 
+    /** Süreli yeni doğrulama kodu kaydı oluşturur. */
     public static EmailVerificationCode issue(UUID accountId, VerificationPurpose purpose, String codeHash,
                                               Instant now, Duration timeToLive) {
         EmailVerificationCode code = new EmailVerificationCode();
@@ -94,14 +95,17 @@ public class EmailVerificationCode {
         return code;
     }
 
+    /** Kod kullanılmamış ve geçersiz kılınmamış mı. */
     public boolean isActive() {
         return consumedAt == null && invalidatedAt == null;
     }
 
+    /** Kod aktif, süresi dolmamış ve deneme hakkı var mı. */
     public boolean acceptsAttempt(Instant now, int maxAttempts) {
         return isActive() && now.isBefore(expiresAt) && attempts < maxAttempts;
     }
 
+    /** Deneme sayacını artırır. */
     public void recordAttempt() {
         attempts++;
     }
@@ -125,6 +129,7 @@ public class EmailVerificationCode {
         return matched;
     }
 
+    /** Kodu kullanıldı işaretler; aktif değilse hata. */
     public void consume(Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Verification code is no longer active");
@@ -132,6 +137,7 @@ public class EmailVerificationCode {
         consumedAt = now;
     }
 
+    /** Kodu nedeniyle birlikte geçersiz kılar; aktif değilse hata. */
     public void invalidate(CodeInvalidationReason reason, Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Verification code is no longer active");

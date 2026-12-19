@@ -34,6 +34,7 @@ public class AccountDeletionDispatcher {
     private final Clock clock;
     private final RequestLocaleContext requestLocale;
 
+    /** Mail portunu, arka plan yürütücüsünü ve token kayıtlarını bağlar. */
     public AccountDeletionDispatcher(AccountDeletionMailPort mailPort,
                                      @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
                                      TransactionTemplate transactionTemplate,
@@ -49,6 +50,7 @@ public class AccountDeletionDispatcher {
         this.requestLocale = requestLocale;
     }
 
+    /** Onay e-postasını arka planda göndermeye verir; kuyruk doluysa token'ı geçersiz kılar. */
     public void dispatch(AccountDeletionMail mail) {
         // Arayüz dili istek iş parçacığında yakalanır; teslim ayrı iş parçacığında çalışır.
         AccountDeletionMail localized = mail.withRequestLocale(requestLocale.locale().orElse(null));
@@ -60,6 +62,7 @@ public class AccountDeletionDispatcher {
         }
     }
 
+    /** E-postayı Mail portuna teslim eder; hata olursa token'ı geçersiz kılar. */
     private void deliver(AccountDeletionMail mail) {
         try {
             mailPort.sendAccountDeletionConfirmation(mail);
@@ -71,6 +74,7 @@ public class AccountDeletionDispatcher {
         }
     }
 
+    /** Teslim edilemeyen onay token'ını geçersiz kılar ve olay yazar. */
     private void markDeliveryFailed(AccountDeletionMail mail) {
         transactionTemplate.executeWithoutResult(status -> tokenRepository
                 .findByIdForUpdate(mail.idempotencyKey())

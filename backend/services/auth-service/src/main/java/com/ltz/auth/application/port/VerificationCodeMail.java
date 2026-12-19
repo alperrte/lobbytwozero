@@ -12,11 +12,13 @@ import java.util.UUID;
 public record VerificationCodeMail(UUID idempotencyKey, UUID accountId, String recipientEmail,
                                    String code, Duration validity, String requestLocale) {
 
+    /** İstek dili olmadan e-posta isteği kurar. */
     public VerificationCodeMail(UUID idempotencyKey, UUID accountId, String recipientEmail, String code,
                                 Duration validity) {
         this(idempotencyKey, accountId, recipientEmail, code, validity, null);
     }
 
+    /** İstek dilini ekleyerek kopya döner. */
     public VerificationCodeMail withRequestLocale(String locale) {
         return new VerificationCodeMail(idempotencyKey, accountId, recipientEmail, code, validity, locale);
     }

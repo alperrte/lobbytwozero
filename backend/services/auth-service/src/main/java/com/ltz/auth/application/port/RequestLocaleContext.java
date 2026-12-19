@@ -9,5 +9,6 @@ import java.util.Optional;
  */
 public interface RequestLocaleContext {
 
+    /** Geçerli isteğin arayüz dilini döner. */
     Optional<String> locale();
 }

@@ -63,6 +63,7 @@ public class AuthNotification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Şifreli alıcıyla, hemen teslim edilebilir bildirim satırı oluşturur. */
     @Builder
     private AuthNotification(UUID accountId, UUID idempotencyKey, String type,
                              byte[] recipientCiphertext, byte[] recipientNonce, short keyVersion,
@@ -85,6 +86,7 @@ public class AuthNotification {
         nextAttemptAt = now.plus(lease);
     }
 
+    /** Hatayı kaydeder ve sonraki denemeyi üstel geri çekilmeyle planlar. */
     public void fail(Instant now, String errorCode, Duration initialBackoff, Duration maxBackoff) {
         lastError = errorCode;
         Duration backoff = initialBackoff.multipliedBy(1L << Math.clamp(attempts - 1L, 0, MAX_BACKOFF_SHIFT));

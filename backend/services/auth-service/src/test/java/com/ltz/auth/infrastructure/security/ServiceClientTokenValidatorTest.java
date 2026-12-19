@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 import com.ltz.auth.infrastructure.config.ServiceClientProperties;
 
+/** Auth'a gelen servis token'larının denetimini sınar. */
 class ServiceClientTokenValidatorTest {
 
     private static final Instant NOW = Instant.parse("2026-10-24T12:00:00Z");
@@ -28,12 +29,14 @@ class ServiceClientTokenValidatorTest {
                     "off", new ServiceClientProperties.Client("", Set.of("account:read")))),
             CLOCK, KEY_ID);
 
+    /** Sözleşmeye uyan token'ın, kayıtlı kapsamların tamamı ya da bir kısmıyla kabul edildiğini doğrular. */
     @Test
     void sozlesmeyeUygunTokenKabulEdilir() {
         assertThat(validate(token -> { })).isTrue();
         assertThat(validate(token -> token.claim("scope", "account:read"))).isTrue();
     }
 
+    /** Yanlış token türünün ve yanlış ya da eksik anahtar kimliğinin reddedildiğini doğrular. */
     @Test
     void tokenTuruVeAnahtarKimligiDenetlenir() {
         assertThat(validate(token -> token.header("typ", "at+jwt"))).isFalse();
@@ -41,6 +44,7 @@ class ServiceClientTokenValidatorTest {
         assertThat(validate(token -> token.headers(headers -> headers.remove("kid")))).isFalse();
     }
 
+    /** Audience değerinin yalnız auth-service olabildiğini doğrular. */
     @Test
     void audienceYalnizAuthServiceOlabilir() {
         assertThat(validate(token -> token.audience(List.of("ltz-api")))).isFalse();
@@ -48,6 +52,7 @@ class ServiceClientTokenValidatorTest {
         assertThat(validate(token -> token.claims(claims -> claims.remove("aud")))).isFalse();
     }
 
+    /** Konunun kayıtlı ve etkin bir servis istemcisi olması gerektiğini doğrular. */
     @Test
     void konuKayitliVeEtkinIstemciOlmalidir() {
         assertThat(validate(token -> token.subject("svc:auth-service"))).isFalse();
@@ -57,6 +62,7 @@ class ServiceClientTokenValidatorTest {
         assertThat(validate(token -> token.claims(claims -> claims.remove("sub")))).isFalse();
     }
 
+    /** İstemcinin kayıtlı kapsamını aşan ya da boş kapsamın reddedildiğini doğrular. */
     @Test
     void kapsamIstemcininKayitliKapsaminiAsamaz() {
         assertThat(validate(token -> token.claim("scope", "account:status:write"))).isFalse();
@@ -65,6 +71,7 @@ class ServiceClientTokenValidatorTest {
         assertThat(validate(token -> token.claims(claims -> claims.remove("scope")))).isFalse();
     }
 
+    /** Zaman alanlarının zorunlu olduğunu ve token ömrünün sınırlandığını doğrular. */
     @Test
     void omurVeZamanAlanlariZorunluVeSinirli() {
         assertThat(validate(token -> token.claim("exp", NOW.plusSeconds(61)))).as("ömür > 60 sn").isFalse();
@@ -80,6 +87,7 @@ class ServiceClientTokenValidatorTest {
         assertThat(validate(token -> token.claim("jti", " "))).isFalse();
     }
 
+    /** Geçerli bir örnek token'ı istenen değişiklikle kurar ve denetimden geçip geçmediğini döndürür. */
     private boolean validate(Consumer<Jwt.Builder> customize) {
         Jwt.Builder builder = Jwt.withTokenValue("opaque-test-token")
                 .header("alg", "RS256").header("typ", "svc+jwt").header("kid", KEY_ID)

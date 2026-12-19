@@ -13,6 +13,7 @@ import jakarta.persistence.LockModeType;
 /** Doğrulanmış SteamID için verilen, henüz kullanılmamış kanıt token'ları. */
 public interface SteamRegistrationRepository extends JpaRepository<SteamRegistration, String> {
 
+    /** Kanıtı token hash'iyle kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from SteamRegistration r where r.tokenHash = :tokenHash")
     Optional<SteamRegistration> findByTokenHashForUpdate(String tokenHash);

@@ -13,15 +13,18 @@ import java.util.UUID;
 public record AccountDeletionMail(UUID idempotencyKey, UUID accountId, String recipientEmail, String confirmationLink,
                                   Duration validity, String requestLocale) {
 
+    /** İstek dili olmadan e-posta isteği kurar. */
     public AccountDeletionMail(UUID idempotencyKey, UUID accountId, String recipientEmail, String confirmationLink,
                                Duration validity) {
         this(idempotencyKey, accountId, recipientEmail, confirmationLink, validity, null);
     }
 
+    /** İstek dilini ekleyerek kopya döner. */
     public AccountDeletionMail withRequestLocale(String locale) {
         return new AccountDeletionMail(idempotencyKey, accountId, recipientEmail, confirmationLink, validity, locale);
     }
 
+    /** Alıcı adresi ve onay bağlantısı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "AccountDeletionMail[idempotencyKey=" + idempotencyKey + ", accountId=" + accountId

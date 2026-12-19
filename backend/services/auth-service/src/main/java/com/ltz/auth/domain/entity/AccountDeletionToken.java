@@ -51,6 +51,7 @@ public class AccountDeletionToken {
     @Column(name = "invalidation_reason", length = 32)
     private CodeInvalidationReason invalidationReason;
 
+    /** Yeni silme onay token'ı kaydı oluşturur. */
     public static AccountDeletionToken issue(UUID accountId, String tokenHash, Instant now, Instant expiresAt) {
         AccountDeletionToken token = new AccountDeletionToken();
         token.accountId = accountId;
@@ -60,14 +61,17 @@ public class AccountDeletionToken {
         return token;
     }
 
+    /** Kullanılmamış ve geçersiz kılınmamış mı. */
     public boolean isActive() {
         return consumedAt == null && invalidatedAt == null;
     }
 
+    /** Aktif ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now) {
         return isActive() && now.isBefore(expiresAt);
     }
 
+    /** Token'ı kullanıldı işaretler; aktif değilse hata. */
     public void consume(Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Account deletion token is no longer active");
@@ -75,6 +79,7 @@ public class AccountDeletionToken {
         consumedAt = now;
     }
 
+    /** Token'ı nedeniyle birlikte geçersiz kılar; aktif değilse hata. */
     public void invalidate(CodeInvalidationReason reason, Instant now) {
         if (!isActive()) {
             throw new IllegalStateException("Account deletion token is no longer active");

@@ -18,6 +18,7 @@ public class SuspensionExpiryWorker {
 
     private final SuspensionExpiryService expiryService;
 
+    /** Süresi dolan askıları açar. */
     @Scheduled(fixedDelayString = "${ltz.auth.suspension.poll-interval}")
     void run() {
         try {

@@ -41,17 +41,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     static final String ERRORS_PROPERTY = "errors";
     private static final Duration ONE_SECOND = Duration.ofSeconds(1);
 
+    /** Kullanıcı adı alınmışsa {@code 409 USERNAME_TAKEN} döner. */
     @ExceptionHandler(UsernameAlreadyTakenException.class)
     ProblemDetail handleUsernameTaken() {
         return problem(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Username is already taken.");
     }
 
+    /** Doğrulama kodu yanlış ya da süresi dolmuşsa {@code 400 VERIFICATION_FAILED} döner. */
     @ExceptionHandler(EmailVerificationFailedException.class)
     ProblemDetail handleVerificationFailed() {
         return problem(HttpStatus.BAD_REQUEST, "VERIFICATION_FAILED",
                 "The verification code is invalid or has expired. Request a new code.");
     }
 
+    /** Auth hata kodunu HTTP durumuna çevirir; bekleme süresi varsa {@code Retry-After} ekler. */
     @ExceptionHandler(AuthException.class)
     ResponseEntity<ProblemDetail> handleAuth(AuthException exception) {
         AuthErrorCode errorCode = exception.errorCode();
@@ -62,17 +65,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return response.body(problem(status, errorCode.name(), errorCode.detail()));
     }
 
+    /** CSRF token'ı eksik ya da yanlışsa {@code 403} döner. */
     @ExceptionHandler(CsrfException.class)
     ProblemDetail handleCsrf() {
         return problem(HttpStatus.FORBIDDEN, "CSRF_TOKEN_INVALID", "CSRF token is missing or invalid.");
     }
 
+    /** Parola özetleme kuyruğu doluysa {@code 503 SERVICE_BUSY} döner. */
     @ExceptionHandler(PasswordHashingCapacityExceededException.class)
     ProblemDetail handleHashingCapacity() {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_BUSY",
                 "The service is temporarily busy. Try again shortly.");
     }
 
+    /** Gövde sınırı aşılınca {@code 413} döner. */
     @ExceptionHandler(PayloadTooLargeException.class)
     ResponseEntity<ProblemDetail> handlePayloadTooLarge() {
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(payloadTooLarge());
@@ -86,17 +92,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication is required."));
     }
 
+    /** Yetki yoksa {@code 403 FORBIDDEN} döner. */
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied() {
         return problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access to this resource is denied.");
     }
 
+    /** Beklenmeyen hatayı log'lar ve ayrıntı vermeden {@code 500} döner. */
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred.");
     }
 
+    /** Alan doğrulaması hatasında yalnız alan adlarını ve kural kodlarını döner. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
                                                                   HttpHeaders headers, HttpStatusCode status,
@@ -109,6 +118,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    /** Okunamayan gövdede {@code 400}, gövde sınırı okurken aşıldıysa {@code 413} döner. */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
                                                                   HttpHeaders headers, HttpStatusCode status,
@@ -126,14 +136,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return Math.max(1, duration.plus(ONE_SECOND).minusNanos(1).toSeconds());
     }
 
+    /** {@code 413 PAYLOAD_TOO_LARGE} gövdesini kurar. */
     private static ProblemDetail payloadTooLarge() {
         return problem(HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Request body is too large.");
     }
 
+    /** Alan hatasından yalnız alan adını ve kural kodunu alır (değer alınmaz). */
     private static Map<String, String> fieldError(FieldError error) {
         return Map.of("field", error.getField(), CODE_PROPERTY, String.valueOf(error.getCode()));
     }
 
+    /** Hatanın neden zincirinde verilen türün olup olmadığına bakar. */
     private static boolean hasCause(Throwable exception, Class<? extends Throwable> type) {
         for (Throwable current = exception; current != null; current = current.getCause()) {
             if (type.isInstance(current)) {
@@ -143,6 +156,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return false;
     }
 
+    /** Makinece okunabilir {@code code} alanı olan ProblemDetail kurar. */
     private static ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty(CODE_PROPERTY, code);

@@ -16,16 +16,19 @@ class AccountStatusChangedAtTest {
     private static final Instant T1 = T0.plusSeconds(60);
     private static final Instant T2 = T0.plusSeconds(120);
 
+    /** Doğrulama bekleyen bir hesap oluşturur. */
     private Account pending() {
         return Account.registerPending("kisi@ornek.test", "kisi_1", "hash", new Role(), T0);
     }
 
+    /** Kayıt anında durum değişim zamanı yazılır. */
     @Test
     void ilkDurumKayitAnindaYazilir() {
         assertThat(pending().getStatusChangedAt()).isEqualTo(T0);
         assertThat(Account.registerSteam("steam_1", new Role(), T0).getStatusChangedAt()).isEqualTo(T0);
     }
 
+    /** E-posta doğrulama durum geçişi sayılır. */
     @Test
     void epostaDogrulamaDurumGecisidir() {
         Account account = pending();
@@ -36,6 +39,7 @@ class AccountStatusChangedAtTest {
         assertThat(account.getStatusChangedAt()).isEqualTo(T1);
     }
 
+    /** Yönetici değişikliği, silme talebi ve vazgeçme zamanı günceller. */
     @Test
     void yoneticiDurumDegisikligiSilmeTalebiVeVazgecmeAnlariniYazar() {
         Account account = pending();
@@ -54,6 +58,7 @@ class AccountStatusChangedAtTest {
         assertThat(account.getStatusChangedAt()).isEqualTo(T2.plusSeconds(2));
     }
 
+    /** Parola, e-posta ve token sürümü değişikliği durum zamanını oynatmaz. */
     @Test
     void durumDisiDegisiklikDegisimAniniOynatmaz() {
         Account account = pending();
@@ -67,6 +72,7 @@ class AccountStatusChangedAtTest {
         assertThat(account.getStatusChangedAt()).as("durum değişmedi").isEqualTo(T0);
     }
 
+    /** Geçersiz durum geçişi zamanı değiştirmez. */
     @Test
     void gecersizGecisDegisimAniniOynatmaz() {
         Account account = pending();

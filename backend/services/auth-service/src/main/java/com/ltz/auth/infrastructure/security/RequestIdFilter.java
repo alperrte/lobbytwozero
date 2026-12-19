@@ -22,6 +22,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     public static final String MDC_KEY = "requestId";
     private static final Pattern ALLOWED = Pattern.compile("^[A-Za-z0-9-]{8,64}$");
 
+    /** Kimliği belirleyip MDC'ye ve yanıt başlığına yazar. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
