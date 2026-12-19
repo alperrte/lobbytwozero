@@ -18,9 +18,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Kuyruktaki ve gönderilmiş e-posta kaydı. Satırlar {@code MailMessageRepository#insertIfAbsent} ile eklenir (idempotency
+ * Kuyruktaki ve gönderilmiş e-posta kaydı. Satırlar {@code MailMessageRepository} içindeki {@code insert...IfAbsent}
+ * sorgularıyla eklenir (idempotency
  * için {@code ON CONFLICT}); entity yalnız işleyicinin durum geçişleri içindir. Kod, bağlantı ve tam alıcı adresi
- * yalnız {@code PENDING}/{@code PROCESSING} iken tutulur; terminal durumda silinir (V81 CHECK kısıtı bunu zorlar).
+ * yalnız {@code PENDING}/{@code PROCESSING} iken tutulur; terminal durumda silinir
+ * ({@code ck_mail_messages_sensitive_data} kısıtı bunu zorlar).
  */
 @Entity
 @Table(name = "mail_messages")
@@ -114,6 +116,7 @@ public class MailMessage {
         this.updatedAt = now;
     }
 
+    /** Gönderim başarılı: durum {@code SENT} olur ve hassas veriler silinir. */
     public void markSent(Instant now) {
         this.status = MailStatus.SENT;
         this.sentAt = now;
@@ -130,12 +133,14 @@ public class MailMessage {
         this.updatedAt = now;
     }
 
+    /** Kalıcı başarısızlık: durum {@code FAILED} olur, hata kodu yazılır ve hassas veriler silinir. */
     public void markFailed(Instant now, String errorCode) {
         this.status = MailStatus.FAILED;
         this.lastErrorCode = errorCode;
         clearSensitiveData(now);
     }
 
+    /** Terminal duruma geçen kayıttan alıcı adresini, şifreli yükü ve kirayı siler. */
     private void clearSensitiveData(Instant now) {
         this.recipientEmail = null;
         this.payloadEncrypted = null;

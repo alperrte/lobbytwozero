@@ -25,6 +25,7 @@ public record NoticeMailRequest(
         @Size(max = 2048) String actionLink,
         @Pattern(regexp = "^(tr|en)$") String locale) {
 
+    /** Loga düşse bile başlık, mesaj ve bağlantı görünmesin diye içeriği gizler. */
     @Override
     public String toString() {
         return "NoticeMailRequest[idempotencyKey=" + idempotencyKey + ", kind=" + kind + ", content=***]";

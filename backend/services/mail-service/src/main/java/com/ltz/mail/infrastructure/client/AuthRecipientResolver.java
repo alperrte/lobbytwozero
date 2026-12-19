@@ -44,14 +44,17 @@ public class AuthRecipientResolver implements RecipientResolverPort {
     record TokenRequest(String clientId, String clientSecret) {
     }
 
+    /** Auth token ucunun yanıtı: token ve saniye cinsinden ömrü. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record TokenResponse(String accessToken, long expiresIn) {
     }
 
+    /** Auth iletişim bilgisi ucunun yanıtı: hesap durumu, adres ve doğrulanma bilgisi. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ContactResponse(String status, String email, boolean emailVerified) {
     }
 
+    /** Bellekte tutulan token ve yenilenmesi gereken an. */
     private record CachedToken(String value, Instant refreshAt) {
     }
 
@@ -60,17 +63,23 @@ public class AuthRecipientResolver implements RecipientResolverPort {
     private final AuthClientProperties properties;
     private final AtomicReference<CachedToken> cached = new AtomicReference<>();
 
+    /** HTTP istemcisini, saati ve istemci kimlik ayarlarını alır. */
     public AuthRecipientResolver(RestClient restClient, Clock clock, AuthClientProperties properties) {
         this.restClient = restClient;
         this.clock = clock;
         this.properties = properties;
     }
 
+    /** Gizli anahtar tanımlı mı; değilse platform kapısı kapalıdır. */
     @Override
     public boolean isConfigured() {
         return properties.configured();
     }
 
+    /**
+     * Hesabın adresini, doğrulanma ve durum bilgisini Auth'tan getirir; alınamazsa {@code MailDeliveryException}
+     * fırlatır.
+     */
     @Override
     public AccountContact resolve(UUID accountId) {
         if (!isConfigured()) {
@@ -103,6 +112,10 @@ public class AuthRecipientResolver implements RecipientResolverPort {
         throw failure;
     }
 
+    /**
+     * Auth'un HTTP hata durumunu kalıcı veya geçici gönderim hatasına çevirir; {@code 401} ise önbellekteki token'ı
+     * atar.
+     */
     private MailDeliveryException classify(HttpStatusCode status) {
         if (status.value() == 404) {
             return MailDeliveryException.permanent(RECIPIENT_NOT_FOUND, null);
@@ -118,6 +131,7 @@ public class AuthRecipientResolver implements RecipientResolverPort {
         return MailDeliveryException.transientFailure(RESOLVER_UNAVAILABLE, null);
     }
 
+    /** Geçerli token'ı önbellekten verir, süresi yetmiyorsa yenisini alıp saklar. */
     private String token() {
         Instant now = clock.instant();
         CachedToken current = cached.get();
@@ -138,6 +152,7 @@ public class AuthRecipientResolver implements RecipientResolverPort {
         return response.accessToken();
     }
 
+    /** Auth'tan yeni servis token'ı ister; başarısızlığı geçici hataya çevirir. */
     private TokenResponse requestToken() {
         MailDeliveryException failure;
         try {

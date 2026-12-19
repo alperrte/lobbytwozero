@@ -13,6 +13,7 @@ public class MailStartupGuard {
 
     static final String PROD_PROFILE = "prod";
 
+    /** {@code prod} profilinde eksik ya da güvensiz ayar varsa istisna fırlatıp açılışı durdurur. */
     MailStartupGuard(SmtpProperties smtp, LinkProperties link, PlatformProperties platform,
                      AuthClientProperties authClient, Environment environment) {
         if (!environment.matchesProfiles(PROD_PROFILE)) {

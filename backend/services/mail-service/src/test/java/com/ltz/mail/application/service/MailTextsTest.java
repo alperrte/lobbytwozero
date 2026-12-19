@@ -10,8 +10,10 @@ import org.junit.jupiter.api.Test;
 import com.ltz.mail.domain.enums.MailLocale;
 import com.ltz.mail.domain.enums.NoticeKind;
 
+/** Dil dosyalarındaki ortak metinlerin testleri. */
 class MailTextsTest {
 
+    /** Her dilde her bildirim türünün etiketi vardır. */
     @Test
     void everyLanguageHasALabelForEveryNoticeKind() {
         for (MailLocale locale : MailLocale.values()) {
@@ -19,6 +21,7 @@ class MailTextsTest {
         }
     }
 
+    /** Eksik metin açılışı durdurur ve eksik anahtarı söyler. */
     @Test
     void aMissingTextStopsStartupAndNamesTheKey() {
         Properties empty = new Properties();

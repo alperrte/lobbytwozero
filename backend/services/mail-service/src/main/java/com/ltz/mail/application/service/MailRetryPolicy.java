@@ -21,6 +21,7 @@ public class MailRetryPolicy {
 
     private final WorkerProperties worker;
 
+    /** Deneme sınırı ve gecikme ayarlarını alır. */
     public MailRetryPolicy(WorkerProperties worker) {
         this.worker = worker;
     }

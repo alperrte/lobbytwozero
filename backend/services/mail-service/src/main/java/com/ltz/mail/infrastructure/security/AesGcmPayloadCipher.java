@@ -40,6 +40,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
     private final SecretKeySpec fingerprintKey;
     private final SecureRandom random = new SecureRandom();
 
+    /** Ana anahtarı çözüp şifreleme ve parmak izi anahtarlarını hazırlar; anahtar geçersizse açılış durur. */
     public AesGcmPayloadCipher(CryptoProperties properties) {
         // Tek ana anahtardan iki anahtar: biri şifreleme, biri parmak izi için. Ana dizi sonra sıfırlanır.
         byte[] master = decodeKey(properties.payloadKey());
@@ -48,11 +49,13 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
         Arrays.fill(master, (byte) 0);
     }
 
+    /** Yeni kayıtların şifrelendiği anahtar sürümü. */
     @Override
     public short currentKeyVersion() {
         return KEY_VERSION;
     }
 
+    /** Yükü rastgele IV ile şifreler; çıktı {@code IV + şifreli veri + etiket} biçimindedir. */
     @Override
     public byte[] encrypt(UUID messageId, byte[] plain) {
         // Çıktı biçimi: önce 12 bayt IV, ardından şifreli veri ve doğrulama etiketi.
@@ -69,6 +72,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
         }
     }
 
+    /** Şifreli yükü çözer ve kurcalanmadığını doğrular. */
     @Override
     public byte[] decrypt(UUID messageId, short keyVersion, byte[] encrypted) {
         // Bilinmeyen anahtar sürümü veya eksik veri hiç çözülmeye çalışılmaz.
@@ -86,11 +90,13 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
         }
     }
 
+    /** İsteğin anahtarlı HMAC özetini hex olarak döner. */
     @Override
     public String fingerprint(String canonicalRequest) {
         return HexFormat.of().formatHex(hmac(fingerprintKey, canonicalRequest.getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Şifreyi kayda bağlayan ek doğrulama verisini (kayıt kimliği + anahtar sürümü) oluşturur. */
     private static byte[] aad(UUID messageId, short keyVersion) {
         return ByteBuffer.allocate(Long.BYTES * 2 + Short.BYTES)
                 .putLong(messageId.getMostSignificantBits())
@@ -99,6 +105,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
                 .array();
     }
 
+    /** Verilen anahtarla HMAC-SHA256 hesaplar. */
     private static byte[] hmac(SecretKeySpec key, byte[] data) {
         try {
             Mac mac = Mac.getInstance(HMAC);
@@ -109,6 +116,7 @@ public class AesGcmPayloadCipher implements PayloadCipherPort {
         }
     }
 
+    /** Base64 anahtarı çözer ve tam 32 bayt olduğunu denetler. */
     private static byte[] decodeKey(String encoded) {
         byte[] key;
         try {

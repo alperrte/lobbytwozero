@@ -12,6 +12,9 @@ import jakarta.validation.constraints.NotNull;
 /**
  * Kuyruk işleyici, retry ve saklama sabitleri (dağıtım sabitleridir, ENV değildir).
  *
+ * @param enabled           zamanlanmış işleyiciler açık mı
+ * @param pollInterval      kuyruğun kontrol edilme aralığı
+ * @param retentionInterval saklama temizliğinin çalışma aralığı
  * @param batchSize         bir turda kiralanan en çok kayıt
  * @param lease             kiralama süresi; dolunca çöken işleyicinin kaydı yeniden alınır
  * @param maxAttempts       toplam deneme üst sınırı (aşılınca {@code FAILED})

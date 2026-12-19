@@ -23,10 +23,12 @@ import com.ltz.mail.domain.enums.NoticeKind;
 record MailTexts(String buttonFallback, String footerTagline, String footerReason, String footerLegal,
                  String footerCopyright, Map<NoticeKind, String> noticeLabels) {
 
+    /** Etiket haritasını değiştirilemez kopya olarak saklar. */
     MailTexts {
         noticeLabels = Map.copyOf(noticeLabels);
     }
 
+    /** Dilin ortak metin dosyasını classpath'ten UTF-8 okur. */
     static MailTexts load(MailLocale locale) {
         String name = "mail/texts." + locale.code() + ".properties";
         Properties properties = new Properties();
@@ -40,6 +42,7 @@ record MailTexts(String buttonFallback, String footerTagline, String footerReaso
         return from(name, properties);
     }
 
+    /** Okunan özelliklerden metin nesnesini kurar; her bildirim türü için etiket zorunludur. */
     static MailTexts from(String name, Properties properties) {
         Map<NoticeKind, String> labels = new EnumMap<>(NoticeKind.class);
         for (NoticeKind kind : NoticeKind.values()) {

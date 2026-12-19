@@ -22,6 +22,7 @@ public interface RecipientResolverPort {
      */
     record AccountContact(String email, boolean emailVerified, String status) {
 
+        /** E-posta adresini gizleyerek yalnız durum ve doğrulanma bilgisini yazar. */
         @Override
         public String toString() {
             return "AccountContact[status=" + status + ", emailVerified=" + emailVerified + ", email=***]";

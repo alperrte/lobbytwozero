@@ -58,6 +58,10 @@ public class MailDispatchService {
     private final TransactionTemplate transaction;
     private final Clock clock;
 
+    /**
+     * Kuyruk, şifreleme, şablon, gönderim, alıcı çözümü, yeniden deneme kuralı ve işlem yönetimi bağımlılıklarını
+     * alır.
+     */
     public MailDispatchService(MailMessageRepository messages, MailDeliveryAttemptRepository attempts,
                                PayloadCipherPort cipher, TemplateRenderer renderer, MailSenderPort sender,
                                RecipientResolverPort resolver, MailRetryPolicy retryPolicy, WorkerProperties worker,
@@ -84,6 +88,7 @@ public class MailDispatchService {
         return claimed.size();
     }
 
+    /** Vadesi gelen kayıtları tek kısa işlemde kilitleyip kiralar ({@code PROCESSING}) ve döner. */
     private List<MailMessage> claim(Instant now) {
         // execute(...) callback sonucunu olduğu gibi döndürür; lambda her yolda liste verdiği için sonuç null olamaz.
         return transaction.execute(status -> {
@@ -99,6 +104,7 @@ public class MailDispatchService {
         });
     }
 
+    /** Tek kaydı işler: süresi geçmişse göndermez, değilse gönderir; her durumda sonucu kaydeder. */
     private void process(MailMessage message) {
         Instant startedAt = clock.instant();
         long startNanos = System.nanoTime();
@@ -115,6 +121,7 @@ public class MailDispatchService {
         recordOutcome(message, outcome, startedAt);
     }
 
+    /** Yükü çözer, alıcıyı bulur, şablonu üretir ve SMTP'ye verir; hatayı kalıcı veya geçici sonuca çevirir. */
     private Outcome send(MailMessage message, long startNanos) {
         try {
             MailPayload payload = readPayload(message);
@@ -153,6 +160,7 @@ public class MailDispatchService {
         return contact.email();
     }
 
+    /** Kayıttaki şifreli yükü çözüp nesneye çevirir; çözülemezse kalıcı hata verir. */
     private MailPayload readPayload(MailMessage message) {
         try {
             byte[] plain = cipher.decrypt(message.getId(), message.getPayloadKeyVersion(), message.getPayloadEncrypted());
@@ -162,10 +170,12 @@ public class MailDispatchService {
         }
     }
 
+    /** Kayıttaki dil kodunu enum'a çevirir; {@code null} iki dilli demektir. */
     private static MailLocale locale(MailMessage message) {
         return MailLocale.fromCode(message.getLocale());
     }
 
+    /** Sonuca göre kaydın durumunu değiştirir ve deneme satırını aynı işlemde yazar. */
     private void recordOutcome(MailMessage message, Outcome outcome, Instant now) {
         // Sonuca göre kaydın durumu değişir, ayrıca her deneme geçmiş tablosuna yazılır.
         // SMTP gönderimi ile bu kayıt tek işlem olamaz: arada çökülürse kira dolunca mail yeniden gönderilir
@@ -197,6 +207,10 @@ public class MailDispatchService {
         }
     }
 
+    /**
+     * Geçici hatadan sonra bir sonraki deneme zamanını belirler; deneme hakkı bittiyse ya da son geçerlilik
+     * aşılacaksa {@code FAILED} yapar.
+     */
     private void scheduleRetry(MailMessage message, Outcome outcome, Instant now) {
         if (retryPolicy.isExhausted(message.getAttempts())) {
             message.markFailed(now, RETRIES_EXHAUSTED);
@@ -212,12 +226,15 @@ public class MailDispatchService {
         message.markRetry(now, next, outcome.errorCode());
     }
 
+    /** Verilen başlangıçtan bu yana geçen süreyi milisaniye olarak döner. */
     private static int elapsedMillis(long startNanos) {
         return (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - startNanos) / 1_000_000L);
     }
 
+    /** Tek gönderim denemesinin iç sonucu: sonuç türü, hata kodu, SMTP kodu ve süre. */
     private record Outcome(AttemptResult result, String errorCode, Integer smtpCode, int durationMs) {
 
+        /** Süresi geçtiği için hiç gönderilmeyen kayıt için sonuç üretir. */
         static Outcome expired() {
             return new Outcome(AttemptResult.EXPIRED, EXPIRED, null, 0);
         }

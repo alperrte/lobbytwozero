@@ -18,6 +18,7 @@ import com.ltz.mail.domain.enums.MailLocale;
 import com.ltz.mail.domain.enums.MailType;
 import com.ltz.mail.domain.enums.NoticeKind;
 
+/** Gerçek şablon dosyalarıyla e-posta üretiminin testleri. */
 class TemplateRendererTest extends IntegrationTestSupport {
 
     private static final Instant OCCURRED_AT = Instant.parse("2026-10-31T12:30:00Z");
@@ -25,6 +26,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
     @Autowired
     private TemplateRenderer renderer;
 
+    /** Her e-posta türü için geçerli örnek yük hazırlar. */
     private static MailPayload payloadFor(MailType type) {
         return switch (type) {
             case EMAIL_VERIFICATION -> new MailPayload("123456", null, 600, null);
@@ -61,6 +63,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
                 © %d LobbyTwoZero. All rights reserved.""".formatted(Year.now(ZoneOffset.UTC).getValue()));
     }
 
+    /** Her tür her dil seçeneğinde üretilir ve çözülmemiş yer tutucu kalmaz. */
     @Test
     void everyTypeRendersInEveryLanguageModeWithoutUnresolvedPlaceholders() {
         for (MailType type : MailType.values()) {
@@ -74,6 +77,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         }
     }
 
+    /** Koyu marka tasarımı kullanılır, açık tema desteği korunur. */
     @Test
     void mailsUseTheDarkBrandDesignAndKeepTheLightSchemeAsAnEnhancement() {
         RenderedMail mail = renderer.render(MailType.EMAIL_VERIFICATION, MailLocale.TR, payloadFor(MailType.EMAIL_VERIFICATION));
@@ -83,6 +87,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(mail.html()).doesNotContain("#6d28d9");
     }
 
+    /** Hoş geldin maili iki dilde de değişken gerektirmeden üretilir. */
     @Test
     void welcomeMailGreetsInBothLanguagesWithoutNeedingAnyVariable() {
         MailPayload payload = payloadFor(MailType.WELCOME);
@@ -98,6 +103,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(both.subject()).isEqualTo("LTZ'ye hoş geldin / Welcome to LTZ");
     }
 
+    /** Platform bildirimi tek dilli, kaçışlanmış ve türüne göre etiketlidir. */
     @Test
     void noticeIsSingleLanguageAndEscapedWithLabelPerKindAndLanguage() {
         NoticeContent content = new NoticeContent(NoticeKind.DANGER, "Dikkat <b>hesap</b>\r\nX",
@@ -116,6 +122,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(english.text()).contains("Aç: https://app.ltz.test/x?a=1&b=2", "Birinci", "<script>");
     }
 
+    /** Düğmesiz bildirimde eylem yoktur; içeriksiz bildirim şablon hatasıdır. */
     @Test
     void noticeWithoutAButtonHasNoActionAndWithoutContentItIsATemplateError() {
         NoticeContent content = new NoticeContent(NoticeKind.SUCCESS, "Tamam", "Hazır", null, null);
@@ -128,6 +135,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
                         exception -> assertThat(exception.errorCode()).isEqualTo("TEMPLATE_ERROR"));
     }
 
+    /** Altbilgide marka, gönderim nedeni ve yasal metin her dilde bulunur. */
     @Test
     void footerCarriesBrandReasonAndLegalNoticeInEachLanguage() {
         RenderedMail turkish = renderer.render(MailType.PASSWORD_CHANGED, MailLocale.TR, payloadFor(MailType.PASSWORD_CHANGED));
@@ -142,6 +150,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(both.html()).contains("Tüm hakları saklıdır.", "All rights reserved.");
     }
 
+    /** HTML'de değerler kaçışlanır, düz metinde olduğu gibi kalır. */
     @Test
     void valuesAreHtmlEscapedButTextStaysPlain() {
         RenderedMail mail = renderer.render(MailType.EMAIL_VERIFICATION, MailLocale.EN,
@@ -151,6 +160,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(mail.text()).contains("<script>x</script>");
     }
 
+    /** Bağlantı HTML özniteliği içinde kaçışlanır. */
     @Test
     void linksAreEscapedInsideAttributes() {
         RenderedMail mail = renderer.render(MailType.PASSWORD_RESET_LINK, MailLocale.EN,
@@ -159,6 +169,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(mail.html()).contains("href=\"https://app.ltz.test/r?a=1&amp;b=&quot;2&quot;\"");
     }
 
+    /** Tarih dile göre biçimlenir, süre yukarı yuvarlanarak dakikaya çevrilir. */
     @Test
     void timeAndValidityAreFormattedPerLanguage() {
         RenderedMail turkish = renderer.render(MailType.PASSWORD_CHANGED, MailLocale.TR, payloadFor(MailType.PASSWORD_CHANGED));
@@ -171,6 +182,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(code.text()).contains("2 dakika");
     }
 
+    /** İki dilli mailde iki dil de vardır ve {@code lang} ilk dildir. */
     @Test
     void bilingualMailHasBothLanguagesAndLanguageAttributeOfTheFirst() {
         RenderedMail mail = renderer.render(MailType.ACCOUNT_BANNED, null, payloadFor(MailType.ACCOUNT_BANNED));
@@ -180,6 +192,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(mail.text()).contains(List.of("Tarih:", "Date:").toArray(new String[0]));
     }
 
+    /** Hesap ele geçirme belirtisi türlerinde tarih ve uyarı iki dilde de yazılır. */
     @Test
     void accountTakeoverTypesRenderDateAndWarningInBothLanguages() {
         for (MailType type : List.of(MailType.TWO_FACTOR_ENABLED, MailType.TWO_FACTOR_DISABLED,
@@ -196,6 +209,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         }
     }
 
+    /** Silme iptali ve şüpheli giriş mailleri tarih ve öneri metnini iki dilde taşır. */
     @Test
     void deletionCancelledAndSuspiciousLoginRenderDateAndAdviceInBothLanguages() {
         RenderedMail cancelledTr = renderer.render(MailType.ACCOUNT_DELETION_CANCELLED, MailLocale.TR,
@@ -219,6 +233,7 @@ class TemplateRendererTest extends IntegrationTestSupport {
         assertThat(loginTr.html()).doesNotContain("{{");
     }
 
+    /** Eksik değişken kalıcı {@code TEMPLATE_ERROR} hatasıdır. */
     @Test
     void missingVariableIsAPermanentTemplateError() {
         MailPayload withoutDate = new MailPayload(null, null, null, null);

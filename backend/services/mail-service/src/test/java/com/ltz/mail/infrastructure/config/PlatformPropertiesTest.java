@@ -7,8 +7,10 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+/** Platform çağıran izin tablosunun birim testleri. */
 class PlatformPropertiesTest {
 
+    /** Çağıran tanımlı değilse kapı kapalıdır. */
     @Test
     void noCallersMeansTheGateIsClosed() {
         PlatformProperties platform = new PlatformProperties(null);
@@ -18,6 +20,7 @@ class PlatformPropertiesTest {
         assertThat(platform.callerFor("svc:social-service")).isNull();
     }
 
+    /** Sınır verilmezse hesap başına 5, çağıran başına 500 uygulanır. */
     @Test
     void limitsDefaultToFivePerAccountAndFiveHundredPerCaller() {
         PlatformProperties platform = new PlatformProperties(Map.of("social-service", new PlatformProperties.Caller(null, null)));
@@ -27,6 +30,7 @@ class PlatformPropertiesTest {
         assertThat(platform.subjects()).containsExactly("svc:social-service");
     }
 
+    /** Yalnız kayıtlı {@code svc:<ad>} değerleri tanınır. */
     @Test
     void onlyRegisteredServiceSubjectsAreRecognised() {
         PlatformProperties platform = new PlatformProperties(Map.of("social-service", new PlatformProperties.Caller(2, 20)));
@@ -38,6 +42,7 @@ class PlatformPropertiesTest {
         assertThat(platform.callerFor(null)).isNull();
     }
 
+    /** Geçersiz çağıran adı ve pozitif olmayan sınır reddedilir. */
     @Test
     void rejectsBadCallerNamesAndNonPositiveLimits() {
         PlatformProperties.Caller caller = new PlatformProperties.Caller(1, 1);

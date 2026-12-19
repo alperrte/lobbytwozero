@@ -47,6 +47,10 @@ public class MailEnqueueService {
     private final ErasedAccountRepository erased;
     private final Clock clock;
 
+    /**
+     * İsteği doğrular, silinmiş hesabı eler, yükü şifreler ve kuyruğa yazar; aynı anahtarla tekrar gelirse ikinci
+     * kayıt açmaz.
+     */
     @Transactional
     public void enqueue(MailCommand command) {
         Instant now = clock.instant();
@@ -82,6 +86,10 @@ public class MailEnqueueService {
         log.debug("Mail request repeated with the same idempotency key type={}", command.type());
     }
 
+    /**
+     * Bağlantı politikasını uygular; süresi olmayan bildirimlerde olay zamanının dolu ve gelecekte olmadığını
+     * denetler.
+     */
     private void validate(MailCommand command, Instant now) {
         MailPayload payload = command.payload();
         if (payload.link() != null) {
@@ -101,6 +109,7 @@ public class MailEnqueueService {
                 : Duration.ofSeconds(payload.validitySeconds());
     }
 
+    /** Parmak izi alınacak sabit metni kurar: isteğin dil dışındaki bütün alanları ayırıcıyla birleştirilir. */
     private static String canonical(MailCommand command, String email) {
         MailPayload payload = command.payload();
         MailType type = command.type();

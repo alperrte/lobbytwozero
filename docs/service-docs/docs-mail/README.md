@@ -21,6 +21,7 @@ Görev kimlikleri: `LTZ-KER-MAIL-01..03` (MAIL-01..16). Tek API sözleşmesi [do
 - [decisions/kararlar.md](decisions/kararlar.md) — açık sorular ve önerilen kararlar
 - [integration/README.md](integration/README.md) — kimden ne bekleniyor, önerilen sözleşmeler, gönderilecek mesajlar
 - [progress/](progress/) — faz planları ve ilerleme
+- [migrations.md](migrations.md) — tablolar, kolonlar ve V81–V89'un ne yaptığı
 
 ## Servis sınırı (kısa)
 

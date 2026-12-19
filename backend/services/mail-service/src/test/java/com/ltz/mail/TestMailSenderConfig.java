@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Primary;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestMailSenderConfig {
 
+    /** Gerçek SMTP göndericisinin yerine kaydedici göndericiyi koyar. */
     @Bean
     @Primary
     RecordingMailSender recordingMailSender() {

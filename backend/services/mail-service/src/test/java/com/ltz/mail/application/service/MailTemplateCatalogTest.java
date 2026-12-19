@@ -21,6 +21,7 @@ class MailTemplateCatalogTest {
 
     private final MailTemplateCatalog catalog = new MailTemplateCatalog();
 
+    /** Bir e-posta türünün şablonunda kullanılabilecek değişkenler. */
     private static Set<String> allowedVariables(MailType type) {
         if (type == MailType.EMAIL_VERIFICATION) {
             return Set.of("code", "validityMinutes");
@@ -36,6 +37,7 @@ class MailTemplateCatalogTest {
         return java.util.Arrays.stream(MailType.values()).filter(type -> !type.isDynamic()).toList();
     }
 
+    /** Dosyalı her türün her dilde şablonu vardır. */
     @Test
     void everyTypeHasATemplateInEveryLanguage() {
         for (MailType type : fileBackedTypes()) {
@@ -45,6 +47,7 @@ class MailTemplateCatalogTest {
         }
     }
 
+    /** Şablonlar yalnız o türün gerçekten taşıdığı değişkenleri kullanır. */
     @Test
     void templatesOnlyUseVariablesTheirTypeActuallyCarries() {
         for (MailType type : fileBackedTypes()) {
@@ -61,6 +64,7 @@ class MailTemplateCatalogTest {
         }
     }
 
+    /** Kod, düğme ve tarih blokları yalnız ilgili veriyi taşıyan türlerde bulunur. */
     @Test
     void blockKindsMatchWhatTheTypeCarries() {
         for (MailType type : fileBackedTypes()) {

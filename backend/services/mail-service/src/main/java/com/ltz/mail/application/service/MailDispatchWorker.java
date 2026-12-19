@@ -16,6 +16,7 @@ public class MailDispatchWorker {
 
     private final MailDispatchService dispatch;
 
+    /** Belirli aralıkla {@code dispatchDue} çağırır; hata yakalanıp loglanır, sonraki tur çalışmaya devam eder. */
     @Scheduled(fixedDelayString = "${ltz.mail.worker.poll-interval:PT5S}",
             initialDelayString = "${ltz.mail.worker.poll-interval:PT5S}")
     void run() {

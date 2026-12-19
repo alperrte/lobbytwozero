@@ -14,6 +14,7 @@ import com.ltz.mail.infrastructure.config.PlatformProperties;
  */
 public final class ServiceCallerGuard {
 
+    /** Yalnız statik denetimler içerir; nesnesi oluşturulmaz. */
     private ServiceCallerGuard() {
     }
 

@@ -30,10 +30,12 @@ import com.nimbusds.jwt.JWTClaimsSet;
 
 import jakarta.servlet.http.Cookie;
 
+/** Auth'un kullandığı gönderim uçlarının entegrasyon testleri: kuyruğa yazma, idempotency, doğrulama ve güvenlik. */
 class MailDeliveryControllerTest extends IntegrationTestSupport {
 
     private static final String EMAIL = "kerem@example.com";
 
+    /** Verilen yola JSON gövdeli POST atar; yetki başlığı {@code null} ise eklenmez. */
     private ResultActions postJson(String path, String authorization, String body) throws Exception {
         var request = post(path).contentType(MediaType.APPLICATION_JSON).content(body);
         if (authorization != null) {
@@ -42,10 +44,12 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
+    /** Sabit adres ve kodla doğrulama kodu isteği atar. */
     private ResultActions postCode(UUID account, UUID key, String authorization) throws Exception {
         return postJson(InternalApiPaths.VERIFICATION_CODES, authorization, verificationBody(key, account, EMAIL, "123456"));
     }
 
+    /** Kod isteği kuyruğa şifreli yazılır, adres maskelenir, kod kayıtta düz görünmez. */
     @Test
     void verificationCodeIsQueuedEncryptedAndMasked() throws Exception {
         UUID account = newAccount();
@@ -63,6 +67,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat((String) row.get("request_hash")).hasSize(64).doesNotContain("123456");
     }
 
+    /** İstekte dil verilirse kayda yazılır. */
     @Test
     void localeIsStoredWhenGiven() throws Exception {
         UUID account = newAccount();
@@ -75,6 +80,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageByKey(key)).containsEntry("locale", "en");
     }
 
+    /** Parola sıfırlama ve hesap silme onayı bağlantıları doğru türle kuyruğa girer. */
     @Test
     void passwordResetAndDeletionLinksAreQueued() throws Exception {
         UUID account = newAccount();
@@ -91,6 +97,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageByKey(deletionKey)).containsEntry("type", "ACCOUNT_DELETION_CONFIRMATION");
     }
 
+    /** Her güvenlik bildirimi türü kabul edilir ve karşılık gelen e-posta türüyle kaydedilir. */
     @Test
     void everySecurityNotificationTypeIsQueued() throws Exception {
         UUID account = newAccount();
@@ -103,6 +110,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(SecurityNotificationType.values().length);
     }
 
+    /** 2FA, kurtarma kodu ve harici hesap türleri Auth sözleşmesindeki adlarla kabul edilir. */
     @Test
     void accountTakeoverNotificationTypesFollowTheAuthContractNames() throws Exception {
         UUID account = newAccount();
@@ -116,6 +124,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(4);
     }
 
+    /** {@code WELCOME} bildirimi diğer bildirimler gibi kuyruğa girer. */
     @Test
     void welcomeNotificationIsAcceptedAndQueuedLikeAnyNotification() throws Exception {
         UUID account = newAccount();
@@ -127,6 +136,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageByKey(key)).containsEntry("type", "WELCOME").containsEntry("status", "PENDING");
     }
 
+    /** Silme iptali ve şüpheli giriş türleri Auth sözleşmesindeki adlarla kabul edilir. */
     @Test
     void deletionCancelledAndSuspiciousLoginFollowTheAuthContractNames() throws Exception {
         UUID account = newAccount();
@@ -139,6 +149,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(2);
     }
 
+    /** Bilinmeyen ya da küçük harfli bildirim türü {@code 400} alır. */
     @Test
     void unknownNotificationTypeIsRejected() throws Exception {
         UUID account = newAccount();
@@ -150,6 +161,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Gelecekteki olay zamanı {@code INVALID_OCCURRED_AT} ile reddedilir. */
     @Test
     void futureOccurredAtIsRejected() throws Exception {
         UUID account = newAccount();
@@ -161,6 +173,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Aynı anahtar ve aynı içerik iki kez gelirse tek kayıt oluşur. */
     @Test
     void sameKeyAndSameContentIsAcceptedOnceAndQueuedOnce() throws Exception {
         UUID account = newAccount();
@@ -188,6 +201,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageByKey(key)).containsEntry("locale", "en");
     }
 
+    /** Aynı anahtar farklı içerikle gelirse {@code 409} döner. */
     @Test
     void sameKeyWithDifferentContentIsAConflict() throws Exception {
         UUID account = newAccount();
@@ -200,6 +214,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(1);
     }
 
+    /** Aynı anahtarla eşzamanlı 8 istekten tek e-posta kaydı çıkar. */
     @Test
     void concurrentRequestsWithTheSameKeyQueueOneMail() throws Exception {
         UUID account = newAccount();
@@ -217,6 +232,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isEqualTo(1);
     }
 
+    /** İzinsiz host, {@code http}, kullanıcı bilgisi içeren ve bozuk bağlantılar reddedilir. */
     @Test
     void linksOutsideThePolicyAreRejected() throws Exception {
         UUID account = newAccount();
@@ -229,6 +245,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Geçersiz gövdeler {@code 400} alır ve kuyruğa hiçbir şey yazılmaz. */
     @Test
     void invalidBodiesAreRejectedWithoutEchoingValues() throws Exception {
         UUID account = newAccount();
@@ -250,6 +267,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Boyut sınırını aşan gövde {@code 413} alır. */
     @Test
     void oversizedBodyIsRejected() throws Exception {
         UUID account = newAccount();
@@ -258,6 +276,9 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isContentTooLarge()).andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
     }
 
+    /**
+     * Süresi dolmuş, fazla uzun ömürlü, yanlış audience/issuer/subject'li ve kullanıcı token'lı istekler reddedilir.
+     */
     @Test
     void requestsWithoutAValidServiceTokenAreRejected() throws Exception {
         UUID account = newAccount();
@@ -285,6 +306,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Her uç kendi kapsamını ister; başka kapsamlı token {@code 403} alır. */
     @Test
     void scopeIsRequiredPerEndpoint() throws Exception {
         UUID account = newAccount();
@@ -294,6 +316,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Başka hesaba ait ya da hesap claim'i olmayan token {@code 403} alır. */
     @Test
     void tokenBoundToAnotherAccountIsForbidden() throws Exception {
         UUID account = newAccount();
@@ -305,6 +328,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** CSRF koruması kapalı değildir; çerez kimlik sayılmaz. */
     @Test
     void csrfProtectionIsNeverDisabledAndIdentityIsNeverReadFromCookies() throws Exception {
         UUID account = newAccount();
@@ -320,6 +344,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Geçerli token yalnız {@code Authorization} başlığında kabul edilir; sorgu, form ve çerezden okunmaz. */
     @Test
     void validServiceTokenIsAcceptedOnlyFromTheAuthorizationHeader() throws Exception {
         UUID account = newAccount();
@@ -339,6 +364,7 @@ class MailDeliveryControllerTest extends IntegrationTestSupport {
         postCode(account, UUID.randomUUID(), "Bearer " + token).andExpect(status().isAccepted());
     }
 
+    /** Sağlık ucu dışında dışarıya açık hiçbir uç yoktur. */
     @Test
     void nothingElseIsExposed() throws Exception {
         mockMvc.perform(get("/api/v1/mail/messages")).andExpect(status().isUnauthorized());
