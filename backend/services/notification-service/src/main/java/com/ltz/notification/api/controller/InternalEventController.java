@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.notification.api.dto.request.InboundEventRequest;
+import com.ltz.notification.application.service.CommunityNotificationHandler;
 import com.ltz.notification.application.service.EventNotificationHandler;
 import com.ltz.notification.application.service.FriendEventHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
@@ -40,6 +41,7 @@ public class InternalEventController {
     private final MessageSentEventHandler messageSent;
     private final FriendEventHandler friendEvents;
     private final EventNotificationHandler eventNotifications;
+    private final CommunityNotificationHandler communityNotifications;
 
     @PostMapping("/internal/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -47,17 +49,38 @@ public class InternalEventController {
         if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {
             throw new AccessDeniedException("The service token does not belong to the declared producer");
         }
-        if (event.eventVersion() == 1 && MESSAGING.equals(event.producer())
-                && MESSAGE_SENT.equals(event.eventType())) {
-            messageSent.handle(event.eventId(), event.aggregateId(), event.payload());
-        } else if (event.eventVersion() == 1 && SOCIAL.equals(event.producer())
-                && FRIEND_EVENTS.contains(event.eventType())) {
-            friendEvents.handle(event.eventId(), event.eventType(), event.payload());
-        } else if (event.eventVersion() == 1 && EventNotificationHandler.PRODUCER.equals(event.producer())
-                && EventNotificationHandler.EVENT_TYPES.contains(event.eventType())) {
-            eventNotifications.handle(event.eventId(), event.eventType(), event.aggregateId(), event.payload());
-        } else {
-            throw new NotificationException(NotificationErrorCode.UNSUPPORTED_EVENT);
+        if (event.eventVersion() != 1) {
+            throw unsupported();
         }
+        String type = event.eventType();
+        switch (event.producer()) {
+            case MESSAGING -> {
+                require(MESSAGE_SENT.equals(type));
+                messageSent.handle(event.eventId(), event.aggregateId(), event.payload());
+            }
+            case SOCIAL -> {
+                require(FRIEND_EVENTS.contains(type));
+                friendEvents.handle(event.eventId(), type, event.payload());
+            }
+            case EventNotificationHandler.PRODUCER -> {
+                require(EventNotificationHandler.EVENT_TYPES.contains(type));
+                eventNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
+            }
+            case CommunityNotificationHandler.PRODUCER -> {
+                require(CommunityNotificationHandler.EVENT_TYPES.contains(type));
+                communityNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
+            }
+            default -> throw unsupported();
+        }
+    }
+
+    private static void require(boolean supported) {
+        if (!supported) {
+            throw unsupported();
+        }
+    }
+
+    private static NotificationException unsupported() {
+        return new NotificationException(NotificationErrorCode.UNSUPPORTED_EVENT);
     }
 }

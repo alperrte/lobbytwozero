@@ -6,7 +6,11 @@ export type PostCategory = (typeof postCategories)[number];
 export const gameContentTypes = ["GUIDES", "EASTER_EGGS", "EXPERIENCES"] as const;
 export type GameContentType = (typeof gameContentTypes)[number];
 
-export const postSorts = ["NEWEST", "POPULAR", "OLDEST"] as const;
+/**
+ * Sunucunun sıralayabildiği ölçütler. Zaman yönleri NEWEST/OLDEST; sayaç ölçütleri azalan: POPULAR (beğeni + yorum),
+ * MOST_LIKED (yukarı oy), MOST_REPOSTED (görünür yeniden paylaşım).
+ */
+export const postSorts = ["NEWEST", "POPULAR", "OLDEST", "MOST_LIKED", "MOST_REPOSTED"] as const;
 export type PostSort = (typeof postSorts)[number];
 
 export const reportReasons = [
@@ -56,6 +60,7 @@ export type PostView = {
   status: "VISIBLE" | "HIDDEN" | "DELETED";
   createdAt: string;
   updatedAt: string;
+  /** Yukarı oy sayısı (eski "beğeni" sayacı). */
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
@@ -63,14 +68,26 @@ export type PostView = {
   repostOf: RepostSource | null;
   contentType: GameContentType | null;
   title: string | null;
+  /** Yalnız forum konusunda: en yeni görünür yanıtın ya da açılışın zamanı. Diğer gönderilerde ve eski sunucuda null/yok. */
+  lastActivityAt?: string | null;
+  /** Yalnız forum konusunda: konunun forumu (ad ve forum sayfası bağlantısı). Eski sunucuda yoktur; `forumId` yine doludur. */
+  forum?: ForumSummary | null;
+  /** Aşağı oy sayısı. Eski sunucu sürümü bu alanı göndermeyebilir (yoksa 0 sayılır). */
+  downvoteCount?: number;
+  /** Görüntüleyenin oyu; misafir ya da oy yoksa null. Eski sunucu sürümünde yoktur (`likedByMe`den türetilir). */
+  myVote?: PostVote | null;
 };
 
+export type PostVote = "UP" | "DOWN";
+
 /** Oluşturma/düzenleme yanıtı (sayaçsız `PostResponse`). */
-export type PostRecord = Omit<PostView, "likeCount" | "commentCount" | "likedByMe" | "images" | "repostOf">;
+export type PostRecord = Omit<PostView, "likeCount" | "commentCount" | "likedByMe" | "images" | "repostOf" | "downvoteCount" | "myVote" | "lastActivityAt" | "forum">;
 
 export type PostPage = { items: PostView[]; nextCursor: string | null };
 
 export type LikeState = { postId: string; liked: boolean; likeCount: number };
+
+export type VoteState = { postId: string; myVote: PostVote | null; likeCount: number; downvoteCount: number };
 
 export type CommentView = {
   id: string;
@@ -95,7 +112,20 @@ export type Forum = {
   status: "VISIBLE" | "HIDDEN";
   createdAt: string;
   updatedAt: string;
+  /** Forumu takip eden hesap sayısı (eski sunucuda yoktur). */
+  followerCount?: number;
+  /** Görüntüleyen forumu takip ediyor mu (misafirde her zaman false; eski sunucuda yoktur). */
+  followedByMe?: boolean;
 };
+
+/** Gönderi kartındaki forum özeti. */
+export type ForumSummary = { id: string; slug: string; title: string; gameId: string | null };
+
+/** Takip/takibi bırakma yanıtı. */
+export type ForumFollowState = { forumId: string; following: boolean; followerCount: number };
+
+/** Akış kapsamı: tümü (genel + tüm görünür forumlar) ya da yalnız takip edilen forumlar (oturum gerekir). */
+export type FeedScope = "ALL" | "FOLLOWING";
 
 export type ForumPage = { items: Forum[]; nextCursor: string | null };
 
@@ -118,8 +148,29 @@ export type PostFilters = {
   /** Yerel tarih (`YYYY-MM-DD`); boş = sınır yok. */
   fromDate: string;
   toDate: string;
+  /** Ana sıralama ölçütü. */
   sort: PostSort;
+  /** Eşitlikte sırayla uygulanan ikincil ölçütler (öncelik sırasıyla); yoksa tek ölçüt. */
+  thenBy?: PostSort[];
 };
+
+/** Sıralama ölçütleri öncelik sırasıyla (ana ölçüt + ikinciller). */
+export function sortKeys(filters: Pick<PostFilters, "sort" | "thenBy">): PostSort[] {
+  return [filters.sort, ...(filters.thenBy ?? [])];
+}
+
+/** Ölçüt listesini süzgeçlere yazar; boş liste varsayılana (En yeni) döner. */
+export function withSortKeys(filters: PostFilters, keys: readonly PostSort[]): PostFilters {
+  const [first = "NEWEST", ...rest] = keys;
+  const base: PostFilters = { ...filters };
+  delete base.thenBy;
+  return rest.length > 0 ? { ...base, sort: first, thenBy: [...rest] } : { ...base, sort: first };
+}
+
+/** Sıralama dışındaki süzgeçlerden biri etkin mi? (Sıralama süzgeç sayılmaz.) */
+export function hasActiveFilters(filters: PostFilters): boolean {
+  return Boolean(filters.q || filters.gameId || filters.category || filters.fromDate || filters.toDate);
+}
 
 export const emptyFilters: PostFilters = {
   q: "",

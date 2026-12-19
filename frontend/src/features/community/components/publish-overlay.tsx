@@ -21,7 +21,9 @@ const LIST_FAILSAFE_MS = 20_000;
  */
 export function PublishOverlay() {
   const t = useTranslations("Community.form");
+  const tt = useTranslations("Community.topicForm");
   const state = usePublishState();
+  const topic = state.kind === "topic";
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const active = state.phase !== "idle";
@@ -56,7 +58,9 @@ export function PublishOverlay() {
       ? t("publishingImage", { current: stage.current, total: stage.total })
       : stage?.kind === "list"
         ? t("publishingList")
-        : t("publishingPost");
+        : topic
+          ? tt("publishingTopic")
+          : t("publishingPost");
 
   return (
     <dialog
@@ -88,7 +92,7 @@ export function PublishOverlay() {
 
           <div role="status" aria-live="polite" className="flex flex-col items-center gap-2.5 text-center">
             <p id={titleId} className="font-display text-lg font-semibold text-brand-text">
-              {t("publishingOverlay")}
+              {topic ? tt("publishingOverlay") : t("publishingOverlay")}
             </p>
             <div aria-hidden="true" className="ltz-publish-segments">
               {Array.from({ length: SEGMENTS }, (_, index) => (

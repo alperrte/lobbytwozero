@@ -1,14 +1,17 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/utils/cn";
 import { useAction } from "../hooks/use-action";
 import { useAuthors } from "../hooks/use-directory";
 import { useLoginRedirect } from "../hooks/use-login-redirect";
 import { usePagedList } from "../hooks/use-paged-list";
+import { useResource } from "../hooks/use-resource";
 import type { Viewer } from "../hooks/use-viewer";
+import { loadCommentChain } from "../services/comment-chain";
 import { createComment, deleteComment, fetchComments, fetchReplies, updateComment } from "../services/community-api";
+import { statusOf } from "../services/community-errors";
 import { LIMITS, validateText } from "../schemas/community.schema";
 import type { CommentView } from "../types/community.types";
 import { CommunityIcon } from "./community-icons";
@@ -40,7 +43,8 @@ export function CommentsSection({
   postId,
   viewer,
   onCountChange,
-  embedded = false
+  embedded = false,
+  focusCommentId = null
 }: {
   postId: string;
   viewer: Viewer;
@@ -48,6 +52,8 @@ export function CommentsSection({
   onCountChange: (delta: number) => void;
   /** Kartın altında açılan yorum bölümü: ayırıcı çizgi, küçük başlık ve kendi içinde kayan liste (detay sayfasında kapalı). */
   embedded?: boolean;
+  /** Bildirimden gelen hedef yorum: zinciriyle en üstte gösterilir, görünür alana kaydırılır ve kısa süre vurgulanır. */
+  focusCommentId?: string | null;
 }) {
   const t = useTranslations("Community.comments");
   const headingId = useId();
@@ -68,6 +74,10 @@ export function CommentsSection({
           {t("title")}
         </h2>
       )}
+
+      {focusCommentId ? (
+        <FocusedComment key={focusCommentId} postId={postId} commentId={focusCommentId} viewer={viewer} onCountChange={onCountChange} />
+      ) : null}
 
       <CommentComposer
         viewer={viewer}
@@ -97,6 +107,156 @@ export function CommentsSection({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** Vurgunun görünür kaldığı süre; sonra yalnız normal yorum görünümü kalır. */
+const HIGHLIGHT_MS = 4000;
+
+/**
+ * Bildirimden derin bağlantı (`?comment=`): hedef yorum ve yanıtsa üst yorum zinciri, tüm yorumların üstünde ayrı bir blokta
+ * gösterilir. Hedef görünür alana kaydırılır, odaklanır ve kısa süre vurgulanır. Silinmiş yorum ve erişilemeyen yorum
+ * (gizlenmiş, engelli, başka gönderiye ait ya da yok) ayrı ve açık mesajla bildirilir; erişim kararı sunucudadır.
+ */
+function FocusedComment({
+  postId,
+  commentId,
+  viewer,
+  onCountChange
+}: {
+  postId: string;
+  commentId: string;
+  viewer: Viewer;
+  onCountChange: (delta: number) => void;
+}) {
+  const t = useTranslations("Community.comments.focus");
+  const headingId = useId();
+  const chain = useResource(viewer.status === "loading" ? null : `comment-focus:${postId}:${commentId}:${viewer.status}`, (signal) =>
+    loadCommentChain(postId, commentId, signal)
+  );
+  const author = useAuthors(
+    (chain.data ?? []).map((comment) => comment.authorId),
+    viewer.status === "authenticated"
+  );
+
+  let body: ReactNode;
+  if (chain.loading) {
+    body = <LoadingBlock rows={1} />;
+  } else if (chain.error) {
+    body = statusOf(chain.error) === 404 || statusOf(chain.error) === 400 ? (
+      <FocusNotice title={t("missingTitle")} description={t("missingBody")} />
+    ) : (
+      <ErrorBlock error={chain.error} retry={chain.reload} />
+    );
+  } else if (chain.data) {
+    const items = chain.data;
+    const target = items[items.length - 1] as CommentView;
+    body =
+      target.status === "DELETED" ? (
+        <FocusNotice title={t("deletedTitle")} description={t("deletedBody")} />
+      ) : (
+        <FocusChain
+          items={items}
+          postId={postId}
+          viewer={viewer}
+          resolveAuthor={author}
+          onCountChange={onCountChange}
+          onItems={(next) => chain.set(next)}
+        />
+      );
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="mb-6 rounded-panel border border-border bg-surface-elevated/60 p-3 sm:p-4">
+      <h3 id={headingId} className="mb-3 font-display text-base font-semibold text-text-primary">
+        {t("title")}
+      </h3>
+      {body}
+    </section>
+  );
+}
+
+function FocusNotice({ title, description }: { title: string; description: string }) {
+  return (
+    <div role="status" className="rounded-control border border-warning/60 bg-warning/10 px-3 py-2.5 text-sm">
+      <p className="font-semibold text-text-primary">{title}</p>
+      <p className="mt-0.5 text-text-secondary">{description}</p>
+    </div>
+  );
+}
+
+/** Kökten hedefe zincir; her halka bir öncekinin yanıtıdır. Hedef halka vurgulanır. */
+function FocusChain({
+  items,
+  postId,
+  viewer,
+  resolveAuthor,
+  onCountChange,
+  onItems
+}: {
+  items: CommentView[];
+  postId: string;
+  viewer: Viewer;
+  resolveAuthor: ReturnType<typeof useAuthors>;
+  onCountChange: (delta: number) => void;
+  onItems: (items: CommentView[]) => void;
+}) {
+  const last = items.length - 1;
+  const render = (index: number): ReactNode => {
+    const comment = items[index] as CommentView;
+    const item = (
+      <CommentItem
+        comment={comment}
+        postId={postId}
+        viewer={viewer}
+        resolveAuthor={resolveAuthor}
+        depth={index}
+        onCountChange={onCountChange}
+        onChange={(next) => onItems(items.map((current) => (current.id === comment.id ? next : current)))}
+        onRemove={() =>
+          onItems(items.map((current) => (current.id === comment.id ? { ...current, status: "DELETED", body: null, authorId: null } : current)))
+        }
+      />
+    );
+    return (
+      <>
+        {index === last ? <FocusTarget commentId={comment.id}>{item}</FocusTarget> : item}
+        {index < last ? <div className="mt-3">{render(index + 1)}</div> : null}
+      </>
+    );
+  };
+  return <div>{render(0)}</div>;
+}
+
+function FocusTarget({ commentId, children }: { commentId: string; children: ReactNode }) {
+  const t = useTranslations("Community.comments.focus");
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(true);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    node.scrollIntoView?.({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    node.focus({ preventScroll: true });
+    const timer = window.setTimeout(() => setActive(false), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      id={`comment-${commentId}`}
+      tabIndex={-1}
+      aria-label={t("targetLabel")}
+      data-highlighted={active ? "true" : undefined}
+      className={cn(
+        "rounded-panel outline-none transition-shadow duration-700 motion-reduce:transition-none",
+        active && "shadow-[0_0_0_2px_var(--color-primary)]"
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

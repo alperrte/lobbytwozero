@@ -1,139 +1,146 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
-import { useAuthors, useGames } from "../hooks/use-directory";
+import { useGames } from "../hooks/use-directory";
+import { useFollowLookup } from "../hooks/use-forum-follow";
 import { usePagedList } from "../hooks/use-paged-list";
 import { usePublishHandoff } from "../hooks/use-publish-handoff";
 import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchForum, fetchPostPage } from "../services/community-api";
 import { statusOf } from "../services/community-errors";
+import { rememberLastList } from "../services/feed-query";
 import { buildPostQuery, isUuid } from "../services/post-query";
-import { emptyFilters, type PostFilters, type PostView } from "../types/community.types";
-import { CommunityFrame, NewPostLink } from "./community-frame";
+import { emptyFilters, hasActiveFilters, type Forum, type PostFilters } from "../types/community.types";
 import { CommunityIcon } from "./community-icons";
-import { buttonClass, chipClass, EmptyBlock, ErrorBlock, LoadMore, LoadingBlock, panel, RelativeTime } from "./community-ui";
+import { BackToFeedLink, buttonClass, chipClass, EmptyBlock, ErrorBlock, panel, primaryButtonClass } from "./community-ui";
+import { ForumFollowButton } from "./forum-follow-button";
+import { GameCover } from "./game-picker";
 import { PostFilterBar } from "./post-filters";
-import "./community.css";
-import { AuthorLine } from "./post-parts";
+import { PostList } from "./post-list";
 
-/** Konu başlığı: forum konusunun ayrı başlığı yoktur; gövdenin ilk satırı kısaltılarak gösterilir. */
+/** Başlıksız (V186 öncesi açılmış) konu için yedek başlık: gövdenin ilk satırı kısaltılarak gösterilir. */
 export function topicTitle(body: string | null, max = 90): string {
   const first = (body ?? "").trim().split("\n")[0]?.trim() ?? "";
   return first.length > max ? `${first.slice(0, max - 1)}…` : first;
 }
 
 /**
- * Forum konuları: forum, `GET /posts?forumId=` ile listelenen gönderilerdir (konu = gönderi). Son yanıt zamanı API'de
- * yoktur ve gösterilmez; konunun yazarı, açılış zamanı, beğeni ve yorum sayısı sunucudan gelir.
+ * Oyun forumu sayfası: üstte oyunun kapağı ve adı, forum başlığı ve açıklaması, takip düğmesi, takipçi sayısı ve "Yeni konu";
+ * altta forumun konuları akıştakiyle AYNI gönderi kartlarıyla (konu başlığı, metin, görseller, oylar, yorumlar) ve aynı
+ * sıralama seçenekleriyle listelenir. Konular `GET /posts?forumId=` ile gelir (konu = gönderi). Eski forum adresleri aynıdır.
  */
 export function ForumTopicsScreen({ forumId }: { forumId: string }) {
   const t = useTranslations("Community");
   const viewer = useViewer();
   const valid = isUuid(forumId);
-  const forum = useResource(valid ? `forum:${forumId}` : null, (signal) => fetchForum(forumId, signal));
+  // Takip durumu (followedByMe) kişiye özeldir: oturum durumu netleşince okunur.
+  const forum = useResource(valid && viewer.status !== "loading" ? `forum:${forumId}:${viewer.status}` : null, (signal) =>
+    fetchForum(forumId, signal)
+  );
   const [filters, setFilters] = useState<PostFilters>(emptyFilters);
   const key = valid && viewer.status !== "loading" ? `topics:${forumId}:${viewer.status}:${buildPostQuery(filters, { forumId })}` : null;
-  const list = usePagedList(key, (cursor, signal) => fetchPostPage(buildPostQuery(filters, { forumId, cursor }), signal));
-  const author = useAuthors(
-    list.items.map((post) => post.authorId),
-    viewer.status === "authenticated"
-  );
-  const game = useGames([forum.data?.gameId]);
+  const list = usePagedList(key, (cursor, signal) => fetchPostPage(buildPostQuery(filters, { forumId, cursor }), signal), {
+    snapshot: true
+  });
   const revealId = usePublishHandoff(!list.loading);
+  const filtered = hasActiveFilters(filters);
+  useEffect(() => {
+    if (valid) rememberLastList({ kind: "forum", forumId });
+  }, [valid, forumId]);
 
   if (!valid || statusOf(forum.error) === 404 || statusOf(forum.error) === 400) {
     return (
-      <CommunityFrame title={t("forums.title")} description={t("forums.description")}>
+      <div>
+        <h1 className="sr-only">{t("forums.title")}</h1>
         <EmptyBlock title={t("forum.notFoundTitle")} description={t("forum.notFoundBody")}>
-          <Link href="/community/forums" className={buttonClass}>
-            {t("forum.back")}
+          <Link href="/community" className={buttonClass}>
+            {t("forum.backToFeed")}
           </Link>
         </EmptyBlock>
-      </CommunityFrame>
+      </div>
     );
   }
 
-  const gameTitle = forum.data?.gameId ? (game(forum.data.gameId)?.title ?? null) : null;
-
   return (
-    <CommunityFrame
-      title={forum.data?.title ?? t("forums.title")}
-      description={forum.data?.description ?? t("forum.noDescription")}
-      action={forum.data ? <NewPostLink forumId={forum.data.id} /> : undefined}
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Link href="/community/forums" className="inline-flex min-h-11 items-center text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          ← {t("forum.back")}
-        </Link>
-        {gameTitle ? <span className={chipClass}>{gameTitle}</span> : null}
-      </div>
+    <div>
+      <BackToFeedLink className="mb-3" />
 
-      {forum.error && !forum.data ? <ErrorBlock error={forum.error} retry={forum.reload} /> : null}
+      {forum.data ? (
+        <ForumHeader forum={forum.data} />
+      ) : forum.error ? (
+        <ErrorBlock error={forum.error} retry={forum.reload} />
+      ) : (
+        <div role="status" className={cn(panel, "mb-5 h-40 animate-pulse")}>
+          <span className="sr-only">{t("state.loading")}</span>
+        </div>
+      )}
 
       <PostFilterBar filters={filters} onChange={setFilters} options={{ dates: true }} />
-
-      {list.loading ? <LoadingBlock rows={3} /> : null}
-      {list.error ? <ErrorBlock error={list.error} retry={list.reload} /> : null}
-      {!list.loading && !list.error ? (
-        list.items.length === 0 ? (
-          <EmptyBlock title={t("forum.emptyTitle")} description={t("forum.emptyBody")}>
-            <NewPostLink forumId={forumId} />
-          </EmptyBlock>
-        ) : (
-          <>
-            <ul className={cn(panel, "divide-y divide-border")}>
-              {list.items.map((post) => (
-                <li key={post.id} className={revealId === post.id ? "ltz-post-enter" : undefined}>
-                  <TopicRow post={post} lookups={{ author, game: () => null }} />
-                </li>
-              ))}
-            </ul>
-            <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.moreError} onMore={list.loadMore} />
-          </>
-        )
-      ) : null}
-    </CommunityFrame>
+      <PostList
+        list={list}
+        viewer={viewer}
+        revealId={revealId}
+        emptyTitle={filtered ? t("feed.emptyFilteredTitle") : t("forum.emptyTitle")}
+        emptyDescription={filtered ? t("feed.emptyFilteredBody") : t("forum.emptyBody")}
+        emptyAction={filtered ? undefined : <NewTopicLink forumId={forumId} primary />}
+      />
+    </div>
   );
 }
 
-function TopicRow({ post, lookups }: { post: PostView; lookups: Parameters<typeof AuthorLine>[0]["lookups"] }) {
+function ForumHeader({ forum }: { forum: Forum }) {
   const t = useTranslations("Community");
+  const viewer = useViewer();
+  const lookup = useFollowLookup();
+  const game = useGames([forum.gameId]);
+  const card = forum.gameId ? game(forum.gameId) : null;
+  const { followerCount } = lookup(forum);
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4">
-      <div className="min-w-0 flex-1 basis-64">
-        <Link
-          href={{ pathname: "/community/posts/[postId]", params: { postId: post.id } }}
-          className="block rounded-control font-display text-base font-semibold leading-snug text-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          {topicTitle(post.body) || t("forum.untitled")}
-        </Link>
-        <div className="mt-2">
-          <AuthorLine authorId={post.authorId} lookups={lookups} createdAt={post.createdAt} size="sm" />
+    <header className={cn(panel, "mb-5 overflow-hidden")}>
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:gap-5 sm:p-5">
+        <GameCover url={card?.coverUrl ?? null} className="h-32 w-full sm:h-28 sm:w-48" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {card?.title && forum.gameId ? (
+              <Link
+                href={{ pathname: "/games/[gameId]", params: { gameId: forum.gameId } }}
+                className="rounded-control text-sm font-semibold text-brand-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {card.title}
+              </Link>
+            ) : null}
+            {forum.status === "HIDDEN" ? <span className={cn(chipClass, "border-warning/60 text-text-primary")}>{t("forum.hidden")}</span> : null}
+          </div>
+          <h1 className="mt-1 break-words font-display text-2xl font-semibold leading-tight text-text-primary">{forum.title}</h1>
+          <p className="mt-2 max-w-prose whitespace-pre-wrap break-words text-sm leading-6 text-text-secondary">
+            {forum.description ?? t("forum.noDescription")}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <ForumFollowButton forum={forum} viewer={viewer} />
+            <NewTopicLink forumId={forum.id} />
+            <span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-text-secondary">
+              <CommunityIcon name="forum" className="size-4" />
+              {t("panel.followers", { count: followerCount })}
+            </span>
+          </div>
         </div>
       </div>
-      <dl className="flex items-center gap-4 text-sm text-text-secondary">
-        <div className="flex items-center gap-1.5">
-          <CommunityIcon name="heart" className="size-4" />
-          <dt className="sr-only">{t("forum.likes")}</dt>
-          <dd>{post.likeCount}</dd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <CommunityIcon name="comment" className="size-4" />
-          <dt className="sr-only">{t("forum.replies")}</dt>
-          <dd>{post.commentCount}</dd>
-        </div>
-        <div className="hidden items-center gap-1.5 sm:flex">
-          <CommunityIcon name="clock" className="size-4" />
-          <dt className="sr-only">{t("forum.opened")}</dt>
-          <dd>
-            <RelativeTime value={post.createdAt} />
-          </dd>
-        </div>
-      </dl>
-    </div>
+    </header>
+  );
+}
+
+/** "Yeni konu": forum başlığında ikincil, boş forumda birincil eylem. */
+function NewTopicLink({ forumId, primary = false }: { forumId: string; primary?: boolean }) {
+  const t = useTranslations("Community");
+  return (
+    <Link href={{ pathname: "/community/forums/[forumId]/new", params: { forumId } }} className={primary ? primaryButtonClass : buttonClass}>
+      <CommunityIcon name="plus" className="size-4" />
+      {t("forum.newTopic")}
+    </Link>
   );
 }

@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.ltz.admin.application.service.CommunityModeration;
 import com.ltz.admin.application.service.CommunityModeration.Action;
 import com.ltz.admin.application.service.CommunityModeration.Decision;
+import com.ltz.admin.application.service.CommunityModeration.TargetType;
 import com.ltz.admin.infrastructure.security.AdminModerationSecurity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -92,8 +93,8 @@ class ModerationControllerTest {
     @Test
     void communityPostReportIsProcessedOnce() throws Exception {
         var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        when(moderation.report(report.eventId(), report.reportId(), report.postId(), report.authorId(), REPORTED_AT))
-                .thenReturn(true, false);
+        when(moderation.report(report.eventId(), report.reportId(), TargetType.POST, report.postId(), report.authorId(),
+                REPORTED_AT)).thenReturn(true, false);
 
         mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "POST")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
@@ -102,7 +103,34 @@ class ModerationControllerTest {
     }
 
     @Test
-    void rejectsForeignProducersAndUnsupportedEventsAndIgnoresCommentReports() throws Exception {
+    void communityCommentReportBecomesACommentCase() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        when(moderation.report(report.eventId(), report.reportId(), TargetType.COMMENT, report.postId(),
+                report.authorId(), REPORTED_AT)).thenReturn(true);
+
+        mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "COMMENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        verify(moderation).report(report.eventId(), report.reportId(), TargetType.COMMENT, report.postId(),
+                report.authorId(), REPORTED_AT);
+    }
+
+    @Test
+    void moderatorCanDismissAReport() throws Exception {
+        UUID actorId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+        var decision = new Decision(UUID.randomUUID(), "PENDING_APPLY");
+        when(moderation.decide(caseId, actorId, "MODERATOR", Action.DISMISS, "No rule was broken")).thenReturn(decision);
+
+        mvc.perform(post(ACTIONS, caseId).with(csrf()).with(jwt()
+                        .jwt(token -> token.subject(actorId.toString()).claim("roles", List.of("MODERATOR")))
+                        .authorities(new SimpleGrantedAuthority("ROLE_MODERATOR")))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"DISMISS\",\"reason\":\"No rule was broken\"}"))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.applyStatus").value("PENDING_APPLY"));
+        verify(moderation).decide(caseId, actorId, "MODERATOR", Action.DISMISS, "No rule was broken");
+    }
+
+    @Test
+    void rejectsForeignProducersAndUnsupportedEventsAndIgnoresUnknownTargets() throws Exception {
         var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
 
         mvc.perform(eventRequest("svc:foreign-service", report.body("community-service", "ContentReported", "POST")))
@@ -111,7 +139,7 @@ class ModerationControllerTest {
                 .andExpect(status().isForbidden());
         mvc.perform(eventRequest("svc:community-service", report.body("community-service", "PostLiked", "POST")))
                 .andExpect(status().isUnprocessableContent());
-        mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "COMMENT")))
+        mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "FORUM")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("IGNORED"));
         verifyNoInteractions(moderation);
     }

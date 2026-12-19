@@ -13,11 +13,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Community raporlarının moderasyon vakaları. Hedef gönderi ya da yorumdur. Kararlar: HIDE ve DISMISS açık vakada,
+ * RESTORE gizlenmiş (RESOLVED) vakada verilir. DISMISS içeriği değiştirmez, vakayı DISMISSED yapar; aynı hedefe yeni
+ * rapor gelirse vaka yeniden OPEN olur.
+ */
 @Service
 public class CommunityModeration {
-    public enum Action { HIDE, RESTORE }
-    public record Case(UUID id, UUID postId, UUID authorId, int reportCount, String status, String pendingAction,
-                       String failedAction) { }
+    public enum Action { HIDE, RESTORE, DISMISS }
+    public enum TargetType { POST, COMMENT }
+
+    /** {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); yorum vakasında {@code null}. */
+    public record Case(UUID id, TargetType targetType, UUID targetId, UUID postId, UUID authorId, int reportCount,
+                       String status, String pendingAction, String failedAction) { }
     public record Decision(UUID id, String applyStatus) { }
 
     private final JdbcTemplate jdbc;
@@ -25,18 +33,21 @@ public class CommunityModeration {
     public CommunityModeration(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Transactional
-    public boolean report(UUID eventId, UUID reportId, UUID postId, UUID authorId, Instant occurredAt) {
+    public boolean report(UUID eventId, UUID reportId, TargetType targetType, UUID targetId, UUID authorId,
+            Instant occurredAt) {
         if (jdbc.update("""
                 insert into inbox_events(event_id,event_type,producer,report_id)
                 values (?,'ContentReported','community-service',?) on conflict do nothing
                 """, eventId, reportId) == 0) return false;
         jdbc.update("""
                 insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,created_at,last_reported_at)
-                values (?,'community-service','POST',?,?,?,?)
+                values (?,'community-service',?,?,?,?,?)
                 on conflict(source_service,target_type,target_id) do update
                 set report_count=moderation_cases.report_count+1,version=moderation_cases.version+1,
+                    status=case when moderation_cases.status='DISMISSED' then 'OPEN' else moderation_cases.status end,
                     last_reported_at=greatest(moderation_cases.last_reported_at,excluded.last_reported_at)
-                """, UUID.randomUUID(), postId, authorId, Timestamp.from(occurredAt), Timestamp.from(occurredAt));
+                """, UUID.randomUUID(), targetType.name(), targetId, authorId, Timestamp.from(occurredAt),
+                Timestamp.from(occurredAt));
         return true;
     }
 
@@ -63,7 +74,7 @@ public class CommunityModeration {
         if (target.authorId().equals(actorId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Moderators cannot decide on their own content");
         }
-        if (("OPEN".equals(target.status()) != (action == Action.HIDE))
+        if (!allowed(action, target.status())
                 || Boolean.TRUE.equals(jdbc.queryForObject("""
                         select exists(select 1 from moderation_actions where case_id=? and apply_status='PENDING_APPLY')
                         """, Boolean.class, caseId))) {
@@ -76,13 +87,24 @@ public class CommunityModeration {
                 """, decisionId, caseId, actorId, action.name(), reason);
         jdbc.update("""
                 insert into audit_logs(id,actor_id,actor_role,action,target_type,target_id,reason,request_id,created_at)
-                values (?,?,?,?,'POST',?,?,?,now())
-                """, UUID.randomUUID(), actorId, role, action.name(), target.postId(), reason, decisionId);
+                values (?,?,?,?,?,?,?,?,now())
+                """, UUID.randomUUID(), actorId, role, action.name(), target.targetType().name(), target.targetId(),
+                reason, decisionId);
         return new Decision(decisionId, "PENDING_APPLY");
     }
 
+    /** Gizleme ve rapor reddi açık vakada, geri açma gizlenmiş vakada verilir. */
+    private static boolean allowed(Action action, String status) {
+        return switch (action) {
+            case HIDE, DISMISS -> "OPEN".equals(status);
+            case RESTORE -> "RESOLVED".equals(status);
+        };
+    }
+
     private static Case readCase(ResultSet row) throws SQLException {
-        return new Case(row.getObject("id", UUID.class), row.getObject("target_id", UUID.class),
+        TargetType type = TargetType.valueOf(row.getString("target_type"));
+        UUID targetId = row.getObject("target_id", UUID.class);
+        return new Case(row.getObject("id", UUID.class), type, targetId, type == TargetType.POST ? targetId : null,
                 row.getObject("target_author_id", UUID.class), row.getInt("report_count"),
                 row.getString("status"), row.getString("pending_action"), row.getString("failed_action"));
     }

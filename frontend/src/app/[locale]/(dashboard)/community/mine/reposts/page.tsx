@@ -1,16 +1,11 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { MyPostsScreen } from "@/features/community";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Community.meta");
-  return { title: t("mineReposts.title"), description: t("mineReposts.description"), robots: { index: false, follow: false } };
-}
-
-export default function MyRepostsPage() {
-  return (
-    <Suspense>
-      <MyPostsScreen view="reposts" />
-    </Suspense>
-  );
+/** "Yeniden paylaşımlarım" artık Profil → Gönderilerim sekmesinin alt görünümüdür; eski adres oraya yönlenir. */
+export default async function MyRepostsRedirect({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sort = (await searchParams).sort;
+  return redirect({
+    href: { pathname: "/profile", query: { tab: "posts", view: "reposts", ...(typeof sort === "string" ? { sort } : {}) } },
+    locale: await getLocale()
+  });
 }

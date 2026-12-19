@@ -153,6 +153,22 @@ class CommentControllerTest {
 	}
 
 	@Test
+	void anyoneCanReadASingleCommentForDeepLinks() throws Exception {
+		when(commentFeedService.getComment(COMMENT_ID)).thenReturn(response(PARENT_ID, "yanıt"));
+
+		mockMvc.perform(get(COMMENT_URL))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(COMMENT_ID.toString()))
+				.andExpect(jsonPath("$.parentCommentId").value(PARENT_ID.toString()))
+				.andExpect(jsonPath("$.body").value("yanıt"));
+
+		when(commentFeedService.getComment(COMMENT_ID)).thenThrow(new CommentNotFoundException());
+		mockMvc.perform(get(COMMENT_URL)).andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+		mockMvc.perform(get("/api/v1/community/comments/not-a-uuid")).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void invalidPagingParametersAndIdentifiersAreRejected() throws Exception {
 		mockMvc.perform(get(POST_COMMENTS).param("limit", "0")).andExpect(status().isBadRequest());
 		mockMvc.perform(get(POST_COMMENTS).param("limit", "51")).andExpect(status().isBadRequest());

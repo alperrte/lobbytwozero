@@ -10,6 +10,8 @@ import { ShellNotificationsContext, type ShellNotifications } from "@/shared/pro
 import { askPermission, claimAlert, playChime, showBrowserNotification } from "../services/alerts";
 import { notificationApi } from "../services/notification-api";
 import {
+  communityTarget,
+  isCommunityNotification,
   isEventNotification,
   presentEventNotification,
   type EventNotificationTexts
@@ -24,8 +26,9 @@ type Loaded = { owner: string; items: readonly NotificationRecord[] };
 
 const ignore = () => undefined;
 
-/** Etkinlik bildirimi kişi adı göstermez; yalnız mesaj ve arkadaşlık bildirimleri için ad çekilir. */
-const needsName = (item: NotificationRecord) => !isEventNotification(item);
+/** Etkinlik bildirimi ve aktörü gizli (aşağı oy) bildirim kişi adı göstermez; diğerleri için ad çekilir. */
+const needsName = (item: NotificationRecord): item is NotificationRecord & { actorId: string } =>
+  !isEventNotification(item) && item.actorId !== null;
 
 const onScreen = (item: NotificationRecord) =>
   document.visibilityState === "visible" && isViewingConversation(item.subjectId);
@@ -124,7 +127,10 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     (item: NotificationRecord) => {
       const event = presentEventNotification(item, eventTexts);
       if (event) return event.title;
-      const values = { name: names.get(item.actorId) || t("someone"), count: item.count };
+      const values = { name: (item.actorId && names.get(item.actorId)) || t("someone"), count: item.count };
+      if (item.type === "POST_UPVOTED") return t("postUpvoted", { ...values, others: Math.max(0, item.count - 1) });
+      if (item.type === "POST_DOWNVOTED") return t("postDownvoted", { count: item.count });
+      if (item.type === "POST_COMMENTED") return t(item.community?.reply ? "commentReplied" : "postCommented", values);
       if (item.type === "FRIEND_REQUEST") return t("friendRequest", values);
       if (item.type === "FRIEND_REQUEST_ACCEPTED") return t("friendRequestAccepted", values);
       return t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", values);
@@ -136,6 +142,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
   const openTarget = useCallback(
     (item: NotificationRecord) => {
       if (isEventNotification(item)) router.push({ pathname: "/events/[eventId]", params: { eventId: item.subjectId } });
+      else if (isCommunityNotification(item)) router.push(communityTarget(item));
       else if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
       else if (item.type === "FRIEND_REQUEST_ACCEPTED") router.push("/friends");
       else router.push({ pathname: "/messages", query: { c: item.subjectId } });

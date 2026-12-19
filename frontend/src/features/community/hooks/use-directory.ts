@@ -16,6 +16,8 @@ export type Directory<T> = {
   getSnapshot: () => number;
   get: (id: string) => T | null | undefined;
   ensure: (ids: readonly string[]) => void;
+  /** Elde zaten olan kartları (ör. arama sonucu) önbelleğe yazar; aynı kimlik için toplu istek atılmaz. */
+  prime: (entries: ReadonlyArray<readonly [string, T]>) => void;
 };
 
 export function createDirectory<T>(load: (ids: string[]) => Promise<Map<string, T>>): Directory<T> {
@@ -51,6 +53,12 @@ export function createDirectory<T>(load: (ids: string[]) => Promise<Map<string, 
           })
           .finally(() => chunk.forEach((id) => pending.delete(id)));
       }
+    },
+    prime(entries) {
+      const fresh = entries.filter(([id, value]) => cache.get(id) !== value);
+      if (fresh.length === 0) return;
+      fresh.forEach(([id, value]) => cache.set(id, value));
+      publish();
     }
   };
 }
@@ -80,6 +88,11 @@ function useDirectory<T>(directory: Directory<T>, ids: ReadonlyArray<string | nu
 /** Yazar kartları. Profil toplu ucu oturum ister: misafirde istek atılmaz ve yedek etiket gösterilir. */
 export function useAuthors(ids: ReadonlyArray<string | null | undefined>, authenticated: boolean) {
   return useDirectory(authorDirectory, ids, authenticated);
+}
+
+/** Arama sonucundan seçilen oyunun kartını önbelleğe yazar: ad ve kapak, toplu istek beklenmeden görünür. */
+export function primeGames(cards: readonly GameCard[]) {
+  gameDirectory.prime(cards.map((card) => [card.gameId, card] as const));
 }
 
 /** Oyun kartları (anonim uç). */

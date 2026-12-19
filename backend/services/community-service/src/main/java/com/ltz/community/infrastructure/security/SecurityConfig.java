@@ -75,6 +75,8 @@ public class SecurityConfig {
 								"/api/v1/community/posts/*/comments", "/api/v1/community/comments/*/replies",
 								"/api/v1/community/forums", "/api/v1/community/forums/*",
 								"/api/v1/community/games/*/content", "/api/v1/community/games/*/content/*").permitAll()
+						// Yorum derin bağlantısı (bildirimden yoruma): tek yorum misafire de okunur.
+						.requestMatchers(HttpMethod.GET, "/api/v1/community/comments/*").permitAll()
 						.anyRequest().authenticated())
 				.exceptionHandling(handling -> handling
 						.authenticationEntryPoint(problemDetailHandler)

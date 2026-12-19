@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { cn } from "@/shared/utils/cn";
-import { useGames } from "../hooks/use-directory";
+import { primeGames, useGames } from "../hooks/use-directory";
 import { searchGames } from "../services/community-api";
 import { isAbort } from "../services/community-errors";
 import type { GameCard } from "../types/community.types";
@@ -15,6 +15,8 @@ type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 /**
  * Oyun seçici: Game Service yerel katalog araması (`/games/search`, anonim). Seçim yalnız kimliği taşır; geçerliliği
  * Community sunucusu game-service'te doğrular (yoksa/yayında değilse 422). Katalog boşsa dürüst boş durum gösterilir.
+ * Seçilen oyunun adı ve kapağı arama sonucundan önbelleğe yazılır; düzenlemede ya da yenilemede kimlik Game Service'in
+ * toplu kart ucundan (`/games/batch`) çözülür. Ad henüz gelmediyse yedek etiket gösterilir.
  */
 export function GamePicker({
   id,
@@ -64,7 +66,10 @@ export function GamePicker({
           {label}
         </span>
         <div className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-control-border bg-background px-3 py-1.5">
-          <span className="truncate text-sm font-medium text-text-primary">{selected?.title ?? t("selected")}</span>
+          <span className="flex min-w-0 items-center gap-3">
+            <GameCover url={selected?.coverUrl ?? null} />
+            <span className="truncate text-sm font-medium text-text-primary">{selected?.title ?? t("selected")}</span>
+          </span>
           <button type="button" className={cn(actionClass, "shrink-0")} onClick={() => onChange("")} disabled={disabled}>
             {t("clear")}
           </button>
@@ -105,13 +110,15 @@ export function GamePicker({
                 <li key={game.gameId} className="border-b border-border last:border-b-0">
                   <button
                     type="button"
-                    className={cn(buttonClass, "w-full justify-start rounded-none border-0 bg-transparent font-medium")}
+                    className={cn(buttonClass, "w-full justify-start gap-3 rounded-none border-0 bg-transparent font-medium")}
                     onClick={() => {
+                      primeGames([game]);
                       onChange(game.gameId);
                       setQuery("");
                     }}
                   >
-                    {game.title}
+                    <GameCover url={game.coverUrl} />
+                    <span className="truncate">{game.title}</span>
                   </button>
                 </li>
               ))}
@@ -120,5 +127,18 @@ export function GamePicker({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Oyun kapağı küçük resmi (Game Service `coverUrl`, yalnız https). Kapak yoksa aynı boyutta nötr yer tutucu. */
+export function GameCover({ url, className }: { url: string | null; className?: string }) {
+  return (
+    <span aria-hidden className={cn("h-8 w-14 shrink-0 overflow-hidden rounded-sm border border-border bg-surface-elevated", className)}>
+      {url ? (
+        // Dış katalog görseli; boyutu küçük ve sabit, Next görsel vekili bu kaynak için tanımlı değil.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
+      ) : null}
+    </span>
   );
 }

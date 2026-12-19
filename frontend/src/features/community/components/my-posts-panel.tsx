@@ -3,35 +3,35 @@
 import { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useRequireSession } from "@/features/auth";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { useAuthors, useGames } from "../hooks/use-directory";
 import { useMyPosts } from "../hooks/use-my-posts";
 import { useViewer } from "../hooks/use-viewer";
-import { activeFilterCount, filtersFromParams, paramsFromFilters, type MyPostsView } from "../services/my-posts-query";
+import { activeFilterCount, filtersFromParams, MY_POSTS_HREF, myPostsQuery, viewFromParams } from "../services/my-posts-query";
 import { isInvalidRange } from "../services/post-query";
 import { emptyFilters, type PostFilters } from "../types/community.types";
-import { CommunityFrame, NewPostLink } from "./community-frame";
+import { NewPostLink } from "./community-frame";
 import { CommunityIcon } from "./community-icons";
 import { buttonClass, ErrorBlock, LoadingBlock, LoadMore, primaryButtonClass } from "./community-ui";
 import { MyPostsToolbar } from "./my-posts-toolbar";
 import { PostCard } from "./post-card";
 
 /**
- * Gönderilerim (kendi oluşturduğum tüm metin ve görselli gönderiler) ve Yeniden paylaşımlarım alt görünümü. Kartlar Akış ile
- * AYNI `PostCard` bileşenidir; her satırda tek kart bulunur. Süzgeç ve sıralama URL'dedir:
- * detaydan/düzenlemeden dönünce ya da sayfa yenilenince korunur. Liste ve kaydırma konumu bellek içi anlık görüntüden gelir.
+ * Profil → Gönderilerim sekmesi: kendi oluşturduğum tüm metin ve görselli gönderiler ve Yeniden paylaşımlarım alt görünümü.
+ * Büyük sayfa başlığı yoktur (profil sayfası ve sekme adı bağlamı verir). Kartlar Akış ile AYNI `PostCard` bileşenidir;
+ * düzenle/sil yalnız sahibine gösterilir ve sunucu sahipliği ayrıca denetler (bu panel yalnız oturumdaki kullanıcının kendi
+ * kayıtlarını okur). Sekme, görünüm ve süzgeçler profil adresindedir (`/profile?tab=posts&view=reposts&q=…`): detaydan/
+ * düzenlemeden dönünce ya da sayfa yenilenince korunur. Liste ve kaydırma konumu bellek içi anlık görüntüden gelir.
  */
-export function MyPostsScreen({ view }: { view: MyPostsView }) {
+export function MyPostsPanel() {
   const t = useTranslations("Community");
   const tm = useTranslations("Community.mine");
-  const session = useRequireSession();
   const viewer = useViewer();
   const params = useSearchParams();
   const router = useRouter();
+  const view = viewFromParams((key) => params.get(key));
   const filters = useMemo(() => filtersFromParams((key) => params.get(key), view), [params, view]);
-  const pathname = view === "posts" ? "/community/mine" : "/community/mine/reposts";
 
   const list = useMyPosts({ userId: viewer.status === "authenticated" ? viewer.accountId : null, view, filters });
   const authors = useAuthors(
@@ -41,7 +41,7 @@ export function MyPostsScreen({ view }: { view: MyPostsView }) {
   const games = useGames(list.items.flatMap((post) => [post.gameId, post.repostOf?.gameId]));
 
   function change(next: PostFilters) {
-    router.replace({ pathname, query: paramsFromFilters(next) }, { scroll: false });
+    router.replace({ pathname: "/profile", query: myPostsQuery(view, next) }, { scroll: false });
   }
 
   /** Silinen kartın yerine odak komşu kartın yorum düğmesine (yoksa arama alanına) taşınır; odak kaybolmaz. */
@@ -58,19 +58,10 @@ export function MyPostsScreen({ view }: { view: MyPostsView }) {
   const filtered = activeFilterCount(filters) > 0;
   const reposts = view === "reposts";
   // Hiç kayıt yokken (ve süzgeç yokken) arama/filtre/sıralama anlamsızdır; araç çubuğu yalnız boş durumu kalabalıklaştırırdı.
-  const trulyEmpty = session.status === "authenticated" && !list.loading && !list.error && list.items.length === 0 && !list.hasMore && !filtered;
-
-  const action: ReactNode = reposts ? (
-    <Link href="/community/mine" className={cn(buttonClass, "gap-2")}>
-      <span aria-hidden="true">←</span>
-      {tm("backToPosts")}
-    </Link>
-  ) : (
-    <NewPostLink />
-  );
+  const trulyEmpty = viewer.status === "authenticated" && !list.loading && !list.error && list.items.length === 0 && !list.hasMore && !filtered;
 
   let body: ReactNode;
-  if (session.status !== "authenticated" || list.loading) {
+  if (viewer.status !== "authenticated" || list.loading) {
     body = <LoadingBlock rows={3} />;
   } else if (list.error) {
     body = <ErrorBlock error={list.error} retry={list.reload} />;
@@ -128,14 +119,24 @@ export function MyPostsScreen({ view }: { view: MyPostsView }) {
   }
 
   return (
-    <CommunityFrame
-      title={reposts ? tm("repostsTitle") : tm("title")}
-      description={reposts ? tm("repostsDescription") : tm("description")}
-      action={action}
-    >
-      {trulyEmpty ? null : <MyPostsToolbar view={view} filters={filters} onChange={change} />}
+    <div>
+      {reposts ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-semibold text-text-primary">{tm("repostsTitle")}</h2>
+          <Link href={MY_POSTS_HREF} className={cn(buttonClass, "gap-2")}>
+            <span aria-hidden="true">←</span>
+            {tm("backToPosts")}
+          </Link>
+        </div>
+      ) : (
+        <h2 className="sr-only">{tm("title")}</h2>
+      )}
+      {/* Hiç kayıt yokken araç çubuğu gösterilmez; boş durumun kendi "Gönderi oluştur" eylemi vardır. */}
+      {trulyEmpty ? null : (
+        <MyPostsToolbar view={view} filters={filters} onChange={change} action={reposts ? undefined : <NewPostLink inline />} />
+      )}
       {body}
-    </CommunityFrame>
+    </div>
   );
 }
 

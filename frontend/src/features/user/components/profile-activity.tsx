@@ -36,7 +36,7 @@ type Badge = "hidden" | "repost" | "draft" | "removed" | "archived" | "closed" |
 
 /** Her türün tamamının yönetildiği sayfa (düzenleme, silme, filtreler sahibinin özelliğindedir). */
 const allHrefs = {
-  posts: "/community/mine",
+  posts: { pathname: "/profile", query: { tab: "posts" } },
   news: "/news/mine",
   reviews: "/reviews/mine",
   hardwareReviews: "/hardware",

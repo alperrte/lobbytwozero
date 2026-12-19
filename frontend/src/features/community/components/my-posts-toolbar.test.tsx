@@ -77,7 +77,7 @@ describe("Gönderilerim araç çubuğu", () => {
   it("Sözlerim yoktur; Yeniden paylaşımlarım bağlantısı korunur", () => {
     mount();
     expect(screen.queryByRole("link", { name: "Sözlerim" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Yeniden paylaşımlarım" })).toHaveAttribute("href", "/community/mine/reposts");
+    expect(screen.getByRole("link", { name: "Yeniden paylaşımlarım" })).toHaveAttribute("href", JSON.stringify({ pathname: "/profile", query: { tab: "posts", view: "reposts" } }));
   });
 
   it("yeniden paylaşımlar görünümünde de öncelik sıralaması vardır, arama yoktur", () => {

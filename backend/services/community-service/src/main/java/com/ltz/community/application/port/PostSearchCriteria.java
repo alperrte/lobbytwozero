@@ -5,7 +5,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.ltz.community.domain.enums.PostCategory;
-import com.ltz.community.domain.enums.PostSort;
 import com.ltz.community.domain.enums.PostStatus;
 
 /**
@@ -13,7 +12,8 @@ import com.ltz.community.domain.enums.PostStatus;
  * verilirse sıralamaya göre yalnız o konumdan sonraki kayıtlar döner. {@code excludedAuthorIds}, çağıranla engelleme
  * ilişkisi olan yazarlardır (COM-21); gönderileri sonuçtan çıkarılır (boş küme = uygulanmaz). {@code text} verilirse gönderi içeriğinde
  * (büyük/küçük harf duyarsız) aranır; LIKE özel karakterleri kalıcılık katmanında kaçırılır. Filtreler
- * (null = uygulanmaz): {@code gameId}, {@code forumId}, {@code category}, {@code createdFrom} (dahil), {@code createdTo} (hariç).
+ * (null = uygulanmaz): {@code gameId}, {@code forumId}, {@code followerId} (yalnız bu kullanıcının takip ettiği forumların
+ * konuları; forum dışı gönderiler çıkar), {@code category}, {@code createdFrom} (dahil), {@code createdTo} (hariç).
  */
 public record PostSearchCriteria(
 		Set<PostStatus> statuses,
@@ -22,14 +22,18 @@ public record PostSearchCriteria(
 		String text,
 		UUID gameId,
 		UUID forumId,
+		UUID followerId,
 		PostCategory category,
 		Instant createdFrom,
 		Instant createdTo,
-		PostSort sort,
+		FeedOrder sort,
 		FeedPosition after,
 		int limit) {
 
-	/** Bir sayfanın son kaydının konumu; {@code score} yalnız POPULAR sıralamasında anlamlıdır. */
-	public record FeedPosition(Instant createdAt, UUID id, int score) {
+	/**
+	 * Bir sayfanın son kaydının konumu: sıralamada kullanılabilecek bütün anahtar değerleri. {@code score} popülerlik
+	 * skoru, {@code likes} yukarı oy, {@code reposts} görünür repost sayısıdır; yalnız sıralamada bulunanlar anlamlıdır.
+	 */
+	public record FeedPosition(Instant createdAt, UUID id, int score, int likes, int reposts) {
 	}
 }

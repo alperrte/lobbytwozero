@@ -12,12 +12,17 @@ const POST = "2d7f8b2a-3e4f-4a6b-8c1d-2e3f4a5b6c7d";
 vi.mock("@/features/auth", () => ({
   useRequireSession: () => ({ status: "authenticated", me: { accountId: "0b5d6f0e-1c2d-4e3f-8a9b-0c1d2e3f4a5b" } })
 }));
+const search = { value: new URLSearchParams() };
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => "/tr/profil",
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => search.value,
+  useRouter: () => ({ replace, push: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
   redirect: vi.fn(),
   permanentRedirect: vi.fn()
 }));
+// Gönderilerim paneli Community'nin kendi testlerinde doğrulanır; burada yalnız sekme bağlantısı sınanır.
+vi.mock("@/features/community", () => ({ MyPostsPanel: () => <p>gönderilerim-paneli</p> }));
 vi.mock("@/features/performance/components/my-experiences", () => ({
   MyExperiences: ({ accountId }: { accountId: string }) => <p>deneyimler:{accountId}</p>
 }));
@@ -101,6 +106,8 @@ function openTab(name: string) {
 
 beforeEach(() => {
   apiRequest.mockReset();
+  replace.mockReset();
+  search.value = new URLSearchParams();
 });
 afterEach(cleanup);
 
@@ -133,6 +140,26 @@ describe("ProfileView", () => {
     expect(await openTab(tr.Profile.tabs.friends).findByText(tr.Profile.friendsTab.empty)).toBeInTheDocument();
     expect(await openTab(tr.Profile.tabs.hardware).findByRole("link", { name: tr.Profile.hardware.add }))
       .toBeInTheDocument();
+  });
+
+  it("Gönderilerim profil sekmesidir: adresten açılır, sekme değişince adres temizlenir", async () => {
+    search.value = new URLSearchParams("tab=posts&q=harita");
+    serve(empty);
+    renderIt();
+    await screen.findByText("@ada_01");
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent(tr.Profile.tabs.posts);
+    expect(within(screen.getByRole("tabpanel")).getByText("gönderilerim-paneli")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: tr.Profile.tabs.overview }));
+    expect(replace).toHaveBeenLastCalledWith("/tr/profil", { scroll: false });
+  });
+
+  it("Gönderilerim sekmesine geçince sekme adrese yazılır (geri dönüşte aynı sekme açılır)", async () => {
+    serve(empty);
+    renderIt();
+    await screen.findByText("merhaba");
+    expect(openTab(tr.Profile.tabs.posts).getByText("gönderilerim-paneli")).toBeInTheDocument();
+    expect(replace).toHaveBeenLastCalledWith("/tr/profil?tab=posts", { scroll: false });
   });
 
   it("sekmeler ok, Home ve End tuşlarıyla gezilir", async () => {

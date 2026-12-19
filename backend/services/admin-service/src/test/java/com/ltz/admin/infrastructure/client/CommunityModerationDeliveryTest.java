@@ -37,8 +37,9 @@ class CommunityModerationDeliveryTest {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
         var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, "fixture-client", new MockEnvironment());
-        var first = new Pending(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "HIDE", Instant.EPOCH, 1);
-        var retry = new Pending(first.id(), first.caseId(), first.postId(), first.action(), first.createdAt(), 2);
+        var first = new Pending(UUID.randomUUID(), UUID.randomUUID(), "POST", UUID.randomUUID(), "HIDE", Instant.EPOCH, 1);
+        var retry = new Pending(first.id(), first.caseId(), first.targetType(), first.targetId(), first.action(),
+                first.createdAt(), 2);
         when(store.claim()).thenReturn(Optional.of(first)).thenReturn(Optional.of(retry));
 
         server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
@@ -47,7 +48,7 @@ class CommunityModerationDeliveryTest {
         server.expect(requestTo(COMMUNITY + "/internal/events"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer fixture-token"))
                 .andExpect(jsonPath("$.eventId").value(first.id().toString()))
-                .andExpect(jsonPath("$.payload.targetId").value(first.postId().toString()))
+                .andExpect(jsonPath("$.payload.targetId").value(first.targetId().toString()))
                 .andRespond(withServerError());
         server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
                 .andRespond(withSuccess("{\"accessToken\":\"fixture-token\"}", MediaType.APPLICATION_JSON));
@@ -64,6 +65,32 @@ class CommunityModerationDeliveryTest {
         var order = inOrder(store);
         order.verify(store).defer(first);
         order.verify(store).applied(retry);
+        server.verify();
+    }
+
+    @Test
+    void aCommentDismissalIsDeliveredWithItsTargetTypeAndAction() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, "fixture-client", new MockEnvironment());
+        var pending = new Pending(UUID.randomUUID(), UUID.randomUUID(), "COMMENT", UUID.randomUUID(), "DISMISS",
+                Instant.EPOCH, 1);
+        when(store.claim()).thenReturn(Optional.of(pending));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"fixture-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(COMMUNITY + "/internal/events"))
+                .andExpect(jsonPath("$.aggregateId").value(pending.targetId().toString()))
+                .andExpect(jsonPath("$.payload.targetType").value("COMMENT"))
+                .andExpect(jsonPath("$.payload.targetId").value(pending.targetId().toString()))
+                .andExpect(jsonPath("$.payload.action").value("DISMISS"))
+                .andRespond(withSuccess("{\"eventId\":\"" + pending.id() + "\",\"outcome\":\"PROCESSED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        delivery.deliverNext();
+
+        verify(store).applied(pending);
         server.verify();
     }
 

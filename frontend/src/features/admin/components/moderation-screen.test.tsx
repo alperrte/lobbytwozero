@@ -8,7 +8,8 @@ import { ModerationScreen } from "./moderation-screen";
 const mocks = vi.hoisted(() => ({
   roles: ["MODERATOR"],
   api: vi.fn(),
-  fetchPost: vi.fn()
+  fetchPost: vi.fn(),
+  target: vi.fn()
 }));
 
 vi.mock("@/features/auth", () => ({
@@ -19,11 +20,16 @@ vi.mock("@/shared/lib/api/client", async (importOriginal) => ({
   apiRequest: mocks.api
 }));
 vi.mock("@/features/community/services/community-api", () => ({ fetchPost: mocks.fetchPost }));
+vi.mock("@/features/community/services/community-admin-api", () => ({ communityAdminApi: { target: mocks.target } }));
+vi.mock("@/features/community/services/comment-chain", () => ({
+  commentHref: (postId: string, commentId: string) => ({ pathname: `/community/posts/${postId}#${commentId}` })
+}));
 vi.mock("@/shared/lib/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: { pathname: string } }) => <a href={href.pathname}>{children}</a>
 }));
 
-const caseRow = { id: "case-1", postId: "post-1", authorId: "author-1", reportCount: 2, status: "OPEN", pendingAction: null, failedAction: null };
+const caseRow = { id: "case-1", targetType: "POST", targetId: "post-1", postId: "post-1", authorId: "author-1", reportCount: 2, status: "OPEN", pendingAction: null, failedAction: null };
+const commentRow = { ...caseRow, id: "case-2", targetType: "COMMENT", targetId: "comment-1", postId: null };
 
 function mount() {
   render(<NextIntlClientProvider locale="en" messages={en}><ModerationScreen /></NextIntlClientProvider>);
@@ -33,6 +39,7 @@ beforeEach(() => {
   mocks.roles = ["MODERATOR"];
   mocks.api.mockReset();
   mocks.fetchPost.mockReset();
+  mocks.target.mockReset();
   document.cookie = "XSRF-TOKEN=test-csrf; path=/";
 });
 afterEach(() => {
@@ -120,6 +127,52 @@ describe("Community moderation screen", () => {
     mount();
     expect(await screen.findByText(/could not be delivered to Community/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hide post" })).toBeEnabled();
+  });
+
+  it("previews a reported comment from Community and hides it with a comment decision", async () => {
+    mocks.api.mockResolvedValueOnce([commentRow]).mockResolvedValueOnce({ applyStatus: "PENDING_APPLY" })
+      .mockResolvedValueOnce([{ ...commentRow, pendingAction: "HIDE" }]);
+    mocks.target.mockResolvedValue({ targetType: "COMMENT", targetId: "comment-1", postId: "post-9", body: "Rude reply" });
+    mount();
+    expect(await screen.findByText("Community comment comment-1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide post" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reveal comment preview" }));
+    expect(mocks.target).toHaveBeenCalledWith("COMMENT", "comment-1");
+    expect(mocks.fetchPost).not.toHaveBeenCalled();
+    expect(await screen.findByText("Rude reply")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the comment in its post" })).toHaveAttribute("href", "/community/posts/post-9#comment-1");
+    fireEvent.change(screen.getByRole("textbox", { name: "Decision reason" }), { target: { value: "Abusive reply" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hide comment" }));
+    await waitFor(() => expect(mocks.api).toHaveBeenCalledWith("/api/v1/admin/moderation/cases/case-2/actions", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ action: "HIDE", reason: "Abusive reply" })
+    })));
+    expect(await screen.findByText("Waiting for Community to apply the decision.")).toBeInTheDocument();
+  });
+
+  it("dismisses a report without hiding the content", async () => {
+    mocks.api.mockResolvedValueOnce([caseRow]).mockResolvedValueOnce({ applyStatus: "PENDING_APPLY" })
+      .mockResolvedValueOnce([{ ...caseRow, pendingAction: "DISMISS" }]);
+    mount();
+    fireEvent.change(await screen.findByRole("textbox", { name: "Decision reason" }), { target: { value: "No rule was broken" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss report" }));
+    await waitFor(() => expect(mocks.api).toHaveBeenCalledWith("/api/v1/admin/moderation/cases/case-1/actions", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ action: "DISMISS", reason: "No rule was broken" })
+    })));
+  });
+
+  it("shows a dismissed case without a decision form", async () => {
+    mocks.api.mockResolvedValueOnce([{ ...commentRow, status: "DISMISSED" }]);
+    mount();
+    expect(await screen.findByText(/Report dismissed/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reveal comment preview" })).not.toBeInTheDocument();
+  });
+
+  it("offers no decision form on the moderator's own comment", async () => {
+    mocks.api.mockResolvedValueOnce([{ ...commentRow, authorId: "moderator-1" }]);
+    mount();
+    expect(await screen.findByText("You cannot decide on your own comment.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide comment" })).not.toBeInTheDocument();
   });
 
   it("offers no decision form on the moderator's own post", async () => {

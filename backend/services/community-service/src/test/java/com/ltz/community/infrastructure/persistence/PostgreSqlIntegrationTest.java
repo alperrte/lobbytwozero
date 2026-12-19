@@ -78,6 +78,10 @@ public abstract class PostgreSqlIntegrationTest {
 
 	@DynamicPropertySource
 	static void configurePostgres(DynamicPropertyRegistry registry) {
+		// Relay üretimde varsayılan açıktır; entegrasyon testlerinde zamanlanmış teslim çalışmaz (bağlamlar arasında aynı
+		// veritabanını paylaşan arka plan işi olmasın). Teslim OutboxDispatcher testlerinde doğrudan, zamanlama ve açma
+		// koşulu OutboxRelayTest'te denenir.
+		registry.add("ltz.outbox.relay.enabled", () -> "false");
 		if (SCRATCH_URL != null) {
 			registry.add("spring.datasource.url", () -> SCRATCH_URL);
 			return;

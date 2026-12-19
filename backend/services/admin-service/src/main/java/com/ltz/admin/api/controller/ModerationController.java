@@ -8,6 +8,7 @@ import com.ltz.admin.application.service.CommunityModeration;
 import com.ltz.admin.application.service.CommunityModeration.Action;
 import com.ltz.admin.application.service.CommunityModeration.Case;
 import com.ltz.admin.application.service.CommunityModeration.Decision;
+import com.ltz.admin.application.service.CommunityModeration.TargetType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -55,10 +56,20 @@ public class ModerationController {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         }
         var report = event.payload();
-        if (!"POST".equals(report.targetType())) return new EventResult(event.eventId(), "IGNORED");
-        boolean inserted = moderation.report(event.eventId(), report.reportId(), report.targetId(),
+        TargetType targetType = targetType(report.targetType());
+        if (targetType == null) return new EventResult(event.eventId(), "IGNORED");
+        boolean inserted = moderation.report(event.eventId(), report.reportId(), targetType, report.targetId(),
                 report.targetAuthorId(), event.occurredAt());
         return new EventResult(event.eventId(), inserted ? "PROCESSED" : "DUPLICATE");
+    }
+
+    /** Community'nin gönderi ve yorum raporları vakaya dönüşür; bilinmeyen hedef türü yok sayılır. */
+    private static TargetType targetType(String value) {
+        return switch (value) {
+            case "POST" -> TargetType.POST;
+            case "COMMENT" -> TargetType.COMMENT;
+            default -> null;
+        };
     }
 
     public record DecisionRequest(@NotNull Action action, @NotBlank @Size(max = 500) String reason) { }

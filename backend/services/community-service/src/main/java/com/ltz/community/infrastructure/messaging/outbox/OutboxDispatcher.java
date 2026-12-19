@@ -111,7 +111,7 @@ public class OutboxDispatcher {
 	private static Target targetOf(String eventType) {
 		return switch (eventType) {
 			case "ContentReported" -> Target.ADMIN;
-			case "CommentCreated", "PostLiked", "PostReposted" -> Target.NOTIFICATION;
+			case "CommentCreated", "PostLiked", "PostDownvoted", "PostReposted" -> Target.NOTIFICATION;
 			default -> throw new UnroutableEventException("No delivery target for event type " + eventType, null);
 		};
 	}

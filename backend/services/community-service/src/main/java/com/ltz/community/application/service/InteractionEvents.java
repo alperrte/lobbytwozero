@@ -24,10 +24,12 @@ public class InteractionEvents {
 	static final String EVENT_COMMENT_CREATED = "CommentCreated";
 	static final String EVENT_POST_LIKED = "PostLiked";
 	static final String EVENT_POST_REPOSTED = "PostReposted";
+	static final String EVENT_POST_DOWNVOTED = "PostDownvoted";
 	static final String AGGREGATE_POST = "POST";
 	static final String AGGREGATE_COMMENT = "COMMENT";
 	private static final String POST_ID = "postId";
 	private static final String ACTOR_ID = "actorId";
+	private static final String RECIPIENT_ID = "recipientId";
 
 	private final DomainEventPublisher eventPublisher;
 
@@ -37,7 +39,8 @@ public class InteractionEvents {
 
 	/**
 	 * Alıcılar gönderinin sahibi ve (yanıtsa) üst yorumun yazarıdır; yorumu yazan kişi ve aynı kişiyi ikinci kez
-	 * bildirmemek için tekrarlar çıkarılır.
+	 * bildirmemek için tekrarlar çıkarılır. {@code parentAuthorId} (yanıt değilse {@code null}) notification-service'in
+	 * üst yorumun yazarına "yorumuna yanıt" bildirimi göstermesi içindir.
 	 */
 	public void commentCreated(Comment comment, Post post, Comment parent) {
 		UUID actorId = comment.getAuthorId();
@@ -53,6 +56,7 @@ public class InteractionEvents {
 		payload.put("commentId", comment.getId());
 		payload.put(POST_ID, comment.getPostId());
 		payload.put("parentCommentId", comment.getParentCommentId());
+		payload.put("parentAuthorId", parent == null ? null : parent.getAuthorId());
 		payload.put(ACTOR_ID, actorId);
 		payload.put("recipientIds", recipients);
 		payload.put("isReply", parent != null);
@@ -66,8 +70,23 @@ public class InteractionEvents {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put(POST_ID, post.getId());
 		payload.put(ACTOR_ID, actorId);
-		payload.put("recipientId", post.getAuthorId());
+		payload.put(RECIPIENT_ID, post.getAuthorId());
 		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_LIKED, payload);
+	}
+
+	/**
+	 * Aşağı oy bildirimi. Yük {@code PostLiked} ile aynıdır; oyu verenin kimliğinin alıcıya gösterilip gösterilmeyeceği
+	 * notification-service'in kararıdır (Community önerisi: anonim gösterim, bkz. notification-service talep REQ-02).
+	 */
+	public void postDownvoted(Post post, UUID actorId) {
+		if (post.isOwnedBy(actorId)) {
+			return;
+		}
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put(POST_ID, post.getId());
+		payload.put(ACTOR_ID, actorId);
+		payload.put(RECIPIENT_ID, post.getAuthorId());
+		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_DOWNVOTED, payload);
 	}
 
 	public void postReposted(Post original, Post repost) {
@@ -78,7 +97,7 @@ public class InteractionEvents {
 		payload.put(POST_ID, original.getId());
 		payload.put("repostId", repost.getId());
 		payload.put(ACTOR_ID, repost.getAuthorId());
-		payload.put("recipientId", original.getAuthorId());
+		payload.put(RECIPIENT_ID, original.getAuthorId());
 		eventPublisher.publish(AGGREGATE_POST, original.getId(), EVENT_POST_REPOSTED, payload);
 	}
 

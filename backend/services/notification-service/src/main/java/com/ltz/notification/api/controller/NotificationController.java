@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.notification.api.dto.response.NotificationPageResponse;
 import com.ltz.notification.api.dto.response.UnreadCountResponse;
+import com.ltz.notification.application.service.CommunityNotificationHandler;
 import com.ltz.notification.application.service.NotificationPage;
 import com.ltz.notification.application.service.NotificationService;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
@@ -37,9 +38,16 @@ public class NotificationController {
         NotificationPage page = notifications.list(AuthenticatedUser.id(token), unread, cursor, limit);
         return new NotificationPageResponse(page.items().stream()
                 .map(row -> new NotificationPageResponse.Item(row.id(), row.type(), row.subjectId(),
-                        row.conversationType(), row.actorId(), row.count(), row.read(), row.createdAt(),
-                        row.updatedAt(), event(row.event())))
+                        row.conversationType(),
+                        CommunityNotificationHandler.hidesActor(row.type()) ? null : row.actorId(), row.count(),
+                        row.read(), row.createdAt(), row.updatedAt(), event(row.event()),
+                        community(row.community())))
                 .toList(), page.nextCursor());
+    }
+
+    private static NotificationPageResponse.Community community(NotificationRepository.CommunityDetails details) {
+        return details == null ? null
+                : new NotificationPageResponse.Community(details.postId(), details.commentId(), details.reply());
     }
 
     private static NotificationPageResponse.Event event(NotificationRepository.EventDetails details) {

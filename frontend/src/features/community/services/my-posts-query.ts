@@ -49,6 +49,23 @@ export function paramsFromFilters(filters: PostFilters): Record<string, string> 
   return params;
 }
 
+/**
+ * "Gönderilerim" profil sekmesidir (Profil → Gönderilerim). Sekme ve görünüm adreste tutulur ki detaydan/düzenlemeden
+ * geri dönünce ya da sayfa yenilenince aynı sekme ve süzgeçler açılsın. Eski `/community/mine` adresleri buraya yönlenir.
+ */
+export const MY_POSTS_TAB = "posts";
+export const MY_POSTS_HREF = { pathname: "/profile", query: { tab: MY_POSTS_TAB } } as const;
+export const MY_REPOSTS_HREF = { pathname: "/profile", query: { tab: MY_POSTS_TAB, view: "reposts" } } as const;
+
+export function viewFromParams(get: (key: string) => string | null): MyPostsView {
+  return get("view") === "reposts" ? "reposts" : "posts";
+}
+
+/** Profil adresinin sorgusu: sekme + görünüm + süzgeçler (varsayılanlar yazılmaz). */
+export function myPostsQuery(view: MyPostsView, filters: PostFilters): Record<string, string> {
+  return { tab: MY_POSTS_TAB, ...(view === "reposts" ? { view: "reposts" } : {}), ...paramsFromFilters(filters) };
+}
+
 /** Etkin süzgeç sayısı ("Filtrele (2)"); sıralama süzgeç sayılmaz. */
 export function activeFilterCount(filters: PostFilters): number {
   return [filters.q.trim(), filters.gameId, filters.category, filters.fromDate, filters.toDate].filter(Boolean).length;

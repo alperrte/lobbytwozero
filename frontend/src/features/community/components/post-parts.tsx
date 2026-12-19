@@ -82,6 +82,24 @@ export function GameChip({ gameId, lookups }: { gameId: string | null | undefine
   );
 }
 
+/**
+ * Forum konusunun forumu: forum adı forum sayfasına bağlantıdır. Eski sunucu forum özetini göndermezse (yalnız `forumId`)
+ * genel "Forum" etiketi gösterilir; ad uydurulmaz.
+ */
+export function ForumChip({ forumId, title }: { forumId: string | null | undefined; title?: string | null }) {
+  const t = useTranslations("Community.forum");
+  if (!forumId) return null;
+  return (
+    <Link
+      href={{ pathname: "/community/forums/[forumId]", params: { forumId } }}
+      className={cn(chipClass, "border-primary/40 text-text-primary transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus")}
+    >
+      <Icon name="messages" className="size-3.5 shrink-0 text-brand-text" />
+      <span className="truncate">{title?.trim() || t("chipFallback")}</span>
+    </Link>
+  );
+}
+
 /** Gönderi görseli: sunucunun bildirdiği boyutlar yerleşimi sabitler; yüklenemezse yer tutucu gösterilir. */
 export function PostImageView({ image, index, className }: { image: PostImage; index: number; className?: string }) {
   const t = useTranslations("Community.images");

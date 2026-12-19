@@ -23,7 +23,8 @@ import { PostImageView } from "./post-parts";
 
 /**
  * Gönderi düzenleme (yalnız sahip; yetkiyi sunucu denetler). Metin/kategori/başlık `PATCH`, oyun bağlantısı `PUT/DELETE
- * /game`, görseller ayrı uçlardır. Başlık yalnız türlü içerikte, oyun bağlantısı forum konusunda düzenlenemez.
+ * /game`, görseller ayrı uçlardır. Başlık türlü içerikte ve forum konusunda düzenlenir (başlıksız eski konu boş bırakılabilir,
+ * var olan başlık silinemez); oyun bağlantısı forum konusunda düzenlenemez.
  * Adımlar sırayla çalışır ve idempotenttir: kısmen başarısız kayıtta yeniden denemek güvenlidir.
  */
 export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone: (post: PostView) => void; onCancel: () => void }) {
@@ -42,7 +43,10 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
 
   const typed = post.contentType !== null;
   const inForum = post.forumId !== null;
-  const titleIssue = typed ? validateTitle(heading) : null;
+  // Başlıksız (V186 öncesi) konu boş kalabilir; başlığı olan konu ve türlü içerik boş başlıkla kaydedilemez.
+  const titled = typed || inForum;
+  const titleOptional = inForum && !typed && post.title === null && heading.trim() === "";
+  const titleIssue = titled && !titleOptional ? validateTitle(heading) : null;
   const sourceLink = easterEgg && source.trim() ? easterEggSource(source.trim()) : null;
   const sourceInvalid = easterEgg && !!source.trim() && !sourceLink;
   const payloadBody = sourceLink ? easterEggBody(body, sourceLink) : body.trim();
@@ -58,7 +62,7 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
   const save = useAction(async () => {
     await updatePost(post.id, {
       body: payloadBody,
-      ...(typed ? { title: heading.trim() } : {}),
+      ...(titled && !titleOptional ? { title: heading.trim() } : {}),
       ...(!typed && !inForum && category !== post.category ? { category } : {})
     });
     if (!inForum && gameId !== (post.gameId ?? "")) {
@@ -105,12 +109,12 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
         {touched && sourceInvalid && <FieldError id={`${id}-source-error`}>{t("form.easterSourceInvalid")}</FieldError>}
       </div>}
 
-      {typed ? (
+      {titled ? (
         <div>
           <label htmlFor={`${id}-title`} className="mb-1.5 block text-sm font-medium text-text-primary">
             {t("form.titleLabel")}
           </label>
-          <input id={`${id}-title`} value={heading} onChange={(event) => setHeading(event.target.value)} aria-invalid={touched && titleIssue ? true : undefined} aria-describedby={touched && titleIssue ? `${id}-title-error` : undefined} className={inputClass} />
+          <input id={`${id}-title`} value={heading} onChange={(event) => setHeading(event.target.value)} maxLength={LIMITS.title} aria-invalid={touched && titleIssue ? true : undefined} aria-describedby={touched && titleIssue ? `${id}-title-error` : undefined} className={inputClass} />
           {touched && titleIssue ? <FieldError id={`${id}-title-error`}>{t(`form.error.${titleIssue}`, { max: LIMITS.title })}</FieldError> : null}
         </div>
       ) : null}

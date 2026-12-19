@@ -58,7 +58,7 @@ class UserPostControllerTest {
 		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
 		verify(postFeedService).listUserPosts(eq(USER_ID), captured.capture());
 		assertThat(captured.getValue().limit()).isEqualTo(5);
-		assertThat(captured.getValue().sort()).isEqualTo(PostSort.OLDEST);
+		assertThat(captured.getValue().sort()).containsExactly(PostSort.OLDEST);
 	}
 
 	@Test

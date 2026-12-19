@@ -32,6 +32,22 @@ export function remainingText(
   return minutes === 0 ? texts.hours(hours) : `${texts.hours(hours)} ${texts.minutes(minutes)}`;
 }
 
+export function isCommunityNotification(item: Pick<NotificationRecord, "type">): boolean {
+  return item.type === "POST_UPVOTED" || item.type === "POST_DOWNVOTED" || item.type === "POST_COMMENTED";
+}
+
+/**
+ * Topluluk bildiriminin açacağı yer: oy bildirimi gönderiyi, yorum bildirimi gönderiyi ve hedef yorumu
+ * (`?comment=`) açar. Bağlantıyı sunucu üretmez; erişim kararı gönderi ve yorum açılırken Community'dedir.
+ */
+export function communityTarget(item: NotificationRecord) {
+  const postId = item.community?.postId ?? item.subjectId;
+  const commentId = item.type === "POST_COMMENTED" ? item.community?.commentId : undefined;
+  return commentId
+    ? ({ pathname: "/community/posts/[postId]", params: { postId }, query: { comment: commentId } } as const)
+    : ({ pathname: "/community/posts/[postId]", params: { postId } } as const);
+}
+
 export function isEventNotification(item: Pick<NotificationRecord, "type">): boolean {
   return item.type === "EVENT_REMINDER" || item.type === "EVENT_CANCELLED" || item.type === "EVENT_UPDATED";
 }

@@ -117,8 +117,8 @@ class InteractionEventsIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(created).hasSize(1);
 		assertThat(created.getFirst()).containsEntry("aggregate_type", "COMMENT").containsEntry("aggregate_id", comment.id());
 		String payload = (String) created.getFirst().get("payload");
-		assertThat(payload).contains(author.toString(), visitor.toString(), "\"isReply\": false")
-				.doesNotContain("özel yorum metni");
+		assertThat(payload).contains(author.toString(), visitor.toString(), "\"isReply\": false",
+				"\"parentAuthorId\": null").doesNotContain("özel yorum metni");
 	}
 
 	@Test
@@ -132,7 +132,8 @@ class InteractionEventsIntegrationTest extends PostgreSqlIntegrationTest {
 		comments.createComment(post.getId(), new CreateCommentRequest("yanıt", parent.id()));
 
 		String payload = (String) events("CommentCreated").getLast().get("payload");
-		assertThat(payload).contains(author.toString(), commenter.toString(), "\"isReply\": true");
+		assertThat(payload).contains(author.toString(), commenter.toString(), "\"isReply\": true",
+				"\"parentAuthorId\": \"" + commenter + "\"");
 		assertThat(payload.split(author.toString(), -1)).hasSize(2);
 	}
 

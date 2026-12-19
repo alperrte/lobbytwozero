@@ -101,7 +101,7 @@ class BlockEffectsIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	private static PostFeedRequest search(String q) {
-		return new PostFeedRequest(q, null, null, null, null, null, null, null, null);
+		return new PostFeedRequest(q, null, null, null, null, null, null, null, null, null);
 	}
 
 	private List<UUID> feedIds() {
@@ -189,9 +189,12 @@ class BlockEffectsIntegrationTest extends PostgreSqlIntegrationTest {
 				.containsExactlyInAnyOrder(fromBystander.id(), mine.id());
 		assertThatThrownBy(() -> replyTo(postId, blockedCommentId)).isInstanceOf(CommentNotFoundException.class);
 		assertThatThrownBy(() -> commentFeed.listReplies(blockedCommentId, FIRST_PAGE)).isInstanceOf(CommentNotFoundException.class);
+		// Bildirimden derin bağlantı da engelleme kuralını aşamaz.
+		assertThatThrownBy(() -> commentFeed.getComment(blockedCommentId)).isInstanceOf(CommentNotFoundException.class);
 
 		asGuest();
 		assertThat(commentFeed.listComments(postId, FIRST_PAGE).items()).hasSize(3);
+		assertThat(commentFeed.getComment(blockedCommentId).body()).isEqualTo("engellenenin yorumu");
 	}
 
 	private void replyTo(UUID postId, UUID parentId) {

@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/tr/topluluk/gonderi/p" 
 vi.mock("../services/community-api", () => ({
   fetchComments: vi.fn(),
   fetchReplies: vi.fn(),
+  fetchComment: vi.fn(),
   createComment: vi.fn(),
   updateComment: vi.fn(),
   deleteComment: vi.fn(),
@@ -46,10 +47,10 @@ function comment(id: string, patch: Partial<CommentView> = {}): CommentView {
   };
 }
 
-function mount(viewer: Viewer, onCountChange = vi.fn()) {
+function mount(viewer: Viewer, onCountChange = vi.fn(), focusCommentId: string | null = null) {
   render(
     <NextIntlClientProvider locale="tr" messages={tr}>
-      <CommentsSection postId="p" viewer={viewer} onCountChange={onCountChange} />
+      <CommentsSection postId="p" viewer={viewer} onCountChange={onCountChange} focusCommentId={focusCommentId} />
     </NextIntlClientProvider>
   );
   return onCountChange;
@@ -135,5 +136,60 @@ describe("Community yorumları", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Sil" }));
     await waitFor(() => expect(screen.queryByText("Benim yanıtım")).toBeNull());
     expect(onCount).toHaveBeenCalledWith(-1);
+  });
+
+  describe("bildirimden yorum bağlantısı", () => {
+    const scrollIntoView = vi.fn();
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = scrollIntoView;
+      vi.mocked(api.fetchComments).mockResolvedValue({ items: [comment("kok")], nextCursor: null });
+    });
+
+    it("yanıtın zincirini (üst yorum → hedef) en üstte gösterir, hedefe kaydırır, odaklar ve vurgular", async () => {
+      vi.mocked(api.fetchComment).mockImplementation(async (id: string) =>
+        id === "hedef" ? comment("hedef", { parentCommentId: "kok" }) : comment("kok", { replyCount: 1 })
+      );
+      mount(member, vi.fn(), "hedef");
+      const block = within(await screen.findByRole("region", { name: "Bildirimdeki yorum" }));
+      expect(await block.findByText("Yorum hedef")).toBeInTheDocument();
+      expect(block.getByText("Yorum kok")).toBeInTheDocument();
+      const target = document.getElementById("comment-hedef") as HTMLElement;
+      expect(target).toHaveAttribute("data-highlighted", "true");
+      expect(target.contains(screen.getAllByText("Yorum hedef")[0]!)).toBe(true);
+      await waitFor(() => expect(document.activeElement).toBe(target));
+      expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+      expect(api.fetchComment).toHaveBeenCalledWith("hedef", expect.anything());
+      expect(api.fetchComment).toHaveBeenCalledWith("kok", expect.anything());
+    });
+
+    it("erişilemeyen yorum (404) için açık mesaj gösterir; diğer yorumlar yine listelenir", async () => {
+      vi.mocked(api.fetchComment).mockRejectedValue(new ApiHttpError(404));
+      mount(member, vi.fn(), "yok");
+      expect(await screen.findByText("Yorum görüntülenemiyor")).toBeInTheDocument();
+      expect(await screen.findByText("Yorum kok")).toBeInTheDocument();
+    });
+
+    it("başka gönderiye ait yorum bulunamadı sayılır", async () => {
+      vi.mocked(api.fetchComment).mockResolvedValue(comment("baska", { postId: "baska-gonderi" }));
+      mount(member, vi.fn(), "baska");
+      expect(await screen.findByText("Yorum görüntülenemiyor")).toBeInTheDocument();
+    });
+
+    it("silinmiş yorum için ayrı mesaj gösterir", async () => {
+      vi.mocked(api.fetchComment).mockResolvedValue(comment("silindi", { status: "DELETED", body: null, authorId: null }));
+      mount(guest, vi.fn(), "silindi");
+      expect(await screen.findByText("Yorum silinmiş")).toBeInTheDocument();
+      expect(document.getElementById("comment-silindi")).toBeNull();
+    });
+
+    it("üst yorum artık görüntülenemiyorsa hedef yine gösterilir", async () => {
+      vi.mocked(api.fetchComment).mockImplementation(async (id: string) => {
+        if (id === "hedef") return comment("hedef", { parentCommentId: "gizli" });
+        throw new ApiHttpError(404);
+      });
+      mount(member, vi.fn(), "hedef");
+      expect(await screen.findByText("Yorum hedef")).toBeInTheDocument();
+      expect(document.getElementById("comment-hedef")).not.toBeNull();
+    });
   });
 });

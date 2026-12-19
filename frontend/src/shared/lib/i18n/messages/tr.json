@@ -4,15 +4,21 @@
     "reports": "{count} rapor",
     "author": "Yazar kimliği {id}",
     "post": "Topluluk gönderisi {id}",
+    "comment": "Topluluk yorumu {id}",
     "game": "Oyunu aç",
     "OPEN": "Görünür",
     "RESOLVED": "Gizli",
     "HIDE": "Gönderiyi gizle",
     "RESTORE": "Gönderiyi geri aç",
+    "DISMISSED": "Rapor reddedildi",
+    "HIDE_COMMENT": "Yorumu gizle",
+    "RESTORE_COMMENT": "Yorumu geri aç",
+    "DISMISS": "Raporu reddet",
     "reason": "Karar gerekçesi",
     "queued": "Community kararın uygulanmasını bekliyor.",
     "deliveryFailed": "Son karar Community'ye iletilemedi ve iptal edildi. Yeniden karar verebilirsiniz.",
     "ownContent": "Kendi gönderiniz için karar veremezsiniz.",
+    "ownComment": "Kendi yorumunuz için karar veremezsiniz.",
     "accepted": "Karar kaydedildi.",
     "failed": "Karar kaydedilemedi. Listeyi yenileyip tekrar deneyin.",
     "refresh": "Listeyi yenile",
@@ -23,6 +29,9 @@
     "reveal": "Gönderi önizlemesini aç",
     "closePreview": "Önizlemeyi gizle",
     "previewUnavailable": "Gönderi önizlemesi kullanılamıyor.",
+    "revealComment": "Yorum önizlemesini aç",
+    "commentPreviewUnavailable": "Yorum önizlemesi kullanılamıyor.",
+    "openComment": "Yorumu gönderide aç",
     "pagination": "Rapor sayfaları",
     "previous": "Önceki",
     "next": "Sonraki"
@@ -2626,6 +2635,7 @@
       "label": "Profil bölümleri",
       "overview": "Genel",
       "activity": "Aktivite",
+      "posts": "Gönderilerim",
       "games": "Oyunlar",
       "hardware": "Donanım",
       "hardwareReviews": "Donanım Değerlendirmelerim",
@@ -3343,10 +3353,9 @@
   "Community": {
     "nav": {
       "label": "Topluluk bölümleri",
-      "feed": "Akış",
-      "forums": "Topluluk",
-      "mine": "Gönderilerim",
-      "newPost": "Gönderi oluştur"
+      "newPost": "Gönderi oluştur",
+      "all": "Tümü",
+      "following": "Takip ettiklerim"
     },
     "meta": {
       "feed": {
@@ -3356,10 +3365,6 @@
       "new": {
         "title": "Gönderi oluştur",
         "description": "Topluluğa yeni bir gönderi paylaş."
-      },
-      "mine": {
-        "title": "Gönderilerim",
-        "description": "Paylaştığın gönderileri tara, düzenle ve yönet."
       },
       "forums": {
         "title": "Oyun forumları",
@@ -3377,24 +3382,24 @@
         "title": "Oyuncunun gönderileri",
         "description": "Bir oyuncunun herkese açık gönderileri."
       },
-      "mineReposts": {
-        "title": "Yeniden paylaşımlarım",
-        "description": "Yeniden paylaştığın gönderiler."
+      "topicNew": {
+        "title": "Yeni konu",
+        "description": "Oyun forumunda yeni bir konu aç."
       }
     },
     "feed": {
       "title": "Topluluk Akış",
       "description": "Oyunları, deneyimlerini ve fikirlerini paylaş; diğer oyuncuların gönderilerini oku.",
-      "prompt": "Toplulukta neler paylaşmak istersin?",
-      "promptGuest": "Paylaşmak için giriş yap",
       "emptyTitle": "Henüz gönderi yok",
       "emptyBody": "İlk gönderiyi sen paylaşabilirsin.",
       "emptyFilteredTitle": "Eşleşen gönderi yok",
       "emptyFilteredBody": "Seçtiğin arama ve filtrelerle gönderi bulunamadı. Filtreleri gevşetmeyi dene.",
       "published": "Gönderin paylaşıldı.",
-      "openPublished": "Gönderiyi aç",
-      "quickLabel": "Gönderi metni",
-      "quickSubmit": "Paylaş"
+      "emptyFollowingTitle": "Takip ettiğin forumlarda konu yok",
+      "emptyFollowingBody": "Takip ettiğin forumlardaki konular burada görünür. Oyun Forumları panelinden forum takip edebilirsin.",
+      "followingLoginTitle": "Takip ettiğin forumları görmek için giriş yap",
+      "followingLoginBody": "Forum takibi hesabına bağlıdır; giriş yapınca takip ettiğin forumların konuları burada listelenir.",
+      "followingLogin": "Giriş yap"
     },
     "filters": {
       "label": "Arama ve filtreler",
@@ -3421,11 +3426,9 @@
       "sortFilter": "Filtrele",
       "criteriaOrder": "{number}. sıra",
       "criteriaCount": "{count} ölçüt seçili",
-      "criteriaOpposite": "En yeni ve En eski zıt yönlerdir: önce seçtiğin (“{first}”) uygulanır, diğeri sonucu değiştirmez.",
-      "ineffective": "Etkisiz (zıt yön)",
+      "criteriaHint": "Seçim sırası önceliktir. En yeni ve En eski birlikte seçilemez; birini seçmek diğerinin yerini alır.",
       "applyCriteria": "Uygula",
-      "clearCriteria": "Temizle",
-      "criteriaUnsupported": "Uygulanamadı: “{list}” sıralaması API tarafında henüz desteklenmiyor. Seçimini koruyabilir ya da kaldırıp tekrar uygulayabilirsin."
+      "clearCriteria": "Temizle"
     },
     "category": {
       "GENERAL": "Genel",
@@ -3454,9 +3457,14 @@
       "repostedBy": "Yeniden paylaşım",
       "srTitle": "Gönderi",
       "readMore": "Devamını gör",
-      "likeAria": "Beğen, şu an {count} beğeni",
-      "unlikeAria": "Beğeniyi geri al, şu an {count} beğeni",
       "commentsLabel": "Yorum sayısı",
+      "vote": {
+        "group": "Gönderi oyu",
+        "up": "Yukarı oy ver, şu an {count} yukarı oy",
+        "upRemove": "Yukarı oyu geri al, şu an {count} yukarı oy",
+        "down": "Aşağı oy ver, şu an {count} aşağı oy",
+        "downRemove": "Aşağı oyu geri al, şu an {count} aşağı oy"
+      },
       "commentsAria": "Yorumlar, {count} yorum",
       "repost": "Yeniden paylaş",
       "edit": "Düzenle",
@@ -3621,7 +3629,15 @@
       "hideReplies": "Yanıtları gizle",
       "deleteTitle": "Yorum silinsin mi?",
       "deleteBody": "Yorum kaldırılır. Yanıtları varsa yerinde \"silindi\" notu kalır. Bu işlem geri alınamaz.",
-      "save": "Kaydet"
+      "save": "Kaydet",
+      "focus": {
+        "title": "Bildirimdeki yorum",
+        "targetLabel": "Bildirimden açılan yorum",
+        "missingTitle": "Yorum görüntülenemiyor",
+        "missingBody": "Bu yorum kaldırılmış, gizlenmiş ya da artık erişiminize açık değil. Gönderinin diğer yorumları aşağıda.",
+        "deletedTitle": "Yorum silinmiş",
+        "deletedBody": "Bildirimdeki yorum yazarı tarafından silinmiş. Gönderinin diğer yorumları aşağıda."
+      }
     },
     "detail": {
       "title": "Gönderi",
@@ -3632,8 +3648,8 @@
       "backToForum": "Foruma dön"
     },
     "forums": {
-      "title": "Oyun forumları",
-      "description": "Forumlarda konu aç, sorularını sor ve deneyimlerini paylaş.",
+      "title": "Oyun Forumları",
+      "description": "Forumları ara, takip et; takip ettiğin forumların konuları akışında öne çıkar.",
       "create": "Forum oluştur",
       "createTitle": "Forum oluştur",
       "emptyTitle": "Henüz forum yok",
@@ -3641,12 +3657,14 @@
       "noDescription": "Açıklama eklenmemiş.",
       "open": "Konulara git",
       "fieldTitle": "Başlık",
-      "fieldSlug": "Adres kısaltması (slug)",
-      "slugHelp": "3-80 karakter: küçük harf, rakam ve tek tire. Sonradan değiştirilemez.",
       "fieldDescription": "Açıklama",
-      "fieldGame": "Bağlı oyun (isteğe bağlı)",
-      "slugTaken": "Bu adres kısaltmasıyla bir forum zaten var.",
-      "createSubmit": "Forumu oluştur"
+      "fieldGame": "Oyun",
+      "createSubmit": "Forumu oluştur",
+      "gameHint": "Forum bu oyuna bağlanır. Her oyunun yalnız bir forumu olabilir.",
+      "gameRequired": "Forum için bir oyun seç.",
+      "gameTaken": "Bu oyunun zaten bir forumu var. Yeni forum açmak yerine mevcut forumu düzenleyebilir ya da yeniden yayınlayabilirsin.",
+      "titleFromGame": "{game} Forumu",
+      "titleHint": "Oyun seçilince otomatik doldurulur; istersen değiştirebilirsin."
     },
     "forum": {
       "newTopic": "Konu aç",
@@ -3659,14 +3677,19 @@
       "untitled": "Başlıksız konu",
       "likes": "Beğeni",
       "replies": "Yanıt",
-      "opened": "Açılış"
+      "opened": "Açılış",
+      "lastActivity": "Son etkinlik",
+      "replyCount": "{count, plural, =0 {Yanıt yok} other {# yanıt}}",
+      "topic": "Konu",
+      "startedBy": "Açan",
+      "backToFeed": "Akışa dön",
+      "hidden": "Gizli forum",
+      "chipFallback": "Forum"
     },
     "mine": {
       "title": "Gönderilerim",
-      "description": "Paylaştığın gönderileri tara, düzenle ve yönet.",
       "repostsLink": "Yeniden paylaşımlarım",
       "repostsTitle": "Yeniden paylaşımlarım",
-      "repostsDescription": "Akıştan yeniden paylaştıkların. Asıl yazar korunur; istersen geri alabilirsin.",
       "backToPosts": "Gönderilerime dön",
       "toolbarLabel": "Arama, filtre ve sıralama",
       "search": "Gönderilerimde ara",
@@ -3769,6 +3792,51 @@
     },
     "toast": {
       "close": "Bildirimi kapat"
+    },
+    "topicForm": {
+      "title": "Yeni konu",
+      "forumLabel": "Forum",
+      "gameLabel": "Bağlı oyun",
+      "generalForum": "Genel forum",
+      "sectionTitle": "Konu başlığı",
+      "titleLabel": "Başlık",
+      "titlePlaceholder": "Konunu tek cümleyle özetle",
+      "bodyPlaceholder": "Sorunu, fikrini ya da deneyimini ayrıntılı anlat…",
+      "submit": "Konuyu yayınla",
+      "publishing": "Yayınlanıyor…",
+      "confirmTitle": "Konu yayınlansın mı?",
+      "confirmBody": "Onaylarsan konu forumda herkese açık olarak yayınlanır.",
+      "previewHelp": "Konu listesinde ve konu sayfasında bu şekilde görünecek.",
+      "previewEmpty": "Konu başlığı ve açıklaması burada görünecek.",
+      "partial": "Konu yayınlandı ancak {count} görsel yüklenemedi. Görselleri yeniden deneyebilir ya da konuya gidebilirsin.",
+      "openTopic": "Konuyu aç",
+      "publishingOverlay": "Konun yayınlanıyor…",
+      "publishingTopic": "Konu oluşturuluyor…",
+      "published": "Konun yayınlandı."
+    },
+    "follow": {
+      "follow": "Takip et",
+      "following": "Takip ediliyor",
+      "followingShort": "Takipte",
+      "followAria": "{forum} forumunu takip et",
+      "unfollowAria": "{forum} forumunu takip ediyorsun; takibi bırak"
+    },
+    "panel": {
+      "title": "Oyun Forumları",
+      "searchLabel": "Forum ya da oyun ara",
+      "searchPlaceholder": "Forum ya da oyun adı",
+      "results": "Arama sonuçları",
+      "followed": "Takip ettiklerin",
+      "discover": "Keşfet",
+      "all": "Forumlar",
+      "emptyFollowed": "Henüz forum takip etmiyorsun. Aşağıdan ilgini çeken bir oyunun forumunu takip et.",
+      "emptyDiscover": "Keşfedilecek başka forum yok.",
+      "noResults": "Bu adla eşleşen forum yok.",
+      "followers": "{count, plural, =0 {Takipçi yok} other {# takipçi}}",
+      "more": "Daha fazla göster",
+      "loadingMore": "Yükleniyor…",
+      "openHint": "Ara ve takip et",
+      "browse": "Forumlara göz at"
     }
   },
   "Content": {
@@ -6304,6 +6372,10 @@
     "groupMessage": "{count, plural, one {{name} bir grupta mesaj gönderdi} other {Bir grupta # yeni mesaj, sonuncusu {name}}}",
     "someone": "Bir kullanıcı",
     "friendRequest": "{name} sana arkadaşlık isteği gönderdi",
-    "friendRequestAccepted": "{name} arkadaşlık isteğini kabul etti"
+    "friendRequestAccepted": "{name} arkadaşlık isteğini kabul etti",
+    "postUpvoted": "{others, plural, =0 {{name} gönderini beğendi.} other {{name} ve # kişi daha gönderini beğendi.}}",
+    "postDownvoted": "{count, plural, one {Bir kullanıcı gönderini beğenmedi.} other {# kullanıcı gönderini beğenmedi.}}",
+    "postCommented": "{count, plural, one {{name} gönderine yorum yaptı.} other {Gönderinde # yeni yorum var, sonuncusu {name}.}}",
+    "commentReplied": "{count, plural, one {{name} yorumuna yanıt verdi.} other {Yorumlarına # yeni yanıt var, sonuncusu {name}.}}"
   }
 }

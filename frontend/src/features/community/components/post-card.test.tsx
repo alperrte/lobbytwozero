@@ -19,8 +19,8 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/tr/topluluk" }));
 vi.mock("../services/community-api", () => ({
-  likePost: vi.fn(),
-  unlikePost: vi.fn(),
+  votePost: vi.fn(),
+  clearPostVote: vi.fn(),
   deletePost: vi.fn(),
   repostPost: vi.fn(),
   reportPost: vi.fn(),
@@ -89,53 +89,77 @@ describe("Community gönderi kartı", () => {
     expect(screen.getByText("Oyuncu")).toBeInTheDocument();
   });
 
-  it("beğeni yalnız sunucu yanıtıyla güncellenir", async () => {
-    vi.mocked(api.likePost).mockResolvedValueOnce({ postId: "x", liked: true, likeCount: 9 });
+  it("yukarı oy yalnız sunucu yanıtıyla güncellenir", async () => {
+    vi.mocked(api.votePost).mockResolvedValueOnce({ postId: "x", myVote: "UP", likeCount: 9, downvoteCount: 1 });
     const { onChange } = mount();
-    fireEvent.click(screen.getByRole("button", { name: /Beğen/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yukarı oy ver/ }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]![0]).toMatchObject({ likedByMe: true, likeCount: 9 });
+    expect(api.votePost).toHaveBeenCalledWith(post().id, "UP");
+    expect(onChange.mock.calls[0]![0]).toMatchObject({ myVote: "UP", likedByMe: true, likeCount: 9, downvoteCount: 1 });
   });
 
-  it("başarısız beğeni sayacı oynatmaz ve hata gösterir", async () => {
-    vi.mocked(api.likePost).mockRejectedValueOnce(new ApiHttpError(404));
+  it("aşağı oy verir; yukarı oydan aşağıya geçiş tek istektir", async () => {
+    vi.mocked(api.votePost).mockResolvedValueOnce({ postId: "x", myVote: "DOWN", likeCount: 3, downvoteCount: 2 });
+    const { onChange } = mount({ post: post({ myVote: "UP", likedByMe: true, downvoteCount: 1 }) });
+    fireEvent.click(screen.getByRole("button", { name: /^Aşağı oy ver/ }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(api.votePost).toHaveBeenCalledWith(post().id, "DOWN");
+    expect(api.clearPostVote).not.toHaveBeenCalled();
+    expect(onChange.mock.calls[0]![0]).toMatchObject({ myVote: "DOWN", likedByMe: false, likeCount: 3, downvoteCount: 2 });
+  });
+
+  it("verilmiş oya yeniden basmak oyu kaldırır", async () => {
+    vi.mocked(api.clearPostVote).mockResolvedValueOnce({ postId: "x", myVote: null, likeCount: 4, downvoteCount: 0 });
+    const { onChange } = mount({ post: post({ myVote: "DOWN", downvoteCount: 1 }) });
+    const down = screen.getByRole("button", { name: /^Aşağı oyu geri al/ });
+    expect(down).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(down);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(api.votePost).not.toHaveBeenCalled();
+    expect(onChange.mock.calls[0]![0]).toMatchObject({ myVote: null, likedByMe: false, downvoteCount: 0 });
+  });
+
+  it("sayaçlar ve etkin oy görünür; eski sunucu yanıtında beğeni yukarı oy sayılır", () => {
+    mount({ post: post({ likedByMe: true, likeCount: 7 }) });
+    const up = screen.getByRole("button", { name: /^Yukarı oyu geri al, şu an 7/ });
+    expect(up).toHaveAttribute("aria-pressed", "true");
+    expect(up).toHaveTextContent("7");
+    expect(screen.getByRole("button", { name: /^Aşağı oy ver, şu an 0/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("group", { name: "Gönderi oyu" })).toBeInTheDocument();
+  });
+
+  it("başarısız oy sayacı oynatmaz ve hata gösterir", async () => {
+    vi.mocked(api.votePost).mockRejectedValueOnce(new ApiHttpError(404));
     const { onChange } = mount();
-    fireEvent.click(screen.getByRole("button", { name: /Beğen/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Aşağı oy ver/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("İçerik bulunamadı");
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Beğen/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /^Aşağı oy ver/ })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("aynı beğeni isteği sürerken ikinci tıklama istek atmaz", async () => {
-    let finish: (value: { postId: string; liked: boolean; likeCount: number }) => void = () => {};
-    vi.mocked(api.likePost).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  it("oy isteği sürerken ikinci tıklama istek atmaz", async () => {
+    let finish: (value: { postId: string; myVote: "UP" | "DOWN" | null; likeCount: number; downvoteCount: number }) => void = () => {};
+    vi.mocked(api.votePost).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
     mount();
-    const button = screen.getByRole("button", { name: /Beğen/ });
+    const button = screen.getByRole("button", { name: /^Yukarı oy ver/ });
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(api.likePost).toHaveBeenCalledTimes(1);
-    finish({ postId: "x", liked: true, likeCount: 5 });
-    await waitFor(() => expect(screen.getByRole("button", { name: /Beğen/ })).not.toBeDisabled());
-  });
-
-  it("beğenilmiş gönderide beğeniyi geri alır", async () => {
-    vi.mocked(api.unlikePost).mockResolvedValueOnce({ postId: "x", liked: false, likeCount: 3 });
-    const { onChange } = mount({ post: post({ likedByMe: true }) });
-    fireEvent.click(screen.getByRole("button", { name: /Beğeniyi geri al/ }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(api.likePost).not.toHaveBeenCalled();
-    expect(onChange.mock.calls[0]![0]).toMatchObject({ likedByMe: false, likeCount: 3 });
+    fireEvent.click(screen.getByRole("button", { name: /^Aşağı oy ver/ }));
+    expect(api.votePost).toHaveBeenCalledTimes(1);
+    finish({ postId: "x", myVote: "UP", likeCount: 5, downvoteCount: 0 });
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Yukarı oy ver/ })).not.toBeDisabled());
   });
 
   it("misafir eylemi API'ye gitmez, girişe yönlendirir", () => {
     mount({ viewer: guest });
-    fireEvent.click(screen.getByRole("button", { name: /Beğen/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yukarı oy ver/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Aşağı oy ver/ }));
     fireEvent.click(screen.getByRole("button", { name: "Yeniden paylaş" }));
-    expect(api.likePost).not.toHaveBeenCalled();
+    expect(api.votePost).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith({ pathname: "/login", query: { next: "/tr/topluluk" } });
   });
 
-  it("işlemler sağ üstteki 'Gönderi işlemleri' menüsündedir; alt satırda yalnız beğeni, yorum ve yeniden paylaşım kalır", () => {
+  it("işlemler sağ üstteki 'Gönderi işlemleri' menüsündedir; alt satırda yalnız oy, yorum ve yeniden paylaşım kalır", () => {
     mount({ post: post({ authorId: ME }) });
     const footer = document.querySelector("footer") as HTMLElement;
     expect(within(footer).queryByRole("button", { name: /Düzenle|Sil|Raporla/ })).toBeNull();
@@ -147,7 +171,8 @@ describe("Community gönderi kartı", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     // Kullanıcı bilgisi ile aynı başlık satırında, en sağdadır.
     expect(header.firstElementChild?.contains(screen.getByText("Yeni haritada orta kontrol çok iyi."))).toBe(false);
-    expect(within(footer).getByRole("button", { name: /Beğen/ })).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: /^Yukarı oy ver/ })).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: /^Aşağı oy ver/ })).toBeInTheDocument();
     expect(within(footer).getByRole("button", { name: "Yeniden paylaş" })).toBeInTheDocument();
   });
 

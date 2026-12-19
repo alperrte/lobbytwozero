@@ -124,6 +124,65 @@ describe("NotificationProvider", () => {
     expect(push.mock.calls[0]?.[0]).toBe("/tr/etkinlikler/e-1");
   });
 
+  const community = (over: Record<string, unknown>) =>
+    record({ subjectId: "p-1", conversationType: undefined, count: 1, community: { postId: "p-1" }, ...over });
+
+  it("yukarı oy bildirimi oy vereni ve diğerlerini gösterir; tıklayınca okundu yapıp gönderiyi açar", async () => {
+    api.list.mockResolvedValue({ items: [community({ id: "n5", type: "POST_UPVOTED", count: 3 })] });
+    renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /^Deniz ve 2 kişi daha gönderini beğendi\./ }));
+
+    expect(api.markRead).toHaveBeenCalledWith("n5");
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/topluluk/gonderi/p-1");
+  });
+
+  it("aşağı oy bildirimi oy vereni göstermez; metin 'Bir kullanıcı gönderini beğenmedi.'", async () => {
+    api.list.mockResolvedValue({ items: [community({ id: "n6", type: "POST_DOWNVOTED", actorId: null })] });
+    renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /Bir kullanıcı gönderini beğenmedi\./ }));
+
+    expect(screen.queryByText(/Deniz/)).not.toBeInTheDocument();
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/topluluk/gonderi/p-1");
+  });
+
+  it("yorum bildirimi doğrudan yoruma götürür; yanıt kendi metniyle gösterilir", async () => {
+    api.list.mockResolvedValue({
+      items: [community({ id: "n7", type: "POST_COMMENTED", community: { postId: "p-1", commentId: "c-9", reply: false } })]
+    });
+    const view = renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /Deniz gönderine yorum yaptı/ }));
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/topluluk/gonderi/p-1?comment=c-9");
+    view.unmount();
+
+    api.list.mockResolvedValue({
+      items: [community({ id: "n8", type: "POST_COMMENTED", community: { postId: "p-1", commentId: "c-10", reply: true } })]
+    });
+    renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /Deniz yorumuna yanıt verdi/ }));
+    expect(push.mock.calls[1]?.[0]).toBe("/tr/topluluk/gonderi/p-1?comment=c-10");
+  });
+
+  it("aynı gönderiye gelen her yorum ayrı bildirimdir; her biri kendi yorumunu açar", async () => {
+    api.list.mockResolvedValue({
+      items: [
+        community({ id: "c3", type: "POST_COMMENTED", community: { postId: "p-1", commentId: "k-3", reply: false } }),
+        community({ id: "c2", type: "POST_COMMENTED", community: { postId: "p-1", commentId: "k-2", reply: false } }),
+        community({ id: "c1", type: "POST_COMMENTED", community: { postId: "p-1", commentId: "k-1", reply: false } })
+      ]
+    });
+    renderBell();
+    fireEvent.click(await screen.findByRole("button", { name: "Bildirimler, 3 okunmamış" }));
+    const rows = await screen.findAllByRole("button", { name: /^Deniz gönderine yorum yaptı\./ });
+    expect(rows).toHaveLength(3);
+    fireEvent.click(rows[1] as HTMLElement);
+    expect(api.markRead).toHaveBeenCalledWith("c2");
+    expect(push.mock.calls[0]?.[0]).toBe("/tr/topluluk/gonderi/p-1?comment=k-2");
+  });
+
   it("grup bildirimi ve tekil mesaj ayrı metinle gösterilir; tümü okundu yapılır", async () => {
     api.list.mockResolvedValue({ items: [record({ conversationType: "GROUP", count: 1 })] });
     renderBell();
