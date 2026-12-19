@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
 import { MyPostsPanel } from "@/features/community";
+import { MyHardwareReviews } from "@/features/hardware/components/my-hardware-reviews";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { useRemote, type Remote } from "../hooks/use-remote";
 import { getFriends, getHardwareSummary, getLibraryStats } from "../services/activity-api";
@@ -165,7 +166,9 @@ function TabBody({
       return <ProfileFriends friends={friends} />;
     case "hardware":
       return <ProfileHardware hardware={hardware} />;
-    case "performance":
+    case "hardwareReviews":
+      return accountId ? <MyHardwareReviews /> : null;
+    case "performanceReviews":
       return accountId ? <ProfilePerformance accountId={accountId} /> : null;
   }
 }

@@ -1851,7 +1851,7 @@ const gameAuthE2e = (() => {
       const authOrigin = `http://127.0.0.1:${authPort}`, gameOrigin = `http://127.0.0.1:${gamePort}`, gatewayOrigin = `http://127.0.0.1:${gatewayPort}`;
       const properties = db => ({ POSTGRES_HOST: '127.0.0.1', POSTGRES_PORT: db.ports[5432], POSTGRES_USER: 'fixture', POSTGRES_PASSWORD: dbPassword, DB_AUTH_NAME: 'fixture', DB_GAME_NAME: 'fixture' });
       await launch('auth-service', authPort, { ...properties(authDb), SPRING_PROFILES_ACTIVE: 'dev', AUTH_JWT_PRIVATE_KEY: privateKey, AUTH_OTP_HMAC_KEY: hmac, AUTH_TOTP_ENCRYPTION_KEY: totp, AUTH_PUBLIC_BASE_URL: gatewayOrigin, FRONTEND_PUBLIC_URL: gatewayOrigin, LTZ_AUTH_MAIL_DEVSMTP_HOST: '127.0.0.1', LTZ_AUTH_MAIL_DEVSMTP_PORT: mail.ports[1025] });
-      await launch('game-service', gamePort, { ...properties(gameDb), AUTH_SERVICE_URL: authOrigin, GAME_CATALOG_SYNC_ENABLED: 'false' });
+      await launch('game-service', gamePort, { ...properties(gameDb), AUTH_SERVICE_URL: authOrigin, GAME_CATALOG_SYNC_ENABLED: 'false', LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED: 'false' });
       await launch('api-gateway', gatewayPort, { AUTH_SERVICE_URL: authOrigin, GAME_SERVICE_URL: gameOrigin, CORS_ALLOWED_ORIGINS: gatewayOrigin });
       const request = async (route, expected, { jar, method = 'GET', body, csrf = false } = {}) => {
         const headers = { Origin: gatewayOrigin };
@@ -2116,7 +2116,7 @@ const pilotE2e = (() => {
       environment: { IGDB_CLIENT_ID: provider === 'igdb' ? values.IGDB_CLIENT_ID : '',
         IGDB_CLIENT_SECRET: provider === 'igdb' ? values.IGDB_CLIENT_SECRET : '',
         ITAD_API_KEY: provider === 'itad' ? values.ITAD_API_KEY : '',
-        GAME_CATALOG_SYNC_ENABLED: 'false', MAVEN_SKIP_RC: 'true' } };
+        GAME_CATALOG_SYNC_ENABLED: 'false', LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED: 'false', MAVEN_SKIP_RC: 'true' } };
   }
 
   async function runProviderPilot(root, values, log = console.log, provider = 'igdb') {

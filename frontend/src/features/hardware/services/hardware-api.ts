@@ -1,9 +1,11 @@
 import { ApiHttpError, apiRequest, apiRequestBlob, apiUrl } from "@/shared/lib/api/client";
 import { CSRF_PATH } from "@/shared/lib/session/csrf";
-import type { Brand, Campaign, DealComment, DealImage, DealPost, DealPostInput, DealSort, DealLinkPreview, DealVote, DealVoteDirection, CaseColor, CatalogFacets, FilterOptions, Comparison, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
+import type { Brand, Campaign, DealComment, DealImage, DealPost, DealPostInput, DealSort, DealLinkPreview, DealVote, DealVoteDirection, CaseColor, CatalogFacets, FilterOptions, Comparison, ComparisonInsights, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
 
 const base = "/api/v1/hardware";
 const id = encodeURIComponent;
+/** `GET /reviews/mine` sayfa boyutu (sunucu 1..100 kabul eder). */
+export const MY_REVIEWS_PAGE_SIZE = 10;
 export function queryString(values: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) if (value !== undefined && value !== "") query.set(key, String(value));
@@ -34,13 +36,13 @@ async function primeCsrf() {
  * Yazma istegi: cerez yoksa once CSRF cifti alinir; Gateway `CSRF_TOKEN_INVALID` (403) donerse cerez yenilenir ve istek BIR kez
  * tekrarlanir (Auth'taki akisla ayni). Aksi halde cerezsiz/eski belirteçle giden yorum, puan ve rapor yazmalari 403 alirdi.
  */
-async function write<T>(path: string, method: string, body?: unknown) {
+async function write<T>(path: string, method: string, body?: unknown, signal?: AbortSignal) {
   let retried = false;
   for (;;) {
     if (!currentCsrf()["X-XSRF-TOKEN"]) await primeCsrf();
     try {
       return await apiRequest<T>(`${base}${path}`, {
-        method, cache: "no-store", signal: AbortSignal.timeout(20000),
+        method, cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
         // Çok parçalı gövdede Content-Type başlığını tarayıcı sınır (boundary) ile kendisi yazar.
         headers: { ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...currentCsrf() },
         ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) })
@@ -98,10 +100,12 @@ export const hardwareApi = {
   privacy: (profileId: string, signal?: AbortSignal) => read<Privacy>(`/profiles/${id(profileId)}/privacy`, signal),
   savePrivacy: (profileId: string, body: Omit<Privacy, "profileId">) => write<Privacy>(`/profiles/${id(profileId)}/privacy`, "PUT", body),
   compareProducts: (leftId: string, rightId: string) => write<Comparison>("/comparisons/catalog-products", "POST", { leftId, rightId }),
+  /** Ölçüt bazlı not: 2-4 aynı kategori ürünü; oturum gerekir (anonim istek 401 döner). */
+  comparisonInsights: (productIds: string[], signal?: AbortSignal) => write<ComparisonInsights>("/comparisons/catalog-products/insights", "POST", { productIds }, signal),
   compareProfiles: (leftId: string, rightId: string) => write<Comparison<ProfileComparisonItem>>("/comparisons/profiles", "POST", { leftId, rightId }),
   compareComponents: (profileId: string, leftId: string, rightId: string) => write<Comparison>("/comparisons/components", "POST", { left: { profileId, componentId: leftId }, right: { profileId, componentId: rightId } }),
   reviews: (productId: string, page: number, signal?: AbortSignal) => read<ReviewPage>(`/catalog/products/${id(productId)}/reviews?page=${page}&size=10`, signal),
-  myReviews: (page: number, signal?: AbortSignal) => read<Page<Review>>(`/reviews/mine?page=${page}&size=20`, signal),
+  myReviews: (page: number, signal?: AbortSignal) => read<Page<Review>>(`/reviews/mine?page=${page}&size=${MY_REVIEWS_PAGE_SIZE}`, signal),
   saveReview: (productId: string, body: { body: string; rating: number | null; reviewVersion?: number }, reviewId?: string) => write<Review>(reviewId ? `/reviews/${id(reviewId)}` : `/catalog/products/${id(productId)}/reviews`, reviewId ? "PUT" : "POST", body),
   deleteReview: (review: Review) => write<void>(`/reviews/${id(review.id)}?reviewVersion=${review.version}`, "DELETE"),
   reportReview: (reviewId: string, body: { reason: string; details?: string }) => write<{ id: string; deliveryStatus: string }>(`/reviews/${id(reviewId)}/reports`, "POST", body),

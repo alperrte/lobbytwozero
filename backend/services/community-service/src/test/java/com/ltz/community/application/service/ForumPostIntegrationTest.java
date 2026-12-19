@@ -404,10 +404,11 @@ class ForumPostIntegrationTest extends PostgreSqlIntegrationTest {
 	void newTopicRequiresATitleThatCanBeEditedButNotCleared() {
 		UUID forumId = openForum("baslikli-konular", null).id();
 
-		assertThatThrownBy(() -> posts.createPost(new CreatePostRequest("gövde", null, null, forumId, null, null)))
-				.isInstanceOf(ForumTopicRuleException.class);
-		assertThatThrownBy(() -> posts.createPost(new CreatePostRequest("gövde", null, null, forumId, null, "   ")))
-				.isInstanceOf(ForumTopicRuleException.class);
+		CreatePostRequest untitled = new CreatePostRequest("gövde", null, null, forumId, null, null);
+		CreatePostRequest blankTitle = new CreatePostRequest("gövde", null, null, forumId, null, "   ");
+
+		assertThatThrownBy(() -> posts.createPost(untitled)).isInstanceOf(ForumTopicRuleException.class);
+		assertThatThrownBy(() -> posts.createPost(blankTitle)).isInstanceOf(ForumTopicRuleException.class);
 
 		PostResponse topic = posts.createPost(new CreatePostRequest("gövde", null, null, forumId, null, "  Rehber arıyorum  "));
 		UUID topicId = topic.id();
@@ -417,8 +418,8 @@ class ForumPostIntegrationTest extends PostgreSqlIntegrationTest {
 
 		assertThat(posts.updatePost(topicId, new UpdatePostRequest("gövde", null, " Yeni başlık ")).title())
 				.isEqualTo("Yeni başlık");
-		assertThatThrownBy(() -> posts.updatePost(topicId, new UpdatePostRequest("gövde", null, "  ")))
-				.isInstanceOf(ForumTopicRuleException.class);
+		UpdatePostRequest clearTitle = new UpdatePostRequest("gövde", null, "  ");
+		assertThatThrownBy(() -> posts.updatePost(topicId, clearTitle)).isInstanceOf(ForumTopicRuleException.class);
 	}
 
 	@Test
@@ -464,8 +465,8 @@ class ForumPostIntegrationTest extends PostgreSqlIntegrationTest {
 
 		java.util.Map<UUID, Instant> activity = new java.util.HashMap<>();
 		feed.listPosts(forumFeed(forumId)).items().forEach(item -> activity.put(item.id(), item.lastActivityAt()));
-		assertThat(activity.get(quiet.id())).isEqualTo(feed.getPost(quiet.id()).createdAt());
-		assertThat(activity.get(busy.id())).isEqualTo(visibleAt);
+		assertThat(activity).containsEntry(quiet.id(), feed.getPost(quiet.id()).createdAt())
+				.containsEntry(busy.id(), visibleAt);
 		assertThat(feed.getPost(outside).lastActivityAt()).isNull();
 	}
 

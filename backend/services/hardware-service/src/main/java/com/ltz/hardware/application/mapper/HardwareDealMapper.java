@@ -14,6 +14,10 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/**
+ * Kampanya gönderisi ve yorumlarını DTO'ya çevirir. {@code mine} görüntüleyiciden, {@code expired} anlık
+ * zamandan hesaplanır; gizlenen veya silinen yorumun yazar ve metni dönmez, {@code deleted=true} olur.
+ */
 @Component
 public class HardwareDealMapper {
     public DealPostResponse toResponse(HardwareDealPost post, UUID viewer, DealVoteDirection vote, DealImageInfo image) {
@@ -27,9 +31,9 @@ public class HardwareDealMapper {
 
     public DealCommentResponse toResponse(HardwareDealComment comment, UUID viewer, List<DealCommentResponse> replies) {
         boolean visible = comment.getStatus() == DealContentStatus.VISIBLE;
-        return new DealCommentResponse(comment.getId(), comment.getParentId(), visible ? comment.getBody() : null,
-                !visible, visible && viewer.equals(comment.getAuthorId()), comment.getVersion(),
-                comment.getCreatedAt(), replies);
+        return new DealCommentResponse(comment.getId(), comment.getParentId(), visible ? comment.getAuthorId() : null,
+                visible ? comment.getBody() : null, !visible, visible && viewer.equals(comment.getAuthorId()),
+                comment.getVersion(), comment.getCreatedAt(), replies);
     }
 
     public DealReportResponse toResponse(HardwareDealReport report) {

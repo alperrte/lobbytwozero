@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "@/shared/lib/i18n/messages/tr.json";
@@ -288,16 +288,10 @@ describe("Oyun kataloğu", () => {
     mount(); await screen.findByRole("link", { name: "Fixture game 0" });
     expect(within(screen.getByRole("navigation", { name: messages.Game.catalogue })).getByRole("link", { name: messages.Game.editorsPicks })).toHaveAttribute("aria-current", "page");
   });
-  it("katalog durumunu yalnız açıldığında ister; providerTotal null iken yüzde göstermez", async () => {
-    serve({ catalogStatus: () => ({ provider: "STEAM", runMode: "INITIAL", syncStatus: "FAILED", cursor: 440, processedCount: 10, indexedEntries: 10, mainGameEntries: 0, unclassifiedEntries: 10, providerTotal: null, runStartedAt: null, lastSuccessfulAt: null, lastErrorCode: "SYNC_ERROR", failureCount: 3, nextAttemptAt: null }) });
+  it("herkese açık katalogda indeks durumu bölümü yoktur ve durum ucu istenmez", async () => {
     mount(); await screen.findByRole("link", { name: "Fixture game 0" });
+    expect(screen.queryByRole("button", { name: messages.Game.catalogStatus })).toBeNull();
     expect(load.mock.calls.some(([resource]) => resource.kind === "catalogStatus")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: messages.Game.catalogStatus }));
-    expect(await screen.findByText(messages.Game.providerTotalUnknown)).toBeVisible();
-    expect(screen.getByText(messages.Game.autoRetryStopped)).toBeVisible();
-    expect(screen.getByText("SYNC_ERROR")).toBeVisible();
-    expect(screen.queryByText(/%\s?\d/)).toBeNull();
-    await waitFor(() => expect(load.mock.calls.filter(([resource]) => resource.kind === "catalogStatus")).toHaveLength(1));
   });
 });
 

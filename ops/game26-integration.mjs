@@ -410,7 +410,7 @@ async function setup() {
   const clientSecrets = Object.fromEntries(['game', ...PARTICIPANTS].map(c => [`AUTH_${c.toUpperCase()}_SERVICE_CLIENT_SECRET`, secretsByClient[`${c}-service`]]));
   baseEnv = { ...dbEnv, ...clientSecrets, AUTH_SERVICE_URL: origins.auth, USER_SERVICE_URL: DEAD, SOCIAL_SERVICE_URL: DEAD,
     GAME_SERVICE_URL: origins.game, LIBRARY_SERVICE_URL: origins.library, REVIEW_SERVICE_URL: origins.review, COMMUNITY_SERVICE_URL: origins.community,
-    CONTENT_SERVICE_URL: origins.content, EVENT_SERVICE_URL: origins.event, LFP_SERVICE_URL: origins.lfp, GAME_CATALOG_SYNC_ENABLED: 'false' };
+    CONTENT_SERVICE_URL: origins.content, EVENT_SERVICE_URL: origins.event, LFP_SERVICE_URL: origins.lfp, GAME_CATALOG_SYNC_ENABLED: 'false', LTZ_GAME_ACHIEVEMENTS_SYNC_ENABLED: 'false' };
   for (const p of PARTICIPANTS) proxies[p] = await makeProxy(p, ports[p], proxyPorts[p]);
   // Auth (dev profili): yalnız yalıtılmış ortamda ADMIN için TOTP şartı kaldırılır (AUTH_2FA_REQUIRED_ROLES boş).
   authEnv = { SPRING_PROFILES_ACTIVE: 'dev', AUTH_JWT_PRIVATE_KEY: encodedKey, AUTH_OTP_HMAC_KEY: otp, AUTH_TOTP_ENCRYPTION_KEY: totp,

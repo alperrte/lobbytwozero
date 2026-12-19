@@ -23,6 +23,7 @@ import com.ltz.community.domain.enums.PostStatus;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -54,22 +55,8 @@ public final class PostSpecifications {
 			if (criteria.followerId() != null) {
 				predicates.add(inFollowedForum(root, query.subquery(Integer.class), cb, criteria.followerId()));
 			}
-			if (!criteria.excludedAuthorIds().isEmpty()) {
-				predicates.add(cb.not(root.get(AUTHOR_ID).in(criteria.excludedAuthorIds())));
-			}
-			if (criteria.authorId() != null) {
-				predicates.add(cb.equal(root.<UUID>get(AUTHOR_ID), criteria.authorId()));
-			}
-			if (criteria.text() != null) {
-				// ix_posts_body_trgm (gin, lower(body) gin_trgm_ops) bu ifadeyi kullanır.
-				predicates.add(cb.like(cb.lower(root.<String>get("body")), containsPattern(criteria.text()), LIKE_ESCAPE));
-			}
-			if (criteria.gameId() != null) {
-				predicates.add(cb.equal(root.<UUID>get("gameId"), criteria.gameId()));
-			}
-			if (criteria.category() != null) {
-				predicates.add(cb.equal(root.get("category"), criteria.category()));
-			}
+			addAuthorFilters(predicates, root, cb, criteria);
+			addContentFilters(predicates, root, cb, criteria);
 			addCreatedBetween(predicates, root, cb, criteria.createdFrom(), criteria.createdTo());
 			if (criteria.after() != null) {
 				predicates.add(after(cb, root, criteria.sort(), criteria.after()));
@@ -95,6 +82,32 @@ public final class PostSpecifications {
 			}
 			return cb.and(predicates.toArray(Predicate[]::new));
 		};
+	}
+
+	/** Engellenen yazarlar dışarıda kalır; yazar verilirse yalnız onun gönderileri. */
+	private static void addAuthorFilters(List<Predicate> predicates, Root<Post> root, CriteriaBuilder cb,
+			PostSearchCriteria criteria) {
+		if (!criteria.excludedAuthorIds().isEmpty()) {
+			predicates.add(cb.not(root.get(AUTHOR_ID).in(criteria.excludedAuthorIds())));
+		}
+		if (criteria.authorId() != null) {
+			predicates.add(cb.equal(root.<UUID>get(AUTHOR_ID), criteria.authorId()));
+		}
+	}
+
+	/** Metin, oyun ve kategori süzgeçleri; verilmeyen süzgeç uygulanmaz. */
+	private static void addContentFilters(List<Predicate> predicates, Root<Post> root, CriteriaBuilder cb,
+			PostSearchCriteria criteria) {
+		if (criteria.text() != null) {
+			// ix_posts_body_trgm (gin, lower(body) gin_trgm_ops) bu ifadeyi kullanır.
+			predicates.add(cb.like(cb.lower(root.<String>get("body")), containsPattern(criteria.text()), LIKE_ESCAPE));
+		}
+		if (criteria.gameId() != null) {
+			predicates.add(cb.equal(root.<UUID>get("gameId"), criteria.gameId()));
+		}
+		if (criteria.category() != null) {
+			predicates.add(cb.equal(root.get("category"), criteria.category()));
+		}
 	}
 
 	/** Oluşturulma zamanı aralığı: {@code from} dahil, {@code to} hariç; null sınır uygulanmaz. */
@@ -138,9 +151,8 @@ public final class PostSpecifications {
 		for (PostSort key : order.keys()) {
 			bounds.add(bound(cb, root, key, after));
 		}
-		bounds.add(order.ascending()
-				? new Bound(cb.greaterThan(root.<UUID>get(ID), after.id()), null)
-				: new Bound(cb.lessThan(root.<UUID>get(ID), after.id()), null));
+		Path<UUID> id = root.get(ID);
+		bounds.add(new Bound(order.ascending() ? cb.greaterThan(id, after.id()) : cb.lessThan(id, after.id()), null));
 		Predicate result = bounds.getLast().beyond();
 		for (int index = bounds.size() - 2; index >= 0; index--) {
 			Bound bound = bounds.get(index);

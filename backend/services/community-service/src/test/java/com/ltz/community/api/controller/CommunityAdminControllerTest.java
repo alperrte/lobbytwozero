@@ -16,7 +16,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -28,12 +27,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.ltz.community.api.dto.request.AdminReportQueueRequest;
+import com.ltz.community.api.dto.request.AdminForumListRequest;
 import com.ltz.community.api.dto.request.ModerationActionRequest;
 import com.ltz.community.api.dto.response.AdminForumPageResponse;
 import com.ltz.community.api.dto.response.AdminModerationEntryResponse;
-import com.ltz.community.api.dto.response.AdminReportGroupResponse;
-import com.ltz.community.api.dto.response.AdminReportQueueResponse;
 import com.ltz.community.api.dto.response.AdminReportResponse;
 import com.ltz.community.api.dto.response.AdminTargetResponse;
 import com.ltz.community.api.dto.response.ForumResponse;
@@ -58,6 +55,7 @@ class CommunityAdminControllerTest {
 	private static final Instant AT = Instant.parse("2026-10-21T10:00:00Z");
 	private static final String BASE = "/api/v1/community/admin";
 	private static final String TARGET = BASE + "/targets/POST/" + POST_ID;
+	private static final String FORUM_ACTIONS = BASE + "/forums/" + FORUM_ID + "/actions";
 	private static final String HIDE = "{\"action\":\"HIDE\",\"reason\":\"spam\"}";
 
 	@Autowired
@@ -73,43 +71,26 @@ class CommunityAdminControllerTest {
 	}
 
 	@Test
-	void moderatorReadsTheQueueWithoutCachingAndWithoutReporterIds() throws Exception {
-		when(adminService.reportQueue(any())).thenReturn(new AdminReportQueueResponse(List.of(
-				new AdminReportGroupResponse(ReportTarget.POST, POST_ID, POST_ID, USER_ID, "VISIBLE", "önizleme", 2,
-						Map.of(ReportReason.SPAM, 2L), AT, AT)), 0, false));
-
-		mockMvc.perform(get(BASE + "/reports").param("status", "OPEN").param("targetType", "POST").param("size", "10")
-				.with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
-				.andExpect(status().isOk())
-				.andExpect(header().string("Cache-Control", "no-store, private"))
-				.andExpect(jsonPath("$.items[0].reportCount").value(2))
-				.andExpect(jsonPath("$.items[0].reasons.SPAM").value(2))
-				.andExpect(jsonPath("$.items[0].reporterId").doesNotExist());
-
-		ArgumentCaptor<AdminReportQueueRequest> captured = ArgumentCaptor.forClass(AdminReportQueueRequest.class);
-		verify(adminService).reportQueue(captured.capture());
-		assertThat(captured.getValue().targetType()).isEqualTo(ReportTarget.POST);
-		assertThat(captured.getValue().size()).isEqualTo(10);
-	}
-
-	@Test
-	void moderatorViewsAndModeratesATarget() throws Exception {
-		when(adminService.target(ReportTarget.POST, POST_ID)).thenReturn(target("VISIBLE"));
-		when(adminService.moderate(eq(ReportTarget.POST), eq(POST_ID), any())).thenReturn(target("HIDDEN"));
+	void moderatorViewsATargetWithoutCachingAndWithoutReporterIds() throws Exception {
+		when(adminService.target(ReportTarget.POST, POST_ID)).thenReturn(target("HIDDEN"));
 
 		mockMvc.perform(get(TARGET).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isOk())
+				.andExpect(header().string("Cache-Control", "no-store, private"))
+				.andExpect(jsonPath("$.status").value("HIDDEN"))
 				.andExpect(jsonPath("$.reports[0].reason").value("SPAM"))
+				.andExpect(jsonPath("$.reports[0].reporterId").doesNotExist())
 				.andExpect(jsonPath("$.history[0].actorId").doesNotExist());
+	}
+
+	@Test
+	void reportQueueAndDirectModerationAreNoLongerServedHere() throws Exception {
+		mockMvc.perform(get(BASE + "/reports").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+				.andExpect(status().isNotFound());
 		mockMvc.perform(post(TARGET + "/actions").with(jwt().jwt(token -> token.subject(USER_ID.toString())))
 				.contentType(MediaType.APPLICATION_JSON).content(HIDE))
-				.andExpect(status().isOk())
-				.andExpect(header().string("Cache-Control", "no-store, private"))
-				.andExpect(jsonPath("$.status").value("HIDDEN"));
-
-		ArgumentCaptor<ModerationActionRequest> captured = ArgumentCaptor.forClass(ModerationActionRequest.class);
-		verify(adminService).moderate(eq(ReportTarget.POST), eq(POST_ID), captured.capture());
-		assertThat(captured.getValue().action()).isEqualTo(ModerationAction.HIDE);
+				.andExpect(status().isNotFound());
+		verifyNoInteractions(adminService);
 	}
 
 	@Test
@@ -118,38 +99,44 @@ class CommunityAdminControllerTest {
 		when(adminService.forums(any())).thenReturn(new AdminForumPageResponse(List.of(forum), 0, false));
 		when(adminService.moderateForum(eq(FORUM_ID), any())).thenReturn(forum);
 
-		mockMvc.perform(get(BASE + "/forums").param("status", "HIDDEN")
+		mockMvc.perform(get(BASE + "/forums").param("status", "HIDDEN").param("size", "10")
 				.with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isOk())
+				.andExpect(header().string("Cache-Control", "no-store, private"))
 				.andExpect(jsonPath("$.items[0].status").value("HIDDEN"));
-		mockMvc.perform(post(BASE + "/forums/" + FORUM_ID + "/actions")
-				.with(jwt().jwt(token -> token.subject(USER_ID.toString())))
+		mockMvc.perform(post(FORUM_ACTIONS).with(jwt().jwt(token -> token.subject(USER_ID.toString())))
 				.contentType(MediaType.APPLICATION_JSON).content(HIDE))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("HIDDEN"));
+
+		ArgumentCaptor<AdminForumListRequest> listed = ArgumentCaptor.forClass(AdminForumListRequest.class);
+		verify(adminService).forums(listed.capture());
+		assertThat(listed.getValue().status()).isEqualTo(ForumStatus.HIDDEN);
+		assertThat(listed.getValue().size()).isEqualTo(10);
+		ArgumentCaptor<ModerationActionRequest> captured = ArgumentCaptor.forClass(ModerationActionRequest.class);
+		verify(adminService).moderateForum(eq(FORUM_ID), captured.capture());
+		assertThat(captured.getValue().action()).isEqualTo(ModerationAction.HIDE);
 	}
 
 	@Test
 	void anonymousCallersAreRejectedBeforeTheService() throws Exception {
-		mockMvc.perform(get(BASE + "/reports")).andExpect(status().isUnauthorized())
+		mockMvc.perform(get(TARGET)).andExpect(status().isUnauthorized())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
-		mockMvc.perform(get(TARGET)).andExpect(status().isUnauthorized());
-		mockMvc.perform(post(TARGET + "/actions").contentType(MediaType.APPLICATION_JSON).content(HIDE))
-				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get(BASE + "/forums")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post(FORUM_ACTIONS).contentType(MediaType.APPLICATION_JSON).content(HIDE))
+				.andExpect(status().isUnauthorized());
 		verifyNoInteractions(adminService);
 	}
 
 	@Test
 	void nonModeratorsGetForbiddenAndStateConflictsAreConflicts() throws Exception {
-		when(adminService.reportQueue(any())).thenThrow(new ModeratorRequiredException());
-		mockMvc.perform(get(BASE + "/reports").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+		when(adminService.target(ReportTarget.POST, POST_ID)).thenThrow(new ModeratorRequiredException());
+		mockMvc.perform(get(TARGET).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isForbidden())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-		when(adminService.moderate(eq(ReportTarget.POST), eq(POST_ID), any()))
-				.thenThrow(new ModerationNotApplicableException());
-		mockMvc.perform(post(TARGET + "/actions").with(jwt().jwt(token -> token.subject(USER_ID.toString())))
+		when(adminService.moderateForum(eq(FORUM_ID), any())).thenThrow(new ModerationNotApplicableException());
+		mockMvc.perform(post(FORUM_ACTIONS).with(jwt().jwt(token -> token.subject(USER_ID.toString())))
 				.contentType(MediaType.APPLICATION_JSON).content(HIDE))
 				.andExpect(status().isConflict());
 	}
@@ -160,7 +147,7 @@ class CommunityAdminControllerTest {
 				"{\"action\":\"HIDE\",\"reason\":\"" + "x".repeat(501) + "\"}", "{\"action\":\"hide\",\"reason\":\"spam\"}",
 				"{\"action\":\"HIDE\",\"reason\":\"a\\u0000b\"}", "{\"reason\":\"spam\"}" };
 		for (String body : bodies) {
-			mockMvc.perform(post(TARGET + "/actions").with(jwt().jwt(token -> token.subject(USER_ID.toString())))
+			mockMvc.perform(post(FORUM_ACTIONS).with(jwt().jwt(token -> token.subject(USER_ID.toString())))
 					.contentType(MediaType.APPLICATION_JSON).content(body))
 					.andExpect(status().isBadRequest());
 		}
@@ -168,10 +155,10 @@ class CommunityAdminControllerTest {
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(get(BASE + "/targets/POST/not-a-uuid").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isBadRequest());
-		mockMvc.perform(get(BASE + "/reports").param("size", "51")
+		mockMvc.perform(get(BASE + "/forums").param("size", "51")
 				.with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isBadRequest());
-		mockMvc.perform(get(BASE + "/reports").param("status", "open")
+		mockMvc.perform(get(BASE + "/forums").param("status", "hidden")
 				.with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
 				.andExpect(status().isBadRequest());
 		verifyNoInteractions(adminService);

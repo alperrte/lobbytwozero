@@ -26,3 +26,8 @@
   - Metinler doğrulandı: "{ad} gönderini beğendi.", "Bir kullanıcı gönderini beğenmedi." (aktör gizli), "{ad} gönderine yorum yaptı.", "{ad} yorumuna yanıt verdi.".
   - Aynı olayın yeniden işlenmesi DEV'de denenmedi (inbox'a dokunulmadı); bu durum entegrasyon testiyle doğrulandı.
 - **2026-12-19: aşağı oy bildirimi kaldırıldı (Nisa, kullanıcı kararı):** `PostDownvoted` doğrulanır, inbox'a yazılır ve bildirim üretmeden tüketilir (`PostReposted` gibi). Migration yok; `POST_DOWNVOTED` türü ve CHECK değeri eski kayıtlar ve API uyumluluğu için korunur, eski kayıtların aktörü gizli kalır. Community olayı yayınlamaya devam eder (sözleşme değişmedi). Yorum, yanıt ve yukarı oy bildirimleri ile diğer servislerin bildirimleri değişmedi.
+
+## 19 Aralık 2026 — main birleşmesi ve Sonar (Nisa)
+
+- main'deki `NotificationRepository` düzenlemesi (`Draft`, sabit SQL) esas alındı; Community eklemeleri (`CommunityDetails`, `MERGE_UNREAD`, ayrı yorum bildirimi) üzerine yeniden uygulandı.
+- Tüm ekleme cümleleri derleme zamanı sabitlerinden (`ADD_MESSAGE`, `ADD_FRIEND`, `ADD_EVENT`, `ADD_VOTE`, `ADD_COMMENT`) gelir; çalışma anında SQL birleştirilmez (S2077). `addEvent`/`addCommunity` alıcı, aktör, kaynak olay ve zamanı `Origin` kaydıyla alır (S107); bağlama adları sabittir (S1192). Üretilen SQL ve davranış değişmedi; aşağı oy bildirimi kapalı kalır.

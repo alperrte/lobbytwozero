@@ -7,12 +7,20 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/**
+ * Güvenlik bağlamındaki doğrulanmış kullanıcıyı verir. Hesap için etkin bir silme çiti
+ * (erasure fence) varsa erişim reddedilir; denetimi {@code HardwareAccountAccessGuard} yapar.
+ */
 @Component
 public class SecurityContextCurrentActor implements CurrentActor {
     private final com.ltz.hardware.infrastructure.persistence.repository.HardwareAccountAccessGuard guard;
-    public SecurityContextCurrentActor(com.ltz.hardware.infrastructure.persistence.repository.HardwareAccountAccessGuard guard) {
+
+    public SecurityContextCurrentActor(
+            com.ltz.hardware.infrastructure.persistence.repository.HardwareAccountAccessGuard guard) {
         this.guard = guard;
     }
+
+    /** Her çağrıda silme çiti denetlenir; böylece silinmekte olan hesap yeni istek başlatamaz. */
     @Override
     public UUID requireUserId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();

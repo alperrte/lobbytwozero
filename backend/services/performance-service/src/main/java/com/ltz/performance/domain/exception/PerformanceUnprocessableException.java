@@ -1,5 +1,9 @@
 package com.ltz.performance.domain.exception;
 
+/**
+ * Biçimi geçerli ama iş kuralına uymayan istek (HTTP 422). Örnek kaynaklı hatalarda {@code sampleIndex}, ihlal eden
+ * örneğin gönderimdeki sırasını taşır.
+ */
 public class PerformanceUnprocessableException extends RuntimeException {
     public static final String SYNC_CLIENT_TIME_INVALID = "SYNC_CLIENT_TIME_INVALID";
     public static final String GAME_NOT_FOUND = "GAME_NOT_FOUND";

@@ -16,6 +16,15 @@ public class PerformanceEvidenceRepository {
 
     public record Distribution(long rawCount, long inlierCount, Double p10, Double p90, Instant firstAt, Instant lastAt) { }
 
+    /**
+     * Sahibin tamamlanmış oturumlarının FPS dağılımını (oturum başına bir satır, yeniden eskiye) hesaplar.
+     *
+     * <p>Neden böyle: yalnız cihazdan gelen ({@code source='DEVICE'}), oturumun kendi ölçüm bağlamına ve cihazına bağlı
+     * örnekler sayılır; elle girilmiş ya da başka bağlamdaki ölçüm kanıtı kirletemez. Oturum başına son 600 örnek alınır
+     * (üst sınır). Aykırı değerler Tukey çitiyle (Q1 - 1,5 IQR, Q3 + 1,5 IQR) ayıklanır; bir takılma ya da menü
+     * geçişi P10/P90'ı bozmasın diye yüzdelikler yalnız kalan örneklerden alınır. 21. oturum, çağıranın "pencere
+     * sınırlandı" bilgisini üretmesi içindir ve sonuçta kullanılmaz.
+     */
     public List<Distribution> distributions(UUID owner, UUID game, UUID profile, MeasurementContext context, Instant from, Instant to) {
         return jdbc.query("""
                 WITH chosen AS (

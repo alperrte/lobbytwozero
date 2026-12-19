@@ -2,15 +2,16 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Select } from "@/shared/components/ui/select";
 import { usePerformanceQuery } from "../hooks/use-performance-query";
 import { performanceApi } from "../services/performance-api";
 import type { ExperienceValues, GameChoice, GraphicsPreset } from "../types/performance";
-import { GameSearchField, HardwareSummary, inputClass, PresetSelect, RESOLUTION_PATTERN } from "./experience-fields";
-import { control, PerformanceError, panel } from "./performance-ui";
-import type { Computer } from "./use-computers";
+import { GameSearchField, HardwareSummary, inputClass, PresetSelect, RESOLUTION_PATTERN, textareaClass } from "./experience-fields";
+import { PerformanceError, panel } from "./performance-ui";
+import { useComputers } from "./use-computers";
 
 export type ExperienceDraft = { resolution: string; preset: GraphicsPreset | ""; fps: string; note: string };
 
@@ -44,7 +45,7 @@ export function ExperienceValueFields({ draft, onChange, invalid, idPrefix }: { 
     </div>
     <div className="md:col-span-3">
       <label htmlFor={`${idPrefix}-note`} className="mb-1.5 block text-sm font-medium">{t("note")}</label>
-      <textarea id={`${idPrefix}-note`} className={`${inputClass} min-h-20`} maxLength={500} value={draft.note}
+      <textarea id={`${idPrefix}-note`} className={textareaClass} maxLength={500} value={draft.note}
         onChange={(event) => onChange({ ...draft, note: event.target.value })} />
     </div>
     {invalid ? <p id={`${idPrefix}-error`} role="alert" className="text-sm text-brand-text md:col-span-3">{t(`invalid.${invalid}`)}</p> : null}
@@ -53,8 +54,11 @@ export function ExperienceValueFields({ draft, onChange, invalid, idPrefix }: { 
 
 const emptyDraft: ExperienceDraft = { resolution: "", preset: "", fps: "", note: "" };
 
-export function ExperienceShare({ accountId, computers, computersLoading, computersUnavailable, onClose, onPublished }: { accountId: string; computers: Computer[]; computersLoading: boolean; computersUnavailable: boolean; onClose: () => void; onPublished: () => void }) {
+/** Paylaşım formu. Bilgisayarlar yalnız form açılınca yüklenir; liste ekranı donanım isteği yapmaz. */
+export function ExperienceShare({ accountId, onClose, onPublished }: { accountId: string; onClose: () => void; onPublished: () => void }) {
   const t = useTranslations("Performance.experiences");
+  const { computers, loading: computersLoading, error: computersError, retry: retryComputers } = useComputers(accountId);
+  const computersUnavailable = Boolean(computersError);
   const [game, setGame] = useState<GameChoice | null>(null);
   const [computerId, setComputerId] = useState("");
   const [draft, setDraft] = useState<ExperienceDraft>(emptyDraft);
@@ -90,13 +94,11 @@ export function ExperienceShare({ accountId, computers, computersLoading, comput
 
   const canPublish = Boolean(preview.data?.publishable);
   return <section aria-labelledby="experience-share" className={`${panel} space-y-4`}>
-    <div>
-      <h2 id="experience-share" className="font-display text-2xl font-semibold">{t("shareTitle")}</h2>
-      <p className="mt-1 text-sm text-text-secondary">{t("shareDescription")}</p>
-    </div>
+    <h2 id="experience-share" className="sr-only">{t("shareTitle")}</h2>
+    <PerformanceError error={computersError} retry={retryComputers} />
     <form className="space-y-4" onSubmit={submit} noValidate>
       <div className="grid gap-4 md:grid-cols-2">
-        <GameSearchField label={t("game")} value={game} onChange={setGame} />
+        <GameSearchField label={t("game")} value={game} onChange={setGame} showLabel />
         <div>
           <label htmlFor="share-computer" className="mb-1.5 block text-sm font-medium">{t("myComputer")}</label>
           <Select id="share-computer" value={computerId} onChange={(value) => { setComputerId(value); setConsent(false); }} disabled={computersLoading || computersUnavailable || pending}
@@ -119,8 +121,8 @@ export function ExperienceShare({ accountId, computers, computersLoading, comput
       <Checkbox label={t("consent")} hint={t("consentHint")} checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       {error ? <PerformanceError error={error} /> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={control} disabled={pending || !game || !computerId || !consent || !canPublish}>{pending ? t("publishing") : t("publish")}</button>
-        <button type="button" className={control} disabled={pending} onClick={() => { setError(undefined); onClose(); }}>{t("cancel")}</button>
+        <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={pending || !game || !computerId || !consent || !canPublish}>{pending ? t("publishing") : t("publish")}</button>
+        <button type="button" className={hardwareButtonClass({ variant: "secondary" })} disabled={pending} onClick={() => { setError(undefined); onClose(); }}>{t("cancel")}</button>
       </div>
     </form>
   </section>;

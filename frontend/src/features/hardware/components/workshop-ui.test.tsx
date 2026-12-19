@@ -15,7 +15,7 @@ import { WorkshopSummary } from "./workshop-summary";
 vi.mock("../services/hardware-api", async (original) => ({
   ...(await original<typeof import("../services/hardware-api")>()),
   hardwareApi: {
-    profiles: vi.fn(), statistics: vi.fn(), profile: vi.fn(), product: vi.fn(), products: vi.fn(), privacy: vi.fn(), compareProfiles: vi.fn(),
+    profiles: vi.fn(), statistics: vi.fn(), profile: vi.fn(), product: vi.fn(), products: vi.fn(), privacy: vi.fn(), savePrivacy: vi.fn(), compareProfiles: vi.fn(),
     createProfile: vi.fn(), updateProfile: vi.fn(), deleteProfile: vi.fn(), saveComponent: vi.fn(), deleteComponent: vi.fn()
   }
 }));
@@ -60,7 +60,7 @@ describe("Atölye sahnesi", () => {
     expect(screen.queryByTestId("workshop-missing")).toBeNull();
   });
 
-  it("eksik parçada montaj yerine rehber: eksikler listelenir, adımlar atlanmış görünür, seç düğmesi çalışır", async () => {
+  it("eksik parçada montaj yerine rehber: eksikler listelenir, ayrı aşama listesi yok, seç düğmesi çalışır", async () => {
     const onPickParts = vi.fn();
     const draft: WorkshopDraft = { ...full, slots: { CPU: full.slots.CPU } };
     wrap(<WorkshopStage build={buildFromDraft(draft)} replayToken={0} profileKey="pc1" missing={["MOTHERBOARD", "RAM", "GPU", "STORAGE"]} onPickParts={onPickParts} />);
@@ -70,8 +70,8 @@ describe("Atölye sahnesi", () => {
     expect(within(guide).getByText(w.missing.title)).toBeInTheDocument();
     for (const slot of ["MOTHERBOARD", "RAM", "GPU", "STORAGE"] as const) expect(within(guide).getByText(cat[slot])).toBeInTheDocument();
     expect(screen.getByTestId("workshop-status")).toHaveTextContent("4");
-    const steps = screen.getByRole("list", { name: w.stepsTitle });
-    expect(within(steps).getByText(w.steps.gpu).closest("li")).toHaveAttribute("data-state", "skipped");
+    // Montaj aşamaları yalnız sahnede ve durum satırında anlatılır; tek liste eksik parçalarınkidir.
+    expect(screen.getAllByRole("list")).toEqual([within(guide).getByRole("list")]);
     fireEvent.click(within(guide).getByRole("button", { name: w.missing.pick }));
     expect(onPickParts).toHaveBeenCalledTimes(1);
   });
@@ -120,22 +120,59 @@ describe("Atölye kurulum formu", () => {
 describe("Bilgisayar Bilgilerim", () => {
   const components = [component("k1", "CPU", "cpu1", cpu.model), component("k2", "GPU", "gpu1", gpu.model)];
   const saved: WorkshopDraft = { ...full, slots: { CPU: full.slots.CPU, GPU: full.slots.GPU } };
+  const privacy = (profileVersion: number) => ({ profileId: "pc1", profileVersion, visibility: "PRIVATE" as const, fields: { COMPONENT_MODEL: "PUBLIC" as const }, categories: {} });
+  const summary = (version: number, onVisibilitySaved = () => undefined) => <WorkshopSummary profile={{ ...profile, version }} components={components} saved={saved} totalComponents={2}
+    complete={false} onPick={() => undefined} onEdit={() => undefined} onReplay={() => undefined} onChanged={() => undefined} onVisibilitySaved={onVisibilitySaved} onDeleted={() => undefined} />;
+  beforeEach(() => { api.privacy.mockImplementation(async () => privacy(3)); });
+
+  it("görünürlük ayarı başlıkta, eylemlerle aynı satırda; kayıt güncel profil sürümüyle gider ve onay gösterilir", async () => {
+    const onVisibilitySaved = vi.fn();
+    api.savePrivacy.mockResolvedValue({ ...privacy(4), visibility: "FRIENDS" });
+    wrap(summary(3, onVisibilitySaved));
+    const header = screen.getByRole("button", { name: tr.Hardware.common.edit }).closest("div")!.parentElement!;
+    const visibility = within(header).getByTestId("profile-visibility");
+    const select = within(visibility).getByRole("combobox", { name: tr.Hardware.privacy.profileVisibility });
+    await waitFor(() => expect(select).toHaveTextContent(tr.Hardware.visibility.PRIVATE));
+    const save = within(visibility).getByRole("button", { name: tr.Hardware.common.save });
+    expect(save).toBeDisabled();
+    fireEvent.click(select);
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: tr.Hardware.visibility.FRIENDS }));
+    fireEvent.click(save);
+    await waitFor(() => expect(api.savePrivacy).toHaveBeenCalledWith("pc1", { profileVersion: 3, visibility: "FRIENDS", fields: { COMPONENT_MODEL: "PUBLIC" }, categories: {} }));
+    expect(await within(visibility).findByRole("status")).toHaveTextContent(tr.Hardware.common.saved);
+    expect(onVisibilitySaved).toHaveBeenCalledWith(4);
+    expect(screen.queryByRole("heading", { name: /görünürlük/i })).toBeNull();
+  });
+
+  it("atölyede kayıt sürümü artırınca görünürlük yeniden okunur; eski sürümle kayıt gönderilmez", async () => {
+    api.savePrivacy.mockResolvedValue({ ...privacy(5), visibility: "PUBLIC" });
+    const view = wrap(summary(3));
+    await waitFor(() => expect(api.privacy).toHaveBeenCalledTimes(1));
+    api.privacy.mockImplementation(async () => privacy(4));
+    view.rerender(<NextIntlClientProvider locale="tr" messages={tr}>{summary(4)}</NextIntlClientProvider>);
+    const save = screen.getByRole("button", { name: tr.Hardware.common.save });
+    fireEvent.click(screen.getByRole("combobox", { name: tr.Hardware.privacy.profileVisibility }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: tr.Hardware.visibility.PUBLIC }));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(api.privacy).toHaveBeenCalledTimes(2);
+    fireEvent.click(save);
+    await waitFor(() => expect(api.savePrivacy).toHaveBeenCalledWith("pc1", expect.objectContaining({ profileVersion: 4, visibility: "PUBLIC" })));
+  });
 
   it("seçili parçalar, eksikler ve atölyenin tamamladığı parçalar listelenir", () => {
-    wrap(<WorkshopSummary profile={profile} components={components} saved={saved} totalComponents={3} complete={false} onPick={() => undefined} onEdit={() => undefined} onReplay={() => undefined} onChanged={() => undefined} onDeleted={() => undefined} />);
+    wrap(<WorkshopSummary profile={profile} components={components} saved={saved} totalComponents={3} complete={false} onPick={() => undefined} onEdit={() => undefined} onReplay={() => undefined} onChanged={() => undefined} onVisibilitySaved={() => undefined} onDeleted={() => undefined} />);
     expect(screen.getByRole("heading", { name: w.summary.title })).toBeInTheDocument();
     expect(screen.getByText(`${profile.name} / ${w.colors.GRAPHITE} kasa`)).toBeInTheDocument();
     expect(within(screen.getByTestId("workshop-info-CPU")).getByRole("heading", { name: cpu.model })).toBeInTheDocument();
     expect(within(screen.getByTestId("workshop-info-RAM")).getByText(w.summary.missing)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: w.stage.replay })).toBeDisabled();
     expect(screen.getByText(/1 ek kayıt/)).toBeInTheDocument();
-    expect(screen.queryByText(w.auto.aio)).not.toBeInTheDocument();
   });
 
   it("parça kaldırma onaylanınca profil sürümüyle silinir", async () => {
     const onChanged = vi.fn();
     api.deleteComponent.mockResolvedValue(undefined);
-    wrap(<WorkshopSummary profile={profile} components={components} saved={saved} totalComponents={2} complete={false} onPick={() => undefined} onEdit={() => undefined} onReplay={() => undefined} onChanged={onChanged} onDeleted={() => undefined} />);
+    wrap(<WorkshopSummary profile={profile} components={components} saved={saved} totalComponents={2} complete={false} onPick={() => undefined} onEdit={() => undefined} onReplay={() => undefined} onChanged={onChanged} onVisibilitySaved={() => undefined} onDeleted={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: `${cat.GPU} kaldır` }));
     const dialog = screen.getByRole("dialog", { name: w.summary.removeTitle });
     expect(api.deleteComponent).not.toHaveBeenCalled();
@@ -161,6 +198,8 @@ describe("Bilgisayarlarım ekranı", () => {
 
     wrap(<ProfilesScreen />);
     expect(await screen.findByRole("heading", { name: tr.Hardware.profiles.emptyTitle })).toBeInTheDocument();
+    // Sayfa başlığı yalnız ekran okuyucu içindir; görünür üst başlık ve tanıtım metni yoktur.
+    expect(screen.getByRole("heading", { level: 1, name: tr.Hardware.profiles.title })).toHaveClass("sr-only");
     expect(screen.getByRole("heading", { name: w.builder.createTitle })).toBeInTheDocument();
     expect(screen.getByTestId("workshop-stage")).toHaveAttribute("data-assembly", "incomplete");
 
@@ -183,5 +222,35 @@ describe("Bilgisayarlarım ekranı", () => {
     expect(screen.getByRole("button", { name: "İlk kasa", pressed: true })).toBeInTheDocument();
     expect(screen.queryByTestId("workshop-first-run")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: tr.Hardware.profiles.create })).not.toBeInTheDocument();
+  });
+
+  it("görünürlük kaydı profil sürümünü artırınca atölyedeki kaydedilmemiş değişiklik korunur", async () => {
+    let version = 1;
+    const current = () => ({ ...profile, version });
+    api.profiles.mockImplementation(async () => page([current()]));
+    api.statistics.mockResolvedValue(statistics);
+    api.product.mockResolvedValue(cpu);
+    api.profile.mockImplementation(async () => ({ profile: current(), components: [component("k1", "CPU", "cpu1", cpu.model)], page: 0, size: 20, totalComponents: 1, totalPages: 1 }));
+    api.privacy.mockImplementation(async () => ({ profileId: "pc1", profileVersion: version, visibility: "PRIVATE", fields: {}, categories: {} }));
+    api.savePrivacy.mockImplementation(async (_id, body) => { version += 1; return { profileId: "pc1", ...body, profileVersion: version }; });
+
+    wrap(<ProfilesScreen />);
+    const visibility = await screen.findByTestId("profile-visibility");
+    const save = within(visibility).getByRole("button", { name: tr.Hardware.common.save });
+    fireEvent.change(screen.getByRole("textbox", { name: tr.Hardware.profiles.name }), { target: { value: "Yeni ad" } });
+    expect(screen.getByText(w.builder.dirty)).toBeInTheDocument();
+    // Görünürlük seçimi gizlilik verisi gelene kadar kapalıdır; yavaş CI'da tıklama boşa gitmesin diye önce açılmasını bekle.
+    const visibilitySelect = within(visibility).getByRole("combobox", { name: tr.Hardware.privacy.profileVisibility });
+    await waitFor(() => expect(visibilitySelect).toBeEnabled());
+    fireEvent.click(visibilitySelect);
+    fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option", { name: tr.Hardware.visibility.FRIENDS }));
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(api.savePrivacy).toHaveBeenCalledWith("pc1", expect.objectContaining({ profileVersion: 1, visibility: "FRIENDS" })));
+    await waitFor(() => expect(api.profile).toHaveBeenLastCalledWith("pc1", 0, expect.anything()));
+    await waitFor(() => expect(api.privacy).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("textbox", { name: tr.Hardware.profiles.name })).toHaveValue("Yeni ad");
+    expect(screen.getByText(w.builder.dirty)).toBeInTheDocument();
   });
 });

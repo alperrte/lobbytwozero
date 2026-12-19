@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseOption } from "./fixtures/select";
 
 // Gateway fixture'ları yalnız UI sözleşmesini doğrular; canlı servis entegrasyonu değildir.
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
@@ -8,7 +9,7 @@ const entry = () => ({ id: gameId, gameId, inCollection: true, favorite: false, 
 
 async function fixture(page: Page, signedIn = true) {
   if (signedIn) await page.context().addCookies([{ name: "ltz_session", value: "1", url: "http://localhost:5101" }, { name: "XSRF-TOKEN", value: "fixture-csrf", url: "http://localhost:5101" }]);
-  const state = { entries: [entry()], profileStatus: 200, privacyConflict: false, metadataPartial: false, requests: [] as string[], privacyBodies: [] as unknown[], privacy: { version: 2, library: "PUBLIC", friendsList: "FRIENDS", hardware: "PRIVATE", performance: "FRIENDS", guestProfileAccess: "DETAILED" } };
+  const state = { entries: [entry()], profileStatus: 200, metadataPartial: false, requests: [] as string[] };
   await page.route("http://localhost:5080/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -21,14 +22,6 @@ async function fixture(page: Page, signedIn = true) {
     if (path === "/api/v1/auth/me") return reply(signedIn ? { accountId: owner, roles: ["PLAYER"], authMethods: ["pwd"], accessTokenExpiresAt: "2030-01-01T00:00:00Z" } : {}, signedIn ? 200 : 401);
     if (path === "/api/v1/user/me") return reply({ userId: owner, displayName: "Fixture player", username: "fixture", avatarUrl: null });
     if (path === "/api/v1/game/games") return reply({ items: [{ game }], page: 0, size: 8, totalElements: 1 });
-    if (path === "/api/v1/user/me/privacy") {
-      if (method === "PUT") {
-        state.privacyBodies.push(request.postDataJSON());
-        if (state.privacyConflict) { state.privacyConflict = false; state.privacy = { ...state.privacy, hardware: "PUBLIC", version: 3 }; return reply({ code: "CONCURRENT_MODIFICATION" }, 409); }
-        state.privacy = { ...request.postDataJSON(), version: state.privacy.version + 1 };
-      }
-      return reply(state.privacy);
-    }
     if (!path.startsWith("/api/v1/library/")) return reply({}, 404);
     if (path.includes("/users/") && state.profileStatus !== 200) return reply({}, state.profileStatus);
     if (method !== "GET") {
@@ -61,14 +54,16 @@ test("koleksiyon, favori, bitirildi, silme onayı ve yeniden ekleme", async ({ p
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await main.getByRole("button", { name: "Favoriye ekle", exact: true }).click();
   await expect(main.getByRole("button", { name: "Favoriden çıkar" })).toBeVisible();
-  await main.getByRole("link", { name: "Favoriler", exact: true }).click();
-  await expect(page).toHaveURL("/tr/kutuphane/favoriler");
+  // Tek süzgeç: Tümü / Favoriler / Bitirilenler.
+  await chooseOption(main.getByRole("combobox", { name: "Liste" }), "favorites");
+  await expect(page).toHaveURL(/\/tr\/kutuphane\?favorite=true/);
   await main.getByRole("button", { name: "Bitirildi işaretle" }).click();
   await expect(main.getByRole("button", { name: "Bitirildi işaretini kaldır" })).toBeVisible();
   await main.getByRole("button", { name: "Favoriden çıkar" }).click();
   await expect(main.getByText("Bu filtrelerde oyun yok")).toBeVisible();
   expect(state.entries[0].completed).toBe(true);
-  await main.getByRole("link", { name: "Bitirilenler", exact: true }).click();
+  await chooseOption(main.getByRole("combobox", { name: "Liste" }), "completed");
+  await expect(page).toHaveURL(/\/tr\/kutuphane\?completed=true/);
   await expect(main.getByRole("heading", { name: "Library Fixture Game" })).toBeVisible();
   await main.getByRole("button", { name: "Kütüphaneden kaldır" }).click();
   const dialog = page.getByRole("dialog");
@@ -80,7 +75,7 @@ test("koleksiyon, favori, bitirildi, silme onayı ve yeniden ekleme", async ({ p
   await main.getByRole("button", { name: "Kütüphaneden kaldır" }).click();
   await dialog.getByRole("button", { name: "Kütüphaneden kaldır" }).click();
   await expect(main.getByText("Bu filtrelerde oyun yok")).toBeVisible();
-  await main.getByRole("link", { name: "Oyun ekle", exact: true }).click();
+  await main.getByRole("link", { name: "Oyun Ekle", exact: true }).first().click();
   await main.getByRole("searchbox", { name: "Katalogda oyun ara" }).fill("Fixture");
   await main.getByRole("button", { name: /Library Fixture Game/ }).click();
   await main.getByRole("checkbox", { name: "Favoriye ekle" }).check();
@@ -89,20 +84,6 @@ test("koleksiyon, favori, bitirildi, silme onayı ve yeniden ekleme", async ({ p
   await expect(main.getByRole("button", { name: "Favoriden çıkar" })).toBeVisible();
   expect(state.entries).toHaveLength(1);
   expect(state.requests.some((request) => request.includes("/game/games/batch"))).toBe(false);
-});
-
-test("gizlilik çakışmasında diğer alanları korur ve yeni sürümle kaydeder", async ({ page }) => {
-  const state = await fixture(page); state.privacyConflict = true;
-  await page.goto("/tr/kutuphane/gizlilik");
-  await page.getByRole("radio", { name: /Yalnız ben/ }).check();
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Ayarlar başka bir yerde değişti");
-  await expect(page.getByRole("radio", { name: /Herkese açık/ })).toBeChecked();
-  expect(state.privacyBodies[0]).toEqual({ version: 2, friendsList: "FRIENDS", library: "PRIVATE", hardware: "PRIVATE", performance: "FRIENDS", guestProfileAccess: "DETAILED" });
-  await page.getByRole("radio", { name: /Yalnız ben/ }).check();
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(page.getByText("Kütüphane gizliliğin kaydedildi.")).toBeVisible();
-  expect(state.privacyBodies[1]).toEqual({ version: 3, friendsList: "FRIENDS", library: "PRIVATE", hardware: "PUBLIC", performance: "FRIENDS", guestProfileAccess: "DETAILED" });
 });
 
 test("profil 403/503 kararları bilgi sızdırmaz; izinli profil salt okunurdur", async ({ page }) => {

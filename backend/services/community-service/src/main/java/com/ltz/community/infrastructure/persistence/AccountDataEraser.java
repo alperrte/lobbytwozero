@@ -129,13 +129,13 @@ public class AccountDataEraser implements AccountErasurePort {
 				""").param(ANONYMOUS, DELETED_ACCOUNT_ID).param("at", at).param(ACCOUNT, accountId).update();
 	}
 
-	/** Olay yükleri kimlikleri metin olarak taşır (UUID); hesabın kimliğini içeren her olay silinir. */
 	/** Moderasyon denetim kaydı silinmez (append-only); yalnız işlemi yapan hesabın kimliği anonimleştirilir. */
 	private void anonymizeModerationActions(UUID accountId) {
 		jdbc.sql("update community_moderation_actions set actor_id = :anonymous where actor_id = :account")
 				.param(ANONYMOUS, DELETED_ACCOUNT_ID).param(ACCOUNT, accountId).update();
 	}
 
+	/** Olay yükleri kimlikleri metin olarak taşır (UUID); hesabın kimliğini içeren her olay silinir. */
 	private void eraseOutboxEvents(UUID accountId) {
 		jdbc.sql("delete from outbox_events where position(:account in cast(payload as text)) > 0")
 				.param(ACCOUNT, accountId.toString()).update();

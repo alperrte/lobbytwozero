@@ -12,7 +12,9 @@ import { useAuthors, useGames } from "../hooks/use-directory";
 import { usePostPublish } from "../hooks/use-post-publish";
 import { createPost } from "../services/community-api";
 import { isUuid } from "../services/post-query";
-import { LIMITS, validateText, type FieldError as FieldIssue } from "../schemas/community.schema";
+import { easterEggBody, easterEggSource } from "../services/easter-egg-source";
+import { LIMITS, validateText, validateTitle, type FieldError as FieldIssue } from "../schemas/community.schema";
+import { gameContentTypes, type GameContentType } from "../types/community.types";
 import { CommunityFrame } from "./community-frame";
 import { CommunityIcon } from "./community-icons";
 import { ActionError, buttonClass, FieldError, inputClass, LoadingBlock, panel, primaryButtonClass } from "./community-ui";
@@ -21,7 +23,7 @@ import { ImagePicker, type LocalImage } from "./image-picker";
 import { MediaCarousel, type MediaItem } from "./media-carousel";
 import { PostContent } from "./post-content";
 
-type Mode = "post" | "game";
+type Mode = "post" | "game" | GameContentType;
 
 /**
  * Gönderi oluşturma (topluluk akışı). Yayın akışı `usePostPublish`tadır: önce gönderi, sonra görseller sırayla; kısmi
@@ -82,6 +84,8 @@ function PostForm({ accountId }: { accountId: string }) {
 
   const [mode, setMode] = useState<Mode>("post");
   const [body, setBody] = useState("");
+  const [heading, setHeading] = useState("");
+  const [source, setSource] = useState("");
   const [gameId, setGameId] = useState("");
   const [images, setImages] = useState<LocalImage[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -92,17 +96,27 @@ function PostForm({ accountId }: { accountId: string }) {
   const author = useAuthors([accountId], true);
   const game = useGames([gameId || null]);
 
-  // "Oyun içeriği" seçilince oyun bağlantısı zorunludur. İçerik türü alanı yoktur: gönderi API'ye `contentType`/`title`
-  // olmadan gider (bkz. rapor: türsüz gönderi oyunun sayfasında "oyun içeriği" olarak listelenmez).
-  const gameRequired = mode === "game";
-  const bodyIssue = validateText(body, LIMITS.postBody);
+  // "Oyun içeriği" ya da bir içerik türü (GAME-11) seçilince oyun bağlantısı zorunludur. İçerik türünde başlık zorunludur;
+  // kaynak bağlantısı Easter Egg'de zorunlu, diğer türlerde isteğe bağlıdır ve gövdenin son satırı olarak gönderilir.
+  const contentType = mode !== "post" && mode !== "game" ? mode : null;
+  const gameRequired = mode !== "post";
+  const link = contentType ? easterEggSource(source) : null;
+  const invalidSource = !!contentType && (contentType === "EASTER_EGGS" || !!source.trim()) && !link;
+  const payloadBody = link ? easterEggBody(body, link) : body.trim();
+  const bodyIssue = validateText(body, LIMITS.postBody) ?? validateText(payloadBody, LIMITS.postBody);
+  const titleIssue = contentType ? validateTitle(heading) : null;
   const gameIssue: FieldIssue | null = gameRequired && !gameId ? "required" : null;
-  const invalid = bodyIssue !== null || gameIssue !== null;
+  const invalid = bodyIssue !== null || gameIssue !== null || titleIssue !== null || invalidSource;
 
   const { publish, created, locked, done, start } = usePostPublish({
     images,
     setImages,
-    create: () => createPost({ body: body.trim(), ...(gameId ? { gameId } : {}) }),
+    create: () =>
+      createPost({
+        body: payloadBody,
+        ...(contentType ? { contentType, title: heading.trim() } : {}),
+        ...(gameId ? { gameId } : {})
+      }),
     destination: "/community"
   });
 
@@ -161,12 +175,18 @@ function PostForm({ accountId }: { accountId: string }) {
                     </span>
                     <span className="block font-display text-sm font-semibold text-text-primary">{t("form.modeGame")}</span>
                   </label>
+                  {gameContentTypes.map(type => (
+                    <label className={choiceClass} key={type}>
+                      <input type="radio" name={`${id}-mode`} className="peer sr-only" checked={mode === type} onChange={() => setMode(type)} />
+                      <span className="block font-display text-sm font-semibold">{t(`post.contentType.${type}`)}</span>
+                    </label>
+                  ))}
                 </div>
 
               </fieldset>
             </FormSection>
 
-            <FormSection title={t("form.sectionGame")} hint={mode === "game" ? t("form.sectionGameRequiredHint") : t("form.sectionGameHint")}>
+            <FormSection title={t("form.sectionGame")} hint={gameRequired ? t("form.sectionGameRequiredHint") : t("form.sectionGameHint")}>
               <GamePicker
                 id={`${id}-game`}
                 label={gameRequired ? t("form.gameRequired") : t("form.gameOptional")}
@@ -177,6 +197,19 @@ function PostForm({ accountId }: { accountId: string }) {
               />
               {showError(gameIssue) ? <FieldError id={`${id}-game-error`}>{t("form.error.gameRequired")}</FieldError> : null}
             </FormSection>
+
+          {contentType && <FormSection title={t(`post.contentType.${contentType}`)}>
+            <label className="grid gap-1">{t("form.titleLabel")}
+              <input className={inputClass} value={heading} maxLength={LIMITS.title} disabled={locked}
+                aria-invalid={touched && !!titleIssue} onChange={event => setHeading(event.target.value)} />
+            </label>
+            {touched && titleIssue && <FieldError id={`${id}-easter-title`}>{t(`form.error.${titleIssue}`, { max: LIMITS.title })}</FieldError>}
+            <label className="grid gap-1">{t("post.source")}
+              <input type="url" className={inputClass} value={source} maxLength={500} disabled={locked}
+                aria-invalid={touched && invalidSource} onChange={event => setSource(event.target.value)} />
+            </label>
+            {touched && invalidSource && <FieldError id={`${id}-easter-source`}>{t("form.easterSourceInvalid")}</FieldError>}
+          </FormSection>}
 
           <FormSection title={t("form.sectionMedia")} hint={t("form.sectionMediaHint")}>
             <ImagePicker
@@ -262,10 +295,10 @@ function PostForm({ accountId }: { accountId: string }) {
             authorId={accountId}
             createdAt={now}
             gameId={gameId || null}
-            contentType={null}
+            contentType={contentType}
             category="GENERAL"
-            title={null}
-            body={body.trim() || null}
+            title={contentType ? heading.trim() || null : null}
+            body={payloadBody || null}
             media={
               mediaItems.length > 0 ? (
                 <div className="mt-3">

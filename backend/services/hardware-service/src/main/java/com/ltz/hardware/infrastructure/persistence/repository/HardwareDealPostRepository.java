@@ -11,6 +11,10 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+ * Fırsat gönderileri. {@code findOwnedForUpdate} yalnız yazarın silinmemiş gönderisini yazma
+ * kilidiyle getirir.
+ */
 public interface HardwareDealPostRepository
         extends JpaRepository<HardwareDealPost, UUID>, JpaSpecificationExecutor<HardwareDealPost> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -21,6 +25,7 @@ public interface HardwareDealPostRepository
 
     long countByAuthorIdAndCreatedAtAfter(UUID authorId, Instant after);
 
+    /** Yazarın silinmemiş gönderileri arasında aynı başlık (büyük/küçük harf duyarsız) var mı. */
     @Query("select count(p) > 0 from HardwareDealPost p where p.authorId = :authorId and p.status <> 'DELETED' "
             + "and lower(p.title) = lower(:title)")
     boolean existsActiveTitle(UUID authorId, String title);

@@ -11,6 +11,7 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
   Link: ({ href, children, className }: { href: string | { pathname: string; query?: Record<string, string>; params?: Record<string, string> }; children: React.ReactNode; className?: string }) => <a className={className} href={typeof href === "string" ? href : `${Object.entries(href.params ?? {}).reduce((path, [key, value]) => path.replace(`[${key}]`, value), href.pathname)}?${new URLSearchParams(href.query).toString()}`}>{children}</a>
 }));
 vi.mock("../services/game-api", async (original) => ({ ...await original<typeof import("../services/game-api")>(), loadGameResource: vi.fn(), mutateGame: vi.fn() }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "guest", me: null }) }));
 const load = vi.mocked(loadGameResource);
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 const base: Detail = {

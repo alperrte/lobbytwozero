@@ -19,7 +19,7 @@ export function GameRecommendationCard({ view, genreLabel, footer }: { view: Rec
   const title = card?.title ?? t("unknownTitle");
   const matched = item.matchedGenres.map(genreLabel);
   const genres = (metadata?.genres ?? []).filter((code) => !item.matchedGenres.includes(code)).slice(0, 3).map(genreLabel);
-  return <article aria-labelledby={titleId} className={cn(panelClass, "group relative flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none")}>
+  return <article aria-labelledby={titleId} className={cn(panelClass, "group relative flex h-full min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-primary/45 motion-reduce:transition-none")}>
     <GameCover url={card ? coverOf(card) : null} className="border-b border-border">
       <span className="absolute start-3 top-3"><RankBadge rank={item.rank} /></span>
     </GameCover>

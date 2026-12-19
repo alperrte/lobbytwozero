@@ -36,15 +36,19 @@ const isBase = (key: string): key is keyof Specifications => (specKeys as readon
 
 export type SpecValue = { number: number | null; text: string | null; unit: string };
 
+/** RAM'de `clockMhz` saat değil veri hızıdır (DDR4-3200 = 3200 MT/s); birim buna göre yazılır. */
+const unitFor = (key: SpecKey, category: Category | undefined, unit: string): string =>
+  key === "clockMhz" && category === "RAM" && (unit === "MHz" || unit === "") ? "MT/s" : unit;
+
 /** Kayıtlı değer yoksa `undefined` döner; sayı da metin de boşsa kayıt "yok" sayılır. */
-export function readSpec(product: Pick<Product, "specifications" | "source">, key: SpecKey): SpecValue | undefined {
+export function readSpec(product: Pick<Product, "specifications" | "source"> & { category?: Category }, key: SpecKey): SpecValue | undefined {
   const typed: TypedValue | undefined = product.source?.typedSpecifications?.[key] ?? undefined;
   if (typed && (typed.number !== null && typed.number !== undefined || (typed.text ?? "").trim() !== "")) {
-    return { number: typed.number ?? null, text: (typed.text ?? "").trim() || null, unit: typed.unit ?? "" };
+    return { number: typed.number ?? null, text: (typed.text ?? "").trim() || null, unit: unitFor(key, product.category, typed.unit ?? "") };
   }
   if (isBase(key)) {
     const value = product.specifications?.[key];
-    if (typeof value === "number") return { number: value, text: null, unit: baseUnits[key] ?? "" };
+    if (typeof value === "number") return { number: value, text: null, unit: unitFor(key, product.category, baseUnits[key] ?? "") };
     if (typeof value === "string" && value.trim()) return { number: null, text: value.trim(), unit: "" };
   }
   return undefined;
@@ -109,12 +113,12 @@ export const specName = (field: FilterField): string => field.kind === "range" ?
 const noLabels = { yes: "", no: "" };
 const vendorNames: Record<string, string> = { NVIDIA: "NVIDIA", AMD: "AMD", INTEL: "Intel" };
 /** Liste seçeneğinin görünen yazısı: birimler eklenir, değer (value) değişmez. */
-export function filterOptionLabel(name: string, option: { value: string; label: string }, locale: string): string {
+export function filterOptionLabel(name: string, option: { value: string; label: string }, locale: string, category?: Category): string {
   if (name === "gpuVendor") return vendorNames[option.value] ?? option.label;
   const amount = Number(option.value);
   if (option.value.trim() === "" || !Number.isFinite(amount)) return option.label;
   if (name === "capacityGb" || name === "maximumMemoryGb") return formatSpec({ number: amount, text: null, unit: "GB" }, locale, noLabels) ?? option.label;
-  if (name === "clockMhz") return formatSpec({ number: amount, text: null, unit: "MHz" }, locale, noLabels) ?? option.label;
+  if (name === "clockMhz") return formatSpec({ number: amount, text: null, unit: unitFor(name, category, "MHz") }, locale, noLabels) ?? option.label;
   if (name === "casLatency") return `CL${option.value}`;
   return option.label;
 }

@@ -11,6 +11,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+ * Kampanya kayıtları. Herkese görünür kampanya: kampanya ve ürünü ETKİN, {@code startsAt <= now <
+ * endsAt} (bitiş dahil değil); {@code findVisible} ürüne göre isteğe bağlı süzülür.
+ */
 public interface HardwareCampaignRepository extends JpaRepository<HardwareCampaign, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from HardwareCampaign c where c.id = :id")

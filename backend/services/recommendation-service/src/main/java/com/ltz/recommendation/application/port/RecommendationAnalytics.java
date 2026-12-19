@@ -7,6 +7,10 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+/**
+ * Öneri çalışmalarının kimliksiz analitik ölçümünü yazan port; kullanıcı, hedef veya sinyal bilgisi
+ * taşımaz.
+ */
 public interface RecommendationAnalytics {
     void observe(Observation observation);
 
@@ -23,9 +27,10 @@ public interface RecommendationAnalytics {
             if (algorithmVersion == null || !ALGORITHM_VERSION.matcher(algorithmVersion).matches()) {
                 throw new IllegalArgumentException("Invalid algorithm version");
             }
+            int maxTotalScore = resultCount * RecommendationAlgorithm.SCORE_SCALE;
             if (candidateCount < 0 || candidateCount > 500 || resultCount < 0
                     || resultCount > Math.min(50, candidateCount) || totalScore < resultCount
-                    || totalScore > resultCount * 10000
+                    || totalScore > maxTotalScore
                     || (outcome == RecommendationOutcome.GENERATED) != (resultCount > 0)) {
                 throw new IllegalArgumentException("Invalid observation counts");
             }

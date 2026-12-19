@@ -6,6 +6,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/**
+ * Auth servisinden hesaba bağlı, tek amaçlı (scope) servis token'ı alır; yanıt sıkı doğrulanır ve sır
+ * loglanmaz.
+ */
 @Component
 public class RecommendationServiceTokenClient {
     private final RecommendationHttpClient http;

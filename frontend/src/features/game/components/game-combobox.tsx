@@ -4,7 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
-import { controlClass } from "./game-status";
+import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
 
 export type ComboOption = { value: string; label: string };
 
@@ -77,12 +77,12 @@ export function GameCombobox({ id, value, onValueChange, options, placeholder, m
       }}
       onFocus={() => { if (hasOptions) { setActive(0); setOpen(true); } }}
       onKeyDown={onKeyDown}
-      className={cn(controlClass, "w-full min-w-0 cursor-text hover:border-primary/60 focus-visible:border-primary", hasOptions && "pe-10")} />
+      className={cn(ovalControlClass, ovalControlSize.md, "cursor-text", hasOptions && "pe-10", invalid && "border-brand-text")} />
     {hasOptions && <button type="button" tabIndex={-1} aria-label={t("comboboxShowOptions")} aria-expanded={open} aria-controls={open ? listId : undefined} onMouseDown={(event) => event.preventDefault()}
-      onClick={() => setOpen(!open)} className="absolute end-1 top-1/2 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary">
+      onClick={() => setOpen(!open)} className="absolute end-1 top-1/2 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary">
       <Icon name="chevron" width={16} height={16} className={cn("transition-transform", open && "rotate-180")} aria-hidden="true" />
     </button>}
-    {hasOptions && open && <ul id={listId} role="listbox" aria-label={t("comboboxShowOptions")} className="absolute start-0 top-full z-30 mt-2 max-h-64 w-full overflow-auto rounded-panel border border-border bg-surface p-1 shadow-lg">
+    {hasOptions && open && <ul id={listId} role="listbox" aria-label={t("comboboxShowOptions")} className="absolute start-0 top-full z-30 mt-2 max-h-64 w-full overflow-auto rounded-xl border border-border bg-surface p-1 shadow-lg">
       {filtered.length === 0
         ? <li role="presentation" className="px-3 py-2 text-sm text-text-secondary">{t("comboboxNoOptions")}</li>
         : filtered.map((option, index) => <li key={option.value} id={`${listId}-${index}`} role="option" aria-selected={option.value === value}

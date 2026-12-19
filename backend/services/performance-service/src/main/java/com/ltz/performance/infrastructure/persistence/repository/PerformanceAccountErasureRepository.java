@@ -5,6 +5,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Hesap silmenin veritabanı tarafı. Önce hesap kilidi ve silme çiti alınır, sonra silme veritabanı işlevi çalışır.
+ * Çit, silme sırasında ya da hemen sonrasında yarışan isteklerin hesaba yeniden kayıt yazmasını engeller.
+ */
 @Repository
 public class PerformanceAccountErasureRepository implements AccountErasure {
     private final JdbcTemplate jdbc;

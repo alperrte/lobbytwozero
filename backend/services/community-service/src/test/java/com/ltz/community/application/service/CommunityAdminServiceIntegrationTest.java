@@ -17,11 +17,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.ltz.community.api.dto.request.AdminForumListRequest;
-import com.ltz.community.api.dto.request.AdminReportQueueRequest;
 import com.ltz.community.api.dto.request.ModerationActionRequest;
-import com.ltz.community.api.dto.response.AdminReportGroupResponse;
-import com.ltz.community.api.dto.response.AdminReportQueueResponse;
 import com.ltz.community.api.dto.response.AdminTargetResponse;
+import com.ltz.community.api.dto.response.ForumResponse;
 import com.ltz.community.application.mapper.ForumMapper;
 import com.ltz.community.application.port.CurrentUserPort;
 import com.ltz.community.domain.entity.Comment;
@@ -45,17 +43,17 @@ import com.ltz.community.infrastructure.persistence.repository.ForumRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 import com.ltz.community.infrastructure.persistence.repository.ReportRepository;
 
-import jakarta.persistence.EntityManager;
-
-/** Yönetim paneli Community bölümünü gerçek PostgreSQL üzerinde çalıştırır: yetki, kuyruk, moderasyon ve denetim kaydı. */
+/**
+ * Yönetim paneli Community bölümünü gerçek PostgreSQL üzerinde çalıştırır: yetki, içerik görünümü, forum yönetimi ve
+ * forum denetim kaydı. Rapor kararları Admin Service'tedir ({@code ModerationActionTaken}, InboundEventService testleri).
+ */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ CommunityAdminService.class, ModerationService.class, ForumMapper.class, ForumViewAssembler.class, ClockConfig.class })
+@Import({ CommunityAdminService.class, ForumMapper.class, ForumViewAssembler.class, ClockConfig.class })
 class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	private static final Instant NOW = Instant.parse("2026-10-21T10:00:00Z");
 	private static final UUID MODERATOR = UUID.randomUUID();
-	private static final AdminReportQueueRequest OPEN_QUEUE = new AdminReportQueueRequest(null, null, null, null);
 
 	@MockitoBean
 	private CurrentUserPort currentUser;
@@ -77,9 +75,6 @@ class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
-
-	@Autowired
-	private EntityManager entityManager;
 
 	@BeforeEach
 	void actAsModerator() {
@@ -115,120 +110,59 @@ class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		ModerationActionRequest hide = act(ModerationAction.HIDE);
 		AdminForumListRequest allForums = new AdminForumListRequest(null, null, null);
 
-		assertThatThrownBy(() -> admin.reportQueue(OPEN_QUEUE)).isInstanceOf(ModeratorRequiredException.class);
 		assertThatThrownBy(() -> admin.target(ReportTarget.POST, id)).isInstanceOf(ModeratorRequiredException.class);
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.POST, id, hide)).isInstanceOf(ModeratorRequiredException.class);
 		assertThatThrownBy(() -> admin.forums(allForums)).isInstanceOf(ModeratorRequiredException.class);
 		assertThatThrownBy(() -> admin.moderateForum(id, hide)).isInstanceOf(ModeratorRequiredException.class);
 	}
 
 	@Test
-	void queueGroupsOpenReportsPerTargetWithReasonsAndPreviewNewestFirst() {
-		Post older = post("eski gönderi");
-		Post newer = post("x".repeat(400));
-		Comment comment = comment(older, "kaba yorum");
-		report(ReportTarget.POST, older.getId(), older.getAuthorId(), ReportReason.SPAM, NOW);
-		report(ReportTarget.POST, older.getId(), older.getAuthorId(), ReportReason.SPAM, NOW.plusSeconds(1));
-		report(ReportTarget.POST, older.getId(), older.getAuthorId(), ReportReason.HARASSMENT, NOW.plusSeconds(2));
-		report(ReportTarget.POST, newer.getId(), newer.getAuthorId(), ReportReason.OTHER, NOW.plusSeconds(10));
-		report(ReportTarget.COMMENT, comment.getId(), comment.getAuthorId(), ReportReason.HATE_SPEECH, NOW.plusSeconds(5));
-
-		AdminReportQueueResponse queue = admin.reportQueue(OPEN_QUEUE);
-
-		assertThat(queue.items()).extracting(AdminReportGroupResponse::targetId)
-				.containsExactly(newer.getId(), comment.getId(), older.getId());
-		AdminReportGroupResponse olderGroup = queue.items().get(2);
-		assertThat(olderGroup.reportCount()).isEqualTo(3);
-		assertThat(olderGroup.reasons()).containsEntry(ReportReason.SPAM, 2L).containsEntry(ReportReason.HARASSMENT, 1L);
-		assertThat(olderGroup.targetStatus()).isEqualTo("VISIBLE");
-		assertThat(olderGroup.preview()).isEqualTo("eski gönderi");
-		assertThat(queue.items().getFirst().preview()).hasSize(161).endsWith("…");
-		AdminReportGroupResponse commentGroup = queue.items().get(1);
-		assertThat(commentGroup.postId()).isEqualTo(older.getId());
-		assertThat(commentGroup.authorId()).isEqualTo(comment.getAuthorId());
-		assertThat(queue.hasMore()).isFalse();
-
-		AdminReportQueueResponse commentsOnly = admin.reportQueue(
-				new AdminReportQueueRequest(ReportStatus.OPEN, ReportTarget.COMMENT, 0, 1));
-		assertThat(commentsOnly.items()).extracting(AdminReportGroupResponse::targetId).containsExactly(comment.getId());
-		AdminReportQueueResponse firstPage = admin.reportQueue(new AdminReportQueueRequest(null, null, 0, 2));
-		assertThat(firstPage.items()).hasSize(2);
-		assertThat(firstPage.hasMore()).isTrue();
-	}
-
-	@Test
-	void hidingAPostClosesItsReportsWritesTheAuditAndKeepsTheContentVisibleToModerators() {
+	void aModeratorSeesAHiddenPostWithItsReports() {
 		Post post = post("rahatsız edici");
 		report(ReportTarget.POST, post.getId(), post.getAuthorId(), ReportReason.HARASSMENT, NOW);
+		post.hide(NOW.plusSeconds(1));
+		postRepository.saveAndFlush(post);
 
-		AdminTargetResponse hidden = admin.moderate(ReportTarget.POST, post.getId(), act(ModerationAction.HIDE));
+		AdminTargetResponse view = admin.target(ReportTarget.POST, post.getId());
 
-		assertThat(hidden.status()).isEqualTo("HIDDEN");
-		assertThat(hidden.body()).isEqualTo("rahatsız edici");
-		assertThat(hidden.reports()).singleElement().extracting(report -> report.status()).isEqualTo(ReportStatus.RESOLVED);
-		assertThat(hidden.history()).singleElement().satisfies(entry -> {
-			assertThat(entry.action()).isEqualTo(ModerationAction.HIDE);
-			assertThat(entry.reason()).isEqualTo("kurallara aykırı");
+		assertThat(view.status()).isEqualTo("HIDDEN");
+		assertThat(view.body()).isEqualTo("rahatsız edici");
+		assertThat(view.postId()).isEqualTo(post.getId());
+		assertThat(view.reports()).singleElement().satisfies(report -> {
+			assertThat(report.reason()).isEqualTo(ReportReason.HARASSMENT);
+			assertThat(report.status()).isEqualTo(ReportStatus.OPEN);
 		});
-		assertThat(jdbcTemplate.queryForObject(
-				"select actor_id from community_moderation_actions where target_id = ?", UUID.class, post.getId()))
-				.isEqualTo(MODERATOR);
-		assertThat(admin.reportQueue(OPEN_QUEUE).items()).isEmpty();
-		assertThat(admin.reportQueue(new AdminReportQueueRequest(ReportStatus.RESOLVED, null, null, null)).items())
-				.extracting(AdminReportGroupResponse::targetStatus).containsExactly("HIDDEN");
-
-		AdminTargetResponse restored = admin.moderate(ReportTarget.POST, post.getId(), act(ModerationAction.RESTORE));
-		assertThat(restored.status()).isEqualTo("VISIBLE");
-		assertThat(restored.history()).hasSize(2);
+		assertThat(view.history()).isEmpty();
 	}
 
 	@Test
-	void actionsThatDoNotFitTheCurrentStateAreRejectedWithoutAudit() {
-		Post post = post("gönderi");
-		UUID postId = post.getId();
-		ModerationActionRequest restore = act(ModerationAction.RESTORE);
-		ModerationActionRequest dismiss = act(ModerationAction.DISMISS);
-		ModerationActionRequest hide = act(ModerationAction.HIDE);
-
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.POST, postId, restore))
-				.isInstanceOf(ModerationNotApplicableException.class);
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.POST, postId, dismiss))
-				.isInstanceOf(ModerationNotApplicableException.class);
-		admin.moderate(ReportTarget.POST, postId, act(ModerationAction.REMOVE));
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.POST, postId, hide))
-				.isInstanceOf(ModerationNotApplicableException.class);
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.POST, postId, act(ModerationAction.REMOVE)))
-				.isInstanceOf(ModerationNotApplicableException.class);
-		assertThat(auditRows(postId)).isEqualTo(1);
-		// Silinmiş içeriğin metni moderatöre de gösterilmez.
-		assertThat(admin.target(ReportTarget.POST, postId).body()).isNull();
-	}
-
-	@Test
-	void dismissKeepsTheCommentAndClosesItsReports() {
+	void aCommentTargetCarriesItsPostSoTheModeratorCanOpenIt() {
 		Post post = post("gönderi");
 		Comment comment = comment(post, "tartışmalı");
 		report(ReportTarget.COMMENT, comment.getId(), comment.getAuthorId(), ReportReason.OTHER, NOW);
 
-		AdminTargetResponse view = admin.moderate(ReportTarget.COMMENT, comment.getId(), act(ModerationAction.DISMISS));
+		AdminTargetResponse view = admin.target(ReportTarget.COMMENT, comment.getId());
 
-		assertThat(view.status()).isEqualTo("VISIBLE");
+		assertThat(view.targetType()).isEqualTo(ReportTarget.COMMENT);
 		assertThat(view.postId()).isEqualTo(post.getId());
-		assertThat(view.reports()).singleElement().extracting(report -> report.status()).isEqualTo(ReportStatus.DISMISSED);
-		assertThat(auditRows(comment.getId())).isEqualTo(1);
+		assertThat(view.parentCommentId()).isNull();
+		assertThat(view.authorId()).isEqualTo(comment.getAuthorId());
+		assertThat(view.status()).isEqualTo("VISIBLE");
+		assertThat(view.title()).isNull();
+		assertThat(view.body()).isEqualTo("tartışmalı");
+		assertThat(view.reports()).hasSize(1);
 	}
 
 	@Test
-	void hidingACommentUpdatesThePostCounter() {
-		Post post = post("gönderi");
-		Comment comment = comment(post, "yorum");
-		jdbcTemplate.update("update posts set comment_count = 1 where id = ?", post.getId());
-		entityManager.clear();
+	void deletedContentIsShownWithoutItsText() {
+		Post post = post("silinecek");
+		post.markDeleted(NOW.plusSeconds(1));
+		postRepository.saveAndFlush(post);
 
-		admin.moderate(ReportTarget.COMMENT, comment.getId(), act(ModerationAction.HIDE));
-		entityManager.clear();
+		AdminTargetResponse view = admin.target(ReportTarget.POST, post.getId());
 
-		assertThat(postRepository.findById(post.getId()).orElseThrow().getCommentCount()).isZero();
+		assertThat(view.status()).isEqualTo("DELETED");
+		assertThat(view.body()).isNull();
+		assertThat(view.title()).isNull();
 	}
 
 	@Test
@@ -238,8 +172,6 @@ class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 		assertThatThrownBy(() -> admin.target(ReportTarget.POST, unknown)).isInstanceOf(PostNotFoundException.class);
 		assertThatThrownBy(() -> admin.target(ReportTarget.COMMENT, unknown)).isInstanceOf(CommentNotFoundException.class);
-		assertThatThrownBy(() -> admin.moderate(ReportTarget.COMMENT, unknown, hide))
-				.isInstanceOf(CommentNotFoundException.class);
 		assertThatThrownBy(() -> admin.moderateForum(unknown, hide)).isInstanceOf(ForumNotFoundException.class);
 	}
 
@@ -252,22 +184,14 @@ class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 
 		assertThat(admin.moderateForum(forumId, act(ModerationAction.HIDE)).status()).isEqualTo(ForumStatus.HIDDEN);
 		assertThat(admin.forums(new AdminForumListRequest(ForumStatus.HIDDEN, null, null)).items())
-				.extracting(item -> item.id()).contains(forumId);
+				.extracting(ForumResponse::id).contains(forumId);
 		assertThatThrownBy(() -> admin.moderateForum(forumId, act(ModerationAction.HIDE)))
 				.isInstanceOf(ModerationNotApplicableException.class);
 		assertThatThrownBy(() -> admin.moderateForum(forumId, remove)).isInstanceOf(ModerationNotApplicableException.class);
 		assertThat(admin.moderateForum(forumId, act(ModerationAction.RESTORE)).status()).isEqualTo(ForumStatus.VISIBLE);
-		assertThat(admin.forums(new AdminForumListRequest(null, 0, 50)).items()).extracting(item -> item.id())
+		assertThat(admin.forums(new AdminForumListRequest(null, 0, 50)).items()).extracting(ForumResponse::id)
 				.contains(forumId);
 		assertThat(auditRows(forumId)).isEqualTo(2);
 	}
 
-	@Test
-	void previewCutsOnCodePointBoundaries() {
-		assertThat(CommunityAdminService.preview(null)).isNull();
-		assertThat(CommunityAdminService.preview("  çok\n\nsatırlı   metin ")).isEqualTo("çok satırlı metin");
-		String emoji = "😀".repeat(200);
-		String preview = CommunityAdminService.preview(emoji);
-		assertThat(preview.codePointCount(0, preview.length())).isEqualTo(161);
-	}
 }

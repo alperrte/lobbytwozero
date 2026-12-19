@@ -10,6 +10,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+ * Profil bileşenleri. Toplam sorguları: {@code units} = adetlerin toplamı, {@code knownCapacityGb}
+ * = adet * kapasite (kapasitesi bilinenler), {@code unitsWithoutCapacity} = kapasitesi bilinmeyen
+ * adetler.
+ */
 public interface HardwareComponentRepository extends JpaRepository<HardwareComponent, UUID> {
     interface CategoryCount {
         ComponentCategory getCategory();
@@ -27,9 +32,11 @@ public interface HardwareComponentRepository extends JpaRepository<HardwareCompo
         long getTotal();
     }
 
+    /** Profil başına bileşen kaydı sayısı (liste ekranları için toplu sayım). */
     @Query("select c.profileId as profileId, count(c) as total from HardwareComponent c where c.profileId in :profileIds group by c.profileId")
     List<ProfileTotal> totalsByProfiles(List<UUID> profileIds);
 
+    /** Profil ve kategori başına kayıt, adet ve kapasite toplamları (toplu, profil başına sorgu yok). */
     @Query("""
         select c.profileId as profileId, c.category as category, count(c) as entries,
             sum(c.quantity) as units,
@@ -40,6 +47,7 @@ public interface HardwareComponentRepository extends JpaRepository<HardwareCompo
         """)
     List<ProfileCategoryCount> countsByProfiles(List<UUID> profileIds);
 
+    /** Kullanıcının tüm profillerindeki kategori bazlı toplamlar. */
     @Query("""
         select c.category as category, count(c) as entries, sum(c.quantity) as units,
             sum(case when c.specifications.capacityGb is null then 0

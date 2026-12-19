@@ -7,6 +7,8 @@ import { safeExternalUrl } from "../schemas/hardware";
 import type { DealPost } from "../types/hardware";
 import { DealImage } from "./deal-image";
 import { DealVoteControl, useDealVote } from "./deal-vote";
+import { CatalogIcon } from "./catalog-icons";
+import { hardwareButtonClass, type HardwareButtonSize } from "./hardware-button";
 import { HardwareError } from "./hardware-ui";
 
 export type DealView = "grid" | "list";
@@ -24,7 +26,21 @@ type Props = {
 };
 
 const chip = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold";
-const action = "relative z-10 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-text-secondary hover:bg-surface-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus";
+const action = hardwareButtonClass({ variant: "quiet", size: "compact", iconOnly: true, className: "relative z-10" });
+
+/**
+ * Mağaza bağlantısı: alan adını taşıyan tek dış bağlantı ("{alan adı} sitesine git"), dış bağlantı ikonu ve yeni sekme duyurusu.
+ * `url` yalnız `safeExternalUrl` ile doğrulanmış https adresi olabilir; kullanıcı içeriği olduğu için `rel` değeri korunur.
+ */
+export function DealSourceLink({ url, variant = "outline", size = "compact", className = "" }: { url: string; variant?: "outline" | "primary"; size?: HardwareButtonSize; className?: string }) {
+  const t = useTranslations("Hardware.deals");
+  const domain = new URL(url).hostname.replace(/^www\./, "");
+  return <a className={hardwareButtonClass({ variant, size, className: `max-w-full ${className}` })} href={url} rel="nofollow ugc noopener noreferrer" target="_blank">
+    <span className="min-w-0 truncate">{t("visitStore", { domain })}</span>
+    <CatalogIcon name="external" className="size-4 shrink-0" />
+    <span className="sr-only"> ({t("opensNewTab")})</span>
+  </a>;
+}
 
 /**
  * Kampanya kartı: oylar alt satırın solundadır; indirim rozeti yalnız eski ve yeni fiyat geçerliyse çıkar.
@@ -61,7 +77,7 @@ export function DealCard({ post, view = "grid", preview = false, previewSrc, onE
         {post.oldPrice !== null && post.oldPrice > 0 ? <del className="text-sm text-text-secondary">{money(post.oldPrice)}</del> : null}
       </div> : null}
       {post.endsAt && !post.expired ? <p className="flex items-center gap-1 text-xs text-text-secondary"><Icon name="clock" className="size-3.5" />{t("deals.endsAt", { date: format.dateTime(new Date(post.endsAt), { dateStyle: "medium", timeStyle: "short" }) })}</p> : null}
-      {url && !preview ? <a className="relative z-10 w-fit text-xs font-medium text-brand-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus" href={url} rel="nofollow ugc noopener noreferrer" target="_blank">{t("campaigns.visitSource")}<span className="sr-only"> ({t("deals.opensNewTab")})</span></a> : null}
+      {url && !preview ? <DealSourceLink url={url} className="relative z-10 self-start" /> : null}
       {post.sourceUrl && !url ? <p className="text-xs text-warning">{t("campaigns.unsafeUrl")}</p> : null}
       <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border pt-3">
         <DealVoteControl vote={vote} own={post.mine} disabled={preview} className="relative z-10 me-2" />

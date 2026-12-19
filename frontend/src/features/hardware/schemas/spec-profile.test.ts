@@ -37,6 +37,7 @@ describe("katalog filtre alanları", () => {
     expect(filterOptionLabel("capacityGb", option("2000"), "en")).toBe("2 TB");
     expect(filterOptionLabel("maximumMemoryGb", option("192"), "tr")).toBe("192 GB");
     expect(filterOptionLabel("clockMhz", option("6000"), "tr")).toBe("6.000 MHz");
+    expect(filterOptionLabel("clockMhz", option("6000"), "tr", "RAM")).toBe("6.000 MT/s");
     expect(filterOptionLabel("casLatency", option("30"), "tr")).toBe("CL30");
     expect(filterOptionLabel("memorySlots", option("4"), "tr")).toBe("4");
     expect(filterOptionLabel("chipset", { value: "GeForce RTX 4070", label: "GeForce RTX 4070" }, "tr")).toBe("GeForce RTX 4070");
@@ -78,6 +79,8 @@ describe("kart ve başlık yardımcıları", () => {
     expect(cardSpecKeys(gpu)).toEqual(["capacityGb", "boostClockMhz", "color"]);
     const full = product({ category: "RAM", source: typed({ memoryType: { text: "DDR5" }, capacityGb: { number: 32, unit: "GB" }, clockMhz: { number: 6000, unit: "MHz" }, casLatency: { number: 30 }, color: { text: "Black" } }) });
     expect(cardSpecKeys(full)).toHaveLength(4);
+    expect(readSpec(full, "clockMhz")).toMatchObject({ number: 6000, unit: "MT/s" });
+    expect(readSpec(product({ category: "RAM", specifications: { ...base.specifications, clockMhz: 3200 } }), "clockMhz")).toMatchObject({ unit: "MT/s" });
     expect(cardSpecKeys(product({}))).toEqual([]);
   });
   it("ürün adı üreticiyi yalnız model içinde geçmiyorsa ekler", () => {

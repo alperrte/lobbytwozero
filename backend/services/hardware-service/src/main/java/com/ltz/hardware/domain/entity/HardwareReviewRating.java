@@ -10,6 +10,7 @@ public final class HardwareReviewRating {
 
     private HardwareReviewRating() { }
 
+    /** 1-5 aralığında ve 0,5'in katı olmalı (değer * 2 tam sayı mı diye bakılır). */
     public static boolean isValid(BigDecimal value) {
         return value != null && value.compareTo(MIN) >= 0 && value.compareTo(MAX) <= 0
                 && value.multiply(TWO).stripTrailingZeros().scale() <= 0;

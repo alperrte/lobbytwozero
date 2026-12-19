@@ -1,28 +1,50 @@
 {
+  "AdminModeration": {
+    "title": "Topluluk moderasyonu",
+    "reports": "{count} rapor",
+    "author": "Yazar kimliği {id}",
+    "post": "Topluluk gönderisi {id}",
+    "comment": "Topluluk yorumu {id}",
+    "game": "Oyunu aç",
+    "OPEN": "Görünür",
+    "RESOLVED": "Gizli",
+    "HIDE": "Gönderiyi gizle",
+    "RESTORE": "Gönderiyi geri aç",
+    "DISMISSED": "Rapor reddedildi",
+    "HIDE_COMMENT": "Yorumu gizle",
+    "RESTORE_COMMENT": "Yorumu geri aç",
+    "DISMISS": "Raporu reddet",
+    "reason": "Karar gerekçesi",
+    "queued": "Community kararın uygulanmasını bekliyor.",
+    "deliveryFailed": "Son karar Community'ye iletilemedi ve iptal edildi. Yeniden karar verebilirsiniz.",
+    "ownContent": "Kendi gönderiniz için karar veremezsiniz.",
+    "ownComment": "Kendi yorumunuz için karar veremezsiniz.",
+    "accepted": "Karar kaydedildi.",
+    "failed": "Karar kaydedilemedi. Listeyi yenileyip tekrar deneyin.",
+    "refresh": "Listeyi yenile",
+    "loading": "Raporlar yükleniyor…",
+    "loadFailed": "Raporlar yüklenemedi.",
+    "empty": "Bu sayfada moderasyon kaydı yok.",
+    "forbidden": "Moderatör veya yönetici hesabı gerekli.",
+    "reveal": "Gönderi önizlemesini aç",
+    "closePreview": "Önizlemeyi gizle",
+    "previewUnavailable": "Gönderi önizlemesi kullanılamıyor.",
+    "revealComment": "Yorum önizlemesini aç",
+    "commentPreviewUnavailable": "Yorum önizlemesi kullanılamıyor.",
+    "openComment": "Yorumu gönderide aç",
+    "pagination": "Rapor sayfaları",
+    "previous": "Önceki",
+    "next": "Sonraki"
+  },
   "Library": {
     "cover": "{title} oyun kapağı",
     "titles": {
       "all": "Oyun Kütüphanem",
-      "favorites": "Favori Oyunlarım",
-      "completed": "Bitirdiğim Oyunlar",
       "add": "Kütüphaneye Oyun Ekle",
-      "privacy": "Kütüphane Gizliliği",
       "profile": "Oyuncunun Kütüphanesi"
     },
-    "descriptions": {
-      "all": "Oyunlarını bir arada tut, favorilerini seç ve bitirdiğin oyunları takip et.",
-      "favorites": "Tekrar dönmek istediğin oyunlar. Favoriden çıkarmak koleksiyonunu etkilemez.",
-      "completed": "Tamamladığın oyunlar bir arada. Bitirildi işareti favorilerinden bağımsızdır.",
-      "add": "LTZ kataloğundan bir oyun seçerek kendi koleksiyonuna ekle.",
-      "privacy": "Kütüphaneni kimlerin görebileceğini belirle.",
-      "profile": "Yalnız erişimine izin verilen koleksiyon bilgileri gösterilir."
-    },
     "tabs": {
-      "all": "Tüm oyunlar",
-      "favorites": "Favoriler",
-      "completed": "Bitirilenler",
-      "add": "Oyun ekle",
-      "privacy": "Gizlilik"
+      "all": "Tüm oyunlar"
     },
     "navigation": "Kütüphane gezinmesi",
     "addGame": "Oyun Ekle",
@@ -61,8 +83,8 @@
     "metadataPartial": "Bazı oyun bilgileri eksik veya son bilinen bilgilerden gösteriliyor. Kütüphane kayıtların korunuyor.",
     "filters": {
       "all": "Tümü",
-      "yes": "İşaretli",
-      "no": "İşaretsiz"
+      "favorites": "Favoriler",
+      "completed": "Bitirilenler"
     },
     "sort": "Sıralama",
     "sorting": {
@@ -90,19 +112,6 @@
     "automaticCollection": "Favori veya bitirildi seçimi oyunu otomatik olarak koleksiyonuna da ekler. Aynı oyunu tekrar seçmek yeni kayıt oluşturmaz.",
     "addFailureHint": "İşlemin bir bölümü kaydedilmiş olabilir. Yeniden göndermeden önce koleksiyonunu kontrol et.",
     "checkCollection": "Kütüphanemi kontrol et",
-    "visibility": "Kütüphane görünürlüğü",
-    "save": "Kaydet",
-    "privacyHint": "Bu ayar User Service tarafından yönetilir. Diğer gizlilik tercihlerin korunur. Library görüntülemek için oturum gerekir; herkese açık seçimi anonim erişim sağlamaz.",
-    "privacyReloaded": "Güncel gizlilik ayarları yeniden yüklendi.",
-    "privacySaved": "Kütüphane gizliliğin kaydedildi.",
-    "privacy": {
-      "PUBLIC": "Herkese açık",
-      "FRIENDS": "Arkadaşlar",
-      "PRIVATE": "Yalnız ben",
-      "PUBLICHint": "Giriş yapmış oyuncular, backend erişim izni verdiğinde görüntüleyebilir.",
-      "FRIENDSHint": "Arkadaşların, arkadaşlık ve engel kontrolleri izin verdiğinde görüntüleyebilir.",
-      "PRIVATEHint": "Koleksiyonunu yalnız sen görüntüleyebilirsin."
-    },
     "errors": {
       "400": "İstek veya sayfa bilgisi geçersiz. Seçimlerini kontrol et.",
       "401": "Oturumun sona erdi. Devam etmek için giriş yap.",
@@ -116,7 +125,11 @@
       "private": "Bu kütüphaneyi görüntüleme iznin yok. Görünürlük veya ilişki ayarları erişimi sınırlıyor.",
       "decision": "Kütüphane görünürlüğü şu anda doğrulanamıyor. Gizlilik için bilgiler gösterilmiyor.",
       "network": "Bağlantı kurulamadı veya istek zaman aşımına uğradı. İşlem yaptıysan tekrar göndermeden önce güncel durumu kontrol et."
-    }
+    },
+    "list": "Liste",
+    "favoriteAdded": "Favorilere eklendi.",
+    "favoriteRemoved": "Favorilerden çıkarıldı.",
+    "favoriteFailed": "Favori durumu güncellenemedi. Tekrar dene."
   },
   "Review": {
     "meta": {
@@ -205,30 +218,29 @@
       "overview": "Özet",
       "reviewsLink": "Oyun incelemeleri",
       "mineTitle": "Senin değerlendirmen",
-      "mineDescription": "Puan ve tavsiye birbirinden ve inceleme metninden bağımsız kayıtlardır; her biri ayrı kaydedilir.",
-      "openMine": "İncelemeni aç"
+      "mineDescription": "Puanın ve tavsiyen burada görünür. Değiştirmek için inceleme yazma sayfasını aç.",
+      "openMine": "İncelemeni aç",
+      "mineNone": "Henüz puan veya tavsiye vermedin.",
+      "mineEdit": "Değerlendirmeni düzenle",
+      "mineGive": "Puan ve tavsiye ver"
     },
     "rating": {
       "title": "Puanın",
-      "description": "1–10 arası tam sayı. Metin yazmadan da verebilirsin.",
+      "description": "10 yıldız üzerinden, 0,5 adımlarla. İstersen boş bırakabilirsin.",
       "label": "Oyun puanı",
-      "option": "{value} puan",
-      "none": "Henüz puan vermedin.",
-      "saved": "Kayıtlı puanın: {value} / 10",
-      "save": "Puanı kaydet",
-      "done": "Puanın kaydedildi."
+      "none": "Henüz puan vermedin",
+      "value": "{value, number} / {max, number}",
+      "clear": "Puanı temizle"
     },
     "recommendation": {
       "title": "Tavsiyen",
-      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır.",
+      "description": "Oyunu başkalarına önerir misin? Puandan bağımsızdır; boş bırakabilirsin.",
       "label": "Oyun tavsiyesi",
       "yes": "Öneriyorum",
       "no": "Önermiyorum",
       "none": "Henüz tavsiye vermedin.",
       "savedYes": "Kayıtlı tavsiyen: Öneriyorum",
-      "savedNo": "Kayıtlı tavsiyen: Önermiyorum",
-      "save": "Tavsiyeyi kaydet",
-      "done": "Tavsiyen kaydedildi."
+      "savedNo": "Kayıtlı tavsiyen: Önermiyorum"
     },
     "featured": {
       "title": "Öne çıkan incelemeler",
@@ -272,22 +284,24 @@
         "required": "İnceleme boş olamaz.",
         "tooLong": "İnceleme en fazla {max} karakter olabilir.",
         "invalidCharacters": "İnceleme desteklenmeyen denetim karakterleri içeriyor."
-      }
+      },
+      "optionalLabel": "İnceleme metni (isteğe bağlı)"
     },
     "write": {
       "title": "İnceleme yaz",
-      "description": "Bu oyun için tek bir inceleme yazabilirsin. Sonradan düzenleyebilir ya da silebilirsin.",
+      "description": "Puan, tavsiye ve inceleme metni tek formdan, tek seferde gönderilir. Üçü de isteğe bağlıdır; en az birini doldurman yeterli.",
       "summary": "LTZ puanı {average} / 10 · {count} puan",
       "summaryNone": "Bu oyun henüz puanlanmadı.",
-      "submit": "İncelemeyi yayınla",
+      "submit": "Değerlendirmeyi gönder",
       "duplicateHint": "Yeni inceleme yazmak yerine mevcut incelemeni düzenleyebilirsin.",
       "foundMine": "İncelemeni aç ve düzenle",
       "asideTitle": "Bilmen gerekenler",
-      "asideIndependent": "Puanın ve tavsiyen bu metinden bağımsızdır; onları oyun incelemeleri sayfasından ayrıca verirsin.",
       "asideDelete": "İncelemeyi silersen yalnız metin kalkar. Puanın ve tavsiyen korunur.",
       "asidePlain": "İnceleme düz metin olarak gösterilir; bağlantılar ve biçimlendirme çalışmaz.",
-      "asideLink": "Puan ve tavsiye ver",
       "alreadyHave": "Bu oyun için zaten bir incelemen var.",
+      "asideOptional": "Puan, tavsiye ve metin birbirinden bağımsız kaydedilir. Metin yazmadan da puan veya tavsiye verebilirsin.",
+      "needOne": "Puan, tavsiye veya inceleme metninden en az birini doldur.",
+      "partial": "Önceki adımlar kaydedildi. Yeniden gönderirsen yalnız kalan kısım gönderilir.",
       "draftKept": "Yazdığın taslak bu sayfada duruyor; yeni inceleme olarak gönderilmez."
     },
     "detail": {
@@ -498,10 +512,11 @@
       "items": {
         "info": "Profil bilgisi",
         "profile": "Profilim",
-        "friends": "Arkadaşlar",
+        "friends": "Arkadaşlarım",
         "account": "Hesap ayarları",
         "logout": "Çıkış yap",
-        "computers": "Bilgisayarlarım"
+        "computers": "Bilgisayarlarım",
+        "forYou": "Sana Özel"
       },
       "logoutConfirm": {
         "title": "Çıkış yapıyorsun",
@@ -671,8 +686,8 @@
       "description": "Kayıtlı donanım, performans geçmişi ve bağlı cihazlar."
     },
     "performanceDashboard": {
-      "title": "Performans paneli",
-      "description": "Kendi donanım profillerini, kayıtlı oturumlarını ve oyun raporlarını incele."
+      "title": "Performans",
+      "description": "Oyuncuların farklı donanımlarda paylaştığı oyun performansı deneyimlerini keşfet ve kendi deneyimini paylaş."
     },
     "forYou": {
       "title": "Sana Özel",
@@ -1120,6 +1135,33 @@
     "platforms": "Platformlar",
     "modules": "Oyuna dair",
     "total": "{count} sonuç",
+    "easterEgg": {
+      "communityDetail": "Community gönderisini aç",
+      "publishing": "Yayımlanıyor…",
+      "published": "Easter Egg yayımlandı.",
+      "unauthorized": "Paylaşım için oturum açın veya yetkinizi kontrol edin.",
+      "add": "Easter Egg paylaş",
+      "title": "Başlık",
+      "description": "Keşfin açıklaması",
+      "source": "Kaynak bağlantısı",
+      "publish": "Yayımla",
+      "manual": "Oyunu doğrulayan bir HTTPS kaynağı ekleyin ve keşfi kendi sözlerinizle anlatın. Yayımlamak için oturum açmanız gerekir.",
+      "error": "Paylaşım yayımlanamadı. Oturumunuzu ve kaynak bağlantısını kontrol edin.",
+      "empty": "Bu oyun için henüz Easter Egg paylaşımı bulunmuyor.",
+      "reveal": "Spoilerı göster",
+      "image": "Easter Egg görseli",
+      "imageUnavailable": "Görsel yüklenemedi."
+    },
+    "hiddenAchievement": "Gizli başarım",
+    "globalAchievementPercent": "Oyuncuların {percent} kadarı bu başarımı açtı",
+    "achievementSync": {
+      "SYNCING": "Steam başarımları alınıyor.",
+      "EMPTY": "Steam bu oyun için başarım bildirmedi.",
+      "UNSUPPORTED": "Bu oyun için desteklenen bir başarım kaynağı yok.",
+      "PENDING": "Steam başarımları henüz eşitlenmedi.",
+      "UNAVAILABLE": "Steam başarımları şu anda alınamıyor.",
+      "STALE": "Son eşitlenen başarımlar gösteriliyor."
+    },
     "emptyModule": "Bu bölümde henüz görünür içerik bulunmuyor.",
     "emptyCatalogue": "Bu arama için oyun bulunamadı. Aramanı değiştirebilirsin.",
     "emptySearch": "“{query}” için eşleşen oyun yok. Yazımı değiştirebilir veya Steam indeksinde arayabilirsin.",
@@ -1154,7 +1196,7 @@
       "ACHIEVEMENTS": "Başarımlar",
       "GUIDES": "Rehberler",
       "EASTER_EGGS": "Easter egg’ler",
-      "EXPERIENCES": "Performans deneyimleri"
+      "EXPERIENCES": "Oyuncu deneyimleri"
     },
     "errors": {
       "400": "İstek geçerli değil. Aramanı veya seçimini kontrol et.",
@@ -1534,7 +1576,7 @@
     "updateNotes": "Güncelleme notları",
     "updatedAt": "Güncellenme",
     "updatedOn": "Güncellendi: {date}",
-    "viewGrid": "Kart",
+    "viewGrid": "Izgara",
     "viewList": "Liste",
     "viewMode": "Görünüm",
     "yourGames": "Yetkili olduğun oyunlar",
@@ -1889,7 +1931,6 @@
       "reload": "Yeniden yükle",
       "signIn": "Giriş yap",
       "unknown": "Bilinmiyor",
-      "noImage": "Görsel mevcut değil",
       "clear": "Temizle",
       "previous": "Önceki",
       "next": "Sonraki",
@@ -1952,6 +1993,8 @@
       "brandIndependent": "Markadan bağımsız model",
       "min": "En az",
       "max": "En fazla",
+      "minShort": "Min",
+      "maxShort": "Maks",
       "apply": "Filtreleri uygula",
       "rangeInvalid": "Üst sınır, alt sınırdan küçük olamaz.",
       "search": "Model ara",
@@ -1963,12 +2006,9 @@
       "emptyDescription": "Aramayı veya filtreleri değiştirebilirsin. Katalogda kayıt olmadığında burada örnek ürün gösterilmez.",
       "brandPlaceholder": "Üretici adı yaz veya listeden seç",
       "brandHint": "Katalogdaki üreticiler önerilir; yazdığın metin üretici adında aranır.",
-      "technical": "Teknik özellikler",
       "anyValue": "Tümü",
       "gpuModel": "Model",
       "optionsUnavailable": "Seçenekler yüklenemedi; filtreler şimdilik kullanılamıyor.",
-      "showFilters": "Filtreleri göster",
-      "hideFilters": "Filtreleri gizle",
       "searchPlaceholder": "Model veya üretici ara",
       "resultsPage": "{from, number}–{to, number} / {total, number}",
       "tabsHint": "Kategoriyi tekrar seçersen tüm donanımlar listelenir."
@@ -1985,6 +2025,40 @@
       "mixedTitle": "Ürünler farklı kategorilerde",
       "mixed": "Yalnız aynı kategorideki ürünler karşılaştırılabilir. Ürünlerden birini çıkar veya katalogdan yeniden seç.",
       "facts": "Yalnızca kayıtlı teknik bilgiler karşılaştırılır. Bu tablo performans, uyumluluk veya kazanan değerlendirmesi içermez.",
+      "insights": {
+        "title": "Ölçüt notları",
+        "signInHint": "Ölçüt notlarını görmek için giriş yap.",
+        "error": "Ölçüt notları şu an yüklenemedi.",
+        "insufficient": "Bu ürünler için güvenilir öneri üretecek kadar veri yok.",
+        "leaderHigher": "Kayıtlı {criterion} değeri daha yüksek: {product} ({value})",
+        "leaderLower": "Kayıtlı {criterion} değeri daha düşük: {product} ({value})",
+        "leaderPriority": "Öncelik {criterion} ise {product} öne çıkıyor.",
+        "basis": "Kayıtlı değerler: {values}",
+        "tie": "{criterion}: kayıtlı değerler eşit ({value})",
+        "mismatch": "{criterion}: ürünler farklı ({values}); sayısal karşılaştırma yapılmadı",
+        "match": "{criterion}: aynı ({value})",
+        "withheld": "{criteria}: bazı ürünlerde güvenilir veri yok, öneri üretilmedi",
+        "criteria": {
+          "coreCount": "çekirdek sayısı",
+          "baseClockMhz": "temel hız",
+          "boostClockMhz": "artırılmış hız",
+          "tdpWatts": "TDP",
+          "microarchitecture": "mikromimari",
+          "vramGb": "video belleği",
+          "lengthMm": "kart uzunluğu",
+          "chipset": "yonga seti",
+          "capacityGb": "kapasite",
+          "dataRateMts": "veri hızı",
+          "trueLatencyNs": "gerçek gecikme (CL × 2000 / MT/s)",
+          "memoryType": "bellek türü",
+          "storageType": "depolama türü",
+          "interfaceType": "arayüz",
+          "formFactor": "form faktörü",
+          "socket": "soket",
+          "maximumMemoryGb": "en fazla bellek",
+          "memorySlots": "bellek yuvası"
+        }
+      },
       "property": "Özellik",
       "components": "Bileşenleri karşılaştır",
       "componentHint": "Bu sayfadaki aynı kategoriden iki bileşenini seç. Diğer kayıtlar için bileşen sayfasını değiştir.",
@@ -2031,14 +2105,10 @@
       "details": "Açıklama (isteğe bağlı)",
       "reportSaved": "Rapor kaydedildi. Moderasyon sistemine teslimi henüz doğrulanmadı.",
       "yours": "Senin değerlendirmen",
-      "member": "Kullanıcı deneyimi",
       "unrated": "Henüz puan verilmedi.",
       "summary": "{average} / 5 · {count, number} puanlı değerlendirme",
       "emptyTitle": "Henüz görünür değerlendirme yok",
       "emptyDescription": "Bu ürünle deneyimini paylaşarak ilk değerlendirmeyi ekleyebilirsin.",
-      "mine": "Değerlendirmelerim",
-      "mineHint": "Kendi değerlendirmelerinin sayfaları arasından bu ürüne ait kayıtlar gösterilir. Gizlenmiş değerlendirmeler düzenlenemez.",
-      "mineEmpty": "Bu sayfada bu ürüne ait değerlendirmen yok.",
       "hidden": "Moderasyon nedeniyle gizlendi",
       "deleteTitle": "Değerlendirme silinsin mi?",
       "deleteDescription": "Değerlendirme metni ve puanı kaldırılır. Bu işlem geri alınamaz.",
@@ -2052,6 +2122,18 @@
       "editMine": "Değerlendirmeni düzenle",
       "duplicateTitle": "Bu değerlendirme kaydedilemedi",
       "duplicateDescription": "Bu ürün için zaten bir değerlendirmen var ya da aynı metni başka bir değerlendirmende kullandın. Mevcut değerlendirmeni düzenleyebilir veya farklı bir metin yazabilirsin."
+    },
+    "author": {
+      "unavailable": "Silinmiş veya erişilemeyen kullanıcı"
+    },
+    "myReviews": {
+      "title": "Donanım Değerlendirmelerim",
+      "description": "Donanım ürünlerine yazdığın değerlendirmeler. Buradan düzenleyebilir veya silebilirsin.",
+      "emptyTitle": "Henüz donanım değerlendirmen yok",
+      "emptyDescription": "Bir donanım ürününün sayfasından deneyimini paylaşarak ilk değerlendirmeni ekleyebilirsin.",
+      "productUnknown": "Ürün bilgisi alınamadı",
+      "createdAt": "Yazıldı: {date}",
+      "updatedAt": "Güncellendi: {date}"
     },
     "reportReasons": {
       "SPAM": "Spam",
@@ -2067,28 +2149,17 @@
       "create": "Bilgisayar ekle",
       "edit": "Bilgisayarı düzenle",
       "name": "Bilgisayar adı",
-      "deviceType": "Cihaz türü",
-      "nextStep": "Önce bilgisayar kaydedilir; ardından açılan detay alanından istediğin kadar bileşen ekleyebilirsin. Her bileşen ayrı kaydedilir.",
       "emptyTitle": "İlk bilgisayarını kur",
       "emptyDescription": "Adını yaz, kasa rengini ve beş parçayı seç, sonra Bilgisayarı kaydet. Kaydettiğin kurulum bu sayfada kalır; yeni bilgisayarlar varsayılan olarak özeldir.",
-      "workspace": "Seçili bilgisayar",
       "deleteTitle": "Silme işlemini onayla",
-      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz.",
-      "syncTitle": "Masaüstü senkronizasyonu",
-      "syncDescription": "Otomatik donanım taraması masaüstü istemcisi yayımlandığında sunulacak. Şimdilik bileşenlerini manuel yönetebilirsin."
+      "deleteDescription": "Bilgisayar ve tüm bileşenleri kalıcı olarak silinir. Bu işlem geri alınamaz."
     },
     "workshop": {
-      "concept": "LTZ Atölyesi'nde bilgisayarını parça parça kur. İşlemci, anakart, bellek, ekran kartı ve depolama aygıtını katalogdan seçersin. Sıvı soğutma, fanlar, RGB, güç kaynağı ve kablolamayı atölye tamamlar. Kaydettiğin kurulum sayfayı her açtığında burada olur.",
       "firstRunAction": "Kuruluma başla",
       "switcher": "Bilgisayarlarım",
       "newComputer": "Yeni bilgisayar",
       "caseColor": "Kasa rengi",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Montaj sırası",
-      "visibility": {
-        "title": "Görünürlük",
-        "description": "Bilgisayarını kimlerin görebileceğini seç. Yalnız ben seçilirse bilgisayarın gizli kalır."
-      },
       "stage": {
         "title": "Montaj sahnesi",
         "incomplete": "{count, plural, one {Montaj için # parça eksik.} other {Montaj için # parça eksik.}}",
@@ -2126,12 +2197,6 @@
         "fans": "Fanlar",
         "rgb": "RGB aydınlatma",
         "power": "Güç"
-      },
-      "stepState": {
-        "done": "tamamlandı",
-        "current": "şu anki adım",
-        "pending": "bekliyor",
-        "skipped": "parça seçilmediği için atlandı"
       },
       "colors": {
         "BLACK": "Siyah",
@@ -2179,13 +2244,6 @@
         "removeTitle": "Parçayı kaldır",
         "removeDescription": "{model} bu bilgisayardan kaldırılacak.",
         "extra": "{count, plural, one {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.} other {Bu bilgisayarda atölyede gösterilmeyen # ek kayıt var.}}"
-      },
-      "auto": {
-        "aio": "360 mm sıvı soğutma",
-        "fans": "7 kasa fanı",
-        "rgb": "RGB aydınlatma",
-        "psu": "Güç kaynağı",
-        "cables": "Temel kablolama"
       }
     },
     "components": {
@@ -2193,17 +2251,12 @@
       "add": "Bileşen ekle",
       "edit": "Bileşeni düzenle",
       "category": "Bileşen türü",
-      "entryMode": "Ekleme yöntemi",
       "manual": "Manuel giriş",
       "catalog": "Katalogdan seç",
       "synced": "Masaüstünden aktarıldı",
-      "selectModel": "Genel model",
-      "noModels": "Katalogda model bulunamadı. Manuel giriş yöntemini kullanabilirsin.",
       "selected": "Seçilen model: {model}",
       "model": "Model adı",
       "brand": "Üretici (isteğe bağlı)",
-      "quantity": "Adet",
-      "specsHint": "Teknik alanlar isteğe bağlıdır. Katalog seçiminde boş alanlar modelin kayıtlı değerlerini kullanır. Katalogda olmayan özellikler türetilmez.",
       "units": "{count} adet",
       "emptyTitle": "Bileşenlerin için hazır",
       "emptyDescription": "İşlemci, ekran kartı, bellek ve diğer bileşenlerini ekleyerek bu bilgisayarı tamamla.",
@@ -2246,18 +2299,11 @@
       "detail": "Kampanya detayı",
       "discount": "%{value} indirim",
       "source": "Kaynak",
-      "observed": "Gözlem zamanı",
-      "validity": "Geçerlilik",
       "product": "Ürünü incele",
-      "visitSource": "Kaynağa git",
       "unsafeUrl": "Kaynak bağlantısı güvenle açılamıyor.",
-      "clearProduct": "Ürün filtresini kaldır",
       "results": "{count, number} geçerli kampanya",
       "emptyTitle": "Şu an geçerli kampanya yok",
-      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin.",
-      "editorRecord": "Editör kampanyası",
-      "aboutTitle": "Kaynağı kontrol et",
-      "priceNotice": "Fiyatlar belirtilen kaynağın gözlem anındaki kayıtlarıdır. Satın almadan önce mağazadaki fiyatı ve koşulları kontrol et."
+      "emptyDescription": "Geçerlilik süresi içindeki kampanyalar burada listelenir. Yeni bir kayıt geldiğinde yeniden yükleyebilirsin."
     },
     "errors": {
       "400": {
@@ -2315,33 +2361,24 @@
     },
     "visual": {
       "selectProduct": "Karşılaştırmak için {model} seç",
-      "categoryDrawing": "Kategori çizimi · ürün fotoğrafı değil",
       "noSpecs": "Teknik özellik henüz kaydedilmedi.",
       "details": "Detay",
       "removeShort": "Çıkar",
       "compareShort": "Karşılaştır",
       "clearFilters": "Tümünü temizle",
-      "brandsUnavailable": "Üretici listesi yüklenemedi; adla arayabilirsin.",
-      "recordedFilters": "Yalnız kayıtlı teknik bilgilerle filtrelenir. Üretici seçimi isteğe bağlıdır.",
       "chooseCategory": "Teknik filtreler için bir kategori seç. Marka seçimi isteğe bağlıdır.",
       "discover": "KEŞFET.",
-      "compareMotto": "KARŞILAŞTIR.",
-      "buildMotto": "SİSTEMİNİ KUR.",
-      "moreCategories": "Diğer donanım kategorileri",
       "more": "Diğer",
       "results": "Ürün sonuçları",
-      "productsFound": "ürün bulundu",
       "noReviews": "Henüz değerlendirme yok",
       "reviewCount": "{count, number} değerlendirme",
       "reviewSummary": "{rating, number} / 5 · {count, number} değerlendirme",
       "comparisonList": "Karşılaştırma listesi",
       "removeProduct": "{model} ürününü karşılaştırmadan çıkar",
       "openComparison": "Karşılaştırmayı aç",
-      "brandMissing": "Üretici bilgisi belirtilmemiş",
       "yes": "Evet",
       "no": "Hayır",
-      "notRecorded": "Kayıtlı değil",
-      "brandUnknown": "Üretici belirtilmemiş"
+      "notRecorded": "Kayıtlı değil"
     },
     "fields": {
       "CPU": {
@@ -2489,7 +2526,8 @@
         "limitDescription": "Bu yoruma daha fazla yanıt eklenemez.",
         "mine": "Senin yorumun",
         "writeReply": "Yanıt yaz",
-        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?"
+        "placeholder": "Bu kampanya hakkında ne düşünüyorsun?",
+        "replyPlaceholder": "Bu yoruma yanıtını yaz"
       },
       "report": {
         "action": "Bildir",
@@ -2518,9 +2556,9 @@
         "restored": "Yarım kalan taslağın geri yüklendi (son kayıt: {time}).",
         "discard": "Taslağı sil"
       },
-      "headerDescription": "Oyuncuların paylaştığı fırsatları ve indirimleri keşfet.",
       "discount": "%{percent} indirim",
       "opensNewTab": "yeni sekmede açılır",
+      "visitStore": "{domain} sitesine git",
       "clearFilters": "Filtreleri temizle",
       "viewLabel": "Görünüm",
       "viewGrid": "Kart görünümü",
@@ -2600,7 +2638,8 @@
       "posts": "Gönderilerim",
       "games": "Oyunlar",
       "hardware": "Donanım",
-      "performance": "Performans",
+      "hardwareReviews": "Donanım Değerlendirmelerim",
+      "performanceReviews": "Performans Değerlendirmelerim",
       "friends": "Arkadaşlar"
     },
     "stats": {
@@ -3441,6 +3480,9 @@
       "repostSubmit": "Yeniden paylaş",
       "repostUnavailable": "Orijinal gönderi artık görüntülenemiyor.",
       "openOriginal": "Orijinal gönderiyi aç",
+      "source": "Kaynak bağlantısı",
+      "revealSpoiler": "Spoilerı göster",
+      "hideSpoiler": "Spoilerı gizle",
       "contentType": {
         "GUIDES": "Rehber",
         "EASTER_EGGS": "Easter egg",
@@ -3505,6 +3547,7 @@
       "own": "Kendi içeriğini raporlayamazsın."
     },
     "form": {
+      "easterSourceInvalid": "HTTPS kaynak bağlantısı girin.",
       "titlePost": "Gönderi oluştur",
       "titleTopic": "Konu aç",
       "description": "Oyun deneyimini, sorularını ve ekran görüntülerini topluluğa duyur.",
@@ -4538,16 +4581,15 @@
     },
     "experiences": {
       "pageTitle": "Performans deneyimleri",
-      "pageDescription": "Oyuncuların oyunlarda yaşadığı performansı gör, kendi bilgisayarına benzer sistemleri filtrele ve kendi deneyimini paylaş.",
       "clearFilters": "Filtreleri temizle",
       "loading": "Deneyimler yükleniyor",
       "emptyTitle": "Henüz paylaşılmış deneyim yok",
       "emptyDescription": "İlk deneyimi sen paylaşabilirsin.",
       "emptyFilteredTitle": "Filtreye uyan deneyim yok",
       "pagination": "Sayfalama",
+      "filters": "Filtreler",
       "settings": "Oyun ayarları",
       "declared": "Oyuncu beyanı",
-      "hardwareFrozen": "Donanım bilgisi paylaşım anındaki hâliyle gösterilir.",
       "mine": "Senin paylaşımın",
       "gameTitle": "Bu oyunun performans deneyimleri",
       "gameHint": "Oyuncuların bu oyun için paylaştığı ayarlar ve ortalama FPS değerleri. Değerler oyuncu beyanıdır.",
@@ -4557,17 +4599,15 @@
       "view": "Görünüm",
       "viewGrid": "Izgara",
       "viewList": "Liste",
-      "discoveryTitle": "Benzer sistemlerden deneyimler",
-      "discoveryDescription": "Bir oyun seç ve o oyunu oynayan oyuncuların paylaştığı deneyimlere bak. Kendi bilgisayarını seçersen benzer sistemler öne çıkar. Değerler oyuncu beyanıdır, performans garantisi değildir.",
+      "discoveryTitle": "Paylaşılan performans deneyimleri",
       "game": "Oyun",
       "gamePlaceholder": "Oyun ara",
+      "clearGame": "Oyunu kaldır",
       "gameResults": "Oyun sonuçları",
       "searching": "Aranıyor…",
       "noGames": "Eşleşen oyun bulunamadı.",
       "gameSearchFailed": "Oyun araması şu anda yapılamadı. Biraz sonra tekrar dene.",
-      "changeGame": "Oyunu değiştir",
       "myComputer": "Bilgisayarım",
-      "noComputerSelected": "Seçilmedi",
       "chooseComputer": "Bilgisayar seç",
       "noComputers": "Kayıtlı bilgisayarın yok.",
       "goToComputers": "Bilgisayarlarım sayfasına git",
@@ -4576,8 +4616,6 @@
       "avgFps": "Ortalama FPS",
       "note": "Kısa not (isteğe bağlı)",
       "all": "Tümü",
-      "pickGameFirst": "Deneyimleri görmek için bir oyun seç.",
-      "empty": "{game} için henüz yayımlanmış deneyim yok.",
       "emptyFiltered": "Filtreleri gevşetmeyi dene.",
       "count": "{count, plural, one {# deneyim} other {# deneyim}}",
       "previous": "Önceki",
@@ -4593,46 +4631,41 @@
         "ULTRA": "Ultra",
         "CUSTOM": "Özel"
       },
-      "match": {
-        "SAME_GPU": "Aynı ekran kartı",
-        "SAME_CPU": "Aynı işlemci",
-        "SAME_RAM": "Aynı RAM miktarı",
-        "SAME_CPU_SAME_GPU": "Aynı işlemci ve ekran kartı",
-        "SAME_GPU_SAME_RAM": "Aynı ekran kartı ve RAM",
-        "SAME_CPU_SAME_RAM": "Aynı işlemci ve RAM",
-        "SAME_CPU_SAME_GPU_SAME_RAM": "Aynı işlemci, ekran kartı ve RAM"
-      },
       "shareTitle": "Deneyimini paylaş",
-      "shareDescription": "Oynadığın oyundaki ortalama FPS değerini ve bilgisayarının donanım özetini yayımla. Masaüstü uygulaması gerekmez.",
       "shareAction": "Deneyim paylaş",
       "previewTitle": "Yayımlanacak donanım özeti",
-      "previewHint": "Yalnız işlemci, ekran kartı ve RAM görünür. Bilgisayar adın ve hesabın paylaşılmaz.",
+      "previewHint": "Yalnızca işlemci, ekran kartı ve RAM yayımlanır. Bilgisayar adın paylaşılmaz. Deneyimin profil adın ve avatarınla gösterilir.",
       "previewEmpty": "Bu bilgisayarda yayımlanabilecek donanım bilgisi yok. Bilgisayarlarım sayfasından bileşen ekle.",
-      "consent": "Bu donanım özetinin ve girdiğim değerlerin oturum açan oyuncularla paylaşılmasını onaylıyorum.",
+      "consent": "Bu donanım özetinin, girdiğim değerlerin ve profil adımın oturum açan oyuncularla paylaşılmasını onaylıyorum.",
       "consentHint": "Yayımladıktan sonra düzenleyebilir, yayından kaldırabilir veya silebilirsin.",
       "publish": "Yayımla",
       "publishing": "Yayımlanıyor…",
       "published": "Deneyimin yayımlandı.",
-      "manageInProfile": "Paylaşımlarını profilindeki Performans sekmesinden yönet.",
+      "manageInProfile": "Paylaşımlarını profilindeki Performans Değerlendirmelerim sekmesinden yönet.",
       "cancel": "Vazgeç",
       "invalid": {
         "resolution": "Çözünürlüğü 1920x1080 biçiminde gir.",
         "preset": "Bir grafik ayarı seç.",
         "fps": "Ortalama FPS değerini 0 ile 1000 arasında bir sayı olarak gir."
       },
-      "mineTitle": "Paylaşımlarım",
-      "mineDescription": "Yayımladığın deneyimleri düzenle, yayından kaldır veya sil.",
-      "mineEmpty": "Henüz deneyim paylaşmadın.",
+      "mineTitle": "Performans Değerlendirmelerim",
+      "mineDescription": "Paylaştığın performans deneyimlerini düzenle, yayından kaldır veya sil.",
+      "mineEmpty": "Henüz performans deneyimi paylaşmadın.",
+      "mineEmptyHint": "Bir oyun için ayarlarını ve ortalama FPS değerini paylaşabilirsin.",
+      "mineEmptyAction": "Performans sayfasına git",
       "status": {
         "PUBLISHED": "Yayında",
         "UNPUBLISHED": "Yayında değil"
       },
+      "publishedOn": "Yayımlandı: {date}",
+      "createdOn": "Kaydedildi: {date}",
+      "updatedOn": "Güncellendi: {date}",
       "edit": "Düzenle",
       "save": "Kaydet",
       "unpublish": "Yayından kaldır",
       "republish": "Yeniden yayımla",
       "republishTitle": "Deneyim yeniden yayımlansın mı?",
-      "republishDescription": "Kayıtlı donanım özeti ve deneyimin oturum açan oyunculara tekrar gösterilecek.",
+      "republishDescription": "Kayıtlı donanım özetin, deneyimin ve profil adın oturum açan oyunculara tekrar gösterilecek.",
       "delete": "Sil",
       "deleteTitle": "Deneyim silinsin mi?",
       "deleteDescription": "Bu deneyim kalıcı olarak silinir. Bu işlem geri alınamaz."
@@ -4769,32 +4802,25 @@
     },
     "sections": {
       "overview": {
-        "title": "Sana Özel",
-        "description": "Tercihlerine, puanlarına ve donanımına göre hazırlanan öneriler. Yeni öneri yalnız sen istediğinde oluşturulur."
+        "title": "Sana Özel"
       },
       "games": {
-        "title": "Sana özel oyunlar",
-        "description": "Puanladığın oyunların türlerinden yola çıkan kişisel oyun önerileri."
+        "title": "Sana özel oyunlar"
       },
       "hardware": {
-        "title": "Donanımına uygun oyunlar",
-        "description": "Kayıtlı bilgisayarının beyan edilen CPU, GPU ve RAM bilgisi oyunların minimum gereksinimiyle karşılaştırılır."
+        "title": "Donanımına uygun oyunlar"
       },
       "friends": {
-        "title": "Arkadaş önerileri",
-        "description": "Ortak tür, platform ve oyuncu tipine göre tanışabileceğin oyuncular."
+        "title": "Arkadaş önerileri"
       },
       "players": {
-        "title": "Benzer oyuncular",
-        "description": "Oyun tercihleri seninkine benzeyen oyuncular. Arkadaşların bu listede yer almaz."
+        "title": "Benzer oyuncular"
       },
       "events": {
-        "title": "Sana uygun etkinlikler",
-        "description": "İlgi alanlarınla örtüşen, katılıma açık yaklaşan etkinlikler."
+        "title": "Sana uygun etkinlikler"
       },
       "history": {
-        "title": "Öneri geçmişi",
-        "description": "Son 30 gün içinde oluşturduğun oyun önerileri ve verdiğin geri bildirimler."
+        "title": "Öneri geçmişi"
       }
     },
     "guide": {
@@ -4867,7 +4893,8 @@
       "retryIn": "{seconds} sn sonra tekrar dene",
       "retry": "Tekrar dene",
       "rank": "{rank}. sıra",
-      "close": "Kapat"
+      "close": "Kapat",
+      "cancel": "Vazgeç"
     },
     "consent": {
       "title": "Kişisel öneriler için izin gerekiyor",
@@ -4881,24 +4908,14 @@
     },
     "overview": {
       "gamesTitle": "Son oyun önerilerin",
-      "gamesDescription": "En son oluşturduğun öneri listesinden ilk oyunlar.",
       "openGames": "Tüm oyun önerileri",
       "noRunTitle": "Henüz oyun önerin yok",
       "noRunDescription": "Oyun önerileri yalnız sen istediğinde oluşturulur. Tür ve platform seçip ilk listeni oluştur.",
       "createFirst": "Oyun önerisi oluştur",
       "friendsTitle": "Tanışabileceğin oyuncular",
-      "friendsDescription": "Ortak ilgi alanlarına göre arkadaş önerileri.",
       "openFriends": "Tüm arkadaş önerileri",
       "eventsTitle": "Sana uygun etkinlikler",
-      "eventsDescription": "Katılıma açık, ilgi alanlarınla örtüşen etkinlikler.",
-      "openEvents": "Tüm etkinlikler",
-      "moreTitle": "Diğer öneriler",
-      "hardwareTitle": "Donanımına uygun oyunlar",
-      "hardwareDescription": "Bilgisayarını seç, minimum gereksinimi karşılayan oyunları gör.",
-      "playersTitle": "Benzer oyuncular",
-      "playersDescription": "Oyun zevki seninkine benzeyen oyuncuları keşfet.",
-      "historyTitle": "Öneri geçmişi",
-      "historyDescription": "Son 30 günün listelerine dön, geri bildirim ver."
+      "openEvents": "Tüm etkinlikler"
     },
     "filters": {
       "genre": "Tür",
@@ -4907,19 +4924,20 @@
       "allGenres": "Tüm türler",
       "allPlatforms": "Tüm platformlar",
       "sizeOption": "{count} oyun",
-      "termsUnavailable": "Tür ve platform listesi yüklenemedi; öneriyi filtresiz oluşturabilirsin."
+      "termsUnavailable": "Tür ve platform listesi yüklenemedi; öneriyi filtresiz oluşturabilirsin.",
+      "toolbar": "Filtreler"
     },
     "games": {
       "generateTitle": "Yeni öneri oluştur",
       "generateDescription": "İstersen tür ve platform seç. Liste, puanladığın oyunların türlerine göre sıralanır.",
-      "generate": "Öneri oluştur",
+      "generate": "Oluştur",
       "missingFavoriteGenres": "Henüz favori oyun türü seçmedin. Öneriler katalogdan gelir. Profiline favori tür ekleyerek önerilerini kişiselleştirebilirsin.",
       "generateNote": "Her oluşturma geçmişine kaydedilir. Dakikada en fazla 10 öneri isteği yapılabilir.",
       "freshTitle": "Yeni önerilerin",
       "latestTitle": "Son önerilerin",
       "openHistory": "Geçmiş",
       "noRunTitle": "Henüz öneri oluşturmadın",
-      "noRunDescription": "Filtreleri seçip “Öneri oluştur” düğmesine bastığında listen burada görünür.",
+      "noRunDescription": "Yeni öneri oluşturduğunda listen burada görünür. Tür ve platform filtreleri isteğe bağlıdır.",
       "emptyRunTitle": "Bu listede oyun yok",
       "emptyRunDescription": "Öneriler profilindeki favori oyun türlerinden seçilir. Profiline katalogdan favori tür ekle veya tür ve platform filtrelerini temizleyip tekrar dene.",
       "editProfile": "Profili düzenle",
@@ -4932,7 +4950,7 @@
       "reason": "Yüksek puan verdiğin türlerle eşleşiyor: {genres}.",
       "reasonGeneric": "Puanladığın oyunların genel tür eğilimine göre sıralandı.",
       "reasonCatalog": "Katalogdaki popülerlik sırasına göre seçildi.",
-      "alsoGenres": "Türler: {genres}",
+      "alsoGenres": "Diğer türler: {genres}",
       "unavailable": "Bu oyun artık katalogda değil.",
       "unknownTitle": "Bilinmeyen oyun",
       "detailsUnavailable": "Oyun ayrıntıları şu an alınamıyor; liste sırası yine de doğrudur."
@@ -4959,41 +4977,6 @@
       "detailTitle": "Öneri listesi",
       "notFoundTitle": "Bu öneri listesi bulunamadı",
       "notFoundDescription": "Liste 30 günlük saklama süresini doldurmuş, silinmiş ya da sana ait değil."
-    },
-    "hardware": {
-      "filtersTitle": "Bilgisayar ve platform",
-      "filtersDescription": "Karşılaştırma, bilgisayar profilinde beyan ettiğin donanım bilgileriyle yapılır.",
-      "profile": "Bilgisayar",
-      "platform": "Platform",
-      "fetch": "Uygun oyunları getir",
-      "fetchNote": "Bu sonuç bir FPS veya performans garantisi değildir.",
-      "manageProfiles": "Bilgisayarlarımı yönet",
-      "noProfileTitle": "Kayıtlı bilgisayarın yok",
-      "noProfileDescription": "Donanımına uygun oyunları görmek için önce bir bilgisayar profili ekle.",
-      "addProfile": "Bilgisayar ekle",
-      "idleTitle": "Bilgisayarını seç",
-      "idleDescription": "Bilgisayar ve platform seçip “Uygun oyunları getir” düğmesine bas.",
-      "resultsTitle": "Sonuçlar",
-      "resultsFor": "{profile} · {platform}",
-      "excluded": "{count, plural, other {Minimum gereksinimin altında kaldığı belli olan # oyun listeden çıkarıldı.}}",
-      "emptyTitle": "Gösterilecek oyun yok",
-      "emptyDescription": "Bu bilgisayar ve platform için önerilebilecek oyun bulunamadı. Farklı bir tür veya platform dene.",
-      "listLabel": "Donanımına göre oyunlar",
-      "detailsUnavailable": "Oyun ayrıntıları şu an alınamıyor.",
-      "why": "Neden?",
-      "reason": "İlgilendiğin türlerle eşleşiyor: {genres}.",
-      "assess": "Ayrıntılı değerlendir",
-      "unavailable": "Bu oyun artık katalogda değil.",
-      "unknownTitle": "Bilinmeyen oyun",
-      "compatibility": {
-        "MEETS_MINIMUM_COMPUTE": "Minimum CPU/GPU/RAM karşılanıyor",
-        "UNKNOWN": "Doğrulanamadı"
-      },
-      "compatibilityReason": {
-        "MINIMUM_CPU_GPU_RAM_PROVEN": "Yalnız işlemci, ekran kartı ve RAM beyanı minimumla karşılaştırıldı; işletim sistemi, sürücü ve boş alan doğrulanmadı.",
-        "MINIMUM_NOT_PROVEN": "Bilgisayarın minimumu karşılayıp karşılamadığı beyan edilen bilgilerle kanıtlanamadı. Bu, oyunun çalışmayacağı anlamına gelmez.",
-        "REQUIREMENTS_MISSING": "Oyunun minimum gereksinimleri katalogda yok."
-      }
     },
     "assessment": {
       "title": "{game} — donanım değerlendirmesi",
@@ -5119,8 +5102,6 @@
       "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER": "Farklı işlemci ve ekran kartı modelleri performansa göre sıralanmıyor.",
       "NO_CATALOG_WIDE_HARDWARE_FILTER": "Bu değerlendirme tüm kataloğu donanıma göre süzmez.",
       "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE": "Farklı ayarlardaki ölçümler karıştırılarak FPS tahmini yapılmaz.",
-      "SOME_CANDIDATES_UNAVAILABLE": "Bazı oyunlar katalogda bulunamadığı için atlandı.",
-      "SOME_REQUIREMENTS_MISSING": "Bazı oyunların gereksinimleri eksik; bunlar “Doğrulanamadı” olarak gösterilir.",
       "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE": "“Doğrulanamadı” sonucu, oyunun uyumsuz olduğu anlamına gelmez.",
       "CHIPSET_BIOS_NOT_VERIFIED": "Yonga seti ve BIOS sürümü doğrulanmadı.",
       "RAM_FORM_FACTOR_NOT_VERIFIED": "RAM form faktörü doğrulanmadı.",
@@ -5240,7 +5221,6 @@
       },
       "friends": {
         "title": "Tanışabileceğin oyuncular",
-        "description": "Ortak tür, platform ve oyuncu tipine göre sıralandı.",
         "compactTitle": "Arkadaş önerileri",
         "compactDescription": "Ortak ilgi alanlarına göre.",
         "seeAll": "Tümünü gör",
@@ -5250,7 +5230,6 @@
       },
       "players": {
         "title": "Sana benzeyen oyuncular",
-        "description": "Arkadaşların bu listede yer almaz.",
         "platformFilter": "Platform",
         "emptyTitle": "Benzer oyuncu bulunamadı",
         "emptyDescription": "Filtreleri değiştir ya da profiline oyun tercihlerini ekle.",
@@ -5259,7 +5238,6 @@
     },
     "events": {
       "title": "Etkinlik önerileri",
-      "description": "Katılıma açık, ilgi alanlarınla örtüşen etkinlikler. Katıldığın etkinlikler listede yer almaz.",
       "emptyTitle": "Şu an önerilecek etkinlik yok",
       "emptyDescription": "İlgi alanlarınla örtüşen yaklaşan bir etkinlik bulunamadı. Daha sonra tekrar bak.",
       "listLabel": "Önerilen etkinlikler",
@@ -5635,7 +5613,11 @@
     "label": "Sayfalar",
     "previous": "Önceki",
     "next": "Sonraki",
-    "page": "Sayfa numarası"
+    "page": "Sayfa numarası",
+    "first": "İlk",
+    "last": "Son",
+    "firstLabel": "İlk sayfaya git",
+    "lastLabel": "Son sayfaya git"
   },
   "Lfp": {
     "meta": {

@@ -98,13 +98,37 @@ describe("ProfileMenu oturum katmanı", () => {
     expect(screen.queryByRole("menuitem", { name: /Profil bilgisi/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Profilim" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Arkadaşlar" })).toHaveAttribute("href", "/tr/arkadaslar");
+    expect(screen.getByRole("menuitem", { name: "Arkadaşlarım" })).toHaveAttribute("href", "/tr/arkadaslar");
     expect(screen.getByRole("menuitem", { name: "Hesap ayarları" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
     fireEvent.click(item);
 
     expect(screen.getByText("Hesabından çıkış yapıyorsun. Emin misin?")).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
     expect(logout).not.toHaveBeenCalled();
+  });
+
+  it("giriş yapmış kullanıcıda menü sırası: Profilim, Arkadaşlarım, Bilgisayarlarım, Sana Özel, Hesap ayarları, Çıkış yap", () => {
+    renderWithSession({ user: { displayName: "Hesabım", hideInitials: true }, logout: vi.fn() });
+    openMenu(/Hesabım/);
+
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Profilim",
+      "Arkadaşlarım",
+      "Bilgisayarlarım",
+      "Sana Özel",
+      "Hesap ayarları",
+      "Çıkış yap"
+    ]);
+  });
+
+  it("misafirde yalnız Bilgisayarlarım ve Sana Özel gerçek bağlantıdır; diğerleri 'Yakında' kalır", () => {
+    renderWithSession({ user: null, logout: vi.fn() });
+    openMenu(/Misafir/);
+
+    expect(screen.getByRole("menuitem", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
+    expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toHaveAttribute("href", "/tr/profil/bilgisayarlarim");
+    expect(screen.getByRole("menuitem", { name: /Profilim/ })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("onaylayınca oturumu kapatır ve giriş ekranına yönlendirir", async () => {

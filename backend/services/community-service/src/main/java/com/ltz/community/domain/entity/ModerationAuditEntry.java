@@ -57,7 +57,7 @@ public class ModerationAuditEntry {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
-	public static ModerationAuditEntry record(UUID actorId, ModerationTargetType targetType, UUID targetId,
+	public static ModerationAuditEntry of(UUID actorId, ModerationTargetType targetType, UUID targetId,
 			ModerationAction action, String reason, Instant now) {
 		ModerationAuditEntry entry = new ModerationAuditEntry();
 		entry.actorId = actorId;

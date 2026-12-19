@@ -16,16 +16,26 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 
+/**
+ * Ürün yorumu ve puanı ({@code hardware_reviews} tablosu). Metin {@link HardwareReviewText}, puan {@link HardwareReviewRating}
+ * kurallarıyla doğrulanır; {@code bodyHash} tekrar/kopya yorum denetimi için normalize
+ * edilmiş metnin SHA-256 özetidir. Silme yumuşaktır (metin, özet ve puan null'lanır).
+ */
 @Entity
 @Table(name = "hardware_reviews")
 @Getter
 public class HardwareReview {
+    /** Yorum metni üst sınırı; {@code body} kolonu ve DTO body alanıyla aynıdır. */
+    public static final int BODY_MAX_LENGTH = 5000;
+    /** SHA-256 özetinin hex karakter sayısı; {@code body_hash} kolonu uzunluğudur. */
+    private static final int BODY_HASH_LENGTH = 64;
+
     @Id private UUID id;
     @Column(name = "product_id", nullable = false, updatable = false) private UUID productId;
     @Column(name = "user_id", nullable = false, updatable = false) private UUID userId;
-    @Column(length = 5000) private String body;
+    @Column(length = BODY_MAX_LENGTH) private String body;
     @Column(precision = 2, scale = 1) private BigDecimal rating;
-    @Column(name = "body_hash", length = 64) private String bodyHash;
+    @Column(name = "body_hash", length = BODY_HASH_LENGTH) private String bodyHash;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16) private HardwareReviewStatus status;
     @Version private Long version;
@@ -44,18 +54,28 @@ public class HardwareReview {
         update(body, rating);
     }
 
+    /**
+     * İstemcinin gördüğü sürüm güncel değilse (iyimser kilitleme) HardwareConflictException
+     * fırlatır.
+     */
     public void requireVersion(long expected) {
         if (version == null || version != expected) throw new HardwareConflictException();
     }
 
+    /**
+     * Metni ve puanı değiştirir; yalnız VISIBLE yorum düzenlenebilir (HIDDEN ve DELETED
+     * yorumlar HardwareConflictException fırlatır). Puan null ise yorum puansız kalır; aksi hâlde
+     * {@link HardwareReviewRating#normalize} ile doğrulanır. Özet, yeni metne göre yeniden hesaplanır.
+     */
     public void update(String body, BigDecimal rating) {
         if (status != HardwareReviewStatus.VISIBLE) throw new HardwareConflictException();
-        this.body = HardwareReviewText.clean(body, 5000);
+        this.body = HardwareReviewText.clean(body, BODY_MAX_LENGTH);
         bodyHash = HardwareReviewText.fingerprint(this.body);
         this.rating = HardwareReviewRating.normalize(rating);
         touch();
     }
 
+    /** Yorumu yumuşak siler: metin, özet ve puan temizlenir. Zaten silinmişse çakışma fırlatır. */
     public void delete() {
         if (status == HardwareReviewStatus.DELETED) throw new HardwareConflictException();
         status = HardwareReviewStatus.DELETED;
@@ -66,6 +86,10 @@ public class HardwareReview {
         deletedAt = updatedAt;
     }
 
+    /**
+     * Moderasyon geçişi: HIDE yalnız VISIBLE, diğer eylem yalnız HIDDEN yorum üzerinde geçerlidir;
+     * uymayan durumda HardwareConflictException fırlatılır.
+     */
     public void moderate(HardwareReviewModerationAction action) {
         Objects.requireNonNull(action);
         var expected = action == HardwareReviewModerationAction.HIDE
@@ -76,8 +100,8 @@ public class HardwareReview {
         touch();
     }
 
+    /** updatedAt her zaman öncekinden büyük kalır; saat ilerlemediyse 1 mikrosaniye eklenir. */
     private void touch() {
-        var now = Instant.now();
-        updatedAt = updatedAt != null && !now.isAfter(updatedAt) ? updatedAt.plusNanos(1000) : now;
+        updatedAt = UpdateInstant.next(updatedAt);
     }
 }

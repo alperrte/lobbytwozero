@@ -54,10 +54,11 @@ class SocialFriendCheckClientTest {
         server.expect(requestTo(URL)).andRespond(withServerError());
         server.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         SocialFriendCheckClient client = client();
+        List<UUID> asked = List.of(friend);
 
-        assertThatThrownBy(() -> client.friendsAmong(user, List.of(friend)))
+        assertThatThrownBy(() -> client.friendsAmong(user, asked))
                 .isInstanceOf(FriendCheckUnavailableException.class);
-        assertThatThrownBy(() -> client.friendsAmong(user, List.of(friend)))
+        assertThatThrownBy(() -> client.friendsAmong(user, asked))
                 .isInstanceOf(FriendCheckUnavailableException.class);
     }
 }

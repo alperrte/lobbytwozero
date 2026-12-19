@@ -1,6 +1,5 @@
 package com.ltz.recommendation.api.controller;
 
-import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
 import com.ltz.recommendation.application.service.HardwareCompatibleGameService;
 import com.ltz.recommendation.application.service.HardwareCompatibleGameService.Result;
 import java.util.UUID;
@@ -23,8 +22,6 @@ public class HardwareCompatibleGameController {
     public ResponseEntity<Result> compatible(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID profileId,
             @RequestParam String platform, @RequestParam(required = false) String genre,
             @RequestParam(required = false) Integer size) {
-        var actor = new Actor(UUID.fromString(jwt.getSubject()), "Bearer " + jwt.getTokenValue());
-        return ResponseEntity.ok().header("Cache-Control", "private, no-store")
-                .body(service.recommend(actor, profileId, platform, genre, size));
+        return ControllerSupport.noStore(service.recommend(ControllerSupport.actor(jwt), profileId, platform, genre, size));
     }
 }

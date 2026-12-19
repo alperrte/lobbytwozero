@@ -2547,7 +2547,7 @@ Filtreler AND ile birleşir. İlgili metadata bilinmiyorsa o filtreye eşleşmez
 
 #### Response — 200
 - items: her elemanda `game` (ortak GameCardResponse), nullable `releaseDate`, nullable `earlyAccess`, nullable `free`, nullable `comingSoon`, nullable `adult` (Steam yetişkin içerik işareti; null = bilinmiyor), `languages`, nullable `editorialRank`, nullable `popularityUpdatedAt`, `rating`. `earlyAccess`, `free` (ücretsiz oyun) ve `comingSoon` (henüz çıkmamış) Steam'in mağaza bilgisidir; **null = bilinmiyor** (Steam oyunu tanımadı veya henüz taranmadı), false değildir. Yeni alanlar eklenmiştir (geriye dönük uyumlu); keşif filtresi yoktur.
-- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (1–10) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
+- `rating`: `{status, averageRating, ratingCount}`. `status=RATED`: `averageRating` iki ondalık (0,5–10; yarım yıldız desteğiyle, V179) ve `ratingCount` benzersiz puan veren sayısı dolu. `status=UNRATED`: doğrulanmış "henüz puan yok" (`averageRating=null`, `ratingCount=0`). `status=UNAVAILABLE`: puan verisi henüz alınamadı (`averageRating=null`, `ratingCount=null`; **0 değildir**, istemci 0 puan göstermemelidir).
 - **`includeAdultApplied`** (boolean): +18 oyunlar bu yanıta katıldı mı. Yalnız istek `includeAdult=true` gönderdi **ve** kullanıcı doğrulanmışsa `true`; aksi halde (gönderilmediyse de) `false`. İstemci `includeAdult=true` isteyip `false` alırsa "yaşını doğrula" ipucunu gösterir. `includeAdult=true` istenen yanıtlarda `Cache-Control: private, no-store` ve `Vary: Authorization, Cookie` gönderilir (kullanıcıya göre değişebilen yanıt aracı önbellekte paylaşılmasın); diğer yanıtların başlıkları değişmez.
 - page, size, totalElements; sort, direction; popularityBasis=EDITORIAL; `ratingsSyncedAt`: puan projeksiyonunun son hatasız tamamlanan tarama zamanı (ISO-8601 UTC) veya hiç tamamlanmadıysa `null`.
 - Kayıt yoksa boş items ve gerçek totalElements. Aynı veri kümesinde kararlı sayfalama; farklı istekler arasında katalog değişirse snapshot devamlılığı garanti edilmez.
@@ -3379,13 +3379,28 @@ contractVersion=1 (varsayılan, eski sözleşme) veya 2 (Community kaynak yönle
 
 #### Response — 200
 `{gameId,type,state,items,page,size,totalElements}`. ACHIEVEMENTS için state
-AVAILABLE/EMPTY; items `{id,code,title,description,visible,version,source,updatedAt}`.
-source yalnız ADMIN; bu veri kişisel başarım ilerlemesi değildir. Başarım yanıtı iki
-sürümde de aynıdır ve `contentSource` alanı bulunmaz.
+AVAILABLE/EMPTY görünür tanım listesini anlatır. `items` alanları
+`{id,code,title,description,visible,version,source,updatedAt,externalId,iconUrl,lockedIconUrl,hidden,globalPercent,titleTr,descriptionTr}`.
+`source` değeri ADMIN veya STEAM olur. Global yüzde Steam oyuncu topluluğuna aittir.
+Sağlayıcının vermediği isteğe bağlı alanlar null döner. Gizli Steam başarımlarının açıklamaları null döner. Türkçe metin sağlanmadığında arayüz İngilizceye döner.
+
+Sözleşme v2 ayrıca `achievementSync: {state,lastSuccessfulSyncAt}` döndürür. Durumlar
+AVAILABLE, EMPTY, UNSUPPORTED, PENDING, SYNCING, UNAVAILABLE ve STALE'dir. SYNCING, ilk
+veri çekimi sırasında süreli iş kilidi bulunan oyunları gösterir. Oyun detayı ve v2
+başarım paneli arka plan sırasına talep ekler. HTTP isteği Steam çağrısı beklemez. EMPTY doğrulanmış boş
+Steam koleksiyonunu ifade eder. STALE durumunda son başarılı tanımlar sunulmaya devam eder.
+`lastSuccessfulSyncAt` ilk başarılı senkronizasyona dek null olur.
 
 GUIDES/EASTER_EGGS/EXPERIENCES için `contractVersion=2` yanıtı:
 `{gameId,type,state:"EXTERNAL",items:[],page,size,totalElements:null,contentSource:{service:"COMMUNITY",listPath:"/api/v1/community/games/{gameId}/content?type=GUIDES&page=0&size=20"}}`.
 Yol istenen tür ve sayfalama değerleriyle üretilir; yalnız aktif oyun için verilir.
+EASTER_EGGS sekmesi, oturumlu manuel yazma için mevcut Community
+`POST /api/v1/community/posts` sözleşmesini `contentType=EASTER_EGGS`, kanonik `gameId`,
+başlık ve sonunda `Source: <https-url>` satırı bulunan açıklamayla kullanır. Liste,
+başlığı, açıklamayı, kaynak bağlantısını ve görselleri spoiler açılana dek gizler.
+Açılan karttaki bağlantı Community'deki aynı gönderiyi gösterir. Liste, oturuma
+göre Community görünürlüğünü uygular.
+
 EXTERNAL, sağlayıcının o anda erişilebilir veya içeriğin dolu olduğu iddiası değildir.
 İçerik ve gerçek toplam, istemcinin kendi kullanıcı oturumu ile bu Gateway yolundan
 alınır. Game servis token'ı kullanmaz, UGC saklamaz ve kullanıcıya özel sonuç cache'lemez.
@@ -4111,6 +4126,36 @@ Frontend Gateway üzerinden aynı path; yalnız library_db transaction'ı.
 INTEGRATION — LibraryApiTest: gerçek PostgreSQL üzerinde iki kullanıcı izolasyonu,
 iki bayrakla birlikte silme, tekrar, anonim erişim ve geçersiz UUID.
 
+### LIBRARY — Tek oyunun kendi durumu (oyun sayfası favori yıldızı)
+
+Durum: IMPLEMENTED (17 Aralık 2026)
+Sorumlu: Hamza
+Tüketici servisler: Frontend (oyun detay sayfasındaki favori yıldızı)
+
+#### Endpoint
+GET /api/v1/library/entries/{gameId}/state
+
+#### Yetkilendirme
+Korumalı; kullanıcı JWT'si ve izinli kullanıcı rolü. Kullanıcı yalnız `sub`'dan alınır; başkasının durumu okunamaz (IDOR yok).
+
+#### Path/Query Parameters
+- gameId: zorunlu kanonik UUID. Query/body yoktur.
+
+#### Response — 200
+`{gameId, inCollection, favorite, completed}`. Kullanıcının bu oyun için kaydı yoksa 404 değil, hepsi `false` olan durum döner ("kayıt yok" ≠ hata). Yanıt `Cache-Control: no-store, private`. Game Service çağrılmaz.
+
+#### Hata Durumları
+- 400: Geçersiz yol UUID'si.
+- 401: Kimlik yok/geçersiz kullanıcı token'ı.
+- 403: İzin verilen kullanıcı rolü yok.
+- 500: Beklenmeyen hata. Yanıtlar ProblemDetail.
+
+#### Bağlantı
+`LibraryController → LibraryService.state → LibraryEntryReader → LibraryEntryRepository.find` (yalnız `library_db`). Frontend yıldıza basınca mevcut `PUT/DELETE /entries/{gameId}/favorite` uçlarını kullanır; oyuna sahip olmak gerekmez, favori işareti kaydı otomatik oluşturur (LIB-15).
+
+#### Test Durumu
+INTEGRATION — `LibraryApiTest.gameStateReportsOnlyOwnFlagsWithoutCatalogCallAndRequiresUserJwt` (kayıt yok → hepsi false, yalnız kendi bayrakları, katalog çağrısı yok, JWT zorunlu); gerçek PostgreSQL.
+
 ### LIBRARY — Favori işaretiyle otomatik koleksiyon kaydı (LIB-03, LIB-15)
 
 Durum: IMPLEMENTED
@@ -4503,9 +4548,9 @@ Owner — Korumalı; yalnız kendi puanı, `userId=sub`.
 #### Path/Query Parameters
 `gameId` zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
-`{"rating":7}`; zorunlu 1–10 tam sayı. Ondalık ve null reddedilir.
+`{"rating":7.5}`; zorunlu, 0,5–10 arası ve **0,5 adımlı** sayı (örn. 0.5, 7, 7.5, 10). 0,5 adımına uymayan (7.3), aralık dışı (0, 10.5), metin ve null reddedilir (17 Aralık 2026: yarım yıldız desteği; eskiden yalnız 1–10 tam sayı).
 #### Response
-200; `gameId`, `rating`, `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
+200; `gameId`, `rating` (ondalık sayı, örn. `7.5`), `version`, `createdAt`, `updatedAt` (UTC ISO-8601).
 #### Hata Durumları
 ortak 400/401/403/404/503/500.
 #### Bağlantı
@@ -4513,7 +4558,7 @@ ortak 400/401/403/404/503/500.
 #### Test Durumu
 UNIT + INTEGRATION — PostgreSQL/Flyway; sınırlar, aynı/farklı kullanıcı, tekrar, eşzamanlılık; gerçek imza/JWKS HTTP güvenlik doğrulaması.
 
-Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE ve `rating BETWEEN 1 AND 10` CHECK V51'de korunur. Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
+Metin/tavsiye gerekmez. `(user_id,game_id)` UNIQUE V51'de; puan kolonu **V199** ile `numeric(3,1)` olup `rating BETWEEN 0.5 AND 10 AND rating*2 = trunc(rating*2)` CHECK'i korur (eski tam sayı puanlar aynen geçerlidir). Aynı değer tekrarında sürüm ve zamanlar aynı kalır. Farklı değerler PostgreSQL satır kilidiyle sıralanır; son başarılı yazma geçerlidir. Bir kullanıcının tekrar isteği yeni puan satırı üretmez.
 
 ### REVIEW — REV-01 — Kendi puanını okuma
 
@@ -4551,7 +4596,7 @@ Korumalı ve kullanıcıya özel. Review mevcut kullanıcı JWT doğrulaması ve
 `size` isteğe bağlı, 1–50 tam sayı (varsayılan 50). `after` yalnız önceki yanıtın `nextCursor` değeriyle gönderilir. İlk istekte `after` yoktur. İmleç hesapla ilişkilidir ve en çok 200 karakterdir. Boş, tekrarlı veya tanınmayan parametreler reddedilir. İstek gövdesi yoktur.
 
 #### Response
-200 `{items:[{gameId,rating,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` mevcut Review kuralına göre 1–10 tam sayı, `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
+200 `{items:[{gameId,rating,score,updatedAt}],nextCursor,truncated}` ve `Cache-Control: no-store, private`. `gameId` kanonik LTZ UUID, `rating` **geriye uyumlu tam sayı kovasıdır** (1–10; kesin puanın yukarı yuvarlanmışı, örn. 7.5 → 8, 0.5 → 1) ve Recommendation'ın `isIntegralNumber` 1–10 doğrulamasını bozmaz; `score` kesin 0,5 adımlı puandır (örn. `7.5`, 17 Aralık 2026'da eklendi; Recommendation isterse ağırlıkta bunu kullanabilir). `updatedAt` ISO-8601 UTC'dir. Yalnız hesaba ait mevcut bağımsız puan satırları döner.
 
 - Oyun UUID'sine göre artan keyset sırası kullanılır. İlk sayfa, hesap yazmalarıyla eşgüdümlü olarak pencerenin başlangıç anını belirler. İzleyen sayfalar bu andan önce oluşturulmuş kayıtları okur. Güncellemeler sırayı değiştirmez. Sonraki okumalar güncel puanı kullanır ve silinmiş satırı atlar.
 - Puan yoksa `items:[]`, `nextCursor:null` ve `truncated:false` döner. Hesap silme sonrasında eski erişim token'ı hâlâ geçerliyse okuma boş döner.
@@ -4921,7 +4966,7 @@ gameId zorunlu kanonik LTZ UUID; query yok.
 #### Request Body
 Yok.
 #### Response
-200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP; ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
+200 `{gameId, averageRating, ratingCount}`. averageRating PostgreSQL numeric/Java BigDecimal, iki ondalık basamak, pozitif puanlarda HALF_UP (yarım yıldız nedeniyle 1'den küçük olabilir; alt sınır 0,5); ratingCount long ve benzersiz puan veren kullanıcı sayısıdır. Puan yoksa averageRating=null/ratingCount=0; 404 değildir. 0 puan uydurulmaz. JSON sayısı tüketicide sondaki sıfırları korumayabilir.
 #### Hata Durumları
 400 geçersiz UUID (ProblemDetail), 401 kimlik yok/geçersiz/servis token'ı, 403 izinli kullanıcı rolü yok, 500 beklenmeyen hata.
 #### Bağlantı
@@ -5027,7 +5072,7 @@ Authenticated — Mevcut kullanıcı at+jwt ve PLAYER/CONTENT_CREATOR/GAME_DEVEL
   }
 }
 ```
-  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir, boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
+  - `ratings`: yalnız sayısal puanlar. `ratingCount` puan veren **benzersiz kullanıcı** sayısıdır (kullanıcı/oyun başına tek puan); REV-08/REV-12 ile aynıdır. `distribution` her zaman 1–10 arası 10 kova içerir; yarım yıldız nedeniyle kova *n*, `(n-1, n]` aralığındaki puanları sayar (örn. 7.5 → kova 8, 0.5 → kova 1); boş kovalar `userCount=0` ile açıkça yazılır; kovaların toplamı `ratingCount`'a eşittir. `averageRating` REV-08/REV-12 ile aynı `round(avg(rating),2)` ifadesidir (iki ondalık, HALF_UP), puan yoksa `null`.
   - `reviews.activeCount`: yalnız `VISIBLE` metin incelemeleri. Silinmişler sayılmaz; puan veren veya tavsiye veren kullanıcı sayısıyla ilgisi yoktur (puan/tavsiye verip metin yazmayan kullanıcı bu sayıya girmez).
   - `recommendations`: yalnız `game_recommendations`. `totalCount = recommendedCount + notRecommendedCount`. Yüzde = `100 × sayı / totalCount`, iki ondalık, HALF_UP, **0–100 ölçeği**; payda `totalCount`'tur (tavsiye vermeyen veya yalnız puan veren kullanıcılar paydaya girmez). `totalCount=0` ise iki yüzde de `null` (0 değil). Her yüzde bağımsız yuvarlandığından tam eşitlik durumlarında toplam 100,01 veya 99,99 olabilir (örn. 1/800 → 0,13 ve 99,88).
   - Boş oyun (bilinmeyen UUID dahil): tüm sayılar 0, `averageRating=null`, 10 sıfırlı kova, yüzdeler `null`; HTTP 200, Game kataloğu çağrılmaz ve oyun varlığı doğrulanmaz (REV-08 ile aynı politika).
@@ -8024,7 +8069,11 @@ Authenticated. Gönderi sahibi (`authorId`) yalnız doğrulanmış JWT'nin `sub`
   "title": "string; contentType verilirse ya da forumId verilirse (forum konusu, V186) zorunlu; ikisi de yoksa verilemez. Baştaki/sondaki boşluk kırpılır, 1-120 karakter, kontrol karakteri (satır sonu dahil) içermez (düz metin)"
 }
 ```
-**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez (türlü içerik forum konusu olamaz); `gameId` mevcut COM-14 doğrulamasıyla game-service'te aranır. Tür, `category`'den bağımsız bir alandır: `category=GUIDE` olan eski ya da yeni bir gönderi `GUIDES` sayılmaz; `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde (`body`) ve `title` **düz metindir**: HTML/Markdown yorumlanmaz, sanitizasyon yoktur, istemci metin olarak göstermelidir (`dangerouslySetInnerHTML` yasak). Zengin metin bu sürümde yoktur. Dış bağlantı ayrıştırılmaz; dosya yalnız mevcut görsel yükleme ucuyla (COM-10: JPEG/PNG, doğrulanır) eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir (silinenler sayılır); kota denetimi ve kayıt aynı veritabanı işleminde kullanıcı bazında kilitlenir, eşzamanlı istekler sınırı aşamaz.
+**Türlü içerik kuralları (GAME-11):** `contentType` verilirse `title` ve `gameId` zorunludur ve `forumId` verilemez; `gameId` mevcut COM-14 doğrulamasıyla Game Service'te aranır. Tür, `category`'den bağımsızdır. `GUIDES` içeriğin kategorisi varsayılan olarak `GENERAL`'dır. Gövde ve başlık düz metindir. Görseller COM-10 yükleme ucuyla eklenir. Kullanıcı başına saatlik en çok 10 türlü içerik oluşturulabilir ve silinenler de sayılır. Kota denetimi ve kayıt aynı işlemde kullanıcı bazında kilitlenir.
+
+Game ve Community formları `EASTER_EGGS` açıklamasına `Source: <https-url>` satırı ekler. API, mevcut kaynaksız düz metni kabul eder. Kaynak satırı verildiğinde başında açıklama, adresinde HTTPS ve sunucu adı gerekir. Kullanıcı bilgisi içeren veya 500 karakteri aşan adresler 422 döner. Community bağlantıya sunucu tarafından istek göndermez. Aynı yazar, oyun, başlık ve metinle 120 saniye içinde tekrarlanan görünür Easter Egg isteği, kota izin verdiğinde mevcut gönderiyi 201 ile döndürür. Farklı yazarlar bağımsız paylaşabilir.
+
+Community paylaşım formunda `GUIDES` ve `EXPERIENCES` seçenekleri kanonik oyun ve başlık ister. İsteğe bağlı HTTPS kaynak adresi aynı düz metin biçiminde açıklamaya eklenir ve Game ile Community detaylarında bağlantı olarak gösterilir. Genel oyun gönderisi ayrı seçenektir ve eski, türsüz istek sözleşmesini korur. Oyuncu deneyimleri sekmesinde Community yazıları ve Performance Service ölçüm paylaşımları kendi servislerinden okunur.
 
 **Forum konusu kuralı (V186):** `forumId` ile açılan yeni konunun `title` alanı zorunludur (boş ya da yalnız boşluk 422). Başlık konu listesinde ve konu sayfasında gösterilir. V186 öncesi açılmış başlıksız konular geçerli kalır (`title: null`) ve sonradan "Gönderi Düzenle" ile başlık alabilir. Türsüz ve forumsuz sıradan gönderi hâlâ başlık taşıyamaz (422); veritabanında `ck_posts_title` kısıtı da bunu uygular.
 
@@ -8121,7 +8170,7 @@ Yeni gönderiler gelse bile verilmiş bir imleç sayfaları kaydırmaz (keyset s
       "downvoteCount": 0,
       "myVote": "UP | DOWN | null (kimlik yoksa null)",
       "images": [ { "id": "UUID", "postId": "UUID", "mimeType": "image/jpeg | image/png", "sizeBytes": 0, "width": 0, "height": 0, "sortOrder": 0, "contentUrl": "/api/v1/community/posts/{postId}/images/{id}", "createdAt": "ISO-8601 UTC" } ],
-      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[] } (bkz. 'Repost' kaydı)",
+      "repostOf": "null | { postId: UUID, available: boolean, authorId: UUID | null, gameId: UUID | null, category, body: string | null, createdAt, images[], spoiler: boolean } (bkz. 'Repost' kaydı)",
       "contentType": "GUIDES | EASTER_EGGS | EXPERIENCES | null (GAME-11; türsüz gönderide null)",
       "title": "string | null (türlü içerikte ve forum konusunda dolu; V186 öncesi açılmış konuda null olabilir)",
       "lastActivityAt": "ISO-8601 UTC | null (yalnız forum konusunda: en yeni görünür yanıtın ya da açılışın zamanı, hangisi yeniyse; diğer gönderilerde null)",
@@ -8389,7 +8438,7 @@ Bilinmeyen alanlar (ör. `authorId`) reddedilir (400). İçerik ve kategori değ
 - 403: Gönderi başkasına ait
 - 404: Gönderi yok, silinmiş ya da çağıran için görünmez
 - 409: Gönderi sahibi için düzenlenemez durumda (ör. HIDDEN; **repost düzenlenemez**, yalnız silinebilir) ya da eşzamanlı değişiklik (optimistic lock)
-- 422: `title` türsüz ve forumsuz gönderide verilmiş ya da türlü içerikte/forum konusunda boş verilmiş (GAME-11, V186)
+- 422: `title` türsüz ve forumsuz gönderide verilmiş, türlü içerikte ya da forum konusunda boş verilmiş veya Easter Egg kaynak satırı geçersiz (GAME-11, V186)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -9324,7 +9373,8 @@ Akıştaki bir öğe ile aynı alanlar (`PostViewResponse`); `authorId` reposter
     "authorId": "UUID (orijinal gönderinin sahibi)",
     "gameId": "UUID | null",
     "category": "GENERAL | GUIDE | QUESTION | SCREENSHOT",
-    "body": "string (orijinal içerik)",
+    "body": "string | null (Easter Egg spoiler önizlemesinde null)",
+    "spoiler": "boolean (EASTER_EGGS kaynağında true ve images boş)",
     "createdAt": "ISO-8601 UTC",
     "images": []
   }
@@ -9400,7 +9450,7 @@ Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/reports
 
 Diğer mikroservisler:
-Admin Service'e `ContentReported` olayı (outbox → relay → `POST {ADMIN_SERVICE_URL}/internal/events`; sözleşme: ADMIN → Olay alımı). Relay varsayılan olarak **açıktır** (`ltz.outbox.relay.enabled=true`); gizli anahtar yoksa olaylar `outbox_events` tablosunda `PENDING` bekler ve veri kaybolmaz. Admin yalnız alındı kaydı tutar; raporun durumu ve moderasyon kararı Community'de kalır. Teslim DEV uçtan uca (2026-12-18) doğrulandı.
+Admin Service'e `ContentReported` olayı (outbox → relay → `POST {ADMIN_SERVICE_URL}/internal/events`; sözleşme: ADMIN → Community gönderi ve yorum moderasyonu). Relay varsayılan olarak **açıktır** (`ltz.outbox.relay.enabled=true`); gizli anahtar yoksa olaylar `outbox_events` tablosunda `PENDING` bekler ve veri kaybolmaz. Admin gönderi ve yorum raporunu vakaya çevirir; moderatör kararı (HIDE, RESTORE, DISMISS) Admin'den `ModerationActionTaken` olayıyla gelir ve Community'de uygulanır (2026-12-19).
 
 #### Test Durumu
 UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL: kayıt, olay, tekilleştirme, sınır, engelleme, erişilemeyen içerik). Admin Service ile uçtan uca teslim: NOT VERIFIED. Gateway ve auth-service ile uçtan uca doğrulama: NOT VERIFIED.
@@ -9447,7 +9497,8 @@ UNIT + INTEGRATION (MockMvc, gerçek PostgreSQL). Admin Service ile uçtan uca t
 
 ### COMMUNITY — Yönetim: Rapor Kuyruğu
 
-Durum: IMPLEMENTED
+Durum: DEPRECATED (2026-12-19; kod kaldırıldı, uç artık 404 döner)
+Not: main birleşmesinde tek moderasyon yolu olarak Admin Service'in Community moderasyonu (GAME-11) esas alındı; rapor kuyruğu artık `GET /api/v1/admin/moderation/cases` ile okunur, bkz. ADMIN — Community gönderi ve yorum moderasyonu. Bu uç main'e hiç girmedi, başka tüketicisi yoktu.
 Sorumlu: Nisa
 Tüketici servisler: Frontend (ortak yönetim paneli → Community → Raporlar)
 
@@ -9506,13 +9557,13 @@ UNIT + INTEGRATION (MockMvc: 401/403/400, küçük harf durum 400, `no-store`; g
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Frontend (ortak yönetim paneli)
+Tüketici servisler: Frontend (Admin moderasyon kuyruğu: yorum vakasının önizlemesi ve yoruma bağlantı)
 
 #### Endpoint
 GET /api/v1/community/admin/targets/{targetType}/{targetId}
 
 #### Yetkilendirme
-"Yönetim: Rapor Kuyruğu" ile aynı (`MODERATOR`/`ADMIN`, aksi 403; `no-store`). Moderatör gizlenmiş içeriği de görür; silinmiş içeriğin metni gösterilmez.
+Authenticated + `MODERATOR` veya `ADMIN` rolü (JWT `roles` claim'i, Community sunucusunda denetlenir); diğerleri 403. Yanıt `Cache-Control: no-store, private` taşır. Salt okunurdur. Moderatör gizlenmiş içeriği de görür; silinmiş içeriğin metni gösterilmez.
 
 #### Path Parameters
 - targetType: `POST | COMMENT`, zorunlu
@@ -9535,7 +9586,7 @@ GET /api/v1/community/admin/targets/{targetType}/{targetId}
   "history": [ { "action": "HIDE | RESTORE | REMOVE | DISMISS", "reason": "string", "createdAt": "ISO-8601 UTC" } ]
 }
 ```
-`reports` en yeni 100 rapor, `history` en yeni 50 moderasyon kaydıdır. Raporlayan ve işlemi yapan moderatörün kimliği dönmez.
+`reports` en yeni 100 rapor, `history` Community denetim kaydındaki en yeni 50 kayıttır (2026-12-19'dan sonra gönderi/yorum kararları Admin'in `audit_logs` kaydına yazılır, buraya yeni satır eklenmez). Raporlayan ve işlemi yapan moderatörün kimliği dönmez.
 
 #### Hata Durumları
 - 400: Geçersiz `targetType` ya da UUID olmayan `targetId`
@@ -9552,11 +9603,12 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (MockMvc: 403/404; gerçek PostgreSQL: gizli içerik, silinmiş içerikte metin yok, rapor ve geçmiş listesi). Gateway ile uçtan uca doğrulama: NOT VERIFIED.
+UNIT + INTEGRATION (MockMvc: 200 `no-store`, 401/403/400; gerçek PostgreSQL: gizli gönderi ve raporları, yorumun gönderi kimliği, silinmiş içerikte metin yok). Frontend: `moderation-screen.test.tsx` yorum önizlemesi.
 
 ### COMMUNITY — Yönetim: İçeriğe Moderasyon İşlemi Uygula
 
-Durum: IMPLEMENTED
+Durum: DEPRECATED (2026-12-19; kod kaldırıldı, uç artık 404 döner)
+Not: main birleşmesinde tek moderasyon yolu olarak Admin Service'in Community moderasyonu (GAME-11) esas alındı; gizleme, geri açma ve rapor reddi kararları `POST /api/v1/admin/moderation/cases/{caseId}/actions` ile verilir ve Community'ye `ModerationActionTaken` olayıyla uygulanır (REMOVE kararı Admin'de yoktur), bkz. ADMIN — Community gönderi ve yorum moderasyonu. Bu uç main'e hiç girmedi, başka tüketicisi yoktu.
 Sorumlu: Nisa
 Tüketici servisler: Frontend (ortak yönetim paneli)
 
@@ -13167,6 +13219,117 @@ INTEGRATION — HardwareComparisonControllerTest: aktif/markasız model, arşiv,
 olmayan kimlik, kategori, nested validation/mass assignment; üç uçta auth ve CSRF.
 2026-10-21 modül verify 160 PASS; gerçek Auth E2E NOT_VERIFIED.
 
+### HARDWARE — HW-09 Katalog modelleri karşılaştırma içgörüsü
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend
+
+#### Endpoint
+POST /api/v1/hardware/comparisons/catalog-products/insights
+
+#### Yetkilendirme
+Güncel kimlik: Auth RS256 at+jwt → doğrulanmış typed actor; üstteki ortak JWT/RBAC kuralı geçerlidir.
+Typed actor; katalog yazma izni gerekmez. Tüm modeller ACTIVE ve aynı kategoride olmalı.
+CSRF ve JWT doğrulaması zorunlu; yol `/api/v1/hardware/comparisons/**` altında olduğundan
+yalnız doğrulanmış kullanıcıya açıktır. Read-only REPEATABLE_READ transaction.
+
+#### Path/Query Parameters
+Yok.
+
+#### Request Body
+CompareProductInsightsRequest: `productIds` zorunlu, 2..4 TEKİL UUID (genel model kimlikleri).
+Sınırlar frontend `MIN_COMPARISON`/`MAX_COMPARISON` (comparison-provider.tsx) ile aynıdır.
+Tekrarlı kimlik, null eleman, bilinmeyen alan ve 16 KiB üstü gövde reddedilir.
+
+```json
+{"productIds":["00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002"]}
+```
+
+#### Response — 200
+ComparisonInsightsResponse {category, productIds (istek sırası), overall, criteria}.
+Her CriterionInsight {criterion, unit, preference, status, leaderProductIds, missingProductIds, values};
+values her ürün için {productId, number, text}. Metin/cümle üretilmez; frontend anahtarlardan yazar.
+Genel kazanan, puan, FPS veya öneri alanı YOKTUR. `overall`: en az bir ölçüt LEADER veya TIE ise
+`NO_SINGLE_WINNER`, aksi halde `INSUFFICIENT_DATA`. `unit` birimsiz ölçütlerde null.
+`preference`: HIGHER, LOWER veya MATCH. Yanıt no-store, private.
+
+`status` değerleri: `LEADER` (herkesin güvenilir değeri var, değerler farklı; `leaderProductIds` en iyi
+değerdeki tüm ürünler), `TIE` (tüm değerler eşit, lider yok), `INCOMPLETE` (en az bir ürünün güvenilir değeri
+yok; `missingProductIds` dolu, lider yok), `CONFLICT` (aynı ürünün VERIFIED kaynakları çelişiyor; o ürünün
+`values` alanı null, lider yok), `MATCH` / `MISMATCH` (yalnız MATCH ölçütlerde; hepsi aynı / farklı).
+Eksik veri olan ürüne karşı hiçbir ürün üstün ilan edilmez.
+
+Ölçütler (kanonik birim; kaynak anahtarları PC_PART_DATASET / OPEN_ICECAT):
+
+| Kategori | criterion | Birim | Tercih | PC_PART_DATASET | OPEN_ICECAT |
+| --- | --- | --- | --- | --- | --- |
+| CPU | coreCount | - | HIGHER | coreCount | coreCount |
+| CPU | baseClockMhz | MHz | HIGHER | clockMhz | baseClockMhz |
+| CPU | boostClockMhz | MHz | HIGHER | boostClockMhz | boostClockMhz |
+| CPU | tdpWatts | W | LOWER | powerWatts | powerWatts |
+| CPU | microarchitecture | - | MATCH | microarchitecture | - |
+| GPU | vramGb | GB | HIGHER | capacityGb | - |
+| GPU | baseClockMhz | MHz | HIGHER | clockMhz | - |
+| GPU | boostClockMhz | MHz | HIGHER | boostClockMhz | - |
+| GPU | lengthMm | mm | LOWER | lengthMm (kasaya sığma) | - |
+| GPU | chipset | - | MATCH | chipset | - |
+| RAM | capacityGb | GB | HIGHER | capacityGb | capacityGb |
+| RAM | dataRateMts | MT/s | HIGHER | clockMhz (yalnız featureId `speed[1]`; MHz etiketli ama MT/s) | transferRateMt |
+| RAM | trueLatencyNs | ns | LOWER | casLatency + dataRateMts | casLatency + transferRateMt |
+| RAM | memoryType | - | MATCH | memoryType | memoryType |
+| STORAGE | capacityGb | GB | HIGHER | capacityGb | capacityGb |
+| STORAGE | storageType, interfaceType, formFactor | - | MATCH | aynı adlar | aynı adlar |
+| MOTHERBOARD | socket, formFactor | - | MATCH | aynı adlar | aynı adlar |
+| MOTHERBOARD | maximumMemoryGb | GB | HIGHER | maximumMemoryGb | - |
+| MOTHERBOARD | memorySlots | - | HIGHER | memorySlots | memorySlots |
+
+Kurallar: GHz→MHz, TB→GB, MB→GB, cm→mm normalize edilir; tabloda olmayan birim güvenilmez (eksik) sayılır.
+null, sıfır, negatif sayı eksiktir. Aynı ürünün birden fazla VERIFIED kaynağı yüzde 1'den fazla
+ayrışırsa veya metinleri farklıysa CONFLICT olur. Metin eşleşmesinde büyük/küçük harf ve boşluk farkı yok sayılır.
+Icecat `baseClockMhz` RAM hızı sayılmaz. Diğer kategorilerde (ör. COOLING) `criteria` boş,
+`overall` INSUFFICIENT_DATA döner. CPU/GPU/STORAGE/MOTHERBOARD önbellek/rpm gibi bilgi amaçlı alanlar yoktur.
+
+RAM gerçek gecikme: `trueLatencyNs = CL * 2000 / hız(MT/s)` (3 ondalık). Yalnız CL ve hız ikisi de güvenilirse
+hesaplanır; CAS tek başına asla karşılaştırılmaz. Kaynakta `firstWordLatencyNs` varsa hesapla 0,05 ns'den fazla
+ayrışması CONFLICT'tir. Ürünlerin `memoryType` değerleri bilinen biçimde farklıysa (DDR4/DDR5) `dataRateMts` ve
+`trueLatencyNs` MISMATCH olur, lider çıkmaz; değerler bilgi amaçlı yine döner. Bütün ürünlerin bellek nesli
+doğrulanmadan hız ve gecikme karşılaştırılmaz: bir ürünün `memoryType` değeri eksikse bu iki ölçüt INCOMPLETE,
+kaynakları çelişiyorsa CONFLICT olur ve lider çıkmaz (`memoryType` ölçütü de aynı durumu gösterir). Nesli eksik ürün, hız ve CL değeri dolu olsa bile bu ölçütlerin `missingProductIds` listesinde yer alır. `MISMATCH` satırlarında da `unit` korunur; istemci değerleri MT/s ve ns birimiyle gösterir. İstemci
+`trueLatencyNs` değerini en az 3 ondalıkla göstermelidir; aksi halde 10,001 ve 10,004 ns aynı görünür.
+
+```json
+{"category":"RAM","productIds":["00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002"],
+ "overall":"NO_SINGLE_WINNER","criteria":[
+ {"criterion":"capacityGb","unit":"GB","preference":"HIGHER","status":"LEADER",
+  "leaderProductIds":["00000000-0000-0000-0000-000000000001"],"missingProductIds":[],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":32,"text":null},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":16,"text":null}]},
+ {"criterion":"trueLatencyNs","unit":"ns","preference":"LOWER","status":"INCOMPLETE",
+  "leaderProductIds":[],"missingProductIds":["00000000-0000-0000-0000-000000000002"],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":10,"text":null},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":null,"text":null}]},
+ {"criterion":"memoryType","unit":null,"preference":"MATCH","status":"MATCH",
+  "leaderProductIds":[],"missingProductIds":[],
+  "values":[{"productId":"00000000-0000-0000-0000-000000000001","number":null,"text":"DDR4"},
+            {"productId":"00000000-0000-0000-0000-000000000002","number":null,"text":"DDR4"}]}]}
+```
+
+#### Hata Durumları
+400 INVALID_REQUEST (2'den az/4'ten fazla, tekrarlı veya null kimlik, bilinmeyen alan, farklı kategori),
+401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED (CSRF dahil), 404 HARDWARE_NOT_FOUND (arşivli/olmayan model aynı),
+413 REQUEST_TOO_LARGE, 500 INTERNAL_ERROR.
+
+#### Bağlantı
+HardwareComparisonInsightService + ComparisonInsightEvaluator; hardware_products ve
+hardware_product_sources (yalnız quality=VERIFIED, tek toplu sorgu). Yeni migration yok; dış servis/sağlayıcı çağrısı yok.
+
+#### Test Durumu
+UNIT + INTEGRATION — ComparisonInsightEvaluatorTest, ComparisonUnitsTest (ölçüt kuralları, birim normalizasyonu,
+eksik veri/lider yok, eşitlik, kaynak çelişkisi, RAM gerçek gecikme ve nesil uyuşmazlığı),
+HardwareComparisonInsightServiceTest (PostgreSQL 17: boyut/tekrar/kategori/aktiflik, toplu kaynak okuma),
+HardwareComparisonControllerTest (200, no-store, 400/404, auth/CSRF). 2026-12-17 modül `node pre-push/ci/backend.mjs --modules services/hardware-service`: 739 test PASS, BUILD SUCCESS, değişen satır kapsamı 193/193, Checkstyle/PMD yeni ihlal yok. 2026-12-17 dev ortamı (Gateway + gerçek oturum, rebuild sonrası): tarayıcıda RAM (3 ürün) ve CPU (2 ürün) karşılaştırmasında uç 200 döndü; gerçek gecikme ns, MT/s birimi ve eksik veride öneri üretmeme gözlendi; oturumsuz doğrudan istek 401.
+
 ### HARDWARE — HW-17 Owner teknik profillerini toplu okuma
 
 Durum: IMPLEMENTED — yerel sözleşme; tüketici E2E DEFERRED_CONTRACT
@@ -13266,7 +13429,7 @@ productId zorunlu UUID; query yok.
 CreateHardwareReviewRequest: body zorunlu düz metin 1..5000; rating opsiyonel ondalık sayı: 1.0..5.0 aralığında 0,5 adımlı (1, 1.5, … 5; 0, 0.5, 5.5, 4.3 ve 4.25 400 INVALID_REQUEST). Kayıt `numeric(2,1)` saklanır ve yanıtta tek ondalıkla döner (ör. 4.0, 4.5). Bilinmeyen alan reddedilir. HTML açı ayraçları/kontrol karakterleri ham ve NFKC sonrası reddedilir; satır sonu/tab desteklenir.
 
 #### Response
-201 HardwareReviewResponse; Location /api/v1/hardware/reviews/{id}. Alanlar id,productId,body,rating,status,version,ownedByActor,createdAt,updatedAt. author/user UUID, hash, IP ve rapor sayısı dönmez. İlk status VISIBLE/version 0.
+201 HardwareReviewResponse; Location /api/v1/hardware/reviews/{id}. Alanlar id,productId,authorId,body,rating,status,version,ownedByActor,createdAt,updatedAt,product. authorId yazarın (çağıranın) UUID'sidir; istemci ad/avatarı User `POST /api/v1/user/profiles/batch` ile çözer. product bu uçta her zaman null'dır (yalnız `reviews/mine` doldurur). Hash, IP ve rapor sayısı dönmez. İlk status VISIBLE/version 0.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED/CSRF; 404 HARDWARE_NOT_FOUND (ürün yok/arşivli); 409 DATA_CONFLICT (aynı ürün/yazar veya aynı yazarın normalize kopyası); 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED (Retry-After 60); 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13297,13 +13460,13 @@ hesap/iki yönlü engel kararıyla filtrelenir. Güvenilir yansıma yoksa yalnı
 yorumları kalır. Ortak HW-12 güvenlik sözleşmesi geçerlidir.
 
 #### Path/Query Parameters
-productId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20. createdAt,id ASC.
+productId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20. Sıralama: çağıranın kendi görünür (VISIBLE) yorumu varsa ilk sayfanın en başında gelir, kalanlar createdAt,id ASC. Sıralama SQL'de (`CASE userId = çağıran`) yapıldığından sayfalama/toplam değişmez; sayım sorgusunda sıralama yoktur.
 
 #### Request Body
 Yok.
 
 #### Response
-200 HardwareReviewPageResponse: items,page,size,totalElements,totalPages,summary {ratedReviews,averageRating}. SQL audience/engel/status filtresi sayfa/toplam/AVG'den önce uygulanır. Yalnız dolu rating'ler ortalamaya girer; hiç puan yoksa averageRating null. Gizli/silinmiş/engelli yorum ve sayaçları sızmaz.
+200 HardwareReviewPageResponse: items,page,size,totalElements,totalPages,summary {ratedReviews,averageRating}. Her item HardwareReviewResponse'tur (id,productId,authorId,body,rating,status,version,ownedByActor,createdAt,updatedAt,product=null); authorId yalnız audience/engel filtresinden geçmiş, zaten dönen yorumlarda bulunur. SQL audience/engel/status filtresi sayfa/toplam/AVG'den önce uygulanır. Yalnız dolu rating'ler ortalamaya girer; hiç puan yoksa averageRating null. Gizli/silinmiş/engelli yorum ve sayaçları sızmaz.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 404 HARDWARE_NOT_FOUND (ürün yok/arşivli); 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13314,6 +13477,7 @@ UserServiceReviewAudiencePolicy, Auth privacy:read token ile User REVIEW_AUTHOR 
 Karar aynı SQL filtrelerine uygulanır; başka servisin DB'sine erişilmez.
 
 #### Test Durumu
+2026-12-17 (BE-07): HardwareReviewControllerTest.listReturnsViewerOwnReviewFirstOnPageZeroAndKeepsCreationOrderForTheRest ve authorId doğrulaması PASS; hardware-service backend.mjs EXIT 0, 744 test.
 UNIT + INTEGRATION — HardwareReviewControllerTest + HardwareReviewTextTest;
 2026-10-21 18:40:14 +03 verify exit 0: 206 PASS, 0 failure/error/skipped;
 JaCoCo 1044/1060=%98,49; gerçek PostgreSQL 17/Flyway V1–V8/JPA/MockMvc.
@@ -13342,7 +13506,13 @@ page 0..10000 varsayılan 0; size 1..100 varsayılan 20; createdAt,id ASC.
 Yok.
 
 #### Response
-200 HardwareOwnReviewPageResponse: items,page,size,totalElements,totalPages. DELETED hariç; tüm items ownedByActor=true. Yazar kimliği veya IP dönmez.
+200 HardwareOwnReviewPageResponse: items,page,size,totalElements,totalPages. DELETED hariç; tüm items ownedByActor=true ve authorId çağıranın kendi UUID'sidir; IP dönmez. Her item `product` taşır (ReviewProductSummary):
+```json
+{ "id": "uuid", "productId": "uuid", "authorId": "uuid", "body": "string", "rating": 4.5, "status": "VISIBLE",
+  "version": 0, "ownedByActor": true, "createdAt": "instant", "updatedAt": "instant",
+  "product": { "productName": "string", "brandName": "string|null", "category": "CPU" } }
+```
+`productName` ürün modelidir; `brandName` katalogdaki ilk aktif markadır (ada göre) ve markasız üründe null'dır; `category` ComponentCategory değeridir. Arşivli ürün için de dolar; ürün satırı bulunamazsa `product` null'dır (500 dönmez). Sayfadaki tüm ürünler tek toplu sorguyla (`findWithBrands`, marka fetch join) yüklenir; N+1 yoktur.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13352,6 +13522,7 @@ HardwareReviewService; V5__create_hardware_reviews.sql.
 Başka servise/DB'ye çağrı yok; gerçek Auth ve User/Social E2E NOT_VERIFIED.
 
 #### Test Durumu
+2026-12-17 (BE-07): HardwareReviewControllerTest (mineCarriesProductSummaryWithBrandForBrandedAndNullForBrandlessProducts, mineStillReturnsHistoryForArchivedProductWithoutFailing) + HardwareReviewServiceMineTest (tek toplu ürün sorgusu) PASS; hardware-service backend.mjs EXIT 0, 744 test.
 UNIT + INTEGRATION — HardwareReviewControllerTest + HardwareReviewTextTest;
 2026-10-21 18:40:14 +03 verify exit 0: 206 PASS, 0 failure/error/skipped;
 JaCoCo 1044/1060=%98,49; gerçek PostgreSQL 17/Flyway V1–V8/JPA/MockMvc.
@@ -13376,7 +13547,7 @@ reviewId UUID; query yok.
 Yok.
 
 #### Response
-200 HardwareReviewResponse. Body yalnız izinli hedef için döner; gizli/engelli/olmayan kaynak aynı güvenli 404. Owner dışı author kimliği/profil verisi dönmez.
+200 HardwareReviewResponse (authorId dahil, product=null). Body yalnız izinli hedef için döner; gizli/engelli/olmayan kaynak aynı güvenli 404. Yalnız `authorId` UUID'si döner; profil verisi dönmez (ad/avatar User batch ucundan çözülür).
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED; 404 HARDWARE_NOT_FOUND; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13415,7 +13586,7 @@ reviewId UUID; query yok.
 UpdateHardwareReviewRequest: reviewVersion zorunlu >=0, body zorunlu 1..5000 düz metin, rating opsiyonel 1.0..5.0 aralığında 0,5 adımlı (oluşturma ile aynı kural). Eksik rating puanı kaldırır; body/hash değişimi atomik tekillik kontrolüne katılır.
 
 #### Response
-200 HardwareReviewResponse; artırılmış version. Pessimistic review kilidi + @Version. Gerekçesi sabit USER_REVIEW_UPDATED olan append-only audit aynı transaction'da.
+200 HardwareReviewResponse (authorId çağıranın kendi UUID'si); artırılmış version. Pessimistic review kilidi + @Version. Gerekçesi sabit USER_REVIEW_UPDATED olan append-only audit aynı transaction'da.
 
 #### Hata Durumları
 400 INVALID_REQUEST; 401 AUTHENTICATION_REQUIRED; 403 ACCESS_DENIED/CSRF; 404 HARDWARE_NOT_FOUND (yabancı/olmayan/silinmiş hedef veya arşivli ürün); 409 DATA_CONFLICT (eski sürüm/HIDDEN/kopya); 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED; 500 INTERNAL_ERROR. ProblemDetail iç detay içermez.
@@ -13577,7 +13748,7 @@ reviewId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20; raporlar
 Yok.
 
 #### Response
-200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. Reporter/author UUID ve ham IP dönmez. Event status'ları tek bounded sorguyla yüklenir; 25 rapor testinde üç ORM statement + tek JDBC status sorgusu, N+1 yok.
+200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. Reporter/author UUID ve ham IP dönmez (gömülü `review.authorId` moderasyon yanıtlarında her zaman null'dır). Event status'ları tek bounded sorguyla yüklenir; 25 rapor testinde üç ORM statement + tek JDBC status sorgusu, N+1 yok.
 
 #### Hata Durumları
 400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED, 404 HARDWARE_NOT_FOUND, 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
@@ -13769,7 +13940,7 @@ GrantHardwareSyncRequest: profileVersion >=0, deviceId UUID, accepted=true; heps
 200 HardwareSyncConsentResponse, yeni generation UUID ve artan profileVersion. Yeni generation lastSequence=0 ve son sync metadata'sını sıfırlar. Profil source/gizlilik/donanımı değişmez.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (profil/cihaz), 409 DATA_CONFLICT, 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (izin değişikliği kullanıcı başına dakikada 20 ve bağlantı ucu başına dakikada 120; önizleme kotalarından ayrı `sync-consent` ve `sync-consent-peer` kovalarıdır). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -13807,7 +13978,7 @@ Yok.
 200 HardwareSyncConsentResponse: REVOKED, revokedAt, artan profileVersion. Donanım korunur; yeni apply ve eski receipt retry'ı reddedilir. Zaten REVOKED veya kayıt yoksa güncel version ile değişikliksiz yanıt; mevcut version yine doğrulanır.
 
 #### Hata Durumları
-400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED. Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
+400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT, 429 RATE_LIMITED (iptal, önizleme kotasından bağımsız `sync-consent` ve `sync-consent-peer` kovalarını kullanır; aynı bağlantıdaki yoğun önizleme iptali engellemez). Güvenli ProblemDetail, iç detay yok; tüm yanıtlar no-store/private.
 
 #### Bağlantı
 HardwareSyncController, HardwareSyncConsentService/HardwareSyncService;
@@ -14153,7 +14324,7 @@ Sorumlu: Alper
 Tüketici servisler: Frontend (Kampanyalar sayfası)
 
 Yanıtlar yalnız bir seviyedir (yanıta yanıt yok); kök yorum başına en çok 100 yanıt.
-Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null` yer tutucu olarak döner.
+Silinen kök yorum, görünür yanıtı varsa `deleted=true, body=null, authorId=null` yer tutucu olarak döner; silinen yorum yazarını ele vermez.
 
 #### Endpoint
 GET /api/v1/hardware/deal-posts/{id}/comments
@@ -14180,13 +14351,14 @@ Authenticated; DELETE yalnız yorum sahibi (Owner).
 ```json
 {
   "items": [
-    { "id": "uuid", "parentId": null, "body": "string|null", "deleted": false, "mine": false,
-      "version": 0, "createdAt": "instant", "replies": [ { "id": "uuid", "parentId": "uuid", "body": "string" } ] }
+    { "id": "uuid", "parentId": null, "authorId": "uuid|null", "body": "string|null", "deleted": false, "mine": false,
+      "version": 0, "createdAt": "instant",
+      "replies": [ { "id": "uuid", "parentId": "uuid", "authorId": "uuid", "body": "string" } ] }
   ],
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1
 }
 ```
-POST 201 tek yorum nesnesi döner. `commentCount` gönderide atomik güncellenir.
+POST 201 tek yorum nesnesi döner (`authorId` çağıranın UUID'si, `mine=true`). `authorId` yalnız görünür yorumda dolar, silinmiş yorumda null'dır; istemci ad/avatarı User `POST /api/v1/user/profiles/batch` ile çözer. Gönderi yanıtlarında yazar kimliği hâlâ yoktur. Silme yetkisi (`mine`, yalnız sahibi) değişmedi. `commentCount` gönderide atomik güncellenir.
 
 #### Hata Durumları
 - 400: doğrulama, yanıta yanıt
@@ -14201,7 +14373,7 @@ Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/comments`.
 Diğer mikroservisler: -
 
 #### Test Durumu
-INTEGRATION — `HardwareDealPostControllerTest` PASS (kök/yanıt, derinlik 400, sayaçlar, owner silme).
+INTEGRATION — `HardwareDealPostControllerTest` (kök/yanıt, derinlik 400, sayaçlar, owner silme, görünür yorumda authorId, silinmişte null). 2026-12-17 (BE-07): `node pre-push/ci/backend.mjs --modules services/hardware-service` EXIT 0, 744 test PASS, BUILD SUCCESS, değişen satır kapsamı 351/351; pre-push/Sonar çalıştırılmadı.
 
 ### HARDWARE — Kampanya forumu: raporlama
 
@@ -14276,7 +14448,7 @@ PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Auth
 - 401: oturum yok
 - 403: CSRF
 - 404: sahibi değil, gönderi yok/silinmiş/gizli veya görsel yok
-- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü; istek gövdesi 2560 KiB'ı aşarsa istek filtresi de 413 döner
+- 413 `IMAGE_TOO_LARGE`: 2 MiB üstü (tek kaynak `spring.servlet.multipart.max-file-size`); istek gövdesi 2560 KiB'ı (`max-request-size`) aşarsa istek filtresi de 413 döner. Chunked (Content-Length'siz) gövdede sınır akış sırasında Tomcat/multipart ile uygulanır; çok büyük akışta bağlantı kesilebilir
 - 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
 - 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
 - 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası
@@ -14346,6 +14518,12 @@ UNIT + INTEGRATION — `DealLinkAddressPolicyTest`, `DealLinkHttpClientTest`, `D
 
 Sorumlu: Alper · Gateway: `/api/v1/recommendation/**` · Görevler: REC-
 
+**Ortak kimlik hatası (2026-12-18):** Bearer'sız (ör. süresi dolmuş erişim çerezi) POST/PUT/DELETE artık tüm
+uçlarda 401 `AUTHENTICATION_REQUIRED` + `WWW-Authenticate: Bearer` döner; önceden servis CSRF filtresi 403
+`ACCESS_DENIED` dönüyor, istemci oturumu yenilemiyordu. Bearer'lı ama yetkisiz istek 403 kalır. Hardware/Performance
+ile aynı kural; regresyon testleri `RecommendationApiIntegrationTest.validationBodyLimitRoleAndTokenBoundariesAreEnforced`
+(Bearer'sız mutasyon 401, rolsüz Bearer 403) ve `RecommendationSecuritySurfaceTest` (Bearer'sız 401, oturumlu ama CSRF'siz 403).
+
 **REC-13/14 KAPANDI:** `/players` ve `/friends` aşağıda kayıtlıdır. **REC-15 (`/events`) IMPLEMENTED (2026-11-18):**
 Event EVT-04 liste ucuna dayanır; katılım/kapasite Event'in `joinable` alanıyla değerlendirilir. Katılım cezası (EVT-10/11) bir katılım kuralıdır, öneri filtresi değildir; cezalı kullanıcıya da öneri yapılır.
 [Karar/owner talepleri](../docs-recommendation/decisions/task-04-decisions.md),
@@ -14374,7 +14552,7 @@ ortak 120/dk; en çok 10000 aktif hesap penceresi. 429/503 `Retry-After: 60` dö
 (Sana Özel hub, `/for-you/**`, TR `/sana-ozel/**`, noindex) tarafından tüketilir. Rıza kapalıyken her uç
 403 `CONSENT_REQUIRED` döner ve bu çağrı kişisel geçmişi siler; frontend önce User `GET /user/me/consents`
 okur, rıza yoksa hiçbir recommendation çağrısı yapmadan rıza kapısını gösterir (`PUT /user/me/consents`).
-Skor yüzde olarak gösterilmez; `reasonCode` tek sabit koddur (`GENRE_RATING_AFFINITY`), UI yalnız sıra ve
+Skor yüzde olarak gösterilmez; `reasonCode` kişisel önerilerde `GENRE_RATING_AFFINITY`, katalog önerilerinde `CATALOG_DISCOVERY` olur; UI yalnız sıra ve
 `matchedGenres`/ortak tür-platform gerekçesini gösterir. Etkinlik `sharedGenres`/`sharedPlatforms` kodları
 `[a-z0-9]` normalize gelir; frontend bunları yerelleştirilmiş etiketlerle normalize ederek eşler.
 Frontend Test Durumu: Vitest (`features/recommendation/**/*.test.ts(x)`: api/guard/filtre/adapter/cache,
@@ -14397,9 +14575,10 @@ Owner — kimlik yalnız doğrulanmış `sub`; PLAYER/CONTENT_CREATOR/GAME_DEVEL
 User recommendation rızası ve Auth'ta ACTIVE hesap gerekir. Başka kullanıcı parametresi yoktur.
 
 #### Request Body
-`{ "genre": "rpg", "platform": "windows", "size": 20 }`
+`{ "genre": "rpg", "platform": "win", "size": 20 }`
 Üç alan opsiyonel; size varsayılan 20, 1–50. Genre/platform boş olamaz, en çok 64 karakter;
-kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Favori türü olan kullanıcıda genre filtresi
+kontrol karakterleri ve bilinmeyen JSON alanları reddedilir. Genre/platform sunucuda küçük harfe normalize edilir
+(`RPG` = `rpg`); platform Game katalog terim kodudur (Windows için `win`). Favori türü olan kullanıcıda genre filtresi
 tercihlerle kesişir. Favori türü olmayan kullanıcıda genre ve platform filtreleri doğrudan kataloğa uygulanır.
 Sistem uygunluğu filtresi henüz yoktur; destekleniyormuş gibi kabul edilmez.
 
@@ -14442,6 +14621,7 @@ REC-02/05 birim testleri (HttpLibraryTasteSourceTest, PersonalizedRatingWeightTe
 (skor 7000, 22 istek) PostgreSQL olmadığı için çalıştırılamadı: NOT VERIFIED.
 Gerçek User/Library/Game/Review servisleriyle tam E2E NOT VERIFIED. [Kanıt](../docs-recommendation/testings/task-02-tests.md).
 REC-03 birim testleri geçti (HttpPersonalRatingSourceTest 6, PersonalizedRatingWeightTest 2, HttpGameMetadataSourceTest 3). RecommendationApiIntegrationTest fixture'ı Review `ratings/mine` (boş sayfa) ile güncellendi; PostgreSQL gerektiren bu IT bu oturumda KOŞULMADI.
+2026-12-18: `RecommendationApiIntegrationTest` dahil tüm Recommendation testleri backend kapısında gerçek PostgreSQL ile PASS (146 test, 0 hata). Süresi dolmuş oturumda `POST /games` 401 → yenileme → 200 gerçek tarayıcıda doğrulandı.
 
 ### RECOMMENDATION — Benzer oyuncu ve arkadaş önerisi (REC-13/14)
 
@@ -14471,20 +14651,29 @@ Stateless: run/geçmiş yazılmaz. `limitations`: `VIEWER_PREFERENCES_MISSING` (
 `CANDIDATE_SCAN_TRUNCATED` (en çok 4×50 aday taranabildi).
 Aday havuzu User `GET /internal/v1/accounts/{accountId}/recommendation-candidates?excludeFriends=true`
 ile gelir; rıza/ACTIVE/onboarding/engel/arkadaş süzgeçleri User tarafındadır (candidates:read, hesaba bağlı token).
+`/friends` ayrıca izleyiciyle arasında bekleyen (PENDING) arkadaşlık isteği olan kişileri iki yönde de dışlar (2026-12-18):
+Social `GET /api/v1/social/friend-requests/incoming` ve `/outgoing` (izleyicinin kullanıcı token'ı, `limit=50`, imleçle en çok 10 sayfa).
+`/players` Social'ı çağırmaz.
 
 #### Hata Durumları
 400 geçersiz size/genre/platform; 401 kimlik; 403 rol/rıza/hesap veya User erişim reddi;
 429 oran sınırı (öneri üretim kovasını paylaşır, dk'da 10); 503 User kaynağı kullanılamıyor/bozuk
-yanıt (kendini aday döndürme dahil, fail-closed).
+yanıt (kendini aday döndürme dahil, fail-closed); `/friends` için ayrıca Social bekleyen istek listesi kullanılamıyor,
+sözleşme dışı (status PENDING değil, izleyici alanı tutmuyor, bozuk imleç) ya da 10×50 sınırını aşıyor (fail-closed, yeniden deneme yok).
 
 #### Bağlantı
 Frontend: `recommendation-api.ts` `similarPlayers`/`friendSuggestions`; `/for-you/players`, `/for-you/friends` ve Arkadaşlar sayfasındaki `FriendSuggestions compact`. Profil kartları User `POST /user/profiles/batch`, arkadaşlık isteği Social `POST /social/friend-requests` ile.
 Diğer servisler: User (viewer `/api/v1/user/me` + aday uç noktası),
-Auth (service token). Varsayım: bekleyen (PENDING) arkadaşlık isteği olan kişiler henüz dışlanmaz (Social kuralı onaysız).
+Auth (service token), Social (`/friends` için bekleyen istekler; `SOCIAL_SERVICE_URL` Compose ortak ENV'de zaten tanımlı, yeni ENV yok).
+Not: Social kaydının tüketici listesine Recommendation eklenmelidir (Social bölümü Umut'a aittir; burada düzenlenmedi).
 
 #### Test Durumu
 INTEGRATION (gerçek Auth JWT, JDK HttpServer User fixture'ı) — skor/sıralama, ortak sinyal, platform şartı,
 rıza reddi, boş tercih, kaynak hataları, kendini aday döndürme, doğrulama 400, kesilme, 401, kota 429. Recommendation 88 test PASS.
+UNIT (2026-12-18) — `PlayerRecommendationServiceTest` (3: iki yönlü bekleyen istek dışlanır, `/players` Social'ı çağırmaz, Social hatası 503)
+ve `HttpSocialRelationSourceTest` (5: sayfalama/imleç kodlama, gelen/giden URI ve kullanıcı token'ı, sözleşme ihlali, sayfa sınırı, erişilemeyen Social) PASS.
+INTEGRATION `RecommendationApiIntegrationTest` Social fixture'ıyla (gelen/giden `?limit=50`, kullanıcı token'ı) PASS — 2026-12-18 backend kapısı: 146 test, 0 hata, coverage %97,06.
+CANLI (2026-12-18, DEV yığını, sentetik demo hesabı): `/friends` 200 (10 öneri); öneri listesindeki bir oyuncuya Social'dan istek gönderilince o oyuncu `/friends` yanıtından çıktı (10 → 9), istek iptal edilince geri geldi. DEV verisi eski hâline döndürüldü.
 
 ### RECOMMENDATION — Yaklaşan etkinlik önerisi (REC-15)
 
@@ -14512,28 +14701,33 @@ Yalnız PLANNED/ACTIVE ve bitmemiş (`endsAt` > şimdi) etkinlik; izleyicinin ke
 `viewerParticipation`/`joinable` sıkı doğrulanır (eksik veya bozuk alan 503). Skor: tür 60 / platform 40
 tamsayı Jaccard yüzdesi (tür etkinliğin bağlı oyununun türünden, platform etkinliğin kendi alanından; küçük harf ve harf/rakam dışı
 karakterler atılarak eşlenir). Ortak tür veya platform yoksa etkinlik çıkarılır. Sıralama skor azalan, `startsAt`, `eventId`.
+İzleyicinin engellediği kullanıcıların düzenlediği etkinlikler önerilmez (2026-12-18): Social `GET /api/v1/social/blocks`
+(izleyicinin kullanıcı token'ı, `limit=50`, imleçle en çok 10 sayfa). Ters yön (düzenleyenin izleyiciyi engellemesi) Social'ın
+kullanıcı sözleşmesinde görünmez; Recommendation için servis-servis engel kontrolü olmadığından BLOCKED (Social/Auth değişikliği gerekir).
 Stateless: run/geçmiş yazılmaz; organizerId dönmez. Katılım cezası öneriyi etkilemez (cezalı kullanıcıya da öneri yapılır; ceza katılımda Event'te uygulanır). Katılım ve kapasite Event'ten okunur; öneri rezervasyon değildir, katılımda kapasite Event'te yeniden denetlenir. `limitations` yalnız aşağıdakilerden oluşur:
 `VIEWER_PREFERENCES_MISSING` (tercih yok, Event çağrılmaz), `EVENT_SCAN_TRUNCATED` (4×50 etkinlik sınırına ulaşıldı).
 
 #### Hata Durumları
 400 geçersiz size; 401 kimlik; 403 rol/rıza veya Event/User erişim reddi; 429 oran sınırı (öneri üretim kovası, dk'da 10);
-503 User/Event/Game kaynağı kullanılamıyor veya bozuk yanıt (fail-closed, boş liste sayılmaz; yeniden deneme yok).
+503 User/Event/Game/Social kaynağı kullanılamıyor veya bozuk yanıt; Social engel listesi 10×50 sınırını aşıyor (fail-closed, boş liste sayılmaz; yeniden deneme yok).
 
 #### Bağlantı
 Frontend: `recommendation-api.ts` `events`; `/for-you/events` ve hub önizlemesi. Katıl düğmesi Event `POST /api/v1/event/events/{id}/participations` çağırır; etkinlik detay rotası frontend'de olmadığı için detay linki yok (BLOCKED).
-Diğer servisler: User (viewer), Event (liste, EVT-04), Game (GAME-15 toplu metadata).
+Diğer servisler: User (viewer), Event (liste, EVT-04), Game (GAME-15 toplu metadata), Social (izleyicinin engel listesi).
 Yeni ENV/migration yok (`EVENT_SERVICE_URL` Compose'ta zaten tanımlı). Eligibility Event'in liste alanlarından gelir
 (bkz. docs-recommendation/integration/dependencies/done/event-service-requests.md).
 
 #### Test Durumu
 UNIT — EventRecommendationServiceTest (6) ve HttpEventDiscoverySourceTest (5) PASS, 2026-11-18 (süzme, dolu/katılmış/joinable=false elenir, sınırsız kapasite,
 sıralama, tercih yok, rıza/kaynak hatası, sayfalama/kesilme, bozuk veya eksik katılım alanı 503). Gerçek Event/Auth/Game ile E2E ve PostgreSQL gerektiren entegrasyon testi NOT VERIFIED / yazılmadı.
+UNIT (2026-12-18) — EventRecommendationServiceTest 8 test PASS (engellenen düzenleyicinin etkinliği elenir, düzenleyicisiz etkinlik korunur, Social 503 çalışmayı durdurur).
+CANLI (2026-12-18, DEV yığını): `/events` 200, 3 öneri, `limitations` boş; Social `blocks` 200 ile birlikte çağrıldı, servis logunda hata yok. Ters yön (düzenleyicinin izleyiciyi engellemesi) BLOCKED: Social'da Recommendation için uygun uç yok.
 
 ### RECOMMENDATION — Donanıma uygun oyun önerisi (REC-06/16)
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (geçici olarak kapalı)
+Tüketici servisler: Yok (frontend istemcisi 2026-12-19'da kaldırıldı; backend sözleşmesi korunur)
 
 #### Endpoint
 GET /api/v1/recommendation/games/hardware-compatible
@@ -14545,7 +14739,7 @@ Auth ACTIVE grant'i. Donanım profili sahipliği Hardware'de kullanıcı token'�
 #### Path/Query Parameters
 - profileId: zorunlu UUID (owner donanım profili)
 - platform: zorunlu, Game gereksinim platformu (ör. windows); boş olmayan ≤64 karakter. Katalog keşfinde Windows için `win`, gereksinim sorgusunda `windows` kullanılır.
-- genre: opsiyonel tür süzgeci. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
+- genre: opsiyonel tür süzgeci; genre ve platform sunucuda küçük harfe normalize edilir. Favori türü olan kullanıcıda tercihlerle kesişir. Profilde favori tür yoksa doğrudan kataloğa uygulanır.
 - size: 1–20, varsayılan 10
 
 #### Response — 200 (`Cache-Control: private, no-store`)
@@ -14564,7 +14758,7 @@ UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE, SOME_CANDIDATES_UNAVAILABLE, SOME_REQUIREMENT
 429 oran sınırı; 503 Hardware/User/Library/Game kaynağı kullanılamıyor ya da bozuk yanıt (fail-closed, kısmi sonuç yok).
 
 #### Bağlantı
-Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi korunur.
+Frontend: Donanıma uygun oyun listesi geçici olarak kapalı. `/for-you/hardware` Sana Özel ana sayfasına yönlendirir. Kullanılmayan liste ekranı ve kartı (`hardware-screen`, `compatible-game-card`) 2026-12-18'de silindi. UI tüketicisi olmadığı için `recommendation-api.ts` içindeki `hardwareCompatible` istemcisi, `parseHardwareCompatible` ayrıştırıcısı, ilgili tipler ve yalnız bu uca ait iki sınırlama çevirisi 2026-12-19'da frontendden kaldırıldı. Backend uç noktası ve sözleşmesi değişmedi; ekran yeniden açılırsa istemci bu kayda göre yeniden yazılır.
 Hardware (profil batch), User (`/user/me`, rıza), Game (keşif + herkese açık `POST /api/v1/game/games/recommendation-metadata/batch`, GAME-15; servis token'ı gerekmez, tek toplu çağrı),
 Library (sinyaller). Game alanları `{value,state}` gelir; yalnız `AVAILABLE` değer kullanılır, `UNKNOWN`/`UNCOMPARABLE` uyumluluğu UNKNOWN bırakır;
 `adult=true` veya `visible=false` oyun elenir (unavailable sayılır).
@@ -14592,7 +14786,8 @@ Owner — yukarıdaki kullanıcı JWT/rol/rıza/ACTIVE kuralları; sorguda userI
 - beforeRunId: opsiyonel UUID; yalnız sahibinin süresi dolmamış run'ı
 
 #### Response — 200
-`{items:[{runId,algorithmVersion,createdAt,resultCount}],nextCursor:UUID|null}`.
+`{items:[{runId,algorithmVersion,createdAt,genre:string|null,platform:string|null,resultCount}],nextCursor:UUID|null}`.
+`genre`/`platform` çalışmada kullanılan filtrelerdir (mevcut `recommendation_runs` kolonları; filtresiz çalışmada null). Alanlar 2026-12-18'de eklendi; geriye uyumlu ekleme, migration yok.
 Cursor `(created_at,id)` azalan sıralı; sonradan yeni run eklenmesi devam sayfasını kaydırmaz.
 Expired run'lar sorgudan çıkarılır; rıza geri çekildiği fark edilirse kişisel geçmiş kalıcı silinir.
 
@@ -14601,11 +14796,13 @@ Expired run'lar sorgudan çıkarılır; rıza geri çekildiği fark edilirse ki�
 429 oran sınırı; 503 kaynak/DB kullanılamıyor.
 
 #### Bağlantı
-Frontend: `recommendation-api.ts` `listRuns`; `/for-you/history` (cursor ile "Daha fazla") ve `/for-you/games` açılışında `size=1` ile son çalışma.
+Frontend: `recommendation-api.ts` `listRuns`; `/for-you/history` (cursor ile "Daha fazla"; satırda kullanılan filtreler kısaca gösterilir) ve `/for-you/games` açılışında `size=1` ile son çalışma.
 Diğer servisler: User consent + Auth ACTIVE grant kontrolü; veri yalnız recommendation_db.
 
 #### Test Durumu
-UNIT + INTEGRATION — A/B, cursor izolasyonu, ekleme sırasında stabil sayfalama, retention.
+UNIT + INTEGRATION — A/B, cursor izolasyonu, ekleme sırasında stabil sayfalama, retention. Filtre alanları için
+`RecommendationApiIntegrationTest.missingFavoriteGenresUsesCatalogOrderAndSavesRealItems` PASS (2026-12-18 backend kapısı, 146 test). CANLI: geçmiş satırları `genre`/`platform` taşıyor ve gerçek tarayıcıda "Filtreler: …" olarak görünüyor.
+Frontend `run-history-screen.test.tsx` ve `response-guards.test.ts` PASS (2026-12-18).
 
 ### RECOMMENDATION — Run ve açıklamaları (REC-17/18)
 
@@ -14834,7 +15031,7 @@ Hardware/Game/Performance source HTTP'leri contract fixture; tam canlı çok ser
 
 Durum: IMPLEMENTED — kapalı konu/intent rehberliği; LLM veya serbest metin sohbeti yok
 Sorumlu: Alper
-Tüketici servisler: Frontend (Sana Özel’de geçici olarak kapalı)
+Tüketici servisler: Frontend (Sana Özel sekme çubuğundaki LTZ Rehber düğmesi; rıza verilmişse görünür)
 
 #### Endpoint
 POST /api/v1/recommendation/assistant
@@ -14926,6 +15123,7 @@ UNIT + INTEGRATION — gerçek CPython, Java process sınırları ve MockMvc/JWK
 3 konu, iki dil, deterministik sürüm/şablon, eksik/bozuk/malicious input, unavailable/timeout/
 invalid JSON/limit/interrupt ve değişiklik yapmama testleri. Hardware/Game/Performance HTTP
 contract fixture; canlı çok servis E2E NOT VERIFIED. [TASK 5 kanıtı](../docs-recommendation/testings/task-05-tests.md).
+CANLI (2026-12-18, DEV yığını + gerçek tarayıcı): dört niyet (SELECT_GAME, ASSESS_GAME, VIEW_HISTORY, GIVE_FEEDBACK) gerçek backend'le 200 döndü; eksik alanda NEEDS_INPUT, tam donanım girdisinde INSUFFICIENT_DATA. Fazla alan 400. Süresi dolmuş access çereziyle istek 401 → oturum yenileme 200 → tekrar 200 (403 yok); geçerli oturumda CSRF başlığı olmadan 403 CSRF_TOKEN_INVALID.
 
 ## PERFORMANCE
 
@@ -16229,7 +16427,7 @@ tüketici testleri `HardwareAssessmentApiIntegrationTest` içindedir (85/85 mod�
 
 Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, Benzer sistemlerden deneyimler. Profil > Performans: Paylaşımlarım. Oyun sayfası > Performans deneyimleri: `gameId` filtreli keşif.)
+Tüketici servisler: Frontend (Performance paneli: Deneyim paylaş, deneyim akışı. Profil > Performans Değerlendirmelerim: kendi paylaşımları. Oyun sayfası > Oyuncu deneyimleri: `gameId` filtreli keşif.)
 
 Ayrı `performance_experiences` tablosu (V25). Mevcut özel oturum/rapor/örnekler okunmaz, taşınmaz ve
 otomatik yayımlanmaz; aktif oturum etkilenmez. Masaüstü uygulaması, cihaz bağı veya senkronizasyon izni
@@ -16284,7 +16482,7 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
 ```json
 {
   "items": [{
-    "id": "UUID", "gameId": "UUID", "gameTitle": "Örnek Oyun",
+    "id": "UUID", "authorId": "UUID | null", "gameId": "UUID", "gameTitle": "Örnek Oyun",
     "hardware": { "cpuName": "Ryzen 5 5600", "gpuName": "RTX 3060", "ramGb": 16 },
     "resolution": "1920x1080", "graphicsPreset": "HIGH", "avgFps": 75.0, "note": "…",
     "publishedAt": "2026-11-30T10:00:00Z", "matchReasons": ["SAME_GPU"], "mine": false
@@ -16292,7 +16490,17 @@ veya uyumluluk garantisi türetilmez; kartlar "Oyuncu beyanı" olarak gösterilm
   "page": 0, "size": 20, "hasNext": false, "totalElements": 1
 }
 ```
-Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ham sensör verisi dönmez.
+`authorId` paylaşanın hesap kimliğidir (2026-12-18, geriye uyumlu alan eklemesi). **Görünürlük sunucuda uygulanır
+(2026-12-18):** Performance sayfadaki başka yazarların kimliklerini çağıranın kendi Bearer'ıyla User Service toplu kart
+ucuna (`POST /api/v1/user/profiles/batch`, sayfa başına tek istek, en çok 50 kimlik) sorar. User'ın izleyiciye kart
+döndürmediği yazar (olmayan/silinmiş, yasaklı, devre dışı, izleyiciyle iki yönlü engelli) için `authorId` **null**
+döner; hesap UUID'si yanıtta yer almaz ve kartlar aynı hesaba bağlanamaz. User'a ulaşılamaz, 200 dışı veya bozuk yanıt
+verirse kapalı başarısızlıktır: başka yazarların `authorId` alanı null döner, liste yine 200 ile gelir. Çağıranın kendi
+kayıtlarında (`mine: true`) `authorId` her zaman doludur. User kartı profil gizlilik ayarına bakmaz (User sözleşmesi,
+Review `REVIEW_AUTHOR` ile aynı kural); hesap/engel durumu esas alınır. Ad, kullanıcı adı ve avatar istemcide aynı toplu
+kartla çözülür; `authorId` null, eksik (eski yanıt) veya kartı dönmeyen yazar için istemci nötr "Silinmiş veya
+erişilemeyen kullanıcı" etiketi gösterir, profil bağlantısı vermez. Cihaz kimliği,
+bilgisayar profili kimliği, katalog ürün kimlikleri, bilgisayar adı, seri numarası ve ham sensör verisi dönmez.
 `GET /mine` yanıtı (`MyExperienceResponse`) yalnız sahibine `hardwareProfileId`, `status`
 (`PUBLISHED|UNPUBLISHED`), `consentedAt`, `publishedAt`, `createdAt`, `updatedAt`, `version` ekler.
 
@@ -16307,21 +16515,31 @@ Kullanıcı, cihaz veya profil kimliği, özel profil adı, seri numarası ve ha
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
-Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx`, `experience-share.tsx`, `my-experiences.tsx`)
-Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları; uç oturum istediği için misafire giriş bağlantısı gösterilir)
+Frontend: IMPLEMENTED (Performans ana sayfası: `experience-hub.tsx` akış + paylaşım formu, `experience-feed.tsx` Hardware araç çubuğuyla, `experience-share.tsx`; kartlar `experience-card.tsx` ile `authorId` üzerinden yazar satırı ve yayın tarihi gösterir. `matchReasons` yanıtta kalır, arayüz kullanmaz; "Bilgisayarım" filtresi arayüzden kaldırıldı)
+Profil: IMPLEMENTED (`GET /experiences/mine` yönetimi "Performans Değerlendirmelerim" sekmesinde: `profile-performance.tsx` → `my-experiences.tsx`)
+Oyun sayfası: IMPLEMENTED (`game-experiences.tsx`, `GET /experiences?gameId=` ile o oyunun paylaşımları aynı kart ve yazar satırıyla; uç oturum istediği için misafire giriş bağlantısı gösterilir)
 API Gateway üzerinden /api/v1/performance/experiences/**
 
 Diğer mikroservisler:
-Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı)
+Performance → Game (GAME-15 toplu çözümleme), Performance → Hardware (HW-17, çağıranın Bearer'ı),
+Performance → User (`POST /api/v1/user/profiles/batch`, doğrudan `USER_SERVICE_URL`, çağıranın Bearer'ı; yalnız keşif
+yanıtında yazar görünürlüğü için, yeni ENV yok)
 
 #### Test Durumu
-INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (15) — 401,
-önizleme ve sızıntı yokluğu, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
+INTEGRATION PASS (Testcontainers PostgreSQL 17): `PerformanceExperienceIntegrationTest` (19, 2026-12-18) — 401,
+önizleme ve sızıntı yokluğu, kartta `authorId` dönmesi ve cihaz/profil kimliği olmaması, User kartı dönmeyen
+(engelli/gizli) yazarın UUID'sinin HTTP yanıtında hiç geçmemesi, User 503'te başka yazarların `authorId`'sinin null
+olup kendi kaydının korunması, User'a izleyici Bearer'ının iletilmesi, onay zorunluluğu, doğrulama/IDOR, boş donanım özeti, aktif oturumun korunması,
 retry/idempotency ve Hardware 503 sonrası kayıt yokluğu, dondurulmuş özet, benzerlik sıralaması, filtre/sayfalama,
-düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme.
-FRONTEND PASS: Vitest (API gövde/CSRF/kodlama, taslak doğrulama) ve Playwright `e2e/performance-experiences.spec.ts`
-(iki ayrı tarayıcı bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 benzer sistem kartını görür, yayından
-kaldırınca kaybolur; kısmi hata sonrası aynı clientRequestId ile tekrar; 375px).
+düzenle/yayından kaldır/tekrar yayımla/sil, hesap silme. UNIT PASS: `UserServiceAuthorDirectoryTest` (5; 50'lik
+gruplama, Bearer'sız/boş istekte çağrı yapmama, 503/bozuk gövde/beklenmeyen şekil/ulaşılamayan User'da kapalı
+başarısızlık). User toplu kartı testte YEREL SAPMADIR; gerçek User ile canlı doğrulama ayrıca raporlanır.
+FRONTEND PASS (2026-12-18): Vitest (API gövde/CSRF/kodlama, taslak doğrulama, `authorId` ile yazar satırı, `authorId`
+eksik/null eski yanıtta akış ve oyun detayı listesinin çökmeden nötr etiket göstermesi, oyun araması
+klavye/Escape, Enter ile seçim sonrası odağın "Oyunu kaldır"a ve kaldırınca arama alanına geçmesi, profil sekmesi
+yönetim eylemleri) ve Playwright `e2e/performance-experiences.spec.ts` (iki ayrı tarayıcı
+bağlamı, ortak sahte backend: hesap 1 yayımlar, hesap 2 kartı yazar bağlantısıyla görür, yayından kaldırınca kaybolur;
+kısmi hata sonrası aynı clientRequestId ile tekrar; 320px'te uzun yazar adıyla yatay taşma yok).
 CANLI KABUL PASS (2026-11-30): Yerel Gateway ve gerçek Auth, Game, Hardware, Performance servisleriyle
 üç test hesabı, beş donanım profili ve üç oyunda yayınlama, benzerlik, filtreleme, oyun sekmesi,
 düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı.
@@ -16522,54 +16740,26 @@ INTEGRATION PASS
 
 ## ADMIN
 
-Sorumlu: Ortak (belirlenecek; Community rapor alımı: Nisa) · Gateway: `/api/v1/admin/**`
+Sorumlu: Ortak (belirlenecek; Community yorum hedefi ve rapor reddi: Nisa) · Gateway: `/api/v1/admin/**`
 
-Not: Admin Service'in kullanıcıya açık bir uç noktası yoktur; `/api/v1/admin/**` dahil tanımsız her istek 403 döner. Ortak yönetim panelindeki Topluluk bölümleri (Raporlar, Forumlar) COMMUNITY → Yönetim uç noktalarını kullanır; moderasyon durumu yalnız Community'de tutulur.
+### ADMIN — Community gönderi ve yorum moderasyonu (GAME-11)
 
-### ADMIN — Olay alımı (iç uç): ContentReported
+Durum **IMPLEMENTED**. Sorumlu **Admin Service** (yorum hedefi ve rapor reddi, 2026-12-19: Nisa). Tüketiciler **Admin frontend, Community Service**.
 
-Durum: IMPLEMENTED
-Sorumlu: Nisa (Community entegrasyonu; servis ortak)
-Tüketici servisler: community-service
+#### Endpoint ve Yetkilendirme
 
-#### Endpoint
-POST /internal/events (Gateway'e kapalı)
-
-#### Yetkilendirme
-Auth servis token'ı: `typ=svc+jwt`, `aud=admin-service`, `scope=events:ingest`, `sub=svc:<producer>` (Auth'ta `community-service → admin-service` izni). Token ömrü en çok 60 sn; `jti` zorunlu. Kullanıcı token'ı kabul edilmez.
-
-#### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen tek olay: `ContentReported` v1, `producer=community-service`, `aggregateType=Report`. Yük için bkz. COMMUNITY → Servisler Arası Olay Girişi.
-```json
-{
-  "eventId": "uuid",
-  "eventType": "ContentReported",
-  "eventVersion": 1,
-  "producer": "community-service",
-  "aggregateType": "Report",
-  "aggregateId": "uuid — reportId ile aynı",
-  "occurredAt": "ISO-8601",
-  "payload": {
-    "reportId": "uuid",
-    "targetType": "POST | COMMENT",
-    "targetId": "uuid",
-    "reason": "SPAM | HARASSMENT | HATE | VIOLENCE | SEXUAL | MISINFORMATION | IMPERSONATION | OTHER",
-    "reportedAt": "ISO-8601"
-  }
-}
-```
-Yükteki kişisel alanlar (raporlayan, içerik sahibi, açıklama) saklanmaz.
-
-#### Response — 204
-Gövde yok. `eventId` ile tekildir (`inbox_events`); tekrar teslim etkisizdir. Yalnız alındı kaydı (`content_report_receipts`: rapor, hedef, neden, zamanlar) yazılır. Durum (OPEN/RESOLVED…) tutulmaz; moderasyon kararı Community'de verilir, bu yüzden iki serviste çelişen moderasyon kaydı oluşmaz.
+- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,targetType,targetId,postId,authorId,reportCount,status,pendingAction,failedAction}]`. `targetType` `POST` veya `COMMENT`, `targetId` raporlanan içeriktir; `postId` geriye uyumluluk için yalnız gönderi vakasında doludur (yorum vakasında null; yorumun gönderisi Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ile okunur). `status` değeri `OPEN`, `RESOLVED` (gizlendi) veya `DISMISSED` (rapor reddedildi), `pendingAction` değeri `HIDE`, `RESTORE`, `DISMISS` veya null olur. Reddedilmiş vakaya aynı hedef için yeni rapor gelirse vaka yeniden `OPEN` olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
+- `POST /api/v1/admin/moderation/cases/{caseId}/actions` — aynı rol ve Gateway oturum kuralları. `caseId` UUID. Gövde `{ "action": "HIDE | RESTORE | DISMISS", "reason": "1–500 karakter" }`. `HIDE` ve `DISMISS` açık vakada, `RESTORE` gizlenmiş vakada verilir; aksi 409. `DISMISS` içeriği değiştirmez, Community'de açık raporları `DISMISSED` yapar. Yanıt 202 ve `{id,applyStatus:"PENDING_APPLY"}`. Kararı veren kullanıcı imzalı oturumdan alınır. Kullanıcı, yazarı kendisi olan gönderi ya da yorum için karar veremez (403). Son karar `FAILED` olduysa aynı vaka için yeni karar verilebilir.
+- `POST /internal/events` — yalnız `sub=svc:community-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi ve yorum raporları `PROCESSED` veya `DUPLICATE`, başka hedef türü `IGNORED` döner. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır.
 
 #### Hata Durumları
-- 400: `INVALID_EVENT` (zarf/yük eksik ya da bozuk, `reportId ≠ aggregateId`, tanımsız `targetType`/`reason`)
-- 401 / 403: token yok, imza/issuer/audience/ömür geçersiz, kapsam yok, kullanıcı token'ı
-- 422: `UNSUPPORTED_EVENT` (başka tür/sürüm/üretici ya da token `sub`'ı ile `producer` uyuşmuyor; kabul edilmiş sayılmaz, üreticide kalır)
 
-#### Bağlantı
-Diğer mikroservisler: Community outbox aktarıcısı `POST {ADMIN_SERVICE_URL}/internal/events`. Frontend bağlantısı yok.
+400 geçersiz giriş, 401 geçersiz veya eksik oturum, 403 yetersiz rol, servis kimliği ya da kendi gönderisi için karar, 404 bulunmayan dosya, 409 bekleyen karar veya geçersiz durum geçişi, 422 iç uçta desteklenmeyen olay.
 
-#### Test Durumu
-INTEGRATION PASS (2026-12-18): `ContentReportIngestTest` (6) + `AdminServiceApplicationTests` (1), gerçek PostgreSQL ve JWKS; modül `clean verify` Checkstyle/PMD 0, kapsam %86,5. DEV uçtan uca: Gateway üzerinden açılan rapor Community outbox'ından SENT oldu, Admin'de tek alındı kaydı ve inbox satırı oluştu, rapor Community'de OPEN kaldı.
+#### Bağlantı ve Test Durumu
+
+`/en/admin/moderation` ve `/tr/yonetim/moderasyon` kuyruk ve karar ekranıdır. Görünür gönderi önizlemesi kullanıcı etkileşimiyle açılır ve mevcut Community detay ve oyun bağlantılarını kullanır. Admin, Community'ye `ModerationActionTaken` v1 olayını `POST /internal/events` ile gönderir. Aynı karar tekrar gönderildiğinde olay kimliği korunur. Başarılı alım kararı `APPLIED` yapar. Teslim denemesi sınırlıdır (`ltz.admin.moderation.max-attempts`, varsayılan 20, artan bekleme en çok 3840 sn): sınır aşılırsa karar `FAILED` olur, hata günlüğe yazılır, ekran "iletilemedi" uyarısı gösterir ve vaka yeni karara açılır. `AUTH_ADMIN_SERVICE_CLIENT_SECRET` boşsa açılışta ve bekleyen karar varken en çok 10 dakikada bir WARN yazılır; `prod` ya da `production` profilinde servis açılmaz. PostgreSQL V161 kuyruk, teslim durumu ve yalnız eklemeli denetim kaydını oluşturur. V162 `FAILED` durumunu ve `last_reported_at` sıralama kolonunu ekler. V163 yalnız CHECK kısıtlarını genişletir: hedef türü `COMMENT`, vaka durumu `DISMISSED`, karar `DISMISS` (veri değişmez). Teslim edilen olay `{targetType, targetId, action}` yükünü ve `aggregateId=targetId` taşır; Community bu olayı gönderi ve yorum için mevcut `ModerationService` ile uygular. Ortak yönetim konsolundaki Community → Raporlar bölümü aynı kuyruğu gösterir.
+
+Admin paketi derlendi ve yerel Gateway anonim liste isteğini 401 ile reddetti. İzole PostgreSQL ile beş Admin testi geçti. Bu testler rol denetimini, V161 uygulamasını, rapor tekilleştirmeyi, audit kaydını ve geçici Community hatasında aynı olay kimliğiyle yeniden teslimi kapsar. Moderasyon ekranının hedefli testleri ve üretim derlemesi geçti. Kalıcı yerel ortamda Community raporu Admin kuyruğuna ulaştı. MODERATOR oturumunda ekran üzerinden verilen HIDE ve RESTORE kararları 202 döndü, audit kayıtlarıyla eşleşti ve Game ile Community arayüzlerine yansıdı. Gateway eksik ve geçersiz CSRF başlıklı istekleri 403 ile reddetti.
+
+Yorum vakası ve rapor reddi (2026-12-19, Nisa): izole PostgreSQL ile Admin 21 testi geçti (yorum vakası, aynı kimlikli gönderi ve yorumun ayrı vakası, DISMISS ve yeni raporla yeniden açılma, yanlış durumda 409, yorum reddinin teslim yükü). Moderasyon ekranının Vitest testleri yorum önizlemesini, gizlemeyi, reddetmeyi ve kendi yorumunda formun gizlenmesini kapsar. DEV admin_db yedeklenip yalnız bu dalın test kayıtları kaldırıldı, V161–V163 izole kopyada ve DEV'de gerçek Flyway ile uygulandı. DEV uçtan uca: yorum raporu `COMMENT` vakası oldu (`postId=null`), DISMISS yorumu görünür bıraktı ve raporu `DISMISSED` yaptı, HIDE yorumu gizledi ve raporu `RESOLVED` yaptı, RESTORE yorumu geri açtı, açık vakada RESTORE ve reddedilmiş vakada yeni karar 409 döndü; gönderi raporu `postId` ile geldi, HIDE/RESTORE gönderiye yansıdı.

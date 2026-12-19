@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -490,7 +491,7 @@ class PostControllerTest {
 		mockMvc.perform(get(URL).param("sort", "MOST_REPOSTED,NEWEST")).andExpect(status().isOk());
 
 		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
-		verify(postFeedService, org.mockito.Mockito.times(2)).listPosts(captured.capture());
+		verify(postFeedService, times(2)).listPosts(captured.capture());
 		assertThat(captured.getAllValues().get(0).sort()).containsExactly(
 				com.ltz.community.domain.enums.PostSort.MOST_LIKED, com.ltz.community.domain.enums.PostSort.MOST_REPOSTED,
 				com.ltz.community.domain.enums.PostSort.OLDEST);
@@ -519,7 +520,7 @@ class PostControllerTest {
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
 		ArgumentCaptor<PostFeedRequest> captured = ArgumentCaptor.forClass(PostFeedRequest.class);
-		verify(postFeedService, org.mockito.Mockito.times(2)).listPosts(captured.capture());
+		verify(postFeedService, times(2)).listPosts(captured.capture());
 		assertThat(captured.getAllValues()).allSatisfy(request ->
 				assertThat(request.scope()).isEqualTo(com.ltz.community.domain.enums.FeedScope.FOLLOWING));
 	}

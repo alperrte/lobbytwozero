@@ -1,9 +1,12 @@
 package com.ltz.hardware.api.controller;
 
+import com.ltz.hardware.api.dto.request.ApplyHardwareSyncRequest;
+import com.ltz.hardware.application.mapper.HardwareSyncMapper;
 import com.ltz.hardware.application.port.AuthenticatedActor;
 import com.ltz.hardware.application.port.AuthenticatedHardwareDevice;
 import com.ltz.hardware.application.port.HardwareSyncDeviceAccess;
 import com.ltz.hardware.application.port.HardwareSyncDevicePolicy;
+import com.ltz.hardware.domain.entity.HardwareScan;
 import com.ltz.hardware.domain.entity.HardwareSyncDigest;
 import com.ltz.hardware.infrastructure.persistence.PostgresIntegrationSupport;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareSyncReceiptRepository;
@@ -54,6 +57,7 @@ class HardwareSyncControllerTest extends PostgresIntegrationSupport {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired HardwareSyncMapper syncMapper;
     @Autowired HardwareSyncReceiptRepository receipts;
     @MockitoBean HardwareSyncDevicePolicy policy;
     UUID owner;
@@ -149,6 +153,31 @@ class HardwareSyncControllerTest extends PostgresIntegrationSupport {
         assertThat(version()).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_sync_receipts", Long.class)).isEqualTo(1);
         apply(key, original.replace("Other", "Changed")).andExpect(status().isConflict());
+    }
+
+    /** Kanonik biçimden önceki makbuz özeti: Jackson'ın kayıt serileştirmesinin SHA-256 değeri. */
+    record LegacyFingerprint(UUID profileId, UUID userId, UUID deviceId, UUID generation,
+            long profileVersion, long sequence, HardwareScan scan) { }
+
+    String legacyHash(String body) {
+        var request = json.readValue(body, ApplyHardwareSyncRequest.class);
+        return HardwareSyncDigest.hash(json.writeValueAsString(new LegacyFingerprint(profile, owner, device,
+                request.consentGeneration(), request.profileVersion(), request.sequence(), syncMapper.scan(request))));
+    }
+
+    @Test
+    void receiptWrittenWithLegacyFingerprintStillReplaysSameContentAndRejectsDifferentContent() throws Exception {
+        grant();
+        var key = UUID.randomUUID();
+        var original = body(1, 1, component(UUID.randomUUID(), "Model"), Instant.now());
+        var response = apply(key, original).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // Eski sürümde yazılmış makbuzu taklit eder: özet kanonik değil, kayıt serileştirmesi özetidir.
+        assertThat(jdbc.update("UPDATE hardware_sync_receipts SET request_hash=?", legacyHash(original))).isEqualTo(1);
+
+        apply(key, original).andExpect(status().isOk()).andExpect(content().json(response));
+        apply(key, original.replace("Model", "Changed")).andExpect(status().isConflict());
+        assertThat(version()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_sync_receipts", Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -338,6 +367,45 @@ class HardwareSyncControllerTest extends PostgresIntegrationSupport {
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
         assertThat(version()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_sync_receipts", Long.class)).isZero();
+    }
+
+    @Test
+    void consentChangesHaveTheirOwnBucketAndAreNotBlockedByExhaustedPreviewBucket() throws Exception {
+        jdbc.update("INSERT INTO hardware_write_limits VALUES (?,date_trunc('minute',now()),20)", "sync-user:" + owner);
+        grant();
+        mvc.perform(delete(consent()).with(actor(owner)).with(csrf()).param("profileVersion", String.valueOf(version())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
+        assertThat(jdbc.queryForObject("SELECT hits FROM hardware_write_limits WHERE bucket_key=?", Integer.class,
+                "sync-consent:" + owner)).isEqualTo(2);
+    }
+
+    @Test
+    void consentChangesAreNotBlockedByExhaustedPreviewPeerBucketButHaveTheirOwnPeerLimit() throws Exception {
+        var peer = HardwareSyncDigest.hash("127.0.0.1");
+        jdbc.update("INSERT INTO hardware_write_limits VALUES (?,date_trunc('minute',now()),120)", "sync-peer:" + peer);
+        grant();
+        mvc.perform(delete(consent()).with(actor(owner)).with(csrf()).param("profileVersion", String.valueOf(version())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
+        assertThat(jdbc.queryForObject("SELECT hits FROM hardware_write_limits WHERE bucket_key=?", Integer.class,
+                "sync-peer:" + peer)).isEqualTo(120);
+        assertThat(jdbc.queryForObject("SELECT hits FROM hardware_write_limits WHERE bucket_key=?", Integer.class,
+                "sync-consent-peer:" + peer)).isEqualTo(2);
+
+        jdbc.update("UPDATE hardware_write_limits SET hits=120 WHERE bucket_key=?", "sync-consent-peer:" + peer);
+        mvc.perform(put(consent()).with(actor(owner)).with(csrf()).contentType("application/json")
+                .content("{\"profileVersion\":" + version() + ",\"deviceId\":\"" + device + "\",\"accepted\":true}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+
+    @Test
+    void exhaustedConsentBucketRejectsGrantAndRevokeWithoutChangingState() throws Exception {
+        jdbc.update("INSERT INTO hardware_write_limits VALUES (?,date_trunc('minute',now()),20)", "sync-consent:" + owner);
+        mvc.perform(put(consent()).with(actor(owner)).with(csrf()).contentType("application/json")
+                .content("{\"profileVersion\":" + version() + ",\"deviceId\":\"" + device + "\",\"accepted\":true}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        mvc.perform(delete(consent()).with(actor(owner)).with(csrf()).param("profileVersion", String.valueOf(version())))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_sync_consents", Long.class)).isZero();
     }
 
     @Test

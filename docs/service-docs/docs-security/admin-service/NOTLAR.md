@@ -5,8 +5,24 @@
 
 ## Bilinen durumlar
 
-- **2026-12-18 — Community `ContentReported` alıcısı (Nisa, ekip kararıyla):** Servisin ilk ucu `POST /internal/events`; yalnız `community-service` → `ContentReported` v1. V161: `content_report_receipts` (durum kolonu ve kişisel veri yok) + `inbox_events`. Moderasyon kararı Community'de kalır; Admin'de çelişen durum kaydı oluşmaz.
-- **Güvenlik:** `SecurityConfig` yalnız health'i açar, `POST /internal/events` için `SCOPE_events:ingest` ister, diğer her istek `denyAll` (403). `JwtConfig` yalnız servis token'ı kabul eder: `typ=svc+jwt`, issuer, `aud=admin-service`, `sub` `svc:` önekli, `jti` zorunlu, ömür ≤ 60 sn, 30 sn saat kayması. `sub` zarftaki `producer` ile eşleşmezse 422. Yeni ENV yok: `AUTH_SERVICE_URL` ve `JWT_ISSUER` compose'daki ortak çalışma anchor'ından gelir.
-- **Hesap silme:** Auth'un silme dağıtımı Admin'i hedefliyorsa `DELETE /internal/v1/accounts/{id}` önceden de başarısızdı (uç yoktu), şimdi 403 alır. Admin kişisel veri saklamadığı için uç eklenmedi; karar Admin sahibinde.
-- **Testler:** `IntegrationTestSupport` (Testcontainers PostgreSQL + yerel JWKS); `pom.xml`'e test kapsamlı `testcontainers-postgresql` eklendi (sürüm üst POM'dan). `clean verify` PASS — 7 test, Checkstyle/PMD 0, kapsam %86,5.
-- **Ortam notu:** `clean` bir kez `target/classes/db/migration` altındaki salt okunur `.tmp` dosyası (IDE kaynaklı) yüzünden başarısız oldu; dosya silinince geçti.
+- GAME-11 öncesinde Gateway rotası ve Community olay alıcısı hazırdı. Admin, Community raporuna ait giriş veya karar ucu sunmuyordu.
+- V161, Community gönderi dosyalarını, olay tekilleştirmeyi, karar teslim durumunu ve yalnız eklemeli audit kaydını ekler. Admin, Community PostgreSQL'e bağlanmaz. Rapor Community'den `ContentReported` olarak gelir. Admin `HIDE` ve `RESTORE` kararlarını Auth tarafından verilmiş, Community hedefli servis token'ıyla teslim eder. Aynı karar kimliği tekrar kullanılır. Başarısız teslim beklemede kalır.
+- Kullanıcı uçları `ADMIN` ve `MODERATOR` JWT rolleriyle korunur. Gerekçe zorunludur ve karar aktörü token'dan alınır. Yerel paket, V161 tabloları ve anonim 401 doğrulandı. Beş izole Admin testi, Checkstyle, PMD ve moderasyon frontend üretim derlemesi geçti. İzole teslim testinde HTTP 500 sonrasında aynı olay kimliğiyle tekrar gönderildi ve Community'nin `DUPLICATE` yanıtı kararın uygulanmış sayılmasını sağladı.
+- Kalıcı yerel kabulde MODERATOR karar formu mevcut Community CSRF yardımcı işleviyle HIDE ve RESTORE gönderdi. Gateway iki kararı kabul etti ve eksik veya geçersiz CSRF başlıklarını reddetti. PostgreSQL ve audit kayıtları kararları doğruladı. Game ve Community görünürlüğü yenileme sonrasında da tutarlıydı.
+
+## 17 Aralık 2026 — PR #232 inceleme düzeltmeleri
+
+- Teslimat sırrı (`AUTH_ADMIN_SERVICE_CLIENT_SECRET`) boşken karar sessizce bekliyordu. Artık açılışta WARN yazılır, bekleyen karar varsa en çok 10 dakikada bir tekrarlanır ve `prod`/`production` profilinde servis açılmaz. DEV compose varsayılanı boştur; moderasyonun çalışması için DEV ENV'ine anahtar verilmelidir (ENV değişikliği kullanıcı onayı ister, burada yapılmadı).
+- Yeniden deneme sınırsızdı. V162 ile `FAILED` durumu eklendi: deneme sayısı `ltz.admin.moderation.max-attempts` (varsayılan 20) değerini aşarsa karar `FAILED` olur, ERROR günlüğü yazılır ve `ux_moderation_pending_case` dizininden çıktığı için aynı vakaya yeni karar verilebilir. Vaka listesi `failedAction` alanıyla bunu gösterir.
+- Vaka listesi `created_at` yerine `last_reported_at` (V162) ile sıralanır; yeni rapor alan eski vaka öne çıkar.
+- Moderatör ve yönetici, yazarı kendisi olan gönderi için HIDE/RESTORE kararı veremez (403). Bu bilinçli bir çıkar çatışması kuralıdır; ekran bu vakada karar formunu göstermez.
+- Açık mimari not: admin-service ilk gerçek kodunu bu PR'la aldı ve `application/service` katmanında `JdbcTemplate` ile ham SQL kullanır; controller servis kayıtlarını DTO olmadan döndürür. `docs/folder-structure.md` ile uyumu ekip onayına bırakılmıştır.
+
+## 19 Aralık 2026 — Community yorum vakası ve rapor reddi (Nisa, kullanıcı onayıyla)
+
+- main birleşmesinde bu dalın ayrı Admin alıcısı (`ContentReportIngestService`, `SecurityConfig`/`JwtConfig`, `V161__create_content_report_receipts.sql`) kaldırıldı; tek moderasyon yolu Hamza'nın GAME-11 altyapısıdır. İkinci güvenlik zinciri ve ikinci `/internal/events` ucu kalmadı.
+- Yalnız Community için genişletildi: `/internal/events` artık `COMMENT` raporunu da vakaya çevirir (önceden `IGNORED`); karar türlerine `DISMISS` eklendi. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır. Durum geçişleri: `OPEN` → `HIDE` (RESOLVED) veya `DISMISS` (DISMISSED); `RESOLVED` → `RESTORE` (OPEN). Reddedilmiş vakaya yeni rapor gelirse vaka yeniden `OPEN` olur. Kendi içeriğine karar kuralı yorumlar için de geçerlidir.
+- API: vaka listesine `targetType` ve `targetId` eklendi; `postId` geriye uyumluluk için yalnız gönderi vakasında dolu kalır. Teslim yükü `{targetType, targetId, action}` ve `aggregateId=targetId` olur. Community bu olayı değişiklik gerekmeden uygular.
+- V163 yalnız CHECK kısıtlarını genişletir (veri ve tablo değişmez). V163 tahsisi `origin/main` ve tüm uzak dallarda kontrol edildi.
+- Testler: `ModerationPersistenceTest` (yorum vakası, aynı kimlikli gönderi/yorum, DISMISS ve yeniden açılma, yanlış durumda 409), `ModerationControllerTest` (yorum raporu, DISMISS kararı, bilinmeyen hedef `IGNORED`), `CommunityModerationDeliveryTest` (yorum reddinin yükü).
+- Ortak yönetim konsolundaki Community → Raporlar bölümü bu kuyruğu (`ModerationQueue`) gösterir; ekran yorum önizlemesini Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ucundan okur.

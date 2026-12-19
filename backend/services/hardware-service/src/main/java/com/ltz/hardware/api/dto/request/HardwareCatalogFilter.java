@@ -44,6 +44,7 @@ public record HardwareCatalogFilter(
         /** Yalnız {@code true} filtreler: kayıtlı tümleşik grafiği olan işlemciler. {@code false}/boş filtre uygulamaz. */
         Boolean integratedGraphics) {
 
+    /** Liste alanlarını null yerine boş, tekrarsız ve değiştirilemez listeye çevirir; böylece sorgu katmanı null denetlemez. */
     public HardwareCatalogFilter {
         brandId = list(brandId); memoryType = list(memoryType); socket = list(socket); interfaceType = list(interfaceType);
         formFactor = list(formFactor); chipset = list(chipset); storageType = list(storageType);
@@ -51,6 +52,7 @@ public record HardwareCatalogFilter(
         capacityGb = list(capacityGb); clockMhz = list(clockMhz); coreCount = list(coreCount); gpuVendor = list(gpuVendor);
     }
 
+    /** Alt sınır üst sınırı aşamaz; sınırlardan biri verilmemişse o aralık denetlenmez. */
     @AssertTrue
     public boolean isRangesValid() {
         return ordered(minCapacityGb, maxCapacityGb) && ordered(minClockMhz, maxClockMhz)

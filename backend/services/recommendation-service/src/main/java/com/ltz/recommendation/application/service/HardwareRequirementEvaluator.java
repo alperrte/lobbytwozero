@@ -12,6 +12,12 @@ import java.util.Locale;
 /** Marka/model hiyerarşisi uydurmaz; yalnız aynı tek model ve kanıtlı sayısal sınırlar. */
 @org.springframework.stereotype.Component
 public class HardwareRequirementEvaluator {
+    /** Kaynak sözleşmeler GB/MB tanımını belirtmez; ondalık (10^9, 10^6) ve ikili (2^30, 2^20) iki yorum da denenir. */
+    private static final BigInteger DECIMAL_GB = BigInteger.valueOf(1_000_000_000);
+    private static final BigInteger BINARY_GB = BigInteger.valueOf(1_073_741_824);
+    private static final BigInteger DECIMAL_MB = BigInteger.valueOf(1_000_000);
+    private static final BigInteger BINARY_MB = BigInteger.valueOf(1_048_576);
+
     public enum Status { MEETS, BELOW, UNKNOWN }
     public record Check(String field, Status status, String actual, String required, String reason) { }
     public record Level(String level, Status computeStatus, Status overallStatus, List<Check> checks) { }
@@ -59,11 +65,13 @@ public class HardwareRequirementEvaluator {
         if (totalGb == null || requiredMb == null || requiredMb < 1) {
             return new Check(category, Status.UNKNOWN, actual, required, "CAPACITY_OR_REQUIREMENT_MISSING");
         }
-        // GB/MB conventions are not specified by the source contracts. Compare worst-case byte bounds.
-        BigInteger capacityLower = BigInteger.valueOf(totalGb).multiply(BigInteger.valueOf(1_000_000_000));
-        BigInteger capacityUpper = BigInteger.valueOf(totalGb).multiply(BigInteger.valueOf(1_073_741_824));
-        BigInteger requirementLower = BigInteger.valueOf(requiredMb).multiply(BigInteger.valueOf(1_000_000));
-        BigInteger requirementUpper = BigInteger.valueOf(requiredMb).multiply(BigInteger.valueOf(1_048_576));
+        // Birim yorumu belirsiz olduğundan en kötü durum bayt sınırları karşılaştırılır: kapasitenin en büyük hali
+        // gereksinimin en küçük halinden küçükse kesin yetersiz, en küçük hali gereksinimin en büyük halini
+        // karşılıyorsa kesin yeterlidir; arası UNKNOWN kalır.
+        BigInteger capacityLower = BigInteger.valueOf(totalGb).multiply(DECIMAL_GB);
+        BigInteger capacityUpper = BigInteger.valueOf(totalGb).multiply(BINARY_GB);
+        BigInteger requirementLower = BigInteger.valueOf(requiredMb).multiply(DECIMAL_MB);
+        BigInteger requirementUpper = BigInteger.valueOf(requiredMb).multiply(BINARY_MB);
         if (capacityUpper.compareTo(requirementLower) < 0) {
             return new Check(category, Status.BELOW, actual, required, "CAPACITY_UPPER_BOUND_BELOW_REQUIREMENT");
         }
@@ -93,6 +101,7 @@ public class HardwareRequirementEvaluator {
         return checks.stream().allMatch(check -> check.status() == Status.MEETS) ? Status.MEETS : Status.UNKNOWN;
     }
 
+    /** Birden çok model (ayraç veya "or/and/ve/veya") içeren gereksinim tek modelle eşleştirilemez; UNKNOWN kalır. */
     private static boolean singleModel(String value) {
         return !value.matches("(?is).*([/;,\\n]|\\b(or|and|ve|veya)\\b).*" ) && !normalize(value).isBlank();
     }

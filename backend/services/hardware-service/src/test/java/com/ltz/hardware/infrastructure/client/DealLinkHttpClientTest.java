@@ -1,5 +1,6 @@
 package com.ltz.hardware.infrastructure.client;
 
+import com.ltz.hardware.application.service.DealImageSanitizer;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -11,11 +12,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DealLinkHttpClientTest {
     private static final Duration WAIT = Duration.ofSeconds(3);
-    private final DealLinkHttpClient client = new DealLinkHttpClient();
+    private final DealLinkHttpClient client = new DealLinkHttpClient(new DealImageSanitizer(
+            DataSize.ofMegabytes(2)));
     private final CountDownLatch stop = new CountDownLatch(1);
     private HttpServer server;
 

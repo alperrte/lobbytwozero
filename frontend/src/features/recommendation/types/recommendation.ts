@@ -29,7 +29,7 @@ export type RecommendationRun = {
   limitations: string[];
 };
 
-export type RunSummary = { runId: string; algorithmVersion: string; createdAt: string; resultCount: number };
+export type RunSummary = { runId: string; algorithmVersion: string; createdAt: string; genre: string | null; platform: string | null; resultCount: number };
 export type RunPage = { items: RunSummary[]; nextCursor: string | null };
 
 export type ItemFeedback = { itemId: string; value: FeedbackValue | null; version: number };
@@ -38,29 +38,6 @@ export type GenerateGamesRequest = { genre?: string; platform?: string; size: nu
 
 export const requirementPlatforms = ["windows", "mac", "linux"] as const;
 export type RequirementPlatform = (typeof requirementPlatforms)[number];
-
-export const compatibilityStatuses = ["MEETS_MINIMUM_COMPUTE", "UNKNOWN"] as const;
-export type CompatibilityStatus = (typeof compatibilityStatuses)[number];
-export const compatibilityReasons = ["MINIMUM_CPU_GPU_RAM_PROVEN", "MINIMUM_NOT_PROVEN", "REQUIREMENTS_MISSING"] as const;
-export type CompatibilityReason = (typeof compatibilityReasons)[number];
-
-export type CompatibleGame = {
-  gameId: string;
-  affinity: number;
-  matchedGenres: string[];
-  compatibility: CompatibilityStatus;
-  reason: CompatibilityReason;
-};
-
-export type HardwareCompatibleResult = {
-  algorithmVersion: string;
-  createdAt: string;
-  hardwareProfileId: string;
-  platform: string;
-  items: CompatibleGame[];
-  excludedBelowMinimum: number;
-  limitations: string[];
-};
 
 export const graphicsPresets = ["LOW", "MEDIUM", "HIGH", "ULTRA"] as const;
 export type GraphicsPreset = (typeof graphicsPresets)[number];

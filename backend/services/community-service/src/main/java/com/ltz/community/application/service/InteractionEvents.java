@@ -29,6 +29,7 @@ public class InteractionEvents {
 	static final String AGGREGATE_COMMENT = "COMMENT";
 	private static final String POST_ID = "postId";
 	private static final String ACTOR_ID = "actorId";
+	private static final String RECIPIENT_ID = "recipientId";
 
 	private final DomainEventPublisher eventPublisher;
 
@@ -69,7 +70,7 @@ public class InteractionEvents {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put(POST_ID, post.getId());
 		payload.put(ACTOR_ID, actorId);
-		payload.put("recipientId", post.getAuthorId());
+		payload.put(RECIPIENT_ID, post.getAuthorId());
 		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_LIKED, payload);
 	}
 
@@ -84,7 +85,7 @@ public class InteractionEvents {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put(POST_ID, post.getId());
 		payload.put(ACTOR_ID, actorId);
-		payload.put("recipientId", post.getAuthorId());
+		payload.put(RECIPIENT_ID, post.getAuthorId());
 		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_DOWNVOTED, payload);
 	}
 
@@ -96,7 +97,7 @@ public class InteractionEvents {
 		payload.put(POST_ID, original.getId());
 		payload.put("repostId", repost.getId());
 		payload.put(ACTOR_ID, repost.getAuthorId());
-		payload.put("recipientId", original.getAuthorId());
+		payload.put(RECIPIENT_ID, original.getAuthorId());
 		eventPublisher.publish(AGGREGATE_POST, original.getId(), EVENT_POST_REPOSTED, payload);
 	}
 

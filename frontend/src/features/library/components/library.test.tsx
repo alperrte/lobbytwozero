@@ -5,10 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { loadLibraryResource, mutateLibrary } from "../services/library-api";
-import type { LibraryItem, LibraryPrivacy, LibraryResource } from "../types/library";
+import type { LibraryItem, LibraryResource } from "../types/library";
 import { LibraryGameCard } from "./library-game-card";
 import { LibraryOverview } from "./library-overview";
-import { LibraryPrivacy as PrivacyScreen } from "./library-privacy";
 import { LibraryProfileView } from "./library-profile-view";
 import { LibraryStatus } from "./library-status";
 
@@ -28,11 +27,10 @@ const item: LibraryItem = {
   game: { gameId: "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66", title: "Test oyunu", coverUrl: null, origin: "INTERNAL", metadataCompleteness: "PARTIAL", gameType: "GAME", status: "AVAILABLE", metadataSource: "LIVE", metadataRefreshedAt: null }
 };
 const stats = { totalGames: 12, favoriteGames: 4, completedGames: 3 };
-const settings: LibraryPrivacy = { version: 2, library: "PUBLIC", friendsList: "FRIENDS", hardware: "PRIVATE", performance: "PRIVATE", guestProfileAccess: "DETAILED" };
 function wrap(children: ReactNode) { return <NextIntlClientProvider locale="tr" messages={tr}>{children}</NextIntlClientProvider>; }
 beforeEach(() => {
   vi.clearAllMocks(); mocks.status = "authenticated"; mocks.query = ""; mocks.accountId = "0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66";
-  load.mockImplementation(async (resource: LibraryResource) => resource.kind === "statistics" ? stats : resource.kind === "privacy" ? settings : { items: [item], totalElements: 1, page: 0, size: 20, metadataPartial: false });
+  load.mockImplementation(async (resource: LibraryResource) => resource.kind === "statistics" ? stats : { items: [item], totalElements: 1, page: 0, size: 20, metadataPartial: false });
   mutate.mockResolvedValue(undefined);
 });
 
@@ -124,26 +122,40 @@ describe("Library kişisel ekranı", () => {
     expect(load).not.toHaveBeenCalled();
   });
   it("API filtreleri URL'ye taşınır ve sayfa sıfırlanır", async () => {
-    mocks.query = "page=3&completed=false";
-    render(wrap(<LibraryOverview view="favorites" />));
+    mocks.query = "page=3&favorite=true&completed=false";
+    render(wrap(<LibraryOverview />));
     await screen.findByText("Test oyunu");
     expect(load).toHaveBeenCalledWith({ kind: "collection", query: expect.objectContaining({ favorite: true, completed: false, page: 3 }) }, expect.any(AbortSignal));
     fireEvent.click(screen.getByRole("combobox", { name: "Sıralama" }));
     fireEvent.click(screen.getByRole("option", { name: "Oyun adı: A → Z" }));
-    expect(mocks.push).toHaveBeenCalledWith({ pathname: "/library/favorites", query: { completed: "false", sort: "TITLE", direction: "ASC" } }, { scroll: false });
+    expect(mocks.push).toHaveBeenCalledWith({ pathname: "/library", query: { favorite: "true", completed: "false", sort: "TITLE", direction: "ASC" } }, { scroll: false });
+  });
+  it("tek liste süzgeci favori/bitirilen/tümü arasında geçer ve sayfayı sıfırlar", async () => {
+    mocks.query = "page=2&completed=true";
+    render(wrap(<LibraryOverview />));
+    await screen.findByText("Test oyunu");
+    expect(screen.getByRole("combobox", { name: "Liste" })).toHaveTextContent("Bitirilenler");
+    fireEvent.click(screen.getByRole("combobox", { name: "Liste" }));
+    fireEvent.click(screen.getByRole("option", { name: "Favoriler" }));
+    expect(mocks.push).toHaveBeenLastCalledWith({ pathname: "/library", query: { favorite: "true" } }, { scroll: false });
+  });
+  it("sekmeler yalnız Tüm oyunlar'ı içerir; açıklama metni ve gizlilik sekmesi yoktur", async () => {
+    render(wrap(<LibraryOverview />));
+    await screen.findByText("Test oyunu");
+    const nav = screen.getByRole("navigation", { name: "Kütüphane gezinmesi" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(1);
+    expect(within(nav).getByRole("link", { name: "Tüm oyunlar" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText(/Oyunlarını bir arada tut/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Gizlilik")).not.toBeInTheDocument();
   });
 });
 
-describe("Library gizlilik ve profil", () => {
-  it("gizlilik sürüm çakışmasında hata kalır ve güncel tam nesne yeniden alınır", async () => {
-    mutate.mockRejectedValue(new ApiHttpError(409, { code: "CONCURRENT_MODIFICATION" }));
-    render(wrap(<PrivacyScreen />));
-    fireEvent.click(await screen.findByRole("radio", { name: /Yalnız ben/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
-    await waitFor(() => expect(mutate).toHaveBeenCalledWith({ kind: "privacy", settings, library: "PRIVATE" }, expect.any(AbortSignal)));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ayarlar başka bir yerde değişti");
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole("radio", { name: /Herkese açık/ })).toBeChecked();
+describe("Library profil", () => {
+  it("istatistik kutuları ikon taşır", async () => {
+    render(wrap(<LibraryOverview />));
+    await screen.findByText("12");
+    const labels = ["Toplam oyun", "Favori oyun", "Bitirilen oyun"];
+    for (const label of labels) expect(screen.getByText(label).closest("div")?.parentElement?.querySelectorAll("svg").length).toBeGreaterThan(0);
   });
   it.each([403, 503])("profil %s: kartlar ve sayaçlar gösterilmez", async (status) => {
     load.mockRejectedValue(new ApiHttpError(status));

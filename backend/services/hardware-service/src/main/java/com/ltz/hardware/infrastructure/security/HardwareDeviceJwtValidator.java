@@ -14,12 +14,14 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 
 /** Auth cihaz kimliğini doğrular; Performance aktif cihaz kararı ayrıca zorunludur. */
 public final class HardwareDeviceJwtValidator {
+    /** Cihaz token'ı kısa ömürlüdür; çalınan token'ın kullanım penceresi bir dakikayla sınırlıdır. */
     private static final Duration MAX_LIFETIME = Duration.ofSeconds(60);
     private static final OAuth2TokenValidatorResult INVALID = OAuth2TokenValidatorResult.failure(
-            new OAuth2Error("invalid_token", "Token validation failed", null));
+            new OAuth2Error("invalid_token", HardwareJwtValidators.INVALID_TOKEN_MESSAGE, null));
 
     private HardwareDeviceJwtValidator() { }
 
+    /** Süre, issuer ve {@code shape} denetimlerini birleştirir. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, Clock clock) {
         var timestamp = new JwtTimestampValidator(HardwareJwtValidators.CLOCK_SKEW);
         timestamp.setClock(clock);
@@ -27,6 +29,12 @@ public final class HardwareDeviceJwtValidator {
                 jwt -> shape(jwt, clock));
     }
 
+    /**
+     * Cihaz token biçimi: {@code typ=dev+jwt}, kid, audience {@code hardware-service}, sub ve
+     * account_id kanonik UUID, scope'ta senkronizasyon izni, jti, iat/nbf/exp mevcut ve tutarlı,
+     * ömür en çok 60 sn. Herhangi bir sapma tek tip "invalid_token" hatasına döner (ayrıntı
+     * sızmaz).
+     */
     private static OAuth2TokenValidatorResult shape(Jwt jwt, Clock clock) {
         try {
             var issued = jwt.getIssuedAt();
@@ -38,8 +46,8 @@ public final class HardwareDeviceJwtValidator {
             var audience = jwt.getAudience();
             String tokenId = jwt.getId();
             boolean valid = "dev+jwt".equals(jwt.getHeaders().get("typ"))
-                    && kid instanceof String id && !id.isBlank() && id.length() <= 256
-                    && audience != null && audience.contains("hardware-service")
+                    && kid instanceof String id && !id.isBlank() && id.length() <= HardwareJwtValidators.MAX_KID_LENGTH
+                    && audience != null && audience.contains(HardwareJwtValidators.SERVICE_AUDIENCE)
                     && HardwareJwtValidators.canonicalUuid(jwt.getSubject())
                     && account instanceof String owner && HardwareJwtValidators.canonicalUuid(owner)
                     && scope instanceof String scopes && Arrays.asList(scopes.split(" +"))

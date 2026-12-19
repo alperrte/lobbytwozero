@@ -15,10 +15,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Game servisinin herkese açık GAME-15 toplu metadata ucunu 100'lük gruplarla okur; görünmeyen,
+ * yetişkin veya doğrulanamayan oyunlar unavailable sayılır.
+ */
 @Component
 public class HttpGameMetadataSource implements GameMetadataSource {
     private static final String ITEMS = "items";
-    private static final int MAX_IDS = 100;
     private final RecommendationHttpClient http;
     private final String gameUrl;
 
@@ -39,7 +42,7 @@ public class HttpGameMetadataSource implements GameMetadataSource {
     }
 
     private JsonNode postBatch(List<UUID> gameIds) {
-        if (gameIds.isEmpty() || gameIds.size() > MAX_IDS || new HashSet<>(gameIds).size() != gameIds.size()) {
+        if (gameIds.isEmpty() || gameIds.size() > MAX_BATCH_SIZE || new HashSet<>(gameIds).size() != gameIds.size()) {
             throw new IllegalArgumentException("Invalid game batch");
         }
         RecommendationRequestException failure;
@@ -49,6 +52,8 @@ public class HttpGameMetadataSource implements GameMetadataSource {
         } catch (RecommendationRequestException exception) {
             failure = exception;
         }
+        // Toplu uç noktanın kendisi 404 verirse kaynak bozuktur (tek oyun bulunamadı anlamına gelmez); 404 aynen
+        // iletilirse istemciye yanlışlıkla "oyun yok" gibi görünür, bu yüzden kaynak hatasına çevrilir.
         if (failure.status() == 404) throw RecommendationHttpClient.unavailable();
         throw failure;
     }

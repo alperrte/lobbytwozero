@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.Origin;
 
 import lombok.RequiredArgsConstructor;
 
@@ -80,8 +81,8 @@ public class CommunityNotificationHandler {
         }
         deliveries.stream()
                 .filter(delivery -> !delivery.recipient().equals(actor))
-                .forEach(delivery -> notifications.addCommunity(delivery.recipient(), delivery.type(),
-                        titleKey(delivery.type()), post, delivery.details(), actor, eventId, now));
+                .forEach(delivery -> notifications.addCommunity(new Origin(delivery.recipient(), actor, eventId, now),
+                        delivery.type(), titleKey(delivery.type()), post, delivery.details()));
     }
 
     private static List<Delivery> vote(String eventType, UUID aggregateId, UUID post, Map<String, Object> payload) {

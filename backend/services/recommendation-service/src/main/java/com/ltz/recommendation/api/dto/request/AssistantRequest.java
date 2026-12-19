@@ -1,11 +1,16 @@
 package com.ltz.recommendation.api.dto.request;
 
+import com.ltz.recommendation.application.port.AssistantContract;
 import com.ltz.recommendation.application.service.AssistantQuery;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 
-public record AssistantRequest(@NotBlank @Pattern(regexp = "assistant-v1") String contractVersion,
+/**
+ * LTZ Rehber isteği; konu/niyet çifti ve alan biçimleri sunucu tarafında ayrıca doğrulanır
+ * (AssistantQuery).
+ */
+public record AssistantRequest(@NotBlank @Pattern(regexp = AssistantContract.CONTRACT_VERSION) String contractVersion,
         @NotBlank @Pattern(regexp = "GAME|HARDWARE|LTZ_USAGE") String topic,
         @NotBlank @Pattern(regexp = "SELECT_GAME|ASSESS_GAME|VIEW_HISTORY|GIVE_FEEDBACK") String intent,
         @NotBlank @Pattern(regexp = "tr|en") String locale,

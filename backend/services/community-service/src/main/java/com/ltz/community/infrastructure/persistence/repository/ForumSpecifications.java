@@ -50,7 +50,7 @@ public final class ForumSpecifications {
 				follow.select(cb.literal(1)).where(
 						cb.equal(followed.get(ID).get("forumId"), root.get(ID)),
 						cb.equal(followed.get(ID).get("userId"), criteria.followerId()));
-				predicates.add(criteria.followed() ? cb.exists(follow) : cb.not(cb.exists(follow)));
+				predicates.add(Boolean.TRUE.equals(criteria.followed()) ? cb.exists(follow) : cb.not(cb.exists(follow)));
 			}
 			if (criteria.afterCreatedAt() != null) {
 				predicates.add(cb.or(

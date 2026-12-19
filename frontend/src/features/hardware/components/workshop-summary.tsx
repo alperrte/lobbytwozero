@@ -10,7 +10,9 @@ import { productVisual } from "../schemas/product-visual";
 import { builderSlots, slotComponents, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
 import type { Component, Profile } from "../types/hardware";
 import { HardwareProductVisual } from "./hardware-product-visual";
+import { hardwareButtonClass } from "./hardware-button";
 import { button, panel, HardwareError } from "./hardware-ui";
+import { ProfileVisibility } from "./profile-visibility";
 import { productSpecs } from "./workshop-part-picker";
 
 export type WorkshopSummaryProps = {
@@ -24,11 +26,19 @@ export type WorkshopSummaryProps = {
   onEdit: () => void;
   onReplay: () => void;
   onChanged: () => void;
+  /** Görünürlük kaydı denendi; başarılıysa yeni profil sürümüyle. */
+  onVisibilitySaved: (savedVersion?: number) => void;
   onDeleted: () => void;
 };
 
-/** "Bilgisayar Bilgilerim": kayıtlı parçalar, kategori bilgisi ve parça başına değiştir/kaldır eylemleri. */
-export function WorkshopSummary({ profile, components, saved, totalComponents, complete, onPick, onEdit, onReplay, onChanged, onDeleted }: WorkshopSummaryProps) {
+// Başlıktaki görünürlük seçicisi (`Select` md, 40px) ile aynı yükseklik.
+const action = hardwareButtonClass({ size: "compact" });
+
+/**
+ * "Bilgisayar Bilgilerim": kayıtlı parçalar, kategori bilgisi ve parça başına değiştir/kaldır eylemleri. Başlıkta
+ * bilgisayarın adı, görünürlük ayarı ve bilgisayar düzeyindeki eylemler (düzenle, yeniden oynat, sil) yan yanadır.
+ */
+export function WorkshopSummary({ profile, components, saved, totalComponents, complete, onPick, onEdit, onReplay, onChanged, onVisibilitySaved, onDeleted }: WorkshopSummaryProps) {
   const t = useTranslations("Hardware");
   const locale = useLocale();
   const [removing, setRemoving] = useState<Component>();
@@ -40,15 +50,18 @@ export function WorkshopSummary({ profile, components, saved, totalComponents, c
   const color = t(`workshop.colors.${profile.caseColor}`);
 
   return <section aria-labelledby="workshop-summary-title" className={`${panel} min-w-0 p-5 sm:p-6`} data-testid="workshop-summary">
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border pb-4">
       <div className="min-w-0">
         <h2 id="workshop-summary-title" className="font-display text-xl font-semibold">{t("workshop.summary.title")}</h2>
         <p className="mt-1 break-words text-sm text-text-secondary">{t("workshop.summary.subtitle", { name: profile.name, color })}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={onEdit}>{t("common.edit")}</button>
-        <button type="button" className={button} onClick={onReplay} disabled={!complete}>{t("workshop.stage.replay")}</button>
-        <button type="button" className={button} onClick={() => setDeleting(true)}>{t("workshop.summary.deleteComputer")}</button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ProfileVisibility key={profile.id} profileId={profile.id} profileVersion={profile.version} onSaved={onVisibilitySaved} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={action} onClick={onEdit}>{t("common.edit")}</button>
+          <button type="button" className={action} onClick={onReplay} disabled={!complete}>{t("workshop.stage.replay")}</button>
+          <button type="button" className={hardwareButtonClass({ variant: "destructive", size: "compact" })} onClick={() => setDeleting(true)}>{t("workshop.summary.deleteComputer")}</button>
+        </div>
       </div>
     </div>
 
@@ -81,8 +94,8 @@ export function WorkshopSummary({ profile, components, saved, totalComponents, c
           </div>)}</dl> : null}
           {!component.productId ? <p className="mt-2 text-xs text-text-secondary">{t("workshop.builder.manual")}</p> : null}
           <div className="mt-auto flex gap-2 pt-4">
-            <button type="button" className={`${button} px-3`} onClick={() => onPick(slot)} aria-label={t("workshop.builder.changeLabel", { category })}>{t("workshop.builder.change")}</button>
-            <button type="button" className={`${button} px-3`} onClick={() => setRemoving(component)} aria-label={t("workshop.summary.removeLabel", { category })}>{t("workshop.summary.remove")}</button>
+            <button type="button" className={action} onClick={() => onPick(slot)} aria-label={t("workshop.builder.changeLabel", { category })}>{t("workshop.builder.change")}</button>
+            <button type="button" className={action} onClick={() => setRemoving(component)} aria-label={t("workshop.summary.removeLabel", { category })}>{t("workshop.summary.remove")}</button>
           </div>
         </li>;
       })}

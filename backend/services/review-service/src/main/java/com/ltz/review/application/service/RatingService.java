@@ -4,6 +4,7 @@ import com.ltz.review.api.dto.response.RatingResponse;
 import com.ltz.review.application.port.GameCatalogPort;
 import com.ltz.review.domain.exception.ReviewException;
 import com.ltz.review.infrastructure.persistence.repository.RatingRepository;
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -19,8 +20,13 @@ public class RatingService {
         this.ratings = ratings;
     }
 
-    public RatingResponse rate(UUID userId, UUID gameId, int rating) {
-        if (rating < 1 || rating > 10) throw new ReviewException(400, "Puan 1–10 tam sayı olmalıdır.");
+    private static final BigDecimal MIN = new BigDecimal("0.5");
+    private static final BigDecimal MAX = BigDecimal.TEN;
+
+    public RatingResponse rate(UUID userId, UUID gameId, BigDecimal rating) {
+        if (rating == null || rating.compareTo(MIN) < 0 || rating.compareTo(MAX) > 0 || rating.multiply(BigDecimal.TWO).stripTrailingZeros().scale() > 0) {
+            throw new ReviewException(400, "Puan 0,5 ile 10 arasında ve 0,5 adımlı olmalıdır.");
+        }
         games.requireAvailable(gameId);
         return writer.put(userId, gameId, rating);
     }

@@ -145,7 +145,7 @@ class HardwareComparisonControllerTest extends PostgresIntegrationSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/profiles", "/components", "/catalog-products"})
+    @ValueSource(strings = {"/profiles", "/components", "/catalog-products", "/catalog-products/insights"})
     void allComparisonEndpointsRequireTrustedActorAndCsrf(String suffix) throws Exception {
         mvc.perform(post(BASE + suffix).with(csrf()).header("X-User-Id", OWNER).contentType("application/json").content("{}"))
                 .andExpect(status().isUnauthorized());
@@ -165,5 +165,77 @@ class HardwareComparisonControllerTest extends PostgresIntegrationSupport {
         mvc.perform(post(BASE + "/profiles").with(actor(OWNER)).with(csrf()).contentType("application/json")
                 .content(ids(left, right).replace("}", ",\"userId\":\"fake\"}")))
                 .andExpect(status().isBadRequest());
+    }
+
+    private void source(UUID productId, String typedSpecs) {
+        String key = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO hardware_product_sources(id,product_id,source_provider,external_product_id,category,brand,
+                    locale,synced_at,quality,content_hash,typed_specs)
+                VALUES (?,?,'PC_PART_DATASET',?,'CPU','Maker One','en',now(),'VERIFIED',?,CAST(? AS jsonb))
+                """, UUID.randomUUID(), productId, key, (key + key).replace("-", "").substring(0, 64), typedSpecs);
+    }
+    private String productIds(UUID... ids) {
+        return "{\"productIds\":[" + java.util.Arrays.stream(ids).map(id -> "\"" + id + "\"")
+                .collect(java.util.stream.Collectors.joining(",")) + "]}";
+    }
+    private static String cores(int count) {
+        return "{\"coreCount\":{\"number\":" + count + ",\"text\":null,\"unit\":\"\",\"featureId\":\"core_count\"},"
+                + "\"microarchitecture\":{\"number\":null,\"text\":\"Zen 4\",\"unit\":\"\",\"featureId\":\"microarchitecture\"}}";
+    }
+
+    @Test
+    void insightsReportLeadersMissingDataAndNeverAWinner() throws Exception {
+        var strong = product("CPU", "ACTIVE", null);
+        var weak = product("CPU", "ACTIVE", null);
+        var bare = product("CPU", "ACTIVE", null);
+        source(strong, cores(16));
+        source(weak, cores(8));
+        mvc.perform(post(BASE + "/catalog-products/insights").with(actor(OWNER)).with(csrf()).contentType("application/json")
+                .content(productIds(strong, weak))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store, private"))
+                .andExpect(jsonPath("$.category").value("CPU")).andExpect(jsonPath("$.overall").value("NO_SINGLE_WINNER"))
+                .andExpect(jsonPath("$.productIds[0]").value(strong.toString()))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].status").value("LEADER"))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].leaderProductIds[0]").value(strong.toString()))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].values[0].number").value(16))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='microarchitecture')].status").value("MATCH"))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='microarchitecture')].values[0].text").value("Zen 4"))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='tdpWatts')].status").value("INCOMPLETE"))
+                .andExpect(jsonPath("$.winner").doesNotExist());
+        mvc.perform(post(BASE + "/catalog-products/insights").with(actor(OWNER)).with(csrf()).contentType("application/json")
+                .content(productIds(strong, bare))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].status").value("INCOMPLETE"))
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].leaderProductIds[*]").doesNotExist())
+                .andExpect(jsonPath("$.criteria[?(@.criterion=='coreCount')].missingProductIds[0]").value(bare.toString()))
+                .andExpect(jsonPath("$.overall").value("INSUFFICIENT_DATA"));
+    }
+
+    @Test
+    void insightsRejectInvalidSelections() throws Exception {
+        var a = product("CPU", "ACTIVE", null);
+        var b = product("CPU", "ACTIVE", null);
+        var c = product("CPU", "ACTIVE", null);
+        var d = product("CPU", "ACTIVE", null);
+        var e = product("CPU", "ACTIVE", null);
+        var gpu = product("GPU", "ACTIVE", null);
+        for (var body : List.of(productIds(a), productIds(a, b, c, d, e), productIds(a, a), productIds(a, gpu),
+                "{\"productIds\":[]}", "{\"productIds\":null}", "{\"productIds\":[null,\"" + a + "\"]}",
+                "{\"productIds\":[\"not-a-uuid\",\"" + a + "\"]}", productIds(a, b).replace("}", ",\"userId\":\"x\"}"))) {
+            mvc.perform(post(BASE + "/catalog-products/insights").with(actor(OWNER)).with(csrf()).contentType("application/json")
+                    .content(body)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(header().string("Cache-Control", "private, no-store"));
+        }
+        assertValid(productIds(a, b, c, d));
+        var archived = product("CPU", "ARCHIVED", null);
+        for (var body : List.of(productIds(a, archived), productIds(a, UUID.randomUUID()))) {
+            mvc.perform(post(BASE + "/catalog-products/insights").with(actor(OWNER)).with(csrf()).contentType("application/json")
+                    .content(body)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("HARDWARE_NOT_FOUND"));
+        }
+    }
+
+    private void assertValid(String body) throws Exception {
+        mvc.perform(post(BASE + "/catalog-products/insights").with(actor(OWNER)).with(csrf()).contentType("application/json")
+                .content(body)).andExpect(status().isOk());
     }
 }

@@ -34,9 +34,10 @@ public abstract class PostgresIntegrationSupport {
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         registry.add("ltz.performance.auth.service-url", PerformanceTestAuth::serviceUrl);
-        // Game/Hardware yerel sapmaları (mock); gerçek servis entegrasyonu değildir.
+        // Game/Hardware/User yerel sapmaları (mock); gerçek servis entegrasyonu değildir.
         registry.add("ltz.performance.clients.game-service-url", PerformancePeerDoubles::origin);
         registry.add("ltz.performance.clients.hardware-service-url", PerformancePeerDoubles::origin);
+        registry.add("ltz.performance.clients.user-service-url", PerformancePeerDoubles::origin);
         registry.add("ltz.performance.clients.read-timeout", () -> "1s");
         registry.add("spring.datasource.url", DATABASE::getJdbcUrl);
         registry.add("spring.datasource.username", DATABASE::getUsername);

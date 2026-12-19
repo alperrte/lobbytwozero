@@ -16,6 +16,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Gönderi ve yorum raporları. Kullanıcı kendi içeriğini raporlayamaz, aynı içeriği bir kez raporlayabilir
+ * (tekrar çakışma) ve yalnız görünür içerik raporlanabilir; yazma hız sınırına tabidir.
+ */
 @Service
 public class HardwareDealReportService {
     private final HardwareDealReportRepository reports;
@@ -38,6 +42,7 @@ public class HardwareDealReportService {
         this.actor = actor;
     }
 
+    /** Gönderiyi raporlar: görünür olmalı, yazar kendini raporlayamaz ve aynı kullanıcı aynı gönderiyi bir kez raporlar (tekrar çakışma). */
     @Transactional
     public DealReportResponse reportPost(UUID postId, CreateDealReportRequest request, String peer) {
         var viewer = actor.requireUserId();
@@ -50,6 +55,7 @@ public class HardwareDealReportService {
         return mapper.toResponse(report);
     }
 
+    /** Yorumu raporlar: gönderi ve yorum görünür olmalı (aksi 404), yazar kendini raporlayamaz, tekrar rapor çakışmadır. */
     @Transactional
     public DealReportResponse reportComment(UUID postId, UUID commentId, CreateDealReportRequest request, String peer) {
         var viewer = actor.requireUserId();

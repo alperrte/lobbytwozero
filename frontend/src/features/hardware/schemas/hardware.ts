@@ -1,7 +1,6 @@
 import { categories, type Category } from "../types/hardware";
 import { multiQueryKeys, technicalQueryKeys } from "./spec-profile";
 
-export const numericSpecs = { capacityGb: 1048576, clockMhz: 20000, coreCount: 1024, powerWatts: 10000 } as const;
 export const isCategory = (value: string | null): value is Category => categories.includes(value as Category);
 export const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export const safeTextPattern = "[^\\x00-\\x1F\\x7F<>]+";

@@ -56,13 +56,14 @@ afterEach(() => {
 vi.setConfig({ testTimeout: 20_000 });
 
 describe("Gönderi oluşturma formu", () => {
-  it("kategori alanı yoktur; yalnız 'Gönderi' ve 'Oyun içeriği' türleri seçilebilir; tür açıklaması gösterilmez", () => {
+  it("kategori alanı olmadan beş gönderi türü sunar", () => {
     mount();
     expect(screen.queryByText("Kategori")).toBeNull();
     const kinds = screen.getAllByRole("radio");
-    expect(kinds).toHaveLength(2);
+    expect(kinds).toHaveLength(5);
     expect(screen.getByRole("radio", { name: "Gönderi" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Oyun içeriği" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Easter egg" })).not.toBeChecked();
     expect(screen.queryByText(/Başlık ve oyun zorunlu/)).toBeNull();
     expect(screen.queryByText(/Toplulukla serbestçe/)).toBeNull();
   });
@@ -103,17 +104,70 @@ describe("Gönderi oluşturma formu", () => {
     expect(api.createPost).not.toHaveBeenCalled();
   });
 
-  it("'İçerik türü' bölümü yoktur: başlık, Rehber / Easter egg / Oyuncu deneyimi seçenekleri ve ilgili alanlar görünmez", () => {
+  it("genel oyun içeriğinde Easter Egg alanlarını göstermez", () => {
     mount();
     fireEvent.click(screen.getByRole("radio", { name: "Oyun içeriği" }));
     expect(screen.queryByText("İçerik türü")).toBeNull();
-    expect(screen.queryByText("Rehber")).toBeNull();
-    expect(screen.queryByText("Easter egg")).toBeNull();
-    expect(screen.queryByText("Oyuncu deneyimi")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Rehber" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Easter egg" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Oyuncu deneyimi" })).not.toBeChecked();
     expect(screen.queryByLabelText(/^Başlık/)).toBeNull();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByLabelText("Kaynak bağlantısı")).toBeNull();
     // Önizlemede de tür etiketi yoktur.
     expect(document.querySelector("aside")?.textContent).not.toMatch(/Rehber|Easter egg|Oyuncu deneyimi/);
+  });
+
+  it.each([["Rehber", "GUIDES"], ["Oyuncu deneyimi", "EXPERIENCES"]] as const)(
+    "%s için türü, kanonik oyunu, başlığı ve HTTPS kaynağını gönderir",
+    async (label, contentType) => {
+      vi.mocked(api.searchGames).mockResolvedValue([{ gameId: GAME, title: "Hades" }] as never);
+      vi.mocked(api.createPost).mockResolvedValue({ id: "new" } as PostView);
+      mount();
+      fireEvent.click(screen.getByRole("radio", { name: label }));
+      fireEvent.change(screen.getByLabelText("Oyun ara (zorunlu)"), { target: { value: "had" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Hades" }));
+      fireEvent.change(field(), { target: { value: "Kaynaklı oyun yazısı" } });
+      fireEvent.click(submit());
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      fireEvent.change(screen.getByLabelText(/^Başlık/), { target: { value: "Hades yazısı" } });
+      fireEvent.change(screen.getByLabelText("Kaynak bağlantısı"), { target: { value: "https://example.com/source" } });
+      fireEvent.click(submit());
+      const dialog = await screen.findByRole("dialog");
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole("button", { name: "Paylaş" }));
+      });
+      await waitFor(() => expect(api.createPost).toHaveBeenCalledWith({
+        gameId: GAME, contentType, title: "Hades yazısı", body: "Kaynaklı oyun yazısı\n\nSource: https://example.com/source"
+      }));
+    }
+  );
+
+  it("Easter Egg için HTTPS kaynak doğrular ve seçilen kanonik oyuna bağlar", async () => {
+    vi.mocked(api.searchGames).mockResolvedValue([{ gameId: GAME, title: "Hades" }] as never);
+    vi.mocked(api.createPost).mockResolvedValue({ id: "new" } as PostView);
+    mount();
+    fireEvent.click(screen.getByRole("radio", { name: "Easter egg" }));
+    fireEvent.change(screen.getByLabelText("Oyun ara (zorunlu)"), { target: { value: "had" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Hades" }));
+    fireEvent.change(screen.getByLabelText(/^Başlık/), { target: { value: "Gizli oda" } });
+    fireEvent.change(field(), { target: { value: "Odanın açıklaması" } });
+    const source = screen.getByLabelText(/Kaynak bağlantısı/);
+    fireEvent.change(source, { target: { value: "http://example.com/egg" } });
+    fireEvent.click(submit());
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(api.createPost).not.toHaveBeenCalled();
+    fireEvent.change(source, { target: { value: "https://example.com/egg" } });
+    fireEvent.click(submit());
+    const dialog = await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Paylaş" }));
+    });
+    await waitFor(() => expect(api.createPost).toHaveBeenCalledWith({
+      gameId: GAME,
+      contentType: "EASTER_EGGS",
+      title: "Gizli oda",
+      body: "Odanın açıklaması\n\nSource: https://example.com/egg"
+    }));
   });
 
   it("'Gönderi' türünde oyun isteğe bağlıdır; 'Oyun içeriği' türünde oyun zorunludur (oyun bağlantısı kuralları korunur)", () => {

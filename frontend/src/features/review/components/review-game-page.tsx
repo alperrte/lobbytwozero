@@ -6,15 +6,14 @@ import { useReviewResource } from "../hooks/use-review-resource";
 import type { GameReviewStatistics, ReviewResponse } from "../types/review";
 import { FeaturedReviews } from "./featured-reviews";
 import { GameHeader } from "./game-header";
-import { RatingPanel } from "./rating-panel";
-import { RecommendationPanel } from "./recommendation-panel";
+import { MyEvaluation } from "./my-evaluation";
 import { ReviewBoundary } from "./review-boundary";
 import { ReviewAlert, Skeleton, actionClass, focusRing } from "./review-ui";
 import { StatisticsOverview } from "./statistics-view";
 
 /**
- * Oyun bazlı çalışma ekranı: üstte özet sayılar, ortada kullanıcının kendi puanı ve tavsiyesi (iki BAĞIMSIZ kayıt),
- * altta öne çıkan incelemeler. Puan veya tavsiye kaydedilince özet sayılar sunucudan yeniden okunur.
+ * Oyun bazlı çalışma ekranı: üstte özet sayılar, ortada kullanıcının kendi puanı ve tavsiyesi (salt okunur özet; verme/değiştirme
+ * "İnceleme yaz" sayfasındaki tek formdadır), altta öne çıkan incelemeler.
  */
 export function ReviewGamePage({ gameId }: { gameId: string }) {
   return (
@@ -55,16 +54,7 @@ function GameWorkspace({ gameId }: { gameId: string }) {
         <ReviewAlert error={stats.error} onRetry={stats.reload} />
       </section>
 
-      <section aria-labelledby="review-mine-title" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="review-mine-title" className="font-display text-xl font-semibold">{t("game.mineTitle")}</h2>
-          <p className="max-w-prose text-sm leading-6 text-text-secondary">{t("game.mineDescription")}</p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <RatingPanel gameId={gameId} onChanged={stats.reload} />
-          <RecommendationPanel gameId={gameId} onChanged={stats.reload} />
-        </div>
-      </section>
+      <MyEvaluation gameId={gameId} />
 
       <FeaturedReviews gameId={gameId} />
     </>

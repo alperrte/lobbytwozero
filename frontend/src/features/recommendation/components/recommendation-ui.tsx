@@ -2,22 +2,26 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { errorCode, errorStatus, retryAfter } from "../services/recommendation-errors";
 
 export const panelClass = "rounded-panel border border-border bg-surface";
 
-/** Bölüm başlığı: kısa kırmızı çizgi + başlık + isteğe bağlı açıklama ve sağda eylem. */
-export function SectionHeading({ id, title, description, action, level = "h2" }: { id?: string; title: string; description?: string; action?: ReactNode; level?: "h2" | "h3" }) {
+/**
+ * Bölüm başlığı + isteğe bağlı sağda eylem. `srOnly`: başlık sekme adını tekrar ettiğinde görsel olarak gizlenir
+ * (h1 > h2 hiyerarşisi ve bölge adı korunur); eylem varsa yine görünür kalır.
+ */
+export function SectionHeading({ id, title, description, action, level = "h2", srOnly = false }: { id?: string; title: string; description?: string; action?: ReactNode; level?: "h2" | "h3"; srOnly?: boolean }) {
   const Heading = level;
-  return <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+  if (srOnly && !action) return <Heading id={id} className="sr-only">{title}</Heading>;
+  return <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div className="min-w-0 max-w-2xl">
-      <Heading id={id} className="font-display text-xl font-semibold text-text-primary sm:text-2xl">{title}</Heading>
+      <Heading id={id} className={cn("font-display text-xl font-semibold text-text-primary sm:text-2xl", srOnly && "sr-only")}>{title}</Heading>
       {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
     </div>
-    {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+    {action ? <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">{action}</div> : null}
   </div>;
 }
 
@@ -79,7 +83,7 @@ export function RecommendationError({ error, retry, compact = false }: { error: 
     <p className="font-display font-semibold">{t(`${key}.title`)}</p>
     <p className="mt-1 text-sm leading-6 text-text-secondary">{t(`${key}.description`)}</p>
     {remaining > 0 ? <p className="mt-2 text-sm text-text-secondary" aria-live="polite">{common("retryIn", { seconds: remaining })}</p> : null}
-    {retry ? <button type="button" className={buttonClass("secondary", "sm", "mt-4")} disabled={remaining > 0} onClick={retry}>{common("retry")}</button> : null}
+    {retry ? <button type="button" className={hardwareButtonClass({ variant: "secondary", size: "compact", className: "mt-4" })} disabled={remaining > 0} onClick={retry}>{common("retry")}</button> : null}
   </div>;
 }
 
@@ -90,17 +94,23 @@ export function InlineError({ error }: { error: unknown }) {
   return <p role="alert" className="text-sm text-brand-text">{t(`${errorMessageKey(error)}.title`)}</p>;
 }
 
-/** Backend `limitations` kodları → kullanıcıya dürüst açıklama. Bilinmeyen kod genel metinle gösterilir. */
+/**
+ * Backend `limitations` kodları → kullanıcıya dürüst açıklama. Bilinmeyen kod genel metinle gösterilir.
+ * Büyük kart yerine küçük, katlanır bir not: bilgi gizlenmez ama sonuç listesinin önüne geçmez. Açılınca satırın tamamını kaplar.
+ */
 export function LimitationsNotice({ codes }: { codes: readonly string[] }) {
   const t = useTranslations("Recommendation.limitations");
   if (!codes.length) return null;
   const unique = [...new Set(codes)];
-  return <div className="rounded-panel border border-border bg-surface-elevated/60 p-4 text-sm">
-    <p className="flex items-center gap-2 font-semibold text-text-primary"><Icon name="info" className="size-4 shrink-0" />{t("title")}</p>
-    <ul className="mt-2 list-disc space-y-1 ps-6 leading-6 text-text-secondary">
+  return <details className="min-w-0 text-xs text-text-secondary open:basis-full">
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded-control font-medium hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+      <Icon name="info" className="size-3.5 shrink-0" />
+      {t("title")}
+    </summary>
+    <ul className="mt-1.5 list-disc space-y-1 ps-5 leading-5">
       {unique.map((code) => <li key={code}>{t.has(code) ? t(code) : t("UNKNOWN")}</li>)}
     </ul>
-  </div>;
+  </details>;
 }
 
 /** Ortak ilgi/eşleşen tür gibi kısa etiket listesi. Boşsa hiçbir şey çizmez. */

@@ -33,6 +33,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * PERF-03/14/19: elle performans oturumu yaşam döngüsü (başlat, bitir, sil), örnek ve istatistik okuma, geçmiş ve rapor uçları.
+ * Tüm okuma/yazma çağıranın kimliğine bağlıdır; başkasının oturumu ile var olmayan oturum aynı 404 ile döner.
+ */
 @RestController
 @RequestMapping("/api/v1/performance/sessions")
 public class PerformanceSessionController {

@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -32,7 +33,7 @@ public class ReviewStatisticsRepository {
                   (SELECT round(avg(rating),2) FROM game_ratings WHERE game_id = :game) AS average_rating,
                   (SELECT array_agg(coalesce(d.users, 0) ORDER BY s.rating)
                      FROM generate_series(1, 10) AS s(rating)
-                     LEFT JOIN (SELECT rating, count(*) AS users FROM game_ratings WHERE game_id = :game GROUP BY rating) d
+                     LEFT JOIN (SELECT ceil(rating)::int AS rating, count(*) AS users FROM game_ratings WHERE game_id = :game GROUP BY ceil(rating)) d
                        ON d.rating = s.rating)::bigint[] AS distribution,
                   (SELECT count(*) FROM reviews WHERE game_id = :game AND status = 'VISIBLE') AS active_reviews,
                   (SELECT count(*) FROM game_recommendations WHERE game_id = :game AND recommended) AS recommended,
@@ -54,7 +55,8 @@ public class ReviewStatisticsRepository {
     }
 
     private static List<Bucket> buckets(java.sql.Array array) throws SQLException {
-        Long[] counts = (Long[]) array.getArray();
+        // Kova n, (n-1, n] aralığındaki puanları sayar (yarım yıldız); dizi her zaman 10 kovalıktır.
+        Long[] counts = (Long[]) Objects.requireNonNull(array, "distribution").getArray();
         List<Bucket> result = new ArrayList<>(counts.length);
         for (int rating = 1; rating <= counts.length; rating++) result.add(new Bucket(rating, counts[rating - 1]));
         return List.copyOf(result);

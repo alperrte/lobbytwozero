@@ -46,9 +46,17 @@ class RatingApiTest {
     String path() { return "/api/v1/review/games/" + game + "/rating"; }
 
     @Test void ratingWithoutTextCanBeCreatedReadAndUpdated() throws Exception {
-        rate(1).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(1)).andExpect(jsonPath("$.version").value(0));
+        rate(1).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(1.0)).andExpect(jsonPath("$.version").value(0));
         mvc.perform(get(path()).with(actor(user))).andExpect(status().isOk()).andExpect(jsonPath("$.gameId").value(game.toString()));
-        rate(10).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(10)).andExpect(jsonPath("$.version").value(1));
+        rate(10).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(10.0)).andExpect(jsonPath("$.version").value(1));
+        assertEquals(1L, count());
+    }
+
+    @Test void halfStarRatingsAreStoredExactlyAndUpdateByHalfSteps() throws Exception {
+        rate("0.5").andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(0.5)).andExpect(jsonPath("$.version").value(0));
+        rate("7.5").andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(7.5)).andExpect(jsonPath("$.version").value(1));
+        rate("7.50").andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(get(path()).with(actor(user))).andExpect(jsonPath("$.rating").value(7.5));
         assertEquals(1L, count());
     }
 
@@ -60,8 +68,8 @@ class RatingApiTest {
     }
 
     @Test void rejectsInvalidAndMissingRatingsAndMassAssignment() throws Exception {
-        for (String body : List.of("{\"rating\":0}", "{\"rating\":11}", "{\"rating\":null}", "{}",
-                "{\"rating\":1.5}", "{\"rating\":\"7\"}", "{\"rating\":7,\"userId\":\"" + UUID.randomUUID() + "\"}")) {
+        for (String body : List.of("{\"rating\":0}", "{\"rating\":11}", "{\"rating\":10.5}", "{\"rating\":0.25}", "{\"rating\":7.3}",
+                "{\"rating\":-1}", "{\"rating\":null}", "{}", "{\"rating\":\"7\"}", "{\"rating\":7,\"userId\":\"" + UUID.randomUUID() + "\"}")) {
             mvc.perform(put(path()).with(actor(user)).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
         }
@@ -85,7 +93,7 @@ class RatingApiTest {
         mvc.perform(get(path()).with(actor(other))).andExpect(status().isNotFound());
         mvc.perform(put(path()).with(actor(other)).contentType(MediaType.APPLICATION_JSON).content("{\"rating\":2}"))
                 .andExpect(status().isOk());
-        mvc.perform(get(path()).with(actor(user))).andExpect(jsonPath("$.rating").value(7));
+        mvc.perform(get(path()).with(actor(user))).andExpect(jsonPath("$.rating").value(7.0));
     }
 
     @Test void unavailableGameOrDependencyFailureNeverWrites() throws Exception {
@@ -112,6 +120,10 @@ class RatingApiTest {
                         .params(UUID.randomUUID(), user, game).update());
         org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
                 () -> jdbc.sql("UPDATE game_ratings SET rating=11 WHERE user_id=?").param(user).update());
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.sql("UPDATE game_ratings SET rating=7.3 WHERE user_id=?").param(user).update());
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.sql("UPDATE game_ratings SET rating=0 WHERE user_id=?").param(user).update());
     }
 
     @Test void accountErasureDeletesOnlyTargetRatingsAndIsIdempotent() throws Exception {
@@ -122,7 +134,7 @@ class RatingApiTest {
         erasure.erase(user);
         erasure.erase(user);
         assertEquals(0L, count());
-        mvc.perform(get(path()).with(actor(other))).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(2));
+        mvc.perform(get(path()).with(actor(other))).andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(2.0));
     }
 
     long count() {
@@ -130,6 +142,10 @@ class RatingApiTest {
     }
 
     org.springframework.test.web.servlet.ResultActions rate(int rating) throws Exception {
+        return rate(String.valueOf(rating));
+    }
+
+    org.springframework.test.web.servlet.ResultActions rate(String rating) throws Exception {
         return mvc.perform(put(path()).with(actor(user)).contentType(MediaType.APPLICATION_JSON).content("{\"rating\":" + rating + "}"));
     }
 

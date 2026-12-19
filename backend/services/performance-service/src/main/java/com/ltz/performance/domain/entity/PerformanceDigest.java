@@ -5,6 +5,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+/**
+ * Girdiyi SHA-256 ile özetleyen yardımcı. Ham değeri saklamadan karşılaştırma yapmak için kullanılır: tekrar gönderimde
+ * istek gövdesi uyuşmazlığı, hesap silme çiti anahtarı ve istemci adresi başına hız sınırı anahtarı.
+ */
 public final class PerformanceDigest {
     private PerformanceDigest() { }
 

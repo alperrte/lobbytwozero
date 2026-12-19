@@ -29,7 +29,7 @@ class GameIdentityCoordinationMigrationTest {
             var before = jdbc.queryForList(rows, String.class);
             assertNull(jdbc.queryForList("select to_regclass('public.game_identity_operations')::text", String.class).getFirst());
 
-            assertEquals(1, Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate().migrationsExecuted, "yalnız V177");
+            assertEquals(1, Flyway.configure().dataSource(ds).locations("classpath:db/migration").target("177").load().migrate().migrationsExecuted, "yalnız V177");
             assertEquals(before, jdbc.queryForList(rows, String.class), "mevcut oyun satırları değişmez");
 
             UUID source = UUID.randomUUID();
@@ -64,7 +64,7 @@ class GameIdentityCoordinationMigrationTest {
                     "operasyonsuz katılımcı olmaz");
             assertThrows(DataAccessException.class, () -> jdbc.update("delete from game_identity_operations where operation_id=?", operation),
                     "katılımcı kaydı olan operasyon silinemez");
-            assertEquals(0, Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate().migrationsExecuted, "ikinci çalıştırma işlem yapmaz");
+            assertEquals(0, Flyway.configure().dataSource(ds).locations("classpath:db/migration").target("177").load().migrate().migrationsExecuted, "ikinci çalıştırma işlem yapmaz");
         }
     }
 

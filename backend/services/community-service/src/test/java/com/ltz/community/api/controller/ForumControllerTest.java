@@ -3,6 +3,7 @@ package com.ltz.community.api.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -106,7 +107,7 @@ class ForumControllerTest {
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
 		ArgumentCaptor<CreateForumRequest> captured = ArgumentCaptor.forClass(CreateForumRequest.class);
-		verify(forumService, org.mockito.Mockito.times(2)).createForum(captured.capture());
+		verify(forumService, times(2)).createForum(captured.capture());
 		assertThat(captured.getValue().slug()).isNull();
 	}
 

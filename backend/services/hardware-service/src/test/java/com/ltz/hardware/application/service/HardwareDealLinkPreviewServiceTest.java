@@ -1,13 +1,14 @@
 package com.ltz.hardware.application.service;
 
-import com.ltz.hardware.api.dto.response.DealLinkPreviewResponse.Status;
 import com.ltz.hardware.application.port.DealLinkSource;
+import com.ltz.hardware.domain.enums.DealLinkPreviewStatus;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareReviewWriteRepository;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -44,7 +45,7 @@ class HardwareDealLinkPreviewServiceTest {
                 // Hız sınırı bu testin konusu değil; ön izleme akışı sınırsız çalışır.
             }
         };
-        return new HardwareDealLinkPreviewService(source, new DealImageSanitizer(), writes, UUID::randomUUID);
+        return new HardwareDealLinkPreviewService(source, new DealImageSanitizer(DataSize.ofMegabytes(2)), writes, UUID::randomUUID);
     }
 
     @Test
@@ -52,7 +53,7 @@ class HardwareDealLinkPreviewServiceTest {
         var source = new Source(true, "<meta property='og:title' content='Ekran kartı'><meta property='og:image' content='/a.png'>",
                 DealImageSanitizerTest.image("png", 4, 4));
         var result = service(source).preview(URL, "peer");
-        assertThat(result.status()).isEqualTo(Status.OK);
+        assertThat(result.status()).isEqualTo(DealLinkPreviewStatus.OK);
         assertThat(result.title()).isEqualTo("Ekran kartı");
         assertThat(result.image().mimeType()).isEqualTo("image/png");
         assertThat(source.requestedImage).isEqualTo(URI.create("https://www.itopya.com/a.png"));
@@ -64,7 +65,7 @@ class HardwareDealLinkPreviewServiceTest {
         for (var address : new String[] {"/a.webp", "ht tp://bozuk"}) {
             var result = service(new Source(true, html.formatted(address), "GIF89a".getBytes(StandardCharsets.US_ASCII)))
                     .preview(URL, "peer");
-            assertThat(result.status()).isEqualTo(Status.OK);
+            assertThat(result.status()).isEqualTo(DealLinkPreviewStatus.OK);
             assertThat(result.image()).isNull();
         }
         assertThat(service(new Source(true, html.formatted("/a.png"), null)).preview(URL, "peer").image()).isNull();
@@ -73,9 +74,9 @@ class HardwareDealLinkPreviewServiceTest {
     @Test
     void reportsUnsupportedAndUnavailableWithoutContent() {
         assertThat(service(new Source(false, "<title>x</title>", null)).preview(URL, "peer").status())
-                .isEqualTo(Status.UNSUPPORTED_HOST);
-        assertThat(service(new Source(true, null, null)).preview(URL, "peer").status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(service(new Source(true, "<p>boş</p>", null)).preview(URL, "peer").status()).isEqualTo(Status.UNAVAILABLE);
+                .isEqualTo(DealLinkPreviewStatus.UNSUPPORTED_HOST);
+        assertThat(service(new Source(true, null, null)).preview(URL, "peer").status()).isEqualTo(DealLinkPreviewStatus.UNAVAILABLE);
+        assertThat(service(new Source(true, "<p>boş</p>", null)).preview(URL, "peer").status()).isEqualTo(DealLinkPreviewStatus.UNAVAILABLE);
     }
 
     @Test

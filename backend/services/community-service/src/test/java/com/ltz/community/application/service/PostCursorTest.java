@@ -49,11 +49,14 @@ class PostCursorTest {
 
 		String cursor = PostCursor.encode(likedThenReposted, position);
 
+		FeedOrder swapped = order(PostSort.MOST_REPOSTED, PostSort.MOST_LIKED, PostSort.OLDEST);
+		FeedOrder shorter = order(PostSort.MOST_LIKED);
+
 		assertThat(PostCursor.decode(cursor, likedThenReposted)).isEqualTo(position);
-		assertThatThrownBy(() -> PostCursor.decode(cursor, order(PostSort.MOST_REPOSTED, PostSort.MOST_LIKED, PostSort.OLDEST)))
+		assertThatThrownBy(() -> PostCursor.decode(cursor, swapped))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("different sort");
-		assertThatThrownBy(() -> PostCursor.decode(cursor, order(PostSort.MOST_LIKED)))
+		assertThatThrownBy(() -> PostCursor.decode(cursor, shorter))
 				.isInstanceOf(InvalidPostQueryException.class);
 	}
 
@@ -61,10 +64,13 @@ class PostCursorTest {
 	void cursorIssuedForAnotherSortOrderIsRejected() {
 		String newest = PostCursor.encode(FeedOrder.NEWEST, new FeedPosition(Instant.parse(TIME), UUID.randomUUID(), 0, 0, 0));
 
-		assertThatThrownBy(() -> PostCursor.decode(newest, order(PostSort.POPULAR)))
+		FeedOrder popular = order(PostSort.POPULAR);
+		FeedOrder oldest = order(PostSort.OLDEST);
+
+		assertThatThrownBy(() -> PostCursor.decode(newest, popular))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("different sort");
-		assertThatThrownBy(() -> PostCursor.decode(newest, order(PostSort.OLDEST)))
+		assertThatThrownBy(() -> PostCursor.decode(newest, oldest))
 				.isInstanceOf(InvalidPostQueryException.class);
 	}
 
@@ -73,9 +79,11 @@ class PostCursorTest {
 		UUID id = UUID.randomUUID();
 		String legacy = encodeRaw("v2|POPULAR|5|" + TIME + "|" + id);
 
+		FeedOrder mostLiked = order(PostSort.MOST_LIKED);
+
 		assertThat(PostCursor.decode(legacy, order(PostSort.POPULAR)))
 				.isEqualTo(new FeedPosition(Instant.parse(TIME), id, 5, 0, 0));
-		assertThatThrownBy(() -> PostCursor.decode(legacy, order(PostSort.MOST_LIKED)))
+		assertThatThrownBy(() -> PostCursor.decode(legacy, mostLiked))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("different sort");
 	}

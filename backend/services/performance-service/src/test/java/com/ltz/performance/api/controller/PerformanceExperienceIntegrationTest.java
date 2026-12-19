@@ -208,7 +208,7 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
     }
 
     @Test
-    void sharedCardsExposeOnlyConsentedFieldsNeverIdentifiers() throws Exception {
+    void sharedCardsExposeAuthorButNoDeviceOrProfileIdentifiers() throws Exception {
         var rig = rig(UUID.randomUUID(), UUID.randomUUID());
         UUID game = game("Hogwarts Legacy");
         var created = publish(rig, game, 201);
@@ -218,15 +218,60 @@ class PerformanceExperienceIntegrationTest extends PostgresIntegrationSupport {
         var card = discover(viewer, "gameId=" + game).get("items").get(0);
         List<String> names = new ArrayList<>();
         card.propertyNames().forEach(names::add);
-        assertThat(names).containsExactlyInAnyOrder("id", "gameId", "gameTitle", "hardware", "resolution",
+        assertThat(names).containsExactlyInAnyOrder("id", "authorId", "gameId", "gameTitle", "hardware", "resolution",
                 "graphicsPreset", "avgFps", "note", "publishedAt", "matchReasons", "mine");
-        assertThat(card.toString()).doesNotContain(rig.account().toString()).doesNotContain(rig.profile().toString())
+        // Yazar kimliği yalnız authorId alanındadır; bilgisayar profili ve katalog ürün kimlikleri hiç dönmez.
+        assertThat(card.get("authorId").asString()).isEqualTo(rig.account().toString());
+        assertThat(card.toString()).doesNotContain(rig.profile().toString())
                 .doesNotContain(rig.cpu().toString()).doesNotContain(rig.gpu().toString()).doesNotContain("Gizli SSD")
                 .doesNotContain("SN-GIZLI");
         assertThat(card.get("hardware").get("gpuName").asString()).isEqualTo("RTX 3060");
         assertThat(card.get("avgFps").asDouble()).isEqualTo(75.0);
         assertThat(card.get("matchReasons").size()).isZero();
         assertThat(card.get("mine").asBoolean()).isFalse();
+        // Engel kararı izleyiciye göre verilsin diye User'a izleyicinin kendi Bearer'ı iletilir.
+        assertThat(PerformancePeerDoubles.lastUserViewer()).isEqualTo(viewer);
+    }
+
+    @Test
+    void authorWhoseUserCardIsWithheldHasNoIdentifierInTheResponse() throws Exception {
+        var hidden = rig(UUID.randomUUID(), UUID.randomUUID());
+        var shown = rig(UUID.randomUUID(), UUID.randomUUID());
+        UUID game = game("Elden Ring");
+        publish(hidden, game, 201);
+        publish(shown, game, 201);
+        // User toplu kartı engelli, yasaklı veya silinmiş hesabı izleyiciye döndürmez.
+        PerformancePeerDoubles.hideUser(hidden.account());
+        var body = mvc.perform(get(EXPERIENCES + "?gameId=" + game).header("Authorization", bearer(UUID.randomUUID())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain(hidden.account().toString()).contains(shown.account().toString());
+        var items = json.readTree(body).get("items");
+        assertThat(items.size()).isEqualTo(2);
+        int withheld = 0;
+        for (JsonNode item : items) {
+            if (item.get("authorId").isNull()) withheld++;
+        }
+        assertThat(withheld).isEqualTo(1);
+    }
+
+    @Test
+    void unreachableUserHidesOtherAuthorsButKeepsTheViewersOwnIdentifier() throws Exception {
+        var viewer = rig(UUID.randomUUID(), UUID.randomUUID());
+        var other = rig(UUID.randomUUID(), UUID.randomUUID());
+        UUID game = game("Stardew Valley");
+        publish(viewer, game, 201);
+        publish(other, game, 201);
+        PerformancePeerDoubles.forceUser(503, null);
+        var body = mvc.perform(get(EXPERIENCES + "?gameId=" + game).header("Authorization", bearer(viewer.account())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain(other.account().toString());
+        for (JsonNode item : json.readTree(body).get("items")) {
+            if (item.get("mine").asBoolean()) {
+                assertThat(item.get("authorId").asString()).isEqualTo(viewer.account().toString());
+            } else {
+                assertThat(item.get("authorId").isNull()).isTrue();
+            }
+        }
     }
 
     @Test

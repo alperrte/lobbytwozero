@@ -25,7 +25,7 @@ export function PlayerSuggestionCard({ view, compact = false }: { view: PlayerSu
   const avatarUrl = profile?.avatarPath ? apiUrl(profile.avatarPath as `/${string}`) : null;
   const username = profile?.username && profile.username !== name ? profile.username : null;
 
-  return <article aria-labelledby={titleId} className={cn(panelClass, "flex min-w-0 flex-col gap-4", compact ? "p-3" : "p-4")}>
+  return <article aria-labelledby={titleId} className={cn(panelClass, "flex h-full min-w-0 flex-col gap-4", compact ? "p-3" : "p-4")}>
     <div className="flex min-w-0 items-center gap-3">
       <Avatar seed={suggestion.userId} imageUrl={avatarUrl} size={compact ? "sm" : "md"} ring={!compact} />
       <div className="min-w-0">

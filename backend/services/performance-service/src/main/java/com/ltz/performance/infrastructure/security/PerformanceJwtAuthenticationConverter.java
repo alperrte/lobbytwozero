@@ -12,6 +12,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/**
+ * Kullanıcı token'ını ({@code at+jwt}) kimliğe çevirir. Yalnız bilinen roller yetkiye dönüşür; bilinmeyen ya da biçimi
+ * bozuk rol talepleri sessizce yok sayılır.
+ */
 @Component
 public class PerformanceJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     private static final Set<String> ROLES = Set.of("PLAYER", "CONTENT_CREATOR", "GAME_DEVELOPER", "MODERATOR", "ADMIN");

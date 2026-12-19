@@ -44,6 +44,34 @@ class SteamRequestBudgetTest {
         assertEquals("inner", ProviderPriority.essential(() -> ProviderPriority.essential(() -> "inner")));
         assertFalse(ProviderPriority.isEssential());
     }
+
+    @Test void achievementLimitPreservesOtherWorkAndResetsAtMidnight() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-16T23:59:00Z"));
+        SteamRequestBudget budget = new SteamRequestBudget(clock, 100, 40);
+        budget.acquireAchievement();
+        clock.now = clock.now.plusSeconds(1);
+        budget.acquireAchievement();
+        clock.now = clock.now.plusSeconds(1);
+
+        var stopped = assertThrows(ProviderException.class, budget::acquireAchievement);
+        assertEquals(58, stopped.retryAfter().toSeconds());
+        assertDoesNotThrow(budget::acquire);
+
+        clock.now = Instant.parse("2026-12-17T00:00:00Z");
+        assertDoesNotThrow(budget::acquireAchievement);
+    }
+
+    @Test void steamRetryAfterAlsoPausesOtherBackgroundWork() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-16T12:00:00Z"));
+        SteamRequestBudget budget = new SteamRequestBudget(clock, 100, 40);
+        budget.honorRateLimit(java.time.Duration.ofSeconds(45));
+
+        assertFalse(budget.backgroundAllowed());
+        assertEquals(45, assertThrows(ProviderException.class, budget::acquireAchievement).retryAfter().toSeconds());
+        clock.now = clock.now.plusSeconds(45);
+        assertTrue(budget.backgroundAllowed());
+        assertDoesNotThrow(budget::acquireAchievement);
+    }
     private static class MutableClock extends Clock {
         private Instant now;
         MutableClock(Instant now) { this.now=now; }

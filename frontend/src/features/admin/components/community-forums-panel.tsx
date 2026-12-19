@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { communityAdminApi, ForumCreateForm, type CommunityForum } from "@/features/community";
 import { Select } from "@/shared/components/ui/select";
 import { adminErrorMessage } from "../services/admin-errors";
-import { ModerationForm } from "./community-reports-panel";
+import { ModerationForm } from "./moderation-form";
 import { formatDate } from "./deletion-requests-panel";
 import { errorClass, inputClass, labelClass, linkButton, okClass, outlineButton, primaryButton } from "./ui";
 
@@ -156,7 +156,7 @@ function ForumRow({ forum, onChanged }: { forum: CommunityForum; onChanged: (for
         <div className="mt-4 border-t border-border pt-4">
           <ModerationForm
             actions={[hidden ? "RESTORE" : "HIDE"]}
-            submit={(action, reason) => communityAdminApi.moderateForum(forum.id, action as "HIDE" | "RESTORE", reason)}
+            submit={(action, reason) => communityAdminApi.moderateForum(forum.id, action, reason)}
             onDone={(action, next) => {
               onChanged(next);
               setMode("closed");

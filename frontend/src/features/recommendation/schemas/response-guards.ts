@@ -7,8 +7,6 @@ import {
   assistantTopics,
   checkFields,
   checkStatuses,
-  compatibilityReasons,
-  compatibilityStatuses,
   feedbackValues,
   fpsConfidences,
   fpsStatuses,
@@ -17,13 +15,11 @@ import {
   runStatuses,
   suitabilities,
   type AssistantResponse,
-  type CompatibleGame,
   type EventRecommendations,
   type EventSuggestion,
   type FpsAssessment,
   type FpsEvidence,
   type HardwareAssessment,
-  type HardwareCompatibleResult,
   type ItemFeedback,
   type LevelAssessment,
   type PlayerRecommendations,
@@ -105,7 +101,7 @@ export function parseRunPage(value: unknown): RunPage {
   return {
     items: arr(r.items, (entry) => {
       const item = obj(entry);
-      return { runId: str(item.runId), algorithmVersion: str(item.algorithmVersion), createdAt: str(item.createdAt), resultCount: int(item.resultCount) };
+      return { runId: str(item.runId), algorithmVersion: str(item.algorithmVersion), createdAt: str(item.createdAt), genre: optStr(item.genre), platform: optStr(item.platform), resultCount: int(item.resultCount) };
     }),
     nextCursor: optStr(r.nextCursor)
   };
@@ -117,30 +113,6 @@ export function parseFeedback(value: unknown): ItemFeedback {
     itemId: str(r.itemId),
     value: r.value === null || r.value === undefined ? null : oneOf(feedbackValues, r.value),
     version: int(r.version)
-  };
-}
-
-function parseCompatibleGame(value: unknown): CompatibleGame {
-  const r = obj(value);
-  return {
-    gameId: str(r.gameId),
-    affinity: int(r.affinity),
-    matchedGenres: strings(r.matchedGenres),
-    compatibility: oneOf(compatibilityStatuses, r.compatibility),
-    reason: oneOf(compatibilityReasons, r.reason)
-  };
-}
-
-export function parseHardwareCompatible(value: unknown): HardwareCompatibleResult {
-  const r = obj(value);
-  return {
-    algorithmVersion: str(r.algorithmVersion),
-    createdAt: str(r.createdAt),
-    hardwareProfileId: str(r.hardwareProfileId),
-    platform: str(r.platform),
-    items: arr(r.items, parseCompatibleGame),
-    excludedBelowMinimum: int(r.excludedBelowMinimum),
-    limitations: strings(r.limitations)
   };
 }
 

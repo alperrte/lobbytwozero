@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Topluluk deneyimleri için JPA deposu; sahiplik sorgu içinde zorlanır.
+ */
 public interface PerformanceExperienceRepository extends JpaRepository<PerformanceExperience, UUID> {
     /** Sahiplik sorguya gömülüdür: yabancı kayıt ile olmayan kayıt aynı şekilde "yok" döner (IDOR). */
     Optional<PerformanceExperience> findByIdAndUserId(UUID id, UUID userId);

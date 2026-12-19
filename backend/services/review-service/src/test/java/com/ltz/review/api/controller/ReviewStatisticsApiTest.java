@@ -73,6 +73,21 @@ class ReviewStatisticsApiTest {
                 .params(UUID.randomUUID(), owner, game, value).update();
     }
 
+    @Test void halfStarRatingsFallIntoTheCeilingStarBucketAndAverageKeepsHalves() throws Exception {
+        for (String value : List.of("0.5", "1", "7", "7.5", "10"))
+            jdbc.sql("INSERT INTO game_ratings (id,user_id,game_id,rating,created_at,updated_at) VALUES (?,?,?,?,now(),now())")
+                    .params(UUID.randomUUID(), UUID.randomUUID(), game, new BigDecimal(value)).update();
+        var ratings = stats().get("ratings");
+        assertEquals(5, ratings.get("ratingCount").asLong());
+        assertEquals(0, new BigDecimal("5.20").compareTo(ratings.get("averageRating").decimalValue()));
+        var counts = new long[10];
+        for (var bucket : ratings.get("distribution")) counts[bucket.get("rating").asInt() - 1] = bucket.get("userCount").asLong();
+        assertEquals(2L, counts[0]);
+        assertEquals(1L, counts[6]);
+        assertEquals(1L, counts[7]);
+        assertEquals(1L, counts[9]);
+    }
+
     void recommendation(UUID owner, boolean value) {
         jdbc.sql("INSERT INTO game_recommendations (id,user_id,game_id,recommended,created_at,updated_at) VALUES (?,?,?,?,now(),now())")
                 .params(UUID.randomUUID(), owner, game, value).update();

@@ -43,6 +43,8 @@ public class OutboxDispatcher {
 	private final Duration baseBackoff;
 	private final Duration lease;
 	private final JsonMapper jsonMapper = JsonMapper.builder().build();
+	@Value("${ltz.outbox.relay.event-type:}")
+	private String eventType = "";
 	private Instant lastPurge = Instant.EPOCH;
 
 	public OutboxDispatcher(OutboxStore store, EventDeliveryPort delivery, Clock clock,
@@ -62,7 +64,9 @@ public class OutboxDispatcher {
 	/** Bir parti işler; teslim edilen olay sayısını döndürür. */
 	public int dispatchBatch() {
 		Instant now = Instant.now(clock);
-		List<OutboxRecord> claimed = store.claimDue(now, batchSize, now.plus(lease));
+		List<OutboxRecord> claimed = eventType.isBlank()
+				? store.claimDue(now, batchSize, now.plus(lease))
+				: store.claimDue(now, batchSize, now.plus(lease), eventType);
 		int delivered = 0;
 		for (OutboxRecord event : claimed) {
 			if (deliverOne(event)) {

@@ -22,6 +22,7 @@ public @interface HalfStepRating {
     Class<?>[] groups() default { };
     Class<? extends Payload>[] payload() default { };
 
+    /** Null değeri geçerli sayar (zorunluluk ayrıca {@code @NotNull} ile verilir); doluysa puan kuralını uygular. */
     class Validator implements ConstraintValidator<HalfStepRating, BigDecimal> {
         @Override
         public boolean isValid(BigDecimal value, ConstraintValidatorContext context) {

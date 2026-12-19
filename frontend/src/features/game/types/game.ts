@@ -81,7 +81,18 @@ export type CatalogStatus = {
   nextAttemptAt: string | null;
 };
 
-export type Achievement = { id: string; title: string; description: string | null };
+export type Achievement = {
+  id: string;
+  title: string;
+  description: string | null;
+  titleTr?: string | null;
+  descriptionTr?: string | null;
+  hidden?: boolean;
+  iconUrl?: string | null;
+  lockedIconUrl?: string | null;
+  globalPercent?: number | null;
+};
+export type AchievementSyncState = "AVAILABLE" | "EMPTY" | "UNSUPPORTED" | "PENDING" | "SYNCING" | "UNAVAILABLE" | "STALE";
 export type GameModule = {
   gameId: string;
   type: ModuleType;
@@ -90,6 +101,7 @@ export type GameModule = {
   page: number;
   size: number;
   totalElements: number | null;
+  achievementSync?: { state: AchievementSyncState; lastSuccessfulSyncAt: string | null };
   contentSource?: { service: string; listPath: string };
 };
 
@@ -109,9 +121,10 @@ export type CommunityDetail = CommunitySummary & {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  images?: { id: string; contentUrl: string }[];
 };
 export type ModulePage =
-  | { kind: "achievements"; items: Achievement[]; totalElements: number; page: number; size: number }
+  | { kind: "achievements"; items: Achievement[]; syncState?: AchievementSyncState; totalElements: number; page: number; size: number }
   | ({ kind: "community" } & CommunityPage);
 
 export type GameResource =
@@ -136,7 +149,7 @@ export type GameResource =
   | { kind: "detail"; gameId: string; lang?: string }
   | { kind: "dlc"; gameId: string; page: number }
   | { kind: "module"; gameId: string; type: ModuleType; page: number }
-  | { kind: "content"; gameId: string; contentId: string };
+  | { kind: "content"; gameId: string; contentId: string; type?: ModuleType };
 
 /** `GET /api/v1/game/terms`: yalnız public katalogdaki (ACTIVE + MAIN_GAME) oyunlara bağlı terimler. `code` filtre değeridir. */
 /** `GET /api/v1/game/games/{id}/dlc`: ana oyunun aktif DLC'leri (çıkış tarihi yeni olan önce). */

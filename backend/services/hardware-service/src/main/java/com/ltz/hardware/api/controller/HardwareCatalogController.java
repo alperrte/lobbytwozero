@@ -4,6 +4,7 @@ import com.ltz.hardware.api.dto.request.ArchiveCatalogEntryRequest;
 import com.ltz.hardware.api.dto.request.CreateHardwareBrandRequest;
 import com.ltz.hardware.api.dto.request.CreateHardwareProductRequest;
 import com.ltz.hardware.api.dto.request.HardwareCatalogFilter;
+import com.ltz.hardware.api.dto.request.PagingLimits;
 import com.ltz.hardware.api.dto.request.UpdateHardwareBrandRequest;
 import com.ltz.hardware.api.dto.request.UpdateHardwareProductRequest;
 import com.ltz.hardware.api.dto.response.HardwareBrandResponse;
@@ -19,9 +20,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.propertyeditors.CustomCollectionEditor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
@@ -34,9 +40,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * HW-10/HW-11: Marka ve genel ürün (model) kataloğunun yönetimi, filtreli listesi ve filtre seçenekleri (facet).
+ * Okuma (GET) her doğrulanmış kullanıcıya açıktır; marka ve ürün oluşturma, güncelleme ve arşivleme katalog
+ * yazma yetkisi ({@code hardware:catalog:write}) ister. Bu ayrım güvenlik yapılandırmasında HTTP yöntemine göre
+ * yapılır.
+ */
 @RestController
 @RequestMapping("/api/v1/hardware/catalog")
 public class HardwareCatalogController {
+    /** Facet değerleri nadiren değiştiği için yanıtın özel önbellekte tutulabileceği süre. */
+    private static final Duration FACETS_CACHE_MAX_AGE = Duration.ofMinutes(5);
+
     private final HardwareBrandService brands;
     private final HardwareCatalogService products;
     private final HardwareCatalogFacetService facets;
@@ -77,8 +92,8 @@ public class HardwareCatalogController {
     @GetMapping("/brands")
     @Operation(summary = "HW-10: Aktif markaları sabit sıralı sayfalar")
     public ResponseEntity<HardwareCatalogPageResponse<HardwareBrandResponse>> brands(
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size) {
         return ok(brands.list(page, size));
     }
 
@@ -112,8 +127,8 @@ public class HardwareCatalogController {
     @Operation(summary = "HW-11: Aktif modelleri model, marka, kategori ve kayıtlı teknik alanlarla filtreler")
     public ResponseEntity<HardwareCatalogPageResponse<HardwareProductResponse>> products(
             @Valid @ModelAttribute HardwareCatalogFilter filter,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE) @Min(0) @Max(PagingLimits.MAX_PAGE) int page,
+            @RequestParam(defaultValue = PagingLimits.DEFAULT_PAGE_SIZE) @Min(1) @Max(PagingLimits.MAX_PAGE_SIZE) int size,
             @RequestParam(defaultValue = "false") boolean discovery) {
         return ok(products.list(filter, page, size, discovery));
     }
@@ -121,7 +136,7 @@ public class HardwareCatalogController {
     @GetMapping("/facets")
     @Operation(summary = "HW-11: Kategorideki kayitli teknik degerleri filtre secenekleri olarak listeler")
     public ResponseEntity<HardwareCatalogFacetsResponse> facets(@RequestParam ComponentCategory category) {
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePrivate())
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(FACETS_CACHE_MAX_AGE).cachePrivate())
                 .body(facets.facets(category));
     }
 
@@ -130,9 +145,8 @@ public class HardwareCatalogController {
      * (yonga adı gibi değerler virgül taşıyabilir).
      */
     @InitBinder
-    void keepCommasInsideListValues(org.springframework.web.bind.WebDataBinder binder) {
-        binder.registerCustomEditor(java.util.List.class,
-                new org.springframework.beans.propertyeditors.CustomCollectionEditor(java.util.ArrayList.class));
+    void keepCommasInsideListValues(WebDataBinder binder) {
+        binder.registerCustomEditor(List.class, new CustomCollectionEditor(ArrayList.class));
     }
 
     private static <T> ResponseEntity<T> ok(T value) {

@@ -25,27 +25,23 @@ test("merkez → oyun → puan → tavsiye → inceleme yaz → detay → düzen
   await expect(main.getByRole("link", { name: "Fixture Yazar" })).toHaveAttribute("href", "/tr/oyuncular/0198a3c2-0000-7d44-9a55-3f1c2b4d5e02");
   expect(world.requests.filter((entry) => entry === "POST /api/v1/user/profiles/batch")).toHaveLength(1);
 
-  // Puan: yalnız seçince kaydedilir; kayıt yokluğu 0 puan değildir.
-  await expect(main.getByText("Henüz puan vermedin.")).toBeVisible();
-  await expect(main.getByRole("button", { name: "Puanı kaydet" })).toBeDisabled();
-  await main.getByRole("radio", { name: "8 puan" }).click();
-  await main.getByRole("button", { name: "Puanı kaydet" }).click();
-  await expect(main.getByText("Puanın kaydedildi.")).toBeVisible();
-  await expect(main.getByText("8 / 10").first()).toBeVisible();
+  // Oyun sayfası kendi değerlendirmeni yalnız gösterir; kayıt yokluğu 0 puan değildir.
+  await expect(main.getByText("Henüz puan veya tavsiye vermedin.")).toBeVisible();
+  await main.getByRole("link", { name: "Puan ve tavsiye ver" }).click();
+  await expect(page).toHaveURL(`/tr/incelemeler/oyun/${gameId}/yaz`);
 
-  // Tavsiye puandan bağımsızdır.
+  // Puan (yıldız, 0,5 adımlı), tavsiye ve inceleme metni TEK formdan, tek gönderimle gider.
+  const stars = main.getByRole("slider", { name: "Oyun puanı" });
+  await stars.focus();
+  await page.keyboard.press("End");
+  for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowLeft");
+  await expect(stars).toHaveAttribute("aria-valuenow", "8");
   await main.getByRole("radio", { name: "Önermiyorum" }).click();
-  await main.getByRole("button", { name: "Tavsiyeyi kaydet" }).click();
-  await expect(main.getByText("Tavsiyen kaydedildi.")).toBeVisible();
+  await main.getByLabel("İnceleme metni").fill("İlk incelemem");
+  await main.getByRole("button", { name: "Değerlendirmeyi gönder" }).click();
+  await expect(page).toHaveURL(/\/tr\/incelemeler\/0198a3c2-9999-7d44-9a55-3f1c2b4d5e66$/);
   expect(world.rating?.rating).toBe(8);
   expect(world.recommendation?.recommended).toBe(false);
-
-  // İnceleme yaz.
-  await main.getByRole("link", { name: "İnceleme yaz" }).click();
-  await expect(page).toHaveURL(`/tr/incelemeler/oyun/${gameId}/yaz`);
-  await main.getByLabel("İnceleme metni").fill("İlk incelemem");
-  await main.getByRole("button", { name: "İncelemeyi yayınla" }).click();
-  await expect(page).toHaveURL(/\/tr\/incelemeler\/0198a3c2-9999-7d44-9a55-3f1c2b4d5e66$/);
   await expect(main.getByRole("heading", { level: 1, name: "Senin incelemen" })).toBeVisible();
   await expect(main.getByText("İlk incelemem")).toBeVisible();
 
@@ -120,9 +116,9 @@ test("kota (429) ve yarışta oluşan tekrar inceleme (409) durumlarını açık
   const field = main.getByLabel("İnceleme metni");
   await field.fill("Yazdığım uzun metin");
   world.createStatus = 429;
-  await main.getByRole("button", { name: "İncelemeyi yayınla" }).click();
+  await main.getByRole("button", { name: "Değerlendirmeyi gönder" }).click();
   await expect(main.getByText(/saniye sonra tekrar deneyebilirsin/)).toBeVisible();
-  await expect(main.getByRole("button", { name: "İncelemeyi yayınla" })).toBeDisabled();
+  await expect(main.getByRole("button", { name: "Değerlendirmeyi gönder" })).toBeDisabled();
   await expect(field).toHaveValue("Yazdığım uzun metin");
 
   // Kota dolmadan önce başka yerde inceleme oluşmuş: sunucu 409 verir, sayfa mevcut incelemeyi sunucudan okur.
@@ -131,9 +127,9 @@ test("kota (429) ve yarışta oluşan tekrar inceleme (409) durumlarını açık
   await again.fill("İkinci deneme");
   world.createStatus = 409;
   world.reviews.push({ id: "0198a3c2-8888-7d44-9a55-3f1c2b4d5e66", gameId, body: "Başka sekmede yazdığım", ownedByActor: true, version: 0, createdAt: now, updatedAt: now, likes: 0, liked: false });
-  await main.getByRole("button", { name: "İncelemeyi yayınla" }).click();
+  await main.getByRole("button", { name: "Değerlendirmeyi gönder" }).click();
   await expect(main.getByRole("link", { name: "İncelemeni aç ve düzenle" })).toBeVisible();
-  await expect(main.getByText(/Yazdığın taslak bu sayfada duruyor/)).toBeVisible();
+  await expect(main.getByLabel("İnceleme metni")).toHaveValue("İkinci deneme");
   expect(world.writes.filter((write) => write.method === "POST")).toHaveLength(2);
 });
 
@@ -189,7 +185,7 @@ test("mobil görünümde yatay taşma olmaz ve İngilizce metinler çalışır",
   await page.goto(`/en/reviews/games/${gameId}`);
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Write a review" })).toBeVisible();
-  await expect(main.getByRole("radiogroup", { name: "Game rating" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Give a rating and recommendation" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -2,14 +2,23 @@ package com.ltz.recommendation.api.exception;
 
 import com.ltz.recommendation.domain.exception.RecommendationRequestException;
 import com.ltz.recommendation.domain.exception.RecommendationUnavailableException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/**
+ * Servis hatalarını ProblemDetail biçimine çevirir; hata yanıtları da Cache-Control no-store taşır ve
+ * 429/503 için Retry-After ekler.
+ */
 @RestControllerAdvice
 public class RecommendationExceptionHandler {
+    /** Hata gövdesi de kullanıcıya özel sayılır; önbelleğe alınmaz. */
+    private static final String NO_STORE = "private, no-store";
+    private static final String RETRY_AFTER_SECONDS = "60";
+
     @ExceptionHandler(RecommendationRequestException.class)
     ResponseEntity<ProblemDetail> request(RecommendationRequestException exception) { return problem(exception.status(), exception.code()); }
 
@@ -31,8 +40,8 @@ public class RecommendationExceptionHandler {
     private static ResponseEntity<ProblemDetail> problem(int status, String code) {
         var body = ProblemDetail.forStatus(status);
         body.setProperty("code", code);
-        var response = ResponseEntity.status(status).header("Cache-Control", "private, no-store");
-        if (status == 429 || status == 503) response.header("Retry-After", "60");
+        var response = ResponseEntity.status(status).header(HttpHeaders.CACHE_CONTROL, NO_STORE);
+        if (status == 429 || status == 503) response.header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS);
         return response.body(body);
     }
 }

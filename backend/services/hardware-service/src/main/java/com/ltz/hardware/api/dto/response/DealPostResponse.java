@@ -9,9 +9,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Prices and links are user supplied and unverified; the author id is never exposed, only {@code mine}.
- * {@code viewerVoted} is true only for an upvote; {@code viewerVote} carries the direction (null without a vote).
- * {@code image} is null for posts without an image (all legacy posts); the bytes live at {@code /deal-posts/{id}/image}.
+ * Fiyatlar ve bağlantılar kullanıcı girdisidir, doğrulanmamıştır; yazar kimliği dönmez, yalnız {@code mine} döner.
+ * {@code viewerVoted} yalnız olumlu oyda true'dur; {@code viewerVote} yönü taşır (oy yoksa null).
+ * {@code image} görselsiz gönderilerde (tüm eski gönderiler) null'dır; baytlar {@code /deal-posts/{id}/image}'dadır.
  */
 public record DealPostResponse(UUID id, DealCategory category, String title, String body, String sourceName,
         String sourceUrl, BigDecimal oldPrice, BigDecimal newPrice, DealCurrency currency, Instant endsAt,

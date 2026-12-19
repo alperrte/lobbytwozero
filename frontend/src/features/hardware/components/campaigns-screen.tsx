@@ -14,10 +14,14 @@ import { ViewToggle } from "@/shared/components/ui/view-toggle";
 import { DealCard, DealCardSkeleton, type DealView } from "./deal-card";
 import { DealReportForm } from "./deal-form";
 import { DealToast } from "./deal-toast";
-import { ovalButton, ovalPrimaryButton, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
+import { hardwareButtonClass } from "./hardware-button";
+import { HardwareToolbar } from "./hardware-toolbar";
+import { ovalButton, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
 
-
-/** Kampanyalar: kullanıcı gönderili forum; liste ve detay oturum gerektirir. */
+/**
+ * Kampanyalar: kullanıcı gönderili forum; liste ve detay oturum gerektirir. Araç çubuğu katalogla ortaktır: kategori ve
+ * sıralama aşağı açılan paneldedir, görünür sonuç sayısı yoktur (ekran okuyucuya nazik duyuru yapılır).
+ */
 export function CampaignsScreen() {
   const t = useTranslations("Hardware");
   const search = useSearchParams();
@@ -36,7 +40,9 @@ export function CampaignsScreen() {
   const [toast, setToast] = useState<string>();
   const clearToast = useCallback(() => setToast(undefined), []);
   const remove = useHardwareMutation();
+  const [panelOpen, setPanelOpen] = useState(false);
   const filtered = Boolean(category || q || sort !== "NEW");
+  const activeFilters = (category ? 1 : 0) + (sort === "NEW" ? 0 : 1);
 
   function go(next: { sort?: DealSort; category?: DealCategory | ""; q?: string; page?: number }) {
     const merged = { sort, category: category ?? "", q, page, ...next };
@@ -54,29 +60,29 @@ export function CampaignsScreen() {
   const gridClass = view === "grid" ? "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4" : "grid gap-4";
 
   return <div className="@container min-w-0 space-y-5">
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-primary"><Icon name="tag" className="size-5" /></span>
-      <div className="min-w-0 flex-1">
-        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{t("campaigns.title")}</h1>
-        <p className="text-sm text-text-secondary">{t("deals.headerDescription")}</p>
-      </div>
-      {result.data ? <Link href="/hardware/campaigns/new" className={`${ovalPrimaryButton} w-full sm:w-auto`}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
-    </header>
-
-    <div className="flex flex-wrap items-center gap-3">
-      <form className="min-w-0 w-full @md:w-72" onSubmit={onSearch} role="search">
+    <h1 className="sr-only">{t("campaigns.title")}</h1>
+    <HardwareToolbar
+      filter={{ open: panelOpen, onToggle: () => setPanelOpen((open) => !open), panelId: "deal-filter-panel", label: t("catalog.filters"), count: activeFilters }}
+      search={<form onSubmit={onSearch} role="search">
         <SearchField key={q} label={t("deals.search")} name="q" placeholder={t("deals.search")} defaultValue={q} maxLength={80} />
-      </form>
-      <Select aria-label={t("deals.categoryFilter")} className="w-full @md:w-52" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
-        options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
-      <Select aria-label={t("deals.sortLabel")} className="w-full @md:w-52" value={sort} onChange={(value) => go({ sort: value as DealSort, page: 0 })}
-        options={dealSorts.map((value) => ({ value, label: t(`deals.sorts.${value}`) }))} />
-      <div className="ms-auto flex items-center gap-3">
-        {result.data ? <p className="text-sm text-text-secondary" role="status">{t("deals.results", { count: result.data.totalElements })}</p> : null}
-        {filtered ? <button type="button" className={ovalButton} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
-        <ViewToggle value={view} onChange={setView} groupLabel={t("deals.viewLabel")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} />
-      </div>
-    </div>
+      </form>}
+      actions={result.data ? <Link href="/hardware/campaigns/new" className={hardwareButtonClass({ variant: "primary", size: "compact" })}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
+      views={<div className="w-44 shrink-0"><ViewToggle value={view} onChange={setView} groupLabel={t("deals.viewLabel")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} fill /></div>}
+      panel={<div className="mt-3 flex flex-wrap items-end gap-4 rounded-2xl border border-border bg-surface p-4">
+        <div className="grid w-full gap-1.5 sm:w-60">
+          <span id="deal-filter-category" className="text-sm font-medium">{t("deals.categoryFilter")}</span>
+          <Select aria-labelledby="deal-filter-category" value={category ?? ""} onChange={(value) => go({ category: value as DealCategory | "", page: 0 })}
+            options={[{ value: "", label: t("deals.allCategories") }, ...dealCategories.map((value) => ({ value, label: t(`deals.categories.${value}`) }))]} />
+        </div>
+        <div className="grid w-full gap-1.5 sm:w-60">
+          <span id="deal-filter-sort" className="text-sm font-medium">{t("deals.sortLabel")}</span>
+          <Select aria-labelledby="deal-filter-sort" value={sort} onChange={(value) => go({ sort: value as DealSort, page: 0 })}
+            options={dealSorts.map((value) => ({ value, label: t(`deals.sorts.${value}`) }))} />
+        </div>
+        {filtered ? <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact" })} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
+      </div>}
+    />
+    <p role="status" aria-live="polite" className="sr-only">{result.data ? t("deals.results", { count: result.data.totalElements }) : ""}</p>
 
     {result.loading && !result.data ? <div className={gridClass} aria-busy="true" aria-label={t("common.loading")}>
       {Array.from({ length: view === "grid" ? 8 : 4 }, (_, index) => <DealCardSkeleton key={index} view={view} />)}

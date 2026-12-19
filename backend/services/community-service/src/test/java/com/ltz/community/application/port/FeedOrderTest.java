@@ -41,22 +41,29 @@ class FeedOrderTest {
 
 	@Test
 	void newestAndOldestTogetherAreContradictory() {
-		assertThatThrownBy(() -> FeedOrder.of(List.of(PostSort.NEWEST, PostSort.OLDEST)))
+		List<PostSort> newestThenOldest = List.of(PostSort.NEWEST, PostSort.OLDEST);
+		List<PostSort> bothAfterLikes = List.of(PostSort.MOST_LIKED, PostSort.OLDEST, PostSort.NEWEST);
+
+		assertThatThrownBy(() -> FeedOrder.of(newestThenOldest))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("cannot be combined");
-		assertThatThrownBy(() -> FeedOrder.of(List.of(PostSort.MOST_LIKED, PostSort.OLDEST, PostSort.NEWEST)))
+		assertThatThrownBy(() -> FeedOrder.of(bothAfterLikes))
 				.isInstanceOf(InvalidPostQueryException.class);
 	}
 
 	@Test
 	void repeatedMissingOrTooManyCriteriaAreRejected() {
-		assertThatThrownBy(() -> FeedOrder.of(List.of(PostSort.MOST_LIKED, PostSort.MOST_LIKED)))
+		List<PostSort> repeated = List.of(PostSort.MOST_LIKED, PostSort.MOST_LIKED);
+		List<PostSort> withMissing = Arrays.asList(PostSort.MOST_LIKED, null);
+		List<PostSort> five = List.of(PostSort.MOST_LIKED, PostSort.MOST_REPOSTED, PostSort.POPULAR, PostSort.NEWEST,
+				PostSort.OLDEST);
+
+		assertThatThrownBy(() -> FeedOrder.of(repeated))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("only once");
-		assertThatThrownBy(() -> FeedOrder.of(Arrays.asList(PostSort.MOST_LIKED, null)))
+		assertThatThrownBy(() -> FeedOrder.of(withMissing))
 				.isInstanceOf(InvalidPostQueryException.class);
-		assertThatThrownBy(() -> FeedOrder.of(List.of(PostSort.MOST_LIKED, PostSort.MOST_REPOSTED, PostSort.POPULAR,
-				PostSort.NEWEST, PostSort.OLDEST)))
+		assertThatThrownBy(() -> FeedOrder.of(five))
 				.isInstanceOf(InvalidPostQueryException.class)
 				.hasMessageContaining("At most");
 	}

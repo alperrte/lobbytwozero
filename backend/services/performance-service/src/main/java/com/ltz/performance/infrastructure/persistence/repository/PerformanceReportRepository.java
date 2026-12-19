@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Oturum raporları için JPA deposu; sahiplik sorgu içinde zorlanır.
+ */
 public interface PerformanceReportRepository extends JpaRepository<PerformanceReport, UUID> {
     /** Sahiplik sorguya gömülüdür: yabancı rapor ile olmayan rapor aynı şekilde "yok" döner (IDOR). */
     Optional<PerformanceReport> findBySessionIdAndUserId(UUID sessionId, UUID userId);

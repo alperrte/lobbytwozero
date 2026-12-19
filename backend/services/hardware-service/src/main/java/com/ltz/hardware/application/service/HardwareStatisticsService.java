@@ -12,6 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Kullanıcının profil ve bileşen istatistikleri. Tek REPEATABLE_READ anlık görüntüsünde hesaplanır; boş
+ * cihaz türleri ve kategoriler 0 ile doldurulur. RAM/depolama toplamı yalnız kapasitesi bilinen adetleri sayar,
+ * kapasitesi bilinmeyen adetler ayrı raporlanır.
+ */
 @Service
 public class HardwareStatisticsService {
     private final HardwareProfileRepository profiles;
@@ -26,6 +31,7 @@ public class HardwareStatisticsService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    /** Cihaz türü ve kategori sayımlarını toplar; RAM ve depolama kapasite toplamları yalnız RAM/STORAGE kategorilerinden alınır. */
     public HardwareStatisticsResponse statistics() {
         var userId = actor.requireUserId();
         var devices = new EnumMap<DeviceType, Long>(DeviceType.class);

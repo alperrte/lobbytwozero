@@ -11,8 +11,6 @@ export {
   communityAdminApi,
   MODERATION_REASON_MAX,
   type AdminForumPage,
-  type AdminReportGroup,
-  type AdminReportQueue,
   type AdminTarget,
   type ContentStatus,
   type ModerationAction,

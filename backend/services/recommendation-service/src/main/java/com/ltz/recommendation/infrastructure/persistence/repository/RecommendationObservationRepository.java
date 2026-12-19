@@ -8,6 +8,10 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Kimliksiz ölçüm kayıtları için JPA deposu; yazma idempotenttir (ON CONFLICT DO NOTHING), süresi
+ * dolanlar 1000'lik gruplarla silinir.
+ */
 public interface RecommendationObservationRepository extends JpaRepository<RecommendationObservation, UUID> {
     @Modifying
     @Query(value = """

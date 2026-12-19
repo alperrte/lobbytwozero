@@ -15,6 +15,7 @@ import { GameModules } from "./game-modules";
 import { GamePrices } from "./game-prices";
 import { formatReleaseDate } from "./game-rating";
 import { GameSectionNav } from "./game-section-nav";
+import { LibraryFavoriteButton } from "@/features/library/components/library-favorite-button";
 import { GameSessionActions } from "./game-session-actions";
 import { GameStatus } from "./game-status";
 import { cn } from "@/shared/utils/cn";
@@ -72,7 +73,10 @@ export function GameDetail({ gameId }: { gameId: string }) {
             {detail.metadata.adult === true && <Badge tone="warning">{t("adultBadge")}</Badge>}
             <Badge tone={coverage === "FULL" ? "success" : "neutral"}>{t(`coverage.${coverage}`)}</Badge>
           </div>
-          <h1 className="font-display text-3xl font-semibold text-balance [overflow-wrap:anywhere] sm:text-5xl">{detail.game.title}</h1>
+          <div className="flex items-start gap-3">
+            <h1 className="min-w-0 font-display text-3xl font-semibold text-balance [overflow-wrap:anywhere] sm:text-5xl">{detail.game.title}</h1>
+            <LibraryFavoriteButton gameId={gameId} className="mt-1 shrink-0 sm:mt-2" />
+          </div>
           {detail.metadata.delisted === true && <p role="note" data-testid="delisted-notice" className="rounded-panel border border-warning/60 bg-surface p-4 text-sm">{t("delistedNotice")}</p>}
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div><dt className="text-text-secondary">{t("releaseDate")}</dt><dd className="mt-1">{date ? <time dateTime={detail.releaseDate ?? undefined}>{date}</time> : t("releaseUnknown")}</dd></div>
@@ -86,7 +90,7 @@ export function GameDetail({ gameId }: { gameId: string }) {
       <nav aria-label={t("pageSections")} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 [scrollbar-width:thin]">
         {sections.map((id) => <a key={id} href={`#game-${id}`} className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-4 text-sm font-semibold text-text-secondary hover:border-control-border hover:text-text-primary focus-visible:border-primary">{t(`sections.${id}`)}</a>)}
       </nav>
-      <section id="game-overview" aria-labelledby="game-overview-title" className="scroll-mt-32 space-y-4">
+      <section id="game-overview" aria-labelledby="game-overview-title" className="scroll-mt-32 space-y-4 rounded-panel border border-border bg-surface px-6 py-6 sm:px-10 sm:py-8">
         <h2 id="game-overview-title" className="font-display text-2xl font-semibold">{t("sections.overview")}</h2>
         <Description text={detail.description} language={detail.descriptionLanguage} />
         <p className="text-sm text-text-secondary">{t("descriptionSource")}</p>

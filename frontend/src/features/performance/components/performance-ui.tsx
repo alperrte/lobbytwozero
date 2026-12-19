@@ -1,10 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { hardwareButtonClass } from "@/features/hardware";
 import { ApiHttpError } from "@/shared/lib/api/client";
 
 export const panel = "rounded-panel border border-border bg-surface p-5 sm:p-6";
-export const control = "inline-flex min-h-11 items-center justify-center rounded-control border border-control-border bg-surface px-4 py-2 text-sm font-semibold text-text-primary hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
+/** Performance düğmeleri Hardware'in tek düğme sistemini kullanır (12px yuvarlak, 44px). */
+export const control = hardwareButtonClass();
 
 export function PerformanceLoading() {
   const t = useTranslations("Performance");

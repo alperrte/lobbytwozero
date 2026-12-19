@@ -2,29 +2,14 @@ import type { Forum, ReportReason } from "../types/community.types";
 import { communityGet, communitySend } from "./community-http";
 
 /**
- * Ortak yönetim panelinin Community bölümü için istemci (\`/api/v1/community/admin/**\`). Yetki kararı Community
- * sunucusundadır (MODERATOR veya ADMIN; diğerleri 403). Yanıtlar raporlayanın ve işlemi yapan moderatörün kimliğini taşımaz.
+ * Ortak yönetim panelinin Community bölümü için istemci (\`/api/v1/community/admin/**\`): raporlanan içeriğin moderatör
+ * görünümü (salt okunur) ve forum yönetimi. Rapor kararları Admin Service'in moderasyon kuyruğunda verilir. Yetki kararı
+ * Community sunucusundadır (MODERATOR veya ADMIN; diğerleri 403). Yanıtlar raporlayanın ve moderatörün kimliğini taşımaz.
  */
 export type ModerationTargetType = "POST" | "COMMENT";
 export type ModerationAction = "HIDE" | "RESTORE" | "REMOVE" | "DISMISS";
 export type ReportStatus = "OPEN" | "RESOLVED" | "DISMISSED";
 export type ContentStatus = "VISIBLE" | "HIDDEN" | "DELETED";
-
-export type AdminReportGroup = {
-  targetType: ModerationTargetType;
-  targetId: string;
-  postId: string | null;
-  authorId: string | null;
-  /** İçerik artık yoksa null. */
-  targetStatus: ContentStatus | null;
-  preview: string | null;
-  reportCount: number;
-  reasons: Partial<Record<ReportReason, number>>;
-  firstReportedAt: string;
-  lastReportedAt: string;
-};
-
-export type AdminReportQueue = { items: AdminReportGroup[]; page: number; hasMore: boolean };
 
 export type AdminTarget = {
   targetType: ModerationTargetType;
@@ -57,14 +42,8 @@ function query(params: Record<string, string | number | null | undefined>): stri
 }
 
 export const communityAdminApi = {
-  reportQueue(filter: { status?: ReportStatus; targetType?: ModerationTargetType | null; page?: number; size?: number }, signal?: AbortSignal) {
-    return communityGet<AdminReportQueue>(`${base}/reports${query({ status: filter.status, targetType: filter.targetType, page: filter.page, size: filter.size })}`, signal);
-  },
   target(targetType: ModerationTargetType, targetId: string, signal?: AbortSignal) {
     return communityGet<AdminTarget>(`${base}/targets/${targetType}/${targetId}`, signal);
-  },
-  moderate(targetType: ModerationTargetType, targetId: string, action: ModerationAction, reason: string) {
-    return communitySend<AdminTarget>(`${base}/targets/${targetType}/${targetId}/actions`, "POST", { action, reason });
   },
   forums(filter: { status?: Forum["status"] | null; page?: number; size?: number }, signal?: AbortSignal) {
     return communityGet<AdminForumPage>(`${base}/forums${query({ status: filter.status, page: filter.page, size: filter.size })}`, signal);

@@ -6,6 +6,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Katalog kaydını arşivler; iyimser kilit sürümü ve denetim kaydı için gerekçe (kontrol karakteri ve açı parantezi
+ * içermez) ister.
+ */
 public record ArchiveCatalogEntryRequest(
         @NotNull @PositiveOrZero Long version,
         @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String reason) { }

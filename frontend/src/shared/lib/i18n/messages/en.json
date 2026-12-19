@@ -1,28 +1,50 @@
 {
+  "AdminModeration": {
+    "title": "Community moderation",
+    "reports": "{count, plural, one {# report} other {# reports}}",
+    "author": "Author ID {id}",
+    "post": "Community post {id}",
+    "comment": "Community comment {id}",
+    "game": "Open game",
+    "OPEN": "Visible",
+    "RESOLVED": "Hidden",
+    "HIDE": "Hide post",
+    "RESTORE": "Restore post",
+    "DISMISSED": "Report dismissed",
+    "HIDE_COMMENT": "Hide comment",
+    "RESTORE_COMMENT": "Restore comment",
+    "DISMISS": "Dismiss report",
+    "reason": "Decision reason",
+    "queued": "Waiting for Community to apply the decision.",
+    "deliveryFailed": "The last decision could not be delivered to Community and was cancelled. You can decide again.",
+    "ownContent": "You cannot decide on your own post.",
+    "ownComment": "You cannot decide on your own comment.",
+    "accepted": "Decision recorded.",
+    "failed": "The decision could not be recorded. Refresh and try again.",
+    "refresh": "Refresh cases",
+    "loading": "Loading cases…",
+    "loadFailed": "Cases could not be loaded.",
+    "empty": "No moderation cases on this page.",
+    "forbidden": "A moderator or administrator account is required.",
+    "reveal": "Reveal post preview",
+    "closePreview": "Hide preview",
+    "previewUnavailable": "The post preview is unavailable.",
+    "revealComment": "Reveal comment preview",
+    "commentPreviewUnavailable": "The comment preview is unavailable.",
+    "openComment": "Open the comment in its post",
+    "pagination": "Case pages",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "Library": {
     "cover": "Game cover for {title}",
     "titles": {
       "all": "My Game Library",
-      "favorites": "My Favorite Games",
-      "completed": "My Completed Games",
       "add": "Add a Game to Your Library",
-      "privacy": "Library Privacy",
-      "profile": "Player Library"
-    },
-    "descriptions": {
-      "all": "Keep your games together, choose favorites and track the games you finish.",
-      "favorites": "Games you want to return to. Removing a favorite keeps it in your collection.",
-      "completed": "The games you have finished. Completion is independent of favorites.",
-      "add": "Choose a game from the LTZ catalogue for your collection.",
-      "privacy": "Choose who can see your library.",
-      "profile": "Only collection information you are allowed to access is displayed."
+      "profile": "Player's Library"
     },
     "tabs": {
-      "all": "All games",
-      "favorites": "Favorites",
-      "completed": "Completed",
-      "add": "Add game",
-      "privacy": "Privacy"
+      "all": "All games"
     },
     "navigation": "Library navigation",
     "addGame": "Add Game",
@@ -61,8 +83,8 @@
     "metadataPartial": "Some game information is missing or uses last known details. Your library entries are preserved.",
     "filters": {
       "all": "All",
-      "yes": "Marked",
-      "no": "Unmarked"
+      "favorites": "Favorites",
+      "completed": "Completed"
     },
     "sort": "Sort by",
     "sorting": {
@@ -90,19 +112,6 @@
     "automaticCollection": "Marking a game as favorite or completed also adds it to your collection. Selecting it again does not create a duplicate entry.",
     "addFailureHint": "Part of the operation may have been saved. Check your collection before submitting again.",
     "checkCollection": "Check my library",
-    "visibility": "Library visibility",
-    "save": "Save",
-    "privacyHint": "User Service manages this setting. Your other privacy preferences are preserved. Viewing a library requires a session; public visibility does not grant anonymous access.",
-    "privacyReloaded": "The latest privacy settings have been reloaded.",
-    "privacySaved": "Library privacy saved.",
-    "privacy": {
-      "PUBLIC": "Public",
-      "FRIENDS": "Friends",
-      "PRIVATE": "Only me",
-      "PUBLICHint": "Signed-in players can view your library when backend access checks allow it.",
-      "FRIENDSHint": "Friends can view your library when friendship and blocking checks allow it.",
-      "PRIVATEHint": "Only you can view your collection."
-    },
     "errors": {
       "400": "The request or page information is invalid. Check your selections.",
       "401": "Your session has expired. Sign in to continue.",
@@ -116,7 +125,11 @@
       "private": "You cannot view this library. Visibility or relationship settings restrict access.",
       "decision": "Library visibility cannot be verified right now. Information is hidden to protect privacy.",
       "network": "Could not connect or the request timed out. If you made a change, check the current state before submitting again."
-    }
+    },
+    "list": "List",
+    "favoriteAdded": "Added to favorites.",
+    "favoriteRemoved": "Removed from favorites.",
+    "favoriteFailed": "Could not update the favorite. Try again."
   },
   "Review": {
     "meta": {
@@ -205,30 +218,29 @@
       "overview": "Overview",
       "reviewsLink": "Game reviews",
       "mineTitle": "Your assessment",
-      "mineDescription": "Your rating and recommendation are separate records, independent of each other and of any review text; each is saved on its own.",
-      "openMine": "Open your review"
+      "mineDescription": "Your rating and recommendation appear here. Open the write page to change them.",
+      "openMine": "Open your review",
+      "mineNone": "You have not given a rating or recommendation yet.",
+      "mineEdit": "Edit your evaluation",
+      "mineGive": "Give a rating and recommendation"
     },
     "rating": {
       "title": "Your rating",
-      "description": "A whole number from 1 to 10. You can give it without writing text.",
+      "description": "Out of 10 stars, in half-star steps. You can leave it empty.",
       "label": "Game rating",
-      "option": "{value} points",
-      "none": "You have not rated this game yet.",
-      "saved": "Your saved rating: {value} / 10",
-      "save": "Save rating",
-      "done": "Your rating was saved."
+      "none": "You have not rated this game yet",
+      "value": "{value, number} / {max, number}",
+      "clear": "Clear rating"
     },
     "recommendation": {
       "title": "Your recommendation",
-      "description": "Would you recommend this game to others? It is independent of your rating.",
+      "description": "Would you recommend this game to others? It is independent of your rating; you can leave it empty.",
       "label": "Game recommendation",
       "yes": "I recommend it",
       "no": "I don't recommend it",
       "none": "You have not given a recommendation yet.",
       "savedYes": "Your saved recommendation: I recommend it",
-      "savedNo": "Your saved recommendation: I don't recommend it",
-      "save": "Save recommendation",
-      "done": "Your recommendation was saved."
+      "savedNo": "Your saved recommendation: I don't recommend it"
     },
     "featured": {
       "title": "Featured reviews",
@@ -272,22 +284,24 @@
         "required": "The review cannot be empty.",
         "tooLong": "A review can be at most {max} characters.",
         "invalidCharacters": "The review contains unsupported control characters."
-      }
+      },
+      "optionalLabel": "Review text (optional)"
     },
     "write": {
       "title": "Write a review",
-      "description": "You can write one review for this game. You can edit or delete it later.",
+      "description": "Rating, recommendation and review text are sent together from one form. All three are optional; fill in at least one.",
       "summary": "LTZ rating {average} / 10 · {count} ratings",
       "summaryNone": "This game has not been rated yet.",
-      "submit": "Publish review",
+      "submit": "Submit evaluation",
       "duplicateHint": "You can edit your existing review instead of writing a new one.",
       "foundMine": "Open and edit my review",
       "asideTitle": "Good to know",
-      "asideIndependent": "Your rating and recommendation are independent of this text; you give them separately on the game reviews page.",
       "asideDelete": "If you delete the review, only the text is removed. Your rating and recommendation stay.",
       "asidePlain": "Reviews are shown as plain text; links and formatting do not work.",
-      "asideLink": "Give a rating and recommendation",
       "alreadyHave": "You already have a review for this game.",
+      "asideOptional": "Your rating, recommendation and text are stored independently. You can give a rating or recommendation without writing any text.",
+      "needOne": "Fill in at least one of rating, recommendation or review text.",
+      "partial": "The earlier steps were saved. If you submit again, only the remaining part is sent.",
       "draftKept": "Your draft stays on this page; it is not submitted as a new review."
     },
     "detail": {
@@ -498,10 +512,11 @@
       "items": {
         "info": "Profile info",
         "profile": "My profile",
-        "friends": "Friends",
+        "friends": "My friends",
         "account": "Account settings",
         "logout": "Log out",
-        "computers": "My computers"
+        "computers": "My computers",
+        "forYou": "For You"
       },
       "logoutConfirm": {
         "title": "You are signing out",
@@ -671,8 +686,8 @@
       "description": "Saved hardware, performance history and linked devices."
     },
     "performanceDashboard": {
-      "title": "Performance dashboard",
-      "description": "Review your own hardware profiles, saved sessions and game reports."
+      "title": "Performance",
+      "description": "Explore game performance experiences players shared on different hardware and share your own."
     },
     "forYou": {
       "title": "For You",
@@ -1120,6 +1135,33 @@
     "platforms": "Platforms",
     "modules": "Explore this game",
     "total": "{count} results",
+    "easterEgg": {
+      "communityDetail": "Open Community post",
+      "publishing": "Publishing…",
+      "published": "Easter egg published.",
+      "unauthorized": "Sign in or check your permission to publish.",
+      "add": "Share an Easter egg",
+      "title": "Title",
+      "description": "Describe the discovery",
+      "source": "Source link",
+      "publish": "Publish",
+      "manual": "Link to an HTTPS source for this game and describe the discovery in your own words. Sign in to publish.",
+      "error": "Could not publish. Check your session and source link.",
+      "empty": "There are no Easter egg submissions for this game yet.",
+      "reveal": "Reveal spoiler",
+      "image": "Easter egg image",
+      "imageUnavailable": "The image could not be loaded."
+    },
+    "hiddenAchievement": "Hidden achievement",
+    "globalAchievementPercent": "Unlocked by {percent} of players",
+    "achievementSync": {
+      "SYNCING": "Syncing Steam achievements.",
+      "EMPTY": "Steam reported no achievements for this game.",
+      "UNSUPPORTED": "This game has no supported achievement source.",
+      "PENDING": "Steam achievements have not been synced yet.",
+      "UNAVAILABLE": "Steam achievements are currently unavailable.",
+      "STALE": "Showing the last synced achievements."
+    },
     "emptyModule": "There is no visible content in this section yet.",
     "emptyCatalogue": "No games match this search. Try a different search.",
     "emptySearch": "No games match “{query}”. Change the spelling or search the Steam index.",
@@ -1154,7 +1196,7 @@
       "ACHIEVEMENTS": "Achievements",
       "GUIDES": "Guides",
       "EASTER_EGGS": "Easter eggs",
-      "EXPERIENCES": "Performance experiences"
+      "EXPERIENCES": "Player experiences"
     },
     "errors": {
       "400": "This request is invalid. Check your search or selection.",
@@ -1534,7 +1576,7 @@
     "updateNotes": "Update notes",
     "updatedAt": "Updated",
     "updatedOn": "Updated: {date}",
-    "viewGrid": "Cards",
+    "viewGrid": "Grid",
     "viewList": "List",
     "viewMode": "View",
     "yourGames": "Games you can manage",
@@ -1889,7 +1931,6 @@
       "reload": "Reload",
       "signIn": "Sign in",
       "unknown": "Unknown",
-      "noImage": "Image unavailable",
       "clear": "Clear",
       "previous": "Previous",
       "next": "Next",
@@ -1952,6 +1993,8 @@
       "brandIndependent": "Manufacturer-independent model",
       "min": "Minimum",
       "max": "Maximum",
+      "minShort": "Min",
+      "maxShort": "Max",
       "apply": "Apply filters",
       "rangeInvalid": "The maximum must not be lower than the minimum.",
       "search": "Search models",
@@ -1963,12 +2006,9 @@
       "emptyDescription": "Try changing your search or filters. Example products are never shown when the catalog is empty.",
       "brandPlaceholder": "Type a manufacturer or pick from the list",
       "brandHint": "Catalog manufacturers are suggested; the text you type is matched against manufacturer names.",
-      "technical": "Specifications",
       "anyValue": "Any",
       "gpuModel": "Model",
       "optionsUnavailable": "Options could not load; filters are unavailable for now.",
-      "showFilters": "Show filters",
-      "hideFilters": "Hide filters",
       "searchPlaceholder": "Search model or manufacturer",
       "resultsPage": "{from, number}–{to, number} of {total, number}",
       "tabsHint": "Select the category again to list all hardware."
@@ -1985,6 +2025,40 @@
       "mixedTitle": "Products are in different categories",
       "mixed": "Only products in the same category can be compared. Remove one of the products or choose again from the catalog.",
       "facts": "Only recorded specifications are compared. This table does not infer performance, compatibility or a winner.",
+      "insights": {
+        "title": "Notes by criterion",
+        "signInHint": "Sign in to see notes by criterion.",
+        "error": "Notes by criterion could not be loaded right now.",
+        "insufficient": "There is not enough reliable data to make a suggestion for these products.",
+        "leaderHigher": "Recorded {criterion} is higher: {product} ({value})",
+        "leaderLower": "Recorded {criterion} is lower: {product} ({value})",
+        "leaderPriority": "If {criterion} is your priority, {product} stands out.",
+        "basis": "Recorded values: {values}",
+        "tie": "{criterion}: recorded values are equal ({value})",
+        "mismatch": "{criterion}: the products differ ({values}); no numeric comparison was made",
+        "match": "{criterion}: the same ({value})",
+        "withheld": "{criteria}: some products have no reliable data, so no suggestion was made",
+        "criteria": {
+          "coreCount": "core count",
+          "baseClockMhz": "base clock",
+          "boostClockMhz": "boost clock",
+          "tdpWatts": "TDP",
+          "microarchitecture": "microarchitecture",
+          "vramGb": "video memory",
+          "lengthMm": "card length",
+          "chipset": "chipset",
+          "capacityGb": "capacity",
+          "dataRateMts": "data rate",
+          "trueLatencyNs": "true latency (CL × 2000 / MT/s)",
+          "memoryType": "memory type",
+          "storageType": "storage type",
+          "interfaceType": "interface",
+          "formFactor": "form factor",
+          "socket": "socket",
+          "maximumMemoryGb": "maximum memory",
+          "memorySlots": "memory slots"
+        }
+      },
       "property": "Specification",
       "components": "Compare components",
       "componentHint": "Choose two components in the same category on this page. Change component pages to view other entries.",
@@ -2031,14 +2105,10 @@
       "details": "Details (optional)",
       "reportSaved": "Report saved. Delivery to the moderation system has not been confirmed.",
       "yours": "Your review",
-      "member": "User experience",
       "unrated": "No ratings yet.",
       "summary": "{average} / 5 · {count, number} rated reviews",
       "emptyTitle": "No visible reviews yet",
       "emptyDescription": "Share your experience with this product to add the first review.",
-      "mine": "My reviews",
-      "mineHint": "Your review pages show entries for this product. Hidden reviews cannot be edited.",
-      "mineEmpty": "No review for this product on this page.",
       "hidden": "Hidden by moderation",
       "deleteTitle": "Delete this review?",
       "deleteDescription": "The review text and rating will be removed. This cannot be undone.",
@@ -2052,6 +2122,18 @@
       "editMine": "Edit your review",
       "duplicateTitle": "This review could not be saved",
       "duplicateDescription": "You already have a review for this product, or you used the same text in another review. Edit your existing review or write a different text."
+    },
+    "author": {
+      "unavailable": "Deleted or unavailable user"
+    },
+    "myReviews": {
+      "title": "My Hardware Reviews",
+      "description": "The reviews you wrote for hardware products. You can edit or delete them here.",
+      "emptyTitle": "No hardware reviews yet",
+      "emptyDescription": "Share your experience on a hardware product page to add your first review.",
+      "productUnknown": "Product details unavailable",
+      "createdAt": "Written: {date}",
+      "updatedAt": "Updated: {date}"
     },
     "reportReasons": {
       "SPAM": "Spam",
@@ -2067,28 +2149,17 @@
       "create": "Add computer",
       "edit": "Edit computer",
       "name": "Computer name",
-      "deviceType": "Device type",
-      "nextStep": "The computer is saved first. You can then add components in its detail panel. Each component is saved separately.",
       "emptyTitle": "Build your first computer",
       "emptyDescription": "Name it, pick a case color and the five parts, then select Save computer. Your build stays on this page; new computers are private by default.",
-      "workspace": "Selected computer",
       "deleteTitle": "Confirm deletion",
-      "deleteDescription": "This computer and all its components will be permanently deleted. This cannot be undone.",
-      "syncTitle": "Desktop synchronization",
-      "syncDescription": "Automatic hardware scanning will be available after the desktop client is released. For now, manage your components manually."
+      "deleteDescription": "This computer and all its components will be permanently deleted. This cannot be undone."
     },
     "workshop": {
-      "concept": "Build your computer part by part in the LTZ Workshop. Pick the CPU, motherboard, memory, graphics card and storage drive from the catalog. The workshop adds liquid cooling, fans, RGB, the power supply and cabling. Your saved build is here every time you open this page.",
       "firstRunAction": "Start building",
       "switcher": "My computers",
       "newComputer": "New computer",
       "caseColor": "Case color",
       "vendor": "{category}: {vendor}",
-      "stepsTitle": "Assembly order",
-      "visibility": {
-        "title": "Visibility",
-        "description": "Choose who can see your computer. Pick Only me to keep it hidden."
-      },
       "stage": {
         "title": "Assembly stage",
         "incomplete": "{count, plural, one {# part is missing for assembly.} other {# parts are missing for assembly.}}",
@@ -2126,12 +2197,6 @@
         "fans": "Fans",
         "rgb": "RGB lighting",
         "power": "Power"
-      },
-      "stepState": {
-        "done": "done",
-        "current": "current step",
-        "pending": "pending",
-        "skipped": "skipped because no part is selected"
       },
       "colors": {
         "BLACK": "Black",
@@ -2179,13 +2244,6 @@
         "removeTitle": "Remove part",
         "removeDescription": "{model} will be removed from this computer.",
         "extra": "{count, plural, one {This computer has # more entry that the workshop does not show.} other {This computer has # more entries that the workshop does not show.}}"
-      },
-      "auto": {
-        "aio": "360 mm liquid cooling",
-        "fans": "7 case fans",
-        "rgb": "RGB lighting",
-        "psu": "Power supply",
-        "cables": "Basic cabling"
       }
     },
     "components": {
@@ -2193,17 +2251,12 @@
       "add": "Add component",
       "edit": "Edit component",
       "category": "Component category",
-      "entryMode": "Entry method",
       "manual": "Manual entry",
       "catalog": "Choose from catalog",
       "synced": "Imported from desktop",
-      "selectModel": "General model",
-      "noModels": "No catalog models found. You can use manual entry.",
       "selected": "Selected model: {model}",
       "model": "Model name",
       "brand": "Manufacturer (optional)",
-      "quantity": "Quantity",
-      "specsHint": "Specifications are optional. Empty fields use the selected catalog model's recorded values. Missing specifications are never inferred.",
       "units": "{count, plural, one {# unit} other {# units}}",
       "emptyTitle": "Ready for your components",
       "emptyDescription": "Add a processor, graphics card, memory and other components to complete this computer.",
@@ -2246,18 +2299,11 @@
       "detail": "Campaign details",
       "discount": "{value}% discount",
       "source": "Source",
-      "observed": "Observed",
-      "validity": "Valid",
       "product": "View product",
-      "visitSource": "Visit source",
       "unsafeUrl": "The source link cannot be opened safely.",
-      "clearProduct": "Clear product filter",
       "results": "{count, number} valid campaigns",
       "emptyTitle": "No valid campaigns right now",
-      "emptyDescription": "Offers within their validity window appear here. Reload to check for new records.",
-      "editorRecord": "Editorial offer",
-      "aboutTitle": "Check the source",
-      "priceNotice": "Prices are source records at the stated observation time. Check the store's current price and terms before purchasing."
+      "emptyDescription": "Offers within their validity window appear here. Reload to check for new records."
     },
     "errors": {
       "400": {
@@ -2315,33 +2361,24 @@
     },
     "visual": {
       "selectProduct": "Select {model} for comparison",
-      "categoryDrawing": "Category illustration · not a product photo",
       "noSpecs": "Specifications have not been recorded yet.",
       "details": "Details",
       "removeShort": "Remove",
       "compareShort": "Compare",
       "clearFilters": "Clear all",
-      "brandsUnavailable": "Brands could not load; you can search by name.",
-      "recordedFilters": "Filter by recorded specifications. Brand selection is optional.",
       "chooseCategory": "Choose a category for technical filters. Brand selection is optional.",
       "discover": "DISCOVER.",
-      "compareMotto": "COMPARE.",
-      "buildMotto": "BUILD YOUR SYSTEM.",
-      "moreCategories": "More hardware categories",
       "more": "More",
       "results": "Product results",
-      "productsFound": "products found",
       "noReviews": "No reviews yet",
       "reviewCount": "{count, plural, one {# review} other {# reviews}}",
       "reviewSummary": "{rating, number} / 5 · {count, plural, one {# review} other {# reviews}}",
       "comparisonList": "Comparison list",
       "removeProduct": "Remove {model} from comparison",
       "openComparison": "Open comparison",
-      "brandMissing": "Manufacturer not specified",
       "yes": "Yes",
       "no": "No",
-      "notRecorded": "Not recorded",
-      "brandUnknown": "Manufacturer not specified"
+      "notRecorded": "Not recorded"
     },
     "fields": {
       "CPU": {
@@ -2489,7 +2526,8 @@
         "limitDescription": "No more replies can be added to this comment.",
         "mine": "Your comment",
         "writeReply": "Write a reply",
-        "placeholder": "What do you think about this deal?"
+        "placeholder": "What do you think about this deal?",
+        "replyPlaceholder": "Write your reply to this comment"
       },
       "report": {
         "action": "Report",
@@ -2518,9 +2556,9 @@
         "restored": "Your unfinished draft was restored (last saved: {time}).",
         "discard": "Discard draft"
       },
-      "headerDescription": "Discover deals and discounts shared by players.",
       "discount": "{percent}% off",
       "opensNewTab": "opens in a new tab",
+      "visitStore": "Go to {domain}",
       "clearFilters": "Clear filters",
       "viewLabel": "View",
       "viewGrid": "Grid view",
@@ -2600,7 +2638,8 @@
       "posts": "My posts",
       "games": "Games",
       "hardware": "Hardware",
-      "performance": "Performance",
+      "hardwareReviews": "My Hardware Reviews",
+      "performanceReviews": "My Performance Reviews",
       "friends": "Friends"
     },
     "stats": {
@@ -3441,6 +3480,9 @@
       "repostSubmit": "Repost",
       "repostUnavailable": "The original post can no longer be displayed.",
       "openOriginal": "Open original post",
+      "source": "Source link",
+      "revealSpoiler": "Reveal spoiler",
+      "hideSpoiler": "Hide spoiler",
       "contentType": {
         "GUIDES": "Guide",
         "EASTER_EGGS": "Easter egg",
@@ -3505,6 +3547,7 @@
       "own": "You cannot report your own content."
     },
     "form": {
+      "easterSourceInvalid": "Enter an HTTPS source link.",
       "titlePost": "Create post",
       "titleTopic": "Open a topic",
       "description": "Share your game experiences, questions and screenshots with the community.",
@@ -4538,16 +4581,15 @@
     },
     "experiences": {
       "pageTitle": "Performance experiences",
-      "pageDescription": "See how games run for other players, filter for systems similar to yours, and share your own experience.",
       "clearFilters": "Clear filters",
       "loading": "Loading experiences",
       "emptyTitle": "No experiences shared yet",
       "emptyDescription": "You can share the first one.",
       "emptyFilteredTitle": "No experiences match these filters",
       "pagination": "Pagination",
+      "filters": "Filters",
       "settings": "Game settings",
       "declared": "Player-declared",
-      "hardwareFrozen": "Hardware is shown as it was when the report was shared.",
       "mine": "Your report",
       "gameTitle": "Performance experiences for this game",
       "gameHint": "Settings and average FPS players shared for this game. Values are player declarations.",
@@ -4557,17 +4599,15 @@
       "view": "View",
       "viewGrid": "Grid",
       "viewList": "List",
-      "discoveryTitle": "Experiences from similar systems",
-      "discoveryDescription": "Pick a game to see experiences other players shared. Choose your own computer to bring similar systems first. Values are declared by players and are not a performance guarantee.",
+      "discoveryTitle": "Shared performance experiences",
       "game": "Game",
       "gamePlaceholder": "Search games",
+      "clearGame": "Remove game",
       "gameResults": "Game results",
       "searching": "Searching…",
       "noGames": "No matching games found.",
       "gameSearchFailed": "Game search is unavailable right now. Try again in a moment.",
-      "changeGame": "Change game",
       "myComputer": "My computer",
-      "noComputerSelected": "Not selected",
       "chooseComputer": "Choose a computer",
       "noComputers": "You have no saved computers.",
       "goToComputers": "Go to My Computers",
@@ -4576,8 +4616,6 @@
       "avgFps": "Average FPS",
       "note": "Short note (optional)",
       "all": "All",
-      "pickGameFirst": "Pick a game to see experiences.",
-      "empty": "No experiences have been published for {game} yet.",
       "emptyFiltered": "Try relaxing the filters.",
       "count": "{count, plural, one {# experience} other {# experiences}}",
       "previous": "Previous",
@@ -4593,46 +4631,41 @@
         "ULTRA": "Ultra",
         "CUSTOM": "Custom"
       },
-      "match": {
-        "SAME_GPU": "Same graphics card",
-        "SAME_CPU": "Same processor",
-        "SAME_RAM": "Same amount of RAM",
-        "SAME_CPU_SAME_GPU": "Same processor and graphics card",
-        "SAME_GPU_SAME_RAM": "Same graphics card and RAM",
-        "SAME_CPU_SAME_RAM": "Same processor and RAM",
-        "SAME_CPU_SAME_GPU_SAME_RAM": "Same processor, graphics card and RAM"
-      },
       "shareTitle": "Share your experience",
-      "shareDescription": "Publish your average FPS in a game together with a summary of your computer's hardware. No desktop app needed.",
       "shareAction": "Share experience",
       "previewTitle": "Hardware summary to be published",
-      "previewHint": "Only processor, graphics card and RAM are visible. Your computer name and account are not shared.",
+      "previewHint": "Only the CPU, GPU and RAM are published. Your computer name is not shared. The experience is shown with your profile name and avatar.",
       "previewEmpty": "This computer has no hardware that can be published. Add components in My Computers.",
-      "consent": "I agree to share this hardware summary and the values I entered with signed-in players.",
+      "consent": "I agree to share this hardware summary, the values I entered and my profile name with signed-in players.",
       "consentHint": "After publishing you can edit, unpublish or delete it.",
       "publish": "Publish",
       "publishing": "Publishing…",
       "published": "Your experience is published.",
-      "manageInProfile": "Manage your shares from the Performance tab on your profile.",
+      "manageInProfile": "Manage your shares from the My Performance Reviews tab on your profile.",
       "cancel": "Cancel",
       "invalid": {
         "resolution": "Enter the resolution like 1920x1080.",
         "preset": "Choose a graphics setting.",
         "fps": "Enter average FPS as a number between 0 and 1000."
       },
-      "mineTitle": "My reports",
-      "mineDescription": "Edit, unpublish or delete the experiences you published.",
-      "mineEmpty": "You have not shared any experience yet.",
+      "mineTitle": "My Performance Reviews",
+      "mineDescription": "Edit, unpublish or delete the performance experiences you shared.",
+      "mineEmpty": "You have not shared any performance experience yet.",
+      "mineEmptyHint": "You can share your settings and average FPS for a game.",
+      "mineEmptyAction": "Go to the Performance page",
       "status": {
         "PUBLISHED": "Published",
         "UNPUBLISHED": "Not published"
       },
+      "publishedOn": "Published: {date}",
+      "createdOn": "Saved: {date}",
+      "updatedOn": "Updated: {date}",
       "edit": "Edit",
       "save": "Save",
       "unpublish": "Unpublish",
       "republish": "Publish again",
       "republishTitle": "Publish this experience again?",
-      "republishDescription": "Your saved hardware summary and experience will be visible to signed-in players again.",
+      "republishDescription": "The saved hardware summary, your experience and your profile name will be shown to signed-in players again.",
       "delete": "Delete",
       "deleteTitle": "Delete this experience?",
       "deleteDescription": "This experience will be permanently deleted. This cannot be undone."
@@ -4769,32 +4802,25 @@
     },
     "sections": {
       "overview": {
-        "title": "For You",
-        "description": "Suggestions based on your preferences, ratings and hardware. New recommendations are only created when you ask."
+        "title": "For You"
       },
       "games": {
-        "title": "Games for you",
-        "description": "Personal game recommendations based on the genres of the games you rated."
+        "title": "Games for you"
       },
       "hardware": {
-        "title": "Games for your hardware",
-        "description": "The CPU, GPU and RAM declared on your saved computer are compared with each game's minimum requirements."
+        "title": "Games for your hardware"
       },
       "friends": {
-        "title": "Friend suggestions",
-        "description": "Players you might get along with, based on shared genres, platforms and player types."
+        "title": "Friend suggestions"
       },
       "players": {
-        "title": "Similar players",
-        "description": "Players whose gaming preferences match yours. Your friends are not included."
+        "title": "Similar players"
       },
       "events": {
-        "title": "Events for you",
-        "description": "Upcoming events open to join that match your interests."
+        "title": "Events for you"
       },
       "history": {
-        "title": "Recommendation history",
-        "description": "Game recommendations you created in the last 30 days and the feedback you gave."
+        "title": "Recommendation history"
       }
     },
     "guide": {
@@ -4867,7 +4893,8 @@
       "retryIn": "Try again in {seconds}s",
       "retry": "Try again",
       "rank": "Rank {rank}",
-      "close": "Close"
+      "close": "Close",
+      "cancel": "Cancel"
     },
     "consent": {
       "title": "Personal recommendations need your permission",
@@ -4881,24 +4908,14 @@
     },
     "overview": {
       "gamesTitle": "Your latest game recommendations",
-      "gamesDescription": "The first games from the most recent list you created.",
       "openGames": "All game recommendations",
       "noRunTitle": "No game recommendations yet",
       "noRunDescription": "Game recommendations are only created when you ask. Pick a genre and platform to create your first list.",
       "createFirst": "Create recommendations",
       "friendsTitle": "Players you might know",
-      "friendsDescription": "Friend suggestions based on shared interests.",
       "openFriends": "All friend suggestions",
       "eventsTitle": "Events for you",
-      "eventsDescription": "Events open to join that match your interests.",
-      "openEvents": "All events",
-      "moreTitle": "More suggestions",
-      "hardwareTitle": "Games for your hardware",
-      "hardwareDescription": "Pick your computer and see games that meet the minimum requirements.",
-      "playersTitle": "Similar players",
-      "playersDescription": "Discover players with gaming taste like yours.",
-      "historyTitle": "Recommendation history",
-      "historyDescription": "Go back to lists from the last 30 days and give feedback."
+      "openEvents": "All events"
     },
     "filters": {
       "genre": "Genre",
@@ -4907,19 +4924,20 @@
       "allGenres": "All genres",
       "allPlatforms": "All platforms",
       "sizeOption": "{count, plural, one {# game} other {# games}}",
-      "termsUnavailable": "Genres and platforms could not be loaded; you can still create recommendations without filters."
+      "termsUnavailable": "Genres and platforms could not be loaded; you can still create recommendations without filters.",
+      "toolbar": "Filters"
     },
     "games": {
       "generateTitle": "Create new recommendations",
       "generateDescription": "Optionally pick a genre and platform. The list is ranked by the genres of the games you rated.",
-      "generate": "Create recommendations",
+      "generate": "Create",
       "generateNote": "Every list is saved to your history. You can make up to 10 recommendation requests per minute.",
       "missingFavoriteGenres": "You haven’t chosen a favorite genre yet. Recommendations come from the catalog. Add genres to your profile for personalized results.",
       "freshTitle": "Your new recommendations",
       "latestTitle": "Your latest recommendations",
       "openHistory": "History",
       "noRunTitle": "You have not created recommendations yet",
-      "noRunDescription": "Pick your filters and press “Create recommendations” to see your list here.",
+      "noRunDescription": "Your list appears here after you create new recommendations. Genre and platform filters are optional.",
       "emptyRunTitle": "This list has no games",
       "emptyRunDescription": "Recommendations use the favorite genres saved in your profile. Add a favorite genre from the catalog or clear the genre and platform filters and try again.",
       "editProfile": "Edit profile",
@@ -4932,7 +4950,7 @@
       "reason": "Matches genres you rated highly: {genres}.",
       "reasonGeneric": "Ranked by the overall genre trend of games you rated.",
       "reasonCatalog": "Selected by popularity in the catalog.",
-      "alsoGenres": "Genres: {genres}",
+      "alsoGenres": "Other genres: {genres}",
       "unavailable": "This game is no longer in the catalog.",
       "unknownTitle": "Unknown game",
       "detailsUnavailable": "Game details are unavailable right now; the ranking is still accurate."
@@ -4959,41 +4977,6 @@
       "detailTitle": "Recommendation list",
       "notFoundTitle": "This recommendation list was not found",
       "notFoundDescription": "The list passed its 30-day retention, was deleted or does not belong to you."
-    },
-    "hardware": {
-      "filtersTitle": "Computer and platform",
-      "filtersDescription": "The comparison uses the hardware you declared on your computer profile.",
-      "profile": "Computer",
-      "platform": "Platform",
-      "fetch": "Find matching games",
-      "fetchNote": "This result is not an FPS or performance guarantee.",
-      "manageProfiles": "Manage my computers",
-      "noProfileTitle": "You have no saved computers",
-      "noProfileDescription": "Add a computer profile first to see games that fit your hardware.",
-      "addProfile": "Add a computer",
-      "idleTitle": "Pick your computer",
-      "idleDescription": "Pick a computer and platform, then press “Find matching games”.",
-      "resultsTitle": "Results",
-      "resultsFor": "{profile} · {platform}",
-      "excluded": "{count, plural, one {# game known to fall below the minimum was removed from the list.} other {# games known to fall below the minimum were removed from the list.}}",
-      "emptyTitle": "No games to show",
-      "emptyDescription": "No games could be suggested for this computer and platform. Try another genre or platform.",
-      "listLabel": "Games for your hardware",
-      "detailsUnavailable": "Game details are unavailable right now.",
-      "why": "Why?",
-      "reason": "Matches genres you are interested in: {genres}.",
-      "assess": "Detailed assessment",
-      "unavailable": "This game is no longer in the catalog.",
-      "unknownTitle": "Unknown game",
-      "compatibility": {
-        "MEETS_MINIMUM_COMPUTE": "Meets minimum CPU/GPU/RAM",
-        "UNKNOWN": "Could not verify"
-      },
-      "compatibilityReason": {
-        "MINIMUM_CPU_GPU_RAM_PROVEN": "Only the declared CPU, GPU and RAM were compared with the minimum; operating system, drivers and free space were not verified.",
-        "MINIMUM_NOT_PROVEN": "The declared details could not prove whether your computer meets the minimum. This does not mean the game will not run.",
-        "REQUIREMENTS_MISSING": "The game's minimum requirements are not in the catalog."
-      }
     },
     "assessment": {
       "title": "{game} — hardware assessment",
@@ -5119,8 +5102,6 @@
       "NO_CPU_GPU_MODEL_PERFORMANCE_ORDER": "Different processor and graphics card models are not ranked by performance.",
       "NO_CATALOG_WIDE_HARDWARE_FILTER": "This assessment does not filter the whole catalog by hardware.",
       "NO_FPS_ESTIMATE_FROM_MIXED_AGGREGATE": "Measurements from different settings are not mixed into an FPS estimate.",
-      "SOME_CANDIDATES_UNAVAILABLE": "Some games were skipped because they were not found in the catalog.",
-      "SOME_REQUIREMENTS_MISSING": "Some games are missing requirements; they are shown as “Could not verify”.",
       "UNKNOWN_IS_NOT_KNOWN_INCOMPATIBLE": "“Could not verify” does not mean the game is incompatible.",
       "CHIPSET_BIOS_NOT_VERIFIED": "Chipset and BIOS version were not verified.",
       "RAM_FORM_FACTOR_NOT_VERIFIED": "RAM form factor was not verified.",
@@ -5240,7 +5221,6 @@
       },
       "friends": {
         "title": "Players you might know",
-        "description": "Ranked by shared genres, platforms and player types.",
         "compactTitle": "Friend suggestions",
         "compactDescription": "Based on shared interests.",
         "seeAll": "See all",
@@ -5250,7 +5230,6 @@
       },
       "players": {
         "title": "Players like you",
-        "description": "Your friends are not included in this list.",
         "platformFilter": "Platform",
         "emptyTitle": "No similar players found",
         "emptyDescription": "Change the filters or add gaming preferences to your profile.",
@@ -5259,7 +5238,6 @@
     },
     "events": {
       "title": "Event suggestions",
-      "description": "Events open to join that match your interests. Events you joined are not listed.",
       "emptyTitle": "No events to suggest right now",
       "emptyDescription": "No upcoming events match your interests. Check back later.",
       "listLabel": "Suggested events",
@@ -5635,7 +5613,11 @@
     "label": "Pages",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page number"
+    "page": "Page number",
+    "first": "First",
+    "last": "Last",
+    "firstLabel": "Go to first page",
+    "lastLabel": "Go to last page"
   },
   "Lfp": {
     "meta": {

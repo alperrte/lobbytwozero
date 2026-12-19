@@ -10,10 +10,17 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Kimliksiz ölçümleri PostgreSQL'e idempotent yazar ve 30 günlük saklama süresini zamanlanmış
+ * temizlikle uygular.
+ */
 @Component
 @EnableScheduling
 public class PostgresRecommendationAnalytics implements RecommendationAnalytics {
     private static final Duration RETENTION = Duration.ofDays(30);
+    /** Saat farkı payı: gelecekteki ölçüm yalnız bu kadar kabul edilir. */
+    private static final long FUTURE_TOLERANCE_SECONDS = 30;
+    private static final long PURGE_INTERVAL_MS = 60000;
 
     private final RecommendationObservationRepository repository;
 
@@ -26,7 +33,7 @@ public class PostgresRecommendationAnalytics implements RecommendationAnalytics 
     public void observe(Observation observation) {
         Instant now = Instant.now();
         if (observation.occurredAt().isBefore(now.minus(RETENTION))
-                || observation.occurredAt().isAfter(now.plusSeconds(30))) {
+                || observation.occurredAt().isAfter(now.plusSeconds(FUTURE_TOLERANCE_SECONDS))) {
             throw new IllegalArgumentException("Observation outside retention window");
         }
         if (repository.insert(observation.runId(), observation.algorithmVersion(), observation.occurredAt(),
@@ -43,14 +50,14 @@ public class PostgresRecommendationAnalytics implements RecommendationAnalytics 
     public RecommendationObservationRepository.Totals totals(Instant since, Instant until) {
         Instant now = Instant.now();
         if (!since.isBefore(until) || since.isBefore(now.minus(RETENTION))
-                || until.isAfter(now.plusSeconds(30))
+                || until.isAfter(now.plusSeconds(FUTURE_TOLERANCE_SECONDS))
                 || Duration.between(since, until).compareTo(RETENTION) > 0) {
             throw new IllegalArgumentException("Invalid analytics interval");
         }
         return repository.totals(since, until);
     }
 
-    @Scheduled(fixedDelay = 60000)
+    @Scheduled(fixedDelay = PURGE_INTERVAL_MS)
     @Transactional
     public void purgeExpired() {
         repository.deleteExpiredBatch(Instant.now().minus(RETENTION));

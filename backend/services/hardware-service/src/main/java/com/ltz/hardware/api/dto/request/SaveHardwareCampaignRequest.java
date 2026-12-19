@@ -1,5 +1,6 @@
 package com.ltz.hardware.api.dto.request;
 
+import com.ltz.hardware.domain.entity.HardwareCampaign;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -11,17 +12,23 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Create uses productId and no version; update uses version and an immutable product reference. */
+/** Oluşturmada {@code productId} verilir, sürüm verilmez; güncellemede sürüm verilir, ürün değiştirilemez. */
 public record SaveHardwareCampaignRequest(
         UUID productId,
         @PositiveOrZero Long version,
-        @NotBlank @Size(max = 160) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String title,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String sourceName,
-        @NotBlank @Size(max = 2048) String sourceUrl,
-        @NotNull @DecimalMin(value = "0.00", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal originalPrice,
-        @NotNull @DecimalMin(value = "0.00", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal salePrice,
-        @NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
+        @NotBlank @Size(max = HardwareCampaign.TITLE_MAX_LENGTH) @Pattern(regexp = RequestText.SAFE_TEXT) String title,
+        @NotBlank @Size(max = HardwareCampaign.SOURCE_NAME_MAX_LENGTH) @Pattern(regexp = RequestText.SAFE_TEXT)
+        String sourceName,
+        @NotBlank @Size(max = HardwareCampaign.SOURCE_URL_MAX_LENGTH) String sourceUrl,
+        @NotNull @DecimalMin(value = "0.00", inclusive = false) @Digits(integer = HardwareCampaign.PRICE_INTEGER_DIGITS,
+                fraction = HardwareCampaign.PRICE_SCALE) BigDecimal originalPrice,
+        @NotNull @DecimalMin(value = "0.00", inclusive = false) @Digits(integer = HardwareCampaign.PRICE_INTEGER_DIGITS,
+                fraction = HardwareCampaign.PRICE_SCALE) BigDecimal salePrice,
+        @NotNull @Pattern(regexp = SaveHardwareCampaignRequest.CURRENCY_CODE_PATTERN) String currency,
         @NotNull Instant startsAt,
         @NotNull Instant endsAt,
         @NotNull Instant observedAt,
-        @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\p{Cntrl}<>]+") String reason) { }
+        @NotBlank @Size(max = RequestText.AUDIT_REASON_MAX_LENGTH) @Pattern(regexp = RequestText.SAFE_TEXT) String reason) {
+    /** Üç büyük harften oluşan ISO 4217 para birimi kodu (ör. TRY). */
+    public static final String CURRENCY_CODE_PATTERN = "[A-Z]{3}";
+}

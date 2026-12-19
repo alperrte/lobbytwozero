@@ -2,11 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "@/shared/lib/i18n/messages/tr.json";
+import english from "@/shared/lib/i18n/messages/en.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { loadGameResource } from "../services/game-api";
 import { GameModules } from "./game-modules";
 
-vi.mock("../services/game-api", () => ({ loadGameResource: vi.fn() }));
+vi.mock("../services/game-api", async (original) => ({ ...await original<typeof import("../services/game-api")>(), loadGameResource: vi.fn() }));
 vi.mock("@/features/performance", () => ({ GameExperiences: ({ gameId }: { gameId: string }) => <p>performans:{gameId}</p> }));
 const load = vi.mocked(loadGameResource);
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
@@ -17,6 +18,57 @@ function mount() {
 afterEach(() => vi.resetAllMocks());
 
 describe("Oyun modülleri", () => {
+  it.each(["EMPTY", "UNSUPPORTED", "PENDING", "UNAVAILABLE"] as const)("Steam durumunu gösterir: %s", async (syncState) => {
+    load.mockResolvedValueOnce({ kind: "achievements", syncState, items: [], totalElements: 0, page: 0, size: 20 });
+    mount();
+    await screen.findByText(messages.Game.achievementSync[syncState]);
+    expect(screen.queryByText(messages.Game.emptyModule)).toBeNull();
+  });
+
+  it("önbellekteki Steam başarımını gösterirken gizli açıklamayı saklar", async () => {
+    load.mockResolvedValueOnce({ kind: "achievements", syncState: "STALE", totalElements: 1, page: 0, size: 20,
+      items: [{ id: contentId, title: "Secret", titleTr: "Gizli", description: "Spoiler", hidden: true, globalPercent: 25 }] });
+    mount();
+    await screen.findByText("Gizli");
+    expect(screen.getByText(messages.Game.achievementSync.STALE)).toBeInTheDocument();
+    expect(screen.getByText(messages.Game.hiddenAchievement)).toBeInTheDocument();
+    expect(screen.queryByText("Spoiler")).toBeNull();
+  });
+
+  it("İngilizce ekranda kaynak metnini ve global yüzdeyi biçimlendirir", async () => {
+    load.mockResolvedValueOnce({ kind: "achievements", syncState: "AVAILABLE", totalElements: 1, page: 0, size: 20,
+      items: [{ id: contentId, title: "First", titleTr: "İlk", description: "Description", globalPercent: 12.5 }] });
+    render(<NextIntlClientProvider locale="en" messages={english}><GameModules gameId={gameId} /></NextIntlClientProvider>);
+    await screen.findByText("First");
+    expect(screen.getByText("Unlocked by 12.5% of players")).toBeInTheDocument();
+    expect(screen.getByText("Description")).toBeInTheDocument();
+  });
+
+  it("Easter Egg başlığını ve özeti açıklama düğmesine kadar gizler", async () => {
+    load.mockResolvedValueOnce({ kind: "achievements", items: [], totalElements: 0, page: 0, size: 20 });
+    mount();
+    await screen.findByText(messages.Game.emptyModule);
+    const item = { id: contentId, gameId, type: "EASTER_EGGS", title: "Secret location", excerpt: "Clue" };
+    load.mockResolvedValueOnce({ kind: "community", items: [item], totalElements: 1, page: 0, size: 20 });
+    fireEvent.click(screen.getByRole("button", { name: messages.Game.types.EASTER_EGGS }));
+    const reveal = await screen.findByRole("button", { name: messages.Game.easterEgg.reveal });
+    expect(screen.queryByText("Secret location")).toBeNull();
+    expect(screen.queryByText("Clue")).toBeNull();
+    expect(screen.queryByRole("img", { name: messages.Game.easterEgg.image })).toBeNull();
+    load.mockResolvedValueOnce({ ...item, body: "Clue\n\nSource: https://example.org/source", publishedAt: "2026-12-14T00:00:00Z",
+      images: [
+        { id: gameId, contentUrl: `/api/v1/community/posts/${contentId}/images/${gameId}` },
+        { id: contentId, contentUrl: "https://untrusted.invalid/image" },
+      ] });
+    fireEvent.click(reveal);
+    await screen.findByText("Secret location");
+    expect(screen.getByRole("link", { name: messages.Game.easterEgg.source })).toHaveAttribute("href", "https://example.org/source");
+    const image = screen.getByRole("img", { name: messages.Game.easterEgg.image });
+    expect(image).toHaveAttribute("src", expect.stringContaining(`/api/v1/community/posts/${contentId}/images/${gameId}`));
+    fireEvent.error(image);
+    expect(screen.getByText(messages.Game.easterEgg.imageUnavailable)).toBeInTheDocument();
+  });
+
   it("Community listesini, sayfalamasını ve düz metin detayını gösterir", async () => {
     load.mockResolvedValueOnce({ kind: "achievements", items: [], totalElements: 0, page: 0, size: 20 });
     mount();
@@ -54,14 +106,16 @@ describe("Oyun modülleri", () => {
     await waitFor(() => expect(screen.queryByText("Eski içerik")).toBeNull());
     expect(screen.getByRole("status")).toHaveTextContent(messages.Game.loading);
   });
-  it("yalnız Performans deneyimleri sekmesinde oyunun performans paylaşımlarını gösterir", async () => {
+  it("oyuncu deneyimleri sekmesinde performans paylaşımlarını da gösterir", async () => {
     load.mockResolvedValue({ kind: "achievements", items: [], totalElements: 0, page: 0, size: 20 });
     mount();
     await screen.findByText(messages.Game.emptyModule);
     expect(screen.queryByText(`performans:${gameId}`)).toBeNull();
     load.mockResolvedValue({ kind: "community", items: [], totalElements: 0, page: 0, size: 20 });
-    fireEvent.click(screen.getByRole("button", { name: "Performans deneyimleri" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oyuncu deneyimleri" }));
     expect(await screen.findByText(`performans:${gameId}`)).toBeInTheDocument();
+    expect(screen.queryByText(messages.Game.emptyModule)).toBeNull();
+    expect(screen.queryByText(/^0 /)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Rehberler" }));
     await waitFor(() => expect(screen.queryByText(`performans:${gameId}`)).toBeNull());
   });

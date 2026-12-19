@@ -16,6 +16,7 @@ import com.ltz.recommendation.application.port.GameMetadataSource;
 import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
 import com.ltz.recommendation.application.port.PlayerCandidateSource;
 import com.ltz.recommendation.application.port.PlayerCandidateSource.Taste;
+import com.ltz.recommendation.application.port.SocialRelationSource;
 import com.ltz.recommendation.domain.exception.RecommendationRequestException;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,9 +38,10 @@ class EventRecommendationServiceTest {
     private final EventDiscoverySource events = mock(EventDiscoverySource.class);
     private final PlayerCandidateSource viewers = mock(PlayerCandidateSource.class);
     private final GameMetadataSource games = mock(GameMetadataSource.class);
+    private final SocialRelationSource relations = mock(SocialRelationSource.class);
     private final PersonalizedRecommendationService consent = mock(PersonalizedRecommendationService.class);
     private final RecommendationRateLimiter limits = mock(RecommendationRateLimiter.class);
-    private final EventRecommendationService service = new EventRecommendationService(events, viewers, games, consent, limits,
+    private final EventRecommendationService service = new EventRecommendationService(events, viewers, games, relations, consent, limits,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static Event event(int id, UUID organizer, UUID game, Set<String> platforms, String status, Instant endsAt) {
@@ -132,5 +134,28 @@ class EventRecommendationServiceTest {
         when(events.upcoming(ACTOR)).thenThrow(new RecommendationRequestException(503, "SOURCE_UNAVAILABLE"));
         assertThatThrownBy(() -> service.recommend(ACTOR, 5)).isInstanceOfSatisfying(RecommendationRequestException.class,
                 e -> assertThat(e.code()).isEqualTo("SOURCE_UNAVAILABLE"));
+    }
+
+    @Test
+    void eventsOrganizedByUsersTheViewerBlockedAreNeverRecommended() {
+        UUID blockedOrganizer = new UUID(0, 50);
+        Instant ends = NOW.plusSeconds(86400);
+        given(new Taste(Set.of("rpg"), Set.of(), Set.of()), false,
+                event(1, blockedOrganizer, RPG_GAME, Set.of(), "PLANNED", ends),
+                event(2, null, RPG_GAME, Set.of(), "PLANNED", ends),
+                open(3, RPG_GAME, Set.of()));
+        when(relations.blockedByViewer(ACTOR)).thenReturn(Set.of(blockedOrganizer));
+        var result = service.recommend(ACTOR, 5);
+        // Düzenleyicisi bilinmeyen etkinlik engel süzgecine takılmaz; yalnız engellenen düzenleyici elenir.
+        assertThat(result.items()).extracting(EventRecommendationService.Item::eventId).containsExactly(new UUID(2, 2), new UUID(2, 3));
+    }
+
+    @Test
+    void unavailableSocialBlockListStopsTheRunInsteadOfShowingBlockedOrganizers() {
+        given(new Taste(Set.of("rpg"), Set.of(), Set.of()), false, open(1, RPG_GAME, Set.of()));
+        when(relations.blockedByViewer(ACTOR)).thenThrow(new RecommendationRequestException(503, "SOURCE_UNAVAILABLE"));
+        assertThatThrownBy(() -> service.recommend(ACTOR, 5)).isInstanceOfSatisfying(RecommendationRequestException.class,
+                e -> assertThat(e.code()).isEqualTo("SOURCE_UNAVAILABLE"));
+        verifyNoInteractions(games);
     }
 }

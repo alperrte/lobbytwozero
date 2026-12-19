@@ -12,6 +12,7 @@ public record GameReviewStatisticsResponse(UUID gameId, Ratings ratings, Reviews
     /** {@code ratingCount} puan veren benzersiz kullanıcı sayısıdır; kullanıcı/oyun başına tek puan vardır. */
     public record Ratings(long ratingCount, BigDecimal averageRating, List<Bucket> distribution) {}
 
+    /** {@code rating} n kovası, (n-1, n] aralığındaki puanları sayar (ör. 7. kovada 6,5 ve 7; 1. kovada 0,5 ve 1). */
     public record Bucket(int rating, long userCount) {}
 
     /** Yalnız VISIBLE metin incelemeleri; silinmişler sayılmaz. Puan veren kullanıcı sayısıyla ilgisi yoktur. */

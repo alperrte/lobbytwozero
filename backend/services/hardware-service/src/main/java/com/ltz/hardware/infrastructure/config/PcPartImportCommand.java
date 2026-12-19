@@ -13,10 +13,19 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
-/** Separate offline CLI entry point: never registered as a web runner or endpoint. */
+/**
+  * PC part veri setini içe aktaran ayrı, çevrimdışı CLI girişi; web çalıştırıcısı veya endpoint
+  * olarak asla kayıt
+  * edilmez. Kullanım: {@code <veri-dizini> [--execute] [--batch=N]}. Varsayılan kuru çalıştırmadır
+  * (dry-run, yazmaz);
+  * {@code --execute} ile Flyway migrate edilir ve veri yazılır. Yalnız yerel geliştirme ortamında
+  * çalışır.
+ */
 public final class PcPartImportCommand {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PcPartImportCommand.class);
     private static final String POSTGRES = "postgres";
+    private static final int DEFAULT_BATCH_SIZE = 50;
+    private static final String BATCH_OPTION = "--batch=";
     private record Options(Path directory, boolean dryRun, int batchSize) { }
     private PcPartImportCommand() { }
 
@@ -28,6 +37,12 @@ public final class PcPartImportCommand {
         }
     }
 
+    /**
+      * Sırayla: ortam doğrulama, veri seti okuma (sağlama toplamı denetimli), {@code hardware_db}
+      * bağlantısı, Flyway ve içe aktarma.
+      * Sorun veya atlanan satır varsa {@code IMPORT_REQUIRES_REVIEW} ile başarısız olur (süreç
+      * sıfırdan farklı kodla çıkar).
+     */
     static void execute(String[] args, Map<String, String> environment) throws IOException {
         validateEnvironment(environment);
         Options options = options(args);
@@ -55,16 +70,23 @@ public final class PcPartImportCommand {
     private static Options options(String[] args) {
         if (args.length < 1 || args.length > 3) throw new IllegalArgumentException("DATASET_DIRECTORY_REQUIRED");
         boolean dryRun = true;
-        int batchSize = 50;
+        int batchSize = DEFAULT_BATCH_SIZE;
         for (int index = 1; index < args.length; index++) {
             if ("--execute".equals(args[index])) dryRun = false;
-            else if (args[index].startsWith("--batch=")) batchSize = Integer.parseInt(args[index].substring(8));
-            else throw new IllegalArgumentException("UNKNOWN_ARGUMENT");
+            else if (args[index].startsWith(BATCH_OPTION)) {
+                batchSize = Integer.parseInt(args[index].substring(BATCH_OPTION.length()));
+            } else throw new IllegalArgumentException("UNKNOWN_ARGUMENT");
         }
-        if (batchSize < 1 || batchSize > 100) throw new IllegalArgumentException("INVALID_BATCH_SIZE");
+        if (batchSize < 1 || batchSize > PcPartImportService.MAX_BATCH_SIZE) {
+            throw new IllegalArgumentException(PcPartImportService.INVALID_BATCH_SIZE);
+        }
         return new Options(Path.of(args[0]), dryRun, batchSize);
     }
 
+    /**
+      * Yalnız yerel geliştirme: {@code dev} profili, {@code hardware_db} ve yerel veritabanı
+      * sunucusu; aksi halde {@code LOCAL_DEVELOPMENT_ONLY}.
+     */
     static void validateEnvironment(Map<String, String> environment) {
         if (!"dev".equals(environment.get("SPRING_PROFILES_ACTIVE"))
                 || !"hardware_db".equals(environment.get("DB_HARDWARE_NAME"))

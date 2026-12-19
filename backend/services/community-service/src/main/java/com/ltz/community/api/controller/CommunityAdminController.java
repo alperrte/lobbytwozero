@@ -14,18 +14,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.community.api.dto.request.AdminForumListRequest;
-import com.ltz.community.api.dto.request.AdminReportQueueRequest;
 import com.ltz.community.api.dto.request.ModerationActionRequest;
 import com.ltz.community.api.dto.response.AdminForumPageResponse;
-import com.ltz.community.api.dto.response.AdminReportQueueResponse;
 import com.ltz.community.api.dto.response.AdminTargetResponse;
 import com.ltz.community.api.dto.response.ForumResponse;
 import com.ltz.community.application.service.CommunityAdminService;
 import com.ltz.community.domain.enums.ReportTarget;
 
 /**
- * Ortak yönetim panelinin Community bölümü. Kimlik zorunludur; MODERATOR/ADMIN rolü servis katmanında her çağrıda
- * denetlenir (403). Yanıtlar moderasyon verisi taşıdığından önbelleğe alınmaz.
+ * Ortak yönetim panelinin Community bölümü: raporlanan içeriğin moderatör görünümü (salt okunur) ve forum yönetimi.
+ * Rapor kararları Admin Service'te verilir ve {@code ModerationActionTaken} olayıyla uygulanır. Kimlik zorunludur;
+ * MODERATOR/ADMIN rolü servis katmanında her çağrıda denetlenir (403). Yanıtlar önbelleğe alınmaz.
  */
 @RestController
 @RequestMapping("/api/v1/community/admin")
@@ -39,21 +38,10 @@ public class CommunityAdminController {
 		this.adminService = adminService;
 	}
 
-	@GetMapping("/reports")
-	public ResponseEntity<AdminReportQueueResponse> reportQueue(@Valid AdminReportQueueRequest request) {
-		return ResponseEntity.ok().cacheControl(NO_STORE).body(adminService.reportQueue(request));
-	}
-
 	@GetMapping("/targets/{targetType}/{targetId}")
 	public ResponseEntity<AdminTargetResponse> target(@PathVariable ReportTarget targetType,
 			@PathVariable UUID targetId) {
 		return ResponseEntity.ok().cacheControl(NO_STORE).body(adminService.target(targetType, targetId));
-	}
-
-	@PostMapping("/targets/{targetType}/{targetId}/actions")
-	public ResponseEntity<AdminTargetResponse> moderate(@PathVariable ReportTarget targetType,
-			@PathVariable UUID targetId, @Valid @RequestBody ModerationActionRequest request) {
-		return ResponseEntity.ok().cacheControl(NO_STORE).body(adminService.moderate(targetType, targetId, request));
 	}
 
 	@GetMapping("/forums")

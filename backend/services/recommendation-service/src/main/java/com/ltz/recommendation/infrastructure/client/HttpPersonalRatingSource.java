@@ -3,11 +3,11 @@ package com.ltz.recommendation.infrastructure.client;
 import com.ltz.recommendation.application.port.GameMetadataSource;
 import com.ltz.recommendation.application.port.PersonalRatingSource;
 import com.ltz.recommendation.application.port.PersonalizationSource.Actor;
+import com.ltz.recommendation.application.port.RecommendationAlgorithm;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -22,7 +22,10 @@ public class HttpPersonalRatingSource implements PersonalRatingSource {
     private static final int PAGE_SIZE = 50;
     private static final int MAX_PAGES = 10;
     private static final int MAX_CURSOR = 200;
-    private static final int GAME_BATCH = 100;
+    /** Puan 1-10 tam sayıdır; ortalama 5 ve altı ilgi sayılmaz (yüzlük birimle 500). */
+    private static final int MIN_RATING = 1;
+    private static final int MAX_RATING = 10;
+    private static final long NEUTRAL_HUNDREDTHS = 500;
     private final RecommendationHttpClient http;
     private final GameMetadataSource games;
     private final String reviewUrl;
@@ -38,18 +41,14 @@ public class HttpPersonalRatingSource implements PersonalRatingSource {
     public Map<String, Integer> genreAffinity(Actor actor) {
         Map<UUID, Integer> ratings = ratings(actor);
         if (ratings.isEmpty()) return Map.of();
-        List<UUID> ids = new ArrayList<>(ratings.keySet());
         Map<String, long[]> sums = new HashMap<>();
-        for (int from = 0; from < ids.size(); from += GAME_BATCH) {
-            List<UUID> chunk = ids.subList(from, Math.min(ids.size(), from + GAME_BATCH));
-            games.genres(List.copyOf(chunk)).forEach((id, genres) -> {
-                for (String genre : genres.stream().map(code -> code.toLowerCase(Locale.ROOT)).distinct().toList()) {
-                    long[] sum = sums.computeIfAbsent(genre, ignored -> new long[2]);
-                    sum[0] += ratings.get(id);
-                    sum[1]++;
-                }
-            });
-        }
+        GameMetadataSource.genresInBatches(games, new ArrayList<>(ratings.keySet())).forEach((id, genres) -> {
+            for (String genre : genres.stream().map(code -> code.toLowerCase(Locale.ROOT)).distinct().toList()) {
+                long[] sum = sums.computeIfAbsent(genre, ignored -> new long[2]);
+                sum[0] += ratings.get(id);
+                sum[1]++;
+            }
+        });
         return affinity(sums);
     }
 
@@ -58,7 +57,8 @@ public class HttpPersonalRatingSource implements PersonalRatingSource {
         Map<String, Integer> result = new LinkedHashMap<>();
         sums.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             long averageHundredths = entry.getValue()[0] * 100 / entry.getValue()[1];
-            long value = Math.clamp((averageHundredths - 500) * 10000 / 500, 0, 10000);
+            long value = Math.clamp((averageHundredths - NEUTRAL_HUNDREDTHS) * RecommendationAlgorithm.SCORE_SCALE / NEUTRAL_HUNDREDTHS,
+                    0, RecommendationAlgorithm.SCORE_SCALE);
             if (value > 0) result.put(entry.getKey(), (int) value);
         });
         return Map.copyOf(result);
@@ -96,7 +96,7 @@ public class HttpPersonalRatingSource implements PersonalRatingSource {
         UUID id = HttpPersonalizationSource.uuid(item.path("gameId"));
         JsonNode rating = item.path("rating");
         boolean valid = rating.isIntegralNumber() && rating.canConvertToInt()
-                && rating.asInt() >= 1 && rating.asInt() <= 10;
+                && rating.asInt() >= MIN_RATING && rating.asInt() <= MAX_RATING;
         if (!valid || into.putIfAbsent(id, rating.asInt()) != null) throw RecommendationHttpClient.unavailable();
     }
 }

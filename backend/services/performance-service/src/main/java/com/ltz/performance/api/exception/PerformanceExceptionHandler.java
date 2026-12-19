@@ -23,15 +23,23 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /** Tüm hatalar {@code ProblemDetail} + sabit {@code code} alanıyla döner; iç ayrıntı ve kimlik sızdırılmaz. */
 @RestControllerAdvice
 public class PerformanceExceptionHandler extends ResponseEntityExceptionHandler {
+    private static final String INVALID_REQUEST = "INVALID_REQUEST";
+    /** Doğrulama ayrıntısı bilerek genel tutulur; alan adı/değer geri yansıtılarak içeriden bilgi sızdırılmaz. */
+    private static final String INVALID_REQUEST_DETAIL = "İstek doğrulanamadı.";
+    /** Hız sınırı penceresi bir dakikadır (bkz. {@code PerformanceWriteLimits}); sayaç en geç o sürede sıfırlanır. */
+    private static final String RETRY_AFTER_RATE_LIMIT = "60";
+    /** Bağımlı servis (Auth/Game/Hardware) geçici kesintisinde istemciye önerilen bekleme (saniye). */
+    private static final String RETRY_AFTER_PEER_UNAVAILABLE = "30";
+
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return problem(status.value(), "INVALID_REQUEST", "İstek doğrulanamadı.");
+        return problem(status.value(), INVALID_REQUEST, INVALID_REQUEST_DETAIL);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Object> invalidInput(IllegalArgumentException exception) {
-        return problem(400, "INVALID_REQUEST", "İstek doğrulanamadı.");
+        return problem(400, INVALID_REQUEST, INVALID_REQUEST_DETAIL);
     }
 
     @ExceptionHandler({DataIntegrityViolationException.class, ObjectOptimisticLockingFailureException.class})
@@ -75,17 +83,17 @@ public class PerformanceExceptionHandler extends ResponseEntityExceptionHandler 
 
     @ExceptionHandler(PerformanceRateLimitException.class)
     ResponseEntity<Object> limited(PerformanceRateLimitException exception) {
-        return withRetryAfter(problem(429, "RATE_LIMITED", "İşlem sınırı aşıldı; daha sonra tekrar deneyin."), "60");
+        return withRetryAfter(problem(429, "RATE_LIMITED", "İşlem sınırı aşıldı; daha sonra tekrar deneyin."), RETRY_AFTER_RATE_LIMIT);
     }
 
     @ExceptionHandler(AuthServiceUnavailableException.class)
     ResponseEntity<Object> authUnavailable(AuthServiceUnavailableException exception) {
-        return withRetryAfter(problem(503, "AUTH_UNAVAILABLE", "Kimlik doğrulama servisi şu an doğrulama yapamıyor."), "30");
+        return withRetryAfter(problem(503, "AUTH_UNAVAILABLE", "Kimlik doğrulama servisi şu an doğrulama yapamıyor."), RETRY_AFTER_PEER_UNAVAILABLE);
     }
 
     @ExceptionHandler(ServiceDependencyUnavailableException.class)
     ResponseEntity<Object> dependencyUnavailable(ServiceDependencyUnavailableException exception) {
-        return withRetryAfter(problem(503, exception.code(), "Bağımlı servis şu an doğrulama yapamıyor."), "30");
+        return withRetryAfter(problem(503, exception.code(), "Bağımlı servis şu an doğrulama yapamıyor."), RETRY_AFTER_PEER_UNAVAILABLE);
     }
 
     @ExceptionHandler(Exception.class)

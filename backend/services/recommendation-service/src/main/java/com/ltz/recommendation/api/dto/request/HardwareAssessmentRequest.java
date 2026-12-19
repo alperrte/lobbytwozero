@@ -5,6 +5,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 
+/**
+ * Tek oyun donanım değerlendirmesi isteği; profil sahipliği Hardware servisinde kullanıcı token'ı ile
+ * doğrulanır.
+ */
 public record HardwareAssessmentRequest(@NotNull UUID hardwareProfileId, @NotNull UUID gameId,
         @NotBlank @Pattern(regexp = "[a-z0-9-]{1,32}") String platform,
         @Pattern(regexp = "[1-9]\\d{2,4}x[1-9]\\d{2,4}") String resolution,

@@ -119,9 +119,9 @@ test.describe("İletişim demo formu", () => {
     expect(apiCalls).toEqual([]);
     const storage = await page.evaluate(() => ({
       local: Object.entries(window.localStorage).filter(([key]) => !key.startsWith("ltz")),
-      session: window.sessionStorage.length
+      session: Object.entries(window.sessionStorage).filter(([key]) => !key.startsWith("ltz"))
     }));
     expect(storage.local).toEqual([]);
-    expect(storage.session).toBe(0);
+    expect(storage.session).toEqual([]);
   });
 });

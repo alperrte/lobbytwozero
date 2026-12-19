@@ -312,10 +312,16 @@ describe("yazma uçları: yöntem, yol, CSRF ve gövde", () => {
   });
 
   it("geçersiz puanı ağa göndermez", () => {
-    for (const rating of [0, 11, 7.5, Number.NaN]) {
+    for (const rating of [0, 0.25, 7.3, 10.5, 11, Number.NaN]) {
       expect(() => reviewMutations.rate(gameId, rating, signal)).toThrow(ApiHttpError);
     }
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("buçuklu puanı olduğu gibi gönderir (7,5 → 7.5)", async () => {
+    request.mockResolvedValue({});
+    await reviewMutations.rate(gameId, 7.5, signal);
+    expect(request.mock.calls[0][1]?.body).toBe(JSON.stringify({ rating: 7.5 }));
   });
 
   it("tavsiyeyi true ve false olarak ayrı gönderir; boolean dışını reddeder", async () => {

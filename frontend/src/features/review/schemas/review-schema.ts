@@ -2,8 +2,9 @@ import type { FeaturedQuery } from "../types/review";
 
 /** Backend sınırları (ReviewService / FeaturedReviewController ile aynı). İstemci doğrulaması yalnız UX içindir. */
 export const REVIEW_BODY_MAX = 5000;
-export const RATING_MIN = 1;
+export const RATING_MIN = 0.5;
 export const RATING_MAX = 10;
+export const RATING_STEP = 0.5;
 export const FEATURED_DEFAULT_SIZE = 20;
 export const FEATURED_SIZES = [10, 20, 50] as const;
 export const FEATURED_MAX_PAGE = 10000;
@@ -21,7 +22,7 @@ export function isReviewUuid(value: unknown): value is string {
 }
 
 export function isValidRating(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= RATING_MIN && value <= RATING_MAX;
+  return typeof value === "number" && Number.isFinite(value) && Number.isInteger(value / RATING_STEP) && value >= RATING_MIN && value <= RATING_MAX;
 }
 
 export type BodyIssue = "required" | "tooLong" | "invalidCharacters";

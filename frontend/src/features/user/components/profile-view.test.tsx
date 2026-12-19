@@ -27,6 +27,10 @@ vi.mock("@/features/performance/components/my-experiences", () => ({
   MyExperiences: ({ accountId }: { accountId: string }) => <p>deneyimler:{accountId}</p>
 }));
 
+vi.mock("@/features/hardware/components/my-hardware-reviews", () => ({
+  MyHardwareReviews: () => <p>donanim-degerlendirmeleri</p>
+}));
+
 const apiRequest = vi.fn();
 vi.mock("@/shared/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api/client")>()),
@@ -121,7 +125,7 @@ describe("ProfileView", () => {
     const hardware = openTab(tr.Profile.tabs.hardware);
     expect(await hardware.findByText(tr.Profile.hardware.components)).toBeInTheDocument();
     expect(await hardware.findByText(/61,5 fps/)).toBeInTheDocument();
-    expect(openTab(tr.Profile.tabs.performance).getByText(`deneyimler:${ME}`)).toBeInTheDocument();
+    expect(openTab(tr.Profile.tabs.performanceReviews).getByText(`deneyimler:${ME}`)).toBeInTheDocument();
   });
 
   it("boş veride her sekme boş durumunu gösterir", async () => {
@@ -173,6 +177,22 @@ describe("ProfileView", () => {
     expect(selected()).toBe(tr.Profile.tabs.friends);
     fireEvent.keyDown(list, { key: "Home" });
     expect(selected()).toBe(tr.Profile.tabs.overview);
+  });
+
+  it("Donanım ve Performans Değerlendirmelerim sekmeleri kendi profilinde Donanım'dan sonra sırayla gelir ve kendi panellerini açar", async () => {
+    serve(empty);
+    renderIt();
+    await screen.findByText("merhaba");
+    const names = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    const at = names.indexOf(tr.Profile.tabs.hardwareReviews);
+    expect(tr.Profile.tabs.hardwareReviews).toBe("Donanım Değerlendirmelerim");
+    expect(at).toBeGreaterThan(-1);
+    expect(names[at - 1]).toBe(tr.Profile.tabs.hardware);
+    expect(names[at + 1]).toBe(tr.Profile.tabs.performanceReviews);
+    expect(names[at + 2]).toBe(tr.Profile.tabs.friends);
+    expect(names).not.toContain("Performans");
+    expect(tr.Profile.tabs.performanceReviews).toBe("Performans Değerlendirmelerim");
+    expect(openTab(tr.Profile.tabs.hardwareReviews).getByText("donanim-degerlendirmeleri")).toBeInTheDocument();
   });
 
   it("bir bölüm düşerse yalnız o bölüm tekrar denenir", async () => {

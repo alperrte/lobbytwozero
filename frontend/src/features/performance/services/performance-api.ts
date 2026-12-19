@@ -42,8 +42,6 @@ export const performanceApi = {
   experiences: (filter: ExperienceFilter, signal: AbortSignal) => {
     const query = new URLSearchParams({ page: String(filter.page), size: "12" });
     if (filter.gameId) query.set("gameId", filter.gameId);
-    if (filter.hardwareProfileId) query.set("hardwareProfileId", filter.hardwareProfileId);
-    if (filter.similarOnly && filter.hardwareProfileId) query.set("similarOnly", "true");
     if (filter.resolution) query.set("resolution", filter.resolution);
     if (filter.graphicsPreset) query.set("graphicsPreset", filter.graphicsPreset);
     return read<ExperiencePage>(`${experiences}?${query}`, signal);

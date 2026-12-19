@@ -3,15 +3,22 @@
 import { useTranslations } from "next-intl";
 import { Select } from "@/shared/components/ui/select";
 import { buttonClass } from "@/shared/components/ui/button-styles";
-import type { LibraryQuery, LibraryView } from "../types/library";
+import type { LibraryQuery } from "../types/library";
 
-export function LibraryFilters({ query, view, onChange }: { query: LibraryQuery; view: LibraryView; onChange: (changes: Record<string, string>) => void }) {
+/** Tek "gösterilen liste" süzgeci: tümü, yalnız favoriler veya yalnız bitirilenler. */
+function listOf(query: LibraryQuery): "all" | "favorites" | "completed" {
+  if (query.favorite === true) return "favorites";
+  if (query.completed === true) return "completed";
+  return "all";
+}
+
+export function LibraryFilters({ query, onChange }: { query: LibraryQuery; onChange: (changes: Record<string, string>) => void }) {
   const t = useTranslations("Library");
   return <div className="flex flex-wrap items-end gap-3">
-    {(["favorite", "completed"] as const).map((field) => <div key={field} className="min-w-36 flex-1 basis-36 space-y-2">
-      <span id={`library-${field}`} className="text-sm">{t(field)}</span>
-      <Select aria-labelledby={`library-${field}`} value={query[field] === undefined ? "all" : String(query[field])} disabled={(view === "favorites" && field === "favorite") || (view === "completed" && field === "completed")} options={[{ value: "all", label: t("filters.all") }, { value: "true", label: t("filters.yes") }, { value: "false", label: t("filters.no") }]} onChange={(value) => onChange({ [field]: value === "all" ? "" : value, page: "" })} />
-    </div>)}
+    <div className="min-w-36 flex-1 basis-36 space-y-2">
+      <span id="library-list" className="text-sm">{t("list")}</span>
+      <Select aria-labelledby="library-list" value={listOf(query)} options={(["all", "favorites", "completed"] as const).map((value) => ({ value, label: t(`filters.${value}`) }))} onChange={(value) => onChange({ favorite: value === "favorites" ? "true" : "", completed: value === "completed" ? "true" : "", page: "" })} />
+    </div>
     <div className="min-w-48 flex-1 basis-48 space-y-2"><span id="library-sort" className="text-sm">{t("sort")}</span>
       <Select aria-labelledby="library-sort" value={`${query.sort}:${query.direction}`} options={["ADDED_AT:DESC", "ADDED_AT:ASC", "TITLE:ASC", "TITLE:DESC"].map((value) => ({ value, label: t(`sorting.${value.replace(":", "_")}`) }))} onChange={(value) => { const [sort, direction] = value.split(":"); onChange({ sort, direction, page: "" }); }} />
     </div>

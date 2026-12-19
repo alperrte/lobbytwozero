@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClientException;
 public class SteamGameProvider implements GameProvider {
     private static final String HEADER_API_KEY = "x-webapi-key";
     private static final String HEADER_RETRY_AFTER = "Retry-After";
+    private static final String ACHIEVEMENT_SCHEMA = "/GetSchemaForGame/v2/?appid={id}&l=";
     private static final String ENDPOINT = "https://api.steampowered.com/IStoreService/GetAppList/v1/";
     private final RestClient client;
     private final String key;
@@ -226,6 +227,55 @@ public class SteamGameProvider implements GameProvider {
             throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
         }
     }
+    @Override public boolean achievementsEnabled() { return !key.isBlank(); }
+
+    @Override
+    public List<Achievement> achievements(String externalId) {
+        if (!achievementsEnabled()) throw new ProviderException("PROVIDER_ACCESS_DENIED");
+        SteamAchievementPayload.validateAppId(externalId);
+        List<Achievement> schema = SteamAchievementPayload.schema(achievementRequest(
+                ACHIEVEMENT_SCHEMA + "english", externalId, true));
+        if (schema.isEmpty()) return schema;
+        return withTurkishAchievements(withGlobalPercentages(schema, externalId), externalId);
+    }
+
+    private List<Achievement> withGlobalPercentages(List<Achievement> schema, String appId) {
+        try {
+            return SteamAchievementPayload.withPercentages(schema, achievementRequest(
+                    "/GetGlobalAchievementPercentagesForApp/v2/?gameid={id}", appId, false));
+        } catch (ProviderException _) {
+            return schema;
+        }
+    }
+
+    private List<Achievement> withTurkishAchievements(List<Achievement> schema, String appId) {
+        try {
+            return SteamAchievementPayload.withTurkish(schema, SteamAchievementPayload.schema(
+                    achievementRequest(ACHIEVEMENT_SCHEMA + "turkish", appId, true)));
+        } catch (ProviderException _) {
+            return schema;
+        }
+    }
+
+    private tools.jackson.databind.JsonNode achievementRequest(String path, String externalId, boolean authenticated) {
+        return retrying(() -> {
+            budget.acquireAchievement();
+            try {
+                var request = client.get().uri("https://api.steampowered.com/ISteamUserStats" + path, externalId);
+                if (authenticated) request.header(HEADER_API_KEY, key);
+                return request.exchange((_, response) -> {
+                    int status = response.getStatusCode().value();
+                    String retryAfterHeader = response.getHeaders().getFirst(HEADER_RETRY_AFTER);
+                    if (status == 429) budget.honorRateLimit(retryAfter(retryAfterHeader));
+                    validateStatus(status, retryAfterHeader);
+                    return SteamAchievementPayload.read(response.getBody());
+                });
+            } catch (RestClientException _) {
+                throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            }
+        });
+    }
+
     private void validateStatus(int status, String retryAfterHeader) {
         if (status == 401 || status == 403) throw new ProviderException("PROVIDER_ACCESS_DENIED");
         if (status == 429) throw new ProviderException("RATE_LIMITED", retryAfter(retryAfterHeader));

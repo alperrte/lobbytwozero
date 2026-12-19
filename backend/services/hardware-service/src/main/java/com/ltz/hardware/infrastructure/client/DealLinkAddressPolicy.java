@@ -6,8 +6,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * SECURITY.md §7: kullanıcı bağlantısına sunucu isteği yalnız burada listelenen ana makinelere gider.
- * Liste bir güvenlik sınırıdır; genişletmek kod incelemesi gerektirir, joker yoktur.
+ * SECURITY.md §7: kullanıcı bağlantısına sunucu isteği yalnız burada listelenen ana makinelere
+ * gider. Liste bir güvenlik sınırıdır; genişletmek kod incelemesi gerektirir, joker yoktur.
  */
 final class DealLinkAddressPolicy {
     private static final Set<String> STORES = Set.of("amazon.com.tr", "amazon.com", "hepsiburada.com", "trendyol.com",
@@ -22,25 +22,38 @@ final class DealLinkAddressPolicy {
 
     private DealLinkAddressPolicy() { }
 
+    /** Mağaza bağlantısı: yalnız https, kimlik bilgisiz, 443 portu ve allowlist'teki ana makine. */
     static boolean store(URI uri) {
         return https(uri) && listed(STORES, uri.getHost());
     }
 
+    /**
+     * Görsel bağlantısı: mağaza ana makineleri veya ek görsel CDN'leri; aynı https kuralları
+     * geçerlidir.
+     */
     static boolean image(URI uri) {
         return https(uri) && (listed(STORES, uri.getHost()) || listed(IMAGE_HOSTS, uri.getHost()));
     }
 
+    /** Şema https, ana makine var, kimlik bilgisi yok ve port varsayılan (443) olmalıdır. */
     private static boolean https(URI uri) {
         return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
                 && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 
-    /** Yalnız tam ad veya nokta ile ayrılmış alt alan adı: evilamazon.com ve amazon.com.evil.net eşleşmez. */
+    /**
+     * Yalnız tam ad veya nokta ile ayrılmış alt alan adı: evilamazon.com ve amazon.com.evil.net
+     * eşleşmez.
+     */
     private static boolean listed(Set<String> hosts, String host) {
         var lower = host.toLowerCase(Locale.ROOT);
         return hosts.stream().anyMatch(allowed -> lower.equals(allowed) || lower.endsWith("." + allowed));
     }
 
+    /**
+     * DNS çözümlemesinden dönen adresin genel ağa ait olduğunu doğrular (SSRF engeli); yerel,
+     * özel, bağlantı-yerel ve multicast adresler reddedilir.
+     */
     static boolean publicAddress(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isSiteLocalAddress()
                 || address.isLinkLocalAddress() || address.isMulticastAddress()) {
@@ -50,6 +63,10 @@ final class DealLinkAddressPolicy {
         return bytes.length == 4 ? publicV4(bytes) : publicV6(bytes);
     }
 
+    /**
+     * Ek olarak 0.0.0.0/8, 224.0.0.0 ve üstü (multicast/rezerve, RFC 5735), CGNAT
+     * (100.64.0.0/10), benchmark (198.18.0.0/15) ve 192.0.0.0/24 aralıklarını dışarıda bırakır.
+     */
     private static boolean publicV4(byte[] bytes) {
         int first = bytes[0] & 0xff;
         int second = bytes[1] & 0xff;
@@ -59,7 +76,10 @@ final class DealLinkAddressPolicy {
         return first != 0 && first < 224 && !carrierNat && !benchmark && !protocol;
     }
 
-    /** Yalnız 2000::/3; IPv4 taşıyan Teredo (2001:0::/32) ve 6to4 (2002::/16) ile ULA/NAT64 dışarıda kalır. */
+    /**
+     * Yalnız 2000::/3; IPv4 taşıyan Teredo (2001:0::/32) ve 6to4 (2002::/16) ile ULA/NAT64 dışarıda
+     * kalır.
+     */
     private static boolean publicV6(byte[] bytes) {
         int head = ((bytes[0] & 0xff) << 8) | (bytes[1] & 0xff);
         boolean global = (head & 0xe000) == 0x2000;

@@ -6,13 +6,17 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { Select } from "@/shared/components/ui/select";
 import {
-  assemblySteps, buildSignature, isCompleteBuild, pickQuality, playableSteps, qualityPreferences, workshopFallbackPath, workshopModelPath,
+  buildSignature, isCompleteBuild, pickQuality, qualityPreferences, workshopFallbackPath, workshopModelPath,
   type AssemblyStep, type QualityPreference, type SceneQuality, type WorkshopBuild, type WorkshopSlot
 } from "../schemas/workshop";
+import { hardwareButtonClass } from "./hardware-button";
 import type { WorkshopScene } from "./workshop-scene";
 import "./workshop.css";
 
 type StageMode = "poster" | "loading" | "3d" | "image";
+// Sahne kontrolleri 40px: aynı satırdaki kalite seçicisi (`Select` md) ile hizalanır.
+const control = hardwareButtonClass({ size: "compact" });
+const toggle = hardwareButtonClass({ size: "compact", className: "aria-pressed:border-primary" });
 type Assembly = "idle" | "playing" | "done";
 type Capability = { quality: SceneQuality; interactive: boolean } | undefined;
 
@@ -98,7 +102,6 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
   const [quality, setQuality] = useState<SceneQuality>();
   const complete = isCompleteBuild(build);
   const signature = buildSignature(build);
-  const steps = playableSteps(build);
 
   useEffect(() => { buildRef.current = build; profileKeyRef.current = profileKey; });
 
@@ -188,7 +191,7 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
     sceneRef.current.play();
   }
 
-  return <section aria-labelledby="workshop-stage-title" className="min-w-0 space-y-3">
+  return <section aria-labelledby="workshop-stage-title" className="workshopStageFrame min-w-0 space-y-3">
     <h2 id="workshop-stage-title" className="sr-only">{t("workshop.stage.title")}</h2>
     <div className="workshopStage" data-testid="workshop-stage" data-stage-mode={preferImage && mode === "3d" ? "image" : mode} data-quality={mode === "3d" ? quality : undefined}
       data-assembly={complete ? assembly : "incomplete"} data-case-color={build.caseColor} data-ram-sticks={build.ramSticks}
@@ -207,42 +210,29 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
           <p className="font-display text-lg font-semibold">{t("workshop.missing.title")}</p>
           <p className="mt-1 text-sm leading-6 text-on-stage-muted">{t("workshop.missing.description")}</p>
           <ul className="mt-3 flex flex-wrap gap-2">{missing.map((slot) => <li key={slot} className="workshopStage__chip workshopStage__chip--missing">{t(`categories.${slot}`)}</li>)}</ul>
-          <button type="button" className="workshopStage__button workshopStage__button--primary mt-4" onClick={onPickParts}>{t("workshop.missing.pick")}</button>
+          <button type="button" className={hardwareButtonClass({ variant: "primary", className: "mt-4" })} onClick={onPickParts}>{t("workshop.missing.pick")}</button>
         </div>
       </div> : null}
       {mode === "3d" && interactive && !preferImage && complete && assembly !== "playing" ? <p className="workshopStage__hint" aria-hidden="true">{t("workshop.stage.dragHint")}</p> : null}
     </div>
 
     <div className="flex flex-wrap items-center gap-2">
-      {assembly === "playing" ? <button type="button" className="workshopStage__control" onClick={() => sceneRef.current?.showFinal()}>
+      {assembly === "playing" ? <button type="button" className={control} onClick={() => sceneRef.current?.showFinal()}>
         <Icon name="arrowRight" className="size-4" />{t("workshop.stage.skip")}
-      </button> : <button type="button" className="workshopStage__control workshopStage__control--primary" disabled={!canPlay} onClick={play}>
+      </button> : <button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact" })} disabled={!canPlay} onClick={play}>
         <Icon name="sparkles" className="size-4" />{t(assembly === "done" ? "workshop.stage.replay" : "workshop.stage.play")}
       </button>}
-      {canPlay && !reducedMotion && assembly !== "playing" ? <button type="button" className="workshopStage__control" aria-pressed={spinning} onClick={() => sceneRef.current?.setMotion(!spinning)}>
+      {canPlay && !reducedMotion && assembly !== "playing" ? <button type="button" className={toggle} aria-pressed={spinning} onClick={() => sceneRef.current?.setMotion(!spinning)}>
         <Icon name="settings" className="size-4" />{t(spinning ? "workshop.stage.spinOff" : "workshop.stage.spinOn")}
       </button> : null}
-      {mode === "3d" ? <button type="button" className="workshopStage__control" aria-pressed={preferImage} onClick={() => setPreferImage((value) => !value)}>
+      {mode === "3d" ? <button type="button" className={toggle} aria-pressed={preferImage} onClick={() => setPreferImage((value) => !value)}>
         <Icon name="desktop" className="size-4" />{t(preferImage ? "workshop.stage.view3d" : "workshop.stage.viewImage")}
       </button> : null}
-      {mode === "3d" && !preferImage ? <Select size="sm" className="w-44" aria-label={t("workshop.stage.quality")} value={preference} onChange={chooseQuality}
-        options={qualityPreferences.map((value) => ({ value, label: value === "auto" && quality ? t("workshop.stage.qualityAuto", { level: t(`workshop.stage.qualityLevels.${quality}`) }) : t(`workshop.stage.qualityLevels.${value}`) }))} /> : null}
-      <p role="status" aria-live="polite" className="ms-auto min-h-11 content-center text-sm text-text-secondary" data-testid="workshop-status">{status}</p>
+      {/* Select tetikleyicisi `w-full`; genişlik sarmalayıcıdan gelir. */}
+      {mode === "3d" && !preferImage ? <div className="w-44"><Select aria-label={t("workshop.stage.quality")} value={preference} onChange={chooseQuality}
+        options={qualityPreferences.map((value) => ({ value, label: value === "auto" && quality ? t("workshop.stage.qualityAuto", { level: t(`workshop.stage.qualityLevels.${quality}`) }) : t(`workshop.stage.qualityLevels.${value}`) }))} /></div> : null}
+      <p role="status" aria-live="polite" className="ms-auto min-h-10 content-center text-sm text-text-secondary" data-testid="workshop-status">{status}</p>
     </div>
     {mode === "image" ? <p className="text-xs leading-5 text-text-secondary">{t("workshop.stage.imageNotice")}</p> : null}
-
-    <ol className="workshopSteps" aria-label={t("workshop.stepsTitle")}>
-      {assemblySteps.map((item) => {
-        const included = steps.includes(item);
-        const index = steps.indexOf(item);
-        const current = step ? steps.indexOf(step) : -1;
-        const state = !included ? "skipped" : assembly === "playing" ? (index < current ? "done" : index === current ? "current" : "pending") : complete && assembly === "done" ? "done" : "pending";
-        return <li key={item} className="workshopSteps__item" data-state={state} aria-current={state === "current" ? "step" : undefined}>
-          <span className="workshopSteps__dot" aria-hidden="true">{state === "done" ? <Icon name="check" className="size-3" /> : null}</span>
-          <span>{t(`workshop.steps.${item}`)}</span>
-          <span className="sr-only">{t(`workshop.stepState.${state}`)}</span>
-        </li>;
-      })}
-    </ol>
   </section>;
 }

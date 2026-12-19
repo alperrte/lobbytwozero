@@ -3,10 +3,15 @@ package com.ltz.auth.infrastructure.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.Test;
 
 /** Metinler kaynak dosyasına taşındı: Türkçe harflerin, satır sonlarının ve yer tutucuların korunduğunu sabitler. */
 class DevMailTextsTest {
+
+    private static final String LINK = "https://ltz.example/x";
+    private static final Pattern LINK_PATTERN = Pattern.compile(Pattern.quote(LINK));
 
     @Test
     void dogrulamaKoduMetniTurkceHarfleriVeSatirSonlariniKorur() {
@@ -24,9 +29,9 @@ class DevMailTextsTest {
     @Test
     void baglantiliMetinlerBaglantiyiIkiDildeDeTasir() {
         for (String key : new String[] {"password-reset.body", "account-deletion.body"}) {
-            String body = DevMailTexts.get(key).formatted("https://ltz.example/x", 30L);
+            String body = DevMailTexts.get(key).formatted(LINK, 30L);
 
-            assertThat(body.split("https://ltz.example/x", -1)).as(key).hasSize(3);
+            assertThat(LINK_PATTERN.split(body, -1)).as(key).hasSize(3);
             assertThat(body).as(key).contains("30 dakika").contains("30 minutes").endsWith(".\n");
         }
     }

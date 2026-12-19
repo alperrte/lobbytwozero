@@ -25,8 +25,15 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/**
+ * Kişisel tür önerisi akışı: rıza, aday toplama, skorlama, geçmişe kayıt ve geri bildirim. Rıza geri
+ * çekilince kişisel geçmiş silinir.
+ */
 @Service
 public class PersonalizedRecommendationService {
+    private static final String CONSENT_REQUIRED = "CONSENT_REQUIRED";
+    private static final int MAX_HISTORY_PAGE_SIZE = 20;
+
     private final PersonalizationSource source;
     private final PersonalRatingSource ratings;
     private final LibraryTasteSource tastes;
@@ -60,10 +67,12 @@ public class PersonalizedRecommendationService {
         Map<UUID, PersonalizationSource.Match> byId = matches.stream()
                 .collect(Collectors.toMap(PersonalizationSource.Match::gameId, Function.identity()));
         try {
+            // Kilit, rıza yeniden kontrolü ve kayıt tek transaction'dadır: aynı hesabın eşzamanlı üretimleri
+            // sıralanır (500 run sınırı aşılmaz) ve rıza geri çekildiyse sonuç yazılmadan reddedilir.
             return transactions.execute(status -> {
             history.lockAccount(actor.accountId());
             source.requireConsent(actor);
-            var result = executions.execute(new Input("rules-v1", matches.stream()
+            var result = executions.execute(new Input(RuleBasedRecommendationEngine.VERSION, matches.stream()
                     .map(match -> candidate(match, genreRatings, taste)).toList(), filters.size()));
             List<StoredItem> items = result.items().stream().map(item -> new StoredItem(UUID.randomUUID(), item.targetId(),
                     item.score(), item.rank(), byId.get(item.targetId()).matchedGenres())).toList();
@@ -71,7 +80,7 @@ public class PersonalizedRecommendationService {
                     result.algorithmVersion(), result.occurredAt(), filters, items));
             });
         } catch (RecommendationRequestException exception) {
-            if ("CONSENT_REQUIRED".equals(exception.code())) purgeHistory(actor.accountId());
+            purgeIfConsentWithdrawn(actor, exception);
             throw exception;
         }
     }
@@ -112,7 +121,7 @@ public class PersonalizedRecommendationService {
     }
 
     public Page history(Actor actor, UUID beforeRunId, int size) {
-        if (size < 1 || size > 20) throw new IllegalArgumentException("Invalid history page");
+        if (size < 1 || size > MAX_HISTORY_PAGE_SIZE) throw new IllegalArgumentException("Invalid history page");
         limits.acquire(actor.accountId(), false);
         requireConsent(actor);
         return history.history(actor.accountId(), beforeRunId, size);
@@ -149,8 +158,13 @@ public class PersonalizedRecommendationService {
     private void requireConsent(Actor actor) {
         try { source.requireConsent(actor); }
         catch (RecommendationRequestException exception) {
-            if ("CONSENT_REQUIRED".equals(exception.code())) purgeHistory(actor.accountId());
+            purgeIfConsentWithdrawn(actor, exception);
             throw exception;
         }
+    }
+
+    /** Rıza geri çekildiyse kişisel geçmiş silinir; diğer hatalar geçmişe dokunmaz. */
+    private void purgeIfConsentWithdrawn(Actor actor, RecommendationRequestException exception) {
+        if (CONSENT_REQUIRED.equals(exception.code())) purgeHistory(actor.accountId());
     }
 }

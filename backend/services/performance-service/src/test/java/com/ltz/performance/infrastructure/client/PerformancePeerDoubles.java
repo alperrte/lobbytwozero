@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -17,7 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
- * Game (GAME-15) ve Hardware (HW-17) servislerinin YEREL SAPMALARI: docs/api.md'deki sözleşme biçimini taklit eden
+ * Game (GAME-15), Hardware (HW-17) ve User (toplu profil kartı) servislerinin YEREL SAPMALARI: docs/api.md'deki sözleşme biçimini taklit eden
  * mock sunucudur. Gerçek Game/Hardware entegrasyonu DEĞİLDİR; yalnız Performance istemcilerinin sözleşme
  * davranışını (200/404/hata/bozuk gövde/zaman aşımı) sınamak içindir.
  */
@@ -30,6 +31,12 @@ public final class PerformancePeerDoubles {
     private static final AtomicInteger GAME_CALLS = new AtomicInteger();
     private static final AtomicInteger HARDWARE_CALLS = new AtomicInteger();
     private static final AtomicReference<String> LAST_HARDWARE_AUTHORIZATION = new AtomicReference<>();
+    /** User'ın izleyiciye kart döndürmediği hesaplar (olmayan, yasaklı, engelli yerine geçer). */
+    private static final Set<UUID> HIDDEN_USERS = ConcurrentHashMap.newKeySet();
+    private static final AtomicInteger USER_CALLS = new AtomicInteger();
+    private static final AtomicReference<String> LAST_USER_AUTHORIZATION = new AtomicReference<>();
+    private static volatile int userStatus = 200;
+    private static volatile String userBody;
     private static volatile int gameStatus = 200;
     private static volatile String gameBody;
     private static volatile int hardwareStatus = 200;
@@ -41,6 +48,7 @@ public final class PerformancePeerDoubles {
             SERVER = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             SERVER.createContext("/api/v1/game/games/batch", PerformancePeerDoubles::games);
             SERVER.createContext("/api/v1/hardware/profiles/batch", PerformancePeerDoubles::hardware);
+            SERVER.createContext("/api/v1/user/profiles/batch", PerformancePeerDoubles::users);
             // Gecikmeli bir Hardware yanıtı sonraki testlerin Game çağrısını bekletmesin.
             SERVER.setExecutor(Executors.newCachedThreadPool(runnable -> {
                 Thread thread = new Thread(runnable, "peer-double");
@@ -81,9 +89,28 @@ public final class PerformancePeerDoubles {
         hardwareDelayMillis = delayMillis;
     }
 
+    /** User toplu kartı bu hesabı izleyiciye döndürmez (engel, yasak veya silinme). */
+    public static void hideUser(UUID account) { HIDDEN_USERS.add(account); }
+
+    public static void forceUser(int status, String body) {
+        userStatus = status;
+        userBody = body;
+    }
+
+    public static int userCalls() { return USER_CALLS.get(); }
+
+    public static String lastUserAuthorization() { return LAST_USER_AUTHORIZATION.get(); }
+
+    /** User'a son iletilen Bearer'ın sahibi (JWT subject); iletilmediyse null. */
+    public static UUID lastUserViewer() { return account(LAST_USER_AUTHORIZATION.get()); }
+
     public static void resetBehaviour() {
         forceGame(200, null);
         forceHardware(200, null, 0);
+        forceUser(200, null);
+        HIDDEN_USERS.clear();
+        USER_CALLS.set(0);
+        LAST_USER_AUTHORIZATION.set(null);
         GAME_CALLS.set(0);
         HARDWARE_CALLS.set(0);
         LAST_HARDWARE_AUTHORIZATION.set(null);
@@ -153,6 +180,29 @@ public final class PerformancePeerDoubles {
             send(exchange, 200, "{\"profiles\":[{\"profileId\":\"%s\",\"profileVersion\":%d%s}]}".formatted(profile,
                     PROFILES.get(account + ":" + profile), components == null ? ""
                             : ",\"components\":" + components + ",\"page\":{\"number\":0,\"size\":100,\"hasNext\":false}"));
+        } finally {
+            exchange.close();
+        }
+    }
+
+    private static void users(HttpExchange exchange) throws IOException {
+        try {
+            USER_CALLS.incrementAndGet();
+            LAST_USER_AUTHORIZATION.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (userStatus != 200 || userBody != null) {
+                send(exchange, userStatus, userBody);
+                return;
+            }
+            var items = new StringBuilder();
+            var matcher = UUID_TEXT.matcher(request);
+            while (matcher.find()) {
+                var id = UUID.fromString(matcher.group());
+                if (HIDDEN_USERS.contains(id)) continue;
+                if (!items.isEmpty()) items.append(',');
+                items.append("{\"userId\":\"%s\",\"username\":null,\"displayName\":null,\"avatar\":null}".formatted(id));
+            }
+            send(exchange, 200, "{\"items\":[%s]}".formatted(items));
         } finally {
             exchange.close();
         }

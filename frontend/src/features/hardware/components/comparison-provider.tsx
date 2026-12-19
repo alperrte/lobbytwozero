@@ -48,8 +48,8 @@ export function ComparisonProvider({ children }: { children: ReactNode }) {
           <p className="mt-1 break-words text-sm text-text-secondary">{products.map((item) => item.model).join(" / ")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className={`${button} rounded-control`} onClick={clear}>{t("common.clear")}</button>
-          <button className={`${primaryButton} rounded-control`} disabled={products.length < MIN_COMPARISON} onClick={compare}>{t("comparison.compare")}</button>
+          <button className={button} onClick={clear}>{t("common.clear")}</button>
+          <button className={primaryButton} disabled={products.length < MIN_COMPARISON} onClick={compare}>{t("comparison.compare")}</button>
         </div>
       </div>
       {selectionError ? <p role="status" className="mt-3 text-sm text-warning">{t("comparison.limit", { max: MAX_COMPARISON })}</p> : null}

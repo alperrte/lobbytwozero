@@ -44,7 +44,10 @@ class DealLinkMetaParserTest {
     }
 
     @Test
-    void turkishCapitalsBeforeMetaDoNotShiftPositions() {
-        assertThat(parse("İİİİ<meta property=\"og:title\" content=\"Kampanya\">").title()).isEqualToIgnoringCase("Kampanya");
+    void turkishCapitalsBeforeMetaDoNotShiftPositionsOrLowercaseValues() {
+        var meta = parse("İİİİ<META PROPERTY=\"og:title\" CONTENT=\"Kampanya İndirimi\">"
+                + "<Meta property=\"og:image\" content=\"https://itopya.com/Ürün/A.JPG\">");
+        assertThat(meta.title()).isEqualTo("Kampanya İndirimi");
+        assertThat(meta.image()).isEqualTo("https://itopya.com/Ürün/A.JPG");
     }
 }

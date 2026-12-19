@@ -25,11 +25,23 @@ export type Component = { id: string; category: Category; productId: string | nu
 export type ProfileDetail = { profile: Profile; components: Component[]; page: number; size: number; totalComponents: number; totalPages: number };
 export type Privacy = { profileId: string; profileVersion: number; visibility: Visibility; fields: Partial<Record<PrivacyField, Visibility>>; categories: Partial<Record<Category, Visibility>> };
 export type Statistics = { totalProfiles: number; profilesByDeviceType: Partial<Record<DeviceType, number>>; totalComponentEntries: number; totalComponentUnits: number; componentsByCategory: Partial<Record<Category, { entries: number; units: number }>>; recordedRamCapacityGb: number; ramUnitsWithoutCapacity: number; recordedStorageCapacityGb: number; storageUnitsWithoutCapacity: number };
-export type Review = { id: string; productId: string; body: string; rating: number | null; status: "VISIBLE" | "HIDDEN" | "DELETED"; version: number; ownedByActor: boolean; createdAt: string; updatedAt: string };
+/** `GET /reviews/mine` öğesindeki ürün özeti. Ürün satırı bulunamazsa sunucu `product` alanını null döner. */
+export type ReviewProductSummary = { productName: string; brandName: string | null; category: Category };
+/** `authorId` yazarın hesap kimliğidir; ad/avatar User toplu kartıyla çözülür. `product` yalnız `/reviews/mine`'da dolar. */
+export type Review = { id: string; productId: string; authorId: string; body: string; rating: number | null; status: "VISIBLE" | "HIDDEN" | "DELETED"; version: number; ownedByActor: boolean; createdAt: string; updatedAt: string; product?: ReviewProductSummary | null };
 export type ReviewPage = Page<Review> & { summary: { ratedReviews: number; averageRating: number | null } };
 export type Campaign = { id: string; productId: string; title: string; sourceName: string; sourceUrl: string; originalPrice: number; salePrice: number; currency: string; discountPercent: number; startsAt: string; endsAt: string; observedAt: string; status: "ACTIVE" | "ARCHIVED"; version: number };
 export type TechnicalItem = { id: string; category: Category; modelName: string; quantity: number | null; specifications: Specifications };
 export type Comparison<T = TechnicalItem> = { left: T; right: T };
+export type InsightPreference = "HIGHER" | "LOWER" | "MATCH";
+export type InsightStatus = "LEADER" | "TIE" | "INCOMPLETE" | "CONFLICT" | "MATCH" | "MISMATCH";
+export type InsightValue = { productId: string; number: number | null; text: string | null };
+/** Tek ölçütün kayıtlı değerlerden çıkarılan karşılaştırması; genel performans veya genel kazanan içermez. */
+export type CriterionInsight = {
+  criterion: string; unit: string | null; preference: InsightPreference; status: InsightStatus;
+  leaderProductIds: string[]; missingProductIds: string[]; values: InsightValue[];
+};
+export type ComparisonInsights = { category: Category; productIds: string[]; overall: "NO_SINGLE_WINNER" | "INSUFFICIENT_DATA"; criteria: CriterionInsight[] };
 export type ProfileComparisonItem = { profileId: string; deviceType: DeviceType; categories: Partial<Record<Category, { entries: number; units: number }>>; ram: { knownCapacityGb: number; unitsWithoutCapacity: number }; storage: { knownCapacityGb: number; unitsWithoutCapacity: number } };
 export type ComponentInput = { profileVersion: number; category: Category; quantity: number; productId?: string; brandId?: string; modelName?: string; brandName?: string; specifications?: Partial<Specifications> };
 export const reportReasons = ["SPAM", "HARASSMENT", "HATE_SPEECH", "SEXUAL_CONTENT", "PERSONAL_DATA", "OTHER"] as const;
@@ -48,7 +60,7 @@ export type DealPost = {
   status: string; upvoteCount: number; downvoteCount: number; commentCount: number; viewerVoted: boolean; viewerVote: DealVoteDirection | null; mine: boolean; version: number; createdAt: string; updatedAt: string;
   image: DealImage | null;
 };
-export type DealComment = { id: string; parentId: string | null; body: string | null; deleted: boolean; mine: boolean; version: number; createdAt: string; replies: DealComment[] };
+export type DealComment = { id: string; parentId: string | null; authorId: string | null; body: string | null; deleted: boolean; mine: boolean; version: number; createdAt: string; replies: DealComment[] };
 export type DealVoteDirection = "UP" | "DOWN";
 export type DealVote = { voted: boolean; upvoteCount: number; downvoteCount: number; viewerVote: DealVoteDirection | null };
 export type DealLinkPreview = { status: "OK" | "UNSUPPORTED_HOST" | "UNAVAILABLE"; title: string | null; description: string | null; image: { mimeType: string; base64: string } | null };

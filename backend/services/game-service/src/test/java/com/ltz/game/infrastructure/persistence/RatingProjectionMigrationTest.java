@@ -57,6 +57,20 @@ class RatingProjectionMigrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update("update game_rating_sync_state set scan_generation = -1"));
     }
 
+    @Test void halfStarAverageDownToHalfAPointIsAcceptedFromV179() {
+        Flyway.configure().dataSource(source).locations("classpath:db/migration").target("179").load().migrate();
+        UUID low = UUID.randomUUID();
+        jdbc.update("insert into games(id,title,normalized_title,created_at,updated_at) values (?,'Low','low',now(),now())", low);
+        jdbc.update("insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?,?,?,?,now())",
+                low, new java.math.BigDecimal("0.50"), 1L, 1L);
+        assertEquals(0, new java.math.BigDecimal("0.50").compareTo(jdbc.queryForObject(
+                "select average_rating from game_rating_projection where game_id=?", java.math.BigDecimal.class, low)));
+        var below = new java.math.BigDecimal("0.49");
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?,?,?,?,now())",
+                game, below, 1L, 1L));
+    }
+
     @Test void projectionRowsAreConsistentBoundedAndCascadeWithTheGame() {
         String insert = "insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?,?,?,?,now())";
         jdbc.update(insert, game, new java.math.BigDecimal("10.00"), 4L, 1L);
@@ -67,7 +81,7 @@ class RatingProjectionMigrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(insert, invalidValue5, invalidValue4, 1L, 1L), "olmayan oyun");
         UUID other = UUID.randomUUID();
         jdbc.update("insert into games(id,title,normalized_title,created_at,updated_at) values (?,'Other','other',now(),now())", other);
-        var invalidValue6 = new java.math.BigDecimal("0.99");
+        var invalidValue6 = new java.math.BigDecimal("0.49");
         assertThrows(DataAccessException.class, () -> jdbc.update(insert, other, invalidValue6, 1L, 1L));
         var invalidValue7 = new java.math.BigDecimal("10.01");
         assertThrows(DataAccessException.class, () -> jdbc.update(insert, other, invalidValue7, 1L, 1L));

@@ -195,6 +195,32 @@ class HardwareAuthIntegrationTest extends PostgresIntegrationSupport {
         mvc.perform(get(PROFILES).cookie(access)).andExpect(status().isUnauthorized());
     }
 
+    @ParameterizedTest @ValueSource(strings={"POST /api/v1/hardware/profiles", "PUT /api/v1/hardware/profiles/00000000-0000-0000-0000-000000000001",
+            "DELETE /api/v1/hardware/profiles/00000000-0000-0000-0000-000000000001",
+            "POST /api/v1/hardware/catalog/products/00000000-0000-0000-0000-000000000001/reviews",
+            "POST /api/v1/hardware/deal-posts"})
+    void unsafeRequestWithoutAuthorizationAndCsrfIsAuthenticationRequiredNotForbidden(String route) throws Exception {
+        var parts=route.split(" ");
+        var request=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
+                org.springframework.http.HttpMethod.valueOf(parts[0]),parts[1]);
+        mvc.perform(request).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(header().string("WWW-Authenticate","Bearer"));
+    }
+
+    @Test void csrfRejectionWithNonBearerAuthorizationHeaderStaysForbidden() throws Exception {
+        mvc.perform(post(PROFILES).header("Authorization","Basic dGVzdDp0ZXN0").contentType("application/json")
+                .content("{\"name\":\"Basic PC\",\"deviceType\":\"DESKTOP\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test void bearerRequestsKeepWorkingAndMissingPermissionStaysForbidden() throws Exception {
+        UUID account=UUID.randomUUID();
+        createProfile(account);
+        send(post(BRANDS),AUTH.token(account,"PLAYER"),"{\"name\":\"Blocked\",\"reason\":\"Isolated test\"}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
     @Test void realServiceIssuerIsAcceptedOnlyForBoundInternalErasureAndRetryIsIdempotent() throws Exception {
         UUID owner=UUID.randomUUID(), other=UUID.randomUUID();
         createProfile(owner); String otherProfile=createProfile(other);

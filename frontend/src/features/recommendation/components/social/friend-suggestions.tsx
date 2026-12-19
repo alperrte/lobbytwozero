@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { buttonClass } from "@/shared/components/ui/button-styles";
+import { hardwareButtonClass } from "@/features/hardware";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { SIZE_LIMITS } from "../../schemas/filters";
@@ -28,11 +28,11 @@ export function FriendSuggestions({ compact = false }: { compact?: boolean }) {
           <PeopleSuggestions kind="FRIEND_SUGGESTIONS" filters={{ size: SIZE_LIMITS.people.fallback }} compact limit={COMPACT_LIMIT} />
         </ConsentGate>
       </div>
-      <Link href="/for-you/friends" className={buttonClass("ghost", "sm", "mt-3 w-full")}>{t("friends.seeAll")}</Link>
+      <Link href="/for-you/friends" className={hardwareButtonClass({ variant: "ghost", size: "compact", className: "mt-3 w-full" })}>{t("friends.seeAll")}</Link>
     </section>;
   }
   return <section aria-labelledby={headingId}>
-    <SectionHeading id={headingId} title={t("friends.title")} description={t("friends.description")} />
+    <SectionHeading id={headingId} title={t("friends.title")} srOnly />
     <PeopleSuggestions kind="FRIEND_SUGGESTIONS" filters={{ size: SIZE_LIMITS.people.fallback }} />
   </section>;
 }

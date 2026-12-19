@@ -28,12 +28,25 @@ final class ForumSlugs {
 		String plain = Normalizer.normalize(title.replace('ı', 'i').replace('İ', 'I'), Normalizer.Form.NFD)
 				.replaceAll("\\p{M}+", "")
 				.toLowerCase(Locale.ROOT)
-				.replaceAll("[^a-z0-9]+", "-")
-				.replaceAll("^-+|-+$", "");
+				.replaceAll("[^a-z0-9]+", "-");
+		plain = trimDashes(plain);
 		if (plain.length() > BASE_MAX_LENGTH) {
-			plain = plain.substring(0, BASE_MAX_LENGTH).replaceAll("-+$", "");
+			plain = trimDashes(plain.substring(0, BASE_MAX_LENGTH));
 		}
 		return plain.length() < 3 ? FALLBACK : plain;
+	}
+
+	/** Baştaki ve sondaki tireleri atar (regex yok: geri izleme maliyeti doğmaz). */
+	private static String trimDashes(String value) {
+		int start = 0;
+		int end = value.length();
+		while (start < end && value.charAt(start) == '-') {
+			start++;
+		}
+		while (end > start && value.charAt(end - 1) == '-') {
+			end--;
+		}
+		return value.substring(start, end);
 	}
 
 	static String withSuffix(String base) {

@@ -57,13 +57,10 @@ function HubWorkspace() {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="font-display text-3xl font-semibold text-balance sm:text-4xl">{t("hub.title")}</h1>
-          <p className="max-w-prose text-base leading-7 text-text-secondary">{t("hub.description")}</p>
-        </div>
+      <h1 className="sr-only">{t("hub.title")}</h1>
+      <div className="flex justify-end">
         <Link href="/reviews/mine" className={actionClass("secondary")}>{t("hub.mine")}</Link>
-      </header>
+      </div>
 
       <section aria-label={t("hub.conceptsTitle")} className="grid gap-3 md:grid-cols-3">
         {concepts.map((concept) => (

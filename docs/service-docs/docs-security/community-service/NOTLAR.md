@@ -19,6 +19,18 @@
   yeni kalite ihlali 0 (mevcut PMD borcu 6). Trivy runtime HIGH/CRITICAL 0; merkezi
   kontrol `BACKEND TEST CHECK PASSED`. Game/Community/Gateway fixture kabulü 17/17 PASS.
 
+## 16 Aralık 2026 — GAME-11 Easter Egg içerik yönetimi
+
+Community paylaşım formundaki Easter Egg seçeneği kanonik oyun, başlık, açıklama, HTTPS kaynak ve isteğe bağlı görseller kullanır. Game formu aynı `POST /api/v1/community/posts` ucuna yazar. Community kayıt, sahiplik, raporlama ve moderasyondan sorumludur. Game oyun kimliğini doğrular ve Community'de görünür olan kaydı okur. Mevcut `posts` modeli ve migration geçmişi kullanılır.
+
+Kaynak düz metnin sonundaki `Source:` satırıdır. Sunucu bağlantıya istek göndermez. Kaynak otomatik olarak doğrulanmış sayılmaz. 120 saniye içindeki aynı yazar ve aynı içerik tekrarı, kota elverirse mevcut görünür gönderiyi döndürür. Gönderi kartı ve detayda başlık, metin, kaynak ve görseller okuyucu spoilerı açana dek gizlenir. Repost önizlemesi orijinale bağlantı verir ve korunmuş içeriği gömülü yanıta almaz. Düzenleme ve silme mevcut sahiplik kurallarına tabidir. Gizlenmiş ve silinmiş içerikler oyun listesi, toplamı ve detayından çıkar.
+
+Hedefli Community backend paketi 91, PostgreSQL migration doğrulaması 3 testle geçti. İzole Community ve yerel Game ile çalışan tarayıcı testinde Witcher 3 ve Cyberpunk 2077 örnekleri Game formundan, RDR2 örneği Community formundan oluşturuldu. İki arayüz aynı gönderi kimliğini kullandı. Kaynak, spoiler, yanlış oyun için 404, tekrar isteğinde aynı kayıt, yetkisiz yazmada 403 ve sahip düzenleme/silme kontrolleri geçti. RDR2 örneğine izole Community olay ucundan `HIDE` kararı verildiğinde içerik Game panelinden kalktı. `RESTORE` sonrası içerik yeniden okunabildi. Geçici PostgreSQL kaldırıldı. Kalıcı yerel Community'de üç örnek oyun için anonim liste 0 döndü. Kalıcı ortamda mevcut hesaplar ve gönderiler değiştirilmedi.
+
+Sonraki kalıcı yerel kabulde üç örnek gerçek oturumla oluşturuldu ve kullanıcıya ait aynı Post ID'leri Game ve Community'de görüldü. Oyun eşleşmesi, kaynak, spoiler, yanlış oyun için 404 ve RDR2 düzenlemesinin iki arayüze yansıması doğrulandı. Community outbox relay'i `ltz.outbox.relay.event-type=ContentReported` ile yalnız Admin rapor olaylarını işleyebilir. Varsayılan filtre boş, relay varsayılan olarak kapalıdır.
+
+GAME-11 kapsam kontrolünde rehber ve oyuncu deneyimi türlerinin API'de desteklendiği, paylaşım formunda ise seçilemediği bulundu. Form iki türü de kanonik oyun, başlık ve isteğe bağlı HTTPS kaynakla gönderir. Game ve Community detayları bu kaynakları güvenli bağlantı olarak gösterir. Oyun deneyimleri, Performance Service ölçüm paylaşımlarından ayrı Community içeriği olarak kalır.
+
 ## 11 Aralık 2026 — GAME-26 katılımcı uçları (Hamza tarafından eklendi; Nisa gözden geçirecek)
 
 - Community, Game'in kimlik koordinasyonuna katılımcıdır (prepare/finalize/durum, migration V183, `game_identity_operations`). Kullanıcının açık talimatıyla Hamza ekledi; servis sahibi Nisa'dır. Sayılan ilişkiler: `posts.game_id` ve `forums.game_id` (tüm durumlar).
@@ -82,3 +94,10 @@
   - `fdsfdfsdf` gönderisine admin aşağı oyu
   - Konunun `V155-TEST repost` reposu
 - **2026-12-19 — Aşağı oy bildirimi yok:** aşağı oy artık bildirim üretmez; karar notification-service tarafında uygulanır (`PostDownvoted` bildirimsiz tüketilir). Community kodu ve `PostDownvoted` olay sözleşmesi değişmedi; aşağı oy düğmesi, sayaç, oy değiştirme ve geri alma aynen çalışır.
+
+## 19 Aralık 2026 — main birleşmesi: moderasyon Admin altyapısına taşındı (Nisa)
+
+- Rapor kuyruğu (`GET /admin/reports`) ve doğrudan moderasyon ucu (`POST /admin/targets/{type}/{id}/actions`) kaldırıldı; api.md kayıtları `DEPRECATED`. Gönderi ve yorum kararları (HIDE, RESTORE, DISMISS) Admin Service'te verilir ve mevcut `InboundEventService` → `ModerationService` yoluyla uygulanır (testleri `InboundEventServiceIntegrationTest`'te). `REMOVE` kararı Admin'de yoktur; Community enum değeri olay uyumluluğu için kalır.
+- Kalan yönetim uçları: salt okunur hedef görünümü (`GET /admin/targets/{type}/{id}`, Admin ekranının yorum önizlemesi) ve forum yönetimi (`/admin/forums`). V185 `community_moderation_actions` artık yalnız forum denetim kaydıdır.
+- main'den gelenler korundu: Easter Egg kaynak doğrulaması (`PostService.validateSource`), spoiler alanı, relay olay türü filtresi, oyun içeriği kota kontrolü.
+- Sonar (19 Aralık taraması) düzeltmeleri: `ForumSlugs` regex yerine tire kırpma, `PostSpecifications.matching` karmaşıklığı (yazar/içerik süzgeçleri ayrı yöntem), `ModerationAuditEntry.of` (`record` kısıtlı tanımlayıcı), `ForumSpecifications` kutulu boolean, `InteractionEvents` sabit, `AccountDataEraser` Javadoc, testlerde S5778/S5838/S8924/S1612. Kural gevşetilmedi, hariç tutma eklenmedi.

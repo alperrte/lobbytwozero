@@ -14,10 +14,11 @@
 
 ## HAMZA
 - V31–V40      → GAME-SERVICE (aktif başlangıç zinciri, 10 migration; tamamı kullanıldı)
-- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V177 kullanıldı, V178–V180 boş)
+- V171–V180    → GAME-SERVICE (2026-10-24 açık kullanıcı onayı; V171–V179 kullanıldı; V178 Steam başarımları, V179 yarım yıldız puan projeksiyonu; V180 boş)
 - V41–V50      → LIBRARY-SERVICE (V41–V44 kullanıldı; V44 GAME-26 katılımcı kaydı, V45–V50 boş)
 - V51–V60      → REVIEW-SERVICE (V51–V60 dolu)
 - V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
+- V199        → REVIEW-SERVICE (2026-12-17 açık kullanıcı onayı; `V199__allow_half_star_ratings.sql` — oyun puanı 0,5 adımlı `numeric(3,1)` oldu, 0,5–10 CHECK). **Uyarı:** Review'un sonraki migration'ı V199'dan büyük olmalıdır (Flyway `outOfOrder` kapalı); V200 ve sonrası için tahsis verilmedi
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
@@ -38,7 +39,7 @@
 
 ## ORTAK SERVİSLER
 - V151–V160    → NOTIFICATION-SERVICE (V151–V155 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa), V154 topluluk bildirim türleri (Nisa), V155 topluluk yorum bildirimlerinin ayrılması (Nisa); V156–V160 boş)
-- V161–V170    → ADMIN-SERVICE (V161 kullanıldı: Community rapor alındı kaydı ve inbox (Nisa); V162–V170 boş)
+- V161–V170    → ADMIN-SERVICE (V161–V163 kullanıldı; V162 teslimat deneme sınırı ve vaka sıralaması, V163 Community yorum vakası ve rapor reddi (Nisa); V164–V170 boş)
 
 Bu iki ortak servisin migration sorumlusu,
 geliştirmeye başlanmadan önce belirlenmelidir.
@@ -105,6 +106,14 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 - **Notification V154** (`V154__add_community_notification_types.sql`, aralık V151–V160; son kullanılan V153): yalnız `notifications` CHECK kısıtlarını genişletir — tür `POST_UPVOTED | POST_DOWNVOTED | POST_COMMENTED`, hedef türü `POST`. Yeni tablo/kolon yok; `commentId`/`reply` mevcut `params` jsonb kolonunda tutulur. Mevcut türler aynen korunur.
 - **Admin V161** (`V161__create_content_report_receipts.sql`, aralığın ilk numarası): klasörde migration yoktu ve DEV `admin_db` yalnız Flyway geçmiş tablosunu içeriyordu, bu yüzden V161 uygun. Yeni tablolar `content_report_receipts` (rapor alındı kaydı; durum kolonu ve kişisel veri yok) ve `inbox_events` (`eventId` tekilleştirmesi). ALTER yok.
 - DEV'e uygulandı (2026-12-18; yalnız `notification_db` ve `admin_db`, yedek alındıktan sonra). Uygulanmış hiçbir migration değiştirilmedi.
+- **2026-12-19 — Admin V161 (`create_content_report_receipts`) geri çekildi:** main'de aynı numarayla Hamza'nın `V161__create_community_moderation.sql` dosyası vardı. Bu dosya main'e hiç girmedi; numara değiştirilerek geçiştirilmedi, çünkü iki dosya `inbox_events` tablosunu farklı yapıyla kuruyor ve ikinci bir moderasyon modeli oluşturuyordu. Ayrıntı: "Community moderasyonu Admin altyapısına taşındı — Admin V163".
+
+### Community moderasyonu Admin altyapısına taşındı — Admin V163, 2026-12-19
+
+- Kullanıcı (Nisa) main birleşmesinde Hamza'nın Admin moderasyon altyapısını esas almayı, yorum moderasyonu ve rapor reddini bu altyapıya Community için eklemeyi ve V163'ü güncel tahsis doğrulandıktan sonra kullanmayı onayladı.
+- **Tahsis kontrolü:** `origin/main` ve tüm uzak dallarda Admin klasöründe yalnız V161 (`create_community_moderation`) ve V162 vardı; hiçbir dalda V163 yoktu. Başka servislerde de tekrarlanan numara yok.
+- **Admin V163** (`V163__allow_community_comment_cases_and_dismiss.sql`): yalnız CHECK kısıtlarını genişletir — `moderation_cases.target_type` `POST | COMMENT`, `moderation_cases.status` `OPEN | RESOLVED | DISMISSED`, `moderation_actions.action` `HIDE | RESTORE | DISMISS`. Tablo, kolon ve veri değişmez; V161/V162 aynen kalır.
+- Community'deki V185 `community_moderation_actions` tablosu silinmez (uygulanmış migration); artık yalnız forum gizleme/açma kararlarının denetim kaydıdır.
 
 ### Topluluk yorum bildirimlerinin ayrılması — Notification V155, 2026-12-18
 

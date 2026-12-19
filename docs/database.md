@@ -662,6 +662,8 @@ testler gerçek PostgreSQL constraint/FK'larını ve Hibernate validate'ı ayrı
 | `audit_logs` | §2.4 | Append-only |
 | `outbox_events`, `inbox_events` | §2.4 | |
 
+**Uygulanan durum (V161–V163, Community moderasyonu):** yukarıdaki tablo hedef tasarımdır. Uygulanan şemada `moderation_cases` (`source_service = 'community-service'`, `target_type` `POST | COMMENT` (V163), `status` `OPEN | RESOLVED | DISMISSED` (V163), `report_count`, `last_reported_at` (V162), UQ (source_service, target_type, target_id)), `moderation_actions` (`action` `HIDE | RESTORE | DISMISS` (V163), `apply_status` `PENDING_APPLY | APPLIED | FAILED` (V162), kısmi UQ bekleyen karar), `inbox_events` (`report_id` UQ) ve append-only `audit_logs` vardır. `user_sanctions`, `admin_permissions`, `platform_stats_daily` ve `outbox_events` henüz yoktur.
+
 ### 3.17 notification_db — notification-service (Ortak)
 
 | Tablo | Önemli sütunlar | Kısıtlar / not |

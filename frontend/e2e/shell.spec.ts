@@ -23,7 +23,8 @@ test("gezinme yalnız gerçek rotaya bağlanır; tüm öğeler yayında olduğun
   await page.goto("/");
 
   const nav = page.getByRole("navigation", { name: "Ana gezinme" });
-  await expect(nav.getByRole("link")).toHaveCount(14);
+  // Mesajlar ve Ayarlar alt kısımda ayrı durur; "Ana gezinme" yalnız grup öğelerini (5 + 3 + 3) içerir.
+  await expect(nav.getByRole("link")).toHaveCount(11);
   await expect(nav.getByRole("link", { name: "Performans", exact: true })).toHaveAttribute("href", "/tr/performans");
   await expect(nav.getByRole("link", { name: "İncelemeler", exact: true })).toHaveAttribute("href", "/tr/incelemeler");
   await expect(nav.getByRole("link", { name: "Haberler", exact: true })).toHaveAttribute("href", "/tr/haberler");

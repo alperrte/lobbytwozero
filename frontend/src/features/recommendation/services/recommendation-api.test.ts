@@ -60,12 +60,6 @@ describe("recommendationApi HTTP sözleşmesi", () => {
   it.each([
     ["getRun", () => recommendationApi.getRun("a/b"), "/api/v1/recommendation/runs/a%2Fb", RUN],
     ["getFeedback", () => recommendationApi.getFeedback("r", "i"), "/api/v1/recommendation/runs/r/items/i/feedback", { itemId: "i", value: null, version: 0 }],
-    [
-      "hardwareCompatible",
-      () => recommendationApi.hardwareCompatible({ profileId: "p", platform: "windows", genre: "", size: 5 }),
-      "/api/v1/recommendation/games/hardware-compatible?profileId=p&platform=windows&size=5",
-      { algorithmVersion: "v", createdAt: "t", hardwareProfileId: "p", platform: "windows", items: [], excludedBelowMinimum: 0, limitations: [] }
-    ],
     ["similarPlayers", () => recommendationApi.similarPlayers({ size: 4, genre: "rpg" }), "/api/v1/recommendation/players?size=4&genre=rpg", { kind: "SIMILAR_PLAYERS", algorithmVersion: "v", createdAt: "t", items: [], limitations: [] }],
     ["friendSuggestions", () => recommendationApi.friendSuggestions({ size: 12 }), "/api/v1/recommendation/friends?size=12", { kind: "FRIEND_SUGGESTIONS", algorithmVersion: "v", createdAt: "t", items: [], limitations: [] }],
     ["events", () => recommendationApi.events(3), "/api/v1/recommendation/events?size=3", { algorithmVersion: "v", createdAt: "t", items: [], limitations: [] }]

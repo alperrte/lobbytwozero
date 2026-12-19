@@ -1,4 +1,4 @@
-import type { LibraryQuery, LibraryView } from "../types/library";
+import type { LibraryQuery } from "../types/library";
 
 export function isLibraryId(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -8,11 +8,11 @@ function integer(value: string | null, fallback: number, min: number, max: numbe
   const number = Number(value);
   return Number.isSafeInteger(number) && number >= min && number <= max ? number : fallback;
 }
-export function libraryQuery(params: URLSearchParams, view: LibraryView = "all"): LibraryQuery {
+export function libraryQuery(params: URLSearchParams): LibraryQuery {
   const boolean = (key: string) => params.get(key) === "true" ? true : params.get(key) === "false" ? false : undefined;
   return {
-    favorite: view === "favorites" ? true : boolean("favorite"),
-    completed: view === "completed" ? true : boolean("completed"),
+    favorite: boolean("favorite"),
+    completed: boolean("completed"),
     sort: params.get("sort") === "TITLE" ? "TITLE" : "ADDED_AT",
     direction: params.get("direction") === "ASC" ? "ASC" : "DESC",
     page: integer(params.get("page"), 0, 0, 2147483647),

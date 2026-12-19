@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Kişisel öneri çalışmasının yanıtı; skor ve katkı değerleri hesaplanmış kayıttan aynen yansıtılır.
+ */
 public record RecommendationRunResponse(UUID runId, String algorithmVersion, Instant createdAt, String status,
         String genre, String platform, List<Item> items, List<String> limitations) {
     public static RecommendationRunResponse from(Run run) {

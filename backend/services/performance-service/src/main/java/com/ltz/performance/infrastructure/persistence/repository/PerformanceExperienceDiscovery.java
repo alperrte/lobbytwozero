@@ -9,14 +9,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Yayımlanmış deneyimlerin keşif sorgusu. Yalnız PUBLISHED satırlar okunur; user_id ve hardware_profile_id
- * seçilmez (yalnız "benimki mi" bayrağı hesaplanır). Benzerlik sırası: aynı GPU > aynı CPU > aynı RAM, ardından
- * en yeni. SQL tamamen sabittir (isteğe bağlı filtreler `? IS NULL OR ...` ile); kullanıcı girdisi yalnız bağlı parametredir.
+ * Yayımlanmış deneyimlerin keşif sorgusu. Yalnız PUBLISHED satırlar okunur. Yazar kimliği ({@code user_id}) kartta
+ * yazarın adı ve avatarı User Service toplu kartından gösterilsin diye döner; {@code hardware_profile_id} hiç seçilmez.
+ * Benzerlik sırası: aynı GPU > aynı CPU > aynı RAM, ardından en yeni. Ağırlıklar SQL'de 4/2/1'dir: ikilik
+ * ağırlıklar olduğundan üst parça hiçbir alt parça birleşimiyle yenilemez (GPU, FPS'i en çok belirleyen bileşendir;
+ * CPU ikinci, RAM sonuncudur). SQL tamamen sabittir (isteğe bağlı filtreler `? IS NULL OR ...` ile); kullanıcı girdisi yalnız bağlı parametredir.
  */
 @Repository
 public class PerformanceExperienceDiscovery {
-    /** Bir keşif satırı; benzerlik bayrakları katalog ürün kimliklerinden gelir. */
-    public record Row(UUID id, UUID gameId, String gameTitle, String cpuName, String gpuName, Integer ramGb,
+    /** Bir keşif satırı; benzerlik bayrakları katalog ürün kimliklerinden gelir, {@code authorId} paylaşanın hesabıdır. */
+    public record Row(UUID id, UUID authorId, UUID gameId, String gameTitle, String cpuName, String gpuName, Integer ramGb,
             String resolution, String graphicsPreset, double avgFps, String note, Instant publishedAt,
             boolean sameCpu, boolean sameGpu, boolean sameRam, boolean mine) { }
 
@@ -68,7 +70,7 @@ public class PerformanceExperienceDiscovery {
         pageArgs.add(query.size());
         pageArgs.add((long) query.page() * query.size());
         var items = jdbc.query(PAGE, (rs, _) -> new Row(
-                rs.getObject("id", UUID.class), rs.getObject("game_id", UUID.class), rs.getString("game_title"),
+                rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class), rs.getObject("game_id", UUID.class), rs.getString("game_title"),
                 rs.getString("cpu_name"), rs.getString("gpu_name"), (Integer) rs.getObject("ram_gb"),
                 rs.getString("resolution"), rs.getString("graphics_preset"), rs.getDouble("avg_fps"),
                 rs.getString("note"), rs.getTimestamp("published_at").toInstant(), rs.getBoolean("same_cpu"),

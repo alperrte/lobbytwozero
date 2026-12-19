@@ -184,8 +184,8 @@ class ForumFollowServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		follows.follow(forumId);
 		actAsGuest();
 
-		assertThatThrownBy(() -> forums.listForums(search(null, null, true)))
-				.isInstanceOf(AuthenticationRequiredException.class);
+		ForumListRequest followedOnly = search(null, null, true);
+		assertThatThrownBy(() -> forums.listForums(followedOnly)).isInstanceOf(AuthenticationRequiredException.class);
 		assertThat(ids(forums.listForums(search("Misafir", null, false)))).containsExactly(forumId);
 		assertThatThrownBy(() -> follows.follow(forumId)).isInstanceOf(AuthenticationRequiredException.class);
 	}

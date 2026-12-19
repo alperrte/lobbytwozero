@@ -7,6 +7,7 @@ import com.ltz.hardware.infrastructure.persistence.repository.HardwareCatalogFac
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Kategoriye göre filtre seçeneklerini (facet) döner; kimlik doğrulaması gerekir. */
 @Service
 public class HardwareCatalogFacetService {
     private final HardwareCatalogFacetRepository facets;
@@ -17,6 +18,7 @@ public class HardwareCatalogFacetService {
         this.actor = actor;
     }
 
+    /** Seçenekler (marka, temel alan ve tipli özellik değerleri, GPU için üretici) repository'de hesaplanır; salt okunur. */
     @Transactional(readOnly = true)
     public HardwareCatalogFacetsResponse facets(ComponentCategory category) {
         actor.requireUserId();

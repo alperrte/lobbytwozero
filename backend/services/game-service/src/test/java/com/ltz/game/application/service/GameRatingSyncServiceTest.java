@@ -243,7 +243,7 @@ class GameRatingSyncServiceTest extends PostgresTestSupport {
 
     @Test void databaseRejectsOutOfRangeAndInconsistentProjectionRows() {
         games(1);
-        for (String values : new String[]{"0.99, 1", "10.01, 1", "5.00, 0", "null, 3"}) {
+        for (String values : new String[]{"0.49, 1", "10.01, 1", "5.00, 0", "null, 3"}) {
             org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
                     "insert into game_rating_projection(game_id,average_rating,rating_count,last_seen_scan,synced_at) values (?," + values + ",1,now())", id(1)));
         }

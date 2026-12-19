@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
+import { Icon } from "@/shared/components/ui/icons";
 import { Select } from "@/shared/components/ui/select";
 import { SearchField } from "@/shared/components/ui/search-field";
+import { menuItemClass, ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
+import { cn } from "@/shared/utils/cn";
 import { performanceApi } from "../services/performance-api";
 import { graphicsPresets, type ExperienceHardware, type GameChoice, type GraphicsPreset } from "../types/performance";
-import { control } from "./performance-ui";
 
 export const RESOLUTION_PATTERN = /^\d{3,5}x\d{3,5}$/;
 export const COMMON_RESOLUTIONS = ["1280x720", "1920x1080", "2560x1440", "3440x1440", "3840x2160"] as const;
-export const inputClass = "min-h-10 w-full rounded-xl border border-control-border bg-surface-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+/** Tek satırlık metin alanları: LTZ ovali, 40px (Select ve SearchField ile aynı yükseklik ve yarıçap). */
+export const inputClass = cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary aria-invalid:border-primary");
+/** Çok satırlı not alanı: aynı yüzey ve kenarlık dili, ama hap değil (rounded-xl) ve yükseklik içeriğe göre. */
+export const textareaClass = cn(ovalControlClass, "block min-h-20 resize-y px-3.5 py-2.5 text-sm leading-6 placeholder:text-text-secondary");
 
 function usePresetOptions(allLabel?: string) {
   const t = useTranslations("Performance.experiences");
@@ -18,11 +23,23 @@ function usePresetOptions(allLabel?: string) {
   return allLabel ? [{ value: "", label: allLabel }, ...options] : options;
 }
 
-/** Catalog game search; the selection carries only the game id and title. */
-export function GameSearchField({ label, value, onChange }: { label: string; value: GameChoice | null; onChange: (game: GameChoice | null) => void }) {
+/**
+ * Katalog oyun araması: sonuçlar alanın altında açılan listede çıkar; seçim yalnız oyun kimliği ve adını taşır.
+ * Klavye: aşağı ok listeye geçer, yukarı/aşağı seçenekler arasında gezer, ilk seçenekte yukarı ok alana döner.
+ * Escape yalnız açık listeyi kapatır (üst bileşenlerin Escape davranışına, ör. filtre paneli, geçmez) ve odağı alana verir.
+ * Seçili oyun açıkça gösterilir ve "Oyunu kaldır" düğmesiyle temizlenir. Seçilen seçenek DOM'dan kalktığı için odak
+ * kaybolmasın diye seçimden sonra odak "Oyunu kaldır" düğmesine, kaldırınca arama alanına taşınır. Dışarıdan gelen
+ * (ör. düzenleme formunun başlangıç) değeri odağı çalmaz. `showLabel` etiketi görünür yapar (form).
+ */
+export function GameSearchField({ label, value, onChange, showLabel = false, className }: { label: string; value: GameChoice | null; onChange: (game: GameChoice | null) => void; showLabel?: boolean; className?: string }) {
   const t = useTranslations("Performance.experiences");
   const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  /** Yalnız bu alandaki seçim/kaldırma sonrası odak hedefi; değer değişince bir kez uygulanır. */
+  const focusAfter = useRef<"clear" | "input" | null>(null);
   const [query, setQuery] = useState("");
+  const [closedFor, setClosedFor] = useState<string | null>(null);
   const [result, setResult] = useState<{ q: string; items: GameChoice[]; failed: boolean }>();
   const trimmed = query.trim();
   useEffect(() => {
@@ -37,23 +54,61 @@ export function GameSearchField({ label, value, onChange }: { label: string; val
     return () => { clearTimeout(timer); controller.abort(); };
   }, [trimmed]);
   const shown = result && result.q === trimmed ? result : undefined;
+  const open = Boolean(trimmed) && closedFor !== trimmed;
+  const options = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>("[data-game-option]") ?? []);
+  const input = () => root.current?.querySelector<HTMLInputElement>("input");
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === "clear") clearButton.current?.focus();
+    else if (target === "input") root.current?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [value]);
+
+  function choose(game: GameChoice | null) {
+    focusAfter.current = game ? "clear" : "input";
+    onChange(game);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (!open) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setClosedFor(trimmed);
+      input()?.focus();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = options();
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") items[Math.min(current + 1, items.length - 1)]?.focus();
+    else if (current <= 0) input()?.focus();
+    else items[current - 1]?.focus();
+  }
+
   if (value) {
-    return <div>
-      <span className="mb-1.5 block text-sm font-medium text-text-primary">{label}</span>
-      <div className="flex min-h-10 items-center justify-between gap-3 rounded-xl border border-control-border bg-surface-elevated px-3 py-1.5">
+    return <div className={cn("min-w-0", className)}>
+      <span className={showLabel ? "mb-1.5 block text-sm font-medium text-text-primary" : "sr-only"}>{label}</span>
+      <div className="flex h-10 min-w-0 items-center justify-between gap-2 rounded-xl border border-control-border bg-surface-elevated ps-3.5 pe-1.5">
         <span className="truncate text-sm font-medium" data-testid="selected-game">{value.title}</span>
-        <button type="button" className="shrink-0 text-sm font-semibold text-brand-text hover:underline" onClick={() => onChange(null)}>{t("changeGame")}</button>
+        <button ref={clearButton} type="button" aria-label={t("clearGame")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => choose(null)}>
+          <Icon name="close" className="size-4" />
+        </button>
       </div>
     </div>;
   }
-  return <div>
-    <SearchField id={id} label={label} showLabel value={query} placeholder={t("gamePlaceholder")} onChange={(event) => setQuery(event.target.value)} />
-    {trimmed ? <div className="mt-2 rounded-xl border border-border bg-surface" role="group" aria-label={t("gameResults")}>
-      {!shown ? <p role="status" className="px-3 py-2.5 text-sm text-text-secondary">{t("searching")}</p>
-        : shown.failed ? <p role="alert" className="px-3 py-2.5 text-sm text-text-secondary">{t("gameSearchFailed")}</p>
-        : shown.items.length === 0 ? <p role="status" className="px-3 py-2.5 text-sm text-text-secondary">{t("noGames")}</p>
-        : <ul>{shown.items.map((game) => <li key={game.gameId} className="border-b border-border last:border-b-0">
-          <button type="button" className={`${control} w-full justify-start rounded-none border-0 bg-transparent`} onClick={() => { onChange(game); setQuery(""); }}>{game.title}</button>
+  return <div ref={root} className={cn("relative min-w-0", className)} onKeyDown={onKeyDown}
+    onBlur={(event) => { if (trimmed && !event.currentTarget.contains(event.relatedTarget)) setClosedFor(trimmed); }}>
+    <SearchField id={id} label={label} showLabel={showLabel} value={query} placeholder={t("gamePlaceholder")}
+      onFocus={(event) => { if (!root.current?.contains(event.relatedTarget)) setClosedFor(null); }} onChange={(event) => { setQuery(event.target.value); setClosedFor(null); }} />
+    {open ? <div role="group" aria-label={t("gameResults")} onMouseDown={(event) => event.preventDefault()}
+      className="absolute inset-x-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-popover animate-pop-in sm:inset-x-auto sm:start-0 sm:w-80">
+      {!shown ? <p role="status" className="px-3 py-2 text-sm text-text-secondary">{t("searching")}</p>
+        : shown.failed ? <p role="alert" className="px-3 py-2 text-sm text-text-secondary">{t("gameSearchFailed")}</p>
+        : shown.items.length === 0 ? <p role="status" className="px-3 py-2 text-sm text-text-secondary">{t("noGames")}</p>
+        : <ul>{shown.items.map((game) => <li key={game.gameId}>
+          <button type="button" data-game-option className={cn(menuItemClass, "break-words")} onClick={() => { choose(game); setQuery(""); }}>{game.title}</button>
         </li>)}</ul>}
     </div> : null}
   </div>;

@@ -154,8 +154,8 @@ test("arkadaşlar: gerçek uçlardan gelen kayıtlar user-service adlarıyla gö
   await expect(page.getByText("@denizplays")).toBeVisible();
   await expect(tabs(page).getByRole("link", { name: /Arkadaşlar\s*2/ })).toHaveAttribute("aria-current", "page");
   await expect(tabs(page).getByRole("link", { name: /Gelen İstekler\s*1/ })).toBeVisible();
-  // Yan panel: gelen istek özeti ve davet kodu.
-  await expect(page.getByRole("button", { name: "Nova isteğini kabul et" })).toBeVisible();
+  // Davet kodu "Arkadaş Ekle" penceresinde durur; gelen istekler kendi sekmesinde kabul edilir (aşağıdaki test).
+  await page.getByRole("button", { name: "Arkadaş Ekle" }).click();
   await expect(page.getByLabel("Davet kodun", { exact: true })).toHaveText("7KX4M-9QBTR");
 });
 
@@ -178,6 +178,7 @@ test("davet koduyla istek: bilinmeyen kod alanda hata, geçerli kod Gönderilenl
   await signIn(page, baseURL);
   await page.goto("/tr/arkadaslar/gonderilenler");
 
+  await page.getByRole("button", { name: "Arkadaş Ekle" }).click();
   const input = page.getByRole("textbox", { name: "Arkadaşının davet kodu" });
   await input.fill("ZZZZZ-ZZZZZ");
   await page.getByRole("button", { name: "İstek Gönder" }).click();
@@ -187,6 +188,7 @@ test("davet koduyla istek: bilinmeyen kod alanda hata, geçerli kod Gönderilenl
   await input.fill("sarp7-q2m4k");
   await page.getByRole("button", { name: "İstek Gönder" }).click();
   await expect(input).toHaveValue("");
+  await page.keyboard.press("Escape");
   await expect(tabs(page).getByRole("link", { name: /Gönderilenler\s*2/ })).toBeVisible();
 });
 

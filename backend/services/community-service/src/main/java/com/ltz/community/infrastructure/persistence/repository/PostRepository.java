@@ -63,6 +63,10 @@ public interface PostRepository extends JpaRepository<Post, UUID>, JpaSpecificat
 	/** Kullanıcının verilen andan sonra oluşturduğu türlü içerik sayısı (silinenler dahil; GAME-11 kotası). */
 	long countByAuthorIdAndContentTypeIsNotNullAndCreatedAtAfter(UUID authorId, Instant since);
 
+    java.util.Optional<Post> findFirstByAuthorIdAndGameIdAndContentTypeAndTitleAndBodyAndStatusAndCreatedAtAfterOrderByCreatedAtDesc(
+            UUID authorId, UUID gameId, com.ltz.community.domain.enums.GameContentType type, String title, String body,
+            com.ltz.community.domain.enums.PostStatus status, Instant since);
+
 	@Query("select p.likeCount from Post p where p.id = :id")
 	Optional<Integer> findLikeCountById(@Param("id") UUID id);
 

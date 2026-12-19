@@ -43,15 +43,18 @@ export type PerformanceReport = {
 export type GraphicsPreset = PerformanceReport["graphicsPreset"];
 export const graphicsPresets: readonly GraphicsPreset[] = ["LOW", "MEDIUM", "HIGH", "ULTRA", "CUSTOM"];
 export type ExperienceHardware = { cpuName: string | null; gpuName: string | null; ramGb: number | null };
-export type MatchReason = "SAME_GPU" | "SAME_CPU" | "SAME_RAM";
-/** Anonymous player-declared report; the server never returns user, device or profile identifiers here. */
+/**
+ * Player-declared report. `authorId` only resolves the author name/avatar via User batch cards; device and computer
+ * identifiers are never returned. It is null when User withholds the author's card from the viewer (block, ban,
+ * deletion) or User is unreachable, and missing in older responses; the card then shows the neutral author label.
+ */
 export type SharedExperience = {
-  id: string; gameId: string; gameTitle: string; hardware: ExperienceHardware; resolution: string;
-  graphicsPreset: GraphicsPreset; avgFps: number; note: string | null; publishedAt: string; matchReasons: MatchReason[]; mine: boolean;
+  id: string; authorId?: string | null; gameId: string; gameTitle: string; hardware: ExperienceHardware; resolution: string;
+  graphicsPreset: GraphicsPreset; avgFps: number; note: string | null; publishedAt: string; mine: boolean;
 };
 export type ExperiencePage = { items: SharedExperience[]; page: number; size: number; hasNext: boolean; totalElements: number };
-export type ExperienceFilter = { gameId?: string; similarOnly?: boolean; hardwareProfileId?: string; resolution?: string; graphicsPreset?: GraphicsPreset; page: number };
-export type MyExperience = Omit<SharedExperience, "matchReasons" | "mine" | "publishedAt"> & {
+export type ExperienceFilter = { gameId?: string; resolution?: string; graphicsPreset?: GraphicsPreset; page: number };
+export type MyExperience = Omit<SharedExperience, "authorId" | "mine" | "publishedAt"> & {
   hardwareProfileId: string; status: "PUBLISHED" | "UNPUBLISHED"; consentedAt: string; publishedAt: string | null;
   createdAt: string; updatedAt: string; version: number;
 };

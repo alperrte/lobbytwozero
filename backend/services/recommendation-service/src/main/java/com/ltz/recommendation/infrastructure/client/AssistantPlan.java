@@ -22,7 +22,7 @@ final class AssistantPlan {
         String expected = expected(input);
         String expectedStatus = expectedStatus(input);
         if (!expected.equals(template) || !expectedStatus.equals(status) || !STEPS.get(expected).equals(steps)) {
-            throw failure("ASSISTANT_INVALID_OUTPUT");
+            throw failure(AssistantReplyReader.INVALID_OUTPUT);
         }
     }
 
@@ -38,7 +38,7 @@ final class AssistantPlan {
             case "HARDWARE" -> "BELOW".equals(input.minimum()) || "INCOMPATIBLE".equals(input.compatibility())
                     ? "HARDWARE_DEFICIT" : "HARDWARE_UNKNOWN";
             case "LTZ_USAGE" -> "VIEW_HISTORY".equals(input.intent()) ? "HISTORY_GUIDE" : "FEEDBACK_GUIDE";
-            default -> throw failure("ASSISTANT_INVALID_OUTPUT");
+            default -> throw failure(AssistantReplyReader.INVALID_OUTPUT);
         };
     }
 }

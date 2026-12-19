@@ -7,17 +7,25 @@ import { Link } from "@/shared/lib/i18n/navigation";
 import { Icon } from "@/shared/components/ui/icons";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
+import { cn } from "@/shared/utils/cn";
+import { hardwareButtonClass } from "./hardware-button";
 
 export const panel = "rounded-panel border border-border bg-surface";
+/** Kampanya formu ve yorum alanları: `SearchField`/`Select` ile aynı LTZ oval kontrol yüzeyi; tek satırlı alan 40px. */
+export const ovalInput = cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary aria-invalid:border-primary");
+export const ovalTextarea = cn(ovalControlClass, "block resize-y px-3.5 py-2.5 text-sm leading-6 placeholder:text-text-secondary aria-invalid:border-primary");
 export const ovalPanel = "rounded-2xl border border-border bg-surface";
 export const input = "min-h-11 w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-const controlButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
-export const button = `${controlButton} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
-export const primaryButton = `${controlButton} border-primary bg-primary text-primary-foreground hover:bg-secondary`;
-export const subtleButton = `${button} border-border`;
-const ovalControl = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
-export const ovalButton = `${ovalControl} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
-export const ovalPrimaryButton = `${ovalControl} border-primary bg-primary text-primary-foreground hover:bg-secondary`;
+/**
+ * Düğme sınıfları tek kaynaktan (`hardware-button.ts`) gelir. Eski adlar geriye uyumluluk için korunur; hepsi aynı
+ * 12px yuvarlak, 44px ölçüye eşlenir. Yeni kodda doğrudan `hardwareButtonClass` kullanılır.
+ */
+export const button = hardwareButtonClass({ variant: "secondary" });
+export const primaryButton = hardwareButtonClass({ variant: "primary" });
+export const subtleButton = hardwareButtonClass({ variant: "outline" });
+export const ovalButton = button;
+export const ovalPrimaryButton = primaryButton;
 
 /** `wide`: açıklama metni satır genişliği sınırı olmadan sağa kadar uzanır. */
 export function HardwareHeading({ title, description, wide, children }: { title: string; description?: string; wide?: boolean; children?: ReactNode }) {
@@ -65,7 +73,7 @@ export function HardwareError({ error, retry, messages }: { error: unknown; retr
     <p className="font-display font-semibold">{custom ? custom.title : t(`errors.${key}.title`)}</p>
     <p className="mt-1 text-sm leading-6 text-text-secondary">{custom ? custom.description : t(`errors.${key}.description`)}</p>
     {status === 401 ? <div className="mt-4"><Suspense fallback={<Link href="/login" className={primaryButton}>{t("common.signIn")}</Link>}><HardwareLoginLink label={t("common.signIn")} /></Suspense></div>
-      : retry ? <button type="button" className={`${subtleButton} mt-4`} onClick={retry}>{t("common.reload")}</button> : null}
+      : retry ? <button type="button" className={hardwareButtonClass({ variant: "outline", className: "mt-4" })} onClick={retry}>{t("common.reload")}</button> : null}
   </div>;
 }
 export function HardwareSuccess({ children }: { children: ReactNode }) {
@@ -96,7 +104,7 @@ export function HardwareDialog({ title, children, onClose, busy = false, wide = 
   return <dialog ref={ref} aria-labelledby={titleId} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) closeRef.current(); }} className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] ${wide ? "max-w-5xl" : "max-w-2xl"} overflow-y-auto overscroll-contain rounded-[22px] border border-border bg-surface p-0 text-text-primary shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-[2px]`}>
     <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
       <h2 id={titleId} className="font-display text-xl font-semibold">{title}</h2>
-      <button type="button" disabled={busy} className={`${button} -me-2 -mt-1 size-11 rounded-full p-2`} aria-label={t("close")} onClick={onClose}>
+      <button type="button" disabled={busy} className={hardwareButtonClass({ variant: "icon", className: "-me-2 -mt-1" })} aria-label={t("close")} onClick={onClose}>
         <Icon name="close" />
       </button>
     </div>

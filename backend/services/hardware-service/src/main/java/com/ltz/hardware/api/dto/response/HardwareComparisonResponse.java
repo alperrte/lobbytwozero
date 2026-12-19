@@ -1,4 +1,4 @@
 package com.ltz.hardware.api.dto.response;
 
-/** Values are recorded facts; no performance score, winner or compatibility inference. */
+/** Değerler kayıtlı verilerdir; performans puanı, kazanan veya uyumluluk çıkarımı yoktur. */
 public record HardwareComparisonResponse<T>(T left, T right) { }

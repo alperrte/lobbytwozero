@@ -7,6 +7,7 @@ import com.ltz.hardware.domain.entity.HardwareComponent;
 import com.ltz.hardware.domain.entity.HardwareSpecifications;
 import org.springframework.stereotype.Component;
 
+/** Profil bileşeni ve teknik özellik istek/yanıt DTO'ları ile entity değer nesnesi arasında çeviri yapar. */
 @Component
 public class HardwareComponentMapper {
     public HardwareSpecifications toSpecifications(SpecificationsRequest request) {

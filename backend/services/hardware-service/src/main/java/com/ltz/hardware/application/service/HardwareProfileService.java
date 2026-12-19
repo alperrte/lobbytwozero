@@ -20,8 +20,18 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+/**
+ * Kullanıcının kendi bilgisayar profillerini yönetir. Güncelleme ve silme profili {@code findOwnedForUpdate} ile
+ * kilitler (sahibi değilse 404) ve istemci sürümünü doğrular. Kasa rengi verilmezse oluşturmada BLACK atanır,
+ * güncellemede mevcut renk korunur. Sayfa boyutu en fazla 100'dür.
+ */
 @Service
 public class HardwareProfileService {
+    /** Liste ve ayrıntı sayfalarında istenebilecek en büyük sayfa boyutu. */
+    static final int MAX_PAGE_SIZE = 100;
+    private static final String INVALID_PAGING = "Geçersiz sayfalama";
+    private static final Sort BY_CREATION = Sort.by("createdAt", "id");
+
     private final HardwareProfileRepository profiles;
     private final CurrentActor actor;
     private final HardwareProfileMapper mapper;
@@ -38,6 +48,7 @@ public class HardwareProfileService {
         this.componentMapper = componentMapper;
     }
 
+    /** Profili oturumdaki kullanıcı adına açar; kasa rengi verilmezse siyahtır. Sahip kimliği istekten değil oturumdan gelir. */
     @Transactional
     public HardwareProfileResponse create(CreateHardwareProfileRequest request) {
         var profile = new HardwareProfile(actor.requireUserId(), request.name(), request.deviceType(),
@@ -45,6 +56,7 @@ public class HardwareProfileService {
         return mapper.toResponse(profiles.saveAndFlush(profile));
     }
 
+    /** Profili kilitleyip sürümü doğrular ve günceller; renk verilmezse mevcut renk korunur. Başkasının profili 404'tür. */
     @Transactional
     public HardwareProfileResponse update(UUID profileId, UpdateHardwareProfileRequest request) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())
@@ -56,26 +68,35 @@ public class HardwareProfileService {
         return mapper.toResponse(profile);
     }
 
+    /** Kullanıcının kendi profillerini oluşturulma sırasıyla sayfalar; sayfa boyutu 1-{@value #MAX_PAGE_SIZE} aralığında olmalıdır. */
     @Transactional(readOnly = true)
     public HardwareProfilePageResponse list(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Geçersiz sayfalama");
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException(INVALID_PAGING);
         var result = profiles.findAllByUserId(actor.requireUserId(),
-                PageRequest.of(page, size, Sort.by("createdAt", "id")));
+                PageRequest.of(page, size, BY_CREATION));
         return new HardwareProfilePageResponse(result.getContent().stream().map(mapper::toResponse).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
+    /**
+     * Profili ve bileşenlerinin bir sayfasını döner. Profil ile bileşenler iki ayrı sorgudur; REPEATABLE_READ ikisinin
+     * aynı anlık görüntüden okunmasını sağlar. Başkasının profili 404'tür.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HardwareProfileDetailResponse detail(UUID profileId, int page, int size) {
-        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Geçersiz sayfalama");
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException(INVALID_PAGING);
         var profile = profiles.findByIdAndUserId(profileId, actor.requireUserId())
                 .orElseThrow(HardwareNotFoundException::new);
-        var result = components.findAllByProfileId(profileId, PageRequest.of(page, size, Sort.by("createdAt", "id")));
+        var result = components.findAllByProfileId(profileId, PageRequest.of(page, size, BY_CREATION));
         return new HardwareProfileDetailResponse(mapper.toResponse(profile),
                 result.getContent().stream().map(componentMapper::toResponse).toList(), page, size,
                 result.getTotalElements(), result.getTotalPages());
     }
 
+    /**
+     * Profili kilitleyip sürümü doğruladıktan sonra siler; bağlı bileşenler, gizlilik ve senkron kayıtları
+     * veritabanında ON DELETE CASCADE ile silinir.
+     */
     @Transactional
     public void delete(UUID profileId, long expectedVersion) {
         var profile = profiles.findOwnedForUpdate(profileId, actor.requireUserId())

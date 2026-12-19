@@ -11,6 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/**
+ * Senkronizasyon izninin (PERF-17) verilmesi, geri alınması ve okunması. Değiştirmeler hesap kilidi altında tek işlemde
+ * yapılır; izin kaydı yoksa "verilmemiş" sayılır (varsayılan kapalı).
+ */
 @Service
 public class SyncConsentService {
     private final SyncConsentRepository consents;

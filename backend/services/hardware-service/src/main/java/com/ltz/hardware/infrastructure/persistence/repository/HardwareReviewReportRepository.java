@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Yorum şikayetleri; bir kullanıcı bir yorumu bir kez şikayet edebilir. */
 public interface HardwareReviewReportRepository extends JpaRepository<HardwareReviewReport, UUID> {
     boolean existsByReviewIdAndReporterId(UUID reviewId, UUID reporterId);
     Optional<HardwareReviewReport> findByIdAndReporterId(UUID id, UUID reporterId);

@@ -1,16 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { SearchField } from "@/shared/components/ui/search-field";
+import { ViewToggle } from "@/shared/components/ui/view-toggle";
 import { catalogCategories, type Category } from "../types/hardware";
 import { isCategory } from "../schemas/hardware";
 import { technicalQueryKeys } from "../schemas/spec-profile";
 import { useCatalogLocation } from "../hooks/use-catalog-location";
 import { useHardwareQuery } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
-import { HardwareDialog, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
+import { HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
+import { HardwareToolbar } from "./hardware-toolbar";
 import { CatalogFilters, type FilterValues } from "./catalog-filters";
-import { CatalogIcon } from "./catalog-icons";
 import { CatalogProductCard } from "./catalog-product-card";
 import { HardwareProductVisual } from "./hardware-product-visual";
 import styles from "./catalog-styles";
@@ -18,9 +19,8 @@ import styles from "./catalog-styles";
 const primaryCategories = catalogCategories;
 export function CatalogScreen() {
   const t = useTranslations("Hardware");
-  const format = useFormatter();
   const { search, query, update } = useCatalogLocation();
-  const [filterOpen, setFilterOpen] = useState(false);
+  // Panel açık/kapalı durumu burada tutulur; panel kapalıyken de bağlı kaldığı için form alanları kaybolmaz.
   const [panelOpen, setPanelOpen] = useState(false);
   const [list, setList] = useState(false);
   const searchKey = search.toString();
@@ -48,7 +48,7 @@ export function CatalogScreen() {
   const apply = (values: FilterValues) => {
     clearTimeout(searchTimer.current);
     update({ ...values, q: draftValue, category: category ?? "" }, true);
-    setFilterOpen(false);
+    setPanelOpen(false);
   };
   function chooseCategory(value: string) {
     // Üretici listesi kategoriye özgüdür; kategori değişince eski üretici ve teknik filtreler bırakılır.
@@ -58,24 +58,20 @@ export function CatalogScreen() {
   const filters = <CatalogFilters key={query} category={category} search={new URLSearchParams(search.toString())} filterOptions={filterOptions} onApply={apply} />;
   return <div className={styles.catalog}>
     <h1 className="sr-only">{t("catalog.title")}</h1>
-    <nav aria-label={t("catalog.categories")} className={styles.categories}>
+    {/* Dar ekranda şerit yatay kayar; Chrome kısmen görünen düğmeye odaklanınca kaydırmaz. Odaktaki kategori tam görünür yapılır. */}
+    <nav aria-label={t("catalog.categories")} className={styles.categories} onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
       {primaryCategories.map((item) => <button type="button" className={styles.category} aria-pressed={category === item} key={item} onClick={() => chooseCategory(category === item ? "" : item)}><HardwareProductVisual category={item} variant="category" /><span>{t(`categories.${item}`)}</span></button>)}
     </nav>
-    <div className={styles.body} data-filters={panelOpen ? "open" : "collapsed"}>
-      <aside id="catalog-filter-panel" className={styles.filterPanel} hidden={!panelOpen}>{filters}</aside>
-      <section className={styles.results} aria-label={t("visual.results")}>
-        <div className={styles.toolbar}>
-          <button type="button" className={`${styles.action} ${styles.filterToggle}`} aria-expanded={panelOpen} aria-controls="catalog-filter-panel" title={t(panelOpen ? "catalog.hideFilters" : "catalog.showFilters")} onClick={() => setPanelOpen((open) => !open)}>
-            <CatalogIcon name="filter" /><span>{t("catalog.filters")}</span>{activeFilters ? <b className={styles.filterCount}>{activeFilters}</b> : null}
-          </button>
-          <button type="button" className={`${styles.action} ${styles.mobileFilters}`} onClick={() => setFilterOpen(true)}><CatalogIcon name="filter" />{t("catalog.filters")}{activeFilters ? <b className={styles.filterCount}>{activeFilters}</b> : null}</button>
-          <SearchField className={styles.search} label={t("catalog.search")} maxLength={160} placeholder={t("catalog.search")} value={draftValue} onChange={(event) => setDraft({ value: event.target.value, base: searchKey })} />
-          <div className={styles.views} role="group" aria-label={t("catalog.view")}>
-            <button type="button" className={styles.viewButton} aria-label={t("catalog.grid")} aria-pressed={!list} onClick={() => setList(false)}><CatalogIcon name="grid" /><span>{t("catalog.grid")}</span></button>
-            <button type="button" className={styles.viewButton} aria-label={t("catalog.list")} aria-pressed={list} onClick={() => setList(true)}><CatalogIcon name="list" /><span>{t("catalog.list")}</span></button>
-          </div>
-          <p role="status" className={styles.resultCount}>{result.data ? <><strong>{format.number(result.data.totalElements)}</strong> {t("visual.productsFound")}</> : t("catalog.title")}</p>
-        </div>
+    <section className={styles.results} aria-label={t("visual.results")}>
+      <HardwareToolbar
+        filter={{ open: panelOpen, onToggle: () => setPanelOpen((open) => !open), panelId: "catalog-filter-panel", label: t("catalog.filters"), count: activeFilters }}
+        search={<SearchField label={t("catalog.search")} maxLength={160} placeholder={t("catalog.search")} value={draftValue} onChange={(event) => setDraft({ value: event.target.value, base: searchKey })} />}
+        views={<div className="w-44 shrink-0"><ViewToggle value={list ? "list" : "grid"} onChange={(mode) => setList(mode === "list")} groupLabel={t("catalog.view")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} fill /></div>}
+        panel={<div className={styles.filterPanel}>{filters}</div>}
+      />
+      {/* Görünür sonuç sayısı kaldırıldı; ekran okuyucu kullanıcıları sonuç değişince nazik (polite) duyuru alır. */}
+      <p role="status" aria-live="polite" className="sr-only">{result.data ? t("catalog.results", { count: result.data.totalElements }) : ""}</p>
+      <div className="mt-3">
         {result.loading && !result.data ? <div className={styles.grid} role="status" aria-label={t("common.loading")}>{Array.from({ length: 6 }, (_, index) => <div className={styles.loadingCard} key={index}><div /><span /><span /><span /></div>)}</div> : null}
         {result.error ? <div className={styles.errorState}><HardwareError error={result.error} retry={result.reload} /></div> : null}
         {result.data?.items.length === 0 && !result.loading ? <div className={styles.emptyState}><HardwareEmpty title={t("catalog.emptyTitle")} description={t("catalog.emptyDescription")} /></div> : null}
@@ -84,8 +80,7 @@ export function CatalogScreen() {
           clearTimeout(searchTimer.current);
           update({ q: draftValue, page: draftValue === savedQuery ? String(page) : "0" });
         }} /> : null}
-      </section>
-    </div>
-    {filterOpen ? <HardwareDialog title={t("catalog.filters")} onClose={() => setFilterOpen(false)}>{filters}</HardwareDialog> : null}
+      </div>
+    </section>
   </div>;
 }
