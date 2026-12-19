@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Chakra_Petch, IBM_Plex_Sans } from "next/font/google";
+import { PageTransition } from "@/shared/components/layout/page-transition";
 import "../globals.css";
 
 // Site ile aynı yazı tipleri; panel yalnız koyu temada çalışır (tema seçimi yok).
@@ -18,7 +19,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, colo
 export default function AdminRootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="tr" data-theme="dark" className={`${displayFont.variable} ${bodyFont.variable}`}>
-      <body className="bg-background font-sans text-text-primary antialiased">{children}</body>
+      <body className="bg-background font-sans text-text-primary antialiased">
+        {children}
+        <PageTransition />
+      </body>
     </html>
   );
 }

@@ -1,11 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
-import { getProfileCards } from "@/features/user/services/profile-api";
-import { useHardwareQuery } from "./use-hardware-query";
-
-/** Yazarın gösterilebilen kartı. Yalnız User toplu kartının (`POST /user/profiles/batch`) ad, kullanıcı adı ve avatarı. */
-export type AuthorProfile = { userId: string; displayName: string | null; username: string | null; avatarUrl: string | null };
+import { useCallback, useMemo } from "react";
+import type { AuthorProfile } from "@/shared/components/ui/author-byline";
+import { getProfileCards } from "../services/profile-api";
+import { useRemote } from "./use-remote";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** User toplu kart ucunun istek başına kimlik sınırı. */
@@ -42,8 +40,10 @@ async function loadProfiles(ids: readonly string[], signal: AbortSignal): Promis
 export function useAuthorProfiles(authorIds: readonly (string | null | undefined)[]) {
   const key = normalize(authorIds).join(",");
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
-  const query = useHardwareQuery(`authors:${key}`, (signal) => loadProfiles(ids, signal), ids.length > 0);
-  const profiles = useMemo(() => new Map<string, AuthorProfile>((query.data ?? []).map((card) => [card.userId.toLowerCase(), card])), [query.data]);
-  const resolved = ids.length === 0 || query.data !== undefined || query.error !== undefined;
+  const load = useCallback((signal: AbortSignal) => loadProfiles(ids, signal), [ids]);
+  const { state } = useRemote(key || null, load);
+  const cards = state.status === "ready" ? state.data : undefined;
+  const profiles = useMemo(() => new Map<string, AuthorProfile>((cards ?? []).map((card) => [card.userId.toLowerCase(), card])), [cards]);
+  const resolved = state.status !== "loading";
   return { profiles: profiles as ReadonlyMap<string, AuthorProfile>, resolved };
 }

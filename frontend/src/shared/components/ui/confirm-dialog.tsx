@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Icon } from "@/shared/components/ui/icons";
-import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { useModalActivation } from "@/shared/hooks/use-modal-activation";
 import { cn } from "@/shared/utils/cn";
 
 export type ConfirmDialogProps = {
@@ -35,14 +35,7 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, o
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelHandler = useRef(onCancel);
   useEffect(() => { cancelHandler.current = onCancel; });
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    const unlock = lockPageScroll();
-    (tone === "danger" ? cancelRef : confirmRef).current?.focus();
-    return () => { dialog?.close(); unlock(); previous?.focus(); };
-  }, [tone]);
+  useModalActivation(ref, tone === "danger" ? cancelRef : confirmRef);
   const danger = tone === "danger";
   return (
     <dialog

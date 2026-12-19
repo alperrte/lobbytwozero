@@ -11,6 +11,15 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+:root {
+  --ltz-motion-control: 150ms;
+  --ltz-motion-panel: 200ms;
+  --ltz-motion-page: 220ms;
+  --ltz-motion-page-easing: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --ltz-motion-emphasis: 380ms;
+  --ltz-motion-emphasis-easing: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -299,7 +308,9 @@
 }
 
 @utility animate-pop-in {
-  animation: ltz-pop-in 140ms ease-out both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ltz-pop-in 140ms ease-out both;
+  }
 }
 
 @utility nav-indicator {

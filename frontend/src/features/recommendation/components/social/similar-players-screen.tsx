@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useMessages, useTranslations } from "next-intl";
-import { HardwareToolbar } from "@/features/hardware";
+import { FilterToolbar } from "@/shared/components/ui/filter-toolbar";
 import { Select, type SelectOption } from "@/shared/components/ui/select";
 import { PLATFORM_PATTERN, SIZE_LIMITS, optionalCode } from "../../schemas/filters";
 import { SectionHeading } from "../recommendation-ui";
@@ -38,7 +38,7 @@ export function SimilarPlayersScreen() {
   return <div className="space-y-6">
     <section aria-labelledby={`${id}-heading`} className="space-y-4">
       <SectionHeading id={`${id}-heading`} title={t("players.title")} srOnly />
-      <HardwareToolbar
+      <FilterToolbar
         filter={{ open, onToggle: () => setOpen((value) => !value), panelId: `${id}-panel`, label: filters("toolbar"), count: activeCount }}
         search={null}
         panel={<div className="mt-3 grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2">

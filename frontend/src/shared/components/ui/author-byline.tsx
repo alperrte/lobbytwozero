@@ -1,9 +1,7 @@
-"use client";
-
-import { useTranslations } from "next-intl";
 import { Avatar } from "@/shared/components/ui/avatar";
 import { Link } from "@/shared/lib/i18n/navigation";
-import type { AuthorProfile } from "../hooks/use-author-profiles";
+
+export type AuthorProfile = { userId: string; displayName: string | null; username: string | null; avatarUrl: string | null };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
@@ -14,8 +12,7 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
  * `resolved` false iken iskelet çizilir. `own` kendi yazını işaretler ve bağlantıyı kendi profiline yönlendirir.
  * Kampanya yorumları gibi başka yazar listelerinde de aynen kullanılır.
  */
-export function AuthorByline({ profile, resolved, own = false }: { profile: AuthorProfile | undefined; resolved: boolean; own?: boolean }) {
-  const t = useTranslations("Hardware.author");
+export function AuthorByline({ profile, resolved, unavailableLabel, own = false }: { profile: AuthorProfile | undefined; resolved: boolean; unavailableLabel: string; own?: boolean }) {
   if (!resolved) {
     return <span aria-hidden="true" data-testid="author-skeleton" className="inline-flex items-center gap-3 motion-safe:animate-pulse">
       <span className="size-10 rounded-full bg-surface-elevated" />
@@ -27,7 +24,7 @@ export function AuthorByline({ profile, resolved, own = false }: { profile: Auth
   if (!profile || (!displayName && !username)) {
     return <span className="inline-flex min-w-0 items-center gap-3">
       <Avatar seed="unavailable-author" size="sm" />
-      <span className="min-w-0 text-sm font-semibold text-text-secondary">{t("unavailable")}</span>
+      <span className="min-w-0 text-sm font-semibold text-text-secondary">{unavailableLabel}</span>
     </span>;
   }
   const href = own ? ({ pathname: "/profile" } as const) : ({ pathname: "/players/[userId]", params: { userId: profile.userId } } as const);

@@ -220,10 +220,10 @@ function ListSkeleton({ label }: { label: string }) {
       <div aria-hidden="true" className="space-y-1">
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="flex items-center gap-3 rounded-panel p-3">
-            <span className="size-10 shrink-0 animate-pulse rounded-full bg-surface-elevated motion-reduce:animate-none" />
+            <span className="size-10 shrink-0 motion-safe:animate-pulse rounded-full bg-surface-elevated" />
             <span className="flex-1 space-y-2">
-              <span className="block h-3.5 w-2/5 animate-pulse rounded-control bg-surface-elevated motion-reduce:animate-none" />
-              <span className="block h-3 w-3/4 animate-pulse rounded-control bg-surface-elevated motion-reduce:animate-none" />
+              <span className="block h-3.5 w-2/5 motion-safe:animate-pulse rounded-control bg-surface-elevated" />
+              <span className="block h-3 w-3/4 motion-safe:animate-pulse rounded-control bg-surface-elevated" />
             </span>
           </div>
         ))}

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { ModalDialog } from "@/shared/components/ui/modal-dialog";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -70,8 +70,8 @@ export function GamesScreen() {
   return <div className="space-y-6">
     <section ref={resultSection} tabIndex={-1} aria-labelledby={resultId} aria-busy={latest.loading && !generator.run} className="scroll-mt-24">
       <SectionHeading id={resultId} title={fresh ? t("freshTitle") : t("latestTitle")} action={<>
-        <Link href="/for-you/history" className={hardwareButtonClass({ variant: "ghost", size: "compact" })}><Icon name="clock" className="size-4" />{t("openHistory")}</Link>
-        <button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact" })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Link href="/for-you/history" className={ovalButtonClass({ variant: "ghost", size: "compact" })}><Icon name="clock" className="size-4" />{t("openHistory")}</Link>
+        <button type="button" className={ovalButtonClass({ variant: "primary", size: "compact" })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
           <Icon name="sparkles" className="size-4" />
           {t("generateTitle")}
         </button>
@@ -91,13 +91,13 @@ export function GamesScreen() {
         <GameFilters value={filters} onChange={setFilters} sizes={GAME_SIZE_OPTIONS} disabled={generator.pending} layout="stack" />
         {usesCatalog ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p id={preferenceHintId} role="status" className="text-sm text-text-secondary">{t("missingFavoriteGenres")}</p>
-          <Link href="/profile/edit" className={hardwareButtonClass({ variant: "secondary", size: "compact" })}>{t("editProfile")}</Link>
+          <Link href="/profile/edit" className={ovalButtonClass({ variant: "secondary", size: "compact" })}>{t("editProfile")}</Link>
         </div> : null}
         <p id={noteId} className="text-xs leading-5 text-text-secondary">{t("generateNote")}</p>
         <InlineError error={generator.error} />
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" className={hardwareButtonClass({ variant: "outline" })} disabled={generator.pending} onClick={() => setOpen(false)}>{common("cancel")}</button>
-          <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={blocked} aria-busy={generator.pending} aria-describedby={usesCatalog ? `${preferenceHintId} ${noteId}` : noteId}>
+          <button type="button" className={ovalButtonClass({ variant: "outline" })} disabled={generator.pending} onClick={() => setOpen(false)}>{common("cancel")}</button>
+          <button type="submit" className={ovalButtonClass({ variant: "primary" })} disabled={blocked} aria-busy={generator.pending} aria-describedby={usesCatalog ? `${preferenceHintId} ${noteId}` : noteId}>
             <Icon name="sparkles" className="size-4" />
             <GenerateLabel pending={generator.pending} cooldown={generator.cooldown} idle={t("generate")} />
           </button>

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { ovalControlSize } from "@/shared/components/ui/styles";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { ExperienceShare, parseDraft } from "./experience-share";
@@ -55,8 +55,8 @@ describe("share form", () => {
     const note = screen.getByRole("textbox", { name: "Kısa not (isteğe bağlı)" });
     expect(note.tagName).toBe("TEXTAREA");
     expect(note.className).not.toContain(ovalControlSize.md);
-    expect(screen.getByRole("button", { name: "Yayımla" }).className).toBe(hardwareButtonClass({ variant: "primary" }));
-    expect(screen.getByRole("button", { name: "Vazgeç" }).className).toBe(hardwareButtonClass({ variant: "secondary" }));
+    expect(screen.getByRole("button", { name: "Yayımla" }).className).toBe(ovalButtonClass({ variant: "primary" }));
+    expect(screen.getByRole("button", { name: "Vazgeç" }).className).toBe(ovalButtonClass({ variant: "secondary" }));
   });
 
   it("rıza metni profil adını anar; bilgisayar seçimi değişince rıza sıfırlanır; donanım özeti bilgisayar adını paylaşmaz", async () => {

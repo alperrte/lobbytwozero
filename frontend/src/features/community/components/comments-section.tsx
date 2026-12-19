@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/utils/cn";
@@ -347,7 +348,7 @@ function CommentItem({
 
   return (
     <div className={cn(depth > 0 && depth <= MAX_INDENT_DEPTH && "border-s-2 border-border ps-3 sm:ps-4")}>
-      <div className="rounded-panel border border-border bg-surface p-3.5 sm:p-4">
+      <div className={`${panelSurfaceClass} p-3.5 sm:p-4`}>
         {deleted ? (
           <p className="text-sm italic text-text-secondary">{t("deleted")}</p>
         ) : (

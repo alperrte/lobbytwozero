@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useGameResource } from "../hooks/use-game-resource";
@@ -44,7 +45,7 @@ export function GameCatalogStatus({ defaultOpen = false }: { defaultOpen?: boole
   const t = useTranslations("Game");
   const id = useId();
   const [open, setOpen] = useState(defaultOpen);
-  return <section aria-labelledby={`${id}-title`} className="rounded-panel border border-border bg-surface p-5">
+  return <section aria-labelledby={`${id}-title`} className={`${panelSurfaceClass} p-5`}>
     <h2 id={`${id}-title`} className="font-display text-lg font-semibold"><button type="button" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)} className="min-h-11 text-left">{t("catalogStatus")}</button></h2>
     {open && <div id={`${id}-body`}><p className="text-sm text-text-secondary">{t("catalogStatusHelp")}</p><StatusBody /></div>}
   </section>;

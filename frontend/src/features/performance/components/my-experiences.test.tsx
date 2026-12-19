@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import { MyExperiences } from "./my-experiences";
 
@@ -37,8 +37,8 @@ describe("Profil > Performans Değerlendirmelerim", () => {
     expect(within(published).getByRole("button", { name: "Yayından kaldır" })).toBeInTheDocument();
     expect(within(hidden).getByRole("button", { name: "Yeniden yayımla" })).toBeInTheDocument();
     expect(hidden).toHaveTextContent(/Kaydedildi: 30 Kas 2026/);
-    expect(within(published).getByRole("button", { name: "Düzenle" }).className).toBe(hardwareButtonClass({ variant: "secondary" }));
-    expect(within(published).getByRole("button", { name: "Sil" }).className).toBe(hardwareButtonClass({ variant: "destructive" }));
+    expect(within(published).getByRole("button", { name: "Düzenle" }).className).toBe(ovalButtonClass({ variant: "secondary" }));
+    expect(within(published).getByRole("button", { name: "Sil" }).className).toBe(ovalButtonClass({ variant: "destructive" }));
   });
 
   it("yayından kaldırma isteği gönderir ve listeyi yeniler", async () => {

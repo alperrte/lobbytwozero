@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useGameResource } from "../hooks/use-game-resource";
@@ -57,7 +58,7 @@ function DeveloperEditor({ gameId }: { gameId: string }) {
             </div></li>)}</ul>}
         </>}
         {section === "notes" && <>
-          {!content.updateNotes.length ? <EmptyState title={t("noNotes")} /> : <ul className="space-y-4">{content.updateNotes.map((value) => <li key={value.id} className="rounded-panel border border-border bg-surface p-4">
+          {!content.updateNotes.length ? <EmptyState title={t("noNotes")} /> : <ul className="space-y-4">{content.updateNotes.map((value) => <li key={value.id} className={`${panelSurfaceClass} p-4`}>
             <h3 className="font-display text-xl font-semibold [overflow-wrap:anywhere]">{value.title}</h3>
             <p className="mt-1 text-xs text-text-secondary">{t("createdOn", { date: new Date(value.createdAt).toLocaleDateString(locale) })} · {t("updatedOn", { date: new Date(value.updatedAt).toLocaleDateString(locale) })}</p>
             <p className="mt-3 whitespace-pre-wrap break-words text-text-secondary">{value.body}</p>

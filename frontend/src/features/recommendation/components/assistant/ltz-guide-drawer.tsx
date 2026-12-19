@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
 import { GuideFlow } from "./guide-flow";
@@ -50,7 +50,7 @@ export function LtzGuideDrawer({ onClose }: { onClose: () => void }) {
           </h2>
           <p id={descriptionId} className="mt-1 text-sm leading-6 text-text-secondary">{t("description")}</p>
         </div>
-        <button type="button" aria-label={common("close")} onClick={onClose} className={hardwareButtonClass({ variant: "icon", size: "compact", className: "shrink-0" })}>
+        <button type="button" aria-label={common("close")} onClick={onClose} className={ovalButtonClass({ variant: "icon", size: "compact", className: "shrink-0" })}>
           <Icon name="close" className="size-4" />
         </button>
       </header>

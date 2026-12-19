@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError as SharedFieldError } from "@/shared/components/ui/field-error";
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
@@ -11,7 +13,7 @@ import type { AuthorCard } from "../types/community.types";
 
 /* Yalnız semantik tokenlar (globals.css). Yarıçap ve renkler ortak sistemden gelir; Community'ye özel palet yoktur. */
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-export const panel = "rounded-panel border border-border bg-surface";
+export const panel = panelSurfaceClass;
 export const inputClass = `min-h-11 w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 ${focusRing}`;
 const buttonBase = `inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
 export const buttonClass = `${buttonBase} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
@@ -193,11 +195,7 @@ export function ActionError({ error }: { error: unknown }) {
 }
 
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} role="alert" className="mt-1.5 text-sm text-brand-text">
-      {children}
-    </p>
-  );
+  return <SharedFieldError id={id} announcement="alert">{children}</SharedFieldError>;
 }
 
 export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void }) {

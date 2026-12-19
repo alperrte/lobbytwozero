@@ -29,12 +29,12 @@ export function Checkbox({ label, hint, className, id, disabled, ...input }: Che
           type="checkbox"
           disabled={disabled}
           aria-describedby={cn(input["aria-describedby"], hint ? hintId : undefined) || undefined}
-          className="peer size-[18px] cursor-pointer appearance-none rounded-control border border-control-border bg-[var(--ltz-select-bg,var(--ltz-surface))] transition-colors duration-150 checked:border-primary checked:bg-primary hover:border-text-secondary checked:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+          className="peer size-[18px] cursor-pointer appearance-none rounded-control border border-control-border bg-[var(--ltz-select-bg,var(--ltz-surface))] transition-colors duration-(--ltz-motion-control) motion-reduce:transition-none checked:border-primary checked:bg-primary hover:border-text-secondary checked:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
         />
         <Icon
           name="check"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 size-[18px] scale-75 text-primary-foreground opacity-0 transition-[opacity,transform] duration-150 peer-checked:scale-100 peer-checked:opacity-100"
+          className="pointer-events-none absolute inset-0 size-[18px] scale-75 text-primary-foreground opacity-0 transition-[opacity,transform] duration-(--ltz-motion-control) motion-reduce:transition-none peer-checked:scale-100 peer-checked:opacity-100"
         />
       </span>
       <span className="grid gap-0.5">

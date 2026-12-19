@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { AuthorByline, useAuthorProfiles, type AuthorProfile } from "@/features/hardware";
+import { AuthorByline, type AuthorProfile } from "@/shared/components/ui/author-byline";
+import { useAuthorProfiles } from "@/features/user/hooks/use-author-profiles";
 import type { ViewMode } from "@/shared/components/ui/view-toggle";
 import type { SharedExperience } from "../types/performance";
 
@@ -15,12 +16,13 @@ function hardwareLine(item: SharedExperience, unknown: string) {
  * Yazar kartı çağıran `ExperienceList` tarafından sayfa başına tek toplu istekle çözülür; çözülemeyen yazar nötr etiketle görünür.
  */
 export function ExperienceCard({ item, view = "grid", profile, resolved }: { item: SharedExperience; view?: ViewMode; profile: AuthorProfile | undefined; resolved: boolean }) {
+  const authorText = useTranslations("Hardware.author");
   const t = useTranslations("Performance.experiences");
   const format = useFormatter();
   const list = view === "list";
   return <article className="flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4" data-testid="experience-card" data-view={view}>
     <div className="flex items-center justify-between gap-3">
-      <div className="flex min-w-0"><AuthorByline profile={profile} resolved={resolved} own={item.mine} /></div>
+      <div className="flex min-w-0"><AuthorByline unavailableLabel={authorText("unavailable")} profile={profile} resolved={resolved} own={item.mine} /></div>
       <time dateTime={item.publishedAt} className="shrink-0 text-xs text-text-secondary">{format.dateTime(new Date(item.publishedAt), { dateStyle: "medium" })}</time>
     </div>
     <div className={`flex min-w-0 flex-1 flex-col gap-3 ${list ? "@2xl:flex-row @2xl:items-center @2xl:gap-6" : ""}`}>

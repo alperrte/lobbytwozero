@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Select } from "@/shared/components/ui/select";
@@ -121,8 +121,8 @@ export function ExperienceShare({ accountId, onClose, onPublished }: { accountId
       <Checkbox label={t("consent")} hint={t("consentHint")} checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       {error ? <PerformanceError error={error} /> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={hardwareButtonClass({ variant: "primary" })} disabled={pending || !game || !computerId || !consent || !canPublish}>{pending ? t("publishing") : t("publish")}</button>
-        <button type="button" className={hardwareButtonClass({ variant: "secondary" })} disabled={pending} onClick={() => { setError(undefined); onClose(); }}>{t("cancel")}</button>
+        <button type="submit" className={ovalButtonClass({ variant: "primary" })} disabled={pending || !game || !computerId || !consent || !canPublish}>{pending ? t("publishing") : t("publish")}</button>
+        <button type="button" className={ovalButtonClass({ variant: "secondary" })} disabled={pending} onClick={() => { setError(undefined); onClose(); }}>{t("cancel")}</button>
       </div>
     </form>
   </section>;

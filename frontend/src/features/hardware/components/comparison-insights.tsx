@@ -8,7 +8,7 @@ import { useComparisonInsights } from "../hooks/use-comparison-insights";
 import { buildInsightSummary, insightUnit, type InsightLine } from "../schemas/comparison-insights";
 import { productName } from "../schemas/spec-profile";
 import type { InsightValue, Product } from "../types/hardware";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 
 /** Backend karşılaştırma hassasiyeti (RAM gerçek gecikmesi 0,001 ns); gösterim bunun altına yuvarlamaz. */
 const BACKEND_DECIMALS = 3;
@@ -38,7 +38,7 @@ export function ComparisonInsights({ products }: { products: Product[] }) {
     }
     return <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary" data-testid="insights-error">
       {t("comparison.insights.error")}
-      <button type="button" className={hardwareButtonClass({ variant: "ghost", size: "compact" })} onClick={result.reload}>{t("common.reload")}</button>
+      <button type="button" className={ovalButtonClass({ variant: "ghost", size: "compact" })} onClick={result.reload}>{t("common.reload")}</button>
     </p>;
   }
   if (!result.data) return null;
