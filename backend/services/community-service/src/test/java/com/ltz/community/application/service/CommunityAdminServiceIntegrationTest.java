@@ -181,12 +181,12 @@ class CommunityAdminServiceIntegrationTest extends PostgreSqlIntegrationTest {
 				.substring(0, 8), "Genel", null, NOW));
 		UUID forumId = forum.getId();
 		ModerationActionRequest remove = act(ModerationAction.REMOVE);
+		ModerationActionRequest hide = act(ModerationAction.HIDE);
 
-		assertThat(admin.moderateForum(forumId, act(ModerationAction.HIDE)).status()).isEqualTo(ForumStatus.HIDDEN);
+		assertThat(admin.moderateForum(forumId, hide).status()).isEqualTo(ForumStatus.HIDDEN);
 		assertThat(admin.forums(new AdminForumListRequest(ForumStatus.HIDDEN, null, null)).items())
 				.extracting(ForumResponse::id).contains(forumId);
-		assertThatThrownBy(() -> admin.moderateForum(forumId, act(ModerationAction.HIDE)))
-				.isInstanceOf(ModerationNotApplicableException.class);
+		assertThatThrownBy(() -> admin.moderateForum(forumId, hide)).isInstanceOf(ModerationNotApplicableException.class);
 		assertThatThrownBy(() -> admin.moderateForum(forumId, remove)).isInstanceOf(ModerationNotApplicableException.class);
 		assertThat(admin.moderateForum(forumId, act(ModerationAction.RESTORE)).status()).isEqualTo(ForumStatus.VISIBLE);
 		assertThat(admin.forums(new AdminForumListRequest(null, 0, 50)).items()).extracting(ForumResponse::id)
