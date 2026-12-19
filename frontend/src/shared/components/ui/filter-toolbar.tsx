@@ -1,9 +1,9 @@
 "use client";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { CatalogIcon } from "./catalog-icons";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "./button-styles";
+import { Icon } from "./icons";
 
-export type HardwareToolbarFilter = {
+export type FilterToolbarFilter = {
   /** Filtre panelinin açık olup olmadığı; çağıran tutar, böylece alan değerleri açılıp kapanmayla kaybolmaz. */
   open: boolean;
   onToggle: () => void;
@@ -23,8 +23,8 @@ export type HardwareToolbarFilter = {
  * listesi Escape'i kendisi tükettiği (`preventDefault`) için ilk Escape yalnız o listeyi kapatır.
  * Katalog ve Kampanyalar bu bileşeni ortak kullanır; yalnız slotları doldurur.
  */
-export function HardwareToolbar({ filter, search, views, actions, panel }: {
-  filter: HardwareToolbarFilter;
+export function FilterToolbar({ filter, search, views, actions, panel }: {
+  filter: FilterToolbarFilter;
   search: ReactNode;
   views?: ReactNode;
   actions?: ReactNode;
@@ -38,11 +38,11 @@ export function HardwareToolbar({ filter, search, views, actions, panel }: {
     filter.onToggle();
     toggleRef.current?.focus();
   };
-  return <div data-testid="hardware-toolbar">
+  return <div data-testid="filter-toolbar">
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
-        <button ref={toggleRef} type="button" className={hardwareButtonClass({ size: "compact", className: "shrink-0 aria-expanded:border-primary aria-expanded:text-brand-text" })} aria-expanded={filter.open} aria-controls={filter.panelId} onClick={filter.onToggle} onKeyDown={closeOnEscape}>
-          <CatalogIcon name="filter" className="size-4" />
+        <button ref={toggleRef} type="button" className={ovalButtonClass({ size: "compact", className: "shrink-0 aria-expanded:border-primary aria-expanded:text-brand-text" })} aria-expanded={filter.open} aria-controls={filter.panelId} onClick={filter.onToggle} onKeyDown={closeOnEscape}>
+          <Icon name="filter" className="size-4" />
           <span>{filter.label}</span>
           {filter.count ? <b className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{filter.count}</b> : null}
         </button>

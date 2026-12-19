@@ -1,13 +1,15 @@
 "use client";
 
+import { StatusPanel } from "@/shared/components/ui/status-panel";
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { errorCode, errorStatus, retryAfter } from "../services/recommendation-errors";
 
-export const panelClass = "rounded-panel border border-border bg-surface";
+export const panelClass = panelSurfaceClass;
 
 /**
  * Bölüm başlığı + isteğe bağlı sağda eylem. `srOnly`: başlık sekme adını tekrar ettiğinde görsel olarak gizlenir
@@ -79,12 +81,12 @@ export function RecommendationError({ error, retry, compact = false }: { error: 
   }, [remaining, error, seconds]);
   if (!error) return null;
   const key = errorMessageKey(error);
-  return <div role="alert" className={cn(panelClass, "border-s-2 border-s-warning", compact ? "p-4" : "p-5")}>
+  return <StatusPanel role="alert" className={cn("border-s-2 border-s-warning", compact ? "p-4" : "p-5")}>
     <p className="font-display font-semibold">{t(`${key}.title`)}</p>
     <p className="mt-1 text-sm leading-6 text-text-secondary">{t(`${key}.description`)}</p>
     {remaining > 0 ? <p className="mt-2 text-sm text-text-secondary" aria-live="polite">{common("retryIn", { seconds: remaining })}</p> : null}
-    {retry ? <button type="button" className={hardwareButtonClass({ variant: "secondary", size: "compact", className: "mt-4" })} disabled={remaining > 0} onClick={retry}>{common("retry")}</button> : null}
-  </div>;
+    {retry ? <button type="button" className={ovalButtonClass({ variant: "secondary", size: "compact", className: "mt-4" })} disabled={remaining > 0} onClick={retry}>{common("retry")}</button> : null}
+  </StatusPanel>;
 }
 
 /** Inline hata (eylem düğmesinin yanında, kısa). */

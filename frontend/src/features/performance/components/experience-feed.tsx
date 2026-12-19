@@ -1,8 +1,10 @@
 "use client";
 
+import { PageNavigation } from "@/shared/components/ui/page-navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { HardwareToolbar, hardwareButtonClass } from "@/features/hardware";
+import { FilterToolbar } from "@/shared/components/ui/filter-toolbar";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { ViewToggle, type ViewMode } from "@/shared/components/ui/view-toggle";
 import { usePerformanceQuery } from "../hooks/use-performance-query";
@@ -19,7 +21,7 @@ function CardSkeleton() {
 type FeedProps = { accountId: string; revision: number; onShare: () => void };
 
 /**
- * Performans akışı: tüm oyunların paylaşılmış deneyimleri. Araç çubuğu Kampanyalar ile ortaktır (HardwareToolbar): solda
+ * Performans akışı: tüm oyunların paylaşılmış deneyimleri. Araç çubuğu Kampanyalar ile ortaktır (FilterToolbar): solda
  * Filtreler ve oyun araması, sağda "Deneyim paylaş" ve görünüm seçici. Çözünürlük ve grafik ayarı filtreleri açılır paneldedir;
  * değerler panel kapanınca korunur, değişiklik hemen uygulanır. Görünür sonuç sayısı yoktur (ekran okuyucuya nazik duyuru).
  */
@@ -43,15 +45,15 @@ export function ExperienceFeed({ accountId, revision, onShare }: FeedProps) {
   const data = result.data;
   return <section aria-labelledby="experience-feed" className="space-y-5">
     <h2 id="experience-feed" className="sr-only">{t("discoveryTitle")}</h2>
-    <HardwareToolbar
+    <FilterToolbar
       filter={{ open: panelOpen, onToggle: () => setPanelOpen((open) => !open), panelId: "performance-filter-panel", label: t("filters"), count: activeFilters }}
       search={<GameSearchField label={t("game")} value={game} onChange={change(setGame)} />}
-      actions={<button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact" })} onClick={onShare}><Icon name="plus" className="size-4" />{t("shareAction")}</button>}
+      actions={<button type="button" className={ovalButtonClass({ variant: "primary", size: "compact" })} onClick={onShare}><Icon name="plus" className="size-4" />{t("shareAction")}</button>}
       views={<div className="w-44 shrink-0"><ViewToggle fill value={view} onChange={setView} groupLabel={t("view")} gridLabel={t("viewGrid")} listLabel={t("viewList")} /></div>}
       panel={<div className="mt-3 flex flex-wrap items-end gap-4 rounded-2xl border border-border bg-surface p-4">
         <div className="w-full sm:w-60"><ResolutionSelect id="discover-resolution" label={t("resolution")} allLabel={t("all")} value={resolution} onChange={change(setResolution)} /></div>
         <div className="w-full sm:w-60"><PresetSelect id="discover-preset" label={t("graphics")} allLabel={t("all")} value={preset} onChange={change(setPreset)} /></div>
-        {activeFilters > 0 ? <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact" })} onClick={clearPanel}>{t("clearFilters")}</button> : null}
+        {activeFilters > 0 ? <button type="button" className={ovalButtonClass({ variant: "outline", size: "compact" })} onClick={clearPanel}>{t("clearFilters")}</button> : null}
       </div>}
     />
     <p role="status" aria-live="polite" className="sr-only">{data ? t("count", { count: data.totalElements }) : ""}</p>
@@ -67,9 +69,8 @@ export function ExperienceFeed({ accountId, revision, onShare }: FeedProps) {
       {filtered ? <button type="button" className={control} onClick={clearAll}>{t("clearFilters")}</button> : null}
     </div> : null}
     {data?.items.length ? <ExperienceList items={data.items} view={view} /> : null}
-    {data && (page > 0 || data.hasNext) ? <nav aria-label={t("pagination")} className="flex gap-2">
-      <button type="button" className={control} disabled={page === 0} onClick={() => setPage(page - 1)}>{t("previous")}</button>
-      <button type="button" className={control} disabled={!data.hasNext} onClick={() => setPage(page + 1)}>{t("next")}</button>
-    </nav> : null}
+    {data && (page > 0 || data.hasNext) ? <PageNavigation label={t("pagination")} previous={t("previous")} next={t("next")}
+      className="flex gap-2" buttonClassName={control} hasPrevious={!(page === 0)} hasNext={!(!data.hasNext)}
+      onPrevious={() => setPage(page - 1)} onNext={() => setPage(page + 1)} /> : null}
   </section>;
 }

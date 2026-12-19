@@ -14,8 +14,8 @@ import { ViewToggle } from "@/shared/components/ui/view-toggle";
 import { DealCard, DealCardSkeleton, type DealView } from "./deal-card";
 import { DealReportForm } from "./deal-form";
 import { DealToast } from "./deal-toast";
-import { hardwareButtonClass } from "./hardware-button";
-import { HardwareToolbar } from "./hardware-toolbar";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
+import { FilterToolbar } from "@/shared/components/ui/filter-toolbar";
 import { ovalButton, HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
 
 /**
@@ -61,12 +61,12 @@ export function CampaignsScreen() {
 
   return <div className="@container min-w-0 space-y-5">
     <h1 className="sr-only">{t("campaigns.title")}</h1>
-    <HardwareToolbar
+    <FilterToolbar
       filter={{ open: panelOpen, onToggle: () => setPanelOpen((open) => !open), panelId: "deal-filter-panel", label: t("catalog.filters"), count: activeFilters }}
       search={<form onSubmit={onSearch} role="search">
         <SearchField key={q} label={t("deals.search")} name="q" placeholder={t("deals.search")} defaultValue={q} maxLength={80} />
       </form>}
-      actions={result.data ? <Link href="/hardware/campaigns/new" className={hardwareButtonClass({ variant: "primary", size: "compact" })}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
+      actions={result.data ? <Link href="/hardware/campaigns/new" className={ovalButtonClass({ variant: "primary", size: "compact" })}><Icon name="plus" className="size-4" />{t("deals.create")}</Link> : null}
       views={<div className="w-44 shrink-0"><ViewToggle value={view} onChange={setView} groupLabel={t("deals.viewLabel")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} fill /></div>}
       panel={<div className="mt-3 flex flex-wrap items-end gap-4 rounded-2xl border border-border bg-surface p-4">
         <div className="grid w-full gap-1.5 sm:w-60">
@@ -79,7 +79,7 @@ export function CampaignsScreen() {
           <Select aria-labelledby="deal-filter-sort" value={sort} onChange={(value) => go({ sort: value as DealSort, page: 0 })}
             options={dealSorts.map((value) => ({ value, label: t(`deals.sorts.${value}`) }))} />
         </div>
-        {filtered ? <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact" })} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
+        {filtered ? <button type="button" className={ovalButtonClass({ variant: "outline", size: "compact" })} onClick={() => go({ sort: "NEW", category: "", q: "", page: 0 })}>{t("deals.clearFilters")}</button> : null}
       </div>}
     />
     <p role="status" aria-live="polite" className="sr-only">{result.data ? t("deals.results", { count: result.data.totalElements }) : ""}</p>

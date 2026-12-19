@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { OptionGroup } from "@/shared/components/ui/option-group";
 import { SearchField } from "@/shared/components/ui/search-field";
@@ -92,7 +92,7 @@ export function GuideFlow({ onNavigate }: { onNavigate: () => void }) {
     </fieldset> : null}
 
     <div className="space-y-2">
-      <button type="button" className={hardwareButtonClass({ variant: "primary", className: "w-full" })} disabled={assistant.pending || assistant.cooldown > 0} aria-busy={assistant.pending} onClick={() => void assistant.ask(task, locale, { ...inputs, gameId: game?.gameId })}>
+      <button type="button" className={ovalButtonClass({ variant: "primary", className: "w-full" })} disabled={assistant.pending || assistant.cooldown > 0} aria-busy={assistant.pending} onClick={() => void assistant.ask(task, locale, { ...inputs, gameId: game?.gameId })}>
         <GenerateLabel pending={assistant.pending} cooldown={assistant.cooldown} idle={t("ask")} />
       </button>
       <p className="text-xs leading-5 text-text-secondary">{t("ruleBasedNote")}</p>
@@ -189,7 +189,7 @@ function GameField({ id, value, missing, onChange }: { id: string; value: Catalo
     return <FieldShell id={id} label={t("fields.GAME_ID")} missing={missing}>
       <div className="flex min-h-10 items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated px-3 py-2">
         <span id={id} className="flex min-w-0 items-center gap-2 text-sm font-medium"><Icon name="gamepad" className="size-4 shrink-0 text-text-secondary" /><span className="truncate">{value.title}</span></span>
-        <button type="button" className={hardwareButtonClass({ variant: "ghost", size: "compact" })} onClick={() => { onChange(null); setQuery(""); }}>{t("changeGame")}</button>
+        <button type="button" className={ovalButtonClass({ variant: "ghost", size: "compact" })} onClick={() => { onChange(null); setQuery(""); }}>{t("changeGame")}</button>
       </div>
     </FieldShell>;
   }

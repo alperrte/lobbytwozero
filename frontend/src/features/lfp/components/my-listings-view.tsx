@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { GameCover } from "@/features/game/components/game-cover";
@@ -88,7 +89,7 @@ function MyListingsScreen({ meId }: Readonly<{ meId: string }>) {
         </p>
 
         {mine.loading ? (
-          <p role="status" className="rounded-panel border border-border bg-surface py-16 text-center text-sm text-text-secondary">{t("states.loading")}</p>
+          <p role="status" className={`${panelSurfaceClass} py-16 text-center text-sm text-text-secondary`}>{t("states.loading")}</p>
         ) : mine.error ? (
           <div role="alert" className="rounded-panel border border-primary/50 bg-surface px-6 py-10 text-center">
             <p className="text-sm text-text-secondary">{t(`errors.${lfpErrorKey(mine.error)}`)}</p>

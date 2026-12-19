@@ -29,3 +29,9 @@ export const ovalControlClass =
 
 /** Oval kontrol yükseklikleri: `md` varsayılan (40px), `sm` yoğun satırlar (36px, ör. tarih seçici). */
 export const ovalControlSize = { sm: "h-9 px-3 text-xs", md: "h-10 px-3.5 text-sm" } as const;
+
+/** Standart panel yüzeyi. Boyut ve içerik boşluklarını çağıran belirler. */
+export const panelSurfaceClass = "rounded-panel border border-border bg-surface";
+
+export const ovalTextInputClass = `${ovalControlClass} ${ovalControlSize.md} placeholder:text-text-secondary aria-invalid:border-primary`;
+export const ovalTextareaClass = `${ovalControlClass} block resize-y px-3.5 py-2.5 text-sm leading-6 placeholder:text-text-secondary`;

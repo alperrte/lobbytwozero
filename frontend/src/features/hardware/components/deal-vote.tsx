@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useHardwareMutation } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import { cn } from "@/shared/utils/cn";
-import { hardwareButtonFrame } from "./hardware-button";
+import { ovalButtonFrame } from "@/shared/components/ui/button-styles";
 import type { DealPost, DealVote, DealVoteDirection } from "../types/hardware";
 
 /**
@@ -27,7 +27,7 @@ export function useDealVote(post: DealPost) {
 type Props = { vote: ReturnType<typeof useDealVote>; own: boolean; disabled?: boolean; className?: string };
 
 /** Ortak düğme sisteminin 40px boyutu; yön rengi yalnız semantik tokenlardan (`success`, `primary`) gelir. */
-const base = cn(hardwareButtonFrame("compact"), "tabular-nums");
+const base = cn(ovalButtonFrame("compact"), "tabular-nums");
 const idle = "bg-surface text-text-primary enabled:hover:bg-surface-elevated";
 
 function Arrow({ down = false, filled, className }: { down?: boolean; filled: boolean; className?: string }) {

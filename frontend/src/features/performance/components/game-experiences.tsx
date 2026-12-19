@@ -1,5 +1,6 @@
 "use client";
 
+import { PageNavigation } from "@/shared/components/ui/page-navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/features/auth";
@@ -20,10 +21,9 @@ function Body({ gameId, accountId }: { gameId: string; accountId: string }) {
     {data ? <p className="text-sm text-text-secondary" role="status">{t("count", { count: data.totalElements })}</p> : null}
     {data && data.items.length === 0 ? <p className="rounded-panel border border-dashed border-border p-5 text-sm text-text-secondary">{t("gameEmpty")}</p> : null}
     {data?.items.length ? <ExperienceList items={data.items} /> : null}
-    {data && (page > 0 || data.hasNext) ? <nav aria-label={t("pagination")} className="flex gap-2">
-      <button type="button" className={control} disabled={page === 0} onClick={() => setPage(page - 1)}>{t("previous")}</button>
-      <button type="button" className={control} disabled={!data.hasNext} onClick={() => setPage(page + 1)}>{t("next")}</button>
-    </nav> : null}
+    {data && (page > 0 || data.hasNext) ? <PageNavigation label={t("pagination")} previous={t("previous")} next={t("next")}
+      className="flex gap-2" buttonClassName={control} hasPrevious={!(page === 0)} hasNext={!(!data.hasNext)}
+      onPrevious={() => setPage(page - 1)} onNext={() => setPage(page + 1)} /> : null}
   </div>;
 }
 

@@ -175,7 +175,7 @@ describe("Performans akışı", () => {
     setup();
     const list = await screen.findAllByTestId("experience-card");
     expect(list).toHaveLength(3);
-    expect(within(list[0]).getByText(tr.Hardware.author.unavailable)).toBeInTheDocument();
+    expect(await within(list[0]).findByText(tr.Hardware.author.unavailable)).toBeInTheDocument();
     expect(within(list[1]).getByText(tr.Hardware.author.unavailable)).toBeInTheDocument();
     expect(within(list[0]).queryByRole("link")).toBeNull();
     expect(await within(list[2]).findByText("Ada Oyuncu")).toBeInTheDocument();

@@ -78,7 +78,12 @@ for (const viewport of viewports) for (const theme of ["dark", "light"]) for (co
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/catalog-visual/catalog-${viewport.width}-${theme}-${locale}.png` });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.screenshot({
+      path: `test-results/catalog-visual/catalog-${viewport.width}-${theme}-${locale}.png`,
+      animations: "disabled",
+      style: "nextjs-portal { display: none; }"
+    });
     expect(errors).toEqual([]);
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { useModalActivation } from "@/shared/hooks/use-modal-activation";
 
 export type ModalDialogProps = {
   title: string;
@@ -34,17 +34,7 @@ export function ModalDialog({ title, description, onClose, dismissible = true, f
   useEffect(() => {
     closeHandler.current = onClose;
   });
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    const unlock = lockPageScroll();
-    return () => {
-      dialog?.close();
-      unlock();
-      previous?.focus();
-    };
-  }, []);
+  useModalActivation(ref);
 
   return (
     <dialog

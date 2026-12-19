@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useGameMutation } from "../hooks/use-game-mutation";
@@ -43,7 +44,7 @@ function FeedbackRow({ item, gameId, developer, title, onChanged, mutation }: { 
   const t = useTranslations("Game");
   const [open, setOpen] = useState(false);
   const tone = item.status === "RESOLVED" ? "success" : item.status === "IN_PROGRESS" ? "brand" : "neutral";
-  return <li className="rounded-panel border border-border bg-surface p-4">
+  return <li className={`${panelSurfaceClass} p-4`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2"><Badge>{t(`choices.${item.type}`)}</Badge><Badge tone={tone}>{t(`choices.${item.status}`)}</Badge></div>

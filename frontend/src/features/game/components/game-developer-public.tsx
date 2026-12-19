@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useLocale, useTranslations } from "next-intl";
 import { useGameResource } from "../hooks/use-game-resource";
 import type { DeveloperContent } from "../types/game";
@@ -26,7 +27,7 @@ export function GameDeveloperPublic({ gameId }: { gameId: string }) {
       <GameGallery images={images} links={links} label={t("developerGallery")} />
       {data.updateNotes.length > 0 && <div><h3 className="font-semibold">{t("updateNotes")}</h3><ol className="mt-3 space-y-4 border-s border-border ps-5">{data.updateNotes.map((note) => <li key={note.id} className="relative">
         <span aria-hidden="true" className="absolute -start-[1.6rem] top-2 size-2 rounded-full bg-primary" />
-        <article className="rounded-panel border border-border bg-surface p-4">
+        <article className={`${panelSurfaceClass} p-4`}>
           <h4 className="font-display text-lg font-semibold [overflow-wrap:anywhere]">{note.title}</h4>
           <p className="mt-1 text-xs text-text-secondary"><time dateTime={note.createdAt}>{new Date(note.createdAt).toLocaleDateString(locale)}</time>{note.updatedAt !== note.createdAt && <> · {t("updatedOn", { date: new Date(note.updatedAt).toLocaleDateString(locale) })}</>}</p>
           <p className="mt-3 max-w-prose whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{note.body}</p>

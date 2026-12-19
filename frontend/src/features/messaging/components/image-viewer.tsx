@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
-import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { useModalActivation } from "@/shared/hooks/use-modal-activation";
 
 /**
  * Sohbet görselinin uygulama içi tam ekran görüntüleyicisi. Yerel `<dialog>` modalıdır: odak içeride kalır, Esc ya da
@@ -13,17 +13,7 @@ export function ImageViewer({ src, onClose }: { src: string; onClose: () => void
   const t = useTranslations("Messaging");
   const ref = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    const unlock = lockPageScroll();
-    return () => {
-      dialog?.close();
-      unlock();
-      previous?.focus();
-    };
-  }, []);
+  useModalActivation(ref);
 
   return (
     <dialog

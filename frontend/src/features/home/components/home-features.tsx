@@ -1,3 +1,4 @@
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { getTranslations } from "next-intl/server";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 
@@ -19,7 +20,7 @@ export async function HomeFeatures() {
       <p className="mt-2 max-w-prose text-text-secondary">{t("lead")}</p>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         {items.map((item) => (
-          <li key={item.key} className="rounded-panel border border-border bg-surface p-5 transition-colors hover:border-control-border">
+          <li key={item.key} className={`${panelSurfaceClass} p-5 transition-colors hover:border-control-border`}>
             <span className="inline-flex size-11 items-center justify-center rounded-control bg-surface-elevated text-brand-text">
               <Icon name={item.icon} className="size-6" />
             </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError as SharedFieldError } from "@/shared/components/ui/field-error";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Avatar } from "@/shared/components/ui/avatar";
@@ -322,12 +323,7 @@ export function ActionError({ error, operation, className }: { error: unknown; o
 }
 
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-sm text-brand-text">
-      <Icon name="info" className="mt-0.5 size-4 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
+  return <SharedFieldError id={id} icon>{children}</SharedFieldError>;
 }
 
 export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void }) {

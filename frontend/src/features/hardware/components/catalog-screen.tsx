@@ -10,7 +10,7 @@ import { useCatalogLocation } from "../hooks/use-catalog-location";
 import { useHardwareQuery } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import { HardwareEmpty, HardwareError, HardwarePagination } from "./hardware-ui";
-import { HardwareToolbar } from "./hardware-toolbar";
+import { FilterToolbar } from "@/shared/components/ui/filter-toolbar";
 import { CatalogFilters, type FilterValues } from "./catalog-filters";
 import { CatalogProductCard } from "./catalog-product-card";
 import { HardwareProductVisual } from "./hardware-product-visual";
@@ -63,7 +63,7 @@ export function CatalogScreen() {
       {primaryCategories.map((item) => <button type="button" className={styles.category} aria-pressed={category === item} key={item} onClick={() => chooseCategory(category === item ? "" : item)}><HardwareProductVisual category={item} variant="category" /><span>{t(`categories.${item}`)}</span></button>)}
     </nav>
     <section className={styles.results} aria-label={t("visual.results")}>
-      <HardwareToolbar
+      <FilterToolbar
         filter={{ open: panelOpen, onToggle: () => setPanelOpen((open) => !open), panelId: "catalog-filter-panel", label: t("catalog.filters"), count: activeFilters }}
         search={<SearchField label={t("catalog.search")} maxLength={160} placeholder={t("catalog.search")} value={draftValue} onChange={(event) => setDraft({ value: event.target.value, base: searchKey })} />}
         views={<div className="w-44 shrink-0"><ViewToggle value={list ? "list" : "grid"} onChange={(mode) => setList(mode === "list")} groupLabel={t("catalog.view")} gridLabel={t("catalog.grid")} listLabel={t("catalog.list")} fill /></div>}

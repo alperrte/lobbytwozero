@@ -3,7 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import type { AppPathname } from "@/shared/lib/i18n/routing";
@@ -71,7 +71,7 @@ export function RecommendationHubFrame({ section, children }: { section: HubSect
           })}
         </ul>
       </nav>
-      {granted ? <button type="button" className={hardwareButtonClass({ variant: "secondary", size: "compact", className: "mb-1 shrink-0 @max-5xl:px-3" })} aria-haspopup="dialog" title={t("guide.open")} onClick={() => setGuideOpen(true)}>
+      {granted ? <button type="button" className={ovalButtonClass({ variant: "secondary", size: "compact", className: "mb-1 shrink-0 @max-5xl:px-3" })} aria-haspopup="dialog" title={t("guide.open")} onClick={() => setGuideOpen(true)}>
         <Icon name="message" className="size-4" />
         <span className="sr-only @5xl:not-sr-only">{t("guide.open")}</span>
       </button> : null}

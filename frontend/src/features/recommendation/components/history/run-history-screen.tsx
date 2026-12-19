@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -28,7 +28,7 @@ export function RunHistoryScreen() {
         ? <RecommendationError error={history.error} retry={history.reload} />
         : history.items.length === 0
           ? <RecommendationEmpty icon="clock" title={t("emptyTitle")} description={t("emptyDescription")}>
-            <Link href="/for-you/games" className={hardwareButtonClass({ variant: "primary" })}>{t("goGenerate")}</Link>
+            <Link href="/for-you/games" className={ovalButtonClass({ variant: "primary" })}>{t("goGenerate")}</Link>
           </RecommendationEmpty>
           : <>
             <ol className={cn(panelClass, "divide-y divide-border")}>
@@ -46,7 +46,7 @@ export function RunHistoryScreen() {
             </ol>
             <div className="mt-5 flex flex-col items-center gap-2">
               {history.nextCursor
-                ? <button type="button" className={hardwareButtonClass({ variant: "secondary" })} disabled={history.loadingMore} aria-busy={history.loadingMore} onClick={() => void history.loadMore()}>{history.loadingMore ? t("loadingMore") : t("loadMore")}</button>
+                ? <button type="button" className={ovalButtonClass({ variant: "secondary" })} disabled={history.loadingMore} aria-busy={history.loadingMore} onClick={() => void history.loadMore()}>{history.loadingMore ? t("loadingMore") : t("loadMore")}</button>
                 : <p className="text-sm text-text-secondary">{t("end")}</p>}
               <InlineError error={history.moreError} />
             </div>

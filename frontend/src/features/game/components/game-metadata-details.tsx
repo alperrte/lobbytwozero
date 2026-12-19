@@ -1,5 +1,7 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
+import { ScrollRegion } from "@/shared/components/ui/scroll-region";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -48,7 +50,7 @@ export function GameMetadataDetails({ game }: { game: GameDetail }) {
     </div>
     {!!metadata.languageSupport?.length && <div>
       <h3 className="font-display text-xl font-semibold">{t("languageSupport")}</h3>
-      <div role="region" tabIndex={0} aria-label={t("languageSupport")} className="mt-4 overflow-x-auto rounded-panel border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      <ScrollRegion label={t("languageSupport")} className="mt-4 rounded-panel border border-border">
         <table className="w-full min-w-[28rem] text-left text-sm">
           <thead className="bg-surface-elevated text-text-secondary"><tr><th scope="col" className="px-4 py-3 font-medium">{t("fields.language")}</th><th scope="col" className="px-4 py-3 font-medium">{t("interface")}</th><th scope="col" className="px-4 py-3 font-medium">{t("audio")}</th><th scope="col" className="px-4 py-3 font-medium">{t("subtitles")}</th></tr></thead>
           <tbody className="divide-y divide-border">{metadata.languageSupport.map((value) => <tr key={value.languageCode}>
@@ -56,13 +58,13 @@ export function GameMetadataDetails({ game }: { game: GameDetail }) {
             {[value.interfaceSupport, value.audioSupport, value.subtitleSupport].map((state, column) => <td key={column} className="px-4 py-3"><Badge tone={supportTone[support(state)]}>{t(`support.${support(state)}`)}</Badge></td>)}
           </tr>)}</tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div>}
     {!!metadata.systemRequirements?.length && <div>
       <h3 className="font-display text-xl font-semibold">{t("requirements")}</h3>
       {[...requirementsByPlatform].map(([platform, levels]) => <div key={platform} className="mt-5">
         <h4 className="font-semibold">{platform}</h4>
-        <div className="mt-3 grid gap-4 lg:grid-cols-2">{levels.map((value, index) => <section key={`${value.level}/${index}`} aria-label={`${platform} — ${t(value.level === "RECOMMENDED" ? "recommended" : "minimum")}`} className="rounded-panel border border-border bg-surface p-5">
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">{levels.map((value, index) => <section key={`${value.level}/${index}`} aria-label={`${platform} — ${t(value.level === "RECOMMENDED" ? "recommended" : "minimum")}`} className={`${panelSurfaceClass} p-5`}>
           <h5 className="font-semibold text-brand-text">{t(value.level === "RECOMMENDED" ? "recommended" : "minimum")}</h5>
           <dl className="mt-4 space-y-2 text-sm">{[["os", value.os], ["cpu", value.cpu], ["gpu", value.gpu], ["ram", formatMegabytes(value.ramMb, locale)], ["storage", formatMegabytes(value.storageMb, locale)]].filter((entry) => entry[1]).map(([key, text]) => <div key={key} className="flex flex-wrap gap-x-2"><dt className="text-text-secondary">{t(`fields.${key}`)}:</dt><dd className="break-words">{text}</dd></div>)}</dl>
           {value.rawText && <p className="mt-4 whitespace-pre-wrap break-words text-sm text-text-secondary">{value.rawText}</p>}

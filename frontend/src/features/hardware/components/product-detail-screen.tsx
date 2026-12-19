@@ -9,7 +9,7 @@ import { useComparison } from "./comparison-provider";
 import { HardwareProductVisual } from "./hardware-product-visual";
 import { CatalogProductCard } from "./catalog-product-card";
 import { panel, HardwareEmpty, HardwareError, HardwareLoading } from "./hardware-ui";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { ProductSpecificationTable } from "./specification-table";
 import { ProductReviews } from "./product-reviews";
 
@@ -65,8 +65,8 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
             <dd className="mt-1 break-words font-display text-base font-semibold">{formatSpec(readSpec(product, key), locale, labels)}</dd>
           </div>)}</dl> : <p className="mt-3 text-sm text-text-secondary">{t("visual.noSpecs")}</p>}
           <div className="my-6 flex flex-wrap gap-3">
-            <button type="button" className={hardwareButtonClass({ variant: selected ? "secondary" : "primary" })} onClick={() => comparison.toggle(product)} aria-pressed={selected}>{t(selected ? "comparison.remove" : "comparison.add")}</button>
-            <a href="#reviews" className={hardwareButtonClass({ variant: "secondary" })}>{t("detail.reviewsLink")}</a>
+            <button type="button" className={ovalButtonClass({ variant: selected ? "secondary" : "primary" })} onClick={() => comparison.toggle(product)} aria-pressed={selected}>{t(selected ? "comparison.remove" : "comparison.add")}</button>
+            <a href="#reviews" className={ovalButtonClass({ variant: "secondary" })}>{t("detail.reviewsLink")}</a>
           </div>
         </div>
       </div>

@@ -20,7 +20,7 @@
 .ltzCatalog_category[aria-pressed="true"] svg { color: var(--ltz-brand-text); }
 .ltzCatalog_category[aria-pressed="true"] svg, .ltzCatalog_category[aria-pressed="true"] span { transform: scale(1.14); }
 @media (prefers-reduced-motion: reduce) { .ltzCatalog_category, .ltzCatalog_category svg, .ltzCatalog_category span { transition: none; } }
-/* Filtre paneli araç çubuğunun altında, tam genişlikte açılır (HardwareToolbar); alanlar sütunlara dizilir. */
+/* Filtre paneli araç çubuğunun altında, tam genişlikte açılır (FilterToolbar); alanlar sütunlara dizilir. */
 .ltzCatalog_filterPanel { margin-top: 12px; border: 1px solid var(--catalog-edge); border-radius: 16px; background: var(--ltz-surface); padding: 16px; }
 .ltzCatalog_filterForm { --ltz-select-bg: var(--ltz-surface-elevated); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 /* Tüm alanlar tek satırda, alt kenardan hizalı: etiket uzunluğu farkı kontrolleri kaydırmaz; dar ekranda satır kırılır. */
