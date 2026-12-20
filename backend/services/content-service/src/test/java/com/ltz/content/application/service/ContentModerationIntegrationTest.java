@@ -63,8 +63,9 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
+@Import({ com.ltz.content.infrastructure.persistence.JdbcContentInteractions.class, PublishedContentGuard.class, ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
 		ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentTranslationService.class, ContentModerationService.class, InboundEventService.class,
+		NewsCommentModerationService.class, com.ltz.content.infrastructure.persistence.JdbcContentReports.class,
 		InboxEventStore.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class, ContentMapper.class,
 		ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentModerationIntegrationTest.JdbcClientConfig.class })
@@ -144,7 +145,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	private int feedSize() {
 		entityManager.flush();
 		entityManager.clear();
-		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null)).items().size();
+		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null)).items().size();
 	}
 
 	private static InboundEventRequest decision(UUID eventId, UUID contentId, String action, String role, String reason) {

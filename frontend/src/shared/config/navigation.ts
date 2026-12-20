@@ -59,8 +59,7 @@ export const navigationGroups: readonly NavGroup[] = [
       { id: "home", labelKey: "home", icon: "home", href: "/" },
       { id: "games", labelKey: "games", icon: "gamepad", service: "game-service", href: "/games" },
       { id: "library", labelKey: "library", icon: "library", service: "library-service", href: "/library" },
-      { id: "reviews", labelKey: "reviews", icon: "star", service: "review-service", href: "/reviews" },
-      { id: "news", labelKey: "news", icon: "newspaper", href: "/news", service: "content-service" }
+      { id: "reviews", labelKey: "reviews", icon: "star", service: "review-service", href: "/reviews" }
     ]
   },
   {
@@ -99,6 +98,18 @@ export const forYouNavigation: NavItem = {
   icon: "sparkles",
   service: "recommendation-service",
   href: "/for-you"
+};
+
+/**
+ * Haberler: kenar çubuğunda ayrı öğe DEĞİLDİR (2026-12-19); Topluluk sayfasının "Haberler" sekmesidir. Footer bağlantısı ve
+ * etiketi bu öğeden okunur. `primaryNavigation` içinde olmadığı için kenar çubuğunda görünmez.
+ */
+export const newsNavigation: NavItem = {
+  id: "news",
+  labelKey: "news",
+  icon: "newspaper",
+  service: "content-service",
+  href: "/community/news"
 };
 
 /** Alt bölüm: Mesajlar kayan menüde değil, Ayarlar'ın hemen üstünde sabit durur. */

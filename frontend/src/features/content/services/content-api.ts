@@ -14,12 +14,19 @@ import {
   type ContentSource,
   type ContentStatus,
   type ContentType,
+  type CommentPage,
   type EventSummary,
   type GameCard,
+  type Interaction,
   type LocaleText,
   type ManagedCard,
   type ModerationAction,
-  type Page
+  type NewsComment,
+  type Page,
+  type VoteDirection,
+  type VoteState,
+  CATEGORY_KINDS,
+  NO_INTERACTION
 } from "../types/content.types";
 
 /* ------------------------------ Güvenli ayrıştırma ------------------------------ */
@@ -76,9 +83,29 @@ function toSource(value: unknown): ContentSource[] {
   const raw = record(value);
   const title = text(raw.title);
   const url = text(raw.url);
-  // Sunucu yalnız https kabul eder; yine de gösterirken yeniden denetlenir (javascript: vb. asla bağlantı olmaz).
-  if (!title || !url || !url.startsWith("https://")) return [];
-  return [{ title, url, date: text(raw.date) }];
+  const safeUrl = url && url.startsWith("https://") ? url : null;
+  // Bağlantı isteğe bağlıdır. Sunucu yalnız https kabul eder; yine de gösterirken yeniden denetlenir (javascript: vb. asla
+  // bağlantı olmaz, kaynak adı bağlantısız gösterilir).
+  if (!title && !safeUrl) return [];
+  return [{ title, url: safeUrl, date: text(raw.date) }];
+}
+
+const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
+const VOTES: readonly VoteDirection[] = ["UP", "DOWN"];
+
+/** Oy/yorum sayaçları: eski sunucu yanıtında alan yoksa sıfır (arayüz uydurma sayı göstermez, yalnız 0). */
+export function toInteraction(value: unknown): Interaction {
+  const raw = record(value);
+  if (Object.keys(raw).length === 0) return NO_INTERACTION;
+  const upvoteCount = count(raw.upvoteCount);
+  const downvoteCount = count(raw.downvoteCount);
+  return {
+    upvoteCount,
+    downvoteCount,
+    score: typeof raw.score === "number" && Number.isFinite(raw.score) ? raw.score : upvoteCount - downvoteCount,
+    commentCount: count(raw.commentCount),
+    myVote: oneOf(raw.myVote, VOTES)
+  };
 }
 
 function toCard(value: unknown): ContentCard | null {
@@ -100,7 +127,8 @@ function toCard(value: unknown): ContentCard | null {
     featured: raw.featured === true,
     publishedAt: text(raw.publishedAt),
     eventId: uuidOrNull(raw.eventId),
-    campaign: toCampaign(raw.campaign)
+    campaign: toCampaign(raw.campaign),
+    interaction: toInteraction(raw.interaction)
   };
 }
 
@@ -142,13 +170,15 @@ export function toDetail(value: unknown): ContentDetail {
     gameId: card.gameId,
     categories: card.categories,
     sources: list(raw.sources).flatMap(toSource),
+    sourcePublicationDate: text(raw.sourcePublicationDate),
     featured: card.featured,
     publishedAt: card.publishedAt,
     availableLocales: locales.length > 0 ? locales : [card.locale],
     removedAt: text(raw.removedAt),
     removalReason: text(raw.removalReason),
     eventId: card.eventId,
-    campaign: card.campaign
+    campaign: card.campaign,
+    interaction: card.interaction
   };
 }
 
@@ -167,16 +197,41 @@ function toPage<T>(value: unknown, map: (item: unknown) => T | null): Page<T> {
 
 const base = "/api/v1/content";
 
-export async function fetchCategories(signal?: AbortSignal): Promise<Category[]> {
-  const response = await contentGet<unknown>(`${base}/categories`, signal);
+function toCategories(response: unknown): Category[] {
   return list(response).flatMap((item) => {
     const raw = record(item);
     const code = text(raw.code);
-    const kind = oneOf(raw.kind, ["PLATFORM", "TOPIC"] as const);
+    const kind = oneOf(raw.kind, CATEGORY_KINDS);
     const nameTr = text(raw.nameTr);
     const nameEn = text(raw.nameEn);
     return code && kind && nameTr && nameEn ? [{ code, kind, nameTr, nameEn }] : [];
   });
+}
+
+/**
+ * Sabit kategori kataloğu (platform, konu, oyun türü). Sayfa ömrü boyunca TEK istek: aynı ekranda birden çok bileşen
+ * (editör, akış süzgeci, kartlar) aynı anda isteyince ikinci istek atılmaz (ölçüm: editör açılışında iki kez isteniyordu).
+ * Hata önbelleğe yazılmaz; sonraki çağrı yeniden dener. Çağıranın iptali ortak isteği iptal etmez, yalnız onu bırakır.
+ */
+let categoriesRequest: Promise<Category[]> | null = null;
+
+export function fetchCategories(signal?: AbortSignal): Promise<Category[]> {
+  categoriesRequest ??= contentGet<unknown>(`${base}/categories`).then(toCategories, (error: unknown) => {
+    categoriesRequest = null;
+    throw error;
+  });
+  const shared = categoriesRequest;
+  if (!signal) return shared;
+  return new Promise<Category[]>((resolve, reject) => {
+    if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    shared.then(resolve, reject);
+  });
+}
+
+/** Yalnız testler: ortak kategori önbelleğini sıfırlar. */
+export function resetCategoryCache() {
+  categoriesRequest = null;
 }
 
 /** Herkese açık akış sorgusu; parametreler `content-query.ts` içinde doğrulanmış olarak üretilir. */
@@ -197,6 +252,41 @@ export async function fetchManaged(query: ManagedQuery, cursor: string | null, s
   if (query.type) params.set("type", query.type);
   if (cursor) params.set("cursor", cursor);
   return toPage(await contentGet<unknown>(`${base}/me/contents?${params}`, signal), toManaged);
+}
+
+/**
+ * Haber Paylaş açılışı: kullanıcının en son kaydettiği kendi taslağı (yoksa `null`; sunucu 204 döner). Başkasının taslağı
+ * hiçbir koşulda dönmez; resmî duyuru taslağı yalnız yöneticiye.
+ */
+export async function fetchLatestDraft(type: "NEWS" | "ANNOUNCEMENT", signal?: AbortSignal): Promise<ContentDetail | null> {
+  const response = await contentGet<unknown>(`${base}/me/contents/latest-draft?type=${type}`, signal);
+  return response === undefined || response === null ? null : toDetail(response);
+}
+
+/** Admin moderasyon kuyruğunun hedef önizlemesi (yalnız MODERATOR/ADMIN). Kaldırılmış hedefin metni de döner. */
+export type ModerationTarget = {
+  targetType: "NEWS" | "NEWS_COMMENT";
+  targetId: string;
+  contentId: string;
+  contentType: ContentType | null;
+  title: string | null;
+  body: string | null;
+  status: string | null;
+};
+
+export async function fetchModerationTarget(targetType: "NEWS" | "NEWS_COMMENT", targetId: string, signal?: AbortSignal): Promise<ModerationTarget> {
+  const raw = record(await contentGet<unknown>(`${base}/moderation/targets/${targetType}/${targetId}`, signal));
+  const contentId = raw.contentId;
+  if (!isUuid(contentId)) throw new Error("Invalid moderation target");
+  return {
+    targetType,
+    targetId,
+    contentId,
+    contentType: oneOf(raw.contentType, ["NEWS", "ANNOUNCEMENT"] as const),
+    title: text(raw.title),
+    body: text(raw.body),
+    status: text(raw.status)
+  };
 }
 
 export async function fetchModerationHistory(contentId: string, signal?: AbortSignal): Promise<ModerationAction[]> {
@@ -254,8 +344,15 @@ export const replaceCategories = (contentId: string, categories: readonly string
   send(`${contentPath(contentId)}/categories`, "PUT", { categories });
 export const replaceSources = (contentId: string, sources: readonly ContentSource[]) =>
   send(`${contentPath(contentId)}/sources`, "PUT", {
-    sources: sources.map((source) => ({ title: source.title.trim(), url: source.url.trim(), ...(source.date ? { date: source.date } : {}) }))
+    sources: sources.map((source) => ({
+      title: source.title?.trim() ?? null,
+      ...(source.url?.trim() ? { url: source.url.trim() } : {}),
+      ...(source.date ? { date: source.date } : {})
+    }))
   });
+
+export const replacePublicationDate = (contentId: string, date: string | null) =>
+  send(`${contentPath(contentId)}/publication-date`, "PUT", { date });
 
 export const linkGame = (contentId: string, gameId: string) => send(`${contentPath(contentId)}/game`, "PUT", { gameId });
 export const unlinkGame = (contentId: string) => send(`${contentPath(contentId)}/game`, "DELETE");
@@ -275,6 +372,75 @@ export async function uploadImage(contentId: string, file: File, alt: { altTr?: 
 
 export const deleteImage = (contentId: string, imageId: string) =>
   contentSend<void>(`${contentPath(contentId)}/images/${imageId}`, "DELETE");
+
+/* --------------------------------- Oy ve yorum --------------------------------- */
+
+function toVoteState(value: unknown): VoteState {
+  const raw = record(value);
+  if (!isUuid(raw.contentId)) throw new Error("CONTENT_RESPONSE_INVALID");
+  const upvoteCount = count(raw.upvoteCount);
+  const downvoteCount = count(raw.downvoteCount);
+  return {
+    contentId: raw.contentId,
+    myVote: oneOf(raw.myVote, VOTES),
+    upvoteCount,
+    downvoteCount,
+    score: typeof raw.score === "number" ? raw.score : upvoteCount - downvoteCount
+  };
+}
+
+/** Oy ver ya da yönünü değiştir (kişi başı tek oy; aynı oy tekrarı sayacı artırmaz). */
+export async function voteContent(contentId: string, vote: VoteDirection): Promise<VoteState> {
+  return toVoteState(await contentSend<unknown>(`${contentPath(contentId)}/vote`, "PUT", { vote }));
+}
+
+/** Oyu geri al (yoksa etkisiz). */
+export async function clearContentVote(contentId: string): Promise<VoteState> {
+  return toVoteState(await contentSend<unknown>(`${contentPath(contentId)}/vote`, "DELETE"));
+}
+
+const COMMENT_STATUSES = ["VISIBLE", "DELETED", "REMOVED"] as const;
+
+function toComment(value: unknown): NewsComment | null {
+  const raw = record(value);
+  const status = oneOf(raw.status, COMMENT_STATUSES);
+  const createdAt = text(raw.createdAt);
+  if (!isUuid(raw.id) || !isUuid(raw.contentId) || !status || !createdAt) return null;
+  return {
+    id: raw.id,
+    contentId: raw.contentId,
+    parentId: uuidOrNull(raw.parentId),
+    authorId: status === "VISIBLE" ? uuidOrNull(raw.authorId) : null,
+    body: status === "VISIBLE" ? text(raw.body) : null,
+    status,
+    createdAt
+  };
+}
+
+export async function fetchComments(contentId: string, cursor: string | null, signal?: AbortSignal): Promise<CommentPage> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor) params.set("cursor", cursor);
+  const response = await contentGet<unknown>(`${contentPath(contentId)}/comments?${params}`, signal);
+  const page = toPage(response, toComment);
+  return { ...page, commentCount: count(record(response).commentCount) };
+}
+
+export async function createComment(contentId: string, body: string, parentId: string | null): Promise<NewsComment> {
+  const comment = toComment(await contentSend<unknown>(`${contentPath(contentId)}/comments`, "POST", parentId ? { body, parentId } : { body }));
+  if (!comment) throw new Error("CONTENT_RESPONSE_INVALID");
+  return comment;
+}
+
+export const deleteComment = (contentId: string, commentId: string) =>
+  contentSend<void>(`${contentPath(contentId)}/comments/${commentId}`, "DELETE");
+
+/** Haber raporu (gerekçe Community rapor gerekçeleriyle aynı liste). 409 zaten raporlandı, 422 kendi içeriğin, 429 sınır. */
+export const reportContent = (contentId: string, reason: string, detail: string) =>
+  contentSend<unknown>(`${contentPath(contentId)}/reports`, "POST", detail ? { reason, detail } : { reason });
+
+/** Haber yorumu raporu. */
+export const reportNewsComment = (contentId: string, commentId: string, reason: string, detail: string) =>
+  contentSend<unknown>(`${contentPath(contentId)}/comments/${commentId}/reports`, "POST", detail ? { reason, detail } : { reason });
 
 /* ----------------------- Diğer servisler (yalnız okuma) ----------------------- */
 

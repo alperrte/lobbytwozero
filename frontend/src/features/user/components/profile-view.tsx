@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
 import { MyPostsPanel } from "@/features/community";
+import { ProfileNewsPanel } from "@/features/content";
 import { MyHardwareReviews } from "@/features/hardware/components/my-hardware-reviews";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { useRemote, type Remote } from "../hooks/use-remote";
@@ -71,8 +72,9 @@ function ProfileContent({
   const prefix = useId();
   const params = useSearchParams();
   const router = useRouter();
-  // Yalnız "Gönderilerim" adresten açılabilir (eski /community/mine bağlantıları, "Tümünü gör" ve detaydan geri dönüş).
-  const requested: ProfileTabId | null = params.get("tab") === "posts" ? "posts" : null;
+  // Adresten yalnız "Gönderilerim" (eski /community/mine bağlantıları, "Tümünü gör") ve "Haberler" (eski /news/mine) açılır.
+  const tabParam = params.get("tab");
+  const requested: ProfileTabId | null = tabParam === "posts" || tabParam === "news" ? tabParam : null;
   const [active, setActive] = useState<ProfileTabId>(requested ?? "overview");
   const [seen, setSeen] = useState(requested);
   if (requested !== seen) {
@@ -82,8 +84,8 @@ function ProfileContent({
 
   function select(tab: ProfileTabId) {
     setActive(tab);
-    if (tab === "posts") {
-      if (requested !== "posts") router.replace({ pathname: "/profile", query: { tab: "posts" } }, { scroll: false });
+    if (tab === "posts" || tab === "news") {
+      if (requested !== tab) router.replace({ pathname: "/profile", query: { tab } }, { scroll: false });
     } else if (params.size > 0) {
       // Gönderilerim'in sekme/süzgeç sorgusu başka sekmede adreste kalmaz.
       router.replace("/profile", { scroll: false });
@@ -160,6 +162,8 @@ function TabBody({
       return accountId ? <ProfileActivity userId={accountId} /> : null;
     case "posts":
       return <MyPostsPanel />;
+    case "news":
+      return <ProfileNewsPanel />;
     case "games":
       return <ProfileGames library={library} />;
     case "friends":

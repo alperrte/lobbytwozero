@@ -54,7 +54,7 @@ import com.ltz.content.infrastructure.security.SecurityContextCurrentUser;
  */
 @WebMvcTest(ContentImageController.class)
 @Import({ SecurityConfig.class, ProblemDetailSecurityHandler.class, SecurityContextCurrentUser.class,
-		ContentImageService.class, ContentAccess.class, ImageSanitizer.class, ContentMapper.class, ClockConfig.class })
+		ContentImageService.class, com.ltz.content.application.service.PublishedContentGuard.class, ContentAccess.class, ImageSanitizer.class, ContentMapper.class, ClockConfig.class })
 class ContentImageControllerTest {
 
 	@org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -62,6 +62,9 @@ class ContentImageControllerTest {
 
 	@org.springframework.test.context.bean.override.mockito.MockitoBean
 	private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+	@org.springframework.test.context.bean.override.mockito.MockitoBean
+	private com.ltz.content.infrastructure.persistence.repository.ContentTranslationRepository translationRepository;
 
 	@org.springframework.boot.test.context.TestConfiguration
 	static class DirectTransactions {

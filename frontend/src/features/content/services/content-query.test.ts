@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FILTERS, feedQuery, filtersToSearch, hasActiveFilters, parseFilters, periodStart } from "./content-query";
+import { EMPTY_FILTERS, MAX_FILTER_CATEGORIES, feedQuery, filtersToSearch, hasActiveFilters, parseFilters, periodStart } from "./content-query";
 
 const GAME = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
-const params = (value: Record<string, string>) => new URLSearchParams(value);
+const OTHER_GAME = "0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66";
+const params = (value: Record<string, string> | Array<[string, string]>) => new URLSearchParams(value);
 
 describe("akış filtreleri", () => {
   it("URL'deki geçersiz değerleri yok sayar", () => {
-    expect(parseFilters(params({ q: "a", type: "SPAM", category: "x; drop", game: "1", period: "decade", event: "nope", campaign: "SOON" }))).toEqual(EMPTY_FILTERS);
+    expect(parseFilters(params({ q: "a", categories: "x; drop,lower", game: "1", period: "decade", event: "nope" }))).toEqual(EMPTY_FILTERS);
   });
 
-  it("geçerli değerleri okur ve aynı biçimde geri yazar", () => {
-    const filters = parseFilters(params({ q: "patch", type: "NEWS", category: "CAMPAIGN", game: GAME, period: "week", campaign: "ACTIVE" }));
-    expect(filters).toMatchObject({ q: "patch", type: "NEWS", category: "CAMPAIGN", gameId: GAME, period: "week", campaignStatus: "ACTIVE" });
-    expect(filtersToSearch(filters)).toEqual({ q: "patch", type: "NEWS", category: "CAMPAIGN", game: GAME, period: "week", campaign: "ACTIVE" });
+  it("geçerli değerleri okur ve aynı biçimde geri yazar (kategoriler sıralı, virgülle)", () => {
+    const filters = parseFilters(params({ q: "patch", categories: "RPG,PC,RPG", game: GAME, period: "week" }));
+    expect(filters).toEqual({ q: "patch", categories: ["RPG", "PC"], gameId: GAME, period: "week", eventId: "" });
+    expect(filtersToSearch(filters)).toEqual({ q: "patch", categories: "PC,RPG", game: GAME, period: "week" });
     expect(hasActiveFilters(filters)).toBe(true);
     expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false);
   });
 
-  it("kampanya durumu yalnız kampanya kategorisinde yazılır", () => {
-    expect(filtersToSearch({ ...EMPTY_FILTERS, category: "PATCH", campaignStatus: "ACTIVE" })).toEqual({ category: "PATCH" });
+  it("çoklu kategori: tekrarlı parametre ve eski tek `category` bağlantısı birlikte okunur, sınır uygulanır", () => {
+    expect(parseFilters(params([["categories", "PC"], ["categories", "ACTION"], ["category", "PATCH"]])).categories).toEqual(["PC", "ACTION", "PATCH"]);
+    const many = Array.from({ length: 14 }, (_, index) => `C${index}`).join(",");
+    expect(parseFilters(params({ categories: many })).categories).toHaveLength(MAX_FILTER_CATEGORIES);
+  });
+
+  it("\"Tüm Zamanlar\" (boş dönem) adrese yazılmaz", () => {
+    expect(filtersToSearch({ ...EMPTY_FILTERS, period: "" })).toEqual({});
   });
 
   it("tarih başlangıcı saat başına yuvarlanır (sayfalar arasında kaymaz)", () => {
@@ -27,8 +34,23 @@ describe("akış filtreleri", () => {
     expect(periodStart("", now)).toBeNull();
   });
 
-  it("API sorgusu: dil, sınır, imleç ve sabit bölüm filtresi", () => {
-    const query = feedQuery({ ...EMPTY_FILTERS, q: " oyun ", type: "NEWS", gameId: GAME }, "en", { cursor: "abc", type: "ANNOUNCEMENT", featured: true, limit: 3 });
-    expect(Object.fromEntries(query)).toEqual({ locale: "en", limit: "3", q: "oyun", type: "ANNOUNCEMENT", gameId: GAME, featured: "true", cursor: "abc" });
+  it("API sorgusu: dil, sınır, imleç, çoklu kategori ve oyun adı eşleşmeleri", () => {
+    const query = feedQuery({ ...EMPTY_FILTERS, q: " elden ring ", categories: ["RPG", "PC"], gameId: GAME }, "en", {
+      cursor: "abc",
+      limit: 3,
+      matchGameIds: [OTHER_GAME, GAME, OTHER_GAME, "not-a-uuid"]
+    });
+    expect(query.get("locale")).toBe("en");
+    expect(query.get("limit")).toBe("3");
+    expect(query.get("q")).toBe("elden ring");
+    expect(query.getAll("categories")).toEqual(["PC", "RPG"]);
+    expect(query.get("gameId")).toBe(GAME);
+    expect(query.getAll("matchGameIds")).toEqual([OTHER_GAME, GAME].sort());
+    expect(query.get("cursor")).toBe("abc");
+    expect(query.has("type")).toBe(false);
+  });
+
+  it("arama yokken oyun adı eşleşmesi gönderilmez", () => {
+    expect(feedQuery(EMPTY_FILTERS, "tr", { matchGameIds: [GAME] }).has("matchGameIds")).toBe(false);
   });
 });

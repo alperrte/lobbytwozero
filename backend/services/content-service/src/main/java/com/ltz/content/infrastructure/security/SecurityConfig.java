@@ -21,8 +21,8 @@ import com.ltz.content.api.controller.InternalApiPaths;
 import com.ltz.content.infrastructure.config.JwtConfig;
 
 /**
- * Deny-by-default. Anonim yalnız actuator health/info ve herkese açık okuma uçlarıdır (içerik akışı, detay, görsel, kategori
- * listesi; hepsi GET ve yalnız yayımlanmış içerik); geri kalan her uç kimlik ister. Hangi token türünün kabul edileceği
+ * Deny-by-default. Anonim yalnız actuator health/info ve herkese açık okuma uçlarıdır (içerik akışı, detay, görsel, yorum
+ * listesi, kategori listesi; hepsi GET ve yalnız yayımlanmış içerik); geri kalan her uç kimlik ister. Hangi token türünün kabul edileceği
  * YOLA göre seçilir, böylece bir tür diğerinin yerine geçemez:
  * <ul>
  *   <li>{@code /api/v1/content/**}: Auth'un kullanıcı access token'ı ({@code at+jwt}, {@code aud=ltz-api}).</li>
@@ -73,7 +73,8 @@ public class SecurityConfig {
 						// YAYIMLANMIŞ ve silinmemiş içeriği (veya sahibine kendi içeriğini) verir; taslak ve kaldırılmış içerik başkası
 						// için 404'tür. Yazma uçları ve moderasyon uçları kimlik ister (rol servis katmanında denetlenir).
 						.requestMatchers(HttpMethod.GET, "/api/v1/content/contents", "/api/v1/content/contents/*",
-								"/api/v1/content/contents/*/images/*", "/api/v1/content/categories").permitAll()
+								"/api/v1/content/contents/*/images/*", "/api/v1/content/contents/*/comments",
+								"/api/v1/content/categories").permitAll()
 						.anyRequest().authenticated())
 				.exceptionHandling(handling -> handling
 						.authenticationEntryPoint(problemDetailHandler)

@@ -1,26 +1,34 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { NewsCard } from "@/features/content/components/content-card";
+import { NewsPostCard } from "@/features/content/components/news-post-card";
 import { useCardContext } from "@/features/content/hooks/use-card-context";
 import { useResource } from "@/features/content/hooks/use-resource";
+import { useViewer } from "@/features/content/hooks/use-viewer";
 import { fetchFeed } from "@/features/content/services/content-api";
 import { EMPTY_FILTERS, feedQuery } from "@/features/content/services/content-query";
-import type { ContentLocale } from "@/features/content/types/content.types";
+import type { ContentCard, ContentLocale } from "@/features/content/types/content.types";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 
 const COUNT = 3;
 
 /**
- * Son haberler ve duyurular (herkese açık akış, misafir dahil). Boşsa ya da hata olursa bölüm gizlenir. Yazar ve oyun
- * bilgisi haber sayfasıyla aynı kart bağlamından gelir; ek ayrıntı uydurulmaz.
+ * Son haberler (herkese açık akış, misafir dahil; resmî duyurular rozetle aynı akışta). Boşsa ya da hata olursa bölüm
+ * gizlenir. Kart, Topluluk → Haberler akışındakiyle aynıdır (oy ve yorum sayısı dahil); yazar ve oyun bilgisi aynı kart
+ * bağlamından gelir, ek ayrıntı uydurulmaz. Oy ya da silme sonucu yalnız bu listede yerel olarak yansıtılır.
  */
 export function HomeNews() {
   const t = useTranslations("Home.news");
   const locale = useLocale() as ContentLocale;
   const feed = useResource(`home-news:${locale}`, (signal) => fetchFeed(feedQuery(EMPTY_FILTERS, locale, { limit: COUNT }), signal));
-  const items = feed.data?.items.slice(0, COUNT) ?? [];
+  const viewer = useViewer();
+  const [changed, setChanged] = useState<Record<string, ContentCard | null>>({});
+  const items = (feed.data?.items.slice(0, COUNT) ?? []).flatMap((card) => {
+    const next = changed[card.id];
+    return next === null ? [] : [next ?? card];
+  });
   const context = useCardContext(items);
 
   if (feed.error || (feed.data && items.length === 0)) return null;
@@ -34,7 +42,7 @@ export function HomeNews() {
           </h2>
           <p className="mt-2 text-text-secondary">{t("lead")}</p>
         </div>
-        <Link href="/news" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-text hover:underline">
+        <Link href="/community/news" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-text hover:underline">
           {t("all")}
           <Icon name="arrowRight" className="size-4" />
         </Link>
@@ -43,7 +51,13 @@ export function HomeNews() {
         <ul className="mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {items.map((card) => (
             <li key={card.id}>
-              <NewsCard card={card} context={context} headingLevel="h3" />
+              <NewsPostCard
+                card={card}
+                context={context}
+                viewer={viewer}
+                onChange={(next) => setChanged((current) => ({ ...current, [next.id]: next }))}
+                onRemoved={(id) => setChanged((current) => ({ ...current, [id]: null }))}
+              />
             </li>
           ))}
         </ul>

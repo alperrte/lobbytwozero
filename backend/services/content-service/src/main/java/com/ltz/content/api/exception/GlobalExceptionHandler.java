@@ -21,12 +21,11 @@ import org.springframework.web.server.ContentTooLargeException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.ltz.content.domain.exception.AdministratorRequiredException;
+import com.ltz.content.domain.exception.AlreadyReportedException;
 import com.ltz.content.domain.exception.AuthenticationRequiredException;
 import com.ltz.content.domain.exception.CampaignAdministratorRequiredException;
-import com.ltz.content.domain.exception.EventCatalogUnavailableException;
-import com.ltz.content.domain.exception.EventNotLinkableException;
-import com.ltz.content.domain.exception.ImageProcessingBusyException;
-import com.ltz.content.domain.exception.WriteRateLimitExceededException;
+import com.ltz.content.domain.exception.CommentAccessDeniedException;
+import com.ltz.content.domain.exception.CommentNotFoundException;
 import com.ltz.content.domain.exception.ContentAccessDeniedException;
 import com.ltz.content.domain.exception.ContentAlreadyPublishedException;
 import com.ltz.content.domain.exception.ContentImageLimitExceededException;
@@ -37,17 +36,24 @@ import com.ltz.content.domain.exception.ContentNotPublishedException;
 import com.ltz.content.domain.exception.ContentTranslationNotFoundException;
 import com.ltz.content.domain.exception.DraftLimitExceededException;
 import com.ltz.content.domain.exception.DuplicateContentException;
+import com.ltz.content.domain.exception.EventCatalogUnavailableException;
+import com.ltz.content.domain.exception.EventNotLinkableException;
 import com.ltz.content.domain.exception.GameCatalogUnavailableException;
 import com.ltz.content.domain.exception.GameNotAvailableException;
+import com.ltz.content.domain.exception.ImageProcessingBusyException;
 import com.ltz.content.domain.exception.InsufficientModerationAuthorityException;
+import com.ltz.content.domain.exception.InteractionNotAllowedException;
 import com.ltz.content.domain.exception.InvalidContentQueryException;
 import com.ltz.content.domain.exception.InvalidContentRequestException;
 import com.ltz.content.domain.exception.InvalidImageException;
 import com.ltz.content.domain.exception.InvalidInboundEventException;
 import com.ltz.content.domain.exception.ModeratorRequiredException;
 import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
+import com.ltz.content.domain.exception.OwnContentReportException;
 import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.domain.exception.TooManyContentsException;
+import com.ltz.content.domain.exception.TooManyReportsException;
+import com.ltz.content.domain.exception.WriteRateLimitExceededException;
 
 /** Tüm hatalar ProblemDetail (RFC 9457) döner; stack trace, SQL veya kullanıcı girdisi yanıta yazılmaz. */
 @RestControllerAdvice
@@ -120,21 +126,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	}
 
 	@ExceptionHandler({ ContentNotFoundException.class, ContentImageNotFoundException.class,
-			ContentTranslationNotFoundException.class })
+			ContentTranslationNotFoundException.class, CommentNotFoundException.class })
 	public ProblemDetail handleNotFound(RuntimeException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
 	@ExceptionHandler({ ContentAccessDeniedException.class, OfficialAnnouncementForbiddenException.class,
 			AdministratorRequiredException.class, ModeratorRequiredException.class,
-			InsufficientModerationAuthorityException.class, CampaignAdministratorRequiredException.class })
+			InsufficientModerationAuthorityException.class, CampaignAdministratorRequiredException.class,
+			CommentAccessDeniedException.class })
 	public ProblemDetail handleForbidden(RuntimeException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
 	}
 
 	@ExceptionHandler({ ContentNotEditableException.class, DuplicateContentException.class,
 			DraftLimitExceededException.class, ContentImageLimitExceededException.class,
-			ContentAlreadyPublishedException.class, ContentNotPublishedException.class })
+			ContentAlreadyPublishedException.class, ContentNotPublishedException.class,
+			InteractionNotAllowedException.class, AlreadyReportedException.class })
 	public ProblemDetail handleConflict(RuntimeException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 	}
@@ -152,6 +160,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		problem.setTitle("Publication Requirements Not Met");
 		problem.setProperty("issues", exception.getIssues());
 		return problem;
+	}
+
+	/** Kişi kendi haberini ya da yorumunu raporlayamaz. */
+	@ExceptionHandler(OwnContentReportException.class)
+	public ProblemDetail handleOwnContentReport(OwnContentReportException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
+	}
+
+	/** Saatlik rapor sınırı (kişi başına). */
+	@ExceptionHandler(TooManyReportsException.class)
+	public ResponseEntity<ProblemDetail> handleTooManyReports(TooManyReportsException exception) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "3600")
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage()));
 	}
 
 	@ExceptionHandler(GameNotAvailableException.class)

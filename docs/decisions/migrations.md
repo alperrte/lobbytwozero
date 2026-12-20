@@ -18,7 +18,7 @@
 - V41–V50      → LIBRARY-SERVICE (V41–V44 kullanıldı; V44 GAME-26 katılımcı kaydı, V45–V50 boş)
 - V51–V60      → REVIEW-SERVICE (V51–V60 dolu)
 - V197        → REVIEW-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** Review'un sonraki migration'ı V197'den büyük olmalıdır; V197 uygulanmış veritabanlarına daha küçük numara eklenemez (Flyway `outOfOrder` kapalı)
-- V199        → REVIEW-SERVICE (2026-12-17 açık kullanıcı onayı; `V199__allow_half_star_ratings.sql` — oyun puanı 0,5 adımlı `numeric(3,1)` oldu, 0,5–10 CHECK). **Uyarı:** Review'un sonraki migration'ı V199'dan büyük olmalıdır (Flyway `outOfOrder` kapalı); V200 ve sonrası için tahsis verilmedi
+- V199        → REVIEW-SERVICE (2026-12-17 açık kullanıcı onayı; `V199__allow_half_star_ratings.sql` — oyun puanı 0,5 adımlı `numeric(3,1)` oldu, 0,5–10 CHECK). **Uyarı:** Review'un sonraki migration'ı V199'dan büyük olmalıdır (Flyway `outOfOrder` kapalı); V200 Content'e verildi (aşağıya bakın), V201 ve sonrası için tahsis verilmedi
 
 ## KEREM
 - V61–V70      → AUTH-SERVICE (V66: yaş doğrulaması, V67: yaş doğrulaması yönetici geri alma, V68: tanınan tarayıcılar `known_devices`, V69: `accounts.status_changed_at`, V70: `auth_notification_outbox`; aralık doldu, yeni Auth migration'ı için ekip kararı gerekir)
@@ -28,8 +28,15 @@
 ## NISA
 - V91–V100     → COMMUNITY-SERVICE
 - V181–V190   → COMMUNITY-SERVICE (2026-11-07 açık kullanıcı onayı; V181–V189 kullanıldı, V190 boş; V183 GAME-26 katılımcı kaydı; V184 aşağı oy, V185 moderasyon denetim kaydı; V186 forum konusu başlığı, V187 oyun başına tek forum, V188 forum takibi `forum_follows`, V189 gönderi repost sayacı `posts.repost_count`)
-- V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; **V110 boş görünür ama ertelenmiş bildirim işine (`outbox_events`) AYRILMIŞTIR**, bkz. `docs-content/LTZ-NIS-CONT-Tamamlama-Tablosu.md`)
-- V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (açık karar)
+- V101–V110    → CONTENT-SERVICE (V101–V109 kullanıldı; V110 boş ama **kullanılamaz**: V198 ve V200 uygulandığı için daha küçük numara eklenemez (Flyway `outOfOrder` kapalı). Ertelenmiş bildirim işi (`outbox_events`) 2026-12-19'da V200 ile geldi)
+- V198        → CONTENT-SERVICE (2026-12-11 açık kullanıcı onayı; GAME-26 katılımcı kaydı için kullanıldı). **Uyarı:** V198 uygulanmış veritabanına sonradan V110 eklenirse Flyway "resolved migration not applied" hatasıyla content-service açılmaz (`outOfOrder` kapalı; CI boş veritabanı kullandığı için yakalamaz). Bildirim migration'ı V198'den büyük, ekip onaylı yeni bir numara almalı ya da V198 numarası Nisa ile yeniden kararlaştırılmalıdır (2026-12-19 kapandı: bildirim outbox'ı V200 ile geldi; V110 artık kullanılmamalıdır)
+- V200        → CONTENT-SERVICE (2026-12-19 açık kullanıcı onayı, Nisa: "V200 tek dosya"; `V200__add_news_votes_comments_outbox_and_genres.sql` — haber oyları, yorumlar, bildirim outbox'ı, GENRE kategorileri; 2026-12-20: haber/yorum raporları ve yorum moderasyon kaydı aynı dosyaya, hiçbir kalıcı veritabanına uygulanmadan önce eklendi). **Uyarı:** Content'in sonraki migration'ı V200'den büyük olmalıdır (Flyway `outOfOrder` kapalı); V201 Content'e verildi (aşağıya bakın)
+- V201        → CONTENT-SERVICE (2026-12-20 açık kullanıcı onayı, Nisa: "V201 kullan"; `V201__make_content_source_url_optional.sql` — `content_sources.url` NOT NULL kısıtı kaldırıldı, haber kaynağı bağlantısı isteğe bağlı). **Uyarı:** Content'in sonraki migration'ı V201'den büyük olmalıdır (Flyway `outOfOrder` kapalı); V202 Content'e verildi
+- V202        → CONTENT-SERVICE (2026-12-20 açık kullanıcı onayı, Nisa; `V202__move_publication_date_to_content_and_optional_source_title.sql` — haber başına tek isteğe bağlı yayın tarihi, kaynak adının isteğe bağlı olması). Yerel servis migration klasörlerinde ve `origin/main` üzerinde V202 çakışması bulunmadı. Eski `source_date` değerleri korunur; ilk dolu tarih haber alanına aktarılır. V200/V201 değiştirilmedi.
+
+**V202 DEV uygulaması (2026-12-20):** `content_db` yedeği `%TEMP%\ltz-content-v202-before-20261220.dump` dosyasına alındı; `pg_restore -l` başarılı. Yeni Content imajı derlendi ve yalnız Content konteyneri yeniden oluşturuldu. Flyway V202 `success=true`; `contents.source_publication_date` tipi `date`, `content_sources.title` nullable. Uygulama sonrası 2 içerik ve 1 kaynak satırı mevcut; `/actuator/health` 200. Kullanıcı isteğiyle otomatik test ve Maven verify çalıştırılmadı.
+
+**V201 DEV uygulaması (2026-12-20):** Önce `content_db` özel biçimli yedeği depo dışındaki `%TEMP%\ltz-content-v201-before-20261220.dump` dosyasına alındı ve `pg_restore -l` ile okunabildiği doğrulandı. Flyway geçmişi uygulama öncesi V200, uygulama sonrası başarılı V201; `information_schema.columns` artık `content_sources.url` için `is_nullable=YES` gösteriyor. Migration yalnız NOT NULL kısıtını kaldırdı; mevcut satırlar silinmedi. Content servisi yeni imajla açıldı, `/actuator/health` 200. Kullanıcı isteğiyle otomatik testler, Maven verify ve E2E çalıştırılmadı.
 - V111–V120    → EVENT-SERVICE (V111–V120 kullanıldı; V118 GAME-26 katılımcı kaydı, V119 oylama tabloları (EVT-20), V120 outbox + hatırlatma kayıtları (NOT-EVT); **aralık DOLU**)
 
 ## UMUT
@@ -38,8 +45,8 @@
 - V141–V150    → LFP-SERVICE (V141–V142 kullanıldı; V142 GAME-26 katılımcı kaydı, V143–V150 boş)
 
 ## ORTAK SERVİSLER
-- V151–V160    → NOTIFICATION-SERVICE (V151–V155 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa), V154 topluluk bildirim türleri (Nisa), V155 topluluk yorum bildirimlerinin ayrılması (Nisa); V156–V160 boş)
-- V161–V170    → ADMIN-SERVICE (V161–V163 kullanıldı; V162 teslimat deneme sınırı ve vaka sıralaması, V163 Community yorum vakası ve rapor reddi (Nisa); V164–V170 boş)
+- V151–V160    → NOTIFICATION-SERVICE (V151–V155 kullanıldı: V151 bildirim, inbox ve silinmiş hesap tabloları + mesaj bildirimi (Umut), V152 arkadaşlık bildirim türleri (Umut), V153 etkinlik bildirim türleri (Nisa), V154 topluluk bildirim türleri (Nisa), V155 topluluk yorum bildirimlerinin ayrılması (Nisa), V156 haber bildirim türleri (Nisa, 2026-12-19); V157–V160 boş)
+- V161–V170    → ADMIN-SERVICE (V161–V164 kullanıldı; V162 teslimat deneme sınırı ve vaka sıralaması, V163 Community yorum vakası ve rapor reddi (Nisa), V164 Content haber ve haber yorumu vakaları (Nisa, 2026-12-20); V165–V170 boş)
 
 Bu iki ortak servisin migration sorumlusu,
 geliştirmeye başlanmadan önce belirlenmelidir.
@@ -47,6 +54,21 @@ geliştirmeye başlanmadan önce belirlenmelidir.
 ---
 
 ## Migration Kuralları
+
+### Haberler → Topluluk — Content V200 ve Notification V156, 2026-12-19
+
+- **Onay:** Content için tek dosya V200 kullanıcı (Nisa) tarafından açıkça seçildi ("V200 tek dosya"). Notification ve Auth'ta yalnız haber bildirimi entegrasyonu için değişiklik izni açıkça verildi ("Notification-service ve Auth-service üzerinde haber bildirimlerinin çalışması için gerekli değişiklikleri yapmana izin veriyorum ... Migration numaralarını güncel tahsislerle karşılaştır ve çakışma olmadığını doğrula").
+- **Çakışma denetimi (2026-12-19, `origin/main` 4c910229):** depoda ve `origin/main`'de başka hiçbir serviste V200 ya da V156 yok; V200'den büyük numaralı migration yok. Content'te son kullanılan V198'di (V199 Review'a ait, Content klasöründe yok); V200 > V198 olduğundan Flyway `outOfOrder` kapalıyken uygulanır. Notification'da son kullanılan V155'ti; V156 aralık içindedir (V151–V160).
+- **Content V200** (`V200__add_news_votes_comments_outbox_and_genres.sql`): yalnız ekleme/genişletme, veri silinmez. `contents` tablosuna `upvote_count`, `downvote_count`, `comment_count` (`integer NOT NULL DEFAULT 0`, ≥ 0 CHECK); yeni tablolar `content_votes` (PK `(content_id, user_id)` = kişi başına tek oy, yön `UP|DOWN` CHECK), `content_upvote_notices` (ilk yukarı oy bildirimi kaydı), `content_comments` (uuid PK, `version`, durum `VISIBLE|DELETED|REMOVED` CHECK, tek seviye `parent_id`; `author_id` REF), `outbox_events` (durum `PENDING|SENT|FAILED` CHECK); `content_categories.kind` CHECK'i `GENRE` ile genişletildi ve 17 tür kategorisi sabit kimlikle eklendi. Content içi tablolar `contents`'e FK + `ON DELETE CASCADE`; kullanıcı kimlikleri başka servise ait olduğu için FK değil REF. Eski V110 ayrılması bu dosyayla anlamını yitirdi (V110 eklenmemelidir).
+- **Notification V156** (`V156__add_news_notification_types.sql`): yalnız `notifications` CHECK kısıtlarını genişletir — tür `NEWS_UPVOTED | NEWS_COMMENTED`, hedef türü `NEWS` — ve okunmamış birleştirme indeksini `ux_notifications_unread_target ... WHERE read_at IS NULL AND type NOT IN ('POST_COMMENTED', 'NEWS_COMMENTED')` olarak yeniden kurar (haber yorumu da topluluk yorumu gibi ayrı satırdır; indeks daraldığı için mevcut veriyle çakışamaz). Yeni tablo/kolon yok; mevcut türler ve satırlar aynen korunur.
+- Uygulanmış hiçbir migration değiştirilmedi. Temiz PostgreSQL'de Flyway + `ddl-auto=validate` ile doğrulandı (content ve notification modül `verify`, 2026-12-19).
+
+### Content V200 eki ve Admin V164 — haber raporlama ve moderasyonu, 2026-12-20
+
+- **Onay:** Kullanıcı (Nisa) Content entegrasyonunun tamamlanması için Admin, Auth ve Notification'da gerekli değişikliklere ve DEV güncellemesine açıkça izin verdi ("Admin-service üzerinde değişiklik gerekiyorsa bunun için ayrıca izin istemene gerek yok. Yalnızca Content entegrasyonu için gerekli değişiklikleri yap.").
+- **V200 eki:** `content_reports` (uuid PK, `version`; hedef `NEWS|NEWS_COMMENT`, gerekçe 8 değerli CHECK, durum `OPEN|RESOLVED|DISMISSED` CHECK; `UNIQUE (reporter_id, target_type, target_id)`; `content_id` FK `ON DELETE CASCADE`; `reporter_id`/`target_author_id` REF) ve `content_comment_moderation_actions` (değişmez karar kaydı; `REMOVE|RESTORE`, rol `MODERATOR|ADMIN`, gerekçe 1–500; yorum ve içerik FK `ON DELETE CASCADE`). V200 değiştirildi çünkü **hiçbir kalıcı veritabanına uygulanmamıştı** (DEV `content_db` başı V198'di; depo dışında kopyası yok) ve kullanıcı Content şemasının tek dosya V200 olmasını seçmişti. V200 uygulandıktan sonra (2026-12-20 itibarıyla DEV'de uygulandı) bu dosya artık **değiştirilmez**; Content'in sonraki değişikliği yeni tahsis ister.
+- **Admin V164** (`V164__allow_content_news_cases.sql`, aralık V161–V170; son kullanılan V163; `origin/main` ve tüm uzak dallarda V164–V170 yok): `moderation_cases.source_service` CHECK'i `community-service | content-service`, `target_type` CHECK'i `POST | COMMENT | NEWS | NEWS_COMMENT`; kaynak–hedef uyum kısıtı `ck_moderation_cases_source_target`; yeni boş bırakılabilir `context_id uuid` (haber yorumu vakasında haber; REF). Mevcut satırlar ve V161–V163 aynen kalır.
+- **DEV (2026-12-20):** `content_db`, `notification_db`, `admin_db` ve `auth_db` `pg_dump` ile yedeklendi; auth, content, notification ve admin `--no-deps` ile yeniden derlendi. Flyway başları: content V200, notification V156, admin V164, auth V70 (değişmedi). Mevcut veri korundu.
 
 ### User V78 — oyuncu türü sınırı 5, 2026-12-14
 
