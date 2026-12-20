@@ -13,6 +13,9 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.stereotype.Component;
 
+import com.ltz.event.domain.exception.AuthenticationRequiredException;
+import com.ltz.event.domain.exception.EventCreationForbiddenException;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -20,23 +23,26 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
+	/** Kimliği doğrulanamayan isteğe denetleyiciye ulaşmadan 401 döner. */
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException authException) throws IOException {
-		write(response, HttpStatus.UNAUTHORIZED, "Authentication is required.");
+		write(response, HttpStatus.UNAUTHORIZED, AuthenticationRequiredException.DETAIL);
 	}
 
+	/** Kimliksiz CSRF hatasını yetkisi yetersiz isteğin 403 yanıtından ayırır. */
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
 			AccessDeniedException accessDeniedException) throws IOException {
 		// Kimlik bilgisi göndermeyen yazma isteği CSRF filtresine takılsa da kimliksiz (401) sayılır.
 		if (accessDeniedException instanceof CsrfException && request.getHeader(HttpHeaders.AUTHORIZATION) == null) {
-			write(response, HttpStatus.UNAUTHORIZED, "Authentication is required.");
+			write(response, HttpStatus.UNAUTHORIZED, AuthenticationRequiredException.DETAIL);
 			return;
 		}
-		write(response, HttpStatus.FORBIDDEN, "Access is denied.");
+		write(response, HttpStatus.FORBIDDEN, EventCreationForbiddenException.DETAIL);
 	}
 
+	/** Sabit hata açıklamasını UTF-8 ProblemDetail gövdesi olarak yazar. */
 	private void write(HttpServletResponse response, HttpStatus status, String detail) throws IOException {
 		response.setStatus(status.value());
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

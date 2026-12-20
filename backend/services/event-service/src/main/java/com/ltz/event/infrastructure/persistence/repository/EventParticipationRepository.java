@@ -19,6 +19,7 @@ import com.ltz.event.domain.enums.ParticipationStatus;
 /** Katılım deposu (EVT-08/09). Sayaç ve toplu işlemler kasıtlı olarak native, tek ifadelik, atomik UPDATE'lerdir. */
 public interface EventParticipationRepository extends JpaRepository<EventParticipation, UUID> {
 
+	/** Katılımı hem etkinlik hem kullanıcı kimliği ve istenen durumla sınırlar. */
 	Optional<EventParticipation> findByEventIdAndUserIdAndStatus(UUID eventId, UUID userId, ParticipationStatus status);
 
 	/** Sayfadaki etkinlikler için kullanıcının geçerli (ACTIVE/ATTENDED) katılımları; tek sorgu (N+1 yok). */
@@ -37,6 +38,7 @@ public interface EventParticipationRepository extends JpaRepository<EventPartici
 			""", nativeQuery = true)
 	int reserveSeat(@Param("eventId") UUID eventId, @Param("now") Instant now);
 
+	/** Sayaç pozitifse bir yer açar ve etkinliğin sürümünü ilerletir. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """
 			update events set participant_count = participant_count - 1, version = version + 1, updated_at = :now
@@ -79,6 +81,7 @@ public interface EventParticipationRepository extends JpaRepository<EventPartici
 			""", nativeQuery = true)
 	int detachOrganizer(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
+	/** Katılımcı listesine erişim denetimi için ilgili durumdaki kaydın varlığını sınar. */
 	boolean existsByEventIdAndUserIdAndStatus(UUID eventId, UUID userId, ParticipationStatus status);
 
 	/** EVT-12: etkinliğin geçerli katılımları, katılma sırasıyla. */
@@ -121,6 +124,7 @@ public interface EventParticipationRepository extends JpaRepository<EventPartici
 			""", nativeQuery = true)
 	int releaseSeatsOfUser(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
+	/** Hesap silinirken yerler serbest bırakıldıktan sonra kullanıcının katılımlarını temizler. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = "delete from event_participations where user_id = :accountId", nativeQuery = true)
 	int deleteByUser(@Param("accountId") UUID accountId);

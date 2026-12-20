@@ -3,10 +3,8 @@ package com.ltz.event.api.dto.request;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.EventType;
@@ -32,13 +30,14 @@ public record CalendarRequest(
 
 	public static final int MAX_DAYS = 62;
 
+	/** Tür seçimi yoksa takvim sorgusunda tür kısıtı uygulanmaz. */
 	public Set<EventType> typeSet() {
-		return type == null ? Set.of() : type.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+		return EventRequestValues.distinct(type);
 	}
 
+	/** Tekrarlanan platformları ayıklar. Boş küme tüm platformları kapsar. */
 	public Set<EventPlatform> platformSet() {
-		return platform == null ? Set.of()
-				: platform.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+		return EventRequestValues.distinct(platform);
 	}
 
 	/** Sınırlar içinde, {@code to > from} ve en çok {@value #MAX_DAYS} günlük aralık (eksik değer ayrıca bildirilir). */

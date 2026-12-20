@@ -11,6 +11,7 @@ import java.util.UUID;
  */
 public interface DomainEventPublisher {
 
+	/** Alan olayını iş verisiyle birlikte kaydedilmek üzere yayıncıya iletir. */
 	void publish(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload,
 			Instant occurredAt);
 }

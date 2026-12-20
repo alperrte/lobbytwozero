@@ -39,6 +39,7 @@ public class EventSearchRepositoryImpl implements EventSearchRepository {
 	@PersistenceContext
 	private EntityManager entityManager;
 
+	/** Aynı filtrelerle sayfa ve toplam sorgularını çalıştırır. Eşit başlangıçlarda kimliğe göre sıralar. */
 	@Override
 	@Transactional(readOnly = true)
 	public Page<Event> search(EventSearchCriteria criteria, Pageable pageable) {
@@ -63,6 +64,7 @@ public class EventSearchRepositoryImpl implements EventSearchRepository {
 		return new PageImpl<>(content, pageable, total);
 	}
 
+	/** Bitişi geçmiş kayıtları eler. Tarih filtresinde aralıkla yalnız sınırda temas eden etkinlikleri dışlar. */
 	private static List<Predicate> predicates(CriteriaBuilder cb, AbstractQuery<?> query, Root<Event> root,
 			EventSearchCriteria criteria) {
 		List<Predicate> predicates = new ArrayList<>();

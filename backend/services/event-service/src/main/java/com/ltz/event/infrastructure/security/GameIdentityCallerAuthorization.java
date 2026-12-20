@@ -15,6 +15,7 @@ public final class GameIdentityCallerAuthorization {
 
 	private GameIdentityCallerAuthorization() { }
 
+	/** İstenen yetkiyle birlikte çağıranın Game servis hesabı olmasını zorunlu tutar. */
 	public static AuthorizationManager<RequestAuthorizationContext> scope(String scope) {
 		String authority = "SCOPE_" + scope;
 		return (authentication, context) -> {

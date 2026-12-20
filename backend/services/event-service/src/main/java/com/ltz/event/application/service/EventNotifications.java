@@ -74,12 +74,14 @@ public class EventNotifications {
 		}
 	}
 
+	/** İşlemi yapan kişiyi etkin katılımcıların bildirim listesinden çıkarır. */
 	private List<UUID> recipientsExcept(UUID eventId, UUID actorId) {
 		List<UUID> recipients = new ArrayList<>(store.activeParticipants(eventId));
 		recipients.remove(actorId);
 		return recipients;
 	}
 
+	/** Alıcı listesini yapılandırılan ileti başına üst sınıra göre böler. */
 	private List<List<UUID>> chunks(List<UUID> recipients) {
 		List<List<UUID>> chunks = new ArrayList<>();
 		for (int start = 0; start < recipients.size(); start += maxRecipients) {
@@ -88,6 +90,7 @@ public class EventNotifications {
 		return chunks;
 	}
 
+	/** Ortak bildirim alanlarını hazırlar. Sistem kaynaklı iletilerde işlemi yapan kullanıcı bulunmaz. */
 	private static Map<String, Object> base(UUID eventId, String title, UUID actorId, List<UUID> recipients) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("eventId", eventId.toString());

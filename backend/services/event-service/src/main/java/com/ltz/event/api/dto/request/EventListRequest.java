@@ -2,10 +2,8 @@ package com.ltz.event.api.dto.request;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.EventType;
@@ -40,7 +38,7 @@ public record EventListRequest(
 		@Max(EventListRequest.MAX_SIZE)
 		Integer size,
 		@Size(max = EventListRequest.MAX_QUERY_LENGTH)
-		@Pattern(regexp = "[\\P{Cc}]*", message = "must not contain control characters")
+		@Pattern(regexp = "[\\P{Cc}]*", message = EventRequestValues.CONTROL_CHARACTERS)
 		String q,
 		@Size(max = EventListRequest.MAX_TYPES)
 		List<EventType> type,
@@ -55,7 +53,7 @@ public record EventListRequest(
 	public static final int MAX_PAGE = 1000;
 	public static final int MAX_QUERY_LENGTH = 100;
 	public static final int MAX_TYPES = 5;
-	public static final int MAX_PLATFORMS = 6;
+	public static final int MAX_PLATFORMS = CreateEventRequest.MAX_PLATFORMS;
 
 	/** DB'ye bağlanabilecek en küçük/en büyük an (taşan değerler 500 yerine 400 olur). */
 	static final Instant MIN_INSTANT = Instant.parse("1970-01-01T00:00:00Z");
@@ -85,12 +83,12 @@ public record EventListRequest(
 
 	/** Tür filtresi kümesi; verilmemişse (veya boş değer listesi) boş küme = filtre yok. */
 	public Set<EventType> typeSet() {
-		return type == null ? Set.of() : type.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+		return EventRequestValues.distinct(type);
 	}
 
 	/** Platform filtresi kümesi; verilmemişse boş küme = filtre yok. */
 	public Set<EventPlatform> platformSet() {
-		return platform == null ? Set.of() : platform.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+		return EventRequestValues.distinct(platform);
 	}
 
 	/** {@code from}/{@code to} desteklenen aralıkta olmalı ve ikisi de verildiyse {@code to > from} olmalıdır. */
@@ -99,6 +97,7 @@ public record EventListRequest(
 		return inBounds(from) && inBounds(to) && (from == null || to == null || to.isAfter(from));
 	}
 
+	/** Açık bırakılan sınırı kabul eder, verilen tarihi desteklenen zaman aralığında arar. */
 	private static boolean inBounds(Instant value) {
 		return value == null || (!value.isBefore(MIN_INSTANT) && !value.isAfter(MAX_INSTANT));
 	}

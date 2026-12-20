@@ -29,6 +29,7 @@ public class AccountErasureController {
 		this.erasureService = erasureService;
 	}
 
+	/** Auth çağrısındaki hesap kimliği yoldaki hesapla eşleşirse silmeyi başlatır. */
 	@DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {

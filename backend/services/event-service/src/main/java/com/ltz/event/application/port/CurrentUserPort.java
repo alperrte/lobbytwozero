@@ -2,6 +2,7 @@ package com.ltz.event.application.port;
 
 import java.util.UUID;
 
+/** Uygulama katmanına doğrulanmış oturumun kimliğini ve etkinlik yetkilerini sağlar. */
 public interface CurrentUserPort {
 
 	/**

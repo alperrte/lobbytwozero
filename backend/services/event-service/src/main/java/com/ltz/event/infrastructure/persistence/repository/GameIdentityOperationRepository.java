@@ -27,20 +27,25 @@ public class GameIdentityOperationRepository {
 		jdbc.queryForObject("SELECT set_config('lock_timeout', '2000ms', true)", String.class);
 	}
 
+	/** Aynı işlem kimliği için eşzamanlı hazırlık ve sonuçlandırmayı sıraya alır. */
 	public void lockOperation(UUID operationId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, "ltz.game-identity.operation:" + operationId);
 	}
 
+	/** Bağlantılar sayılırken aynı oyun için yeni yazmaları işlem bitimine kadar bekletir. */
 	public void lockGameExclusive(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
+	/** Etkinlik yazımlarının birlikte ilerlemesine izin verirken kimlik değişikliğiyle çakışmayı önler. */
 	public void lockGameShared(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
+	/** Oyun kilitlerini işlem kilitlerinden ayrı bir anahtar alanına yerleştirir. */
 	private static String gameKey(UUID gameId) { return "ltz.game-identity.game:" + gameId; }
 
+	/** Tekrarlanan çağrıyı değerlendirmek için saklanan işlem kaydını arar. */
 	public Optional<Stored> find(UUID operationId) {
 		return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE operation_id = ?",
 				(rs, _) -> map(rs), operationId).stream().findFirst();
@@ -48,6 +53,7 @@ public class GameIdentityOperationRepository {
 
 	public record Scope(String kind, UUID sourceGameId, UUID targetGameId) { }
 
+    /** İlk işlem sonucunu kapsamı ve bağlantı sayılarıyla birlikte saklar. */
     public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
             long sourceReferences, long targetReferences) {
 		jdbc.update("INSERT INTO game_identity_operations (operation_id, kind, source_game_id, target_game_id, state, reject_reason,"
@@ -56,6 +62,7 @@ public class GameIdentityOperationRepository {
                 sourceReferences, targetReferences);
 	}
 
+	/** Koordinatörün kararını ve karar sürümünü işlem kaydına işler. */
 	public void decide(UUID operationId, String state, int decisionVersion) {
 		jdbc.update("UPDATE game_identity_operations SET state = ?, decision_version = ?, updated_at = clock_timestamp(),"
 				+ " version = version + 1 WHERE operation_id = ?", state, decisionVersion, operationId);
@@ -80,6 +87,7 @@ public class GameIdentityOperationRepository {
 				+ " ORDER BY updated_at, operation_id LIMIT ?", (rs, _) -> map(rs), Timestamp.from(threshold), limit);
 	}
 
+	/** JDBC satırını uzlaştırma sırasında kullanılan işlem kaydına dönüştürür. */
 	private static Stored map(java.sql.ResultSet rs) throws java.sql.SQLException {
 		int version = rs.getInt("decision_version");
 		Integer decisionVersion = rs.wasNull() ? null : version;

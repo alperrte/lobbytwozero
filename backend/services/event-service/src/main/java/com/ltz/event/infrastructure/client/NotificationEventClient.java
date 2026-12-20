@@ -31,11 +31,13 @@ public class NotificationEventClient implements NotificationDeliveryPort {
 		this.tokens = tokens;
 	}
 
+	/** Teslimat için servis token'ı alınabilecek yapılandırmanın varlığını denetler. */
 	@Override
 	public boolean isConfigured() {
 		return tokens.configured();
 	}
 
+	/** Bildirim zarfını servis token'ıyla gönderir. Geçersiz isteği kalıcı ret olarak bildirir. */
 	@Override
 	public void deliver(Envelope envelope) {
 		String token = tokens.token(AUDIENCE, SCOPE)

@@ -55,12 +55,14 @@ public class NotificationDeliveryGuard {
 		return Optional.of(filtered);
 	}
 
+	/** Ertelenen hatırlatmayı yalnız aynı başlangıç zamanı hâlâ gelecekteyse ve etkinlik açıksa geçirir. */
 	private static boolean stillUpcoming(EventState state, Instant plannedStart, Instant now) {
 		boolean open = "PLANNED".equals(state.status()) || "ACTIVE".equals(state.status());
 		Instant currentStart = state.startsAt().truncatedTo(ChronoUnit.MICROS);
 		return open && currentStart.equals(plannedStart.truncatedTo(ChronoUnit.MICROS)) && currentStart.isAfter(now);
 	}
 
+	/** Bozuk kimliği boş değere çevirerek alıcıların süzülmesini sağlar. */
 	private static UUID parseUuid(Object value) {
 		if (!(value instanceof String text)) {
 			return null;
@@ -72,6 +74,7 @@ public class NotificationDeliveryGuard {
 		}
 	}
 
+	/** Yükteki başlangıç anı çözülemiyorsa hatırlatmanın elenmesi için boş değer döner. */
 	private static Instant parseInstant(Object value) {
 		if (!(value instanceof String text)) {
 			return null;

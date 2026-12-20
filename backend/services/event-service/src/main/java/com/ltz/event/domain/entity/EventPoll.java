@@ -73,6 +73,7 @@ public class EventPoll {
 		return poll;
 	}
 
+	/** Başka bir oylamanın seçeneğine oy verilmesini önlemek için üyeliği denetler. */
 	public boolean hasOption(UUID optionId) {
 		return options.stream().anyMatch(option -> option.getId().equals(optionId));
 	}
