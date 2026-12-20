@@ -2,6 +2,7 @@ package com.ltz.community.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -34,6 +38,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.ltz.community.application.port.ImageModeration;
+import com.ltz.community.domain.exception.InvalidImageException;
+import com.ltz.community.domain.exception.InvalidImageException.Reason;
 import com.ltz.community.TestImages;
 import com.ltz.community.application.mapper.PostMapper;
 import com.ltz.community.application.service.ImageSanitizer;
@@ -56,6 +63,14 @@ import com.ltz.community.infrastructure.security.SecurityContextCurrentUser;
 		PostImageService.class, PostAccess.class, ImageSanitizer.class, PostMapper.class, ClockConfig.class })
 class PostImageControllerTest {
 
+	@TestConfiguration
+	static class DirectTransactions {
+		@Bean
+		TransactionOperations transactionOperations() {
+			return TransactionOperations.withoutTransaction();
+		}
+	}
+
 	private static final UUID USER_ID = UUID.fromString("0198a3c2-7b1e-7d44-9a55-3f1c2b4d5e66");
 	private static final UUID POST_ID = UUID.fromString("0198a3c2-9999-7d44-9a55-3f1c2b4d5e66");
 	private static final UUID IMAGE_ID = UUID.fromString("0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66");
@@ -63,6 +78,9 @@ class PostImageControllerTest {
 
 	@Autowired
 	private MockMvc mockMvc;
+
+	@MockitoBean
+	private ImageModeration moderation;
 
 	@MockitoBean
 	private PostRepository postRepository;
@@ -99,6 +117,17 @@ class PostImageControllerTest {
 
 	private MockMultipartFile file(byte[] bytes, String filename, String contentType) {
 		return new MockMultipartFile("file", filename, contentType, bytes);
+	}
+
+	@Test
+	void rejectedImageIsNotPersisted() throws Exception {
+		doThrow(new InvalidImageException(Reason.IMAGE_REJECTED)).when(moderation).check(any(), any());
+
+		mockMvc.perform(multipart(URL).file(file(TestImages.png(40, 20), "photo.png", "image/png")).with(owner))
+				.andExpect(status().is(422))
+				.andExpect(jsonPath("$.code").value("IMAGE_REJECTED"));
+
+		verify(postImageRepository, never()).save(any());
 	}
 
 	@Test

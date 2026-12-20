@@ -2,6 +2,7 @@ package com.ltz.content.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +33,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.ltz.content.application.port.ImageModeration;
+import com.ltz.content.domain.exception.InvalidImageException;
+import com.ltz.content.domain.enums.ImageRejectionReason;
 import com.ltz.content.TestImages;
 import com.ltz.content.application.mapper.ContentMapper;
 import com.ltz.content.application.service.ContentAccess;
@@ -85,6 +89,9 @@ class ContentImageControllerTest {
 	private MockMvc mockMvc;
 
 	@MockitoBean
+	private ImageModeration moderation;
+
+	@MockitoBean
 	private ContentRepository contentRepository;
 
 	@MockitoBean
@@ -117,6 +124,17 @@ class ContentImageControllerTest {
 	}
 
 	// ------------------------------------------------------------------ yükleme
+
+	@Test
+	void rejectedImageIsNotPersisted() throws Exception {
+		doThrow(new InvalidImageException(ImageRejectionReason.IMAGE_REJECTED)).when(moderation).check(any(), any());
+
+		mockMvc.perform(multipart(URL).file(file(TestImages.png(40, 20), "photo.png", "image/png")).with(owner))
+				.andExpect(status().is(422))
+				.andExpect(jsonPath("$.code").value("IMAGE_REJECTED"));
+
+		verify(imageRepository, never()).save(any());
+	}
 
 	@Test
 	void ownerUploadsAPngAndGetsTheStoredImageMetadata() throws Exception {
