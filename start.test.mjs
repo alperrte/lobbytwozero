@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  PLACEHOLDER_PASSWORDS,
+  DATABASE_BOOTSTRAP,
   SECRET_CATALOG,
   STEAM_SYNC_KEYS,
   devArguments,
@@ -13,7 +13,8 @@ import {
   finalSummaryLines,
   googleRedirectUris,
   parseStartArgs,
-  placeholderPasswords,
+  planDatabaseBootstrap,
+  randomDatabaseValue,
   planSecretChanges,
   secretStatus,
   validateSecret
@@ -38,10 +39,10 @@ test("katalog: istenen tüm elle girilen anahtarlar var, her birinin sonucu yaz�
 
 test("katalogdaki her anahtar .env.example'da tanımlı", () => {
   const example = readFileSync(resolve(root, ".env.example"), "utf8");
-  for (const key of [...SECRET_CATALOG.flatMap((group) => group.keys), ...STEAM_SYNC_KEYS, "OPENAI_MODERATION_ENABLED", ...PLACEHOLDER_PASSWORDS.map((entry) => entry.key)]) {
+  for (const key of [...SECRET_CATALOG.flatMap((group) => group.keys), ...STEAM_SYNC_KEYS, "OPENAI_MODERATION_ENABLED", ...DATABASE_BOOTSTRAP.map((entry) => entry.key)]) {
     assert.match(example, new RegExp(`^${key}=`, "m"), key);
   }
-  for (const entry of PLACEHOLDER_PASSWORDS) assert.match(example, new RegExp(`^${entry.key}=${entry.placeholder}$`, "m"), entry.key);
+  for (const entry of DATABASE_BOOTSTRAP) assert.match(example, new RegExp(`^${entry.key}=${entry.placeholder}$`, "m"), entry.key);
 });
 
 test("parseStartArgs: bayraklar ve bilinmeyen argüman", () => {
@@ -107,21 +108,23 @@ test("disabledFeatures: boş ve yarım çiftler", () => {
   assert.equal(disabledFeatures({}).length, SECRET_CATALOG.length);
 });
 
-test("placeholderPasswords: volume yoksa üretilir, varsa korunur", () => {
+test("planDatabaseBootstrap: volume yoksa üretilir, varsa korunur; değer döndürmez", () => {
   const values = { POSTGRES_PASSWORD: "CHANGE_ME_FOR_DEV", SONAR_DB_PASSWORD: "CHANGE_ME_FOR_SONAR" };
-  const fresh = placeholderPasswords(values, () => false, () => "generated");
-  assert.deepEqual(fresh, { changes: { POSTGRES_PASSWORD: "generated", SONAR_DB_PASSWORD: "generated" }, warnings: [] });
-  const existing = placeholderPasswords(values, (name) => name === "ltz-sonar_sonar_postgres_data", () => "generated");
-  assert.deepEqual(existing.changes, { POSTGRES_PASSWORD: "generated" });
-  assert.equal(existing.warnings.length, 1);
-  assert.match(existing.warnings[0], /SONAR_DB_PASSWORD.*değiştirilmedi/);
+  assert.deepEqual(planDatabaseBootstrap(values, () => false), { generate: ["POSTGRES_PASSWORD", "SONAR_DB_PASSWORD"], kept: [] });
+  assert.deepEqual(planDatabaseBootstrap(values, (name) => name === "ltz-sonar_sonar_postgres_data"), {
+    generate: ["POSTGRES_PASSWORD"],
+    kept: [{ key: "SONAR_DB_PASSWORD", volume: "ltz-sonar_sonar_postgres_data" }]
+  });
   // Gerçek değer hiç değiştirilmez, volume sorulmaz bile.
   let asked = false;
-  assert.deepEqual(placeholderPasswords({ POSTGRES_PASSWORD: FAKE, SONAR_DB_PASSWORD: FAKE }, () => { asked = true; return false; }), { changes: {}, warnings: [] });
+  assert.deepEqual(planDatabaseBootstrap({ POSTGRES_PASSWORD: FAKE, SONAR_DB_PASSWORD: FAKE }, () => { asked = true; return false; }), { generate: [], kept: [] });
   assert.equal(asked, false);
-  // Boş değer de yer tutucu sayılır; varsayılan üretici URL-güvenli ve yeterince uzun.
-  const generated = placeholderPasswords({ POSTGRES_PASSWORD: "" , SONAR_DB_PASSWORD: FAKE }, () => false).changes.POSTGRES_PASSWORD;
-  assert.match(generated, /^[A-Za-z0-9_-]{32}$/);
+  // Boş değer de yer tutucu sayılır.
+  assert.deepEqual(planDatabaseBootstrap({ POSTGRES_PASSWORD: "", SONAR_DB_PASSWORD: FAKE }, () => false).generate, ["POSTGRES_PASSWORD"]);
+  // Üretilen değer URL-güvenli, 32 karakter ve her seferinde farklı.
+  const first = randomDatabaseValue();
+  assert.match(first, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(first, randomDatabaseValue());
 });
 
 test("googleRedirectUris: AUTH_PUBLIC_BASE_URL'den türetilir", () => {
@@ -134,7 +137,7 @@ test("çıktılar hiçbir anahtar değeri içermez", () => {
   const text = [
     ...SECRET_CATALOG.map((group) => secretStatus(values, group)),
     ...finalSummaryLines(values),
-    ...placeholderPasswords({ POSTGRES_PASSWORD: "CHANGE_ME_FOR_DEV" }, () => true).warnings
+    ...planDatabaseBootstrap({ POSTGRES_PASSWORD: "CHANGE_ME_FOR_DEV", SONAR_DB_PASSWORD: FAKE }, () => true).kept.map(({ key, volume }) => `${key} ${volume}`)
   ].join("\n");
   assert.ok(!text.includes(FAKE), "çıktıda değer var");
   assert.match(text, /STEAM_WEB_API_KEY: dolu/);

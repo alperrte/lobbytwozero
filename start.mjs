@@ -112,7 +112,7 @@ export const STEAM_SYNC_KEYS = Object.freeze(["STEAM_CATALOG_ENABLED", "GAME_CAT
  * Yeni kurulumda üretilebilecek veritabanı parolaları. Volume zaten varsa parola değiştirilmez: Postgres parolayı yalnız
  * ilk açılışta yazar, değiştirmek mevcut veritabanına bağlantıyı koparır.
  */
-export const PLACEHOLDER_PASSWORDS = Object.freeze([
+export const DATABASE_BOOTSTRAP = Object.freeze([
   { key: "POSTGRES_PASSWORD", placeholder: "CHANGE_ME_FOR_DEV", volume: "ltz-dev_postgres_data" },
   { key: "SONAR_DB_PASSWORD", placeholder: "CHANGE_ME_FOR_SONAR", volume: "ltz-sonar_sonar_postgres_data" }
 ]);
@@ -199,21 +199,25 @@ export function disabledFeatures(values) {
 
 /**
  * Yer tutucu (ya da boş) veritabanı parolaları için plan. `volumeExists(name)`: Docker volume var mı.
- * Volume yoksa `generate()` ile yeni değer üretilir; varsa değer korunur ve yalnız uyarı döner.
+ * Değer üretmez ve döndürmez (çıktıya yalnız anahtar ve volume adı gider):
+ *  - `generate`: volume'u olmadığı için yeni değer üretilecek anahtar adları;
+ *  - `kept`: volume'u bu değerle kurulmuş olduğu için dokunulmayanlar ({ key, volume }).
  */
-export function placeholderPasswords(values, volumeExists, generate = () => randomBytes(24).toString("base64url")) {
-  const changes = {};
-  const warnings = [];
-  for (const entry of PLACEHOLDER_PASSWORDS) {
+export function planDatabaseBootstrap(values, volumeExists) {
+  const generate = [];
+  const kept = [];
+  for (const entry of DATABASE_BOOTSTRAP) {
     const value = String(values[entry.key] ?? "").trim();
     if (value !== "" && value !== entry.placeholder) continue;
-    if (volumeExists(entry.volume)) {
-      warnings.push(`${entry.key} yer tutucu değerde, ama ${entry.volume} volume'u bu değerle kurulmuş: değiştirilmedi.`);
-    } else {
-      changes[entry.key] = generate();
-    }
+    if (volumeExists(entry.volume)) kept.push({ key: entry.key, volume: entry.volume });
+    else generate.push(entry.key);
   }
-  return { changes, warnings };
+  return { generate, kept };
+}
+
+/** Yeni veritabanı parolası: 24 rastgele bayt, URL-güvenli 32 karakter. */
+export function randomDatabaseValue() {
+  return randomBytes(24).toString("base64url");
 }
 
 /** Google için kaydedilmesi gereken iki yönlendirme adresi (değer değil, adres). */
@@ -394,14 +398,14 @@ function runDevKeys(options) {
 function fillPlaceholders(options) {
   const values = readValues();
   const exists = options.dryRun && !dockerRunning() ? () => true : volumeExists;
-  const { changes, warnings } = placeholderPasswords(values, exists);
-  for (const warning of warnings) console.log(`  ! ${warning}`);
-  if (Object.keys(changes).length === 0) {
-    if (warnings.length === 0) console.log("  ✓ Veritabanı parolaları ayarlı");
+  const { generate, kept } = planDatabaseBootstrap(values, exists);
+  for (const { key, volume } of kept) console.log(`  ! ${key} yer tutucu değerde, ama ${volume} volume'u bu değerle kurulmuş: değiştirilmedi.`);
+  if (generate.length === 0) {
+    if (kept.length === 0) console.log("  ✓ Veritabanı parolaları ayarlı");
     return;
   }
-  console.log(`  Üretildi: ${Object.keys(changes).join(", ")} (yeni kurulum)`);
-  applyToEnvFiles(changes, options.dryRun);
+  console.log(`  Üretildi: ${generate.join(", ")} (yeni kurulum)`);
+  applyToEnvFiles(Object.fromEntries(generate.map((key) => [key, randomDatabaseValue()])), options.dryRun);
 }
 
 async function secretWizard(options, interactive) {
