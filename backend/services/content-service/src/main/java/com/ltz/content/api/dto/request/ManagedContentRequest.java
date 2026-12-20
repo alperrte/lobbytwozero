@@ -11,7 +11,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Yönetim listesi sorgusu. {@code scope} varsayılanı {@code OWN}; {@code OFFICIAL} yalnız {@code ADMIN} içindir ve bütün
- * resmî duyuruları listeler. {@code limit} varsayılanı 20, üst sınırı 50'dir.
+ * resmî duyuruları listeler. {@code limit} varsayılanı 20, üst sınırı 50'dir. {@code GET /me/contents} sorgusudur; yazar
+ * filtresi istekte yoktur, her zaman token'dan gelir.
  */
 public record ManagedContentRequest(
 		ManagedScope scope,

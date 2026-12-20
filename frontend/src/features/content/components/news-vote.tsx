@@ -45,11 +45,13 @@ export function NewsVote({
 }) {
   const t = useTranslations("Content.vote");
   const { myVote, upvoteCount, downvoteCount } = interaction;
+  // Aynı yöne yeniden basmak oyu geri alır, farklı yöne basmak yönü değiştirir; sayılar yalnız sunucu yanıtından alınır.
   const cast = useAction(async (vote: VoteDirection) => {
     const state = await (myVote === vote ? clearContentVote(contentId) : voteContent(contentId, vote));
     onChange({ ...interaction, myVote: state.myVote, upvoteCount: state.upvoteCount, downvoteCount: state.downvoteCount, score: state.score });
   });
 
+  // Misafir giriş sayfasına yönlendirilir; oturumlu kullanıcıda eylem tek uçuşludur.
   function press(vote: VoteDirection) {
     if (guest) onLogin();
     else void cast.run(vote);
@@ -57,6 +59,7 @@ export function NewsVote({
 
   const upActive = myVote === "UP";
   const downActive = myVote === "DOWN";
+  // İstek sürerken ve oy verilemeyen içerikte (yayımlanmamış) iki düğme de kilitlenir.
   const busy = cast.pending || disabled;
 
   return (
@@ -95,6 +98,7 @@ export function NewsVote({
           <span aria-hidden="true">{downvoteCount}</span>
         </button>
       </div>
+      {/* Güncel sayılar ekran okuyucuya canlı bölgeyle duyurulur (sayılar yalnız sunucu yanıtıyla değişir). */}
       <span aria-live="polite" className="sr-only">
         {t("liveSplit", { up: upvoteCount, down: downvoteCount })}
       </span>

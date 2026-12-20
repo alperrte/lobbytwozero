@@ -28,8 +28,9 @@ import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
  * Kampanya içeriği (FR-CONT-02). Yalnız {@code ADMIN}, yönetebildiği içeriği (kendi içeriği ya da herhangi bir resmî
  * duyuru) kampanya yapar. Kampanya olmak ile {@code CAMPAIGN} kategorisi tek kaynaktan yönetilir: bu servis geçerlilik
  * tarihlerini yazarken kategoriyi atar, kampanyayı kaldırırken kategoriyi de kaldırır. Fiyat ya da indirim alanı yoktur
- * (donanım kampanyaları hardware-service'in, oyun fiyatları game-service'in alanıdır). Süresi dolan içerik yayında kalır
- * ve durumu {@code EXPIRED} olur. Kullanıcıların diğer haberleri oluşturma ve yayımlama hakları etkilenmez.
+ * (donanım kampanyaları hardware-service'in, oyun fiyatları game-service'in alanıdır). Süresi dolan kampanya yayında kalır;
+ * yalnız kampanya durumu {@code CampaignStatus.EXPIRED} olur (içeriğin {@code ContentStatus} değeri değişmez). Kullanıcıların
+ * diğer haberleri oluşturma ve yayımlama hakları etkilenmez.
  */
 @Service
 public class ContentCampaignService {
@@ -56,6 +57,13 @@ public class ContentCampaignService {
 		this.clock = clock;
 	}
 
+	/**
+	 * İçeriği kampanya yapar ya da tarihlerini günceller. Kampanya değilse {@code CAMPAIGN} kategorisi de atanır (kategori
+	 * ile kampanya birlikte değişir). Aynı tarihlerle tekrar çağrı etkisizdir ve denetim kaydı yazmaz.
+	 *
+	 * @throws InvalidContentRequestException bitiş geçmişteyse, başlangıç bitişten önce değilse ya da kategori sınırı
+	 *         doluysa (400)
+	 */
 	@Transactional
 	public ContentResponse schedule(UUID contentId, CampaignRequest request) {
 		Content content = editable(contentId);
@@ -69,6 +77,7 @@ public class ContentCampaignService {
 		if (startsAt != null && !startsAt.isBefore(endsAt)) {
 			throw new InvalidContentRequestException("The campaign start must be before its end.");
 		}
+		// Kategori yalnız ilk kez kampanya olurken atanır; tarih güncellemesi kategoriyi yeniden eklemez.
 		if (!content.isCampaign()) {
 			assignCampaignCategory(contentId);
 		}
@@ -93,6 +102,11 @@ public class ContentCampaignService {
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
+	/**
+	 * Kampanya işlemleri için içeriği satır kilidiyle yükler ve düzenleme hakkını denetler. Sıra: düzenleme hakkı,
+	 * yönetici rolü, içerik durumu. Kampanya yalnız yöneticiye açık olduğundan sıra, {@link ContentAccess#requireEditable}
+	 * ile farklıdır ve o yardımcı kullanılmaz.
+	 */
 	private Content editable(UUID contentId) {
 		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
 		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
@@ -105,6 +119,7 @@ public class ContentCampaignService {
 		return content;
 	}
 
+	/** Kampanya kategorisi de içerik başına kategori sınırına dahildir; sınır doluysa önce bir kategori kaldırılmalıdır. */
 	private void assignCampaignCategory(UUID contentId) {
 		if (assignmentRepository.findCodesByContentIds(List.of(contentId))
 				.size() >= ContentCategoryAssignment.MAX_PER_CONTENT) {
@@ -114,6 +129,7 @@ public class ContentCampaignService {
 		assignmentRepository.save(ContentCategoryAssignment.of(contentId, campaignCategory().getId()));
 	}
 
+	/** {@code CAMPAIGN} kategorisi tohum veridir (migration); yoksa kurulum bozuktur (500). */
 	private ContentCategory campaignCategory() {
 		return categoryRepository.findByCodeIn(List.of(ContentCategory.CAMPAIGN_CODE)).stream().findFirst()
 				.orElseThrow(() -> new IllegalStateException("The campaign category is missing."));

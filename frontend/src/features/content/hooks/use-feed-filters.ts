@@ -13,6 +13,7 @@ export function useFeedFilters() {
   const params = useSearchParams();
   const router = useRouter();
   const filters = parseFilters(params);
+  // `key` süzgeçlerin kanonik metnidir: liste anahtarı olarak kullanılır, sıralama farkı gereksiz yeniden yüklemeye yol açmaz.
   const key = new URLSearchParams(filtersToSearch(filters)).toString();
   function setFilters(next: FeedFilters) {
     const query = filtersToSearch(next);

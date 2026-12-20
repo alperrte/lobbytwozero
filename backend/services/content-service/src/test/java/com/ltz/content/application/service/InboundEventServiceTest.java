@@ -22,9 +22,9 @@ import org.junit.jupiter.api.Test;
 
 import com.ltz.content.api.dto.request.InboundEventRequest;
 import com.ltz.content.api.dto.response.InboundEventResult;
-import com.ltz.content.api.dto.response.InboundEventResult.Outcome;
 import com.ltz.content.application.port.ContentReportPort;
 import com.ltz.content.application.port.InboxPort;
+import com.ltz.content.domain.enums.InboundEventOutcome;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.enums.ModeratorRole;
 import com.ltz.content.domain.exception.InsufficientModerationAuthorityException;
@@ -76,7 +76,7 @@ class InboundEventServiceTest {
 
 		InboundEventResult result = service.handle(moderationEvent(removal()));
 
-		assertThat(result.outcome()).isEqualTo(Outcome.PROCESSED);
+		assertThat(result.outcome()).isEqualTo(InboundEventOutcome.PROCESSED);
 		assertThat(result.eventId()).isEqualTo(EVENT_ID);
 		verify(moderation).applyDecision(CONTENT_ID, ModerationActionType.REMOVE, MODERATOR, ModeratorRole.MODERATOR, "Spam",
 				REPORT_ID, EVENT_ID);
@@ -98,7 +98,7 @@ class InboundEventServiceTest {
 
 		InboundEventResult result = service.handle(moderationEvent(removal()));
 
-		assertThat(result.outcome()).isEqualTo(Outcome.DUPLICATE);
+		assertThat(result.outcome()).isEqualTo(InboundEventOutcome.DUPLICATE);
 		verifyNoInteractions(moderation);
 	}
 
@@ -109,7 +109,7 @@ class InboundEventServiceTest {
 		InboundEventResult result = service.handle(
 				moderationEvent(payload("CONTENT", CONTENT_ID.toString(), "DISMISS", null, null, null)));
 
-		assertThat(result.outcome()).isEqualTo(Outcome.PROCESSED);
+		assertThat(result.outcome()).isEqualTo(InboundEventOutcome.PROCESSED);
 		verifyNoInteractions(moderation);
 	}
 
@@ -117,7 +117,7 @@ class InboundEventServiceTest {
 	void unknownEventTypesAreIgnoredWithoutTouchingTheInbox() {
 		InboundEventResult result = service.handle(event("UserBlocked", "social-service", Map.of()));
 
-		assertThat(result.outcome()).isEqualTo(Outcome.IGNORED);
+		assertThat(result.outcome()).isEqualTo(InboundEventOutcome.IGNORED);
 		verifyNoInteractions(inbox, moderation);
 	}
 

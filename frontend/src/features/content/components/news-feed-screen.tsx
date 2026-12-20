@@ -25,16 +25,20 @@ export function NewsFeedScreen() {
   const t = useTranslations("Content.feed");
   const locale = useLocale() as ContentLocale;
   const viewer = useViewer();
+  // Süzgeçler adresten okunur (paylaşılabilir); `filtered` boş sonuçta "sonuç yok" ile "henüz haber yok" metnini ayırır.
   const { filters, key, setFilters } = useFeedFilters();
   const filtered = hasActiveFilters(filters);
   // Kişiye özel alan (`myVote`) için oturum durumu netleşince okunur; aynı süzgeçle tek istek.
   const listKey = viewer.status === "loading" ? null : `news:${viewer.status}:${locale}:${key}`;
   const list = usePagedList<ContentCard>(listKey, async (cursor, signal) => {
+    // Arama metni oyun adıyla da eşleşir: önce eşleşen oyunlar bulunur, haberler metin VEYA bu oyunlara bağlı olanlar döner.
     const matchGameIds = filters.q ? await matchGames(filters.q, signal) : [];
     const query = feedQuery(filters, locale, { cursor, matchGameIds });
+    // Resmî duyurular bu akışta değil sağdaki panelde listelenir; burada yalnız haberler istenir.
     query.set("type", "NEWS");
     return fetchFeed(query, signal);
   });
+  // Yazar, oyun ve kategori adları sayfa başına toplu okunur.
   const context = useCardContext(list.items);
 
   return (

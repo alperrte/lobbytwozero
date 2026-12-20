@@ -13,7 +13,11 @@ import com.ltz.content.domain.enums.ModeratorRole;
 import com.ltz.content.domain.enums.ReportStatus;
 import com.ltz.content.domain.enums.ReportTargetType;
 
-/** {@link ContentReportPort} için sabit SQL'ler (kullanıcı girdisi yalnız bağlı parametredir). */
+/**
+ * {@link ContentReportPort} için sabit SQL'ler (kullanıcı girdisi yalnız bağlı parametredir): {@code content_reports} (haber ve
+ * yorum raporları) ile {@code content_comment_moderation_actions} (yorum kararlarının değişmez kaydı) tablolarına erişir.
+ * İşlemler çağıranın transaction'ında çalışır; rapor kotası ve mükerrer rapor kuralları bu sınıfın kilit ve kısıtlarıyla korunur.
+ */
 @Repository
 public class JdbcContentReports implements ContentReportPort {
 
@@ -26,6 +30,12 @@ public class JdbcContentReports implements ContentReportPort {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Kişi bazlı transaction kapsamlı advisory kilit alır ({@code pg_advisory_xact_lock}); kilit transaction bitince kendiliğinden
+	 * kalkar. Aynı kişinin eşzamanlı iki raporu "sayım, sonra ekleme" adımlarında iç içe geçip saatlik sınırı aşamaz. Anahtar,
+	 * {@code "content-report:" + kişi kimliği} metninin 64 bitlik özetidir; farklı kişiler birbirini beklemez. Sorgu sonuç
+	 * döndürdüğü için {@code query(..).list()} ile çalıştırılır, sonuç kullanılmaz.
+	 */
 	@Override
 	public void lockReporter(UUID reporterId) {
 		jdbc.sql("select pg_advisory_xact_lock(hashtextextended('content-report:' || cast(:reporter as text), 0))")
@@ -34,6 +44,7 @@ public class JdbcContentReports implements ContentReportPort {
 				.list();
 	}
 
+	/** Saatlik rapor kotası için kişinin son raporlarını sayar ({@code ix_content_reports_reporter_created} indeksi kullanılır). */
 	@Override
 	public int countSince(UUID reporterId, Instant since) {
 		Integer count = jdbc.sql("select count(*) from content_reports where reporter_id = :reporter and created_at > :since")
@@ -44,6 +55,10 @@ public class JdbcContentReports implements ContentReportPort {
 		return count == null ? 0 : count;
 	}
 
+	/**
+	 * Raporu OPEN olarak ekler. {@code (reporter_id, target_type, target_id)} tekil kısıtı yüzünden aynı kişinin aynı hedefi
+	 * ikinci kez raporlaması {@code on conflict do nothing} ile sessizce atlanır ve {@code false} döner; yarışta da tek satır kalır.
+	 */
 	@Override
 	public boolean insert(NewReport report) {
 		return jdbc.sql("""
@@ -64,6 +79,7 @@ public class JdbcContentReports implements ContentReportPort {
 				.update() == 1;
 	}
 
+	/** Hedefin yalnız hâlâ OPEN raporlarını kapatır (zaten karara bağlanmış raporlar değişmez); sürümü artırır. */
 	@Override
 	public int closeOpen(ReportTargetType targetType, UUID targetId, ReportStatus status, Instant now) {
 		return jdbc.sql("""
@@ -77,6 +93,10 @@ public class JdbcContentReports implements ContentReportPort {
 				.update();
 	}
 
+	/**
+	 * Yorum moderasyon kararını değişmez kayıt olarak ekler (güncelleme/silme yolu yoktur); {@code event_id} kararı getiren olayın
+	 * kimliğidir (olaysız karar için null).
+	 */
 	@Override
 	public void recordCommentDecision(UUID commentId, UUID contentId, ModerationActionType action, UUID actorId,
 			ModeratorRole role, String reason, UUID eventId, Instant now) {
@@ -97,6 +117,10 @@ public class JdbcContentReports implements ContentReportPort {
 				.update();
 	}
 
+	/**
+	 * Hesap silme: kişinin yaptığı raporlar tamamen silinir; başkasına ait raporlarda yalnız kişinin hedef yazarlığı ve yorum
+	 * kararlarındaki karar verici kimliği {@code erasedAccount} ile değiştirilir (kayıt ve karar içeriği korunur).
+	 */
 	@Override
 	public void eraseAccount(UUID accountId, UUID erasedAccount) {
 		jdbc.sql("delete from content_reports where reporter_id = :account").param(ACCOUNT, accountId).update();

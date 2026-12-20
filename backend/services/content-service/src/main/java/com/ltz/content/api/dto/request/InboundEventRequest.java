@@ -12,7 +12,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Servisler arası olay zarfı (docs/architecture.md §6.2): {@code eventId} tekilleştirme anahtarıdır; {@code payload} olay
- * türüne göre ayrıca doğrulanır. Zarfta tanımsız alan reddedilir.
+ * türüne göre ayrıca doğrulanır. Zarfta tanımsız alan reddedilir. {@code POST /internal/events} gövdesidir (yalnız servis
+ * token'ı); {@code eventType} ve {@code producer} desenleri bu alanları sade ad biçimiyle sınırlar.
  */
 public record InboundEventRequest(
 		@NotNull UUID eventId,

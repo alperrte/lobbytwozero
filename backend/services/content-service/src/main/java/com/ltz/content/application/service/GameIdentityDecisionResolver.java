@@ -9,6 +9,7 @@ import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,7 +22,9 @@ public class GameIdentityDecisionResolver {
 
 	private final GameIdentityParticipantService participant;
 	private final GameIdentityDecisionPort game;
+	/** Operasyonun kararsız kalması için beklenen asgari süre; bundan yeni operasyonlara Game'in kendi finalize'ı beklenir. */
 	private final Duration grace;
+	/** Bir çalıştırmada en çok kaç açık operasyon sorgulanır. */
 	private final int batch;
 	private final Clock clock = Clock.systemUTC();
 
@@ -34,16 +37,29 @@ public class GameIdentityDecisionResolver {
 		this.batch = batch;
 	}
 
-	/** @return kesin karar uygulanan operasyon sayısı */
+	/**
+	 * Açık kalmış operasyonları tarar ve Game'den kesin kararı alınanları uygular. Karar alınamayan (yok, PENDING,
+	 * ulaşılamıyor) operasyon olduğu gibi bırakılır; engel bir sonraki turda yeniden denenir.
+	 *
+	 * @return kesin karar uygulanan operasyon sayısı
+	 */
 	public int resolveOpenOperations() {
 		int resolved = 0;
 		for (Stored open : participant.openOlderThan(clock.instant().minus(grace), batch)) {
 			var decision = game.decision(open.operationId());
-			if (decision.isPresent() && apply(open, decision.get())) resolved++;
+			if (decision.isPresent() && apply(open, decision.get())) {
+				resolved++;
+			}
 		}
 		return resolved;
 	}
 
+	/**
+	 * Game kararını yerel operasyona uygular. Karar, yerel kayıtla (operasyon kimliği, tür ve oyun çifti) ve bu servisin
+	 * katılımcı olmasıyla eşleşmiyorsa güvenilmez sayılır ve engel korunur (fail-closed). Uygulama hatasında da engel kalır.
+	 *
+	 * @return karar uygulandıysa {@code true}; uyuşmazlık ya da hata varsa {@code false}
+	 */
 	private boolean apply(Stored open, GameDecision decision) {
 		var body = new GameIdentityParticipantService.Body(GameIdentityParticipantService.CONTRACT_VERSION, decision.kind(),
 				decision.sourceGameId(), decision.targetGameId());
@@ -55,7 +71,7 @@ public class GameIdentityDecisionResolver {
 		try {
 			participant.finalizeOperation(open.operationId(), body, decision.state(), decision.decisionVersion());
 			return true;
-		} catch (GameIdentityException | org.springframework.dao.DataAccessException _) {
+		} catch (GameIdentityException | DataAccessException _) {
 			LOG.warn("Game kimlik kararı uygulanamadı; engel korunuyor.");
 			return false;
 		}

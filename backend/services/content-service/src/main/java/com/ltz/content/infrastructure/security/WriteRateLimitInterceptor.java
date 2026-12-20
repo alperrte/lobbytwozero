@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class WriteRateLimitInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
+	/** Durum değiştirmeyen yöntemler; sayılmaz. */
 	private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
 	private final WriteRateLimiter limiter;
@@ -34,6 +35,10 @@ public class WriteRateLimitInterceptor implements HandlerInterceptor, WebMvcConf
 	private final WriteRateLimiter.Rule adminWrite;
 	private final WriteRateLimiter.Rule write;
 
+	/**
+	 * Sınırlar {@code ltz.content.rate-limit.*} ayarlarından gelir: görsel yükleme saatte, diğerleri dakikada sayılır
+	 * (pencere süreleri koda sabittir).
+	 */
 	public WriteRateLimitInterceptor(
 			@Value("${ltz.content.rate-limit.image-uploads-per-hour:30}") int imageUploadsPerHour,
 			@Value("${ltz.content.rate-limit.link-checks-per-minute:20}") int linkChecksPerMinute,
@@ -46,11 +51,16 @@ public class WriteRateLimitInterceptor implements HandlerInterceptor, WebMvcConf
 		this.write = new WriteRateLimiter.Rule("write", writesPerMinute, Duration.ofMinutes(1));
 	}
 
+	/** Yalnız kullanıcı uçlarına ({@code /api/v1/content/**}) bağlanır; {@code /internal/**} kapsam dışıdır. */
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(this).addPathPatterns("/api/v1/content/**");
 	}
 
+	/**
+	 * Yazma isteğini kullanıcının ilgili sınıfında sayar; sınır aşıldıysa {@code WriteRateLimitExceededException} fırlar (429).
+	 * Okuma yöntemleri ve JWT'siz (anonim) istekler sayılmaz. Sayaç anahtarı JWT'nin {@code sub} değeridir (hesap kimliği).
+	 */
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
 		if (!SAFE_METHODS.contains(request.getMethod())
@@ -60,6 +70,11 @@ public class WriteRateLimitInterceptor implements HandlerInterceptor, WebMvcConf
 		return true;
 	}
 
+	/**
+	 * İsteğin işlem sınıfını seçer; her istek tek sınıfta sayılır. Sıra önemlidir: önce yol özelinde pahalı işlemler (görsel
+	 * yükleme, oyun/etkinlik bağlama: dış servise doğrulama çağrısı yaptırır), sonra rol (ADMIN daha yüksek yönetim sınırı),
+	 * en sonda genel yazma sınırı.
+	 */
 	private WriteRateLimiter.Rule ruleFor(HttpServletRequest request, JwtAuthenticationToken token) {
 		String path = request.getRequestURI();
 		if ("POST".equals(request.getMethod()) && path.endsWith("/images")) {

@@ -14,13 +14,18 @@ import { getPathname } from "@/shared/lib/i18n/navigation";
 
 type Props = { params: Promise<{ contentId: string }> };
 
+/** Arama sonucu ve paylaşım açıklaması için en çok karakter. */
 const DESCRIPTION_MAX = 160;
+/** schema.org `headline` en çok 110 karakter önerir; uzun başlık yapılandırılmış veride kısaltılır. */
+const HEADLINE_MAX = 110;
 
+/** Meta açıklaması: özet, yoksa gövdenin başı; boşluklar tek boşluğa indirilir ve uzunsa `…` ile kısaltılır. */
 function describe(detail: ContentDetail): string {
   const source = (detail.summary?.trim() || detail.body?.trim() || "").replace(/\s+/g, " ");
   return source.length > DESCRIPTION_MAX ? `${source.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : source;
 }
 
+/** İçeriğin verilen dildeki yerelleştirilmiş yolu (canonical ve hreflang adresleri için). */
 const pathFor = (contentId: string, locale: ContentLocale) =>
   getPathname({ href: { pathname: "/community/news/[contentId]", params: { contentId } }, locale });
 
@@ -40,6 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const description = describe(detail);
   const siteUrl = getSiteUrl();
+  // İlk görsel paylaşım önizlemesinin kapağıdır; görsel yoksa küçük (görselsiz) kart türü kullanılır.
   const cover = detail.images[0];
   const images = cover ? [{ url: cover.src, width: cover.width || undefined, height: cover.height || undefined }] : undefined;
   // Arayüz dilinde çeviri yoksa ana dil gösterilir: canonical o zaman içeriğin gösterilen dilindeki adrestir.
@@ -85,7 +91,7 @@ function JsonLd({ detail, authorName, url }: { detail: ContentDetail; authorName
   const data = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: detail.title.slice(0, 110),
+    headline: detail.title.slice(0, HEADLINE_MAX),
     description: describe(detail) || undefined,
     inLanguage: detail.locale,
     datePublished: detail.publishedAt ?? undefined,
@@ -100,7 +106,8 @@ function JsonLd({ detail, authorName, url }: { detail: ContentDetail; authorName
 
 /**
  * Topluluk → Haberler → haber detayı. Yayımlanmış içerik sunucuda misafir olarak okunur (SEO, ilk HTML); oy, yorum ve
- * yönetim istemcide, oturumla çalışır.
+ * yönetim istemcide, oturumla çalışır. Kimlik biçimi geçersizse 404; içerik okunamazsa (taslak, kaldırılmış, yetkisiz) sayfa yine
+ * açılır ve istemci ekranı oturumla yeniden okuyup durumu gösterir.
  */
 export default async function NewsDetailPage({ params }: Props) {
   const { contentId } = await params;
@@ -108,6 +115,7 @@ export default async function NewsDetailPage({ params }: Props) {
   const locale = (await getLocale()) as ContentLocale;
   const detail = await fetchPublishedContent(contentId, locale);
   const official = detail?.type === "ANNOUNCEMENT";
+  // Resmî duyuruda yazar adı sorgulanmaz (yapılandırılmış veride yayıncı kuruluş yazar sayılır).
   const authorName = detail && !official ? await fetchPublicAuthorName(detail.authorId) : null;
   const siteUrl = getSiteUrl();
   const url = detail && siteUrl ? new URL(pathFor(detail.id, detail.locale), siteUrl).toString() : null;

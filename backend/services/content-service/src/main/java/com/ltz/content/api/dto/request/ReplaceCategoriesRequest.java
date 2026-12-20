@@ -8,7 +8,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** İçeriğin kategorilerini tamamen değiştirir; boş liste tüm kategorileri kaldırır. En çok 5 kategori kodu. */
+/**
+ * {@code PUT /contents/{id}/categories} gövdesi: kategorileri tamamen değiştirir; boş liste tüm kategorileri kaldırır. En çok
+ * {@code ContentCategoryAssignment.MAX_PER_CONTENT} kod; bilinmeyen kod serviste 400 olur.
+ */
 public record ReplaceCategoriesRequest(
 		@NotNull
 		@Size(max = ContentCategoryAssignment.MAX_PER_CONTENT)

@@ -1,6 +1,9 @@
 package com.ltz.content.domain.exception;
 
-/** Resmî duyuruyu yalnız yönetici oluşturabilir ve yönetebilir (CONT-04/CONT-18); normal kullanıcıya bu yetki verilmez. */
+/**
+ * Resmî duyuruyu yalnız yönetici oluşturabilir ve yönetebilir (CONT-04/CONT-18); normal kullanıcıya bu yetki verilmez.
+ * Oluşturma ve yönetme için iki ayrı mesaj vardır; {@code GlobalExceptionHandler} ikisini de 403'e çevirir.
+ */
 public class OfficialAnnouncementForbiddenException extends RuntimeException {
 
 	public OfficialAnnouncementForbiddenException() {

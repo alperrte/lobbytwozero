@@ -12,24 +12,32 @@ import { useAction } from "../hooks/use-action";
 import { useAuthors } from "../hooks/use-directory";
 import { usePagedList } from "../hooks/use-paged-list";
 import type { Viewer } from "../hooks/use-viewer";
+import { TEXT_FORBIDDEN } from "../schemas/content.schema";
 import { createComment, deleteComment, fetchComments, reportNewsComment } from "../services/content-api";
 import type { NewsComment } from "../types/content.types";
-import { ActionError, DateText, ErrorState, FieldError, LoadMore, useAuthorLabel } from "./content-ui";
+import { ActionError, DateText, ErrorState, FieldError, LoadMore, loginHref, useAuthorLabel } from "./content-ui";
 import { NewsReportDialog } from "./news-report-dialog";
 
 /** content-service `ContentComment.MAX_BODY_LENGTH` ile aynı. */
-export const COMMENT_MAX = 2000;
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const COMMENT_MAX = 2000;
+/**
+ * Metin kutusunun `maxLength` payı: kutu sınırın biraz ötesine yazılabilir ki aşım sessizce kesilmesin, "çok uzun" hatası
+ * gösterilsin (sunucu yine `COMMENT_MAX`'ı uygular).
+ */
+const COMMENT_INPUT_SLACK = 50;
 
+/** Yorum doğrulaması (sunucu `ContentComment` kurallarıyla aynı): boş, `COMMENT_MAX`'tan uzun ya da kontrol karakterli olamaz. */
 export function commentIssue(body: string): "required" | "tooLong" | "control" | null {
   if (!body.trim()) return "required";
   if (body.trim().length > COMMENT_MAX) return "tooLong";
-  if (CONTROL.test(body)) return "control";
+  if (TEXT_FORBIDDEN.test(body)) return "control";
   return null;
 }
 
+// Yorum metin kutusu (dikey olarak yeniden boyutlanabilir; hatalıyken çerçeve marka rengine döner).
 const textareaClass =
   "min-h-24 w-full min-w-0 resize-y rounded-xl border border-control-border bg-background px-3.5 py-2.5 text-sm leading-6 text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60 aria-invalid:border-primary";
+// Oval düğmeler (yorum alanının eylemleri).
 const pillPrimary = cn(buttonClass("primary", "sm"), "rounded-full px-4");
 const pillGhost = cn(buttonClass("ghost", "sm"), "rounded-full");
 
@@ -54,12 +62,16 @@ export function NewsComments({
   const t = useTranslations("Content.comments");
   const pathname = usePathname();
   const params = useSearchParams();
+  // Bildirimden gelen yorum kimliği: o yorum vurgulanır ve görünür alana kaydırılır.
   const focusId = params.get("comment");
+  // Açık yanıt kutusunun kök yorumu, silme onayı bekleyen yorum ve raporlanan yorum kimliği (aynı anda biri açık olabilir).
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<NewsComment | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
+  // Anahtar oturum durumunu da içerir: misafirden girişliye geçince liste (kişiye özel alanlarla) yeniden okunur.
   const list = usePagedList<NewsComment>(`comments:${contentId}:${viewer.status}`, async (cursor, signal) => {
     const page = await fetchComments(contentId, cursor, signal);
+    // Yalnız ilk sayfa sayacı sunucudaki değerle eşitler; sonraki sayfalar sayacı değiştirmez.
     if (!cursor) onCountChange(() => page.commentCount);
     return page;
   });
@@ -68,14 +80,17 @@ export function NewsComments({
   const remove = useAction((commentId: string) => deleteComment(contentId, commentId));
   const signedIn = viewer.status === "authenticated";
 
+  // Tek seviye yanıt: kök yorumlar ve her birinin yanıtları ayrı süzülür.
   const roots = list.items.filter((comment) => comment.parentId === null);
   const repliesOf = (rootId: string) => list.items.filter((comment) => comment.parentId === rootId);
 
+  // Liste yüklenince bildirimle gelinen yoruma kaydırılır (yorum henüz çizilmemişse hiçbir şey yapılmaz).
   useEffect(() => {
     if (!focusId || list.loading) return;
     document.getElementById(`comment-${focusId}`)?.scrollIntoView({ block: "center" });
   }, [focusId, list.loading]);
 
+  /** Yeni yorum sunucuda kabul edildi: listeye eklenir, sayaç artar, yanıt kutusu kapanır. */
   function added(comment: NewsComment) {
     list.append(comment);
     onCountChange((count) => count + 1);
@@ -91,6 +106,10 @@ export function NewsComments({
     list.reload();
   }
 
+  /**
+   * Tek yorum satırı. Silinmiş/kaldırılmış yorum metinsiz yer tutucudur. Silme düğmesi kendi yorumunda "Sil", başkasında
+   * (moderatör/yönetici) "Kaldır" yazar; bu yalnız arayüz ipucudur, asıl yetki sunucudadır. Yanıt yalnız kök yoruma verilir.
+   */
   function renderComment(comment: NewsComment, isReply: boolean) {
     const visible = comment.status === "VISIBLE";
     const author = comment.authorId ? authors(comment.authorId) : null;
@@ -152,12 +171,13 @@ export function NewsComments({
         {t("title")}
       </h2>
 
+      {/* Yazma alanı: yayımlanmış içerikte ve oturumluysa form, misafirde giriş bağlantısı, yayımlanmamışta "kapalı" notu. */}
       {interactive ? (
         signedIn ? (
           <CommentForm contentId={contentId} parentId={null} onAdded={added} />
         ) : (
           <p className="mt-3 text-sm text-text-secondary">
-            <Link href={{ pathname: "/login", query: { next: pathname } }} className="font-semibold text-brand-text underline-offset-4 hover:underline">
+            <Link href={loginHref(pathname)} className="font-semibold text-brand-text underline-offset-4 hover:underline">
               {t("signIn")}
             </Link>{" "}
             {t("signInHint")}
@@ -194,6 +214,7 @@ export function NewsComments({
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.moreError} onMore={list.loadMore} />
       </div>
 
+      {/* Rapor diyaloğu yorum için ayrı uçtan (`/comments/{id}/reports`) gider. */}
       <NewsReportDialog
         open={reporting !== null}
         title={t("reportTitle")}
@@ -222,6 +243,10 @@ export function NewsComments({
   );
 }
 
+/**
+ * Yorum ya da yanıt formu. Doğrulama sunucu kurallarıyla aynıdır (`commentIssue`); hata ilk gönderim denemesinden sonra gösterilir.
+ * Gönderim tek uçuşludur; başarıda alan temizlenir ve sunucunun döndürdüğü yorum `onAdded` ile iletilir (iyimser ekleme yok).
+ */
 function CommentForm({
   contentId,
   parentId,
@@ -236,6 +261,7 @@ function CommentForm({
   const t = useTranslations("Content.comments");
   const id = useId();
   const [body, setBody] = useState("");
+  // `touched`: hata metni yalnız kullanıcı göndermeyi denedikten sonra görünür.
   const [touched, setTouched] = useState(false);
   const send = useAction((text: string) => createComment(contentId, text, parentId));
   const issue = commentIssue(body);
@@ -261,7 +287,7 @@ function CommentForm({
         id={`${id}-body`}
         value={body}
         rows={parentId ? 2 : 3}
-        maxLength={COMMENT_MAX + 50}
+        maxLength={COMMENT_MAX + COMMENT_INPUT_SLACK}
         placeholder={parentId ? t("replyPlaceholder") : t("placeholder")}
         aria-invalid={touched && issue ? true : undefined}
         aria-describedby={touched && issue ? `${id}-error` : undefined}

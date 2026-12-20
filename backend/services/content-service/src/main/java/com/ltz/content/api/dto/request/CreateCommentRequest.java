@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 /**
  * Habere yorum ya da yanıt. Düz metin (en çok 2000 karakter; satır sonu ve sekme dışında kontrol karakteri yok).
  * {@code parentId} yanıtlanan yorumdur; yanıt her zaman kök yorumun altına yerleşir (tek seviye).
+ * {@code POST /contents/{id}/comments} gövdesidir; yazar token'dan alınır.
  */
 public record CreateCommentRequest(
 		@NotBlank

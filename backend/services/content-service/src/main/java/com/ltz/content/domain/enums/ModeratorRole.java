@@ -5,6 +5,10 @@ package com.ltz.content.domain.enums;
  * bu bilgiye yalnız geçerli bir servis token'ıyla gelen olayda güvenir; içerik türüne göre yeterliliğini ayrıca denetler.
  */
 public enum ModeratorRole {
+
+	/** Moderatör: normal içerik ve yorumlarda karar verebilir; resmî duyuruda yetersizdir. */
 	MODERATOR,
+
+	/** Yönetici: resmî duyuru dahil her içerikte karar verebilir. */
 	ADMIN
 }

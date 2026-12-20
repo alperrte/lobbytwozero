@@ -1,35 +1,26 @@
 package com.ltz.content.domain.exception;
 
-/** Yüklenen görsel sunucu doğrulamasından geçemedi; mesajlar sabittir, kullanıcı girdisi içermez. */
+import com.ltz.content.domain.enums.ImageRejectionReason;
+
+/**
+ * Yüklenen görsel sunucu doğrulamasından geçemedi; mesajlar sabittir, kullanıcı girdisi içermez. Neden
+ * {@link ImageRejectionReason} ile taşınır ve {@code GlobalExceptionHandler} nedene göre 400, 413, 415 ya da 422 döner.
+ */
 public class InvalidImageException extends RuntimeException {
 
-	public enum Reason {
-		EMPTY("No image file was provided."),
-		UNSUPPORTED_TYPE("Only JPEG and PNG images are supported."),
-		TOO_LARGE("The image exceeds the maximum allowed size."),
-		CORRUPT("The uploaded file is not a valid image."),
-		DIMENSIONS_EXCEEDED("The image dimensions exceed the allowed limit.");
+	private final ImageRejectionReason reason;
 
-		private final String message;
-
-		Reason(String message) {
-			this.message = message;
-		}
-	}
-
-	private final Reason reason;
-
-	public InvalidImageException(Reason reason) {
-		super(reason.message);
+	public InvalidImageException(ImageRejectionReason reason) {
+		super(reason.getMessage());
 		this.reason = reason;
 	}
 
-	public InvalidImageException(Reason reason, Throwable cause) {
-		super(reason.message, cause);
+	public InvalidImageException(ImageRejectionReason reason, Throwable cause) {
+		super(reason.getMessage(), cause);
 		this.reason = reason;
 	}
 
-	public Reason getReason() {
+	public ImageRejectionReason getReason() {
 		return reason;
 	}
 }

@@ -34,7 +34,10 @@ public class NewsInteractionEvents {
 		this.eventPublisher = eventPublisher;
 	}
 
-	/** Habere yukarı oy: alıcı haberin sahibidir. Kendi haberine oy ve silinmiş yazar için olay yok. */
+	/**
+	 * Habere yukarı oy: alıcı haberin sahibidir. Kendi haberine oy ve silinmiş yazar için olay yok. Olay, oyu yazan
+	 * transaction'ın outbox'ına yazılır; transaction geri alınırsa olay da yazılmamış olur.
+	 */
 	public void newsUpvoted(Content content, UUID actorId) {
 		if (!notifiable(content.getAuthorId(), actorId)) {
 			return;
@@ -49,11 +52,14 @@ public class NewsInteractionEvents {
 	/**
 	 * Habere yorum ya da yanıt: alıcılar haberin sahibi ve (yanıtsa) üst yorumun yazarıdır; yorumu yazan ve tekrarlar
 	 * çıkarılır. {@code parentAuthorId} alıcıya "yorumuna yanıt" gösterilmesi içindir.
+	 *
+	 * @param parent yanıtlanan yorum; kök yorumda null (görünür değilse alıcı sayılmaz)
 	 */
 	public void newsCommented(Content content, ContentComment comment, ContentComment parent) {
 		UUID actorId = comment.getAuthorId();
 		List<UUID> recipients = new ArrayList<>();
 		addRecipient(recipients, content.getAuthorId(), actorId);
+		// Silinmiş ya da kaldırılmış üst yorumun yazarı bilgilendirilmez: yorumu artık kimse göremez.
 		if (parent != null && parent.isVisible()) {
 			addRecipient(recipients, parent.getAuthorId(), actorId);
 		}
@@ -71,12 +77,14 @@ public class NewsInteractionEvents {
 		eventPublisher.publish(AGGREGATE_COMMENT, comment.getId(), EVENT_NEWS_COMMENTED, payload);
 	}
 
+	/** Alıcı bildirim almaya uygunsa ve listede yoksa ekler (haber sahibi ile üst yorum yazarı aynı kişi olabilir). */
 	private static void addRecipient(List<UUID> recipients, UUID candidate, UUID actorId) {
 		if (notifiable(candidate, actorId) && !recipients.contains(candidate)) {
 			recipients.add(candidate);
 		}
 	}
 
+	/** Alıcı var, etkileşimi yapan kişi değil ve silinmiş (anonimleştirilmiş) hesap değil. */
 	private static boolean notifiable(UUID recipient, UUID actorId) {
 		return recipient != null && !recipient.equals(actorId) && !recipient.equals(AccountErasureService.ERASED_ACCOUNT);
 	}

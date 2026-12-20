@@ -30,7 +30,10 @@ public interface ContentFeedPort {
 			matchGameIds = matchGameIds == null ? List.of() : List.copyOf(matchGameIds);
 		}
 
-		/** Tek kategori ve oyun eşleşmesi olmadan (geriye uyumlu kurucu). */
+		/**
+		 * Tek kategori kodlu ve {@code matchGameIds} içermeyen kısa kurucu. Üretim kodu ({@code ContentFeedService}) tam kurucuyu
+		 * çağırır; bu biçim yalnız testlerde ve eski çağıranlarda sorgu kurmayı kolaylaştırır.
+		 */
 		public Criteria(String searchPattern, String categoryCode, UUID gameId, ContentType type, Boolean featured,
 				Instant from, Instant to, String locale, Position after, int limit, Linked linked) {
 			this(searchPattern, categoryCode == null ? List.of() : List.of(categoryCode), gameId, type, featured, from, to,
@@ -38,9 +41,10 @@ public interface ContentFeedPort {
 		}
 	}
 
-	/** Etkinlik ve kampanya filtreleri; {@code now} kampanya durumunun hesaplandığı andır. */
+	/** Etkinlik ve kampanya filtreleri; {@code now} kampanya durumunun hesaplandığı andır. {@link #none()} filtresizdir. */
 	record Linked(UUID eventId, CampaignStatus campaignStatus, Instant now) {
 
+		/** Etkinlik ya da kampanya filtresi olmayan sorgu. */
 		public static Linked none() {
 			return new Linked(null, null, null);
 		}

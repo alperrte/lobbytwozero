@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.entity.ContentTranslationId;
 
+/** İçeriğin dil başına çevirileri (başlık, özet, gövde); bileşik anahtar {@code (content_id, locale)}. */
 public interface ContentTranslationRepository extends JpaRepository<ContentTranslation, ContentTranslationId> {
 
 	/** İçeriğin tüm dillerdeki çevirileri. */

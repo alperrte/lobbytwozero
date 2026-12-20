@@ -10,39 +10,40 @@ import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { usePathname } from "next/navigation";
 import { errorKeyOf, retryAfterOf, type ContentOperation } from "../services/content-errors";
-import type { Lookup } from "../hooks/use-directory";
-import type { AuthorCard, Campaign, ContentStatus, ContentType } from "../types/content.types";
+import type { AuthorCard, Campaign, ContentStatus, ContentType, Lookup } from "../types/content.types";
 import "./content.css";
 
-/* Yalnız semantik tokenlar. Paneller ovaldir (kesik/sivri köşe yok). */
+/*
+ * Content ekranlarının ortak yapı taşları: sınıf sabitleri, rozetler, tarih/yazar gösterimi, kapak, boş/hata/yükleme durumları
+ * ve form yardımcıları. Yalnız semantik renk tokenları kullanılır; paneller ovaldir (kesik/sivri köşe yok).
+ */
 export const panel = "rounded-2xl border border-border bg-surface";
 /**
  * Content ekranlarının kök kapsayıcısı: projenin ortak oval görünümü (`globals.css` `.ltz-rounded`). Köşe tokenlarını yalnız bu
  * kapsayıcının altında büyütür; Topluluk sekme çerçevesi ve Community bileşenleri bu kapsamın dışında kalır.
  */
 export const roundedScope = "ltz-rounded";
+/** Klavye odağı halkası (bütün etkileşimli öğelerde aynı). */
 export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+/** Tek satırlık alan ve metin kutusu sınıfı; hatalı (`aria-invalid`) alanın çerçevesi marka rengine döner. */
 export const inputClass = `w-full min-w-0 rounded-xl border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 aria-invalid:border-primary ${focusRing}`;
+/** Alan etiketi sınıfı (zorunlu/isteğe bağlı işareti etiketin içinde yan yana durur). */
 export const labelClass = "mb-1.5 flex items-center gap-1 text-sm font-medium text-text-primary";
 
-/** Bölüm başlığı: ikon + başlık, sağda isteğe bağlı bağlantı. Görseldeki "Öne Çıkan Haber", "Son Haberler" satırları. */
-export function SectionHeading({ id, icon, title, action, level = "h2" }: { id?: string; icon: IconName; title: string; action?: ReactNode; level?: "h2" | "h3" }) {
-  const Heading = level;
-  return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Heading id={id} className="flex items-center gap-2.5 font-display text-lg font-semibold text-text-primary">
-        <Icon name={icon} className="size-5 text-brand-text" />
-        {title}
-      </Heading>
-      {action}
-    </div>
-  );
+/**
+ * Oturum açmamış kullanıcıyı giriş sayfasına yollayan adres: giriş sonrası dönülecek sayfa `next` ile taşınır (doğrulamayı giriş
+ * sayfası yapar). Link `href` ve `router.push` için ortak kullanılır.
+ */
+export function loginHref(next: string): { pathname: "/login"; query: { next: string } } {
+  return { pathname: "/login", query: { next } };
 }
 
 /* ---------------------------------- Rozetler ---------------------------------- */
 
+// Rozet ve etiketlerin ortak şekli; renk `Chip` tonundan gelir.
 const chipBase = "inline-flex max-w-full items-center gap-1 rounded-control border px-2 py-0.5 text-xs font-semibold";
 
+/** Küçük etiket. Durum yalnız renkle değil metinle de anlatılır; `tone` yalnız vurgu rengidir. */
 export function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "success" | "warning" }) {
   return (
     <span
@@ -73,6 +74,7 @@ export function TypeBadge({ type }: { type: ContentType }) {
   return <Chip tone="brand">{t(type)}</Chip>;
 }
 
+/** İçerik durumu rozeti: yayında yeşil, kaldırılmış uyarı rengi, diğerleri nötr. */
 export function StatusBadge({ status }: { status: ContentStatus }) {
   const t = useTranslations("Content.status");
   const tone = status === "PUBLISHED" ? "success" : status === "REMOVED" ? "warning" : "neutral";
@@ -98,8 +100,8 @@ export function CampaignBadge({ campaign }: { campaign: Campaign }) {
 
 /* --------------------------------- Tarih ve yazar --------------------------------- */
 
-/** Yerel saat diliminde tarih (backend UTC saklar). */
-export function useDateFormatter() {
+/** Yerel saat diliminde, arayüz diline göre tarih (backend UTC saklar). Geçersiz ya da boş değer boş metin olur. */
+function useDateFormatter() {
   const locale = useLocale();
   return (value: string | null, style: "date" | "dateTime" = "date"): string => {
     if (!value) return "";
@@ -109,6 +111,7 @@ export function useDateFormatter() {
   };
 }
 
+/** `<time>` öğesi: kısa tarih görünür, tam tarih-saat ipucu olarak (`title`) verilir. Değer yoksa hiçbir şey çizilmez. */
 export function DateText({ value, className }: { value: string | null; className?: string }) {
   const format = useDateFormatter();
   if (!value) return null;
@@ -119,6 +122,10 @@ export function DateText({ value, className }: { value: string | null; className
   );
 }
 
+/**
+ * Yazar adı çözümleyici: görünen ad, yoksa kullanıcı adı, hiçbiri yoksa "anonim". Silinmiş hesap ve yükleniyor durumları ayrı
+ * metin alır; ad uydurulmaz.
+ */
 export function useAuthorLabel() {
   const t = useTranslations("Content.author");
   return (lookup: Lookup<AuthorCard>): string => {
@@ -216,6 +223,7 @@ export function useImageAlt() {
 
 /* ---------------------------------- Durumlar ---------------------------------- */
 
+/** Liste yüklenirken iskelet kartlar (ekran okuyucuya tek "yükleniyor" metni; kartlar gizlidir). */
 export function LoadingCards({ count = 3, layout = "grid" }: { count?: number; layout?: "grid" | "rows" | "tiles" }) {
   const t = useTranslations("Content.state");
   const tiles = layout === "tiles";
@@ -278,7 +286,7 @@ export function SignInRequired({ title, description }: { title: string; descript
   const pathname = usePathname();
   return (
     <EmptyState icon="user" title={title} description={description}>
-      <Link href={{ pathname: "/login", query: { next: pathname } }} className={buttonClass("primary")}>
+      <Link href={loginHref(pathname)} className={buttonClass("primary")}>
         {t("signIn")}
       </Link>
     </EmptyState>
@@ -286,7 +294,7 @@ export function SignInRequired({ title, description }: { title: string; descript
 }
 
 /** Hata metni: yalnız durum koduna ve işlem bağlamına göre çevrilir; sunucu metni gösterilmez. 429'da bekleme süresi yazılır. */
-export function useErrorText() {
+function useErrorText() {
   const t = useTranslations("Content.errors");
   return (error: unknown, operation: ContentOperation = "load"): string => {
     const key = errorKeyOf(error, operation);
@@ -299,6 +307,7 @@ export function useErrorText() {
   };
 }
 
+/** Sayfa/bölüm düzeyi hata kutusu: `retry` verilirse "tekrar dene" düğmesi çıkar. */
 export function ErrorState({ error, retry, operation = "load" }: { error: unknown; retry?: () => void; operation?: ContentOperation }) {
   const t = useTranslations("Content.state");
   const describe = useErrorText();
@@ -327,10 +336,12 @@ export function ActionError({ error, operation, className }: { error: unknown; o
   );
 }
 
+/** Alan hatası: ortak bileşenin ikonlu hâli; `id`, alanın `aria-describedby` bağlantısı içindir. */
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return <SharedFieldError id={id} icon>{children}</SharedFieldError>;
 }
 
+/** "Daha fazla" düğmesi: sayfa kalmadıysa ve hata yoksa çizilmez; hata varsa mesajla birlikte "tekrar dene" olur. */
 export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void }) {
   const t = useTranslations("Content.state");
   if (!hasMore && !error) return null;
@@ -344,10 +355,13 @@ export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean
   );
 }
 
+/** Sayaç, sınırın bu oranını aşınca ekran okuyucuya duyurulmaya başlar. */
+const NEAR_LIMIT_RATIO = 0.9;
+
 /** Karakter sayacı: sınıra yaklaşınca ekran okuyucuya duyurulur (her tuşta değil). */
 export function Counter({ id, value, max }: { id: string; value: number; max: number }) {
   const t = useTranslations("Content.editor");
-  const near = value > max * 0.9;
+  const near = value > max * NEAR_LIMIT_RATIO;
   return (
     <p id={id} className={cn("mt-1 text-end text-xs tabular-nums", value > max ? "text-brand-text" : "text-text-secondary")} aria-live={near ? "polite" : "off"}>
       {t("counter", { count: value, max })}

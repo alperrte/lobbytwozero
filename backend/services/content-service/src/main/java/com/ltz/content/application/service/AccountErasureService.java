@@ -64,15 +64,22 @@ public class AccountErasureService {
 		this.retainOfficialAnnouncements = retainOfficialAnnouncements;
 	}
 
+	/**
+	 * Hesabın content_db'deki bütün izini siler ya da anonimleştirir (Auth hesap silme olayından sonra çağrılır). Adımların
+	 * tamamı tek transaction'dadır: ortada hata olursa hiçbiri uygulanmaz ve çağıran işlemi yeniden dener.
+	 */
 	@Transactional
 	public void erase(UUID accountId) {
 		// Başkasının haberlerindeki oyları (sayaçlar düşer) ve yorumları (anonim yer tutucu) önce temizlenir.
 		interactions.eraseAccount(accountId, ERASED_ACCOUNT, Instant.now(clock));
 		// Kişinin raporları silinir; hedef yazarı ya da yorum kararı veren olduğu kayıtlarda kimliği anonimleşir.
 		reports.eraseAccount(accountId, ERASED_ACCOUNT);
+		// Saklama politikası açıksa resmî duyurular silinmeden önce anonimleştirilir; böylece sonraki silme onları atlar.
 		if (retainOfficialAnnouncements) {
 			contentRepository.anonymizeOfficialAnnouncements(accountId, ERASED_ACCOUNT);
 		}
+		// Kendi içerikleri (alt kayıtlarıyla) kalıcı silinir; ardından başkasının içeriğindeki yönetici/moderatör
+		// referansları anonimleştirilir (içerik ve karar korunur).
 		contentRepository.eraseByAuthorId(accountId);
 		contentRepository.replaceFeaturedBy(accountId, ERASED_ACCOUNT);
 		contentRepository.replaceRemovedBy(accountId, ERASED_ACCOUNT);

@@ -29,9 +29,11 @@ public class AccountErasureController {
 		this.erasureService = erasureService;
 	}
 
+	/** Hesabın bu servisteki verisini siler (204). Çağıran ve hesap eşleşmesi burada, kapsam güvenlik zincirinde denetlenir. */
 	@DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {
+		// Kapsamı doğru bir servis token'ı yetmez: çağıran Auth olmalı ve token bu hesap için üretilmiş olmalıdır.
 		if (!TokenClaims.AUTH_SERVICE_SUBJECT.equals(token.getSubject())
 				|| !accountId.toString().equals(token.getClaimAsString(TokenClaims.ACCOUNT_ID))) {
 			throw new AccessDeniedException("The service token is not valid for this erasure");

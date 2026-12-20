@@ -5,12 +5,17 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
 
-/** Haber veya resmî duyuru kaydetme isteği sürerken gösterilir; yapay bekleme veya ilerleme yüzdesi yoktur. */
+/**
+ * Haber veya resmî duyuru kaydetme isteği sürerken sayfayı kilitleyen modal ilerleme katmanı; yapay bekleme veya ilerleme yüzdesi
+ * yoktur (istek bitince editör bileşeni katmanı kaldırır). `announcement` metni ve "haber" ipucu satırını değiştirir.
+ * Esc ile kapatılamaz (`onCancel` engellenir).
+ */
 export function NewsPublishOverlay({ announcement = false }: { announcement?: boolean }) {
   const t = useTranslations("Content.editor");
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  // Katman bağlanınca modal olarak açılır ve sayfa kaydırması kilitlenir; kaldırılırken ikisi de geri alınır.
   useEffect(() => {
     const dialog = dialogRef.current;
     dialog?.showModal();
@@ -27,6 +32,7 @@ export function NewsPublishOverlay({ announcement = false }: { announcement?: bo
       className="fixed inset-0 m-auto max-h-none max-w-none border-0 bg-transparent p-0 text-text-primary backdrop:bg-scrim backdrop:backdrop-blur-md"
     >
       <div className="flex w-[min(19rem,calc(100vw-2rem))] flex-col items-center gap-5 rounded-2xl border border-border bg-surface px-8 py-9 shadow-popover">
+        {/* Dönen halkalar ve logo yalnız süslemedir; durum metni aşağıdaki canlı bölgede okunur. */}
         <div aria-hidden="true" className="relative size-28">
           <svg viewBox="0 0 120 120" className="absolute inset-0 size-full">
             <circle className="ltz-news-ring-outer" cx="60" cy="60" r="54" fill="none" stroke="var(--ltz-primary)" strokeWidth="4" strokeDasharray="20 13.93" />

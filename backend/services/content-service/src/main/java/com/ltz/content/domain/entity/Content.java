@@ -2,6 +2,7 @@ package com.ltz.content.domain.entity;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.hibernate.annotations.UuidGenerator;
@@ -23,6 +24,11 @@ import lombok.NoArgsConstructor;
 /**
  * Haber, resmî duyuru veya kullanıcı içeriği. Başlık, özet ve gövde {@link ContentTranslation} içinde tutulur. Yazar, tür
  * ve ilk dil oluşturulduktan sonra değişmez; istemci bu alanları düzenleme isteğiyle değiştiremez.
+ *
+ * <p>Durum geçişleri ({@link ContentStatus}): {@link #draft} → {@link #publish} → {@link #remove} ↔ {@link #restore}.
+ * Entity yalnız kendi tutarlılığını korur (zaman damgaları, öne çıkarma ve kaldırma alanlarının birlikte değişmesi); kimin
+ * hangi geçişi yapabileceği servis katmanında ({@code ContentAccess}, {@code ContentPublishingService}) denetlenir.
+ * Eşzamanlı yazmaları {@code @Version} ile iyimser kilit yakalar.
  */
 @Entity
 @Table(name = "contents")
@@ -30,6 +36,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Content {
 
+	/** İstek dil vermediğinde içeriğin ilk dili ve gösterim dili. */
 	public static final String DEFAULT_LOCALE = "tr";
 
 	/** Silinen içeriğin parmak izi yerine yazılan nötr değer (64 sıfır); mükerrer indeksi silinmiş satırları zaten dışlar. */
@@ -39,6 +46,7 @@ public class Content {
 	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
 	private UUID id;
 
+	/** Yazar (REF: auth hesabı); her zaman doğrulanmış oturumdan atanır ve sonradan değişmez. */
 	@Column(name = "author_id", nullable = false, updatable = false)
 	private UUID authorId;
 
@@ -50,6 +58,7 @@ public class Content {
 	@Column(nullable = false, length = 32)
 	private ContentStatus status;
 
+	/** İçeriğin ilk yazıldığı dil; çevirisi yoksa bu dil gösterilir ve bu dildeki çeviri silinemez. */
 	@Column(name = "default_locale", nullable = false, updatable = false, length = 5)
 	private String defaultLocale;
 
@@ -65,13 +74,16 @@ public class Content {
 	@Column(name = "published_at")
 	private Instant publishedAt;
 
+	/** Haberin dayandığı kaynağın isteğe bağlı tek yayın tarihi (yalnız gösterim; yayın zamanını etkilemez). */
 	@Column(name = "source_publication_date")
 	private LocalDate sourcePublicationDate;
 
+	/** Kaynak yayın tarihini yazar ({@code null} tarihi temizler); değişiklik zamanını servis günceller. */
 	public void setSourcePublicationDate(LocalDate date) {
 		this.sourcePublicationDate = date;
 	}
 
+	/** Yönetici öne çıkarması; {@code featuredAt} ve {@code featuredBy} bununla birlikte yazılır ve temizlenir. */
 	@Column(nullable = false)
 	private boolean featured;
 
@@ -105,12 +117,15 @@ public class Content {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** Metin, üst veri, çeviri ya da öne çıkarma/kaldırma değişince güncellenir; oy ve yorum bunu değiştirmez. */
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
+	/** Silme işareti (soft delete); doluysa içerik hiçbir okuma yolunda görünmez. */
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
+	/** İyimser kilit: eşzamanlı iki yazmadan geç kalan {@code ObjectOptimisticLockingFailureException} ile 409 alır. */
 	@Version
 	private Long version;
 
@@ -127,6 +142,7 @@ public class Content {
 		return content;
 	}
 
+	/** Verilen kullanıcı içeriğin yazarı mı. */
 	public boolean isOwnedBy(UUID userId) {
 		return authorId.equals(userId);
 	}
@@ -135,10 +151,12 @@ public class Content {
 		return status == ContentStatus.DRAFT;
 	}
 
+	/** Yayımlanmış ve silinmemiş mi; herkese açık okuma, oy, yorum ve rapor yalnız bu durumda geçerlidir. */
 	public boolean isPublished() {
 		return status == ContentStatus.PUBLISHED && !isDeleted();
 	}
 
+	/** Silme işareti konmuş mu. */
 	public boolean isDeleted() {
 		return deletedAt != null;
 	}
@@ -191,6 +209,7 @@ public class Content {
 		return true;
 	}
 
+	/** Öne çıkarmayı kaldırır; zaten öne çıkarılmamışsa etkisizdir. Değişiklik olduysa true döner. */
 	public boolean unfeature(Instant now) {
 		if (!featured) {
 			return false;
@@ -226,6 +245,7 @@ public class Content {
 		this.updatedAt = now;
 	}
 
+	/** İlişkili oyunu değiştirir (game-service doğrulaması serviste yapılır); aynı oyunsa etkisizdir ve false döner. */
 	public boolean linkGame(UUID newGameId, Instant now) {
 		if (newGameId.equals(gameId)) {
 			return false;
@@ -235,6 +255,7 @@ public class Content {
 		return true;
 	}
 
+	/** Oyun ilişkisini kaldırır; ilişki yoksa etkisizdir ve false döner. */
 	public boolean unlinkGame(Instant now) {
 		if (gameId == null) {
 			return false;
@@ -244,6 +265,7 @@ public class Content {
 		return true;
 	}
 
+	/** Bağlı etkinliği değiştirir (event-service doğrulaması serviste yapılır); aynı etkinlikse etkisizdir ve false döner. */
 	public boolean linkEvent(UUID newEventId, Instant now) {
 		if (newEventId.equals(eventId)) {
 			return false;
@@ -253,6 +275,7 @@ public class Content {
 		return true;
 	}
 
+	/** Etkinlik bağlantısını kaldırır; bağlantı yoksa etkisizdir ve false döner. */
 	public boolean unlinkEvent(Instant now) {
 		if (eventId == null) {
 			return false;
@@ -262,13 +285,14 @@ public class Content {
 		return true;
 	}
 
+	/** Bitiş anı doluysa içerik kampanya içeriğidir (başlangıç isteğe bağlıdır). */
 	public boolean isCampaign() {
 		return campaignEndsAt != null;
 	}
 
 	/** Kampanya geçerliliğini yazar; zaman kuralları servis katmanında denetlenir. Değişiklik olduysa true döner. */
 	public boolean scheduleCampaign(Instant startsAt, Instant endsAt, Instant now) {
-		if (endsAt.equals(campaignEndsAt) && java.util.Objects.equals(startsAt, campaignStartsAt)) {
+		if (endsAt.equals(campaignEndsAt) && Objects.equals(startsAt, campaignStartsAt)) {
 			return false;
 		}
 		this.campaignStartsAt = startsAt;
@@ -277,6 +301,7 @@ public class Content {
 		return true;
 	}
 
+	/** Kampanya geçerliliğini temizler; kampanya değilse etkisizdir ve false döner. */
 	public boolean clearCampaign(Instant now) {
 		if (!isCampaign()) {
 			return false;

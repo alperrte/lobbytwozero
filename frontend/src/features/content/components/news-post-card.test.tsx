@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import tr from "@/shared/lib/i18n/messages/tr.json";
 import type { Viewer } from "../hooks/use-viewer";
 import * as api from "../services/content-api";
-import type { ContentCard } from "../types/content.types";
-import type { CardContext } from "./content-card";
+import type { CardContext, ContentCard } from "../types/content.types";
 import { NewsPostCard } from "./news-post-card";
 
 const ME = "11111111-1111-4111-8111-111111111111";

@@ -3,6 +3,10 @@ package com.ltz.content.application.port;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * İsteği yapan kimliğin tek kaynağı. Kullanıcı kimliği ve roller yalnız doğrulanmış JWT'den okunur
+ * ({@code SecurityContextCurrentUser}); istek gövdesi, sorgu parametresi ya da başlıktaki kimliğe asla güvenilmez (IDOR önlemi).
+ */
 public interface CurrentUserPort {
 
 	/**

@@ -25,6 +25,7 @@ public class ModerationTargetController {
 		this.targetService = targetService;
 	}
 
+	/** Raporlanan haber ya da yorumun önizlemesi. Yalnız MODERATOR/ADMIN (serviste denetlenir). */
 	@GetMapping("/{targetType}/{targetId}")
 	public ModerationTargetResponse target(@PathVariable ReportTargetType targetType, @PathVariable UUID targetId) {
 		return targetService.target(targetType, targetId);

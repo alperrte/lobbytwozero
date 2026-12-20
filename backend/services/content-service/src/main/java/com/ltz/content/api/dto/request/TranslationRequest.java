@@ -6,7 +6,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Bir dildeki çevirinin tamamı (tam değiştirme): başlık zorunlu, özet ve gövde boş bırakılırsa temizlenir. */
+/**
+ * {@code PUT /contents/{id}/translations/{locale}} gövdesi: bir dildeki çevirinin tamamı (tam değiştirme). Başlık zorunlu;
+ * özet ve gövde boş bırakılırsa temizlenir. Sınırlar taslak içindir; yayımlanmış içerikte yayın kuralları ayrıca denetlenir.
+ */
 public record TranslationRequest(
 		@NotBlank
 		@Size(max = ContentTranslation.TITLE_MAX_LENGTH)
