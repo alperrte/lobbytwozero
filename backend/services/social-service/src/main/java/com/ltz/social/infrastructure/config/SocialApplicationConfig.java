@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
@@ -15,6 +16,7 @@ import com.ltz.social.application.port.FriendsVisibilityPort;
 import com.ltz.social.application.port.ServiceTokenPort;
 import com.ltz.social.application.port.SocialEventPublisher;
 import com.ltz.social.application.service.UserProjectionBackfill;
+import com.ltz.social.application.service.UserProjectionBackfillJob;
 import com.ltz.social.infrastructure.client.AuthServiceTokenClient;
 import com.ltz.social.infrastructure.client.CommunityEventPublisher;
 import com.ltz.social.infrastructure.client.FanOutEventPublisher;
@@ -103,19 +105,21 @@ public class SocialApplicationConfig {
 
     /**
      * Geçmiş arkadaşlık ve engelleri user-service yansımasına bir kez aktarır (varsayılan KAPALI; User'da
-     * {@code projection-enabled} açılmadan önce çalıştırılır). Açılışta bir kez koşar, sonucu loglar, uygulamayı
-     * durdurmaz.
+     * {@code projection-enabled} açılmadan önce çalıştırılır). Açılıştan sonra arka planda koşar, sonucu loglar; Auth ya
+     * da User henüz hazır değilse sınırlı sayıda yeniden dener.
      */
     @Bean
     @ConditionalOnProperty(name = "ltz.social.projection-backfill.enabled", havingValue = "true")
     ApplicationRunner userProjectionBackfillRunner(FriendshipRepository friendships, UserBlockRepository blocks,
                                                    RestClient.Builder builder, ServiceTokenPort serviceTokens,
                                                    ObjectMapper objectMapper, ServiceClientProperties clients,
-                                                   ProjectionBackfillProperties properties) {
+                                                   ProjectionBackfillProperties properties,
+                                                   TaskScheduler scheduler, Clock clock) {
         UserProjectionBackfill backfill = new UserProjectionBackfill(friendships, blocks,
                 new UserEventPublisher(builder, serviceTokens, objectMapper, clients), objectMapper,
                 properties.batchSize());
-        return arguments -> backfill.run();
+        UserProjectionBackfillJob job = new UserProjectionBackfillJob(backfill, scheduler, clock, properties);
+        return arguments -> job.start();
     }
 
     /** Tercih okumayan adaptör: başkasının arkadaş listesi her zaman gizli (fail-closed). */

@@ -101,7 +101,8 @@ class HttpSocialRelationSourceTest {
         String[] pages = new String[HttpSocialRelationSource.MAX_PAGES];
         for (int index = 0; index < pages.length; index++) pages[index] = page("next-" + index, block(new UUID(5, index)));
         var http = replies(pages);
-        assertThatThrownBy(() -> source(http).blockedByViewer(ACTOR)).isInstanceOfSatisfying(RecommendationRequestException.class,
+        var source = source(http);
+        assertThatThrownBy(() -> source.blockedByViewer(ACTOR)).isInstanceOfSatisfying(RecommendationRequestException.class,
                 e -> assertThat(e.code()).isEqualTo("SOURCE_UNAVAILABLE"));
         verify(http, times(HttpSocialRelationSource.MAX_PAGES)).get(any(), any());
     }
@@ -110,9 +111,11 @@ class HttpSocialRelationSourceTest {
     void unavailableOrUnconfiguredSocialPropagatesAndIsNotRetried() {
         RecommendationHttpClient http = mock(RecommendationHttpClient.class);
         when(http.get(any(), any())).thenThrow(new RecommendationRequestException(503, "SOURCE_UNAVAILABLE"));
-        assertThatThrownBy(() -> source(http).pendingRequestPeers(ACTOR)).isInstanceOf(RecommendationRequestException.class);
+        var source = source(http);
+        assertThatThrownBy(() -> source.pendingRequestPeers(ACTOR)).isInstanceOf(RecommendationRequestException.class);
         verify(http, times(1)).get(any(), any());
-        assertThatThrownBy(() -> new HttpSocialRelationSource(http, "").blockedByViewer(ACTOR))
+        var unconfigured = new HttpSocialRelationSource(http, "");
+        assertThatThrownBy(() -> unconfigured.blockedByViewer(ACTOR))
                 .isInstanceOfSatisfying(RecommendationRequestException.class, e -> assertThat(e.code()).isEqualTo("SOURCE_UNAVAILABLE"));
     }
 }

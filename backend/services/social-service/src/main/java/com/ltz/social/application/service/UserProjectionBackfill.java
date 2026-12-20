@@ -62,9 +62,14 @@ public class UserProjectionBackfill {
         this.batchSize = batchSize;
     }
 
+    /** Servis kimliği tanımlı mı; değilse yeniden denemek sonucu değiştirmez. */
+    public boolean isConfigured() {
+        return userPublisher.isReady();
+    }
+
     /** Aktarımı bir kez çalıştırır. Teslim hatasında durur ve o ana kadarki sayıları döner. */
     public Result run() {
-        if (!userPublisher.isReady()) {
+        if (!isConfigured()) {
             log.warn("User projection backfill skipped: service identity is not configured");
             return new Result(0, 0, false);
         }
@@ -77,7 +82,7 @@ public class UserProjectionBackfill {
             log.info("User projection backfill finished: friendships={}, blocks={}", sentFriendships, sentBlocks);
         } catch (EventDeliveryException exception) {
             complete = false;
-            log.error("User projection backfill stopped after friendships={}, blocks={}: {}", sentFriendships,
+            log.warn("User projection backfill stopped after friendships={}, blocks={}: {}", sentFriendships,
                     sentBlocks, exception.getMessage());
         }
         return new Result(sentFriendships.get(), sentBlocks.get(), complete);

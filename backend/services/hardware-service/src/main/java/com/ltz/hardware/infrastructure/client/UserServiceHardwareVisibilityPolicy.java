@@ -15,7 +15,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Component
 public class UserServiceHardwareVisibilityPolicy implements HardwareVisibilityPolicy {
-    private static final String DECISIONS_PATH = "/internal/v1/privacy/decisions";
     private final HardwareClientProperties properties;
     private final HardwareServiceTokenClient tokens;
     private final HardwareHttpClient http;
@@ -35,7 +34,7 @@ public class UserServiceHardwareVisibilityPolicy implements HardwareVisibilityPo
         if (viewerId == null || ownerId == null) return new Decision(false, false);
         try {
             var request = Map.of("viewerId", viewerId, "field", "HARDWARE", "ownerIds", List.of(ownerId));
-            JsonNode root = mapper.readTree(http.post(properties.userServiceUrl().resolve(DECISIONS_PATH),
+            JsonNode root = mapper.readTree(http.post(properties.privacyDecisions(),
                     request, tokens.userToken()));
             return decision(root, ownerId);
         } catch (RuntimeException _) {

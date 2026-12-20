@@ -256,6 +256,10 @@ public class CatalogImportService {
     @Transactional(readOnly=true)
     public CatalogStatusResponse status() { return response(states.findByProvider(PROVIDER_CODE).orElseThrow()); }
 
+    /** Son başarılı aktarım zamanı; {@link #status()} bütün kataloğu sayar, arama gibi sık yollar bunu kullanır. */
+    @Transactional(readOnly=true)
+    public Instant lastSuccessfulAt() { return states.findByProvider(PROVIDER_CODE).orElseThrow().getLastSuccessfulAt(); }
+
     private GameProviderSyncState lockedState() { return states.lockProvider(PROVIDER_CODE).orElseThrow(); }
     private CatalogStatusResponse response(GameProviderSyncState state) {
         return new CatalogStatusResponse(PROVIDER_CODE, state.getRunMode(), state.getSyncStatus(), state.getCursor(),

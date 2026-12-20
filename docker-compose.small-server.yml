@@ -1,0 +1,41 @@
+# Küçük sunucu (8 GB, 4 CPU) katmanı. docker-compose.yml'den SONRA eklenir:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.small-server.yml up -d
+#
+# Bellek karşılığında hızdan verir; belleği yeten makinede kullanma. Ölçüm: docs/decisions/0005-jvm-ve-docker-kaynak-ayarlari.md
+#   TieredStopAtLevel=1   Yalnız hızlı derleyici (C1): servis başına ~50 MB daha az, doygunlukta %5-12 daha yüksek p95.
+#                         Trafiğin hepsini taşıyan gateway ile hesap yoğun auth ve game bilerek dışarıdadır.
+#   ...concurrency=1      Görseller sırayla işlenir; böylece 512 MB yerine 320 MB heap yeter. Yoğunlukta yükleme bekler,
+#                         servisin kendi süresi dolarsa 503 (meşgul) döner.
+
+x-standard: &standard
+  entrypoint: [java, -XX:+UseSerialGC, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx192m, -jar, /app/app.jar]
+
+# Görsel eşzamanlılığı ayarlanamayan servisler: heap sınırı aynı kalır.
+x-image: &image
+  entrypoint: [java, -XX:+UseSerialGC, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx512m, -Djava.awt.headless=true, -jar, /app/app.jar]
+
+services:
+  user-service:
+    entrypoint: [java, -XX:+UseSerialGC, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx320m, -Djava.awt.headless=true, -Dltz.user.media.concurrency=1, -jar, /app/app.jar]
+    mem_limit: 704m
+  messaging-service:
+    entrypoint: [java, -XX:+UseSerialGC, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx320m, -Djava.awt.headless=true, -Dltz.messaging.attachments.concurrency=1, -jar, /app/app.jar]
+    mem_limit: 704m
+  content-service:
+    entrypoint: [java, -XX:+UseSerialGC, -XX:TieredStopAtLevel=1, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx320m, -Djava.awt.headless=true, -Dltz.content.image.concurrency=1, -jar, /app/app.jar]
+    mem_limit: 704m
+
+  community-service: *image
+  hardware-service: *image
+
+  recommendation-service: *standard
+  mail-service: *standard
+  library-service: *standard
+  review-service: *standard
+  social-service: *standard
+  lfp-service: *standard
+  event-service: *standard
+  performance-service: *standard
+  admin-service: *standard
+  notification-service: *standard

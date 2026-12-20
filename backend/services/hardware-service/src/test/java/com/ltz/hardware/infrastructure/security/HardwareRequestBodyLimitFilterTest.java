@@ -29,8 +29,8 @@ class HardwareRequestBodyLimitFilterTest {
 
     @Test
     void rejectsNonPositiveImageRequestLimit() {
-        assertThatThrownBy(
-                () -> new HardwareRequestBodyLimitFilter(JsonMapper.builder().build(), -1))
+        var mapper = JsonMapper.builder().build();
+        assertThatThrownBy(() -> new HardwareRequestBodyLimitFilter(mapper, -1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

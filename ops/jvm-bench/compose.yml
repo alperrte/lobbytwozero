@@ -1,0 +1,21 @@
+# JVM ölçümü için tek kullanımlık ağ: CI'daki PostgreSQL tanımı + sahte komşu servisler.
+# Gerçek ENV, gerçek veri ve ltz-dev yığınıyla bağı yoktur. Ölçülen servisi bench.mjs bu ağa ekler.
+services:
+  postgres:
+    extends:
+      file: ../../pre-push/ci/compose.test.yml
+      service: postgres
+
+  peers:
+    image: node:24-alpine
+    command: ["node", "/bench/peers.mjs"]
+    init: true
+    volumes:
+      - ./peers.mjs:/bench/peers.mjs:ro
+    ports:
+      - "127.0.0.1::9000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/bench/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

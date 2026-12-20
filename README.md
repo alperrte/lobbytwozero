@@ -236,7 +236,7 @@ LTZ'nin dünyası **mikroservislerden** oluşur. Web istemcisi tüm isteklerini 
 
 1. ENV'i tek komutla hazırla: `node ops/dev.mjs keys`. `.env.dev` yoksa `.env.example`'dan oluşturur ve yerel anahtarları üretir (dolu satıra dokunmaz). Dış sağlayıcı anahtarlarını (Steam, IGDB, Google vb.) sen eklersin. Gerçek değerleri asla commit etme.
 2. Profili seç: `.\ops\env.cmd use dev` (Windows) veya `sh ./ops/env.sh use dev` (POSIX)
-3. PostgreSQL, API Gateway ve 17 servisi Docker Compose ile ayağa kaldır: `docker compose up -d`. Gateway `http://localhost:5080` adresinde açılır.
+3. PostgreSQL, API Gateway ve 17 servisi Docker Compose ile ayağa kaldır: `docker compose up --build -d` (JVM ve bellek ayarları `docker-compose.yml` içindedir; ek dosya, parametre veya ENV gerekmez). Daha hafif seçenekler isteğe bağlıdır: tek servisi yenilemek için `node ops/dev.mjs rebuild <servis>`, derlemeyi 4'lü gruplarla yapmak için `node ops/dev.mjs accounts up`, sistemin bir bölümü için `docker-compose.profiles.yml` profilleri ([ops/KULLANIM.md](ops/KULLANIM.md)). Gateway `http://localhost:5080` adresinde açılır.
 4. Web istemcisini başlat: `frontend/` klasöründe `npm install` ve ardından `npm run dev`
 5. Push etmeden önce kalite kapısını geç: `.\pre-push\pre-push.cmd full dev` veya `sh ./pre-push/pre-push.sh full dev`
 

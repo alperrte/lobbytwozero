@@ -7,12 +7,12 @@ Genel kurallar:
 - Komutlar repository kökünden çalıştırılır (PowerShell).
 - Gereksinim: Node 24.7+, Docker Desktop açık.
 - `.env`, `.env.dev` ve `frontend/.env.local` dosyalarını açıp içeriğini paylaşma; araçlar bunları senin yerine okur/yazar.
-- Compose proje adı her zaman `ltz-dev`'dir ve her Docker komutunda `--env-file .env.dev --profile dev-mail` kullanılır. **Düz `docker compose up` kullanma:** `.env` dosyasını okur, mailpit'i başlatmaz ve tüm servisleri kaldırıp belleği aşar.
+- Compose proje adı her zaman `ltz-dev`'dir ve her Docker komutunda `--env-file .env.dev --profile dev-mail` kullanılır. Düz `docker compose up --build -d` de çalışır ve aynı JVM/bellek ayarlarıyla açılır (ayarlar `docker-compose.yml` içindedir); yalnız `.env.dev` yerine `.env` dosyasını okur. `.\ops\env.cmd status` iki dosyanın farklı olduğunu söylüyorsa önce `.\ops\env.cmd use dev` çalıştır, yoksa servisler eksik ayarla (ör. Google girişi, gerçek e-posta) açılabilir. Düz komut bütün imajları aynı anda derler; Compose derleme eşzamanlılığını dosyadan sınırlamaya izin vermez. Bellek dar ise `node ops/dev.mjs accounts up` (en çok 4 eşzamanlı derleme) veya tek servis için `node ops/dev.mjs rebuild <servis>` kullan.
 
 Kolaylık için bu oturumda bir kez tanımla:
 
 ```powershell
-$C = @("compose","-p","ltz-dev","--env-file",".env.dev","--profile","dev-mail")
+$C = @("compose","-p","ltz-dev","--env-file",".env.dev","-f","docker-compose.yml","--profile","dev-mail")
 # kullanım: docker @C up -d --build postgres mailpit
 ```
 
@@ -45,7 +45,7 @@ Gerçek e-posta için gereken, hesabın normal parolası değil, 16 harfli **Goo
 
 ## Aşama 2 — Servisleri Docker'dan kaldır
 
-Önce bellek payını düşün: Docker'a ayrılan bellek, servis başına yaklaşık 550 MB (Java) + Postgres 150 MB + Mailpit 30 MB kadar olmalı, üzerine %15 pay bırak. 7,8 GB için çekirdek + yaklaşık 8 ek servis sığar. Tümünü (~9,8 GB) kaldırmak için Docker'a en az 12 GB gerekir.
+Önce bellek payını düşün: Docker'a ayrılan bellek, servis başına yaklaşık 350 MB (Java) + Postgres 1 GB + Mailpit 30 MB kadar olmalı, üzerine %15 pay bırak. 7,8 GB için çekirdek + yaklaşık 11 ek servis sığar. Tümünü (~7,4 GB) kaldırmak için Docker'a en az 9 GB gerekir; servisler ayaktayken imaj da derleyeceksen 12 GB rahattır. Bu sayılar `docker-compose.yml` içindeki sınırlarla geçerlidir (8 GB sunucu için ek katman: `docker-compose.small-server.yml`).
 
 **Çekirdek (giriş, kayıt, profil, e-posta):**
 
@@ -58,6 +58,20 @@ docker @C ps
 
 ```powershell
 docker @C up -d --build community-service
+```
+
+**Tek servisi yenilemek** (kod değişikliğinden sonra; diğer konteynerlere dokunmaz):
+
+```powershell
+node ops/dev.mjs rebuild community-service
+node ops/dev.mjs rebuild --changed            # commit edilmemiş değişikliklerin etkilediği kurulu servisler
+node ops/dev.mjs rebuild --changed ORIG_HEAD  # git pull ile gelenler dahil
+```
+
+**Konu bazlı küme** (çekirdek dahil; `core`, `catalog`, `performance`, `recommendation`, `social`, `community`):
+
+```powershell
+docker @C -f docker-compose.profiles.yml --profile catalog up -d
 ```
 
 Sağlık kontrolü: `docker @C ps` çıktısında hepsi `healthy` olana kadar bekle. Bir servis düşerse: `docker @C logs <servis> --tail 50`.

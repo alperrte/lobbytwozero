@@ -55,7 +55,7 @@ class HardwareSyncMapperTest {
     /** Kanonik biçimden önceki özet girdisi (Jackson kayıt serileştirmesi); üretim koduyla aynı alan sırası. */
     record Legacy(UUID profileId, UUID userId, UUID deviceId, UUID generation, long profileVersion, long sequence, HardwareScan scan) { }
 
-    private static String legacy(HardwareSyncMapper mapper, long sequence, HardwareScan scan) {
+    private static String legacy(long sequence, HardwareScan scan) {
         return HardwareSyncDigest.hash(JsonMapper.builder().build().writeValueAsString(
                 new Legacy(PROFILE, DEVICE.userId(), DEVICE.deviceId(), GENERATION, 3L, sequence, scan)));
     }
@@ -68,9 +68,9 @@ class HardwareSyncMapperTest {
         var canonical = mapper.fingerprint(PROFILE, DEVICE, request, scan);
 
         assertThat(mapper.sameRequest(canonical, canonical, PROFILE, DEVICE, request, scan)).isTrue();
-        assertThat(mapper.sameRequest(legacy(mapper, 7, scan), canonical, PROFILE, DEVICE, request, scan)).isTrue();
-        assertThat(mapper.sameRequest(legacy(mapper, 7, scan(cpu(KEY_A, 12))), canonical, PROFILE, DEVICE, request, scan)).isFalse();
-        assertThat(mapper.sameRequest(legacy(mapper, 8, scan), canonical, PROFILE, DEVICE, request, scan)).isFalse();
+        assertThat(mapper.sameRequest(legacy(7, scan), canonical, PROFILE, DEVICE, request, scan)).isTrue();
+        assertThat(mapper.sameRequest(legacy(7, scan(cpu(KEY_A, 12))), canonical, PROFILE, DEVICE, request, scan)).isFalse();
+        assertThat(mapper.sameRequest(legacy(8, scan), canonical, PROFILE, DEVICE, request, scan)).isFalse();
         assertThat(mapper.sameRequest("0".repeat(64), canonical, PROFILE, DEVICE, request, scan)).isFalse();
     }
 

@@ -53,7 +53,6 @@ public class SteamReleaseStatusService {
     /** İlk "tanınmadı" gözleminden en az bu kadar sonra ikinci gözlem gelmeden oyun mağazadan kaldırılmış sayılmaz. */
     static final Duration DELIST_CONFIRMATION = Duration.ofHours(20);
     private static final String PROVIDER_CODE = "STEAM";
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SteamReleaseStatusService.class);
 
     /** Bir oyunun Steam AppID'si. */
@@ -239,12 +238,7 @@ public class SteamReleaseStatusService {
 
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long factor = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(factor);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("Steam çıkış durumu taraması duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

@@ -13,6 +13,8 @@
 //   node ops/dev.mjs stop            # servisleri durdur (veri kalır)
 //   node ops/dev.mjs reset           # servisleri VE tüm yerel veriyi sil (onay ister)
 //   node ops/dev.mjs status          # servis ve e-posta durumu
+//   node ops/dev.mjs rebuild game-service          # yalnız adı verilen servisleri derler ve yeniler
+//   node ops/dev.mjs rebuild --changed [başvuru]   # çalışma alanındaki (veya başvurudan beri) değişikliğin etkilediği kurulu servisler
 //   node ops/dev.mjs mail on|off|status   # gerçek e-posta (Gmail) aç/kapat
 //
 // Alt komutlar
@@ -31,7 +33,7 @@
 //      Şifre depoda/betikte YOKTUR; yalnız kendi .env.dev dosyana yazılır.
 //   4. Servisler ve hesaplar: `accounts up` (Postgres, Mailpit, Mail, Auth, User, Gateway + her role test hesabı).
 //      `--with=` / `--all` ile istediğin diğer servisler de eklenir; hepsi ayağa kalkana kadar beklenir ve her biri ✓/✗ raporlanır.
-//      Her Spring servisi boştayken ~350 MB tutar; Docker belleği (varsayılan RAM'in yarısı) yetmezse betik başlamadan durur.
+//      Her Spring servisi docker-compose.yml içindeki kaynak sınırlarıyla yaklaşık 260-350 MB tutar; Docker belleği (varsayılan RAM'in yarısı) yetmezse betik başlamadan durur.
 //   5. Frontend: node_modules eksik/eskiyse `npm ci`, sonra http://localhost:5001 (port 5001 şart: Gateway CORS varsayılanı).
 // Yalnız yerel geliştirme içindir; production dağıtımı bu betiği kullanmaz. Hardware kataloğu içe aktarma ayrı kalır:
 // ops/hardware-catalog-import.mjs; Game kataloğu: ops/game-catalog-import.mjs.
@@ -383,14 +385,21 @@ const mailLib = (() => {
 // #region dev-lib
 // dev.mjs için saf yardımcılar (terminal, dosya ve Docker yok; test edilebilir).
 const devLib = (() => {
-  const KNOWN_FLAGS = new Set(["--no-mail", "--no-frontend", "--no-build", "--no-services", "--skip-keys", "--dry-run", "--all", "--force", "--no-catalog"]);
+  const KNOWN_FLAGS = new Set(["--no-mail", "--no-frontend", "--no-build", "--no-services", "--skip-keys", "--dry-run", "--all", "--force", "--no-catalog", "--changed"]);
   /** Varsayılan (çekirdek) servisler: giriş, kayıt, profil ve e-posta için yeterli olan en küçük küme. */
   const CORE_SERVICES = ["postgres", "mailpit", "mail-service", "auth-service", "user-service", "api-gateway"];
   /** Java olmayan servisler (bellek tahmininde ayrı sayılır). */
-  const LIGHT_MB = { postgres: 200, mailpit: 30 };
-  /** Bir Spring Boot servisi boştayken yaklaşık bu kadar bellek tutar (ölçüm, 2026-11-08: 18 Java servisi ortalama ≈ 335 MiB; 20 konteyner toplam ≈ 6,1 GiB). Yük altında artar; %15 pay memoryVerdict'te ayrıca bırakılır. */
+  const LIGHT_MB = { postgres: 1024, mailpit: 30 };
+  /** docker-compose.yml kaynak sınırlarıyla servis başına ortalama (ölçüm, 2026-12-20: boşta ≈ 260 MiB, yük altında ≈ 350 MiB). %15 pay memoryVerdict'te ayrıca bırakılır. */
   const MB_PER_JVM_SERVICE = 350;
-  const COMMANDS = new Set(["start", "stop", "reset", "status", "mail"]);
+  /** Aynı anda derlenen en çok imaj: her biri ~0,8 GiB tutar, sınırsız derleme ayaktaki servisleri belleksiz bırakır. Compose v5 `--parallel` sınırını derlemede uygulamaz; bu yüzden gruplara bölünür. */
+  const BUILD_PARALLELISM = 4;
+  /** Yerel geliştirme yığını: ana dosya ile JVM ve konteyner sınırları birlikte kullanılır. */
+  const composeArgs = (envFile) => ["compose", "-p", "ltz-dev", "--env-file", envFile, "-f", "docker-compose.yml", "--profile", "dev-mail"];
+  /** Dockerfile'ların bütün servisler için kopyaladığı yollar ve derleme bağlamını belirleyen dosya. */
+  const SHARED_BUILD_PATHS = ["backend/pom.xml", "backend/config", ".dockerignore"];
+  const SERVICE_NAME = /^[a-z][a-z0-9-]{1,40}$/;
+  const COMMANDS = new Set(["start", "stop", "reset", "status", "rebuild", "mail"]);
   /** Ayrı alt komutlar (ana akıştan önce yönlendirilir): hata iletisinde birlikte gösterilir. */
   const SUBCOMMANDS = ["accounts", "keys", "env-check", "site-url", "e2e", "help"];
 
@@ -415,12 +424,43 @@ const devLib = (() => {
     return { command, rest: positional.slice(1), flags, withServices };
   }
 
-  function validateArgs({ command, flags, withServices = [] }) {
-    const badNames = withServices.filter((name) => !/^[a-z][a-z0-9-]{1,40}$/.test(name));
+  function validateArgs({ command, rest = [], flags, withServices = [] }) {
+    const changed = flags.has("--changed");
+    const rebuildNames = command === "rebuild" && !changed ? rest : [];
+    const badNames = [...withServices, ...rebuildNames].filter((name) => !SERVICE_NAME.test(name));
     if (badNames.length > 0) throw new Error(`Geçersiz servis adı: ${badNames.join(", ")}`);
     const unknownFlags = [...flags].filter((flag) => !KNOWN_FLAGS.has(flag));
     if (unknownFlags.length > 0) throw new Error(`Bilinmeyen seçenek: ${unknownFlags.join(", ")}`);
     if (!COMMANDS.has(command)) throw new Error(`Bilinmeyen komut: ${command} (${[...COMMANDS, ...SUBCOMMANDS].join(" | ")})`);
+    if (changed && command !== "rebuild") throw new Error("--changed yalnız rebuild komutuyla kullanılır.");
+    if (command !== "rebuild") return;
+    if (!changed && rest.length === 0) throw new Error("rebuild için servis adı ya da --changed gerekir.");
+    if (changed && rest.length > 1) throw new Error("--changed en çok tek bir git başvurusu alır.");
+    if (changed && rest.length === 1 && !/^[A-Za-z0-9][\w./@{}^~-]*$/.test(rest[0])) throw new Error(`Geçersiz git başvurusu: ${rest[0]}`);
+  }
+
+  function isJavaService(name) {
+    return name === "api-gateway" || name.endsWith("-service");
+  }
+
+  /** İmajı derlenen servisleri en çok BUILD_PARALLELISM'lik gruplara böler; her grup kendi içinde eşzamanlı derlenir. */
+  function buildGroups(services) {
+    const names = [...new Set(services)].filter(isJavaService);
+    const groups = [];
+    for (let start = 0; start < names.length; start += BUILD_PARALLELISM) groups.push(names.slice(start, start + BUILD_PARALLELISM));
+    return groups;
+  }
+
+  /**
+ * Değişen dosyaların (kökten göreli, "/" ayraçlı) imajını etkilediği servisler. Başka bir servisin pom'u yalnız derleme önbelleğini
+ * bozar, imaj içeriğini değiştirmez; test, belge ve target dosyaları jar'a girmez.
+ */
+  function affectedServices(files, services) {
+    if (files.some((file) => SHARED_BUILD_PATHS.some((shared) => file === shared || file.startsWith(`${shared}/`)))) return [...services];
+    return services.filter((service) => {
+      const prefix = `backend/services/${service}/`;
+      return files.some((file) => file.startsWith(prefix) && !/^(?:src\/test\/|target\/)|\.md$/.test(file.slice(prefix.length)));
+    });
   }
 
   /**
@@ -470,7 +510,7 @@ const devLib = (() => {
     ];
   }
 
-  return { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines };
+  return { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines };
 })();
 // #endregion dev-lib
 
@@ -802,7 +842,7 @@ frontend yeniden build edilmelidir. Değer boş bırakılırsa site canonical/si
 // Lib ad alanlarının açık dışa aktarımı (testler ve komutlar için).
 export const { assertNodeSupported, DEV_ACCOUNTS, assertDevTarget, assertDevProfile, validateConfig, emailFor, hashPassword, base32Decode, totp, secondsLeftInStep, sqlLiteral, parseDevEnv, assertUuid, isUndeliverableDomain, parseRequiredRoles } = accountsLib;
 export const { DEFAULT_MAIL_USER, smtpOnSettings, smtpOffSettings, validateGmailAddress, normalizeAppPassword, applyEnvChanges, describeSmtp } = mailLib;
-export const { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines } = devLib;
+export const { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines } = devLib;
 export const { parseEnvText, byteLength, checkSettings, checkConsistency, buildReport } = envRules;
 export const { ENV_KEY, SITE_URL_HELP, validateSiteUrl, formatEnvLine, parseSiteUrlArgs, siteUrlMain } = siteUrlTool;
 
@@ -834,6 +874,11 @@ const hardwareE2e = (() => {
       return [...this.cookies].filter(([, c]) => requestPath === c.path || requestPath.startsWith(c.path.endsWith('/') ? c.path : c.path + '/'))
         .map(([name, c]) => `${name}=${c.value}`).join('; ');
     }
+  }
+
+  // Parola politikası büyük/küçük harf, rakam ve özel karakter ister; salt base64url'de özel karakter (- _) her zaman çıkmaz.
+  function accountPassword() {
+    return randomBytes(32).toString('base64url') + 'aA1!';
   }
 
   function scrub(text, secrets) {
@@ -968,7 +1013,7 @@ const hardwareE2e = (() => {
       return { response, body: text && response.headers.get('Content-Type')?.includes('json') ? JSON.parse(text) : text || undefined };
     };
     try {
-      const password = randomBytes(32).toString('base64url');
+      const password = accountPassword();
       const dbPassword = randomBytes(32).toString('base64url');
       const privateKey = generateKeyPairSync('rsa', { modulusLength: 3072 }).privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
       const hmac = randomBytes(32).toString('base64'), totp = randomBytes(32).toString('base64');
@@ -1030,7 +1075,10 @@ const hardwareE2e = (() => {
       await launch('api-gateway', gatewayPort, { AUTH_SERVICE_URL: authOrigin, HARDWARE_SERVICE_URL: hardwareOrigin,
         ...(withUser ? { USER_SERVICE_URL: userOrigin } : {}),
         CORS_ALLOWED_ORIGINS: gatewayOrigin });
-      check(await sql(hardwareDb, 'SELECT count(*) FROM flyway_schema_history WHERE success') === '8', 'Real Hardware Flyway V1-V8 and ddl-auto validation');
+      const hardwareMigrations = fs.readdirSync(path.resolve(root, 'backend/services/hardware-service/src/main/resources/db/migration'))
+        .filter(name => /^V\d+__.+\.sql$/.test(name)).length;
+      check(await sql(hardwareDb, 'SELECT count(*) FROM flyway_schema_history WHERE success') === String(hardwareMigrations),
+        `Real Hardware Flyway migrations (${hardwareMigrations}) and ddl-auto validation`);
       const mailOrigin = `http://127.0.0.1:${mail.ports[8025]}`;
       const message = async (email, pattern) => until(async () => {
         const result = await (await fetch(mailOrigin + '/api/v1/search?query=' + encodeURIComponent('to:' + email))).json();
@@ -1204,14 +1252,14 @@ const hardwareE2e = (() => {
     }
   }
 
-  return { isolatedEnvironment, CookieJar, scrub, requireFreshJar, deletionFixtureEnvironment, deletionFixturePending, captureCommand, runHardwareAuthE2e };
+  return { isolatedEnvironment, CookieJar, scrub, accountPassword, requireFreshJar, deletionFixtureEnvironment, deletionFixturePending, captureCommand, runHardwareAuthE2e };
 })();
 // #endregion e2e-hardware
 
 // #region e2e-performance
 // Gerçek Auth + Hardware + Performance + Gateway HTTP kabulü. Yalnız geçici kaynaklar kullanılır.
 const performanceE2e = (() => {
-  const { isolatedEnvironment, CookieJar, scrub, requireFreshJar, captureCommand } = hardwareE2e;
+  const { isolatedEnvironment, CookieJar, accountPassword, scrub, requireFreshJar, captureCommand } = hardwareE2e;
 
   async function until(action, name, timeout = 90000) {
     const end = Date.now() + timeout;
@@ -1299,7 +1347,7 @@ const performanceE2e = (() => {
       return text && response.headers.get('Content-Type')?.includes('json') ? JSON.parse(text) : undefined;
     };
     try {
-      const password = randomBytes(32).toString('base64url'), dbPassword = randomBytes(32).toString('base64url');
+      const password = accountPassword(), dbPassword = randomBytes(32).toString('base64url');
       const clientSecret = randomBytes(32).toString('base64url');
       const referenceClientSecret = randomBytes(32).toString('base64url');
       const privateKey = generateKeyPairSync('rsa', { modulusLength: 3072 }).privateKey
@@ -1785,7 +1833,7 @@ const gameReviewE2e = (() => {
 // #region e2e-game-auth
 // Gerçek Auth/Gateway/Game HTTP sözleşmesi; yalnız etiketli geçici DB, Mailpit ve sentetik hesaplar.
 const gameAuthE2e = (() => {
-  const { CookieJar, isolatedEnvironment, captureCommand, requireFreshJar, scrub } = hardwareE2e;
+  const { CookieJar, accountPassword, isolatedEnvironment, captureCommand, requireFreshJar, scrub } = hardwareE2e;
 
   async function until(action, name, timeout = 90000) {
     const deadline = Date.now() + timeout;
@@ -1839,7 +1887,7 @@ const gameAuthE2e = (() => {
       }, service);
     };
     try {
-      const password = randomBytes(32).toString('base64url'), dbPassword = randomBytes(32).toString('base64url');
+      const password = accountPassword(), dbPassword = randomBytes(32).toString('base64url');
       const privateKey = generateKeyPairSync('rsa', { modulusLength: 3072 }).privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
       const hmac = randomBytes(32).toString('base64'), totp = randomBytes(32).toString('base64');
       secrets.push(password, dbPassword, privateKey, hmac, totp);
@@ -2140,7 +2188,7 @@ const pilotE2e = (() => {
 //   node ops/dev.mjs e2e auth
 // Taviz yok: tek bir kontrol başarısız olursa betik hata koduyla biter. Üretilen anahtar ve parolalar loga yazılmaz.
 const smokeE2e = (() => {
-  const { CookieJar, captureCommand, isolatedEnvironment, requireFreshJar, scrub } = hardwareE2e;
+  const { CookieJar, accountPassword, captureCommand, isolatedEnvironment, requireFreshJar, scrub } = hardwareE2e;
 
   function decodeJwtPart(token, index) {
     return JSON.parse(Buffer.from(token.split('.')[index], 'base64url').toString('utf8'));
@@ -2233,7 +2281,7 @@ const smokeE2e = (() => {
       return { response, body: text && response.headers.get('Content-Type')?.includes('json') ? JSON.parse(text) : text || undefined };
     };
     try {
-      const password = randomBytes(32).toString('base64url');
+      const password = accountPassword();
       const dbPassword = randomBytes(32).toString('base64url');
       const adminSecret = randomBytes(32).toString('base64url'), socialSecret = randomBytes(32).toString('base64url');
       const messagingSecret = randomBytes(32).toString('base64url'), lfpSecret = randomBytes(32).toString('base64url');
@@ -2356,7 +2404,7 @@ const smokeE2e = (() => {
       check(ingestResponse.status === 200 && [].concat(ingest.aud).join() === 'community-service' && ingest.sub === 'svc:social-service'
         && ingest.scope === 'events:ingest' && ingest.exp - ingest.iat === 60,
       `Event-ingest token: aud ${[].concat(ingest.aud)}, sub ${ingest.sub}, scope ${ingest.scope}, TTL ${ingest.exp - ingest.iat}s`);
-      const notGranted = await postJson(tokenUrl, { clientId: 'social-service', clientSecret: socialSecret, audience: 'notification-service' });
+      const notGranted = await postJson(tokenUrl, { clientId: 'social-service', clientSecret: socialSecret, audience: 'mail-service' });
       const authForSocial = await postJson(tokenUrl, { clientId: 'social-service', clientSecret: socialSecret });
       check(notGranted.status === 403 && authForSocial.status === 403,
         `A client gets no token outside its allow-list (other target ${notGranted.status}, Auth ${authForSocial.status})`);
@@ -2388,7 +2436,7 @@ const smokeE2e = (() => {
         if (value) secrets.push(value);
         return { status: response.status, json, claims: value ? decodeJwtPart(value, 1) : {} };
       };
-      for (const [clientId, clientSecret, audience, scope] of [['social-service', socialSecret, 'user-service', 'events:ingest privacy:read'],
+      for (const [clientId, clientSecret, audience, scope] of [['social-service', socialSecret, 'user-service', 'events:ingest privacy:read users:status:read'],
         ['library-service', librarySecret, 'user-service', 'events:ingest privacy:read'],
         ['hardware-service', hardwareSecret, 'user-service', 'privacy:read'],
         ['review-service', reviewSecret, 'user-service', 'events:ingest']]) {
@@ -2410,12 +2458,12 @@ const smokeE2e = (() => {
       // Review ve Performance entegrasyonu: game -> review (özet okuma), hardware -> performance (cihaz doğrulama, hesaba bağlı).
       const rating = await targetToken({ clientId: 'game-service', clientSecret: gameSecret, audience: 'review-service' });
       check(rating.status === 200 && [].concat(rating.claims.aud).join() === 'review-service' && rating.claims.sub === 'svc:game-service'
-        && rating.claims.scope === 'rating-summaries:read' && !('account_id' in rating.claims),
+        && rating.claims.scope === 'game-identity:finalize game-identity:prepare game-identity:read game-references:read rating-summaries:read' && !('account_id' in rating.claims),
       `game-service: review-service token scope ${rating.claims.scope}, no account binding`);
       const deviceVerify = await targetToken({ clientId: 'hardware-service', clientSecret: hardwareSecret, audience: 'performance-service', accountId: claims.sub });
       const deviceVerifyUnbound = await targetToken({ clientId: 'hardware-service', clientSecret: hardwareSecret, audience: 'performance-service' });
       check(deviceVerify.status === 200 && [].concat(deviceVerify.claims.aud).join() === 'performance-service'
-        && deviceVerify.claims.sub === 'svc:hardware-service' && deviceVerify.claims.scope === 'devices:verify'
+        && deviceVerify.claims.sub === 'svc:hardware-service' && deviceVerify.claims.scope === 'devices:verify summary:read'
         && deviceVerify.claims.account_id === claims.sub && deviceVerifyUnbound.status === 400,
       `hardware-service: devices:verify token bound to one active account (without account ${deviceVerifyUnbound.status})`);
 
@@ -2542,7 +2590,7 @@ const smokeE2e = (() => {
 })();
 // #endregion e2e-auth
 
-export const { isolatedEnvironment, CookieJar, scrub, requireFreshJar, deletionFixtureEnvironment, deletionFixturePending, captureCommand, runHardwareAuthE2e } = hardwareE2e;
+export const { isolatedEnvironment, CookieJar, scrub, accountPassword, requireFreshJar, deletionFixtureEnvironment, deletionFixturePending, captureCommand, runHardwareAuthE2e } = hardwareE2e;
 export const { runPerformanceAuthE2e } = performanceE2e;
 export const { fixtureToken, runGameReviewE2e } = gameReviewE2e;
 export const { runGameAuthE2e } = gameAuthE2e;
@@ -2554,7 +2602,7 @@ export const { decodeJwtPart, runAuthSmoke } = smokeE2e;
 // Yalnız mevcut ltz-dev: gerçek Auth/Gateway/Library/Game HTTP kabul testi.
 // Parola/token/OTP yalnız bellektedir. ENV dosyaları okunmaz, Auth DB'sine SQL gönderilmez.
 async function libraryPhase1E2e() {
-  const { CookieJar } = hardwareE2e;
+  const { CookieJar, accountPassword } = hardwareE2e;
   const gateway = 'http://127.0.0.1:5080';
   const mailpit = 'http://127.0.0.1:8025';
   const origin = 'http://localhost:5001';
@@ -2634,7 +2682,7 @@ async function libraryPhase1E2e() {
   async function register(label) {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const account = { label, email: 'lib_' + suffix + '@example.test', username: 'lib_' + suffix,
-      password: randomBytes(36).toString('base64url'), jar: new CookieJar() };
+      password: accountPassword(), jar: new CookieJar() };
     accounts.push(account);
     await request(label + ' register', '/api/v1/auth/register', 202, { method: 'POST',
       body: { email: account.email, username: account.username, password: account.password } });
@@ -3342,12 +3390,14 @@ async function accountsCommand(argv) {
     for (const flag of flags) if (!UP_FLAGS.has(flag)) fail(`Bilinmeyen seçenek: ${flag}`);
     const named = args.filter((arg) => !arg.startsWith("--"));
     const targets = named.length > 0 ? named : DEFAULT_SERVICES;
-    const composeArgs = ["compose", "-p", PROJECT, "--env-file", ".env.dev", "--profile", "dev-mail", "up", "-d", ...(flags.has("--no-build") ? [] : ["--build"]), ...targets];
+    const compose = composeArgs(".env.dev");
+    const groups = flags.has("--no-build") ? [] : buildGroups(targets);
+    const commands = [...groups.map((group) => [...compose, "build", ...group]), [...compose, "up", "-d", "--no-build", ...targets]];
     const waitFor = MUST_BE_HEALTHY.filter((name) => targets.includes(name));
     const seeding = !flags.has("--no-seed") && MUST_BE_HEALTHY.every((name) => waitFor.includes(name));
 
     if (flags.has("--dry-run")) {
-      console.log(`docker ${composeArgs.join(" ")}`);
+      for (const command of commands) console.log(`docker ${command.join(" ")}`);
       console.log(`sağlık beklenir: ${waitFor.join(", ") || "(yok)"}`);
       console.log(seeding ? "ardından: hesap oluşturma (seed)" : "hesap oluşturma: atlanır");
       return;
@@ -3356,8 +3406,10 @@ async function accountsCommand(argv) {
     guardTarget();
 
     console.log("\n▶ Servisler başlatılıyor");
-    const compose = spawnSync("docker", composeArgs, { cwd: root, stdio: "inherit" });
-    if (compose.status !== 0) fail("docker compose başarısız oldu (yukarıdaki çıktıya bak).");
+    for (const command of commands) {
+      const result = spawnSync("docker", command, { cwd: root, stdio: "inherit" });
+      if (result.status !== 0) fail("docker compose başarısız oldu (yukarıdaki çıktıya bak).");
+    }
 
     console.log("\n▶ Sağlık bekleniyor");
     const deadline = Date.now() + 240_000;
@@ -3740,7 +3792,7 @@ async function devCommand(argv) {
   }
 
   function compose(args, options = {}) {
-    return spawnSync("docker", ["compose", "-p", PROJECT, "--env-file", ".env.dev", "--profile", "dev-mail", ...args], {
+    return spawnSync("docker", [...composeArgs(".env.dev"), ...args], {
       cwd: root,
       stdio: "inherit",
       ...options
@@ -3789,6 +3841,11 @@ async function devCommand(argv) {
     process.exit(0);
   }
 
+  if (command === "rebuild") {
+    await rebuild();
+    return;
+  }
+
   // ---------------------------------------------------------------- start (varsayılan)
   const TOTAL = 5;
 
@@ -3835,6 +3892,49 @@ async function devCommand(argv) {
   await startFrontend();
 
   // ---------------------------------------------------------------- adımlar
+  /** Yalnız istenen (ya da değişikliklerden etkilenen ve kurulu olan) servisleri derler ve yeniler; diğer konteynerlere dokunmaz. */
+  async function rebuild() {
+    if (!existsSync(ENV_DEV) && !dryRun) fail(".env.dev yok. Kurmak için: node ops/dev.mjs");
+    const targets = flags.has("--changed") ? changedTargets(rest[0] ?? "HEAD") : [...new Set(rest)];
+    if (targets.length === 0) return;
+    const notBuilt = targets.filter((name) => !isJavaService(name));
+    if (notBuilt.length > 0) fail(`İmajı derlenmeyen servis: ${notBuilt.join(", ")}`);
+    const commands = [...buildGroups(targets).map((group) => ["build", ...group]), ["up", "-d", "--no-deps", "--no-build", ...targets]];
+    if (dryRun) {
+      for (const args of commands) console.log(`(kuru çalıştırma) docker compose ${args.join(" ")}`);
+      return;
+    }
+    const available = composeServices();
+    const unknown = targets.filter((name) => !available.includes(name));
+    if (unknown.length > 0) fail(`Bilinmeyen servis: ${unknown.join(", ")}. Olanlar: ${available.filter(isJavaService).join(", ")}`);
+    const before = new Map(targets.map((name) => [name, containerId(name)]));
+    for (const args of commands) if (compose(args).status !== 0) fail("docker compose başarısız oldu (yukarıdaki çıktıya bak).");
+    const renewed = targets.filter((name) => containerId(name) !== before.get(name));
+    for (const name of targets) if (!renewed.includes(name)) console.log(`  = ${name}: imaj aynı, konteyner yenilenmedi`);
+    if (renewed.length > 0 && (await reportServices(renewed)) > 0) process.exitCode = 1;
+  }
+
+  /** `reference` ile çalışma alanı arasındaki farkın (izlenmeyen dosyalar dahil) etkilediği ve konteyneri kurulu olan servisler. */
+  function changedTargets(reference) {
+    const git = (args) => {
+      const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      if (result.status !== 0) fail(`git ${args[0]} başarısız: ${result.stderr.trim()}`);
+      return result.stdout.split("\0").filter(Boolean);
+    };
+    const files = [...git(["diff", "--name-only", "--no-renames", "-z", reference, "--"]), ...git(["ls-files", "--others", "--exclude-standard", "-z"])];
+    const affected = affectedServices(files, composeServices().filter(isJavaService));
+    const targets = affected.filter((name) => containerId(name) !== "");
+    const skipped = affected.filter((name) => !targets.includes(name));
+    console.log(`Etkilenen servisler (${reference}): ${affected.join(", ") || "yok"}`);
+    if (skipped.length > 0) console.log(`  Konteyneri olmadığı için atlandı: ${skipped.join(", ")}`);
+    return targets;
+  }
+
+  function containerId(name) {
+    const result = spawnSync("docker", ["inspect", "-f", "{{.Id}}", `${PROJECT}-${name}-1`], { encoding: "utf8" });
+    return result.status === 0 ? result.stdout.trim() : "";
+  }
+
   /** `--all` veya `--with=hardware-service` ile Hardware servisi isteniyor mu? (kuru çalıştırmada da doğru cevap verir) */
   function wantsHardware() {
     return flags.has("--all") || withServices.includes("hardware-service");
@@ -3904,7 +4004,7 @@ async function devCommand(argv) {
 
   /** Compose'taki tüm servis adları (profil dahil). */
   function composeServices() {
-    const result = spawnSync("docker", ["compose", "-p", PROJECT, "--env-file", existsSync(ENV_DEV) ? ".env.dev" : ".env.example", "--profile", "dev-mail", "config", "--services"], { cwd: root, encoding: "utf8" });
+    const result = spawnSync("docker", [...composeArgs(existsSync(ENV_DEV) ? ".env.dev" : ".env.example"), "config", "--services"], { cwd: root, encoding: "utf8" });
     return result.status === 0 ? result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [];
   }
 
@@ -3944,9 +4044,9 @@ async function devCommand(argv) {
     return { status, exit: Number(exit), oom: oom === "true", started: /Started \w+Application/.test(`${logs.stdout ?? ""}${logs.stderr ?? ""}`) };
   }
 
-  /** Ek servislerin hazır olmasını bekler (en çok 4 dk) ve her birini raporlar; hata kurulumu durdurmaz, çekirdek çalışmaya devam eder. */
+  /** Servislerin hazır olmasını bekler (en çok 4 dk), her birini raporlar ve ayağa kalkmayanların sayısını döndürür; kurulumu durdurmaz. */
   async function reportServices(names) {
-    console.log(`  Ek servisler bekleniyor (${names.length}) …`);
+    console.log(`  Servisler bekleniyor (${names.length}) …`);
     const deadline = Date.now() + 240_000;
     const pending = new Set(names);
     const results = new Map();
@@ -3973,7 +4073,8 @@ async function devCommand(argv) {
         console.log(`  ✗ ${name}: ${result}. İncele: docker compose -p ${PROJECT} logs ${name} --tail 50`);
       }
     }
-    if (broken > 0) console.log(`  ! ${broken} servis ayağa kalkmadı; çekirdek (giriş, kayıt, profil) çalışmaya devam eder.`);
+    if (broken > 0) console.log(`  ! ${broken} servis ayağa kalkmadı; diğer servisler çalışmaya devam eder.`);
+    return broken;
   }
 
   async function configureMail() {
@@ -4061,6 +4162,7 @@ const HELP_TEXT = `LTZ yerel geliştirme aracı (node ops/dev.mjs)
 Kurulum ve günlük kullanım
   node ops/dev.mjs [--no-frontend --no-mail --no-build --no-services --no-catalog --skip-keys --dry-run --with=a,b --all --force]
   node ops/dev.mjs stop | reset | status
+  node ops/dev.mjs rebuild <servis…> | --changed [git başvurusu] [--dry-run]
   node ops/dev.mjs mail on|off|status [--file <yol>]
 
 Alt komutlar
@@ -4069,7 +4171,7 @@ Alt komutlar
   node ops/dev.mjs accounts up|seed|list|totp <ad>
   node ops/dev.mjs site-url <adres> [--production]
 
-Gerçek-HTTP kabul testleri (yalnız geçici kaynaklar; gerçek ENV okunmaz)
+Gerçek-HTTP kabul testleri (geçici kaynaklar; gerçek ENV okunmaz. İSTİSNA: library çalışan ltz-dev yığınını kullanır)
   node ops/dev.mjs e2e hardware [--with-user]
   node ops/dev.mjs e2e performance | auth | game-auth | game-community | game-review | library
   node ops/dev.mjs e2e game-provider-pilot --allow-env-files [--itad]   # YALNIZ bu komut .env/.env.dev okur

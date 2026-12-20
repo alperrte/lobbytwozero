@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Objects;
+import java.util.concurrent.Semaphore;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -38,7 +39,14 @@ public class DealImageSanitizer {
     private static final String MIME_PNG = "image/png";
     private static final String MIME_JPEG = "image/jpeg";
 
+    /**
+     * Aynı anda çözülen en çok görsel. 12 MP bir PNG çözülürken ~150 MB heap ister; yükleme yolu DB havuzuyla zaten
+     * sınırlıdır ama bağlantı önizlemesi değildir. Heap taşarsa ImageIO geçerli görseli bozuk sayar.
+     */
+    static final int MAX_CONCURRENT_IMAGES = 2;
+
     private final int maxBytes;
+    final Semaphore slots = new Semaphore(MAX_CONCURRENT_IMAGES, true);
 
     /**
      * Dosya sınırının tek kaynağı {@code spring.servlet.multipart.max-file-size} değeridir; multipart
@@ -75,12 +83,13 @@ public class DealImageSanitizer {
     }
 
     /**
-     * Sıra: boş/boyut kontrolü, içerikten okuyucu seçimi (yalnız JPEG/PNG), boyut doğrulaması, çözme ve
+     * Sıra: boş/boyut kontrolü, işleme sırası, içerikten okuyucu seçimi (yalnız JPEG/PNG), boyut doğrulaması, çözme ve
      * yeniden kodlama. Çözme veya okuma hatası CORRUPT sayılır; tanımlı ret nedenleri aynen yukarı iletilir.
      */
     public SanitizedImage sanitize(byte[] upload) {
         if (upload == null || upload.length == 0) throw new HardwareInvalidImageException(HardwareInvalidImageReason.EMPTY);
         if (upload.length > maxBytes) throw new HardwareInvalidImageException(HardwareInvalidImageReason.TOO_LARGE);
+        slots.acquireUninterruptibly();
         try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(upload))) {
             ImageReader reader = pickReader(input);
             try {
@@ -92,6 +101,8 @@ public class DealImageSanitizer {
             throw exception;
         } catch (IOException | RuntimeException exception) {
             throw new HardwareInvalidImageException(HardwareInvalidImageReason.CORRUPT, exception);
+        } finally {
+            slots.release();
         }
     }
 
