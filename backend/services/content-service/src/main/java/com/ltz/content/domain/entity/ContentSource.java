@@ -47,7 +47,14 @@ public class ContentSource {
 	@Column(name = "sort_order", nullable = false, updatable = false)
 	private int sortOrder;
 
+	/**
+	 * Başlık ve bağlantı ayrı ayrı isteğe bağlıdır, ama ikisi birden boş olamaz (V202 `ck_content_sources_nonempty`).
+	 * Kural burada da korunur: boş kaynak veritabanı hatası (500) yerine kaydedilmeden reddedilir.
+	 */
 	public static ContentSource of(UUID contentId, String title, String url, LocalDate sourceDate, int sortOrder) {
+		if (title == null && url == null) {
+			throw new IllegalArgumentException("A source needs a title or a link");
+		}
 		ContentSource source = new ContentSource();
 		source.contentId = contentId;
 		source.title = title;
