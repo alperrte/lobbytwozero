@@ -7,6 +7,58 @@ const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 const contentId = "0198a3c2-9999-7d44-9a55-3f1c2b4d5e66";
 const game = { gameId, title: "GAME-11 Test Oyunu", origin: "INTERNAL", metadataCompleteness: "PARTIAL", coverUrl: null };
 
+test("Oyuna dair sekmelerinde uzun listeden boş içeriğe geçmek kenar çubuğunu kaydırmaz", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route("http://localhost:5080/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const headers = { "Access-Control-Allow-Origin": "http://localhost:5101", "Access-Control-Allow-Credentials": "true" };
+    const reply = (json: unknown, status = 200) => route.fulfill({ json, status, headers });
+    if (url.pathname === `/api/v1/game/games/${gameId}`) {
+      return reply({
+        game, description: "Katalogdan alınan oyun açıklaması.", releaseDate: null,
+        metadata: { developers: [], publishers: [], languages: [], genres: [], platforms: [] },
+      });
+    }
+    if (url.pathname.endsWith("/modules/ACHIEVEMENTS")) {
+      const items = Array.from({ length: 20 }, (_, index) => ({
+        id: String(index), title: `Başarım ${index + 1}`, hidden: false,
+      }));
+      return reply({ gameId, type: "ACHIEVEMENTS", state: "AVAILABLE", items, page: 0, size: 20, totalElements: items.length });
+    }
+    if (url.pathname.includes("/modules/")) {
+      const type = url.pathname.split("/").at(-1);
+      return reply({ gameId, type, state: "EXTERNAL", contentSource: {
+        service: "COMMUNITY", listPath: `/api/v1/community/games/${gameId}/content?type=${type}&page=0&size=20`,
+      } });
+    }
+    if (url.pathname === `/api/v1/community/games/${gameId}/content`) {
+      return reply({ gameId, type: url.searchParams.get("type"), items: [], page: 0, size: 20, totalElements: 0 });
+    }
+    return reply({ status: 404 }, 404);
+  });
+
+  await page.goto(`/tr/oyunlar/${gameId}`);
+  await expect(page.getByRole("heading", { name: "Başarım 20", exact: true })).toBeVisible();
+  const modules = page.getByRole("group", { name: "Oyuna dair", exact: true });
+  await modules.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+  const rail = page.locator("#app-sidebar [data-rail]");
+  const before = await rail.boundingBox();
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  expect(before).not.toBeNull();
+
+  for (const [label, type] of [["Rehberler", "GUIDES"], ["Easter egg’ler", "EASTER_EGGS"], ["Oyuncu deneyimleri", "EXPERIENCES"]]) {
+    const tab = modules.getByRole("button", { name: label, exact: true });
+    const loaded = page.waitForResponse((response) =>
+      response.url().includes(`/content?type=${type}&`) && response.ok());
+    await tab.click();
+    await loaded;
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("heading", { name: "Başarım 20", exact: true })).toHaveCount(0);
+    await expect.poll(() => rail.boundingBox()).toEqual(before);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  }
+});
+
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
   test(`Game → Community liste/detay ve kesinti akışı (${viewport.width})`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -47,6 +99,15 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     unavailable = false;
     await page.getByRole("button", { name: "Tekrar dene", exact: true }).click();
     await expect(page.getByRole("button", { name: "Başlangıç rehberi", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Easter egg’ler", exact: true }).click();
+    const share = page.getByRole("button", { name: "Easter Egg paylaş", exact: true });
+    await expect(page.getByLabel("Keşfin açıklaması", { exact: true })).toHaveCount(0);
+    await share.click();
+    const dialog = page.getByRole("dialog", { name: "Easter Egg paylaş" });
+    await expect(dialog.getByLabel("Keşfin açıklaması", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(share).toBeFocused();
     if (viewport.width > 1000) {
       await page.getByRole("button", { name: "Dil: Türkçe" }).click();
       await page.getByRole("menuitemradio", { name: "English" }).click();
