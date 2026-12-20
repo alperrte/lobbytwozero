@@ -236,11 +236,22 @@ LTZ'nin dünyası **mikroservislerden** oluşur. Web istemcisi tüm isteklerini 
 
 Bütün proje tek komutla açılır: 17 backend servisi ve API Gateway, PostgreSQL, Mailpit ve frontend, dev profilinde Docker'da çalışır.
 
+**Gereksinimler:** Git, Node 24.7+ ve Docker Desktop (çalışır durumda; Docker'a en az ~9 GB bellek ayrılmış olmalı, Settings > Resources). Java, Maven veya npm kurmana gerek yok; derleme Docker içinde yapılır.
+
+**1. Repoyu indir ve klasörüne gir:**
+
+```powershell
+git clone https://github.com/alperrte/lobbytwozero.git
+cd lobbytwozero
+```
+
+**2. Repo kökünde başlatıcıyı çalıştır:**
+
 ```powershell
 node start.mjs
 ```
 
-**Gereksinimler:** Docker Desktop (çalışır durumda; Docker'a en az ~9 GB bellek ayrılmış olmalı, Settings > Resources) ve Node 24.7+.
+Çalıştırman gereken tek dosya kökteki `start.mjs`'dir; `ops/` altındaki diğer `.mjs` betiklerini o kendisi çağırır. İlk çalıştırmada imajlar derlendiği için birkaç dakika sürer. Sonraki açılışlarda da aynı komutu kullan: dolu anahtarlar korunur, yalnız eksikler sorulur.
 
 Betik sırasıyla şunları yapar:
 
