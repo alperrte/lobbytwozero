@@ -26,26 +26,35 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** Negatif olmayan sonlu sayı; değilse 0. */
 function count(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
+/** Sonlu sayı; değilse `null`. */
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** Boş olmayan metin; değilse `null`. */
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+/** Okunabilir tarih dizesi; değilse `null`. */
 function date(value: unknown): string | null {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 }
 
+/** Dizi; değilse boş dizi. */
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** İnceleme puanının en yüksek değeri; 0–5 dışındaki değer gösterilmez. */
+const RATING_MAX = 5;
+
+/** Kimlik (UUID) biçimi; uymayan kimlikli kayıt yok sayılır. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Kendi koleksiyonunun sayıları. */
@@ -54,6 +63,7 @@ export async function getLibraryStats(signal?: AbortSignal): Promise<LibraryStat
   return { total: count(r.totalGames), favorite: count(r.favoriteGames), completed: count(r.completedGames) };
 }
 
+/** Arkadaş listesinin ilk sayfasında istenen kayıt sayısı. */
 export const FRIENDS_LIMIT = 50;
 
 /** Kendi arkadaş listenin ilk sayfası (en yeni arkadaşlık önce). Toplam sayı verilmez, yalnız "daha var" bilgisi. */
@@ -68,6 +78,7 @@ export async function getFriends(signal?: AbortSignal): Promise<FriendsPage> {
   return { items, hasMore: typeof r.nextCursor === "string" && r.nextCursor !== "" };
 }
 
+/** Profilde gösterilen son gönderi sayısı. */
 export const RECENT_POSTS_LIMIT = 5;
 
 /** Bir oyuncunun son herkese açık gönderileri (kendi hesabında moderasyonla gizlenenler de gelir ve işaretlenir). */
@@ -101,14 +112,17 @@ export async function getRecentPosts(userId: string, signal?: AbortSignal): Prom
 /** Aktivite sekmesinde her türden gösterilen en yeni kayıt sayısı; tamamı sahibinin yönetim sayfasındadır. */
 export const ACTIVITY_LIMIT = 5;
 
+/** Değer izin verilen listede ise döner; değilse `null`. */
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | null {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : null;
 }
 
+/** Geçerli UUID ise döner; değilse `null`. */
 function uuid(value: unknown): string | null {
   return typeof value === "string" && UUID.test(value) ? value : null;
 }
 
+/** Toplam sayı: negatif olmayan sonlu sayı; bilinmiyorsa `null` (0 uydurulmaz). */
 function totalOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -166,7 +180,7 @@ export async function getMyHardwareReviews(signal?: AbortSignal): Promise<Activi
         id,
         productId,
         body: text(item.body),
-        rating: rating !== null && rating >= 0 && rating <= 5 ? rating : null,
+        rating: rating !== null && rating >= 0 && rating <= RATING_MAX ? rating : null,
         hidden: item.status === "HIDDEN",
         createdAt: date(item.createdAt)
       }
@@ -227,6 +241,7 @@ export async function deleteMyReview(reviewId: string, version: number): Promise
   });
 }
 
+/** Sunucudan kabul edilen bilgisayar türleri; başkası yok sayılır. */
 const computerTypes: readonly ComputerType[] = ["DESKTOP", "LAPTOP", "OTHER"];
 
 /** Kayıtlı bilgisayarlarının özeti (Hardware). */

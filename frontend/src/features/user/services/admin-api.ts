@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { normalizeSearch } from "./players-api";
 import { userRequest } from "./user-http";
@@ -12,8 +13,10 @@ export type AdminProfileHit = {
   memberSince: string | null;
 };
 
+/** Kullanıcı kimliği (UUID) biçimi; uymayan kimlik için istek atılmaz. */
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Boş olmayan metin; değilse `null`. */
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
@@ -46,7 +49,7 @@ export function toAdminProfileHits(body: unknown): AdminProfileHit[] {
 export async function searchAdminProfiles(query: string, signal?: AbortSignal): Promise<AdminProfileHit[]> {
   const value = normalizeSearch(query.trim().replace(/^@/, ""));
   if (value === null) {
-    throw new ApiHttpError(400, { code: "INVALID_SEARCH_QUERY" });
+    throw new ApiHttpError(HTTP_STATUS.BAD_REQUEST, { code: "INVALID_SEARCH_QUERY" });
   }
   return toAdminProfileHits(
     await userRequest<unknown>(`/api/v1/user/admin/profiles/search?q=${encodeURIComponent(value)}`, { signal })

@@ -14,12 +14,15 @@ import {
 import type { PlayerCard } from "../types/activity.types";
 import { userRequest } from "./user-http";
 
+/** User medya uçlarının yol öneki; yalnız bu önekle başlayan görsel yolu kabul edilir. */
 const MEDIA_PREFIX = "/api/v1/user/media/";
 
+/** Boş olmayan metin; değilse `null`. */
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+/** User medya yolu ise döner (`..` içeren yol reddedilir); değilse `null`. */
 function mediaPath(value: unknown): `/${string}` | null {
   return typeof value === "string" && value.startsWith(MEDIA_PREFIX) && !value.includes("..")
     ? (value as `/${string}`)
@@ -42,10 +45,12 @@ function isoDate(value: unknown): string | null {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 }
 
+/** Dizideki metin öğeleri; dizi değilse boş dizi. */
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+/** Başka okuyucuların (açık profil) aynı liste okumasını kullanması için. */
 export const toStringList = strings;
 
 /** Oyuncu tipi listesini yalnız bilinen değerlere süzer. */
@@ -71,16 +76,19 @@ export function toMyProfile(body: unknown): MyProfile {
   };
 }
 
+/** Kendi profilini getirir. */
 export async function getMyProfile(signal?: AbortSignal): Promise<MyProfile> {
   return toMyProfile(await userRequest<unknown>("/api/v1/user/me", { signal }));
 }
 
+/** Profili günceller; yalnız gönderilen alanlar değişir. Sürüm uyuşmazsa sunucu 409 döner. */
 export async function updateMyProfile(update: MyProfileUpdate, signal?: AbortSignal): Promise<MyProfile> {
   return toMyProfile(
     await userRequest<unknown>("/api/v1/user/me/profile", { method: "PATCH", json: update, signal })
   );
 }
 
+/** Avatar ya da kapak görselini ham gövdeyle yükler ve güncel profili döner. */
 export async function uploadMyImage(kind: ImageKind, file: File, signal?: AbortSignal): Promise<MyProfile> {
   return toMyProfile(
     await userRequest<unknown>(`/api/v1/user/me/${kind}`, {
@@ -91,12 +99,18 @@ export async function uploadMyImage(kind: ImageKind, file: File, signal?: AbortS
   );
 }
 
+/** Avatar ya da kapak görselini kaldırır. */
 export async function removeMyImage(kind: ImageKind, signal?: AbortSignal): Promise<void> {
   await userRequest<void>(`/api/v1/user/me/${kind}`, { method: "DELETE", signal });
 }
 
+/** Toplu kart ucunun istek başına kabul ettiği en fazla kimlik sayısı. */
+const PROFILE_CARDS_BATCH_LIMIT = 50;
+
+/** Kullanıcı kimliği (UUID) biçimi; uymayan kimlik toplu isteğe eklenmez. */
 const USER_ID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+/** Özetin bir bölümünü okur; sayı yalnız `AVAILABLE` iken ve geçerliyse doludur. */
 function section(value: unknown, countKey: string): CountSection {
   const r = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const status: SectionStatus =
@@ -160,7 +174,7 @@ export function toPlayerCards(body: unknown): PlayerCard[] {
  * olan hesaplar sunucuda sessizce atlanır, bu yüzden dönen liste girdiden kısa olabilir.
  */
 export async function getProfileCards(userIds: readonly string[], signal?: AbortSignal): Promise<PlayerCard[]> {
-  const ids = [...new Set(userIds)].filter((id) => USER_ID.test(id)).slice(0, 50);
+  const ids = [...new Set(userIds)].filter((id) => USER_ID.test(id)).slice(0, PROFILE_CARDS_BATCH_LIMIT);
   if (ids.length === 0) {
     return [];
   }

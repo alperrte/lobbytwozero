@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
@@ -14,7 +15,7 @@ import { useCatalogLabels } from "../hooks/use-catalog-labels";
 import { useMyProfile } from "../hooks/use-my-profile";
 import { removeMyImage, updateMyProfile, uploadMyImage } from "../services/profile-api";
 import { emitProfileChanged } from "../services/profile-events";
-import { DISPLAY_NAME_MAX, type ImageKind, type MyProfile, type PlayerType } from "../types/profile.types";
+import { BIO_MAX, DISPLAY_NAME_MAX, DISPLAY_NAME_MIN, type ImageKind, type MyProfile, type PlayerType } from "../types/profile.types";
 import { CountrySelect } from "./country-select";
 import { EDIT_SECTIONS, type EditSection } from "./edit-sections";
 import { OptionPicker } from "./option-picker";
@@ -39,8 +40,16 @@ import {
 /** Düzenleme bölümlerinin menü ve kart simgeleri. */
 const SECTION_ICONS: Record<EditSection, IconName> = { images: "image", info: "user", prefs: "gamepad" };
 
-const MAX_BYTES: Record<ImageKind, number> = { avatar: 2 * 1024 * 1024, cover: 4 * 1024 * 1024 };
+/** Bir megabayttaki bayt sayısı. */
+const BYTES_PER_MB = 1024 * 1024;
+
+/** Görsel türü başına dosya boyutu üst sınırı; aşan dosya sunucuya gönderilmeden reddedilir. */
+const MAX_BYTES: Record<ImageKind, number> = { avatar: 2 * BYTES_PER_MB, cover: 4 * BYTES_PER_MB };
+/** Yüklenebilen görsel türleri; sunucunun kabul ettiği listeyle aynıdır. */
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif"];
+
+/** Ülke alanı: ISO 3166-1 alfa-2 biçiminde iki harfli kod (ör. `TR`). */
+const COUNTRY_CODE = /^[A-Za-z]{2}$/;
 
 const inputClass =
   "min-h-11 w-full rounded-control border border-control-border bg-surface px-3 text-text-primary placeholder:text-text-secondary";
@@ -54,15 +63,15 @@ function errorKey(error: unknown): string {
   }
   if (error.status === 0) return "network";
   if (error.code === "CONCURRENT_MODIFICATION") return "conflict";
-  if (error.status === 413) return "tooLarge";
-  if (error.status === 415) return "unsupported";
-  if (error.status === 429) return "rateLimited";
-  if (error.status === 503) return "busy";
+  if (error.status === HTTP_STATUS.PAYLOAD_TOO_LARGE) return "tooLarge";
+  if (error.status === HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE) return "unsupported";
+  if (error.status === HTTP_STATUS.TOO_MANY_REQUESTS) return "rateLimited";
+  if (error.status === HTTP_STATUS.SERVICE_UNAVAILABLE) return "busy";
   if (error.code === "INVALID_DISPLAY_NAME") return "displayName";
   if (error.code === "DISPLAY_NAME_NOT_ALLOWED") return "displayNameNotAllowed";
   if (error.code === "BIO_NOT_ALLOWED") return "bioNotAllowed";
   if (error.code === "INVALID_IMAGE" || error.code === "INVALID_IMAGE_DIMENSIONS") return "invalidImage";
-  if (error.status === 400) return "invalid";
+  if (error.status === HTTP_STATUS.BAD_REQUEST) return "invalid";
   return "generic";
 }
 
@@ -89,6 +98,7 @@ export function ProfileEditForm() {
   );
 }
 
+/** Formda düzenlenen, henüz kaydedilmemiş profil alanları. */
 type Draft = {
   displayName: string;
   bio: string;
@@ -98,8 +108,10 @@ type Draft = {
   platforms: string[];
 };
 
+/** Kaydetme onayında listelenen değişmiş alan adları. */
 type ChangedField = "displayName" | "bio" | "country" | "playerTypes" | "genres" | "platforms";
 
+/** Sunucudaki profilden formun başlangıç taslağını üretir (boş alanlar boş metin olur). */
 function draftOf(profile: MyProfile): Draft {
   return {
     displayName: profile.displayName ?? "",
@@ -111,6 +123,7 @@ function draftOf(profile: MyProfile): Draft {
   };
 }
 
+/** İki listenin sıradan bağımsız aynı öğeleri içerip içermediği. */
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
 
 /** Kayıtlı profille taslak arasındaki farklı alanlar (boşluklar ve ülke büyük/küçük harfi sunucu gibi normalleştirilir). */
@@ -125,8 +138,13 @@ export function changedFields(saved: Draft, draft: Draft): ChangedField[] {
   return changed;
 }
 
+/** Açık onay penceresi: kaydet, vazgeç ya da yok. */
 type Dialog = "save" | "discard" | null;
 
+/**
+ * Profil bilgileri formu: görünen ad, biyografi, ülke, oyuncu tipi, tür ve platform. Alanlar sunucu kurallarıyla
+ * istemcide de doğrulanır; kaydetmeden önce değişen alanlar onaya sunulur.
+ */
 function EditFields({ initial }: { initial: MyProfile }) {
   const t = useTranslations("Profile");
   const te = useTranslations("Profile.errors");
@@ -179,12 +197,12 @@ function EditFields({ initial }: { initial: MyProfile }) {
     const length = Array.from(name).length;
     // Kayıtlı (eski kurallarla 32'ye kadar) ad değiştirilmeden gönderilebilir; yalnız yeni ad sınıra uymalı.
     const nameChanged = name !== (profile.displayName ?? "");
-    if (nameChanged && name !== "" && (length < 2 || length > DISPLAY_NAME_MAX)) {
+    if (nameChanged && name !== "" && (length < DISPLAY_NAME_MIN || length > DISPLAY_NAME_MAX)) {
       setNameError(te("displayName"));
       return;
     }
     setNameError(null);
-    if (country.trim() !== "" && !/^[A-Za-z]{2}$/.test(country.trim())) {
+    if (country.trim() !== "" && !COUNTRY_CODE.test(country.trim())) {
       setFieldError(t("errors.country"));
       return;
     }
@@ -323,7 +341,7 @@ function EditFields({ initial }: { initial: MyProfile }) {
                 id={ids.bio}
                 className={cn(inputClass, "min-h-28 py-2")}
                 value={bio}
-                maxLength={500}
+                maxLength={BIO_MAX}
                 onChange={(event) => setBio(event.target.value)}
               />
             </Field>
@@ -439,6 +457,7 @@ function EditFields({ initial }: { initial: MyProfile }) {
   );
 }
 
+/** Etiket, ipucu ve hata metni olan form alanı kabı; hata metni `role="alert"` ile ekran okuyucuya duyurulur. */
 function Field({
   label,
   htmlFor,
@@ -468,6 +487,7 @@ function Field({
   );
 }
 
+/** Avatar ve kapak görseli yükleme/kaldırma kartı. Tür ve boyut önce istemcide denetlenir; kaldırma onay ister. */
 function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (profile: MyProfile) => void }) {
   const t = useTranslations("Profile");
   const locale = useLocale();
@@ -586,6 +606,7 @@ function ImagesCard({ profile, onChange }: { profile: MyProfile; onChange: (prof
   );
 }
 
+/** Bir görsel türünün "Yükle/Değiştir" ve "Kaldır" düğmeleri; dosya seçici gizli bir `input` üzerinden açılır. */
 function ImageButtons({
   kind,
   hasImage,

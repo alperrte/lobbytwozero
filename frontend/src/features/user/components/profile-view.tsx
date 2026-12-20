@@ -57,6 +57,10 @@ export function ProfileView() {
   );
 }
 
+/**
+ * Yüklenmiş kendi profilin: başlık, sekme çubuğu ve seçili sekmenin içeriği. Adreste `tab=posts` varsa "Gönderilerim"
+ * sekmesiyle açılır.
+ */
 function ProfileContent({
   accountId,
   profile,
@@ -136,6 +140,7 @@ function ProfileContent({
   );
 }
 
+/** Seçili sekmenin içeriğini çizer. */
 function TabBody({
   tab,
   accountId,
@@ -177,6 +182,7 @@ function TabBody({
   }
 }
 
+/** Profil yüklenirken gösterilen iskelet; `label` ekran okuyucuya duyurulur. */
 function ProfileSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="flex flex-col gap-6">

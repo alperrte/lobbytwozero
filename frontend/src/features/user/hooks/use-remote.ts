@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiHttpError } from "@/shared/lib/api/client";
 
+/** Uzak verinin durumu: istek yok, yükleniyor, hata (sunucu kodu) ya da hazır. */
 export type RemoteState<T> =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error"; code: string | undefined }
   | { status: "ready"; data: T };
 
+/** `useRemote` sonucu: durum ve yeniden deneme işlevi. */
 export type Remote<T> = { state: RemoteState<T>; retry: () => void };
 
 /**

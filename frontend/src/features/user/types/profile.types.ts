@@ -6,6 +6,7 @@ export type ProfileSummary = {
   avatarUrl: string | null;
 };
 
+/** Seçilebilir oyuncu tipleri; kodlar sunucudaki `PlayerType` ile aynıdır. */
 export const playerTypes = [
   "CASUAL",
   "COMPETITIVE",
@@ -20,6 +21,7 @@ export const playerTypes = [
   "SPEEDRUNNER",
   "HARDCORE"
 ] as const;
+/** Oyuncu tipi kodu. */
 export type PlayerType = (typeof playerTypes)[number];
 
 /** Bir profilde en çok kaç oyuncu tipi seçilir; sunucudaki `PlayerType.MAX_PER_PROFILE` ile aynıdır. */
@@ -30,6 +32,12 @@ export const MAX_PLAYER_TYPES = 5;
  * indirilmeden önce kaydedilmiş adlar değiştirilmedikçe geçerli kalır.
  */
 export const DISPLAY_NAME_MAX = 15;
+
+/** Görünen adın alt sınırı (karakter); sunucudaki `ProfileText.DISPLAY_NAME_MIN` ile aynıdır. */
+export const DISPLAY_NAME_MIN = 2;
+
+/** Biyografinin üst sınırı (karakter); sunucudaki `ProfileText.BIO_MAX` ile aynıdır. */
+export const BIO_MAX = 500;
 
 /** Profil görselinin iki boyutu (mutlak adres). `null`: görsel yok. */
 export type ProfileImage = { small: string; large: string };
@@ -51,6 +59,7 @@ export type MyProfile = {
   version: number;
 };
 
+/** Profil güncelleme gövdesi: `version` zorunlu, diğer alanlardan yalnız gönderilenler değişir. */
 export type MyProfileUpdate = {
   version: number;
   displayName?: string;
@@ -61,10 +70,12 @@ export type MyProfileUpdate = {
   favoritePlatforms?: string[];
 };
 
+/** Profil görseli türü: avatar ya da kapak. */
 export type ImageKind = "avatar" | "cover";
 
 /** Kaynak servisten gelen özetin durumu; sayı yalnız `AVAILABLE` iken doludur, uydurulmaz. */
 export type SectionStatus = "AVAILABLE" | "HIDDEN" | "UNAVAILABLE";
+/** Özetin bir bölümü: durum ve (yalnız `AVAILABLE` iken) sayı. */
 export type CountSection = { status: SectionStatus; count: number | null };
 
 /** `GET /api/v1/user/profiles/{userId}` içindeki `summary`: arkadaş, oyun koleksiyonu ve inceleme sayıları. */

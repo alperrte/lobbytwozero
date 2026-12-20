@@ -1,22 +1,30 @@
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import type { PlayerCard } from "../types/activity.types";
 import type { PublicDetails, PublicProfile, PublicSteam } from "../types/players.types";
 import { toPlayerCards, toPlayerTypes, toProfileImage, toProfileStats, toStringList } from "./profile-api";
 import { userRequest } from "./user-http";
 
+/** Kullanıcı kimliği (UUID) biçimi; uymayan kimlik için istek atılmaz. */
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Sunucudaki kullanıcı adı deseni; uymayan değer için istek atılmaz (sunucu da 404 verir). */
 const USERNAME = /^[A-Za-z0-9_]{3,20}$/;
 /** Steam profil adresi yalnız bu biçimde kabul edilir: https, steamcommunity.com, 17 haneli kimlik. */
 const STEAM_URL = /^https:\/\/steamcommunity\.com\/profiles\/\d{17}$/;
+/** Steam kimliği (SteamID64): 17 haneli sayı. */
+const STEAM_ID = /^\d{17}$/;
 
+/** Arama için en az karakter sayısı; daha kısa terimle istek atılmaz. */
 export const MIN_SEARCH_LENGTH = 2;
+/** Arama teriminin en fazla karakter sayısı. */
 export const MAX_SEARCH_LENGTH = 32;
 
+/** Nesne ise kayıt olarak döner; değilse boş kayıt. */
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** Boş olmayan metin; değilse `null`. */
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
@@ -24,11 +32,12 @@ function text(value: unknown): string | null {
 /** Steam bağlantısını doğrular; şüpheli adres (başka alan adı, http, kimlik uyuşmazlığı) yok sayılır. */
 function toSteam(value: unknown): PublicSteam | null {
   const r = record(value);
-  const steamId = typeof r.steamId === "string" && /^\d{17}$/.test(r.steamId) ? r.steamId : null;
+  const steamId = typeof r.steamId === "string" && STEAM_ID.test(r.steamId) ? r.steamId : null;
   const url = typeof r.profileUrl === "string" && STEAM_URL.test(r.profileUrl) ? r.profileUrl : null;
   return steamId && url && url.endsWith(`/${steamId}`) ? { steamId, profileUrl: url } : null;
 }
 
+/** Profilin ayrıntı bloğunu okur; blok yoksa (sahibi gizlemişse) `null`. */
 function toDetails(value: unknown): PublicDetails | null {
   if (typeof value !== "object" || value === null) {
     return null;
@@ -77,7 +86,7 @@ export async function getPublicProfile(key: string, signal?: AbortSignal): Promi
   if (USERNAME.test(value)) {
     return toPublicProfile(await userRequest<unknown>(`/api/v1/user/profiles/by-username/${value}`, { signal }));
   }
-  throw new ApiHttpError(404, { code: "PROFILE_NOT_FOUND" });
+  throw new ApiHttpError(HTTP_STATUS.NOT_FOUND, { code: "PROFILE_NOT_FOUND" });
 }
 
 /** Aramadan önce metni sunucu kuralına göre kırpar; çok kısa ya da çok uzunsa `null`. */
@@ -91,7 +100,7 @@ export function normalizeSearch(query: string): string | null {
 export async function searchPlayers(query: string, signal?: AbortSignal): Promise<PlayerCard[]> {
   const value = normalizeSearch(query);
   if (value === null) {
-    throw new ApiHttpError(400, { code: "INVALID_SEARCH_QUERY" });
+    throw new ApiHttpError(HTTP_STATUS.BAD_REQUEST, { code: "INVALID_SEARCH_QUERY" });
   }
   return toPlayerCards(await userRequest<unknown>(`/api/v1/user/search?q=${encodeURIComponent(value)}`, { signal }));
 }

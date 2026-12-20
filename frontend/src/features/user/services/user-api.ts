@@ -4,8 +4,10 @@ import type { ProfileSummary } from "../types/profile.types";
 /** HTTP istemcisi dışarıdan verilir (oturum yenileme politikası çağıranın katmanındadır; feature'lar birbirinin iç dosyasını almaz). */
 export type UserRequest = (path: "/api/v1/user/me", signal?: AbortSignal) => Promise<unknown>;
 
+/** User medya uçlarının yol öneki. */
 const MEDIA_PREFIX = "/api/v1/user/media/";
 
+/** Boşlukları kırpılmış, boş olmayan metin; değilse `null`. */
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
@@ -19,6 +21,7 @@ function mediaUrl(value: unknown): string | null {
   return isMediaPath(small) ? apiUrl(small) : null;
 }
 
+/** User medya yolu mu (`..` içeren yol reddedilir). */
 function isMediaPath(value: unknown): value is `/${string}` {
   return typeof value === "string" && value.startsWith(MEDIA_PREFIX) && !value.includes("..");
 }

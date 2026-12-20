@@ -103,6 +103,7 @@ export function PlayerSearch() {
   );
 }
 
+/** Arama sonuçları: boşsa açıklama, doluysa ekran okuyucuya da duyurulan sonuç sayısı ve kartlar. */
 function Results({ cards }: { cards: PlayerCard[] }) {
   const t = useTranslations("Players.search");
   if (cards.length === 0) {

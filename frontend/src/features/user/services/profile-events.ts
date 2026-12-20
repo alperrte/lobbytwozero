@@ -1,5 +1,7 @@
+/** Profil değişikliğinde çağrılan dinleyici. */
 type Listener = () => void;
 
+/** Etkin dinleyiciler (modül düzeyinde, sekme başına tek küme). */
 const listeners = new Set<Listener>();
 
 /**

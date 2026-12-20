@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -29,9 +30,12 @@ import type {
 } from "../types/activity.types";
 import { ProfileSection, RemoteBody, sectionLinkClass } from "./remote-section";
 
+/** Aktivite sekmesindeki içerik türleri; sekmedeki sırayla aynıdır. */
 export const activityKinds = ["posts", "news", "reviews", "hardwareReviews", "listings", "events"] as const;
+/** Aktivite türü anahtarı. */
 export type ActivityKind = (typeof activityKinds)[number];
 
+/** Satırda gösterilen durum rozetleri (gizli, taslak, kaldırıldı …). */
 type Badge = "hidden" | "repost" | "draft" | "removed" | "archived" | "closed" | "expired" | "cancelled";
 
 /** Her türün tamamının yönetildiği sayfa (düzenleme, silme, filtreler sahibinin özelliğindedir). */
@@ -54,8 +58,10 @@ const startHrefs = {
   events: "/events"
 } as const;
 
+/** Satır önizlemesinin en fazla karakter sayısı. */
 const PREVIEW_CHARS = 220;
 
+/** Metni tek satıra indirip önizleme uzunluğunda keser. `Array.from` emoji gibi çok baytlı karakterleri bölmez. */
 function excerpt(value: string): string {
   const chars = Array.from(value.trim().replace(/\s+/g, " "));
   return chars.length > PREVIEW_CHARS ? `${chars.slice(0, PREVIEW_CHARS).join("")}…` : chars.join("");
@@ -112,6 +118,7 @@ export function ProfileActivity({ userId }: { userId: string }) {
   );
 }
 
+/** Seçili türün panelini seçer. */
 function KindPanel({ kind, userId }: { kind: ActivityKind; userId: string }) {
   switch (kind) {
     case "posts":
@@ -129,6 +136,7 @@ function KindPanel({ kind, userId }: { kind: ActivityKind; userId: string }) {
   }
 }
 
+/** Community'deki son gönderiler. */
 function PostsPanel({ userId }: { userId: string }) {
   const t = useTranslations("Profile.activity");
   const load = useCallback(
@@ -185,6 +193,7 @@ function PostsPanel({ userId }: { userId: string }) {
   );
 }
 
+/** Content'teki haberlerin; sahibi silebilir. */
 function NewsPanel() {
   const t = useTranslations("Profile.activity");
   const remote = useRemote("news", getMyNews);
@@ -227,6 +236,7 @@ function NewsPanel() {
   );
 }
 
+/** Haber durumunun rozet karşılığı; yayındaki haber rozetsizdir. */
 function newsBadges(news: MyNews): Badge[] {
   if (news.status === "DRAFT") return ["draft"];
   if (news.status === "REMOVED") return ["removed"];
@@ -234,6 +244,7 @@ function newsBadges(news: MyNews): Badge[] {
   return [];
 }
 
+/** Oyun incelemelerin (Review); silme sürüm numarasıyla yapılır. */
 function ReviewsPanel() {
   const t = useTranslations("Profile.activity");
   const remote = useRemote("reviews", getMyReviews);
@@ -273,6 +284,7 @@ function ReviewsPanel() {
   );
 }
 
+/** Donanım yorumların (Hardware); yalnız listelenir. */
 function HardwareReviewsPanel() {
   const t = useTranslations("Profile.activity");
   const remote = useRemote("hardwareReviews", getMyHardwareReviews);
@@ -296,6 +308,7 @@ function HardwareReviewsPanel() {
   );
 }
 
+/** Donanım ilanların (Hardware); yalnız listelenir. */
 function ListingsPanel() {
   const t = useTranslations("Profile.activity");
   const remote = useRemote("listings", getMyListings);
@@ -322,6 +335,7 @@ function ListingsPanel() {
   );
 }
 
+/** Katıldığın etkinlikler (Event); yalnız listelenir. */
 function EventsPanel() {
   const t = useTranslations("Profile.activity");
   const format = useFormatter();
@@ -354,6 +368,7 @@ function EventsPanel() {
   );
 }
 
+/** Son silme denemesinin sonucu: başarılı, sunucu izin vermedi ya da hata; `null` = henüz deneme yok. */
 type DeleteOutcome = "done" | "blocked" | "failed" | null;
 
 /**
@@ -384,7 +399,9 @@ function ActivityList<T extends { id: string }>({
       setOutcome("done");
       remote.retry();
     } catch (error) {
-      const blocked = error instanceof ApiHttpError && (error.status === 403 || error.status === 409 || error.status === 404);
+      const blocked =
+        error instanceof ApiHttpError &&
+        (error.status === HTTP_STATUS.FORBIDDEN || error.status === HTTP_STATUS.CONFLICT || error.status === HTTP_STATUS.NOT_FOUND);
       setOutcome(blocked ? "blocked" : "failed");
     } finally {
       setBusy(false);
@@ -447,6 +464,7 @@ function ActivityList<T extends { id: string }>({
   );
 }
 
+/** Satırdaki "Sil" düğmesi; yalnız onay penceresini açar. */
 function DeleteButton({ onClick }: { onClick: () => void }) {
   const t = useTranslations("Profile.activity");
   return (
@@ -456,6 +474,7 @@ function DeleteButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Ortak satır görünümü: tarih ve rozetler, başlık, kısa metin, ek bilgi ve işlemler. */
 function Row({
   date,
   badges,

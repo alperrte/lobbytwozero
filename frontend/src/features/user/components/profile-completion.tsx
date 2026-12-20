@@ -28,7 +28,9 @@ function stepHrefs(locale: string) {
   } as const;
 }
 
+/** Profil tamamlama adımları; yüzde bu listeye göre hesaplanır. */
 const STEPS = ["avatar", "cover", "bio", "country", "playerTypes", "genres", "platforms", "steam"] as const;
+/** Tamamlama adımı anahtarı. */
 type Step = (typeof STEPS)[number];
 
 /** Hangi adımların tamamlandığı yalnız gerçek profil verisinden hesaplanır (sahte ilerleme yok). `steam: null` = bilinmiyor, sayılmaz. */
