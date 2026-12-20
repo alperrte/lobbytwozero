@@ -1,12 +1,12 @@
 "use client";
 
 import { CommunityForumsPanel } from "../components/community-forums-panel";
-import { ModerationQueue } from "../components/moderation-screen";
+import { ConsoleModerationQueue } from "../components/console-moderation-queue";
 import type { AdminSection } from "./types";
 
 /** Rapor kuyruğu bölümü (Admin Service moderasyon kuyruğu). */
 function ReportsSection() {
-  return <ModerationQueue />;
+  return <ConsoleModerationQueue />;
 }
 
 /** Forum yönetimi bölümü (Community yönetim uçları). */
