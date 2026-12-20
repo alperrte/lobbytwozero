@@ -5,3 +5,26 @@
 *.yml text eol=lf
 *.md text eol=lf
 *.sql text eol=lf
+
+# Sürüm paketi (git archive ve GitHub "Source code" zip'i) yalnız uygulamayı içerir.
+# Ajan talimatları, ekip belgeleri ve geliştirici araçları repoda kalır, pakete girmez.
+# Baştaki / kuralı yalnız köke bağlar: "lib" yazılsaydı frontend/src/shared/lib de paketten çıkardı.
+# AGENTS.md, CLAUDE.md, .claude ve .impeccable her klasörde dışarıda kalır.
+AGENTS.md export-ignore
+CLAUDE.md export-ignore
+/frontend/AGENTS.md export-ignore
+/frontend/frontend-layout.md export-ignore
+/frontend/.impeccable export-ignore
+.claude export-ignore
+.impeccable export-ignore
+/docs export-ignore
+/.github export-ignore
+/pre-push export-ignore
+/sonarqube export-ignore
+/lib export-ignore
+/ops/jvm-bench export-ignore
+/docker-compose.sonar.yml export-ignore
+/.mega-linter.yml export-ignore
+/.markdownlint.json export-ignore
+/.pre-commit-config.yaml export-ignore
+/.yamllint.yml export-ignore
