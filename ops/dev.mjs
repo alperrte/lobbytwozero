@@ -391,10 +391,10 @@ const devLib = (() => {
   const KNOWN_FLAGS = new Set(["--no-mail", "--no-frontend", "--no-build", "--no-services", "--skip-keys", "--dry-run", "--all", "--force", "--no-catalog", "--test-catalog", "--changed"]);
   /** Varsayılan (çekirdek) servisler: giriş, kayıt, profil ve e-posta için yeterli olan en küçük küme. */
   const CORE_SERVICES = ["postgres", "mailpit", "mail-service", "auth-service", "user-service", "api-gateway"];
-  /** Java olmayan servisler (bellek tahmininde ayrı sayılır). Frontend: Next.js standalone sunucusu (Compose sınırı 512 MB, boşta ≈ 150 MB). */
-  const LIGHT_MB = { postgres: 1024, mailpit: 30, frontend: 300 };
-  /** docker-compose.yml kaynak sınırlarıyla servis başına ortalama (ölçüm, 2026-12-20: boşta ≈ 260 MiB, yük altında ≈ 350 MiB). %15 pay memoryVerdict'te ayrıca bırakılır. */
-  const MB_PER_JVM_SERVICE = 350;
+  /** Java olmayan servisler (bellek tahmininde ayrı sayılır). Ölçüm 2026-12-21, tüm yığın ve kataloglar yüklü: Postgres ≈ 630 MiB, frontend (Next.js standalone) ≈ 130 MiB, Mailpit ≈ 22 MiB. */
+  const LIGHT_MB = { postgres: 768, mailpit: 30, frontend: 150 };
+  /** docker-compose.yml kaynak sınırlarıyla Java servisi başına ortalama (ölçüm 2026-12-21: çoğu 240-460 MiB, Game ≈ 760 MiB; 21 konteynerin toplamı ≈ 6,6 GiB). Tahmin ölçümün biraz üstünde tutulur (tüm yığın ≈ 6,7 GiB); %15 pay memoryVerdict'te ayrıca bırakılır, taşmayı konteyner mem_limit değerleri sınırlar. */
+  const MB_PER_JVM_SERVICE = 330;
   /** Aynı anda derlenen en çok imaj: her biri ~0,8 GiB tutar, sınırsız derleme ayaktaki servisleri belleksiz bırakır. Compose v5 `--parallel` sınırını derlemede uygulamaz; bu yüzden gruplara bölünür. */
   const BUILD_PARALLELISM = 4;
   /** Yerel geliştirme yığını: ana dosya ile JVM ve konteyner sınırları birlikte kullanılır. */

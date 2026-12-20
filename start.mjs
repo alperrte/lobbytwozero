@@ -296,7 +296,15 @@ function ask(question) {
   });
 }
 
-/** Yazılanı göstermeden okur. Ctrl+C iptal eder. */
+/**
+ * Terminal kaçış dizilerini siler: ok tuşları (ESC [ A, ESC O A) ve yapıştırma işaretleri (ESC [ 200~ / ESC [ 201~).
+ * Yoksa gizli girdide "[A" ya da "[200~" gibi parçalar anahtara karışır.
+ */
+export function stripTerminalEscapes(chunk) {
+  return String(chunk).replace(/\u001b(?:\[[0-9;?]*[ -/]*[@-~]|O.)?/gu, "");
+}
+
+/** Yazılanı göstermeden okur (her karakter * olarak görünür). Yapıştırma (Ctrl+V, sağ tık) çalışır. Ctrl+C iptal eder. */
 function askHidden(question) {
   process.stdout.write(question);
   return new Promise((done, reject) => {
@@ -311,7 +319,7 @@ function askHidden(question) {
       stdin.off("data", onData);
     };
     const onData = (chunk) => {
-      for (const char of chunk) {
+      for (const char of stripTerminalEscapes(chunk)) {
         if (char === "\u0003") {
           finish();
           reject(new Error("İptal edildi."));
@@ -379,7 +387,7 @@ async function checkMemory(options, interactive) {
     return;
   }
   console.log(`  ! Bellek: ${services.length} servis ~${need} GB ister, Docker'a ${have} GB ayrılmış.`);
-  console.log("    Docker Desktop > Settings > Resources ile ya da ~/.wslconfig içine memory=12GB yazıp `wsl --shutdown` ile artırılabilir.");
+  console.log("    Docker Desktop > Settings > Resources ile ya da ~/.wslconfig içine memory=10GB yazıp `wsl --shutdown` ile artırılabilir.");
   if (!interactive) return;
   const answer = (await ask("    Yine de devam edilsin mi? (e/H): ")).toLowerCase();
   if (answer !== "e" && answer !== "evet") throw new Error("Bellek yetersiz: iptal edildi.");

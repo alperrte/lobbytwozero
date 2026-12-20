@@ -47,7 +47,7 @@ Gerçek e-posta için gereken, hesabın normal parolası değil, 16 harfli **Goo
 
 ## Aşama 2 — Servisleri Docker'dan kaldır
 
-Önce bellek payını düşün: Docker'a ayrılan bellek, servis başına yaklaşık 350 MB (Java) + Postgres 1 GB + Mailpit 30 MB kadar olmalı, üzerine %15 pay bırak. 7,8 GB için çekirdek + yaklaşık 11 ek servis sığar. Tümünü (~7,4 GB) kaldırmak için Docker'a en az 9 GB gerekir; servisler ayaktayken imaj da derleyeceksen 12 GB rahattır. Bu sayılar `docker-compose.yml` içindeki sınırlarla geçerlidir (8 GB sunucu için ek katman: `docker-compose.small-server.yml`).
+Önce bellek payını düşün: Docker'a ayrılan bellek, servis başına yaklaşık 330 MB (Java) + Postgres 768 MB + frontend 150 MB + Mailpit 30 MB kadar olmalı, üzerine %15 pay bırak. Tümünü (~6,7 GB) kaldırmak için Docker'a en az ~8,5 GB gerekir, 10 GB önerilir; servisler ayaktayken imaj da derleyeceksen 10-12 GB rahattır. Bu sayılar `docker-compose.yml` içindeki sınırlarla geçerlidir (8 GB sunucu için ek katman: `docker-compose.small-server.yml`).
 
 **Çekirdek (giriş, kayıt, profil, e-posta):**
 

@@ -17,6 +17,7 @@ import {
   randomDatabaseValue,
   planSecretChanges,
   secretStatus,
+  stripTerminalEscapes,
   validateSecret
 } from "./start.mjs";
 
@@ -151,6 +152,14 @@ test("finalSummaryLines: hepsi doluyken kapalı özellik listesi yok", () => {
   assert.doesNotMatch(full, /çalışmayacaklar/);
   const partial = finalSummaryLines({ ...allFilled(), IGDB_CLIENT_SECRET: "" }).join("\n");
   assert.match(partial, /IGDB.*\(yalnız biri dolu\)/);
+});
+
+test("stripTerminalEscapes: yapıştırma işaretleri ve ok tuşları anahtara karışmaz", () => {
+  assert.equal(stripTerminalEscapes("\u001b[200~abc-123_XYZ\u001b[201~"), "abc-123_XYZ");
+  assert.equal(stripTerminalEscapes("ab\u001b[Dc\u001b[A\u001bOB"), "abc");
+  assert.equal(stripTerminalEscapes("anahtar\r"), "anahtar\r", "Enter korunur");
+  assert.equal(stripTerminalEscapes("\u0003"), "\u0003", "Ctrl+C korunur");
+  assert.equal(stripTerminalEscapes("düz-metin"), "düz-metin");
 });
 
 test("--help ve hatalı argüman: süreç olarak", () => {
