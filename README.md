@@ -234,11 +234,56 @@ LTZ'nin dünyası **mikroservislerden** oluşur. Web istemcisi tüm isteklerini 
 > INSERT COIN ...
 ```
 
-1. ENV'i tek komutla hazırla: `node ops/dev.mjs keys`. `.env.dev` yoksa `.env.example`'dan oluşturur ve yerel anahtarları üretir (dolu satıra dokunmaz). Dış sağlayıcı anahtarlarını (Steam, IGDB, Google vb.) sen eklersin. Gerçek değerleri asla commit etme.
-2. Profili seç: `.\ops\env.cmd use dev` (Windows) veya `sh ./ops/env.sh use dev` (POSIX)
-3. PostgreSQL, API Gateway ve 17 servisi Docker Compose ile ayağa kaldır: `docker compose up --build -d` (JVM ve bellek ayarları `docker-compose.yml` içindedir; ek dosya, parametre veya ENV gerekmez). Daha hafif seçenekler isteğe bağlıdır: tek servisi yenilemek için `node ops/dev.mjs rebuild <servis>`, derlemeyi 4'lü gruplarla yapmak için `node ops/dev.mjs accounts up`, sistemin bir bölümü için `docker-compose.profiles.yml` profilleri ([ops/KULLANIM.md](ops/KULLANIM.md)). Gateway `http://localhost:5080` adresinde açılır.
-4. Web istemcisini başlat: `frontend/` klasöründe `npm install` ve ardından `npm run dev`
-5. Push etmeden önce kalite kapısını geç: `.\pre-push\pre-push.cmd full dev` veya `sh ./pre-push/pre-push.sh full dev`
+Bütün proje tek komutla açılır: 17 backend servisi ve API Gateway, PostgreSQL, Mailpit ve frontend, dev profilinde Docker'da çalışır.
+
+**Gereksinimler:** Git, Node 24.7+ ve Docker Desktop (çalışır durumda; Docker'a en az ~8,5 GB bellek ayrılmış olmalı, 10 GB önerilir, Settings > Resources). Java, Maven veya npm kurmana gerek yok; derleme Docker içinde yapılır.
+
+**1. Repoyu indir ve klasörüne gir:**
+
+```powershell
+git clone https://github.com/alperrte/lobbytwozero.git
+cd lobbytwozero
+```
+
+**2. Repo kökünde başlatıcıyı çalıştır:**
+
+```powershell
+node start.mjs
+```
+
+Çalıştırman gereken tek dosya kökteki `start.mjs`'dir; `ops/` altındaki diğer `.mjs` betiklerini o kendisi çağırır. İlk çalıştırmada imajlar derlendiği için birkaç dakika sürer. Sonraki açılışlarda da aynı komutu kullan: dolu anahtarlar korunur, yalnız eksikler sorulur.
+
+Betik sırasıyla şunları yapar:
+
+1. Node, Docker ve bellek kontrolü.
+2. Otomatik ENV: `.env.dev` yoksa `.env.example`'dan oluşturur. JWT, OTP, TOTP, servis istemci anahtarları ve e-posta şifreleme anahtarını üretir. Yeni kurulumda veritabanı parolalarını da üretir. `.env` ve `.env.dev` birlikte güncellenir, dolu satırlara dokunulmaz.
+3. Elle girilmesi gereken dış servis anahtarlarını tek tek sorar. Anahtarı yapıştırıp Enter'a basman yeterli; yoksa yalnız Enter'a bas, geçilir. Kayıtlı bir anahtarda Enter onu korur. Girdi ekranda yıldızla gösterilir.
+4. E-posta seçimi: Mailpit (varsayılan; gerçek mail gitmez, gelen kutusu http://localhost:8025) ya da Gmail SMTP (uygulama şifresi sorulur).
+5. İmajları 4'lü gruplarla derler. Hardware kataloğunu ve 100 oyunluk test oyun kataloğunu (GitHub Releases'tan, SHA-256 doğrulamalı) içe aktarır. Servisleri başlatır ve test hesaplarını oluşturur.
+6. Anahtarı girilmediği için çalışmayacak özellikleri listeler.
+
+| Anahtar | Boş bırakılırsa |
+| --- | --- |
+| `STEAM_WEB_API_KEY` | Steam katalog senkronu ve başarımlar çalışmaz; oyun verisi dökümden gelir. Steam ile giriş çalışır. Doluysa senkronun açılıp açılmayacağı ayrıca sorulur (varsayılan kapalı). |
+| `IGDB_CLIENT_ID` + `IGDB_CLIENT_SECRET` | IGDB zenginleştirmesi (açıklama, çıkış tarihi, firmalar, diller) yapılmaz. |
+| `ITAD_API_KEY` | Fiyat istekleri yapılmaz; dökümdeki fiyatlar en geç 48 saat sonra "güncelliği doldu" olur. |
+| `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` | Google ile giriş ve hesap bağlama kapalı kalır. Gereken iki yönlendirme adresini betik ekrana yazar. |
+| `GIPHY_API_KEY` | Mesajlaşmada GIF arama ve gönderme 503 döner. |
+| `OPENAI_MODERATION_API_KEY` | Otomatik içerik moderasyonu kapalı kalır (anahtara göre `OPENAI_MODERATION_ENABLED` kendiliğinden ayarlanır). |
+| `SONAR_TOKEN` | Proje çalışır; yalnız `sonarqube/sonar.mjs` analizi çalışmaz. |
+
+Açılış sonrası adresler: uygulama http://localhost:5001, Gateway http://localhost:5080. Test hesapları `user`, `creator`, `developer`, `moderator` ve `admin` (`@ltz.com`); parola `.env.dev` içindeki `DEV_ACCOUNTS_PASSWORD`.
+
+| Komut | Ne yapar |
+| --- | --- |
+| `node start.mjs --yes` | Soru sormaz: dolu anahtarları korur, boşları geçer, e-posta ayarını değiştirmez. |
+| `node start.mjs --full-catalog` | 100 oyunluk test dökümü yerine tam oyun kataloğunu yükler. |
+| `node start.mjs --no-build` | İmajları yeniden derlemeden başlatır. |
+| `node start.mjs --dry-run` | Dosyalara ve Docker'a dokunmadan yapılacakları gösterir. |
+| `node ops/dev.mjs stop` | Tüm konteynerleri durdurur (veri korunur). |
+| `node ops/dev.mjs rebuild frontend` | Frontend değişikliğinden sonra yalnız onu yeniden derler. Hızlı geliştirme için `frontend/` içinde `npx next dev -H localhost -p 5001` de kullanılabilir (önce konteyneri durdur: `docker stop ltz-dev-frontend-1`). |
+
+Gerçek değerleri asla commit etme. Aşama aşama kurulum ve sık sorunlar: [ops/KULLANIM.md](ops/KULLANIM.md). Push etmeden önce kalite kapısı: `.\pre-push\pre-push.cmd full dev` veya `sh ./pre-push/pre-push.sh full dev`.
 
 > Ayrıntılar: [ops/ops.md](ops/ops.md) · [pre-push/pre-push.md](pre-push/pre-push.md)
 

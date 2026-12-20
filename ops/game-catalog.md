@@ -22,7 +22,7 @@ Her iki kitle için de aynı gerçekler:
 | Dump dosyası | `ltz-game-catalog.dump` (193.117.854 bayt, adı değişmez). Git'te **yoktur**; ekipten elden alınır |
 | Dump'ın konulacağı yer | Depo kökündeki **`game-catalog-dump/`** klasörü (`git pull` ile gelir; gelmezse komut açar) |
 | Kurulum komutu | `node ops/dev.mjs --all` (repo kökünden) |
-| Gereksinimler | Node 24.7+, Docker Desktop açık, Docker'a en az 9 GB bellek, Hardware kataloğu için internet |
+| Gereksinimler | Node 24.7+, Docker Desktop açık, Docker'a en az 8,5 GB bellek, Hardware kataloğu için internet |
 | Doğrulama | `node ops/game-catalog-import.mjs verify` (veritabanına dokunmaz) |
 | Başarı işareti | `GAME_CATALOG_IMPORT_RESULT {"games":264509,"flyway":175,...}` ve `✓ Game kataloğu hazır` |
 
@@ -47,7 +47,7 @@ Terminalde yazacağın tek şey iki komuttur; dosyayı klasöre koymak sürükle
    node ops/dev.mjs --all
    ```
 
-   - Docker Desktop'a en az 9 GB bellek ayrılmış olmalı. Yetmezse komut başlamadan durur ve ne yapılacağını yazar (belleği artır ya da yalnız Game için `node ops/dev.mjs --with=game-service` kullan).
+   - Docker Desktop'a en az 8,5 GB bellek ayrılmış olmalı. Yetmezse komut başlamadan durur ve ne yapılacağını yazar (belleği artır ya da yalnız Game için `node ops/dev.mjs --with=game-service` kullan).
    - Hardware kataloğu için internet gerekir; veri seti ilk seferde indirilir.
    - E-posta için "Uygulama şifresi" sorarsa **Enter**'a bas (e-postalar yerel Mailpit'te kalır).
    - İlk çalıştırma tüm imajların derlenmesi ve Hardware kataloğu dahil on dakikayı bulabilir, bu normaldir.
@@ -211,7 +211,7 @@ node ops/dev.mjs --all --no-mail --no-frontend
 ```
 
 - `--no-mail` şifre istemini, `--no-frontend` sonsuza kadar çalışan geliştirme sunucusunu engeller; komut kendiliğinden biter. Frontend'i kullanıcı kendisi `cd frontend && npx next dev -H localhost -p 5001` ile başlatır.
-- Docker belleği en az 9 GB gerekir; yetmezse komut başlamadan kendisi durur. `--force` ekleme, kullanıcıya söyle. Kullanıcı daha az servis istiyorsa veya bellek yetmiyorsa `--all` yerine `--with=game-service` kullan.
+- Docker belleği en az 8,5 GB gerekir; yetmezse komut başlamadan kendisi durur. `--force` ekleme, kullanıcıya söyle. Kullanıcı daha az servis istiyorsa veya bellek yetmiyorsa `--all` yerine `--with=game-service` kullan.
 - Hardware kataloğu için internet gerekir (veri seti ilk seferde indirilir).
 - Komut uzun sürer (ilk çalıştırmada tüm imajların derlenmesi ve Hardware kataloğu dahil on dakikayı bulabilir). Arka planda çalıştır ve bitmesini bekle; sürekli yoklama yapma.
 - `.env.dev` dosyasını **okuma, açma, yazdırma**. Gerekli anahtarları komut kendisi üretir.
@@ -266,8 +266,24 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `node ops/game-catalog-import.mjs download` | Manifestte `url` varsa dosyayı indirir (şu an `url` boştur) | Hayır |
 | `node ops/game-catalog-import.mjs export [klasör]` | Çalışan DEV Postgres'inden yeni dump üretir (yalnız dump'ı hazırlayan kişi) | Hayır |
 | `node ops/dev.mjs ... --no-catalog` | Katalog yüklemelerini (Game ve Hardware) atlar | Hayır |
+| `node ops/game-catalog-import.mjs download --catalog=test` | 100 oyunluk test dump'ını GitHub Releases'tan indirir ve SHA-256 ile doğrular | Hayır |
+| `node ops/game-catalog-import.mjs import --catalog=test` | Test dump'ını boş `game_db`'ye yükler (`--replace` ile üzerine yazar) | Evet (yalnız boşsa) |
+| `node ops/game-catalog-import.mjs manifest <dump> --catalog=test --url=<adres>` | Dump'ı **geçici** bir Postgres konteynerine açıp satır sayılarını ve Flyway sürümünü okur, manifesti yazar; konteyner sonra silinir (yalnız dump'ı hazırlayan kişi) | Hayır (DEV veritabanına dokunmaz) |
 
 `import`; yalnız `ltz-dev` Postgres konteynerini kullanır, Game servisi çalışırken çalışmaz, yüklemeyi tek işlemde yapar ve sonunda tablo satır sayılarını manifestle karşılaştırır. Betik hata durumunda çıkış kodu 1, başarıda ve "zaten dolu" atlamasında 0 verir. Gerçek ENV dosyası okunmaz.
+
+### Test kataloğu (100 oyun) ve tam katalog
+
+| | Test kataloğu | Tam katalog |
+|---|---|---|
+| Dosya | `ltz-game-catalog-100.dump` (yaklaşık 1 MB, 100 oyun) | `ltz-game-catalog.dump` (yaklaşık 190 MB) |
+| Manifest | `ops/game-catalog-test.manifest.json` | `ops/game-catalog.manifest.json` |
+| Kaynak | GitHub Releases (`game-catalog-v1`), komut kendisi indirir | Ekipten elden; manifestte `url` boş |
+| Seçen komut | `node start.mjs` (varsayılan) veya `node ops/dev.mjs --all --test-catalog` | `node start.mjs --full-catalog` veya `node ops/dev.mjs --all` |
+
+Test kataloğu hızlı kurulum ve geliştirme içindir; liste, detay ve kütüphane akışları birkaç saniyede hazır olur. Tüm oyunlarla çalışmak gerekiyorsa tam dump'ı `game-catalog-dump/` klasörüne koyup `--full-catalog` kullan. `game_db` zaten doluysa iki seçenek de kurulumu atlar; kataloğu değiştirmek için `import --catalog=<full|test> --replace` gerekir.
+
+Release adresi: `https://github.com/alperrte/lobbytwozero/releases/download/game-catalog-v1/ltz-game-catalog-100.dump`. İndirme yalnız https ve izinli GitHub sunucularından (`github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) yapılır; dosya SHA-256 tutmazsa kullanılmaz.
 
 ## Sorun giderme
 
@@ -280,7 +296,7 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `Dump V... şemasıyla alınmış, bu depodaki en yeni Game migration V...` | Depo dalın eskimiş | `git pull` |
 | `Game servisi çalışıyor; önce durdurun` | Game konteyneri açık (`import` elle çalıştırıldı) | `node ops/dev.mjs stop`, sonra `node ops/dev.mjs --all` ile yeniden başlat (katalog Game'den önce yüklenir) |
 | `Yalnız ltz-dev postgres konteyneri kullanılabilir` | Postgres başka bir Compose projesiyle açılmış | `node ops/dev.mjs` ile `ltz-dev` yığınını başlat |
-| `... GB ister, Docker'a ... GB ayrılmış` | Docker belleği yetersiz | Docker'a daha fazla bellek ver (en az 9 GB) veya yalnız Game için `--with=game-service` kullan |
+| `... GB ister, Docker'a ... GB ayrılmış` | Docker belleği yetersiz | Docker'a daha fazla bellek ver (en az 8,5 GB) veya yalnız Game için `--with=game-service` kullan |
 | Oyunlar var ama yeni oyun gelmiyor | Steam anahtarı boş ya da `.env.dev` içinde `STEAM_CATALOG_ENABLED` ve `GAME_CATALOG_SYNC_ENABLED` `true` değil; katalog senkronu çalışmaz | Üçünü de kontrol et (`STEAM_WEB_API_KEY` dolu, iki bayrak `true`), sonra `node ops/dev.mjs --all` ile yeniden başlat. Anahtarı ekip liderinden al |
 | Oyun sayfasında fiyat yok, "Fiyatın güncelliği doldu" yazıyor | Dump'taki fiyatların süresi doldu ve ITAD anahtarı olmadığı için yenilenmiyor | [Fiyatlar güncel kalsın: ITAD anahtarı](#fiyatlar-güncel-kalsın-itad-anahtarı) |
 | ITAD anahtarını ekledim ama fiyat gelmiyor | Servis yeni anahtarla yeniden başlamadı, anahtar hatalı ya da ITAD hız sınırı | `node ops/dev.mjs --all` ile yeniden başlat; `docker logs ltz-dev-game-service-1` içinde `PRICE_` ile başlayan kodlara bak (`PRICE_RATE_LIMITED` geçicidir, kendiliğinden yeniden dener) |
@@ -294,6 +310,8 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `ops/game-catalog-import.mjs` | Dışa aktarma, indirme, doğrulama ve içe aktarma betiği |
 | `ops/game-catalog-import.test.mjs` | Betiğin testi: `node --test ops/game-catalog-import.test.mjs` |
 | `ops/game-catalog.manifest.json` | Dump'ın SHA-256, boyut, Flyway sürümü, tablo satır sayıları, (varsa) indirme adresi |
+| `ops/game-catalog-test.manifest.json` | 100 oyunluk test dump'ının manifesti (Release adresi dahil) |
+| `start.mjs` | Tek komutla tüm yığını açar; varsayılan olarak test kataloğunu kurar |
 | `ops/dev.mjs` | `--all` ve `--with=game-service` ile kataloğu Game başlamadan önce yükler |
 | `game-catalog-dump/` | Dump dosyasının konulduğu klasör (içeriği Git'e girmez) |
 

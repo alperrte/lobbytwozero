@@ -26,7 +26,6 @@ export function ReviewHub() {
   );
 }
 
-const concepts = ["rating", "recommendation", "review"] as const;
 const capabilities = ["rate", "recommend", "write", "like", "statistics"] as const;
 
 function HubWorkspace() {
@@ -61,15 +60,6 @@ function HubWorkspace() {
       <div className="flex justify-end">
         <Link href="/reviews/mine" className={actionClass("secondary")}>{t("hub.mine")}</Link>
       </div>
-
-      <section aria-label={t("hub.conceptsTitle")} className="grid gap-3 md:grid-cols-3">
-        {concepts.map((concept) => (
-          <div key={concept} className="space-y-1 rounded-panel border border-border bg-surface p-4">
-            <h2 className="font-display text-base font-semibold">{t(`hub.concepts.${concept}.title`)}</h2>
-            <p className="text-sm leading-6 text-text-secondary">{t(`hub.concepts.${concept}.text`)}</p>
-          </div>
-        ))}
-      </section>
 
       <Panel title={t("hub.findTitle")} titleId={titleId} description={t("hub.findDescription")}>
         <div className="space-y-5">

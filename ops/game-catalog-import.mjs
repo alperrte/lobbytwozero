@@ -14,12 +14,23 @@ export const POSTGRES_CONTAINER = 'ltz-dev-postgres-1';
 export const GAME_CONTAINER = 'ltz-dev-game-service-1';
 export const DATABASE = 'game_db';
 export const DUMP_FILE = 'ltz-game-catalog.dump';
-const remote = '/tmp/' + DUMP_FILE;
-export const MODES = ['export', 'download', 'verify', 'import'];
+/**
+ * Dağıtılan iki katalog: `full` (tüm oyunlar, ~190 MB) ve `test` (100 oyunluk küçük döküm; `node start.mjs` varsayılanı).
+ * Her biri kendi manifestini ve dosya adını taşır; ikisi aynı klasörde yan yana durabilir.
+ */
+export const CATALOGS = {
+  full: { manifest: manifestPath, file: DUMP_FILE },
+  test: { manifest: path.join(root, 'ops/game-catalog-test.manifest.json'), file: 'ltz-game-catalog-100.dump' }
+};
+const remote = '/tmp/ltz-game-catalog-restore.dump';
+export const MODES = ['export', 'download', 'verify', 'import', 'manifest'];
 /** Klasör verilmezse dump burada aranır/yazılır (depo kökü; *.dump Git'e girmez). */
 export const DEFAULT_DIRECTORY = path.join(root, 'game-catalog-dump');
 export const REPLACE = '--replace';
-export const USAGE = 'Kullanım: node ops/game-catalog-import.mjs export|download|verify|import [klasör] [--replace]  (klasör verilmezse game-catalog-dump)';
+export const USAGE = 'Kullanım: node ops/game-catalog-import.mjs export|download|verify|import [klasör] [--replace] [--catalog=full|test]  (klasör verilmezse game-catalog-dump)\n' +
+  '          node ops/game-catalog-import.mjs manifest <dump-dosyası> --catalog=full|test [--url=<GitHub Release adresi>]';
+/** `manifest` kipinin dump'ı açtığı geçici konteynerin imajı (Compose'taki Postgres ile aynı). */
+export const PROBE_IMAGE = 'postgres:17-alpine';
 export const MAX_DOWNLOAD_BYTES = 4 * 1024 ** 3;
 export const ALLOWED_HOSTS = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'];
 /** Hesap kimliği taşıyabilecek tablolar: doluysa dışa aktarma reddedilir (katalog dışı, kişisel veri). */
@@ -62,13 +73,30 @@ function psql(sql, database = DATABASE) {
   return docker(['exec', '-i', POSTGRES_CONTAINER, 'sh', '-c', `psql -U "$POSTGRES_USER" -d ${database} -At -v ON_ERROR_STOP=1`], sql);
 }
 
-/** `<kip> [klasör] [--replace]` argümanlarını doğrular; klasör verilmezse game-catalog-dump; `--replace` yalnız import ile geçerlidir. */
+/** `--ad=değer` biçimindeki seçeneği listeden çıkarır; yoksa `undefined`. */
+function takeOption(rest, name) {
+  const index = rest.findIndex(arg => arg.startsWith(`--${name}=`));
+  return index < 0 ? undefined : rest.splice(index, 1)[0].slice(name.length + 3);
+}
+
+/**
+ * `<kip> [klasör] [--replace] [--catalog=full|test]` argümanlarını doğrular; klasör verilmezse game-catalog-dump; `--replace` yalnız
+ * import ile geçerlidir. `manifest <dump> --catalog=… [--url=…]` kipi dump dosyasını ister; klasör almaz.
+ */
 export function parseArguments(argv) {
   const rest = [...argv];
   const mode = rest.shift();
+  const catalog = takeOption(rest, 'catalog') ?? (mode === 'manifest' ? undefined : 'full');
+  if (!Object.hasOwn(CATALOGS, catalog ?? '')) throw new Error(USAGE);
+  if (mode === 'manifest') {
+    const url = takeOption(rest, 'url') ?? null;
+    if (rest.length !== 1 || rest[0].startsWith('--')) throw new Error(USAGE);
+    if (url !== null) assertDownloadUrl(url);
+    return { mode, file: path.resolve(rest[0]), catalog, url };
+  }
   const replace = rest.at(-1) === REPLACE && mode === 'import' ? Boolean(rest.pop()) : false;
   if (!MODES.includes(mode) || rest.length > 1 || rest[0]?.startsWith('--')) throw new Error(USAGE);
-  return { mode, directory: rest.length ? path.resolve(rest[0]) : DEFAULT_DIRECTORY, replace };
+  return { mode, directory: rest.length ? path.resolve(rest[0]) : DEFAULT_DIRECTORY, replace, catalog };
 }
 
 export async function sha256File(file) {
@@ -90,11 +118,11 @@ export function assertDownloadUrl(value) {
   if (url.protocol !== 'https:' || !ALLOWED_HOSTS.includes(url.hostname)) throw new Error('İndirme adresi izinli GitHub sunucularından biri olmalı (https)');
 }
 
-/** Manifestin biçimini doğrular; geçersizse nedenini söyleyen hata fırlatır. */
-export function validateManifest(manifest) {
+/** Manifestin biçimini doğrular; geçersizse nedenini söyleyen hata fırlatır. Dosya adı seçilen kataloğunkiyle aynı olmalıdır. */
+export function validateManifest(manifest, catalog = 'full') {
   const fail = reason => { throw new Error('Manifest geçersiz: ' + reason); };
   if (!manifest || manifest.format !== 1) fail('format');
-  if (manifest.file !== DUMP_FILE) fail('file');
+  if (manifest.file !== CATALOGS[catalog].file) fail('file');
   if (!/^[0-9a-f]{64}$/.test(manifest.sha256 ?? '')) fail('sha256');
   if (!Number.isInteger(manifest.bytes) || manifest.bytes <= 0 || manifest.bytes > MAX_DOWNLOAD_BYTES) fail('bytes');
   if (!Number.isInteger(manifest.flywayVersion) || manifest.flywayVersion < 31) fail('flywayVersion');
@@ -107,10 +135,11 @@ export function validateManifest(manifest) {
   return manifest;
 }
 
-export async function readManifest(file = manifestPath) {
+export async function readManifest(catalog = 'full') {
+  const file = CATALOGS[catalog].manifest;
   let text;
-  try { text = await fs.readFile(file, 'utf8'); } catch { throw new Error('Manifest yok: ops/game-catalog.manifest.json (önce export çalıştırın veya depoyu güncelleyin)'); }
-  return validateManifest(JSON.parse(text));
+  try { text = await fs.readFile(file, 'utf8'); } catch { throw new Error('Manifest yok: ' + path.relative(root, file).replaceAll('\\', '/') + ' (önce export/manifest çalıştırın veya depoyu güncelleyin)'); }
+  return validateManifest(JSON.parse(text), catalog);
 }
 
 /** Dump dosyasının boyutunu ve SHA-256'sını manifestle karşılaştırır. */
@@ -197,9 +226,9 @@ export async function exportCatalog(directory) {
 
 /** Dump'ı manifestteki adresten indirir (yalnız izinli GitHub sunucuları, en çok 5 yönlendirme, boyut sınırı, SHA-256 doğrulaması). */
 export async function download(directory, manifest, fetchImpl = fetch) {
-  if (!manifest.url) throw new Error('Manifestte indirme adresi yok. Dump dosyasını (' + DUMP_FILE + ') ' + directory + ' klasörüne elle koyun.');
+  if (!manifest.url) throw new Error('Manifestte indirme adresi yok. Dump dosyasını (' + manifest.file + ') ' + directory + ' klasörüne elle koyun.');
   await fs.mkdir(directory, { recursive: true });
-  const target = path.join(directory, DUMP_FILE);
+  const target = path.join(directory, manifest.file);
   const partial = target + '.part';
   let url = manifest.url;
   for (let hop = 0; hop <= 5; hop++) {
@@ -249,7 +278,7 @@ function targetState() {
 }
 
 export async function importCatalog(directory, replace, manifest) {
-  const file = path.join(directory, DUMP_FILE);
+  const file = path.join(directory, manifest.file);
   await verifyDumpFile(file, manifest);
   assertCompatible(manifest, latestMigration(await fs.readdir(migrationDirectory)));
   assertPostgres();
@@ -272,13 +301,58 @@ export async function importCatalog(directory, replace, manifest) {
   console.log(`GAME_CATALOG_IMPORT_RESULT ${JSON.stringify({ games: actual.tables.games, flyway: actual.flyway, replaced: state.hasTables })}`);
 }
 
+/**
+ * Verilen dump için manifest üretir: dump'ı geçici bir Postgres konteynerine (port yayınlanmaz, ENV dosyası okunmaz, iş bitince
+ * silinir) açar, satır sayılarını ve Flyway sürümünü okur, hesap verisi yoksa manifesti yazar. Dev veritabanına dokunmaz.
+ * Release'e yüklenen dosyanın adı kataloğun dosya adıyla aynı olmalıdır (indirme o adla yazar).
+ */
+export async function writeManifest(file, catalog, url) {
+  const stat = await fs.stat(file).catch(() => { throw new Error('Dump dosyası bulunamadı: ' + file); });
+  const name = 'ltz-catalog-probe-' + process.pid;
+  docker(['run', '-d', '--rm', '--name', name, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=' + DATABASE, PROBE_IMAGE]);
+  try {
+    await waitForProbe(name);
+    docker(['cp', file, `${name}:${remote}`]);
+    docker(['exec', name, 'pg_restore', '-U', 'postgres', '-d', DATABASE, '--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', remote]);
+    const counts = parseCounts(docker(['exec', '-i', name, 'psql', '-U', 'postgres', '-d', DATABASE, '-At', '-v', 'ON_ERROR_STOP=1'], COUNT_SQL));
+    assertNoAccountData(counts.tables);
+    const excluded = EXCLUDED_DATA_TABLES.every(table => (counts.tables[table] ?? 0) === 0);
+    const manifest = validateManifest({
+      format: 1, createdAt: new Date().toISOString(), flywayVersion: counts.flyway, postgresMajor: counts.postgresMajor,
+      file: CATALOGS[catalog].file, bytes: stat.size, sha256: await sha256File(file), url, tables: counts.tables,
+      ...(excluded ? { excludedDataTables: EXCLUDED_DATA_TABLES } : {})
+    }, catalog);
+    assertCompatible(manifest, latestMigration(await fs.readdir(migrationDirectory)));
+    await fs.writeFile(CATALOGS[catalog].manifest, JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`GAME_CATALOG_MANIFEST_RESULT ${JSON.stringify({ catalog, games: manifest.tables.games, bytes: manifest.bytes, sha256: manifest.sha256, flyway: manifest.flywayVersion })}`);
+    if (path.basename(file) !== manifest.file) console.log(`GAME_CATALOG_MANIFEST_NOTE Release'e "${manifest.file}" adıyla yükleyin (indirme bu adla yazar)`);
+  } finally {
+    spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
+  }
+}
+
+/** Geçici Postgres bağlantı kabul edene kadar bekler (en çok 60 sn). */
+async function waitForProbe(name) {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (spawnSync('docker', ['exec', name, 'pg_isready', '-U', 'postgres', '-d', DATABASE], { stdio: 'ignore' }).status === 0) return;
+    await new Promise(done => setTimeout(done, 1000));
+  }
+  throw new Error('Geçici Postgres 60 sn içinde hazır olmadı');
+}
+
 export async function run(argv = process.argv.slice(2)) {
-  const { mode, directory, replace } = parseArguments(argv);
-  if (mode === 'export') return exportCatalog(directory);
-  const manifest = await readManifest();
+  const parsed = parseArguments(argv);
+  const { mode, directory, replace, catalog } = parsed;
+  if (mode === 'manifest') return writeManifest(parsed.file, catalog, parsed.url);
+  if (mode === 'export') {
+    if (catalog !== 'full') throw new Error('export yalnız tam katalog için (game_db\'nin tamamı); test dump için manifest kipini kullanın');
+    return exportCatalog(directory);
+  }
+  const manifest = await readManifest(catalog);
   if (mode === 'download') return download(directory, manifest);
   if (mode === 'verify') {
-    await verifyDumpFile(path.join(directory, DUMP_FILE), manifest);
+    await verifyDumpFile(path.join(directory, manifest.file), manifest);
     assertCompatible(manifest, latestMigration(await fs.readdir(migrationDirectory)));
     console.log(`GAME_CATALOG_VERIFY_RESULT ${JSON.stringify({ games: manifest.tables.games, flyway: manifest.flywayVersion })}`);
     return;

@@ -1,13 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "@/shared/lib/i18n/messages/tr.json";
 import english from "@/shared/lib/i18n/messages/en.json";
 import { ApiHttpError } from "@/shared/lib/api/client";
-import { loadGameResource } from "../services/game-api";
+import { loadGameResource, publishEasterEgg } from "../services/game-api";
 import { GameModules } from "./game-modules";
 
-vi.mock("../services/game-api", async (original) => ({ ...await original<typeof import("../services/game-api")>(), loadGameResource: vi.fn() }));
+vi.mock("../services/game-api", async (original) => ({ ...await original<typeof import("../services/game-api")>(), loadGameResource: vi.fn(), publishEasterEgg: vi.fn() }));
 vi.mock("@/features/performance", () => ({ GameExperiences: ({ gameId }: { gameId: string }) => <p>performans:{gameId}</p> }));
 const load = vi.mocked(loadGameResource);
 const gameId = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
@@ -67,6 +67,39 @@ describe("Oyun modülleri", () => {
     expect(image).toHaveAttribute("src", expect.stringContaining(`/api/v1/community/posts/${contentId}/images/${gameId}`));
     fireEvent.error(image);
     expect(screen.getByText(messages.Game.easterEgg.imageUnavailable)).toBeInTheDocument();
+  });
+
+  it("paylaşım formunu pencerede açar, hata durumunda metni korur ve başarıda listeyi yeniler", async () => {
+    const labels = messages.Game.easterEgg;
+    const date = "2026-12-14T00:00:00Z";
+    const publish = vi.mocked(publishEasterEgg);
+    publish.mockRejectedValueOnce(new ApiHttpError(403)).mockResolvedValueOnce({
+      id: contentId, authorId: gameId, gameId, forumId: null, category: "GENERAL", contentType: "EASTER_EGGS",
+      title: "Gizli keşif", body: "Keşif açıklaması", status: "VISIBLE", createdAt: date, updatedAt: date,
+    });
+    load.mockResolvedValueOnce({ kind: "achievements", items: [], totalElements: 0, page: 0, size: 20 });
+    load.mockResolvedValue({ kind: "community", items: [], totalElements: 0, page: 0, size: 20 });
+    mount();
+    await screen.findByText(messages.Game.emptyModule);
+    fireEvent.click(screen.getByRole("button", { name: messages.Game.types.EASTER_EGGS }));
+    await screen.findByText(labels.empty);
+    expect(screen.queryByLabelText(labels.title)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: labels.add }));
+    const dialog = within(screen.getByRole("dialog", { name: labels.add }));
+    fireEvent.change(dialog.getByLabelText(labels.title), { target: { value: "Gizli keşif" } });
+    fireEvent.change(dialog.getByLabelText(labels.description), { target: { value: "Keşif açıklaması" } });
+    fireEvent.change(dialog.getByLabelText(labels.source), { target: { value: "https://example.org/source" } });
+    fireEvent.click(dialog.getByRole("button", { name: labels.publish }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(labels.unauthorized);
+    expect(dialog.getByLabelText(labels.description)).toHaveValue("Keşif açıklaması");
+
+    const listLoads = load.mock.calls.length;
+    fireEvent.click(dialog.getByRole("button", { name: labels.publish }));
+    await screen.findByText(labels.published);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(publish).toHaveBeenLastCalledWith(gameId, "Gizli keşif", "Keşif açıklaması", "https://example.org/source");
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(listLoads + 1));
   });
 
   it("Community listesini, sayfalamasını ve düz metin detayını gösterir", async () => {

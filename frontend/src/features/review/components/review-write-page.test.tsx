@@ -71,13 +71,15 @@ async function open() {
 
 describe("İnceleme yazma", () => {
   it("oyun özetini gösterir; puan, tavsiye ve metin aynı formdadır", async () => {
-    await open();
+    const field = await open();
     expect(await screen.findByText("Test Oyunu")).toBeVisible();
     expect(await screen.findByText("LTZ puanı 7,5 / 10 · 12 puan")).toBeVisible();
     expect(screen.getByRole("slider", { name: "Oyun puanı" })).toBeVisible();
     expect(screen.getByRole("radiogroup", { name: "Oyun tavsiyesi" })).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Değerlendirmeyi gönder" })).toHaveLength(1);
     expect(screen.getByText(/yalnız metin kalkar/)).toBeVisible();
+    expect(screen.queryByText(/Düz metin\. HTML çalıştırılmaz/)).not.toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription(screen.getByText(/^0 \/ /).textContent);
   });
 
   it("hiçbir alan dolu değilse hiçbir şey göndermez ve en az birini ister", async () => {

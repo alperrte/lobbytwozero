@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   ACCOUNT_DATA_TABLES,
+  CATALOGS,
+  PROBE_IMAGE,
   assertCompatible,
   assertComposeContainer,
   assertDownloadUrl,
@@ -39,14 +41,53 @@ const validManifest = () => ({
 
 describe("game-catalog-import", () => {
   test("argümanlar: kip zorunlu, klasör verilmezse game-catalog-dump, --replace yalnız import ile", () => {
-    assert.deepEqual(parseArguments(["import", "veri"]), { mode: "import", directory: resolve("veri"), replace: false });
+    assert.deepEqual(parseArguments(["import", "veri"]), { mode: "import", directory: resolve("veri"), replace: false, catalog: "full" });
     assert.equal(parseArguments(["import", "veri", "--replace"]).replace, true);
-    assert.deepEqual(parseArguments(["import"]), { mode: "import", directory: DEFAULT_DIRECTORY, replace: false });
-    assert.deepEqual(parseArguments(["import", "--replace"]), { mode: "import", directory: DEFAULT_DIRECTORY, replace: true });
+    assert.deepEqual(parseArguments(["import"]), { mode: "import", directory: DEFAULT_DIRECTORY, replace: false, catalog: "full" });
+    assert.deepEqual(parseArguments(["import", "--replace"]), { mode: "import", directory: DEFAULT_DIRECTORY, replace: true, catalog: "full" });
     assert.ok(DEFAULT_DIRECTORY.endsWith("game-catalog-dump"));
     for (const bad of [[], ["sil", "veri"], ["export", "veri", "--replace"], ["import", "veri", "--baska"], ["import", "veri", "--replace", "fazla"], ["import", "--baska"]]) {
       assert.throws(() => parseArguments(bad), { message: USAGE }, bad.join(" "));
     }
+  });
+
+  test("katalog seçimi: varsayılan full, --catalog=test her kipte geçerli, bilinmeyen katalog reddedilir", () => {
+    assert.deepEqual(parseArguments(["import", "--catalog=test", "--replace"]), { mode: "import", directory: DEFAULT_DIRECTORY, replace: true, catalog: "test" });
+    assert.equal(parseArguments(["download", "--catalog=test"]).catalog, "test");
+    assert.equal(parseArguments(["verify", "veri", "--catalog=full"]).catalog, "full");
+    for (const bad of [["import", "--catalog=demo"], ["import", "--catalog="], ["verify", "--catalog"]]) {
+      assert.throws(() => parseArguments(bad), { message: USAGE }, bad.join(" "));
+    }
+    assert.equal(CATALOGS.full.file, DUMP_FILE);
+    assert.equal(CATALOGS.test.file, "ltz-game-catalog-100.dump");
+    assert.notEqual(CATALOGS.full.manifest, CATALOGS.test.manifest);
+  });
+
+  test("manifest kipi: dump dosyası ve katalog zorunlu, adres yalnız izinli GitHub sunucusu", () => {
+    const url = "https://github.com/o/r/releases/download/v1/ltz-game-catalog-100.dump";
+    assert.deepEqual(parseArguments(["manifest", "a.dump", "--catalog=test", "--url=" + url]),
+      { mode: "manifest", file: resolve("a.dump"), catalog: "test", url });
+    assert.equal(parseArguments(["manifest", "a.dump", "--catalog=full"]).url, null);
+    for (const bad of [["manifest", "a.dump"], ["manifest", "--catalog=test"], ["manifest", "a.dump", "b.dump", "--catalog=test"], ["manifest", "a.dump", "--catalog=test", "--replace"]]) {
+      assert.throws(() => parseArguments(bad), { message: USAGE }, bad.join(" "));
+    }
+    assert.throws(() => parseArguments(["manifest", "a.dump", "--catalog=test", "--url=https://evil.example/x"]), /İndirme adresi/);
+  });
+
+  test("manifest kipi geçici, port yayınlamayan bir Postgres konteyneri kullanır ve dev veritabanına dokunmaz", () => {
+    const body = source.slice(source.indexOf("export async function writeManifest"), source.indexOf("async function waitForProbe"));
+    assert.equal(PROBE_IMAGE, "postgres:17-alpine");
+    assert.match(body, /'run', '-d', '--rm'/);
+    assert.ok(!/'-p'|--publish/.test(body), "port yayınlanmamalı");
+    assert.ok(!/POSTGRES_CONTAINER|assertPostgres|psql\(/.test(body), "dev Postgres konteyneri kullanılmamalı");
+    assert.match(body, /finally \{\s*spawnSync\('docker', \['rm', '-f', name\]/, "konteyner her durumda silinir");
+    assert.match(body, /assertNoAccountData\(counts\.tables\)/);
+  });
+
+  test("manifest dosya adını seçilen katalogla doğrular", () => {
+    assert.doesNotThrow(() => validateManifest({ ...validManifest(), file: CATALOGS.test.file }, "test"));
+    assert.throws(() => validateManifest(validManifest(), "test"), /Manifest geçersiz: file/);
+    assert.throws(() => validateManifest({ ...validManifest(), file: CATALOGS.test.file }), /Manifest geçersiz: file/);
   });
 
   test("yalnız ltz-dev yığınındaki beklenen servis konteyneri kabul edilir", () => {
@@ -156,6 +197,14 @@ describe("game-catalog-import", () => {
   test("depodaki manifest geçerlidir", async () => {
     const manifest = await readManifest();
     assert.ok(manifest.tables.games > 0 && manifest.flywayVersion >= 175);
+  });
+
+  test("depodaki test kataloğu manifesti geçerlidir ve GitHub Release adresini gösterir", async () => {
+    const manifest = await readManifest("test");
+    assert.equal(manifest.file, "ltz-game-catalog-100.dump");
+    assert.equal(manifest.tables.games, 100);
+    assert.match(manifest.url, /^https:\/\/github\.com\/alperrte\/lobbytwozero\/releases\/download\/[^/]+\/ltz-game-catalog-100\.dump$/);
+    assert.ok(ACCOUNT_DATA_TABLES.every(name => (manifest.tables[name] ?? 0) === 0), "test dump hesap verisi içermez");
   });
 
   test("CLI: geçersiz kullanımda 1 koduyla çıkar, Docker'a hiç dokunmaz", () => {
