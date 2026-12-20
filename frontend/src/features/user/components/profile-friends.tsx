@@ -33,6 +33,7 @@ export function ProfileFriends({ friends }: { friends: Remote<FriendsPage> }) {
   );
 }
 
+/** Arkadaş listesindeki kimliklerin kartlarını tek toplu istekle alıp ızgara olarak çizer. */
 function FriendsGrid({ page }: { page: FriendsPage }) {
   const t = useTranslations("Profile.friendsTab");
   const key = useMemo(() => page.items.map((item) => item.friendId).join(","), [page.items]);
@@ -68,6 +69,7 @@ function FriendsGrid({ page }: { page: FriendsPage }) {
   );
 }
 
+/** Tek arkadaş kartı: ad (yoksa kullanıcı adı), avatar ve arkadaşlık tarihi. */
 function FriendRow({ card, since }: { card: PlayerCard; since: string | null }) {
   const t = useTranslations("Profile.friendsTab");
   const format = useFormatter();

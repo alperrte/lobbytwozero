@@ -35,7 +35,8 @@ describe("güvenli ayrıştırma", () => {
       availableLocales: ["tr", "en", "de"],
       sources: [
         { title: "Güvenli", url: "https://ltz.example/a", date: "2026-12-01" },
-        { title: "Kötü", url: "javascript:alert(1)" }
+        { title: "Kötü", url: "javascript:alert(1)" },
+        { url: "http://insecure.example/b" }
       ],
       images: [
         { id: IMG, contentId: ID, width: 10, height: 10, sortOrder: 1, contentUrl: `/api/v1/content/contents/${ID}/images/${IMG}`, altTr: "Kapak", altEn: null },
@@ -43,7 +44,13 @@ describe("güvenli ayrıştırma", () => {
       ],
       campaign: { endsAt: "2027-01-01T00:00:00Z", status: "ACTIVE" }
     });
-    expect(parsed.sources).toEqual([{ title: "Güvenli", url: "https://ltz.example/a", date: "2026-12-01" }]);
+    // Bağlantı isteğe bağlıdır (V201): adı olan kaynak https olmayan bağlantıyla gelirse bağlantısız gösterilir; ne adı ne
+    // güvenli bağlantısı olan kaynak düşer. javascript:/http: adresleri hiçbir durumda bağlantı olarak kalmaz.
+    expect(parsed.sources).toEqual([
+      { title: "Güvenli", url: "https://ltz.example/a", date: "2026-12-01" },
+      { title: "Kötü", url: null, date: null }
+    ]);
+    expect(parsed.sources.map((source) => source.url)).not.toContain("javascript:alert(1)");
     expect(parsed.availableLocales).toEqual(["tr", "en"]);
     expect(parsed.images).toHaveLength(1);
     expect(parsed.campaign).toEqual({ startsAt: null, endsAt: "2027-01-01T00:00:00Z", status: "ACTIVE" });

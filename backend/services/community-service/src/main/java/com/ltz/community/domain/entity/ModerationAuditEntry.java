@@ -21,7 +21,8 @@ import com.ltz.community.domain.enums.ModerationAction;
 import com.ltz.community.domain.enums.ModerationTargetType;
 
 /**
- * Yönetim panelinden yapılan moderasyon işleminin değiştirilemez denetim kaydı (V185). Satır yalnız eklenir; güncellenmez
+ * Yönetim panelinden yapılan moderasyon işleminin değiştirilemez denetim kaydı (V185). Bugün yalnız forum yönetimi
+ * işlemleri için yazılır; gönderi ve yorum kararları Admin Service'te tutulur. Satır yalnız eklenir; güncellenmez
  * ve silinmez (hesap silmede yalnız {@code actor_id} anonimleştirilir).
  */
 @Entity
@@ -57,6 +58,7 @@ public class ModerationAuditEntry {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** Yeni denetim kaydı kurar; {@code reason} zorunlu gerekçedir ve çağıran tarafından kırpılmış verilir. */
 	public static ModerationAuditEntry of(UUID actorId, ModerationTargetType targetType, UUID targetId,
 			ModerationAction action, String reason, Instant now) {
 		ModerationAuditEntry entry = new ModerationAuditEntry();

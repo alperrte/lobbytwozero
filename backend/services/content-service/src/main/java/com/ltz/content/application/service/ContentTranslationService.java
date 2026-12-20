@@ -14,10 +14,8 @@ import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.entity.ContentTranslationId;
 import com.ltz.content.domain.enums.ContentAuditAction;
-import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.ContentTranslationNotFoundException;
 import com.ltz.content.domain.exception.InvalidContentRequestException;
-import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentTranslationRepository;
 
@@ -49,6 +47,15 @@ public class ContentTranslationService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Verilen dildeki çeviriyi ekler ya da tamamen değiştirir (PUT) ve içeriği çevrilmiş dil görünümüyle döndürür. İçerik
+	 * satırı kilitli yüklenir; çeviri, içerik zamanı ve denetim kaydı tek transaction'da yazılır.
+	 *
+	 * @throws InvalidContentRequestException dil desteklenmiyorsa, dil içeriğin ilk dili ise (o dil PATCH ile düzenlenir)
+	 *         ya da başlık boşsa (400)
+	 * @throws com.ltz.content.domain.exception.PublishRequirementsNotMetException içerik yayımlanmışsa ve yeni metin
+	 *         yayın kurallarını sağlamıyorsa (422)
+	 */
 	@Transactional
 	public ContentResponse putTranslation(UUID contentId, String locale, TranslationRequest request) {
 		Content content = editableOwned(contentId, locale);
@@ -58,15 +65,13 @@ public class ContentTranslationService {
 		}
 		String title = request.title().strip();
 		if (title.isEmpty()) {
-			throw new InvalidContentRequestException("The title must not be blank.");
+			throw new InvalidContentRequestException(ContentService.BLANK_TITLE_MESSAGE);
 		}
 		String summary = ContentService.clean(request.summary());
 		String body = ContentService.clean(request.body());
+		// Yayımlanmış içerikte yeni metin kaydedilmeden önce yayın kuralı denetlenir: kuralı bozan çeviri hiç yazılmaz.
 		if (content.isPublished()) {
-			var issues = ContentPublishRules.issuesFor(locale, title, body);
-			if (!issues.isEmpty()) {
-				throw new PublishRequirementsNotMetException(issues);
-			}
+			ContentPublishRules.requirePublishable(locale, title, body, viewAssembler.hasImage(contentId));
 		}
 		ContentTranslationId id = new ContentTranslationId(contentId, locale);
 		ContentTranslation translation = translationRepository.findById(id)
@@ -78,6 +83,12 @@ public class ContentTranslationService {
 		return viewAssembler.assemble(content, locale);
 	}
 
+	/**
+	 * Diğer dildeki çeviriyi siler ve içeriği ilk dil görünümüyle döndürür.
+	 *
+	 * @throws InvalidContentRequestException dil desteklenmiyorsa ya da ilk dildeki çeviri silinmek isteniyorsa (400)
+	 * @throws ContentTranslationNotFoundException o dilde çeviri yoksa (404)
+	 */
 	@Transactional
 	public ContentResponse deleteTranslation(UUID contentId, String locale) {
 		Content content = editableOwned(contentId, locale);
@@ -89,24 +100,27 @@ public class ContentTranslationService {
 			throw new ContentTranslationNotFoundException();
 		}
 		translationRepository.deleteById(id);
+		// Silme hemen yazılır; ardından kurulan görünüm çeviri listesini veritabanından okur.
 		translationRepository.flush();
 		touch(content);
 		audit.recordIfAudited(content, ContentAuditAction.TRANSLATION_DELETE);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
+	/**
+	 * Çeviri işlemleri için içeriği hazırlar: dil önce denetlenir (veritabanına gitmeden), sonra içerik satır kilidiyle
+	 * yüklenir ve çağıranın yönetebildiği, düzenlenebilir durumda olduğu doğrulanır.
+	 */
 	private Content editableOwned(UUID contentId, String locale) {
 		if (!ContentService.SUPPORTED_LOCALES.contains(locale)) {
-			throw new InvalidContentRequestException("The locale must be one of: tr, en.");
+			throw new InvalidContentRequestException(ContentService.UNSUPPORTED_LOCALE_MESSAGE);
 		}
 		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
-		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
-		if (!content.isEditableByOwner()) {
-			throw new ContentNotEditableException();
-		}
+		ContentAccess.requireEditable(content, currentUser.hasAdminRole());
 		return content;
 	}
 
+	/** İçeriğin değişiklik zamanını günceller; çeviri değişimi içeriği "düzenlenmiş" yapar. */
 	private void touch(Content content) {
 		content.touch(Instant.now(clock));
 		contentRepository.save(content);

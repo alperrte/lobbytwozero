@@ -7,11 +7,12 @@ import { CommunityFrame, NewPostLink } from "./community-frame";
 
 const session = vi.hoisted(() => ({ value: { status: "guest" } as Record<string, unknown> }));
 const search = vi.hoisted(() => ({ value: "" }));
+const path = vi.hoisted(() => ({ value: "/community" }));
 
 vi.mock("@/features/auth", () => ({ useSession: () => session.value }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock("@/shared/lib/i18n/navigation", () => ({
-  usePathname: () => "/community",
+  usePathname: () => path.value,
   Link: ({ href, children, ...rest }: { href: unknown; children: ReactNode }) =>
     createElement("a", { href: typeof href === "string" ? href : JSON.stringify(href), ...rest }, children)
 }));
@@ -29,6 +30,7 @@ function mount() {
 beforeEach(() => {
   session.value = { status: "guest" };
   search.value = "";
+  path.value = "/community";
 });
 
 describe("CommunityFrame (ortak içerik containerı)", () => {
@@ -40,11 +42,13 @@ describe("CommunityFrame (ortak içerik containerı)", () => {
     expect(container.contains(screen.getByText("içerik"))).toBe(true);
   });
 
-  it("Oyun Forumları ayrı sekme değildir; misafir yalnız 'Tümü' sekmesini görür ve 'Gönderilerim' burada yoktur", () => {
+  it("Oyun Forumları ayrı sekme değildir; misafir 'Tümü' ve 'Haberler' sekmelerini görür, 'Gönderilerim' burada yoktur", () => {
     mount();
     const links = screen.getAllByRole("link").filter((link) => link.closest("nav") && !link.getAttribute("aria-label"));
-    expect(links.map((link) => link.textContent)).toEqual(["Tümü"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Tümü", "Haberler"]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(links[1]).toHaveAttribute("href", "/community/news");
+    expect(links[1]).not.toHaveAttribute("aria-current");
     expect(screen.queryByText("Oyun Forumları")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Topluluk Akış");
   });
@@ -54,12 +58,23 @@ describe("CommunityFrame (ortak içerik containerı)", () => {
     search.value = "scope=following&sort=popular&q=rehber";
     mount();
     const links = screen.getAllByRole("link").filter((link) => link.closest("nav") && !link.getAttribute("aria-label"));
-    expect(links.map((link) => link.textContent)).toEqual(["Tümü", "Takip ettiklerim"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Tümü", "Takip ettiklerim", "Haberler"]);
     expect(links[1]).toHaveAttribute("aria-current", "page");
     expect(links[0]).not.toHaveAttribute("aria-current");
     expect(JSON.parse(links[0].getAttribute("href") as string)).toEqual({ pathname: "/community", query: { q: "rehber", sort: "popular" } });
     expect(JSON.parse(links[1].getAttribute("href") as string)).toEqual({ pathname: "/community", query: { scope: "following", q: "rehber", sort: "popular" } });
   });
+
+  it.each(["/community/news", "/community/news/0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66"])(
+    "Haberler sekmesi haber adreslerinde etkindir, Tümü değildir: %s",
+    (pathname) => {
+      path.value = pathname;
+      mount();
+      const links = screen.getAllByRole("link").filter((link) => link.closest("nav") && !link.getAttribute("aria-label"));
+      expect(links.find((link) => link.textContent === "Haberler")).toHaveAttribute("aria-current", "page");
+      expect(links.find((link) => link.textContent === "Tümü")).not.toHaveAttribute("aria-current");
+    }
+  );
 
   it("gizli başlıkta büyük başlık ve açıklama görünmez; h1 ekran okuyucuya kalır ve eylem sekme satırına taşınır", () => {
     render(

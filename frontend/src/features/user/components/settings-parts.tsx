@@ -2,12 +2,14 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { cn } from "@/shared/utils/cn";
 
 const saveButtonClass =
   "inline-flex min-h-10 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-secondary aria-disabled:opacity-60";
 
+/** Kaydetme sonrası gösterilen mesaj: başarılı ya da hata, ve çeviri anahtarı. */
 export type SaveMessage = { kind: "ok" | "error"; key: string };
 
 /** Hata kodunu kullanıcı mesajı anahtarına çevirir; teknik ayrıntı gösterilmez. */
@@ -16,10 +18,10 @@ export function settingsErrorKey(error: unknown): string {
     return "generic";
   }
   if (error.status === 0) return "network";
-  if (error.status === 409) return "conflict";
-  if (error.status === 429) return "rateLimited";
-  if (error.status === 503) return "busy";
-  if (error.status === 400) return "invalid";
+  if (error.status === HTTP_STATUS.CONFLICT) return "conflict";
+  if (error.status === HTTP_STATUS.TOO_MANY_REQUESTS) return "rateLimited";
+  if (error.status === HTTP_STATUS.SERVICE_UNAVAILABLE) return "busy";
+  if (error.status === HTTP_STATUS.BAD_REQUEST) return "invalid";
   return "generic";
 }
 

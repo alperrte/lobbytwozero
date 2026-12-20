@@ -71,6 +71,7 @@ public class AuthServiceTokenClient {
 		return fresh.map(Cached::value);
 	}
 
+	/** Auth yanıtının türünü, süresini ve istenen kapsamı doğruladıktan sonra yenileme anını hesaplar. */
 	private Optional<Cached> fetch(String audience, String requiredScope) {
 		try {
 			var result = client.post().uri(tokenPath).contentType(MediaType.APPLICATION_JSON)
@@ -88,6 +89,7 @@ public class AuthServiceTokenClient {
 		}
 	}
 
+	/** Gizli değerleri günlüğe taşımadan başarısız token isteğini boş sonuçla bildirir. */
 	private static Optional<Cached> reject(String reason) {
 		LOG.warn("Auth servis token'ı alınamadı: {}", reason);
 		return Optional.empty();

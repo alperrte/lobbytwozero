@@ -27,6 +27,7 @@ public class InboxEventStore implements InboxPort {
 		this.clock = clock;
 	}
 
+	/** Olayı {@code inbox_events} tablosuna yazar; satır eklendiyse (olay ilk kez görülüyor) true, çakışma olduysa false döner. */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public boolean markProcessed(UUID eventId, String eventType, String producer) {

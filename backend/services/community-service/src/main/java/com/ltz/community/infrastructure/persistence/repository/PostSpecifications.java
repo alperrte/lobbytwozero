@@ -44,6 +44,10 @@ public final class PostSpecifications {
 	private PostSpecifications() {
 	}
 
+	/**
+	 * Akış koşulları: istenen durumlar, gizli forum konularının dışlanması, forum/takip/yazar/metin/oyun/kategori/tarih
+	 * süzgeçleri ve (varsa) keyset konumu. Verilmeyen süzgeç eklenmez.
+	 */
 	public static Specification<Post> matching(PostSearchCriteria criteria) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -161,6 +165,7 @@ public final class PostSpecifications {
 		return result;
 	}
 
+	/** Sıralama anahtarı için konuma göre "ileride" ve "eşit" koşullarını üretir (zaman anahtarları yöne, sayaçlar azalana göre). */
 	private static Bound bound(CriteriaBuilder cb, Root<Post> root, PostSort key, FeedPosition at) {
 		return switch (key) {
 			case NEWEST -> new Bound(cb.lessThan(root.<Instant>get(CREATED_AT), at.createdAt()),
@@ -173,6 +178,7 @@ public final class PostSpecifications {
 		};
 	}
 
+	/** Azalan sayaç anahtarı: "ileride" daha küçük sayaç demektir. */
 	private static Bound descending(CriteriaBuilder cb, Expression<Integer> count, int value) {
 		return new Bound(cb.lessThan(count, value), cb.equal(count, value));
 	}

@@ -5,6 +5,7 @@ import type { AuthorProfile } from "@/shared/components/ui/author-byline";
 import { getProfileCards } from "../services/profile-api";
 import { useRemote } from "./use-remote";
 
+/** Kullanıcı kimliği (UUID) biçimi; uymayan kimlik istek dışı bırakılır. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** User toplu kart ucunun istek başına kimlik sınırı. */
 const BATCH_LIMIT = 50;
@@ -16,6 +17,10 @@ function normalize(authorIds: readonly (string | null | undefined)[]): string[] 
   return [...unique].sort();
 }
 
+/**
+ * Kimlikleri sınır büyüklüğünde gruplara bölüp kartları paralel ister. Bir grup başarısız olsa da diğerlerinin
+ * kartları döner; hepsi başarısızsa hata fırlatılır.
+ */
 async function loadProfiles(ids: readonly string[], signal: AbortSignal): Promise<AuthorProfile[]> {
   const chunks: string[][] = [];
   for (let index = 0; index < ids.length; index += BATCH_LIMIT) chunks.push(ids.slice(index, index + BATCH_LIMIT));

@@ -14,7 +14,7 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import { cancelEvent, fetchEvent, joinEvent, leaveEvent } from "../services/event-api";
 import { statusOf } from "../services/event-errors";
-import { dayKey, phaseOf, type EventPhase } from "../services/event-time";
+import { canLeaveEvent, dayKey, phaseOf, type EventPhase } from "../services/event-time";
 import type { EventDetail } from "../types/event.types";
 import { EventCover } from "./event-art";
 import { coverOf, usePlatformLabels } from "./event-card";
@@ -88,6 +88,7 @@ export function EventDetailScreen({ eventId, initialNotice = null }: { eventId: 
   );
 }
 
+/** Düzenleyici, kayıtlı kullanıcı ve moderatör için katılımcı listesinin görünürlüğünü belirler. */
 function EventDetailView({
   event,
   now,
@@ -256,9 +257,7 @@ function ParticipationActions({ event, phase, isOrganizer, onChanged }: { event:
   const join = useAction(() => joinEvent(event.id));
   const leave = useAction(() => leaveEvent(event.id));
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const active = event.viewerParticipation === "ACTIVE";
-  // Bitmiş etkinlikten ayrılma reddedilir (409 EVENT_NOT_OPEN); süren etkinlikten ayrılma serbesttir.
-  const canLeave = active && (phase === "upcoming" || phase === "ongoing");
+  const canLeave = canLeaveEvent(event.viewerParticipation, phase);
   const full = event.capacity !== null && event.remainingCapacity === 0;
 
   let reason: string | null = null;

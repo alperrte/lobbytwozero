@@ -101,3 +101,10 @@ GAME-11 kapsam kontrolünde rehber ve oyuncu deneyimi türlerinin API'de destekl
 - Kalan yönetim uçları: salt okunur hedef görünümü (`GET /admin/targets/{type}/{id}`, Admin ekranının yorum önizlemesi) ve forum yönetimi (`/admin/forums`). V185 `community_moderation_actions` artık yalnız forum denetim kaydıdır.
 - main'den gelenler korundu: Easter Egg kaynak doğrulaması (`PostService.validateSource`), spoiler alanı, relay olay türü filtresi, oyun içeriği kota kontrolü.
 - Sonar (19 Aralık taraması) düzeltmeleri: `ForumSlugs` regex yerine tire kırpma, `PostSpecifications.matching` karmaşıklığı (yazar/içerik süzgeçleri ayrı yöntem), `ModerationAuditEntry.of` (`record` kısıtlı tanımlayıcı), `ForumSpecifications` kutulu boolean, `InteractionEvents` sabit, `AccountDataEraser` Javadoc, testlerde S5778/S5838/S8924/S1612. Kural gevşetilmedi, hariç tutma eklenmedi.
+
+## 20 Aralık 2026 — Kod temizliği ve dokümantasyon revizyonu (Nisa)
+
+- Davranış değişmedi: API sözleşmesi, hata metinleri, iş ve güvenlik kuralları, migration'lar aynı. 197 main Java dosyası incelendi; eksik sınıf/metot JavaDoc'ları Türkçe tamamlandı, eskimiş yorumlar düzeltildi (relay açıklığı `application.properties`'ten gelir, aşağı oy olayı bildirimsiz tüketilir, REMOVE yalnız olay uyumluluğu için, V185 yalnız forum denetimi). Testlere dokunulmadı.
+- Coverage kapısı notu: yalnız interface'te ya da yalnız sabit satırında yapılan semantik değişiklik (ör. kullanılmayan `PostLikeRepository.findVote` silmek, sabiti `public` yapmak) aynı modülde test değişikliği ister veya çalıştırılabilir satır olmadığı için reddedilir. Bu revizyonda bu tür değişiklikler geri alındı; `findVote` kullanılmıyor, ileride testli bir değişiklikle kaldırılabilir.
+- Windows notu: çalışma kopyası CRLF iken SQL text block içeren değişmiş dosyalar `coverage.mjs` tarafından yerelde semantik değişmiş sayılır (depo LF). CI'daki koşulu taklit etmek için yerel koşuda bu dosyalar geçici olarak LF'e çevrildi.
+- Doğrulama: `node pre-push/ci/backend.mjs --modules services/community-service` PASS — 627 test, kapsam %98,3 (değişen satırlar %98,8, 678/686), Checkstyle/PMD yeni ihlal 0 (dondurulmuş 6), Trivy HIGH/CRITICAL 0.

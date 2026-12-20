@@ -22,6 +22,7 @@ import com.ltz.event.application.service.EventReminderService;
 @ConditionalOnProperty(prefix = "ltz.event.notifications.reminders", name = "enabled", havingValue = "true")
 public class EventReminderWorker {
 
+	private static final Duration PURGE_INTERVAL = Duration.ofHours(1);
 	private static final Logger log = LoggerFactory.getLogger(EventReminderWorker.class);
 
 	private final EventReminderService reminders;
@@ -33,6 +34,7 @@ public class EventReminderWorker {
 		this.clock = clock;
 	}
 
+	/** Vadesi gelen hatırlatmaları hazırlar. Eski kayıtların temizliğini saatlik aralıkla sınırlar. */
 	@Scheduled(fixedDelayString = "${ltz.event.notifications.reminders.interval:PT1M}",
 			initialDelayString = "${ltz.event.notifications.reminders.initial-delay:PT30S}")
 	public void run() {
@@ -42,7 +44,7 @@ public class EventReminderWorker {
 				log.info("Scheduled {} event reminders", scheduled);
 			}
 			Instant now = clock.instant();
-			if (Duration.between(lastPurge, now).compareTo(Duration.ofHours(1)) >= 0) {
+			if (Duration.between(lastPurge, now).compareTo(PURGE_INTERVAL) >= 0) {
 				lastPurge = now;
 				reminders.purgeOldReminders();
 			}

@@ -15,6 +15,7 @@ export type CommunityErrorKey =
   | "unavailable"
   | "server";
 
+/** HTTP durum kodu → mesaj anahtarı. */
 const BY_STATUS: Readonly<Record<number, CommunityErrorKey>> = {
   400: "validation",
   401: "unauthorized",
@@ -30,6 +31,10 @@ const BY_STATUS: Readonly<Record<number, CommunityErrorKey>> = {
   504: "unavailable"
 };
 
+/**
+ * Hatayı `Community.errors.<anahtar>` mesajına eşler: HTTP durum koduna göre (`BY_STATUS`); eşlenmemiş 5xx `server`,
+ * eşlenmemiş diğer kodlar `validation`, HTTP olmayan hatalar (bağlantı kopması vb.) `network` olur.
+ */
 export function errorKeyOf(error: unknown): CommunityErrorKey {
   if (error instanceof ApiHttpError) {
     return BY_STATUS[error.status] ?? (error.status >= 500 ? "server" : "validation");
@@ -37,6 +42,7 @@ export function errorKeyOf(error: unknown): CommunityErrorKey {
   return "network";
 }
 
+/** Hatanın HTTP durum kodu; HTTP hatası değilse 0. */
 export function statusOf(error: unknown): number {
   return error instanceof ApiHttpError ? error.status : 0;
 }

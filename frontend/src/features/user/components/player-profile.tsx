@@ -60,6 +60,7 @@ export function PlayerProfile({ userKey }: { userKey: string }) {
   );
 }
 
+/** Yüklenmiş açık profilin içeriği. Profil oturumdaki kullanıcıya aitse "Profilime git" bağlantısı gösterilir. */
 function PlayerContent({ profile }: { profile: PublicProfile }) {
   const t = useTranslations("Players.profile");
   const session = useSession();
@@ -167,6 +168,7 @@ function DetailsHidden({ guest }: { guest: boolean }) {
   );
 }
 
+/** Arkadaş, kütüphane ve inceleme sayıları; gizli ya da alınamayan bölüm sayı yerine açıklamayla gösterilir. */
 function SummaryCard({ profile }: { profile: PublicProfile }) {
   const t = useTranslations("Players.profile.summary");
   const format = useFormatter();
@@ -187,6 +189,7 @@ function SummaryCard({ profile }: { profile: PublicProfile }) {
   );
 }
 
+/** Steam profiline yeni sekmede açılan bağlantı. */
 function SteamCard({ url }: { url: string }) {
   const t = useTranslations("Players.profile.steam");
   return (

@@ -87,7 +87,18 @@
         "DISMISSED": "Dismissed"
       },
       "reporter": "Reporter ID {id}"
-    }
+    },
+    "news": "News {id}",
+    "newsComment": "News comment {id}",
+    "HIDE_NEWS": "Remove news",
+    "RESTORE_NEWS": "Restore news",
+    "revealNews": "Show news preview",
+    "newsPreviewUnavailable": "News preview is unavailable.",
+    "officialNews": "Official announcement (only an administrator can decide)",
+    "openNews": "Open news",
+    "openNewsComment": "Open comment in news",
+    "queuedNews": "Waiting for the news service to apply the decision.",
+    "deliveryFailedNews": "The last decision could not be delivered to the news service or was rejected (only an administrator can decide on an official announcement). You can decide again."
   },
   "Library": {
     "cover": "Game cover for {title}",
@@ -771,12 +782,8 @@
       "description": "Game recommendations you created in the last 30 days."
     },
     "news": {
-      "title": "News and Announcements",
-      "description": "Gaming news, community posts and official announcements from the LTZ team."
-    },
-    "newsAnnouncements": {
-      "title": "Official Announcements",
-      "description": "Platform, event and campaign announcements from the LTZ team."
+      "title": "News",
+      "description": "Gaming news from the community and official announcements from the LTZ team."
     },
     "events": {
       "title": "Events",
@@ -895,8 +902,8 @@
       "list": "Editor's picked games"
     },
     "news": {
-      "title": "News and announcements",
-      "lead": "Latest from the gaming world and the LTZ team.",
+      "title": "News",
+      "lead": "The latest news from the community and the LTZ team.",
       "all": "All news",
       "loading": "Loading news"
     },
@@ -2697,7 +2704,8 @@
       "hardware": "Hardware",
       "hardwareReviews": "My Hardware Reviews",
       "performanceReviews": "My Performance Reviews",
-      "friends": "Friends"
+      "friends": "Friends",
+      "news": "My news"
     },
     "stats": {
       "label": "Profile numbers",
@@ -3412,7 +3420,8 @@
       "label": "Community sections",
       "newPost": "Create post",
       "all": "All",
-      "following": "Following"
+      "following": "Following",
+      "news": "News"
     },
     "meta": {
       "feed": {
@@ -3446,7 +3455,6 @@
     },
     "feed": {
       "title": "Community Feed",
-      "description": "Share games, experiences and ideas, and read what other players post.",
       "emptyTitle": "No posts yet",
       "emptyBody": "You can share the first post.",
       "emptyFilteredTitle": "No matching posts",
@@ -3460,7 +3468,6 @@
     },
     "filters": {
       "label": "Search and filters",
-      "sortLabel": "Sort order",
       "sort": {
         "NEWEST": "Newest",
         "POPULAR": "Popular (likes + comments)",
@@ -3471,7 +3478,6 @@
       "search": "Search posts",
       "searchPlaceholder": "Search post text…",
       "searchMin": "Type at least 2 characters to search.",
-      "apply": "Search",
       "game": "Game",
       "category": "Category",
       "allCategories": "All categories",
@@ -3495,8 +3501,7 @@
     },
     "author": {
       "unknown": "Player",
-      "deleted": "Deleted account",
-      "you": "You"
+      "deleted": "Deleted account"
     },
     "game": {
       "linked": "Linked game",
@@ -3526,7 +3531,6 @@
       "repost": "Repost",
       "edit": "Edit",
       "delete": "Delete",
-      "report": "Report",
       "repostDone": "Post reposted.",
       "deleteTitle": "Delete this post?",
       "deleteBody": "The post and its images will be permanently removed. This cannot be undone.",
@@ -3554,7 +3558,6 @@
     "images": {
       "alt": "Post image {number}",
       "broken": "Image could not be loaded",
-      "open": "Open image {number} full size",
       "add": "Select images",
       "hint": "images · JPEG or PNG, up to 2 MB each. Select several files at once or drop them here.",
       "previewAlt": "Selected image {number}: {name}",
@@ -3606,10 +3609,7 @@
     "form": {
       "easterSourceInvalid": "Enter an HTTPS source link.",
       "titlePost": "Create post",
-      "titleTopic": "Open a topic",
       "description": "Share your game experiences, questions and screenshots with the community.",
-      "descriptionTopic": "Start a new topic in the forum.",
-      "forumContext": "Forum:",
       "type": "Post type",
       "titleLabel": "Title",
       "bodyLabel": "Text",
@@ -3626,7 +3626,6 @@
       "previewLabel": "Post preview",
       "preview": "Preview",
       "previewHelp": "This is how it will appear in the feed once published.",
-      "previewNow": "Now",
       "previewEmpty": "Your post text will appear here.",
       "error": {
         "required": "This field is required.",
@@ -3640,7 +3639,6 @@
       "sectionKindHint": "The post will appear in the community feed.",
       "modePost": "Post",
       "modeGame": "Game content",
-      "sectionContent": "Content",
       "plainText": "Plain text: formatting and links are not interpreted.",
       "sectionGame": "Game link",
       "sectionGameHint": "Optional. The selected game is verified against the catalogue.",
@@ -3707,12 +3705,6 @@
     "forums": {
       "title": "Game Forums",
       "description": "Search and follow forums; topics from the forums you follow show up in your feed.",
-      "create": "Create forum",
-      "createTitle": "Create forum",
-      "emptyTitle": "No forums yet",
-      "emptyBody": "Forums are opened by moderators. They will appear here.",
-      "noDescription": "No description provided.",
-      "open": "Go to topics",
       "fieldTitle": "Title",
       "fieldDescription": "Description",
       "fieldGame": "Game",
@@ -3731,14 +3723,6 @@
       "noDescription": "Topics in this forum.",
       "emptyTitle": "No topics in this forum yet",
       "emptyBody": "Open the first topic.",
-      "untitled": "Untitled topic",
-      "likes": "Likes",
-      "replies": "Replies",
-      "opened": "Opened",
-      "lastActivity": "Last activity",
-      "replyCount": "{count, plural, =0 {No replies} one {# reply} other {# replies}}",
-      "topic": "Topic",
-      "startedBy": "Started by",
       "backToFeed": "Back to feed",
       "hidden": "Hidden forum",
       "chipFallback": "Forum"
@@ -3754,11 +3738,6 @@
       "searchMin": "Type at least 2 characters to search.",
       "filter": "Filter",
       "filterCount": "{count, plural, one {# active filter} other {# active filters}}",
-      "sortLabel": "Sort order",
-      "sort": {
-        "NEWEST": "Newest",
-        "OLDEST": "Oldest"
-      },
       "game": "Game",
       "category": "Category",
       "allCategories": "All categories",
@@ -3784,18 +3763,10 @@
       "searchingBody": "None of the records scanned so far belong to this view; the list continues.",
       "continueSearch": "Keep searching",
       "card": {
-        "menu": "Post actions",
-        "edit": "Edit",
-        "delete": "Delete",
-        "openOriginal": "Open original",
         "undoRepost": "Undo repost",
         "undoTitle": "Undo this repost?",
         "undoBody": "The repost is removed; the original post is not affected. This cannot be undone.",
-        "undoConfirm": "Undo repost",
-        "likes": "Likes",
-        "comments": "Comments",
-        "noText": "Post without text",
-        "originalBy": "Original author"
+        "undoConfirm": "Undo repost"
       },
       "priority": "Priority",
       "priorityOptions": {
@@ -3962,25 +3933,8 @@
       "unavailable": "The service is unavailable right now. Try again shortly.",
       "server": "An unexpected server error occurred. Try again shortly.",
       "retryAfterMinutes": "You can try again in {minutes} minutes.",
-      "retryAfterSeconds": "You can try again in {seconds} seconds."
-    },
-    "nav": {
-      "label": "News section",
-      "news": "News",
-      "announcements": "Official announcements",
-      "mine": "My content",
-      "drafts": "My drafts"
-    },
-    "actions": {
-      "newAnnouncement": "Create announcement",
-      "create": "Write news"
-    },
-    "hero": {
-      "title": "News and Announcements",
-      "description": "News from the gaming world, posts by the community and official announcements from the LTZ team in one place."
-    },
-    "card": {
-      "event": "Event"
+      "retryAfterSeconds": "You can try again in {seconds} seconds.",
+      "notInteractive": "This content is not open to votes or comments."
     },
     "game": {
       "loading": "Loading game…",
@@ -3995,55 +3949,36 @@
     "filters": {
       "label": "Search and filter news",
       "search": "Search news",
-      "searchPlaceholder": "Search titles and text",
+      "searchPlaceholder": "Search news, game name or category",
       "searchIssue": {
         "tooShort": "Search must be at least {min} characters.",
         "tooLong": "Search can be at most {max} characters.",
         "control": "The search contains invalid characters."
       },
-      "type": "Type",
-      "allTypes": "All types",
-      "category": "Category",
+      "category": "Categories",
       "allCategories": "All categories",
-      "campaign": {
-        "label": "Campaign status",
-        "all": "All campaigns",
-        "ACTIVE": "Active",
-        "UPCOMING": "Upcoming",
-        "EXPIRED": "Expired"
-      },
-      "game": "Filter by game",
       "period": {
         "label": "Date",
-        "all": "Any time",
+        "all": "All time",
         "day": "Last 24 hours",
         "week": "Last 7 days",
         "month": "Last 30 days",
         "year": "Last year"
       },
-      "eventFilter": "Announcements for an event",
-      "clearEvent": "Clear event filter",
-      "clear": "Clear filters",
-      "groupPlatforms": "Platforms",
-      "groupTopics": "Topics"
-    },
-    "home": {
-      "results": "Results",
-      "featured": "Featured story",
-      "latest": "Latest news",
-      "allNews": "All news",
-      "emptyTitle": "No published news yet",
-      "emptyDescription": "You can write the first story. Save it as a draft and publish when it is ready.",
-      "noResultsTitle": "No results",
-      "noResultsDescription": "Try a different search or change the filters."
-    },
-    "announcements": {
-      "title": "Official announcements",
-      "description": "Platform, event and campaign announcements from the LTZ team.",
-      "listLabel": "Official announcement list",
-      "noResults": "No announcements match these filters.",
-      "emptyTitle": "No official announcements yet",
-      "emptyDescription": "Announcements from the LTZ team will appear here."
+      "eventFilter": "Announcements of an event",
+      "clear": "Clear all",
+      "group": {
+        "PLATFORM": "Platforms",
+        "TOPIC": "Topics",
+        "GENRE": "Game genres"
+      },
+      "chip": {
+        "search": "Search: {q}",
+        "game": "Game: {game}",
+        "gameUnknown": "Selected game"
+      },
+      "activeFilters": "Active filters",
+      "removeFilter": "Remove the {filter} filter"
     },
     "gallery": {
       "roleDescription": "image gallery",
@@ -4057,7 +3992,6 @@
       "notFoundTitle": "Content not found",
       "notFoundDescription": "This content may have been removed, not published yet, or never existed.",
       "backToNews": "Back to news",
-      "backToAnnouncements": "Back to announcements",
       "breadcrumb": "Location",
       "featured": "Featured",
       "updated": "Updated:",
@@ -4075,7 +4009,8 @@
       "categories": "Categories",
       "related": "Related game and categories",
       "sourcesLabel": "{count, plural, one {Source:} other {Sources:}}",
-      "newTab": "(opens in a new tab)"
+      "newTab": "(opens in a new tab)",
+      "commentCount": "{count, plural, one {# comment} other {# comments}}"
     },
     "event": {
       "label": "Linked event",
@@ -4103,60 +4038,13 @@
       "deleting": "Deleting…",
       "cancel": "Cancel",
       "campaignLocked": "Only admins can edit campaign content; you can delete it.",
-      "actions": "Content actions"
+      "actions": "Content actions",
+      "report": "Report",
+      "reportTitle": "Report news"
     },
-    "moderation": {
-      "title": "Moderation history",
-      "loading": "Loading history…",
-      "empty": "No moderation decisions for this content.",
-      "system": "System",
-      "by": "{actor} ({role})",
-      "action": {
-        "REMOVE": "Removed",
-        "RESTORE": "Restored"
-      },
-      "role": {
-        "MODERATOR": "Moderator",
-        "ADMIN": "Admin"
-      }
-    },
-    "mine": {
-      "title": "My content",
-      "description": "News and posts you wrote: drafts, published and removed.",
-      "draftsTitle": "My drafts",
-      "draftsDescription": "Content you have not published yet. Edit it and publish when it is ready.",
-      "filters": "List filters",
-      "scope": {
-        "label": "Scope",
-        "OWN": "My content",
-        "OFFICIAL": "Official announcements"
-      },
-      "statusFilter": "Status",
-      "allStatuses": "All statuses",
-      "typeFilter": "Type",
-      "allTypes": "All types",
-      "status": {
-        "DRAFT": "Draft",
-        "PUBLISHED": "Published",
-        "REMOVED": "Removed",
-        "ARCHIVED": "Archived"
-      },
-      "type": {
-        "NEWS": "News",
-        "ANNOUNCEMENT": "Official announcement",
-        "USER_CONTENT": "User content"
-      },
-      "empty": "You have no content yet",
-      "draftsEmpty": "You have no drafts",
-      "emptyDescription": "Write a new story; save it as a draft and publish whenever you like.",
-      "noResults": "No content matches these filters.",
-      "featured": "Featured",
-      "publishedAt": "Published:",
-      "updatedAt": "Last edited:",
-      "removalReason": "Reason for removal:",
-      "noReason": "No reason given.",
-      "signInTitle": "Sign in to see your content",
-      "signInDescription": "Your drafts and published content belong to your account."
+    "composer": {
+      "published": "Announcement published.",
+      "openInFeed": "Open in the news feed"
     },
     "eventPicker": {
       "label": "Linked event",
@@ -4174,17 +4062,8 @@
       "rights": "Only upload images you have the right to use. If you use someone else's image, credit the source; content reported for rights violations may be removed.",
       "listLabel": "Content images",
       "cover": "Cover",
-      "pending": "Uploads on save",
       "pendingAlt": "Preview of image {index} to upload",
-      "noAlt": "no alt text",
-      "altFixed": "Alt text cannot be changed later; delete and re-upload the image to change it.",
       "remove": "Remove image {index}",
-      "altTr": "Alt text for image {index} (Turkish)",
-      "altEn": "Alt text for image {index} (English)",
-      "altIssue": {
-        "tooLong": "Alt text can be at most {max} characters.",
-        "control": "Alt text contains invalid characters."
-      },
       "rules": "Up to {count} images · JPG or PNG · up to {size} MB per file · sides up to {side} px",
       "used": "{count} / {max} images",
       "choose": "Choose images",
@@ -4209,19 +4088,18 @@
       "region": "Content preview",
       "empty": "Your content will appear here as you write.",
       "untitled": "Untitled content",
-      "officialBy": "LTZ Team · official announcement",
-      "images": "{count} images"
+      "help": "This is how it will appear in the News feed once published.",
+      "now": "now",
+      "officialName": "LTZ Team",
+      "gallery": "Preview images ({count})"
     },
     "editor": {
       "counter": "{count} / {max}",
       "loading": "Preparing the editor…",
       "optional": "optional",
-      "titleNews": "Write news",
+      "titleNews": "Share news",
       "titleAnnouncement": "Create official announcement",
       "titleEdit": "Edit content",
-      "descriptionNews": "Save it as a draft first and publish when it is ready. The preview updates as you type.",
-      "descriptionAnnouncement": "Prepare an official announcement on behalf of LTZ. Announcements are shown apart from user content.",
-      "descriptionEdit": "Saved changes also update the published content; publishing rules apply again.",
       "signInTitle": "Sign in to write content",
       "signInDescription": "Your drafts are saved to your account and only you can see them.",
       "adminOnlyTitle": "This page is for admins only",
@@ -4243,61 +4121,22 @@
         }
       },
       "viewContent": "View content",
-      "toMine": "Go to my content",
       "sections": {
-        "basics": "Basics",
-        "basicsNew": "Type and content language cannot be changed after saving.",
-        "basicsEdit": "Type and content language are fixed.",
-        "text": "Text",
-        "textDescription": "Fill in the fields in the content language first; a title is required. The other language tab is an optional manual translation; if you fill it in, the same publishing rules apply to it.",
+        "text": "News content",
         "images": "Images",
-        "imagesDescription": "The first image is used as the cover. Images upload when you save.",
         "classification": "Category and game",
         "sources": "Sources",
-        "sourcesDescription": "Add the sources the story is based on (up to {max}). Links must use https.",
         "admin": "Admin settings",
         "adminDescription": "These settings are only visible to admins and also require admin rights on the server."
       },
-      "type": {
-        "label": "Content type",
-        "NEWS": "News",
-        "NEWSHint": "Report a development from the gaming world; adding sources is recommended.",
-        "USER_CONTENT": "User content",
-        "USER_CONTENTHint": "Your own article, guide or opinion.",
-        "fixed": "The type cannot be changed after saving."
-      },
-      "defaultLocale": "Content language",
-      "defaultLocaleHint": "You write the title and text yourself in the language you choose; nothing is translated automatically. The other language is optional.",
-      "defaultLocaleFixed": "Content language: {locale}",
-      "localeOption": {
-        "tr": "You write the title and text in Turkish.",
-        "en": "You write the title and text in English."
-      },
-      "localeTabs": "Text languages",
-      "primaryTag": "content language",
-      "translationTag": "optional translation",
-      "tabHasIssues": "(has fields to fix)",
-      "translationHint": "Optional manual translation. If you fill it in, readers who choose this language see your translation. If you leave it empty, the content is published in its content language only.",
-      "clearTranslation": "Clear translation",
       "fields": {
         "title": "Title",
         "summary": "Summary",
-        "body": "Body text"
+        "body": "News text",
+        "announcementBody": "Announcement text"
       },
-      "titleHint": "At least {min} characters to publish, at most {max}.",
-      "summaryHint": "Shown in lists and share previews.",
-      "bodyHint": "Plain text: a blank line starts a new paragraph; HTML and Markdown are not rendered. At least {min} characters to publish.",
       "body": {
-        "toolbar": "Text tools",
-        "bullet": "Bulleted list",
-        "numbered": "Numbered list",
-        "quote": "Quote (wrap in quotation marks)",
-        "quoteOpen": "“",
-        "quoteClose": "”",
-        "fullscreen": "Full screen",
-        "exitFullscreen": "Exit full screen",
-        "placeholder": "Write your story…",
-        "hint": "Plain text: a blank line starts a new paragraph."
+        "placeholder": "Write your story…"
       },
       "issues": {
         "required": "This field is required.",
@@ -4305,21 +4144,13 @@
         "control": "Contains invalid characters (line breaks are not allowed in titles).",
         "tooShortForPublish": "At least {min} characters are needed to publish."
       },
-      "issueSummary": "{count, plural, one {Fix # field before saving:} other {Fix # fields before saving:}}",
       "categories": "Categories",
-      "categoryTopic": "Topic",
-      "categoryTopicPlaceholder": "Choose topics",
-      "categoryPlatform": "Platform",
-      "categoryPlatformPlaceholder": "Choose platforms",
-      "categoriesHint": "{count} / {max} categories selected (topics and platforms count together).",
       "categoriesTooMany": "You can choose up to {max} categories (a campaign counts as one).",
       "game": "Related game",
       "sourceLegend": "Source {index}",
       "sourceTitle": "Source name",
       "sourceUrl": "Link",
-      "sourceUrlHint": "Only links starting with https://.",
       "sourceUrlIssue": {
-        "required": "A link is required.",
         "tooLong": "The link can be at most {max} characters.",
         "invalidUrl": "Enter a valid https link."
       },
@@ -4327,11 +4158,6 @@
       "sourceDateFuture": "The source date cannot be in the future.",
       "removeSource": "Remove source {index}",
       "addSource": "Add source",
-      "sourcesEmpty": "No sources added yet.",
-      "sourcesFull": "Up to {max} sources can be added.",
-      "sourceInvalid": "A source has a missing or invalid field.",
-      "altInvalid": "An image has invalid alt text.",
-      "campaignInvalid": "Check the campaign dates.",
       "imagesRemoved": "{count, plural, one {# image will be deleted when you save.} other {# images will be deleted when you save.}}",
       "undoRemove": "Undo",
       "campaign": {
@@ -4343,9 +4169,6 @@
         "past": "The end date must be in the future.",
         "afterEnd": "The start must be before the end."
       },
-      "featureAfterPublish": "Feature after publishing",
-      "featureAfterPublishHint": "Shown in the featured story slot on the news page.",
-      "featureOnDetail": "The featured setting is in the management panel on the content page.",
       "datePicker": {
         "placeholder": "yyyy-mm-dd",
         "open": "Open calendar",
@@ -4366,6 +4189,7 @@
         "translation": "Saving translation…",
         "categories": "Saving categories…",
         "sources": "Saving sources…",
+        "publicationDate": "Saving publication date…",
         "game": "Linking game…",
         "images": "Uploading images…",
         "event": "Linking event…",
@@ -4373,43 +4197,141 @@
         "publish": "Publishing…",
         "feature": "Featuring…"
       },
-      "saved": "Draft saved.",
       "unsaved": "You have unsaved changes.",
       "notSavedYet": "Not saved yet.",
       "upToDate": "All changes saved.",
       "partialSaved": "The draft was created but some steps did not finish. Saving again sends only the remaining steps.",
       "cancel": "Cancel",
-      "saveDraft": "Save draft",
       "saveChanges": "Save changes",
       "publish": "Publish",
       "publishAnnouncement": "Publish announcement",
+      "confirmPublishTitle": "Do you want to share this news?",
+      "confirmAnnouncementTitle": "Do you want to share the official announcement?",
+      "confirmPublishDescription": "The news will be shared when you confirm.",
+      "confirmPublishAction": "Share",
+      "publishingOverlay": "Your news is being shared...",
+      "publishingAnnouncementOverlay": "Your official announcement is being shared...",
+      "publishingNews": "Creating news...",
       "previewAside": "Preview",
-      "previewNote": "The preview is only visible on this device; nobody sees it until you save."
+      "backToNews": "Back to news",
+      "draftRestored": "Your last saved draft was loaded. Unsaved changes are not kept.",
+      "draftSaved": "Draft saved.",
+      "draftUpToDate": "Draft is up to date.",
+      "categoriesPlaceholder": "Choose categories",
+      "createDraft": "Create draft",
+      "deleteDraft": "Delete draft",
+      "deleteDraftTitle": "Delete this draft?",
+      "deleteDraftDescription": "The saved draft and its images are permanently deleted. This cannot be undone.",
+      "deletingDraft": "Deleting…",
+      "deleteDraftConfirm": "Delete draft",
+      "draftUnavailable": "Your latest draft could not be loaded; you can continue with an empty form.",
+      "backNav": "Back to news"
     },
     "meta": {
-      "mine": {
-        "title": "My content",
-        "description": "Manage the news and posts you wrote."
-      },
-      "drafts": {
-        "title": "My drafts",
-        "description": "Your unpublished content."
-      },
       "newNews": {
-        "title": "Write news",
-        "description": "Create a new news or content draft."
-      },
-      "newAnnouncement": {
-        "title": "Create official announcement",
-        "description": "Prepare an official announcement on behalf of LTZ."
+        "title": "Share news",
+        "description": "Share news with the community or continue your saved draft."
       },
       "edit": {
-        "title": "Edit content",
-        "description": "Edit a news story or announcement."
+        "title": "Edit news",
+        "description": "Edit your news post or announcement."
       },
       "detail": {
         "title": "News"
       }
+    },
+    "vote": {
+      "up": "Upvote, currently {count} upvotes",
+      "upRemove": "Remove upvote, currently {count} upvotes",
+      "down": "Downvote, currently {count} downvotes",
+      "downRemove": "Remove downvote, currently {count} downvotes",
+      "groupSplit": "News vote: {up} upvotes, {down} downvotes",
+      "liveSplit": "{up} upvotes, {down} downvotes"
+    },
+    "feed": {
+      "title": "News",
+      "label": "News feed",
+      "share": "Share news",
+      "emptyTitle": "No news yet",
+      "emptyDescription": "Published news is listed here from newest to oldest.",
+      "noResultsTitle": "No results",
+      "noResultsDescription": "Change the search or filters and try again."
+    },
+    "officialPanel": {
+      "title": "Official Announcements",
+      "create": "Create official announcement",
+      "expand": "Open official announcements",
+      "collapse": "Close official announcements",
+      "loading": "Loading announcements…",
+      "empty": "No official announcements yet.",
+      "error": "Official announcements could not be loaded.",
+      "retry": "Try again"
+    },
+    "newsCard": {
+      "commentsAria": "{count, plural, =0 {No comments, open comments} one {# comment, open comments} other {# comments, open comments}}"
+    },
+    "profile": {
+      "title": "My news",
+      "share": "Share news",
+      "emptyTitle": "You have no published news yet",
+      "emptyDescription": "News you share appears here; you can edit or delete it from here."
+    },
+    "comments": {
+      "title": "Comments",
+      "signIn": "Sign in",
+      "signInHint": "You need to sign in to comment.",
+      "closed": "This content is not open to comments.",
+      "loading": "Loading comments…",
+      "reply": "Reply",
+      "delete": "Delete",
+      "moderatorRemove": "Remove",
+      "removedAuthor": "Removed comment",
+      "deletedAuthor": "Deleted comment",
+      "removed": "This comment was removed by moderation.",
+      "deleted": "This comment was deleted.",
+      "deleteTitle": "Delete this comment?",
+      "deleteDescription": "The comment text is removed; replies stay in place. This cannot be undone.",
+      "deleting": "Deleting…",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "label": "Your comment",
+      "replyLabel": "Your reply",
+      "placeholder": "Write your comment",
+      "replyPlaceholder": "Write your reply",
+      "issue": {
+        "required": "The comment cannot be empty.",
+        "tooLong": "The comment can be at most {max} characters.",
+        "control": "The comment contains an invalid character."
+      },
+      "sending": "Sending…",
+      "send": "Comment",
+      "sendReply": "Reply",
+      "report": "Report",
+      "reportTitle": "Report comment"
+    },
+    "report": {
+      "reason": "Reason",
+      "reasonRequired": "Choose a reason.",
+      "reasons": {
+        "SPAM": "Spam",
+        "HARASSMENT": "Harassment",
+        "HATE_SPEECH": "Hate speech",
+        "SEXUAL_CONTENT": "Sexual content",
+        "VIOLENCE": "Violence",
+        "ILLEGAL_CONTENT": "Illegal content",
+        "MISINFORMATION": "Misinformation",
+        "OTHER": "Other"
+      },
+      "detail": "Additional details",
+      "optional": "optional",
+      "detailTooLong": "Details can be at most {max} characters.",
+      "submit": "Send report",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "done": "Your report was received. The moderation team will review it.",
+      "already": "You have already reported this.",
+      "own": "You can't report your own content."
     }
   },
   "Social": {
@@ -6128,7 +6050,6 @@
       "clearFilters": "Clear filters",
       "emptyTitle": "No upcoming events",
       "emptyDescription": "There are no ongoing or planned events right now.",
-      "createFirst": "Create the first event",
       "resultCount": "{count, plural, one {# event} other {# events}}",
       "ongoing": "Happening now",
       "upcoming": "Upcoming",
@@ -6148,7 +6069,6 @@
       "continues": "cont.",
       "ongoing": "(ongoing)",
       "registered": "(registered)",
-      "legendOngoing": "Ongoing",
       "legendRegistered": "Events you're registered for",
       "legendNotRegistered": "Events you're not registered for",
       "legendLabel": "Calendar colours",
@@ -6156,7 +6076,6 @@
       "dayEmpty": "No events on {day}",
       "emptyTitle": "No events this month",
       "emptyDescription": "Go to another month or change the filters.",
-      "noneThisMonth": "No events on this month's days; there are events in the neighbouring weeks.",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
@@ -6185,7 +6104,6 @@
       "edit": "Edit poll",
       "totalVotes": "{count, plural, =0 {No votes} one {# vote in total} other {# votes in total}}",
       "yourVote": "Your vote",
-      "resultLine": "{votes} votes · {percent}%",
       "opensAtStart": "Voting opens when the event starts.",
       "cancelledNoResults": "Results are not shown because the event was cancelled.",
       "resultsPending": "Results are being prepared. Refresh the page.",
@@ -6389,7 +6307,6 @@
       },
       "errorTitle": "Your registrations could not be loaded",
       "leftNotice": "Your registration was cancelled.",
-      "tableCaption": "Your registrations",
       "column": {
         "event": "Event",
         "date": "Date",
@@ -6441,6 +6358,9 @@
     "postUpvoted": "{others, plural, =0 {{name} liked your post.} one {{name} and # other person liked your post.} other {{name} and # others liked your post.}}",
     "postDownvoted": "{count, plural, one {Someone disliked your post.} other {# people disliked your post.}}",
     "postCommented": "{count, plural, one {{name} commented on your post.} other {# new comments on your post, the latest from {name}.}}",
-    "commentReplied": "{count, plural, one {{name} replied to your comment.} other {# new replies to your comments, the latest from {name}.}}"
+    "commentReplied": "{count, plural, one {{name} replied to your comment.} other {# new replies to your comments, the latest from {name}.}}",
+    "newsUpvoted": "{others, plural, =0 {{name} upvoted your news post.} one {{name} and # other person upvoted your news post.} other {{name} and # others upvoted your news post.}}",
+    "newsCommented": "{name} commented on your news post.",
+    "newsCommentReplied": "{name} replied to your comment on a news post."
   }
 }

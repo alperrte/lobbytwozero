@@ -31,6 +31,7 @@ public class OutboxStore {
 		this.jdbc = jdbc;
 	}
 
+	/** Vadesi gelen kayıtları kilitli satırları atlayarak seçer ve kiralama süresince diğer çalışanlardan ayırır. */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil) {
 		return jdbc.sql("""
@@ -62,6 +63,7 @@ public class OutboxStore {
 				.toList();
 	}
 
+	/** Teslimatı doğrulanan kaydı gönderim zamanıyla kapatır. */
 	public void markSent(UUID id, Instant now) {
 		close(id, "SENT", now);
 	}
@@ -100,6 +102,7 @@ public class OutboxStore {
 				.update();
 	}
 
+	/** Son durumu ve kapanış zamanını aynı güncellemede saklar. */
 	private void close(UUID id, String status, Instant now) {
 		jdbc.sql("update outbox_events set status = :status, sent_at = :now, next_attempt_at = null where id = :id")
 				.param("status", status)

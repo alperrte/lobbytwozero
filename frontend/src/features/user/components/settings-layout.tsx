@@ -5,6 +5,9 @@ import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { sectionFromHash, sectionSlug } from "./section-slugs";
 
+/** Sayfa sonuna bu kadar (px) yaklaşınca son bölüm etkin sayılır; yuvarlama farkı son bölümü kaçırmasın. */
+const PAGE_BOTTOM_TOLERANCE_PX = 4;
+
 /**
  * Hesap ayarları ve profil düzenleme sayfalarının ortak görünümü: üst başlık kartı (breadcrumb ve geri düğmesi), simgeli
  * bölüm menüsü (kaydırınca etkin bölümü işaretler) ve simgeli bölüm kartı. Yalnız görünümdür; veri ve kaydetme mantığı
@@ -19,6 +22,7 @@ export type SettingsNavItem = {
   tone?: "default" | "danger";
 };
 
+/** Yan menüde başlıklı (ya da başlıksız) bir öğe grubu. */
 export type SettingsNavGroup = { id: string; label?: string; items: readonly SettingsNavItem[] };
 
 /** Başlıktaki "Profilime dön" düğmesi; `Link` ya da `button` üzerinde aynı görünür. */
@@ -150,7 +154,7 @@ export function useActiveSection(ids: readonly string[]): string {
 
     function current(): string {
       const root = document.documentElement;
-      if (window.innerHeight + window.scrollY >= root.scrollHeight - 4) return last;
+      if (window.innerHeight + window.scrollY >= root.scrollHeight - PAGE_BOTTOM_TOLERANCE_PX) return last;
       let found = list[0] ?? "";
       for (const id of list) {
         const element = document.getElementById(id);

@@ -1,10 +1,18 @@
 /** notification-service yanıtı (`docs/api.md` → `## NOTIFICATION`). */
 export type NotificationRecord = {
   id: string;
-  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType | CommunityNotificationType | HardwareNotificationType;
+  type:
+    | "MESSAGE"
+    | "FRIEND_REQUEST"
+    | "FRIEND_REQUEST_ACCEPTED"
+    | EventNotificationType
+    | CommunityNotificationType
+    | NewsNotificationType
+    | HardwareNotificationType;
   /**
    * `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın, etkinlik bildirimleri için etkinliğin, topluluk
-   * bildirimleri için gönderinin, donanım bildirimleri için ürünün (inceleme) ya da kampanya gönderisinin kimliği.
+   * bildirimleri için gönderinin, haber bildirimleri için haberin, donanım bildirimleri için ürünün (inceleme) ya da
+   * kampanya gönderisinin kimliği.
    */
   subjectId: string;
   /** Yalnız `MESSAGE` bildirimlerinde doludur. */
@@ -22,6 +30,19 @@ export type NotificationRecord = {
   community?: NotificationCommunityDetails;
   /** Yalnız donanım moderasyon bildirimlerinde doludur. */
   hardware?: NotificationHardwareDetails;
+  /** Yalnız haber bildirimlerinde doludur. */
+  news?: NotificationNewsDetails;
+};
+
+/** Haber bildirimleri (content-service): habere yukarı oy ve yorum. Aşağı oy bildirilmez. */
+export type NewsNotificationType = "NEWS_UPVOTED" | "NEWS_COMMENTED";
+
+/** Bildirimin hedefi; `commentId` ve `reply` yalnız yorum bildiriminde gelir. */
+export type NotificationNewsDetails = {
+  contentId: string;
+  commentId?: string;
+  /** Alıcının haberdeki kendi yorumuna yanıt geldi. */
+  reply?: boolean;
 };
 
 /** Donanım moderasyon bildirimleri (hardware-service, HW-13/HW-14): içerik yönetici kararıyla kaldırıldı. */

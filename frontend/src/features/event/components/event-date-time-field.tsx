@@ -5,15 +5,16 @@ import { DatePicker } from "@/shared/components/ui/date-picker";
 import { Icon } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import type { TimeLabels } from "../hooks/use-date-labels";
-import { endTimeFloor } from "../schemas/event-form";
+import { TIME_STEP_MINUTES, endTimeFloor } from "../schemas/event-form";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const HOURS = Array.from({ length: 24 }, (_, hour) => pad(hour));
-const BASE_MINUTES = Array.from({ length: 12 }, (_, step) => pad(step * 5));
+const BASE_MINUTES = Array.from({ length: 60 / TIME_STEP_MINUTES }, (_, step) => pad(step * TIME_STEP_MINUTES));
 /** Panelin yaklaşık yüksekliği ve yüzen üst çubuk payı (px); altta yer yoksa panel yukarı açılır. */
 const PANEL_HEIGHT = 340;
 const HEADER_SPACE = 88;
 
+/** Yerel tarih ve saati ayrı alanlara böler. Henüz tarih seçilmemişse varsayılan saati korur. */
 function split(value: string, fallback: string): { date: string; hour: string; minute: string } {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(value);
   if (match) return { date: match[1], hour: match[2], minute: match[3] };
@@ -94,6 +95,7 @@ export function EventDateTimeField({
   );
 }
 
+/** Saat ve dakika listelerini birlikte yönetir. Paneli ekrandaki boşluğa göre açar. */
 function TimePicker({
   labels,
   label,

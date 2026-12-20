@@ -1,6 +1,7 @@
 package com.ltz.community.infrastructure.messaging.outbox;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
@@ -31,16 +32,25 @@ public class OutboxStore {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Vadesi gelmiş (PENDING ve {@code next_attempt_at <= now}) en eski {@code batchSize} olayı kiralar. Kiralama
+	 * ayrı ve kısa bir transaction'dadır; dış teslim çağrısı bu transaction'ın dışında yapılır.
+	 */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil) {
 		return leaseDue(now, batchSize, leaseUntil, "");
 	}
 
+	/** {@link #claimDue(Instant, int, Instant)} ile aynıdır, yalnız verilen türdeki olayları kiralar. */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil, String eventType) {
 		return leaseDue(now, batchSize, leaseUntil, eventType);
 	}
 
+	/**
+	 * Kiralama sorgusu: {@code for update skip locked} ile başka örneğin kilitlediği satırlar atlanır, seçilenlerin
+	 * {@code next_attempt_at} değeri kira bitişine alınır ve satırlar tek ifadede döner. Boş {@code eventType} süzgeç yok demektir.
+	 */
 	private List<OutboxRecord> leaseDue(Instant now, int batchSize, Instant leaseUntil, String eventType) {
 		return jdbc.sql("""
 				update outbox_events set next_attempt_at = :leaseUntil
@@ -65,7 +75,7 @@ public class OutboxStore {
 						rs.getString("event_type"),
 						rs.getInt("event_version"),
 						rs.getString("payload"),
-						rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant(),
+						rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
 						rs.getInt("attempts")))
 				.list().stream()
 				// RETURNING sırası garanti değildir; teslim sırası olay zamanına göredir.
@@ -73,6 +83,7 @@ public class OutboxStore {
 				.toList();
 	}
 
+	/** Olayı teslim edilmiş (SENT) işaretler ve yeniden deneme zamanını temizler. */
 	public void markSent(UUID id, Instant now) {
 		jdbc.sql("update outbox_events set status = 'SENT', sent_at = :now, next_attempt_at = null where id = :id")
 				.param("now", now.atOffset(ZoneOffset.UTC))

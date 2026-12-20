@@ -44,6 +44,10 @@ public class PostFeedService {
 		this.currentUser = currentUser;
 	}
 
+	/**
+	 * Herkese açık akış: yalnız VISIBLE gönderiler, çağıranla engelleme ilişkisi olan yazarlar hariç. Sıralama, filtre ve
+	 * keyset imleci istekten gelir; geçersiz sorgu 400, oturumsuz {@code FOLLOWING} kapsamı 401 döner.
+	 */
 	@Transactional(readOnly = true)
 	public PostPageResponse listPosts(PostFeedRequest request) {
 		return page(criteria(request, Set.of(PostStatus.VISIBLE), null));
@@ -62,7 +66,10 @@ public class PostFeedService {
 		return page(criteria(request, statuses, userId));
 	}
 
-	/** İstek parametrelerini doğrulayıp sorgu kriterine çevirir (akış ve profil geçmişi için ortak). */
+	/**
+	 * İstek parametrelerini doğrulayıp sorgu kriterine çevirir (akış ve profil geçmişi için ortak). İmleç, isteğin
+	 * sıralamasıyla uyuşmalıdır; {@code from} {@code to}'dan önce olmalıdır; aksi halde 400.
+	 */
 	private PostSearchCriteria criteria(PostFeedRequest request, Set<PostStatus> statuses, UUID authorId) {
 		int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
 		FeedOrder sort = FeedOrder.of(request.sort());
@@ -110,6 +117,10 @@ public class PostFeedService {
 		return viewAssembler.assemble(List.of(post), viewerId).getFirst();
 	}
 
+	/**
+	 * Kriterle tek sayfa üretir; sonraki sayfa imleci son gönderinin sıralama anahtarlarını (zaman, kimlik, skor, oy ve
+	 * repost sayacı) taşır ve yalnız sayfa doluysa verilir.
+	 */
 	private PostPageResponse page(PostSearchCriteria criteria) {
 		// limit + 1 satır okunur: fazla satır varsa sonraki sayfa vardır (ayrı COUNT sorgusu yok).
 		List<Post> rows = postRepository.findBy(PostSpecifications.matching(criteria),

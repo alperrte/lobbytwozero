@@ -7,8 +7,9 @@ export type HardwareTargetType = "HARDWARE_REVIEW" | "DEAL_POST";
 
 export type Case = {
   id: string;
-  sourceService: "community-service" | "hardware-service";
-  targetType: "POST" | "COMMENT" | HardwareTargetType;
+  sourceService: "community-service" | "content-service" | "hardware-service";
+  /** Community: POST, COMMENT; Content (haberler): NEWS, NEWS_COMMENT; Hardware: HARDWARE_REVIEW, DEAL_POST. */
+  targetType: "POST" | "COMMENT" | "NEWS" | "NEWS_COMMENT" | HardwareTargetType;
   targetId: string;
   /** Yalnız gönderi vakasında dolu. */
   postId: string | null;
@@ -22,6 +23,8 @@ export type Case = {
    * deneme hakkının bittiğini; diğerleri hedef servisin kalıcı iş kuralı reddini belirtir.
    */
   failureReason?: FailureReason | null;
+  /** Haber yorumu vakasında yorumun ait olduğu haber; diğerlerinde null (eski yanıtta alan yoksa undefined). */
+  contextId?: string | null;
 };
 
 export type FailureReason = "ATTEMPTS_EXHAUSTED" | "HARDWARE_PRODUCT_INACTIVE" | "TARGET_REJECTED";

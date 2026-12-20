@@ -12,6 +12,7 @@ vi.mock("./content-api", () => ({
   removeCampaign: vi.fn(),
   replaceCategories: vi.fn(),
   replaceSources: vi.fn(),
+  replacePublicationDate: vi.fn(),
   linkGame: vi.fn(),
   unlinkGame: vi.fn(),
   deleteImage: vi.fn(),
@@ -29,6 +30,7 @@ const GAME = "0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66";
 
 function detail(patch: Partial<ContentDetail> = {}): ContentDetail {
   return {
+    interaction: { upvoteCount: 0, downvoteCount: 0, score: 0, commentCount: 0, myVote: null },
     id: ID,
     authorId: "11111111-1111-4111-8111-111111111111",
     type: "NEWS",
@@ -43,6 +45,7 @@ function detail(patch: Partial<ContentDetail> = {}): ContentDetail {
     gameId: null,
     categories: [],
     sources: [],
+    sourcePublicationDate: null,
     featured: false,
     publishedAt: null,
     availableLocales: ["tr"],
@@ -61,6 +64,7 @@ function draft(patch: Partial<EditorDraft> = {}): EditorDraft {
     texts: { tr: { title: "Yama notları", summary: "", body: "Gövde metni burada." }, en: { title: "", summary: "", body: "" } },
     categories: [],
     sources: [],
+    sourcePublicationDate: "",
     gameId: "",
     eventId: "",
     pendingImages: [],
@@ -86,6 +90,12 @@ describe("saveContent", () => {
     expect(api.putTranslation).not.toHaveBeenCalled();
     expect(api.replaceCategories).not.toHaveBeenCalled();
     expect(api.publishContent).not.toHaveBeenCalled();
+  });
+
+  it("tek kaynak yayın tarihini içerik düzeyinde kaydeder", async () => {
+    await saveContent(draft({ sourcePublicationDate: "2026-12-01" }), { detail: detail(), translation: null }, options);
+    expect(api.replacePublicationDate).toHaveBeenCalledWith(ID, "2026-12-01");
+    expect(api.replaceSources).not.toHaveBeenCalled();
   });
 
   it("düzenlemede yalnız değişen alanları gönderir ve sözleşme sırasını izler", async () => {

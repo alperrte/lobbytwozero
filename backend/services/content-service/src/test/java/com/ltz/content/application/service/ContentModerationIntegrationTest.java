@@ -32,13 +32,13 @@ import com.ltz.content.api.dto.request.CreateContentRequest;
 import com.ltz.content.api.dto.request.InboundEventRequest;
 import com.ltz.content.api.dto.request.UpdateContentRequest;
 import com.ltz.content.api.dto.response.ContentResponse;
-import com.ltz.content.api.dto.response.InboundEventResult.Outcome;
 import com.ltz.content.api.dto.response.ModerationActionResponse;
 import com.ltz.content.application.mapper.ContentMapper;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.application.port.GameCatalogPort;
 import com.ltz.content.domain.enums.ContentStatus;
 import com.ltz.content.domain.enums.ContentType;
+import com.ltz.content.domain.enums.InboundEventOutcome;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.enums.ModerationSource;
 import com.ltz.content.domain.enums.ModeratorRole;
@@ -63,8 +63,9 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
+@Import({ com.ltz.content.infrastructure.persistence.JdbcContentInteractions.class, PublishedContentGuard.class, ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class,
 		ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentTranslationService.class, ContentModerationService.class, InboundEventService.class,
+		NewsCommentModerationService.class, com.ltz.content.infrastructure.persistence.JdbcContentReports.class,
 		InboxEventStore.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class, ContentMapper.class,
 		ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentModerationIntegrationTest.JdbcClientConfig.class })
@@ -144,7 +145,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	private int feedSize() {
 		entityManager.flush();
 		entityManager.clear();
-		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null)).items().size();
+		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null)).items().size();
 	}
 
 	private static InboundEventRequest decision(UUID eventId, UUID contentId, String action, String role, String reason) {
@@ -153,11 +154,11 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 						MODERATOR.toString(), "moderatorRole", role, "reason", reason));
 	}
 
-	private Outcome remove(UUID contentId, String role, String reason) {
+	private InboundEventOutcome remove(UUID contentId, String role, String reason) {
 		return inboundEventService.handle(decision(UUID.randomUUID(), contentId, "REMOVE", role, reason)).outcome();
 	}
 
-	private Outcome restore(UUID contentId, String role, String reason) {
+	private InboundEventOutcome restore(UUID contentId, String role, String reason) {
 		return inboundEventService.handle(decision(UUID.randomUUID(), contentId, "RESTORE", role, reason)).outcome();
 	}
 
@@ -175,7 +176,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 		asGuest();
 		assertThat(imageService.getImage(id, imageId).content()).isNotEmpty();
 
-		assertThat(remove(id, "MODERATOR", "  Kurallara aykırı içerik  ")).isEqualTo(Outcome.PROCESSED);
+		assertThat(remove(id, "MODERATOR", "  Kurallara aykırı içerik  ")).isEqualTo(InboundEventOutcome.PROCESSED);
 
 		assertThat(feedSize()).isZero();
 		asGuest();
@@ -214,7 +215,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	void restoreBringsTheContentBackAndTheHistoryKeepsBothDecisionsNewestFirst() {
 		UUID id = published(ContentType.NEWS, "Geri alınacak haber");
 		remove(id, "MODERATOR", "Yanlış anlaşılma");
-		assertThat(restore(id, "ADMIN", "İtiraz haklı bulundu")).isEqualTo(Outcome.PROCESSED);
+		assertThat(restore(id, "ADMIN", "İtiraz haklı bulundu")).isEqualTo(InboundEventOutcome.PROCESSED);
 
 		assertThat(feedSize()).isEqualTo(1);
 		asGuest();
@@ -260,14 +261,14 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(feedSize()).isEqualTo(1);
 		assertThat(actionCount(id)).isZero();
 
-		assertThat(remove(id, "ADMIN", "Hatalı duyuru")).isEqualTo(Outcome.PROCESSED);
+		assertThat(remove(id, "ADMIN", "Hatalı duyuru")).isEqualTo(InboundEventOutcome.PROCESSED);
 		assertThat(feedSize()).isZero();
 
 		assertThatThrownBy(() -> restore(id, "MODERATOR", "Neden")).isInstanceOf(InsufficientModerationAuthorityException.class);
 		assertThat(feedSize()).isZero();
 		assertThat(actionCount(id)).isEqualTo(1);
 
-		assertThat(restore(id, "ADMIN", "Düzeltildi")).isEqualTo(Outcome.PROCESSED);
+		assertThat(restore(id, "ADMIN", "Düzeltildi")).isEqualTo(InboundEventOutcome.PROCESSED);
 		assertThat(feedSize()).isEqualTo(1);
 		assertThat(actionCount(id)).isEqualTo(2);
 	}
@@ -277,8 +278,8 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 		UUID first = published(ContentType.NEWS, "Birinci haber");
 		UUID second = published(ContentType.USER_CONTENT, "İkinci içerik");
 
-		assertThat(remove(first, "MODERATOR", "Neden")).isEqualTo(Outcome.PROCESSED);
-		assertThat(remove(second, "ADMIN", "Neden")).isEqualTo(Outcome.PROCESSED);
+		assertThat(remove(first, "MODERATOR", "Neden")).isEqualTo(InboundEventOutcome.PROCESSED);
+		assertThat(remove(second, "ADMIN", "Neden")).isEqualTo(InboundEventOutcome.PROCESSED);
 
 		assertThat(feedSize()).isZero();
 	}
@@ -300,7 +301,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 			assertThat(jdbc.queryForObject("select count(*) from inbox_events where event_id = ?", Integer.class, eventId)).isZero();
 
 			assertThat(inboundEventService.handle(decision(eventId, id, "REMOVE", "ADMIN", "Yetkili karar")).outcome())
-					.isEqualTo(Outcome.PROCESSED);
+					.isEqualTo(InboundEventOutcome.PROCESSED);
 			assertThat(jdbc.queryForObject("select status from contents where id = ?", String.class, id)).isEqualTo("REMOVED");
 			assertThat(actionCount(id)).isEqualTo(1);
 			assertThat(jdbc.queryForObject("select count(*) from inbox_events where event_id = ?", Integer.class, eventId)).isEqualTo(1);
@@ -319,9 +320,9 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 		UUID eventId = UUID.randomUUID();
 
 		assertThat(inboundEventService.handle(decision(eventId, id, "REMOVE", "MODERATOR", "Rapor sonucu")).outcome())
-				.isEqualTo(Outcome.PROCESSED);
+				.isEqualTo(InboundEventOutcome.PROCESSED);
 		assertThat(inboundEventService.handle(decision(eventId, id, "REMOVE", "MODERATOR", "Rapor sonucu")).outcome())
-				.isEqualTo(Outcome.DUPLICATE);
+				.isEqualTo(InboundEventOutcome.DUPLICATE);
 
 		assertThat(feedSize()).isZero();
 		assertThat(actionCount(id)).isEqualTo(1);
@@ -334,7 +335,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 	void aNewEventForAnAlreadyRemovedOrMissingContentIsProcessedWithoutAnotherAuditRecord() {
 		UUID id = published(ContentType.NEWS, "Olay idempotansı");
 
-		assertThat(remove(UUID.randomUUID(), "ADMIN", "Yok")).isEqualTo(Outcome.PROCESSED);
+		assertThat(remove(UUID.randomUUID(), "ADMIN", "Yok")).isEqualTo(InboundEventOutcome.PROCESSED);
 		remove(id, "MODERATOR", "İlk karar");
 		remove(id, "MODERATOR", "İkinci karar");
 
@@ -349,7 +350,7 @@ class ContentModerationIntegrationTest extends PostgreSqlIntegrationTest {
 		Map<String, Object> dismissPayload = Map.of("targetType", "CONTENT", "targetId", id.toString(), "action", "DISMISS");
 
 		assertThat(inboundEventService.handle(new InboundEventRequest(dismissId, "ModerationActionTaken", 1,
-				Instant.parse("2026-11-07T10:00:00Z"), "admin-service", id, dismissPayload)).outcome()).isEqualTo(Outcome.PROCESSED);
+				Instant.parse("2026-11-07T10:00:00Z"), "admin-service", id, dismissPayload)).outcome()).isEqualTo(InboundEventOutcome.PROCESSED);
 		assertThat(feedSize()).isEqualTo(1);
 
 		UUID badId = UUID.randomUUID();

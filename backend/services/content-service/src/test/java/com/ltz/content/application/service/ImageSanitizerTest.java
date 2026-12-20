@@ -15,14 +15,14 @@ import org.junit.jupiter.api.Test;
 import com.ltz.content.TestImages;
 import com.ltz.content.application.service.ImageSanitizer.SanitizedImage;
 import com.ltz.content.domain.entity.ContentImage;
+import com.ltz.content.domain.enums.ImageRejectionReason;
 import com.ltz.content.domain.exception.InvalidImageException;
-import com.ltz.content.domain.exception.InvalidImageException.Reason;
 
 class ImageSanitizerTest {
 
 	private final ImageSanitizer sanitizer = new ImageSanitizer();
 
-	private static void assertRejected(ImageSanitizer sanitizer, byte[] upload, Reason reason) {
+	private static void assertRejected(ImageSanitizer sanitizer, byte[] upload, ImageRejectionReason reason) {
 		assertThatThrownBy(() -> sanitizer.sanitize(upload))
 				.isInstanceOfSatisfying(InvalidImageException.class, exception -> assertThat(exception.getReason()).isEqualTo(reason));
 	}
@@ -81,38 +81,38 @@ class ImageSanitizerTest {
 
 	@Test
 	void svgAndHtmlAreRejectedEvenWhenTheyArriveAsImages() {
-		assertRejected(sanitizer, TestImages.svgWithScript(), Reason.UNSUPPORTED_TYPE);
-		assertRejected(sanitizer, TestImages.html(), Reason.UNSUPPORTED_TYPE);
+		assertRejected(sanitizer, TestImages.svgWithScript(), ImageRejectionReason.UNSUPPORTED_TYPE);
+		assertRejected(sanitizer, TestImages.html(), ImageRejectionReason.UNSUPPORTED_TYPE);
 	}
 
 	@Test
 	void otherImageFormatsAreRejected() throws IOException {
-		assertRejected(sanitizer, TestImages.gif(10, 10), Reason.UNSUPPORTED_TYPE);
+		assertRejected(sanitizer, TestImages.gif(10, 10), ImageRejectionReason.UNSUPPORTED_TYPE);
 	}
 
 	@Test
 	void emptyAndMissingUploadsAreRejected() {
-		assertRejected(sanitizer, new byte[0], Reason.EMPTY);
-		assertRejected(sanitizer, null, Reason.EMPTY);
+		assertRejected(sanitizer, new byte[0], ImageRejectionReason.EMPTY);
+		assertRejected(sanitizer, null, ImageRejectionReason.EMPTY);
 	}
 
 	@Test
 	void oversizedUploadIsRejectedBeforeDecoding() {
-		assertRejected(sanitizer, new byte[ContentImage.MAX_SIZE_BYTES + 1], Reason.TOO_LARGE);
+		assertRejected(sanitizer, new byte[ContentImage.MAX_SIZE_BYTES + 1], ImageRejectionReason.TOO_LARGE);
 	}
 
 	@Test
 	void tooManyPixelsAreRejectedWithoutDecodingTheImage() throws IOException {
-		assertRejected(sanitizer, TestImages.png(ContentImage.MAX_SIDE_PIXELS + 1, 1), Reason.DIMENSIONS_EXCEEDED);
+		assertRejected(sanitizer, TestImages.png(ContentImage.MAX_SIDE_PIXELS + 1, 1), ImageRejectionReason.DIMENSIONS_EXCEEDED);
 		// Kenarlar tek tek sınır içinde ama toplam piksel sınırı aşılıyor (5000 x 5000 = 25 milyon).
-		assertRejected(sanitizer, TestImages.image("png", 5000, 5000, BufferedImage.TYPE_BYTE_BINARY), Reason.DIMENSIONS_EXCEEDED);
+		assertRejected(sanitizer, TestImages.image("png", 5000, 5000, BufferedImage.TYPE_BYTE_BINARY), ImageRejectionReason.DIMENSIONS_EXCEEDED);
 	}
 
 	@Test
 	void truncatedImageIsCorrupt() throws IOException {
 		byte[] png = TestImages.png(40, 40);
 
-		assertRejected(sanitizer, Arrays.copyOf(png, png.length / 2), Reason.CORRUPT);
+		assertRejected(sanitizer, Arrays.copyOf(png, png.length / 2), ImageRejectionReason.CORRUPT);
 	}
 
 	@Test

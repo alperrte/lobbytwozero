@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
 import { cn } from "@/shared/utils/cn";
-import { isInvalidRange } from "../services/post-query";
+import { isInvalidRange, MAX_QUERY, MIN_QUERY } from "../services/post-query";
 import { emptyFilters, hasActiveFilters, postCategories, sortKeys, withSortKeys, type PostFilters } from "../types/community.types";
 import { buttonClass, FieldError, inputClass, panel } from "./community-ui";
 import { GamePicker } from "./game-picker";
 import { SortCriteriaMenu } from "./sort-criteria-menu";
 
+/** Hangi ek süzgeçlerin gösterileceği (forum sayfasında oyun ve kategori yok, yalnız tarih vardır). */
 export type FilterOptions = { game?: boolean; category?: boolean; dates?: boolean };
 
 /**
@@ -112,20 +113,21 @@ export function PostFilterBar({
   );
 }
 
-const SEARCH_DEBOUNCE_MS = 400;
-/** Sunucu kuralı: arama en az 2 karakterdir; kısa metin aramayı sıfırlar. */
-const effectiveQuery = (draft: string) => (draft.trim().length >= 2 ? draft.trim() : "");
+/** Filtre çubuğu aramasının yazma gecikmesi (ms); forum paneli aramasının (300 ms) gecikmesinden bilerek farklıdır. */
+const FILTER_SEARCH_DEBOUNCE_MS = 400;
+/** Sunucu kuralı: arama en az `MIN_QUERY` karakterdir; kısa metin aramayı sıfırlar. */
+const effectiveQuery = (draft: string) => (draft.trim().length >= MIN_QUERY ? draft.trim() : "");
 
 /**
- * Arama alanı: yazarken `SEARCH_DEBOUNCE_MS` sonra uygulanır (her tuşta istek atılmaz), Enter hemen uygular, alan boşalınca arama
- * hemen sıfırlanır. En az 2 karakter sunucu kuralıdır. Dışarıdan değişen değer (filtreleri temizleme) alana yansır.
+ * Arama alanı: yazarken `FILTER_SEARCH_DEBOUNCE_MS` sonra uygulanır (her tuşta istek atılmaz), Enter hemen uygular, alan boşalınca arama
+ * hemen sıfırlanır. En az `MIN_QUERY` karakter sunucu kuralıdır; tek karakter yazılıysa ipucu gösterilir. Dışarıdan değişen değer (filtreleri temizleme) alana yansır.
  */
 function SearchForm({ id, value, onApply }: { id: string; value: string; onApply: (q: string) => void }) {
   const t = useTranslations("Community");
   const [draft, setDraft] = useState(value);
   const [synced, setSynced] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const short = draft.trim().length === 1;
+  const short = draft.trim().length === MIN_QUERY - 1;
 
   // Dışarıdan gelen değer, yazılanın etkin karşılığından farklıysa (ör. filtreler temizlendi) alan güncellenir.
   if (value !== synced) {
@@ -146,7 +148,7 @@ function SearchForm({ id, value, onApply }: { id: string; value: string; onApply
     setDraft(next);
     clearTimeout(timer.current);
     if (next === "") apply("");
-    else timer.current = setTimeout(() => apply(next), SEARCH_DEBOUNCE_MS);
+    else timer.current = setTimeout(() => apply(next), FILTER_SEARCH_DEBOUNCE_MS);
   }
 
   function submit(event: FormEvent) {
@@ -160,7 +162,7 @@ function SearchForm({ id, value, onApply }: { id: string; value: string; onApply
         id={`${id}-q`}
         label={t("filters.search")}
         value={draft}
-        maxLength={100}
+        maxLength={MAX_QUERY}
         onChange={onChange}
         aria-describedby={short ? `${id}-q-hint` : undefined}
         placeholder={t("filters.searchPlaceholder")}

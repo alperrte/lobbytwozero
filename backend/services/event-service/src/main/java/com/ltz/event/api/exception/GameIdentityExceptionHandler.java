@@ -20,6 +20,7 @@ public class GameIdentityExceptionHandler {
 	@ExceptionHandler(GameIdentityException.class)
 	public ProblemDetail identity(GameIdentityException error) { return problem(error); }
 
+	/** Okunamayan istekleri iç ayrıntıları açıklamadan ortak geçersiz istek koduna çevirir. */
 	@ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
 	public ProblemDetail invalid() {
 		return problem(new GameIdentityException(400, GameIdentityException.INVALID));

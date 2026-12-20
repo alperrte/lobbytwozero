@@ -25,6 +25,7 @@ public class ContentModerationController {
 		this.moderationService = moderationService;
 	}
 
+	/** İçeriğin moderasyon geçmişi (en yeni önce). Yalnız MODERATOR/ADMIN (serviste denetlenir). */
 	@GetMapping
 	public List<ModerationActionResponse> history(@PathVariable UUID contentId) {
 		return moderationService.history(contentId);

@@ -10,7 +10,9 @@ public final class TokenClaims {
 
 	/** JWT başlığı {@code typ}: kullanıcı access token'ı. */
 	public static final String ACCESS_TOKEN_TYPE = "at+jwt";
-	/** Auth'un servisler arası (iç uç) token türü; kullanıcı token'ıyla karıştırılmaz (D4 sözleşmesi). Yalnız {@code /internal/**}. */
+	/**
+	 * Auth'un servisler arası (iç uç) token türü; kullanıcı token'ıyla karıştırılmaz (D4 sözleşmesi). Yalnız {@code /internal/**}.
+	 */
 	public static final String SERVICE_TOKEN_TYPE = "svc+jwt";
 	/** Servis token'ının {@code sub} değeri {@code svc:<çağıran>} biçimindedir. */
 	public static final String SERVICE_SUBJECT_PREFIX = "svc:";

@@ -1,6 +1,7 @@
 import type { PlayerType } from "../types/profile.types";
 import { userRequest } from "./user-http";
 
+/** İlk kurulum uçlarının kök yolu. */
 const ONBOARDING_PATH = "/api/v1/user/me/onboarding";
 
 /** Kurulumun eksik adımları (sunucu kodları). */
@@ -15,6 +16,7 @@ export type OnboardingState = {
   version: number;
 };
 
+/** Kurulumu tamamlarken gönderilen seçimler; `version` son okunan profil sürümüdür. */
 export type OnboardingChoices = {
   version: number;
   playerTypes: PlayerType[];
@@ -22,6 +24,7 @@ export type OnboardingChoices = {
   favoritePlatforms: string[];
 };
 
+/** Yanıtı savunmacı okur: tanınmayan adım atılır, geçersiz tarih ve sürüm varsayılana döner. */
 export function toOnboardingState(body: unknown): OnboardingState {
   const r = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
   const missing = Array.isArray(r.missing)
@@ -37,6 +40,7 @@ export function toOnboardingState(body: unknown): OnboardingState {
   };
 }
 
+/** Kendi ilk kurulum durumunu getirir. */
 export async function getOnboarding(signal?: AbortSignal): Promise<OnboardingState> {
   return toOnboardingState(await userRequest<unknown>(ONBOARDING_PATH, { signal }));
 }

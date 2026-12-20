@@ -5,11 +5,13 @@ import { authApi, type SessionApi } from "../services/auth-api";
 import { hasSessionHint } from "../services/session-hint";
 import type { AuthMe } from "../types/auth.types";
 
+/** Oturum durumu: yükleniyor, misafir ya da girişli (kullanıcı bilgisiyle). */
 export type SessionState =
   | { status: "loading"; me: null }
   | { status: "guest"; me: null }
   | { status: "authenticated"; me: AuthMe };
 
+/** `useSession` dönüş değeri: oturum durumu ve oturumu değiştiren işlemler. */
 export type SessionValue = SessionState & {
   /** Oturumu kapatır ve bellekteki kullanıcı verisini temizler. Sunucu hatasında da yerel durum misafire döner. */
   logout: () => Promise<void>;
@@ -17,6 +19,7 @@ export type SessionValue = SessionState & {
   reload: () => Promise<void>;
 };
 
+/** Oturum bilgisini ağaç boyunca taşıyan React context; değeri `SessionProvider` verir. */
 export const SessionContext = createContext<SessionValue | null>(null);
 
 /** Oturum durumu: `loading` | `guest` | `authenticated`. `SessionProvider` dışında çağrılırsa hata verir. */

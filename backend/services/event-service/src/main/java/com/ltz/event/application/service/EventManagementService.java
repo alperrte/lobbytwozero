@@ -2,11 +2,8 @@ package com.ltz.event.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -17,7 +14,6 @@ import com.ltz.event.application.mapper.EventMapper;
 import com.ltz.event.application.port.CurrentUserPort;
 import com.ltz.event.application.port.GameCatalogPort;
 import com.ltz.event.domain.entity.Event;
-import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.EventStatus;
 import com.ltz.event.domain.exception.EventStateConflictException;
 import com.ltz.event.domain.exception.GameNotAvailableException;
@@ -75,7 +71,7 @@ public class EventManagementService {
 			requireNotStarted(event, now);
 			UUID previousGameId = event.getGameId();
 			EventChanges before = EventChanges.of(event);
-			event.revise(new Event.Options(request.gameId(), platformsOf(request.platforms()), request.capacity()),
+			event.revise(new Event.Options(request.gameId(), request.platformSet(), request.capacity()),
 					request.title().strip(), request.description().strip(),
 					new Event.Period(request.startsAt(), request.endsAt()), now);
 			if (event.getGameId() != null && !Objects.equals(event.getGameId(), previousGameId)) {
@@ -111,11 +107,7 @@ public class EventManagementService {
 		});
 	}
 
-	private static Set<EventPlatform> platformsOf(List<EventPlatform> platforms) {
-		return platforms == null ? Set.of()
-				: platforms.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
-	}
-
+	/** Yalnız planlanan etkinlik düzenlenebilir. Diğer her durum için ilgili çakışma nedenini seçer. */
 	private static void requireNotStarted(Event event, Instant now) {
 		EventStateConflictException.Reason reason = switch (event.statusAt(now)) {
 			case PLANNED -> null;

@@ -15,6 +15,7 @@ export type RegisterServerErrors = {
   password?: "weak" | "invalid";
 };
 
+/** Kayıt gönderimi sonucu. */
 export type RegisterOutcome = "registered" | "failed";
 
 /** Sunucu `errors[].field` adını form alanına eşler; bilinmeyen alan yok sayılır. */

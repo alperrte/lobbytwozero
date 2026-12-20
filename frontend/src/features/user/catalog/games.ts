@@ -62,8 +62,10 @@ export const GENRE_CODES = [
   "educational"
 ] as const;
 
+/** Platform seçicideki grup başlıkları (mağaza, PC, konsol, mobil, VR, bulut). */
 export type PlatformGroup = "store" | "pc" | "console" | "mobile" | "vr" | "cloud";
 
+/** Seçilebilir platformlar ve ait oldukları grup; kodlar sunucuya aynen gönderilir. */
 export const PLATFORMS: ReadonlyArray<{ code: string; group: PlatformGroup }> = [
   { code: "steam", group: "store" },
   { code: "epic-games", group: "store" },
@@ -96,6 +98,7 @@ export const PLATFORMS: ReadonlyArray<{ code: string; group: PlatformGroup }> = 
   { code: "xbox-cloud", group: "cloud" }
 ];
 
+/** Grupların seçicide görünme sırası. */
 export const PLATFORM_GROUPS: readonly PlatformGroup[] = ["store", "pc", "console", "mobile", "vr", "cloud"];
 
 /** Sunucu sınırı: tür ve platform listelerinin her biri en çok bu kadar kod taşır. */

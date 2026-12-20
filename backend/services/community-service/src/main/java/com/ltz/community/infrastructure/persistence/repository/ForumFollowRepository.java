@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.community.domain.entity.ForumFollow;
 import com.ltz.community.domain.entity.ForumFollowId;
 
+/** Forum takipleri: ekleme {@code on conflict do nothing} ile idempotenttir; sayımlar sayfa başına tek sorguyla toplu okunur. */
 public interface ForumFollowRepository extends JpaRepository<ForumFollow, ForumFollowId> {
 
 	/** Takibi ekler; kullanıcı forumu zaten takip ediyorsa hiçbir şey yapmaz. Eklenen satır sayısını (0 veya 1) döndürür. */

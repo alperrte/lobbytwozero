@@ -27,6 +27,7 @@ public class RepostController {
 		this.repostService = repostService;
 	}
 
+	/** Gönderiyi isteğe bağlı kısa yorumla yeniden paylaşır; gövde olmadan da çağrılabilir. 201 döner. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public PostViewResponse repost(@PathVariable UUID postId,

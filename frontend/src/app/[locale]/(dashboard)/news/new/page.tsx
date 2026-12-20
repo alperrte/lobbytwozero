@@ -1,16 +1,7 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { ContentEditorScreen } from "@/features/content";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Content.meta");
-  return { title: t("newNews.title"), description: t("newNews.description"), robots: { index: false, follow: false } };
-}
-
-export default function NewNewsPage() {
-  return (
-    <Suspense>
-      <ContentEditorScreen mode="news" />
-    </Suspense>
-  );
+/** Eski "Haber yaz" adresi → Topluluk → Haberler → "Haber Paylaş". */
+export default async function LegacyNewNewsPage() {
+  return redirect({ href: "/community/news/new", locale: await getLocale() });
 }

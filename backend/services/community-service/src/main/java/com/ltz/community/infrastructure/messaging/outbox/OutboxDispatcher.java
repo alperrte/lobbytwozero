@@ -31,6 +31,9 @@ public class OutboxDispatcher {
 	private static final Logger log = LoggerFactory.getLogger(OutboxDispatcher.class);
 	private static final String PRODUCER = "community-service";
 	private static final Duration MAX_BACKOFF = Duration.ofHours(1);
+
+	/** Geri çekilme çarpanı {@code 2^üs} olarak büyür; üs bu değerde sınırlanır (taşmayı ve gereksiz büyük çarpanı önler). */
+	private static final int MAX_BACKOFF_EXPONENT = 20;
 	private static final Duration SENT_RETENTION = Duration.ofDays(14);
 	private static final TypeReference<Map<String, Object>> PAYLOAD_TYPE = new TypeReference<>() {
 	};
@@ -61,7 +64,13 @@ public class OutboxDispatcher {
 		this.lease = Duration.ofSeconds(leaseSeconds);
 	}
 
-	/** Bir parti işler; teslim edilen olay sayısını döndürür. */
+	/**
+	 * Bir parti işler: vadesi gelen olayları kiralar ({@link OutboxStore#claimDue}), her birini teslim etmeyi dener ve
+	 * ardından (saatte bir) eski SENT kayıtlarını temizler. Olay türü yapılandırılmışsa ({@code ltz.outbox.relay.event-type})
+	 * yalnız o tür işlenir.
+	 *
+	 * @return başarıyla teslim edilen olay sayısı
+	 */
 	public int dispatchBatch() {
 		Instant now = Instant.now(clock);
 		List<OutboxRecord> claimed = eventType.isBlank()
@@ -77,6 +86,10 @@ public class OutboxDispatcher {
 		return delivered;
 	}
 
+	/**
+	 * Tek olayı teslim eder. Başarıda SENT yapar. Hatada deneme sayısını artırır; sınıra ulaşıldıysa ya da olay
+	 * yönlendirilemiyorsa (kalıcı hata) FAILED, aksi halde geri çekilmeyle yeniden PENDING yapar. Loga yalnız istisna türü yazılır.
+	 */
 	private boolean deliverOne(OutboxRecord event) {
 		Instant now = Instant.now(clock);
 		try {
@@ -93,12 +106,14 @@ public class OutboxDispatcher {
 		}
 	}
 
+	/** Bir sonraki deneme gecikmesi: taban süre × 2^(deneme-1), en çok {@code MAX_BACKOFF} (1 saat). */
 	private Duration backoff(int attempts) {
-		long factor = 1L << Math.min(attempts - 1, 20);
+		long factor = 1L << Math.min(attempts - 1, MAX_BACKOFF_EXPONENT);
 		Duration delay = baseBackoff.multipliedBy(factor);
 		return delay.compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : delay;
 	}
 
+	/** Outbox satırını servisler arası olay zarfına çevirir; yük geçerli JSON değilse kalıcı hata ({@link UnroutableEventException}). */
 	private Envelope envelope(OutboxRecord event) {
 		try {
 			return new Envelope(event.id(), event.eventType(), event.eventVersion(), event.occurredAt(), PRODUCER,
@@ -108,6 +123,10 @@ public class OutboxDispatcher {
 		}
 	}
 
+	/**
+	 * Olay türüne göre hedef servis: rapor olayı Admin'e, etkileşim olayları Notification'a gider; bilinmeyen tür kalıcı
+	 * hatadır. Adlar üretici sabitleriyle ({@code ReportService}, {@code InteractionEvents}) birebir aynı olmalıdır.
+	 */
 	private static Target targetOf(String eventType) {
 		return switch (eventType) {
 			case "ContentReported" -> Target.ADMIN;

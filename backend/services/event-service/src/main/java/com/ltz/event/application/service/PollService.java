@@ -56,7 +56,7 @@ public class PollService {
 		Event event = eventAccess.lockOwned(eventId, userId);
 		Instant now = Instant.now(clock);
 		requireEditable(event, now);
-		List<String> labels = request.options().stream().map(String::strip).toList();
+		List<String> labels = request.strippedOptions();
 		if (labels.stream().map(PollService::fold).distinct().count() != labels.size()) {
 			throw new EventRuleViolationException(EventRuleViolationException.Code.POLL_OPTIONS_NOT_UNIQUE);
 		}
@@ -73,6 +73,7 @@ public class PollService {
 		return view(saved, event, userId, now);
 	}
 
+	/** Oylamayı oturum sahibinin tercihi ve mevcut zamanla birlikte okur. */
 	@Transactional(readOnly = true)
 	public PollResponse getPoll(UUID eventId) {
 		UUID userId = currentUser.requireUserId();
@@ -101,6 +102,7 @@ public class PollService {
 		return view(requirePoll(eventId), event, userId, now);
 	}
 
+	/** Oylama türünü ve yaşam döngüsünü denetler. Mevcut oylar ayrıca kontrol edilir. */
 	private void requireEditable(Event event, Instant now) {
 		if (event.getType() != EventType.POLL) {
 			throw new EventStateConflictException(EventStateConflictException.Reason.NOT_A_POLL_EVENT);
@@ -120,10 +122,12 @@ public class PollService {
 		return WHITESPACE.matcher(lower).replaceAll(" ");
 	}
 
+	/** Etkinlikle ilişkili oylama yoksa oylamaya özgü bulunamadı hatasını üretir. */
 	private EventPoll requirePoll(UUID eventId) {
 		return pollRepository.findByEventId(eventId).orElseThrow(PollNotFoundException::new);
 	}
 
+	/** İzleyicinin oyunu gösterir. Toplamları yalnız tamamlanmış etkinlikte sorgular. */
 	private PollResponse view(EventPoll poll, Event event, UUID userId, Instant now) {
 		EventStatus state = event.statusAt(now);
 		return new PollResponse(event.getId(), poll.getQuestion(),
@@ -133,6 +137,7 @@ public class PollService {
 				state == EventStatus.COMPLETED ? results(poll) : null);
 	}
 
+	/** Gruplu sayımda bulunmayan seçenekleri sıfır oyla özgün sıraya ekler. */
 	private PollResponse.Results results(EventPoll poll) {
 		Map<UUID, Long> counts = pollRepository.countVotes(poll.getId()).stream()
 				.collect(Collectors.toMap(EventPollRepository.OptionVotes::getOptionId,

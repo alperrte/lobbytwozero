@@ -1,14 +1,14 @@
-import { Suspense } from "react";
-import { AnnouncementsScreen } from "@/features/content";
-import { buildPageMetadata } from "@/shared/lib/seo/page-metadata";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export const generateMetadata = () => buildPageMetadata("newsAnnouncements");
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Resmî LTZ duyuruları (herkese açık). */
-export default function AnnouncementsPage() {
-  return (
-    <Suspense>
-      <AnnouncementsScreen />
-    </Suspense>
-  );
+/**
+ * Eski "Resmî duyurular" adresi: ayrı duyuru bölümü yoktur; resmî duyurular haber akışında rozetle ayrılır (2026-12-19).
+ * Etkinliğe bağlı duyuru bağlantısı (`?event=`) süzgeç olarak korunur.
+ */
+export default async function LegacyAnnouncementsPage({ searchParams }: { searchParams: SearchParams }) {
+  const event = (await searchParams).event;
+  const query = typeof event === "string" && event ? { event } : undefined;
+  return redirect({ href: query ? { pathname: "/community/news", query } : "/community/news", locale: await getLocale() });
 }

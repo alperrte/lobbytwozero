@@ -10,11 +10,12 @@ import { CommunityIcon } from "./community-icons";
 import { ActionError } from "./community-ui";
 
 /** Eski sunucu yanıtında `myVote` yoksa yalnız beğeni bilgisi vardır (beğeni = yukarı oy). */
-export function voteOf(post: PostView): PostVote | null {
+function voteOf(post: PostView): PostVote | null {
   if (post.myVote !== undefined) return post.myVote;
   return post.likedByMe ? "UP" : null;
 }
 
+/** Oy düğmelerinin ortak görünümü (en az 44px dokunma hedefi). */
 const pillBase =
   "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -39,6 +40,7 @@ export function PostVoteControls({
   const ups = post.likeCount;
   const downs = post.downvoteCount ?? 0;
 
+  // Aynı yöne tekrar basmak oyu kaldırır (DELETE), aksi halde oy verir/yönü değiştirir (PUT); sayaçlar sunucu yanıtından gelir.
   const cast = useAction(async (vote: PostVote) => {
     const state = await (myVote === vote ? clearPostVote(post.id) : votePost(post.id, vote));
     onChange({

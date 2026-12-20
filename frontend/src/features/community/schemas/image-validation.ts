@@ -6,15 +6,21 @@ import { ACCEPTED_IMAGE_TYPES, LIMITS } from "./community.schema";
  * içeriği JPEG/PNG olan dosyalar. Asıl karar sunucudadır (yeniden kodlar, 413/415/422 döner); bu katman kullanıcıyı
  * yüklemeden önce bilgilendirir ve geçerli seçimleri kaybettirmez.
  */
-export const MAX_SIDE_PIXELS = 6000;
-export const MAX_PIXELS = 12_000_000;
+/** En uzun kenar sınırı (px). */
+const MAX_SIDE_PIXELS = 6000;
+/** Toplam piksel sınırı (genişlik × yükseklik). */
+const MAX_PIXELS = 12_000_000;
+/** Gerçek biçimi anlamak için dosyanın başından okunan bayt sayısı (JPEG/PNG imzaları bunun içinde kalır). */
+const HEAD_BYTES = 12;
 
-export type RejectionReason = "type" | "size" | "empty" | "duplicate" | "count" | "dimensions" | "unreadable";
+type RejectionReason = "type" | "size" | "empty" | "duplicate" | "count" | "dimensions" | "unreadable";
+/** Reddedilen dosya: adı ve nedeni (`Community.reject.<neden>` çevirisiyle gösterilir). */
 export type ImageRejection = { name: string; reason: RejectionReason };
 
 /** Yüklenmeyi bekleyen yerel görsel: dosya + önizleme adresi + çözülmüş boyutlar. */
 export type LocalImage = { key: string; file: File; url: string; width: number; height: number };
 
+/** Çözülmüş görselin önizleme adresi ve boyutları. */
 export type ImageInfo = { url: string; width: number; height: number };
 
 /** Aynı dosyanın tekrar eklenmesini yakalar (ad + boyut + değişiklik zamanı). */
@@ -22,6 +28,7 @@ export function fileSignature(file: File): string {
   return `${file.name}|${file.size}|${file.lastModified}`;
 }
 
+/** Boyutlar pozitif, kenarlar `MAX_SIDE_PIXELS` ve toplam piksel `MAX_PIXELS` içinde mi? */
 export function dimensionsAllowed(width: number, height: number): boolean {
   return width > 0 && height > 0 && width <= MAX_SIDE_PIXELS && height <= MAX_SIDE_PIXELS && width * height <= MAX_PIXELS;
 }
@@ -58,16 +65,17 @@ export function classifyFiles(
   return { candidates, rejected };
 }
 
+/** Dosyanın ilk `HEAD_BYTES` baytı; okunamazsa `null` (o zaman imza denetimi atlanır, çözümleme karar verir). */
 async function readHead(file: File): Promise<Uint8Array | null> {
   try {
-    return new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    return new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   } catch {
     return null;
   }
 }
 
 /** Tarayıcıda çözümleyerek boyutları okur; çözülemezse `null` (bozuk ya da görsel değil). */
-export function decodeImageInfo(file: File): Promise<ImageInfo | null> {
+function decodeImageInfo(file: File): Promise<ImageInfo | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -80,6 +88,7 @@ export function decodeImageInfo(file: File): Promise<ImageInfo | null> {
   });
 }
 
+/** `LocalImage.key` üretmek için artan sayaç (liste anahtarı; sunucu kimliği değildir). */
 let counter = 0;
 
 /**
@@ -115,6 +124,7 @@ export async function prepareImages(
   return { added, rejected };
 }
 
+/** Önizleme için açılan nesne adresini serbest bırakır (bellek sızıntısını önler). */
 export function releaseImage(image: LocalImage): void {
   URL.revokeObjectURL(image.url);
 }

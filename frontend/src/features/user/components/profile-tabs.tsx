@@ -8,13 +8,16 @@ import { cn } from "@/shared/utils/cn";
  * Sekme listesi yalnız KENDİ profilinde (`ProfileView`) kullanılır; başkasının profili (`PlayerProfile`) sekme çubuğu çizmez.
  * `hardwareReviews` (Donanım Değerlendirmelerim) bu yüzden başkasına görünmez ve paneline ulaşılamaz.
  */
-export const profileTabs = ["overview", "activity", "posts", "games", "hardware", "hardwareReviews", "performanceReviews", "friends"] as const;
+export const profileTabs = ["overview", "activity", "posts", "news", "games", "hardware", "hardwareReviews", "performanceReviews", "friends"] as const;
+/** Profil sekmesi anahtarı. */
 export type ProfileTabId = (typeof profileTabs)[number];
 
+/** Sekme düğmesinin `id`si; panel `aria-labelledby` ile buna bağlanır. */
 export function tabId(prefix: string, tab: ProfileTabId): string {
   return `${prefix}-tab-${tab}`;
 }
 
+/** Sekme panelinin `id`si; düğme `aria-controls` ile buna bağlanır. */
 export function panelId(prefix: string, tab: ProfileTabId): string {
   return `${prefix}-panel-${tab}`;
 }

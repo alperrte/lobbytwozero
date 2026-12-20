@@ -10,10 +10,15 @@ export type ContentPath = `/api/v1/content/${string}`;
 /** Başka servislerin okuma amaçlı POST'u (User toplu profil) da Gateway CSRF kuralına tabidir. */
 export type GatewayPath = `/api/v1/${string}`;
 
+/** Okuma: ortak istemciden geçer (çerez + otomatik oturum yenileme); yanıt önbelleğe alınmaz. */
 export function contentGet<T>(path: ContentPath, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>(path, { signal, cache: "no-store", headers: { Accept: "application/json" } });
 }
 
+/**
+ * CSRF belirteci: çerezde varsa o kullanılır; yoksa (ya da `forceRefresh` ile) CSRF ucu çağrılarak çerez yenilenir. Çerez
+ * yine okunamazsa istek hiç gönderilmez.
+ */
 async function csrfToken(forceRefresh: boolean): Promise<string> {
   const existing = forceRefresh ? null : readCsrfCookie();
   if (existing) return existing;
@@ -23,6 +28,10 @@ async function csrfToken(forceRefresh: boolean): Promise<string> {
   return token;
 }
 
+/**
+ * Yazma isteği. Yalnız Gateway "CSRF_TOKEN_INVALID" (403) dediğinde belirteç yenilenip istek bir kez daha gönderilir;
+ * sonucu belirsiz hatalarda (ağ kopması, 5xx) ve başka her hatada istek tekrarlanmaz, hata aynen yükselir.
+ */
 async function write<T>(path: GatewayPath, method: string, body: BodyInit | undefined, json: boolean, signal?: AbortSignal): Promise<T> {
   let forceRefresh = false;
   for (;;) {
@@ -40,6 +49,7 @@ async function write<T>(path: GatewayPath, method: string, body: BodyInit | unde
   }
 }
 
+/** JSON gövdeli yazma (`payload` yoksa gövdesiz). Content, User ve Gateway yolları için ortak geçittir. */
 export function contentSend<T>(path: GatewayPath, method: "POST" | "PUT" | "PATCH" | "DELETE", payload?: unknown, signal?: AbortSignal): Promise<T> {
   return write<T>(path, method, payload === undefined ? undefined : JSON.stringify(payload), payload !== undefined, signal);
 }

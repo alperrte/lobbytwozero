@@ -20,10 +20,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class ModerationDeliveryStore {
     /**
      * {@code sourceService} kararın teslim edileceği servis; {@code targetType} vakanın hedef türü; {@code action} HIDE,
-     * RESTORE ya da DISMISS.
+     * RESTORE ya da DISMISS. {@code actorId}, {@code actorRole} ve {@code reason} Content'in istediği karar
+     * bilgileridir (rol denetim kaydından okunur); Community ve Hardware teslimi bunları kullanmaz.
      */
     public record Pending(UUID id, UUID caseId, String sourceService, String targetType, UUID targetId, String action,
-                          Instant createdAt, long version) { }
+                          Instant createdAt, long version, UUID actorId, String actorRole, String reason) {
+        /** Karar veren bilgisi taşımayan karar (Community ve Hardware teslimi). */
+        public Pending(UUID id, UUID caseId, String sourceService, String targetType, UUID targetId, String action,
+                Instant createdAt, long version) {
+            this(id, caseId, sourceService, targetType, targetId, action, createdAt, version, null, null, null);
+        }
+    }
 
     private static final Logger LOG = LoggerFactory.getLogger(ModerationDeliveryStore.class);
 
@@ -57,11 +64,14 @@ public class ModerationDeliveryStore {
                 update moderation_actions a set next_attempt_at=now()+interval '1 minute',version=a.version+1
                 from candidate, moderation_cases c
                 where a.id=candidate.id and c.id=a.case_id
-                returning a.id,a.case_id,c.source_service,c.target_type,c.target_id,a.action,a.created_at,a.version
+                returning a.id,a.case_id,c.source_service,c.target_type,c.target_id,a.action,a.created_at,a.version,
+                    a.actor_id,a.reason,(select l.actor_role from audit_logs l where l.request_id=a.id) as actor_role
                 """, (row, _) -> new Pending(row.getObject("id", UUID.class), row.getObject("case_id", UUID.class),
                         row.getString("source_service"), row.getString("target_type"),
                         row.getObject("target_id", UUID.class), row.getString("action"),
-                        row.getTimestamp("created_at").toInstant(), row.getLong("version"))).stream().findFirst();
+                        row.getTimestamp("created_at").toInstant(), row.getLong("version"),
+                        row.getObject("actor_id", UUID.class), row.getString("actor_role"), row.getString("reason")))
+                .stream().findFirst();
     }
 
     /**
@@ -121,9 +131,10 @@ public class ModerationDeliveryStore {
     }
 
     /**
-     * Hedef servis kararı kalıcı bir iş kuralıyla reddetti (ör. pasif ürünün incelemesi geri yüklenemez): yeniden
-     * denemek sonuç vermeyeceği için karar deneme hakkı beklenmeden nedeniyle birlikte FAILED olur. Vaka durumu
-     * değişmez; moderatör nedeni görür ve koşul düzelince yeni karar verebilir.
+     * Hedef servis kararı kalıcı bir iş kuralıyla reddetti (ör. pasif ürünün incelemesi geri yüklenemez ya da Content
+     * resmî duyuruda yetersiz rolü 4xx ile reddetti): yeniden denemek sonuç vermeyeceği için karar deneme hakkı
+     * beklenmeden nedeniyle birlikte FAILED olur. Vaka durumu değişmez; moderatör nedeni görür ve koşul düzelince
+     * yeni karar verebilir.
      */
     public void reject(Pending pending, DeliveryFailure reason) {
         if (fail(pending, reason)) {

@@ -16,10 +16,12 @@ public record GameContentListRequest(
 
 	public static final int DEFAULT_SIZE = 20;
 
+	/** İstenen sayfa numarası; verilmezse ilk sayfa (0). */
 	public int pageOrDefault() {
 		return page == null ? 0 : page;
 	}
 
+	/** İstenen sayfa boyutu; verilmezse {@value #DEFAULT_SIZE}. */
 	public int sizeOrDefault() {
 		return size == null ? DEFAULT_SIZE : size;
 	}

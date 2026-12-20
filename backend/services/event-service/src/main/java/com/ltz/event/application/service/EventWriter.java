@@ -22,6 +22,7 @@ public class EventWriter {
 		this.guard = guard;
 	}
 
+	/** Oyun bağlantısını koruyan kilidi kayıtla aynı işlemde alır. */
 	@Transactional
 	public Event save(Event event) {
 		if (event.getGameId() != null) {

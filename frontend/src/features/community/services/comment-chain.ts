@@ -4,9 +4,9 @@ import { fetchComment } from "./community-api";
 import { statusOf } from "./community-errors";
 
 /** Yanıt zincirinde en çok bu kadar üst yorum okunur (derin zincirde istek sayısı sınırlı kalır). */
-export const MAX_CHAIN = 8;
+const MAX_CHAIN = 8;
 
-/** Bildirimden gelen yorum bağlantısı: \`/community/posts/{postId}?comment={commentId}\`. */
+/** Bildirimden gelen yorum bağlantısı: `/community/posts/{postId}?comment={commentId}`. */
 export function commentHref(postId: string, commentId: string) {
   return { pathname: "/community/posts/[postId]", params: { postId }, query: { comment: commentId } } as const;
 }

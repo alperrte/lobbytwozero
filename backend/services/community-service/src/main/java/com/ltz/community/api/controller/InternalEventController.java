@@ -32,6 +32,10 @@ public class InternalEventController {
 		this.inboundEventService = inboundEventService;
 	}
 
+	/**
+	 * Gelen olayı işler. Zarftaki üretici token sahibiyle uyuşmuyorsa 403; olay bozuksa 400. Sonuç {@code PROCESSED},
+	 * {@code DUPLICATE} ya da {@code IGNORED} olur ve üretici bu yanıtla yeniden denemeyi bırakır.
+	 */
 	@PostMapping
 	public InboundEventResult receive(@Valid @RequestBody InboundEventRequest event, @AuthenticationPrincipal Jwt token) {
 		if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {

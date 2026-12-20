@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { CSRF_HEADER, CSRF_PATH, readCsrfCookie } from "@/shared/lib/session/csrf";
 
@@ -10,6 +11,10 @@ export type UserPath = `/api/v1/user/${string}`;
 /** Profilin Aktivite sekmesinden sahibinin silebildiği içerikler (Community gönderisi, Content haberi, Review incelemesi). */
 export type OwnContentPath = `/api/v1/${"community" | "content" | "review"}/${string}`;
 
+/**
+ * İstek seçenekleri: `json` JSON gövde, `raw` görsel gibi ham gövde gönderir; ikisi birlikte verilirse `raw`
+ * kullanılır.
+ */
 export type UserRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   json?: unknown;
@@ -17,6 +22,10 @@ export type UserRequestOptions = {
   signal?: AbortSignal;
 };
 
+/**
+ * User (ve sahibinin sildiği içerik) uçlarına istek atar. Durum değiştiren istek `CSRF_TOKEN_INVALID` alırsa CSRF
+ * belirteci yenilenip bir kez tekrarlanır.
+ */
 export async function userRequest<T>(path: UserPath | OwnContentPath, options: UserRequestOptions = {}): Promise<T> {
   const mutation = (options.method ?? "GET") !== "GET";
   let csrfRetried = false;
@@ -36,6 +45,7 @@ export async function userRequest<T>(path: UserPath | OwnContentPath, options: U
   }
 }
 
+/** Başlıkları ve gövdeyi hazırlar; GET dışındaki isteğe CSRF başlığı ekler. */
 async function send<T>(path: UserPath | OwnContentPath, options: UserRequestOptions): Promise<T> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -56,6 +66,10 @@ async function send<T>(path: UserPath | OwnContentPath, options: UserRequestOpti
   return apiRequest<T>(path, { method, headers, body, signal: options.signal });
 }
 
+/**
+ * Her hatayı `ApiHttpError`a çevirir: ağ hatası `NETWORK`, diğerleri `UNKNOWN`. İptal (`AbortError`) olduğu gibi
+ * fırlatılır.
+ */
 function toApiError(error: unknown): ApiHttpError {
   if (error instanceof ApiHttpError) {
     return error;
@@ -63,11 +77,12 @@ function toApiError(error: unknown): ApiHttpError {
   if (error instanceof DOMException && error.name === "AbortError") {
     throw error;
   }
-  return new ApiHttpError(error instanceof TypeError ? 0 : 200, {
+  return new ApiHttpError(error instanceof TypeError ? 0 : HTTP_STATUS.OK, {
     code: error instanceof TypeError ? "NETWORK" : "UNKNOWN"
   });
 }
 
+/** Çerezdeki CSRF belirtecini döner; yoksa önce sunucudan alır. */
 async function ensureCsrfToken(): Promise<string | null> {
   const existing = readCsrfCookie();
   if (existing) {
@@ -77,6 +92,7 @@ async function ensureCsrfToken(): Promise<string | null> {
   return readCsrfCookie();
 }
 
+/** Sunucudan yeni CSRF çerezi ister. */
 async function fetchCsrf(): Promise<void> {
   try {
     await apiRequest<void>(CSRF_PATH, { headers: { Accept: "application/json" } });

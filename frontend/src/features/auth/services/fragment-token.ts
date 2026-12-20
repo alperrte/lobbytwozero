@@ -9,6 +9,10 @@ const TOKEN_PATTERN = /^#token=([A-Za-z0-9_-]{20,256})$/;
 
 let captured: string | null | undefined;
 
+/**
+ * E-postadaki bağlantının `#token=` parçasını okur ve adres çubuğundan siler; sunucuda `undefined`, token yoksa
+ * `null`.
+ */
 export function readFragmentToken(): string | null | undefined {
   if (typeof window === "undefined") {
     return undefined;

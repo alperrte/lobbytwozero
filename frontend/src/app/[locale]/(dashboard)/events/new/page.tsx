@@ -7,6 +7,7 @@ export async function generateMetadata() {
   return { title: t("create.title"), description: t("create.description"), robots: { index: false, follow: false } };
 }
 
+/** Formu mevcut bir etkinliği yüklemeden oluşturma kipinde açar. */
 export default function NewEventPage() {
   return (
     <Suspense>

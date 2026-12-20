@@ -1,19 +1,11 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { ContentEditorScreen, isContentId } from "@/features/content";
+import { isContentId } from "@/features/content";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Content.meta");
-  return { title: t("edit.title"), description: t("edit.description"), robots: { index: false, follow: false } };
-}
-
-export default async function EditContentPage({ params }: { params: Promise<{ contentId: string }> }) {
+/** Eski düzenleme adresi → Topluluk → Haberler düzenleme adresi. */
+export default async function LegacyEditNewsPage({ params }: { params: Promise<{ contentId: string }> }) {
   const { contentId } = await params;
   if (!isContentId(contentId)) notFound();
-  return (
-    <Suspense>
-      <ContentEditorScreen mode="edit" contentId={contentId} />
-    </Suspense>
-  );
+  return redirect({ href: { pathname: "/community/news/edit/[contentId]", params: { contentId } }, locale: await getLocale() });
 }

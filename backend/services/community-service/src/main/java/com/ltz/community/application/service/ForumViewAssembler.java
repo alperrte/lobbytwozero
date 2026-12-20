@@ -45,6 +45,7 @@ public class ForumViewAssembler {
 				.toList();
 	}
 
+	/** Tek forum için {@link #assemble(List, UUID)} kısayolu. */
 	public ForumResponse assemble(Forum forum, UUID viewerId) {
 		return assemble(List.of(forum), viewerId).getFirst();
 	}

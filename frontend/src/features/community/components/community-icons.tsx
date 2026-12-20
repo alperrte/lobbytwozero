@@ -24,10 +24,12 @@ const paths = {
   check: "m5 12.500 4.500 4.500L19 7"
 } as const;
 
+/** Kullanılabilir Community ikon adları. */
 export type CommunityIconName = keyof typeof paths;
 
 type Props = Omit<SVGProps<SVGSVGElement>, "name"> & { name: CommunityIconName; filled?: boolean };
 
+/** Çizgi ikon; `filled` dolgulu (ör. aktif oy) çizer. Süs öğesidir (`aria-hidden`), anlam yanındaki metindedir. */
 export function CommunityIcon({ name, filled = false, className, ...props }: Props) {
   return (
     <svg

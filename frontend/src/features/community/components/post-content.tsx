@@ -11,11 +11,16 @@ import { chipClass } from "./community-ui";
 import { ExpandableText } from "./expandable-text";
 import { AuthorLine, ForumChip, GameChip, RepostBlock, type Lookups } from "./post-parts";
 
+/** Gönderi detay sayfası adresi (başlık bağlantısı için). */
 type DetailHref = { pathname: "/community/posts/[postId]"; params: { postId: string } };
 
 /**
  * Gönderinin içerik bölümü: yazar satırı, rozetler, başlık, metin, repost atfı ve medya. Akış kartı, detay ve oluşturma
  * önizlemesi AYNI bileşeni kullanır; böylece tipografi, boşluk ve medya davranışı yayında ve önizlemede birebir aynıdır.
+ *
+ * Oyun içerik türü `EASTER_EGGS` ise başlık, metin, kaynak ve medya "spoiler" düğmesiyle açılana dek gizlidir (`revealed`
+ * yalnız bu kartın yerel durumudur). Gövdenin son satırındaki `Source:` bağlantısı ayrıştırılıp ayrı link olarak gösterilir.
+ * Kategori rozeti yalnız genel olmayan ve içerik türü olmayan gönderilerde çıkar; gizli (moderasyonca) gönderi rozetle işaretlenir.
  */
 export function PostContent({
   headingId,
@@ -62,6 +67,7 @@ export function PostContent({
   actions?: ReactNode;
 }) {
   const t = useTranslations("Community");
+  // Rozet önceliği: forum konusunda forum etiketi, aksi halde oyun etiketi; içerik türü varsa kategori rozeti gösterilmez.
   const showCategory = category !== "GENERAL" && !contentType;
   const easterEgg = contentType === "EASTER_EGGS";
   const [revealed, setRevealed] = useState(false);

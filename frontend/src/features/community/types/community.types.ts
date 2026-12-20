@@ -1,8 +1,10 @@
 /** Community API tipleri (kaynak: docs/api.md → COMMUNITY). Gövde düz metindir; HTML olarak yorumlanmaz. */
 
+/** Gönderi kategorileri (akış süzgeci ve gönderi formu). */
 export const postCategories = ["GENERAL", "GUIDE", "QUESTION", "SCREENSHOT"] as const;
 export type PostCategory = (typeof postCategories)[number];
 
+/** Oyuna bağlı içerik türleri: rehber, paskalya yumurtası, deneyim. Başlık ve (yumurtada) kaynak bağlantısı yalnız bu türlerde olur. */
 export const gameContentTypes = ["GUIDES", "EASTER_EGGS", "EXPERIENCES"] as const;
 export type GameContentType = (typeof gameContentTypes)[number];
 
@@ -13,6 +15,7 @@ export type GameContentType = (typeof gameContentTypes)[number];
 export const postSorts = ["NEWEST", "POPULAR", "OLDEST", "MOST_LIKED", "MOST_REPOSTED"] as const;
 export type PostSort = (typeof postSorts)[number];
 
+/** Rapor gerekçeleri; çeviri anahtarları `Community.report.reasons.<değer>` altındadır. */
 export const reportReasons = [
   "SPAM",
   "HARASSMENT",
@@ -25,6 +28,7 @@ export const reportReasons = [
 ] as const;
 export type ReportReason = (typeof reportReasons)[number];
 
+/** Gönderiye bağlı sunucu görseli (`contentUrl` yerine `imageSrc` ile gateway adresi kurulur). */
 export type PostImage = {
   id: string;
   postId: string;
@@ -50,6 +54,7 @@ export type RepostSource = {
   images?: PostImage[];
 };
 
+/** Akış, detay ve liste ekranlarının kullandığı gönderi görünümü (sayaçlar ve görüntüleyene özel alanlarla). */
 export type PostView = {
   id: string;
   authorId: string;
@@ -78,17 +83,22 @@ export type PostView = {
   myVote?: PostVote | null;
 };
 
+/** Gönderi oyunun yönü. */
 export type PostVote = "UP" | "DOWN";
 
 /** Oluşturma/düzenleme yanıtı (sayaçsız `PostResponse`). */
 export type PostRecord = Omit<PostView, "likeCount" | "commentCount" | "likedByMe" | "images" | "repostOf" | "downvoteCount" | "myVote" | "lastActivityAt" | "forum">;
 
+/** Gönderi listesi sayfası; `nextCursor` null ise liste biter. */
 export type PostPage = { items: PostView[]; nextCursor: string | null };
 
+/** Beğeni (`/like`) uç noktasının yanıtı; arayüz artık oy uç noktalarını (`VoteState`) kullanır. */
 export type LikeState = { postId: string; liked: boolean; likeCount: number };
 
+/** Oy verme/kaldırma yanıtı: güncel sayaçlar ve görüntüleyenin oyu. */
 export type VoteState = { postId: string; myVote: PostVote | null; likeCount: number; downvoteCount: number };
 
+/** Yorum ya da yanıt (`parentCommentId` doluysa yanıt). Silinmiş yorumun `body` ve `authorId` alanları boştur. */
 export type CommentView = {
   id: string;
   postId: string;
@@ -101,8 +111,10 @@ export type CommentView = {
   replyCount: number;
 };
 
+/** Yorum listesi sayfası (imleçli). */
 export type CommentPage = { items: CommentView[]; nextCursor: string | null };
 
+/** Oyun forumu. `HIDDEN` forum yalnız moderasyon ekranında görünür. */
 export type Forum = {
   id: string;
   gameId: string | null;
@@ -119,7 +131,7 @@ export type Forum = {
 };
 
 /** Gönderi kartındaki forum özeti. */
-export type ForumSummary = { id: string; slug: string; title: string; gameId: string | null };
+type ForumSummary = { id: string; slug: string; title: string; gameId: string | null };
 
 /** Takip/takibi bırakma yanıtı. */
 export type ForumFollowState = { forumId: string; following: boolean; followerCount: number };
@@ -127,8 +139,10 @@ export type ForumFollowState = { forumId: string; following: boolean; followerCo
 /** Akış kapsamı: tümü (genel + tüm görünür forumlar) ya da yalnız takip edilen forumlar (oturum gerekir). */
 export type FeedScope = "ALL" | "FOLLOWING";
 
+/** Forum listesi sayfası (imleçli). */
 export type ForumPage = { items: Forum[]; nextCursor: string | null };
 
+/** Yazar için görünen bilgi (User Service toplu profilinden); alanlar yoksa `null` ve arayüz yedek etiket gösterir. */
 export type AuthorCard = {
   userId: string;
   username: string | null;
@@ -136,11 +150,13 @@ export type AuthorCard = {
   avatarUrl: string | null;
 };
 
+/** Oyun için görünen bilgi (Game Service toplu kartından): başlık ve https kapak adresi. */
 export type GameCard = { gameId: string; title: string; coverUrl: string | null };
 
 /** Silinmiş hesabın yer tutucu kimliği (Community hesap silmede içeriği bu kimliğe taşır). */
 export const DELETED_ACCOUNT_ID = "00000000-0000-0000-0000-000000000000";
 
+/** Akış, Gönderilerim ve forum konuları listelerinin süzgeçleri. Boş metin/boş seçim "süzgeç yok" demektir. */
 export type PostFilters = {
   q: string;
   gameId: string;
@@ -172,6 +188,7 @@ export function hasActiveFilters(filters: PostFilters): boolean {
   return Boolean(filters.q || filters.gameId || filters.category || filters.fromDate || filters.toDate);
 }
 
+/** Süzgeçsiz varsayılan durum: En yeni sıralaması. */
 export const emptyFilters: PostFilters = {
   q: "",
   gameId: "",

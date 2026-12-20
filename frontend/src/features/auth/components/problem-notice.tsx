@@ -46,15 +46,19 @@ const MESSAGE_CODES: ReadonlySet<AuthErrorCode> = new Set<AuthErrorCode>([
   "NETWORK"
 ]);
 
+/** Bekleme süresi bu değerden itibaren dakika olarak yazılır. */
+const SECONDS_PER_MINUTE = 60;
+
 /** Bekleme süresini okunur yazar: 60 sn ve üstü dakikaya yuvarlanır (900 sn → "15 dakika"), altı saniye olarak kalır. */
 export function useWaitFormatter() {
   const t = useTranslations("Auth");
   return (seconds: number) =>
-    seconds >= 60
-      ? t("time.minutes", { count: Math.ceil(seconds / 60) })
+    seconds >= SECONDS_PER_MINUTE
+      ? t("time.minutes", { count: Math.ceil(seconds / SECONDS_PER_MINUTE) })
       : t("time.seconds", { count: seconds });
 }
 
+/** Sunucu hata kutusunun girdileri. */
 type ProblemNoticeProps = {
   /** Sunucu hata kodu; `null` ise hiçbir şey gösterilmez. */
   code: AuthErrorCode | null;

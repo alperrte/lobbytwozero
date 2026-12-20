@@ -23,6 +23,12 @@ import { ImagePicker, type LocalImage } from "./image-picker";
 import { MediaCarousel, type MediaItem } from "./media-carousel";
 import { PostContent } from "./post-content";
 
+/** Gövde sayacı yüzdesinin üst sınırı. */
+const FULL_PERCENT = 100;
+/** Bu doluluk yüzdesinden sonra sayaç "limite yakın" olarak vurgulanır. */
+const NEAR_LIMIT_PERCENT = 90;
+
+/** Form türü: serbest gönderi, oyuna bağlı gönderi ya da bir oyun içerik türü (rehber, yumurta, deneyim). */
 type Mode = "post" | "game" | GameContentType;
 
 /**
@@ -78,6 +84,11 @@ const choiceIconClass =
 /** "Vazgeç" ve "Paylaş" aynı genişlik/yükseklikte (ikisi de bu sınıfla, iki eşit sütunlu ızgarada). */
 export const actionButtonClass = "h-12 min-h-12 w-full justify-center px-6 text-base";
 
+/**
+ * Gönderi formunun gövdesi (giriş yapmış kullanıcı için). Tür `mode` ile seçilir; oyun içerik türünde oyun ve başlık zorunludur.
+ * Doğrulama `validateText(LIMITS.postBody)`, `validateTitle` ve (yumurtada) kaynak adresi ile yapılır; hatalar gönderim denemesinden
+ * sonra gösterilir (`touched`). Sağdaki önizleme yayındaki gönderiyle aynı `PostContent` bileşenidir.
+ */
 function PostForm({ accountId }: { accountId: string }) {
   const t = useTranslations("Community");
   const id = useId();
@@ -91,6 +102,7 @@ function PostForm({ accountId }: { accountId: string }) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Önizleme zamanı bir kez sabitlenir (render sırasında saat okunmaz, her render'da değişmez).
   const [now] = useState(() => new Date().toISOString());
 
   const author = useAuthors([accountId], true);
@@ -325,6 +337,10 @@ function PostForm({ accountId }: { accountId: string }) {
  * Açıklama (gövde) alanı: düz metin, en çok `LIMITS.postBody` karakter, doluluk çubuğu ve sayaç. Gönderi ve forum konusu
  * formları aynı alanı ve aynı doğrulamayı kullanır; `issue` yalnız gösterilecek hata (dokunulmadıysa null).
  */
+/**
+ * Gövde (açıklama) alanı: karakter sayacı, doluluk yüzdesi ve doğrulama hatası. Yüzde `NEAR_LIMIT_PERCENT` ve üstünde sayaç
+ * "limite yakın" olarak vurgulanır. Gönderi ve konu formları ortak kullanır.
+ */
 export function BodyField({
   id,
   value,
@@ -344,8 +360,8 @@ export function BodyField({
 }) {
   const t = useTranslations("Community");
   const length = value.trim().length;
-  const percent = Math.min(100, Math.round((length / LIMITS.postBody) * 100));
-  const nearLimit = percent >= 90;
+  const percent = Math.min(FULL_PERCENT, Math.round((length / LIMITS.postBody) * FULL_PERCENT));
+  const nearLimit = percent >= NEAR_LIMIT_PERCENT;
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-text-primary">

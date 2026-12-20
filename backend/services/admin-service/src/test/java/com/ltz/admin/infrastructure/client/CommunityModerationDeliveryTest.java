@@ -16,6 +16,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -34,13 +36,24 @@ class CommunityModerationDeliveryTest {
     private static final String AUTH = "http://auth.test";
     private static final String COMMUNITY = "http://community.test";
     private static final String HARDWARE = "http://hardware.test";
+    private static final String CONTENT = "http://content.test";
+
+    private static Pending contentDecision(String targetType, String action) {
+        return new Pending(UUID.randomUUID(), UUID.randomUUID(), "content-service", targetType, UUID.randomUUID(), action,
+                Instant.EPOCH, 1, UUID.randomUUID(), "MODERATOR", "Reviewed the report");
+    }
+
+    private static CommunityModerationDelivery contentDelivery(ModerationDeliveryStore store, RestClient.Builder builder) {
+        return new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT, "fixture-client",
+                new MockEnvironment());
+    }
 
     @Test
     void retryUsesTheSameEventAndAcceptsDuplicateAcknowledgment() {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var first = new Pending(UUID.randomUUID(), UUID.randomUUID(), "community-service", "POST", UUID.randomUUID(),
                 "HIDE", Instant.EPOCH, 1);
@@ -79,7 +92,7 @@ class CommunityModerationDeliveryTest {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var pending = new Pending(UUID.randomUUID(), UUID.randomUUID(), "community-service", "COMMENT",
                 UUID.randomUUID(), "DISMISS", Instant.EPOCH, 1);
@@ -106,7 +119,7 @@ class CommunityModerationDeliveryTest {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var pending = new Pending(UUID.randomUUID(), UUID.randomUUID(), "hardware-service", "HARDWARE_REVIEW",
                 UUID.randomUUID(), "HIDE", Instant.EPOCH, 1);
@@ -131,11 +144,40 @@ class CommunityModerationDeliveryTest {
     }
 
     @Test
+    void aContentNewsRemovalGoesToContentWithItsOwnAudienceContractAndActor() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var pending = contentDecision("NEWS", "HIDE");
+        when(store.claim()).thenReturn(Optional.of(pending));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andExpect(jsonPath("$.clientId").value("admin-service"))
+                .andExpect(jsonPath("$.audience").value("content-service"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer content-token"))
+                .andExpect(jsonPath("$.eventType").value("ModerationActionTaken"))
+                .andExpect(jsonPath("$.payload.targetType").value("CONTENT"))
+                .andExpect(jsonPath("$.payload.action").value("REMOVE"))
+                .andExpect(jsonPath("$.payload.moderatorId").value(pending.actorId().toString()))
+                .andExpect(jsonPath("$.payload.moderatorRole").value("MODERATOR"))
+                .andExpect(jsonPath("$.payload.reason").value("Reviewed the report"))
+                .andRespond(withSuccess("{\"eventId\":\"" + pending.id() + "\",\"outcome\":\"PROCESSED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        contentDelivery(store, builder).deliverNext();
+
+        verify(store).applied(pending);
+        server.verify();
+    }
+
+    @Test
     void aHardwareBusinessRejectionFailsTheDecisionAtOnceWithItsReason() {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var pending = new Pending(UUID.randomUUID(), UUID.randomUUID(), "hardware-service", "HARDWARE_REVIEW",
                 UUID.randomUUID(), "RESTORE", Instant.EPOCH, 1);
@@ -155,11 +197,33 @@ class CommunityModerationDeliveryTest {
     }
 
     @Test
+    void aCommentDecisionKeepsItsTargetTypeAndAPermanentContentRejectionFailsTheDecision() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var pending = contentDecision("NEWS_COMMENT", "DISMISS");
+        when(store.claim()).thenReturn(Optional.of(pending));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andExpect(jsonPath("$.payload.targetType").value("NEWS_COMMENT"))
+                .andExpect(jsonPath("$.payload.action").value("DISMISS"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT));
+
+        contentDelivery(store, builder).deliverNext();
+
+        verify(store).reject(pending, DeliveryFailure.TARGET_REJECTED);
+        verify(store, never()).defer(pending);
+        server.verify();
+    }
+
+    @Test
     void anUnknownHardwareRejectionCodeIsStillPermanentButATransientErrorIsRetried() {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var rejected = new Pending(UUID.randomUUID(), UUID.randomUUID(), "hardware-service", "DEAL_POST",
                 UUID.randomUUID(), "RESTORE", Instant.EPOCH, 1);
@@ -189,7 +253,7 @@ class CommunityModerationDeliveryTest {
         var store = mock(ModerationDeliveryStore.class);
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE,
+        var delivery = new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT,
                 "fixture-client", new MockEnvironment());
         var pending = new Pending(UUID.randomUUID(), UUID.randomUUID(), "community-service", "POST",
                 UUID.randomUUID(), "RESTORE", Instant.EPOCH, 1);
@@ -203,7 +267,55 @@ class CommunityModerationDeliveryTest {
         delivery.deliverNext();
 
         verify(store).defer(pending);
-        verify(store, never()).reject(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(store, never()).reject(any(), any());
+        server.verify();
+    }
+
+    @Test
+    void contentRateLimitsAndUnauthorizedResponsesAreRetriedLater() {
+        for (HttpStatus status : new HttpStatus[] { HttpStatus.TOO_MANY_REQUESTS, HttpStatus.UNAUTHORIZED }) {
+            var store = mock(ModerationDeliveryStore.class);
+            var builder = RestClient.builder();
+            var server = MockRestServiceServer.bindTo(builder).build();
+            var pending = contentDecision("NEWS", "RESTORE");
+            when(store.claim()).thenReturn(Optional.of(pending));
+            server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                    .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+            server.expect(requestTo(CONTENT + "/internal/events")).andRespond(withStatus(status));
+
+            contentDelivery(store, builder).deliverNext();
+
+            verify(store).defer(pending);
+            verify(store, never()).reject(eq(pending), any());
+            server.verify();
+        }
+    }
+
+    @Test
+    void aMissingServiceTokenOrAWrongAcknowledgementDefersTheDecision() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var noToken = contentDecision("NEWS", "HIDE");
+        var wrongAck = contentDecision("NEWS", "HIDE");
+        when(store.claim()).thenReturn(Optional.of(noToken)).thenReturn(Optional.of(wrongAck));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\" \"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        // Alıcı başka bir olayı onaylarsa karar uygulanmış sayılmaz.
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andRespond(withSuccess("{\"eventId\":\"" + UUID.randomUUID() + "\",\"outcome\":\"PROCESSED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        var delivery = contentDelivery(store, builder);
+        delivery.deliverNext();
+        delivery.deliverNext();
+
+        verify(store).defer(noToken);
+        verify(store).defer(wrongAck);
+        verify(store, never()).applied(wrongAck);
         server.verify();
     }
 
@@ -211,7 +323,7 @@ class CommunityModerationDeliveryTest {
     void blankSecretNeverClaimsAndWarnsAtMostOnceWhileDecisionsAreWaiting() {
         var store = mock(ModerationDeliveryStore.class);
         when(store.hasDue()).thenReturn(true);
-        var delivery = new CommunityModerationDelivery(store, RestClient.builder(), AUTH, COMMUNITY, HARDWARE, "",
+        var delivery = new CommunityModerationDelivery(store, RestClient.builder(), AUTH, COMMUNITY, HARDWARE, CONTENT, "",
                 new MockEnvironment());
 
         delivery.deliverNext();
@@ -229,7 +341,7 @@ class CommunityModerationDeliveryTest {
         environment.setActiveProfiles("prod");
         var builder = RestClient.builder();
 
-        assertThatThrownBy(() -> new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, " ",
+        assertThatThrownBy(() -> new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, HARDWARE, CONTENT, " ",
                 environment))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("AUTH_ADMIN_SERVICE_CLIENT_SECRET");

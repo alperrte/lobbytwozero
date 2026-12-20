@@ -25,11 +25,13 @@ public class GameContentController {
 		this.gameContentService = gameContentService;
 	}
 
+	/** Oyuna bağlı içeriği sayfalı listeler; {@code type} verilmezse üç tür birlikte döner. */
 	@GetMapping
 	public GameContentPageResponse list(@PathVariable UUID gameId, @Valid GameContentListRequest request) {
 		return gameContentService.list(gameId, request);
 	}
 
+	/** Tek içeriğin tam metni; içerik bu oyuna ait değilse ya da görünmüyorsa 404. */
 	@GetMapping("/{contentId}")
 	public GameContentDetailResponse detail(@PathVariable UUID gameId, @PathVariable UUID contentId) {
 		return gameContentService.detail(gameId, contentId);

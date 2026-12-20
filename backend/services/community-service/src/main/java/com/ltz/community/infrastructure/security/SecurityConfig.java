@@ -45,6 +45,10 @@ public class SecurityConfig {
 	/** Servisler arası uçlar: yalnız servis token'ı kabul edilir. */
 	static final RequestMatcher INTERNAL_ENDPOINTS = PATHS.matcher(InternalApiPaths.BASE + "/**");
 
+	/**
+	 * Güvenlik zincirini kurar: oturumsuz (stateless), yola göre yetkilendirme ve yola göre seçilen token doğrulayıcı
+	 * ({@code /internal/**} için servis, diğerleri için kullanıcı token'ı). 401/403 hataları ProblemDetail ile döner.
+	 */
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
 			ProblemDetailSecurityHandler problemDetailHandler,
@@ -89,6 +93,7 @@ public class SecurityConfig {
 		return http.build();
 	}
 
+	/** Verilen çözücü ve yetki dönüştürücüyle JWT kimlik doğrulama yöneticisi oluşturur. */
 	private static AuthenticationManager jwtManager(JwtDecoder decoder, JwtAuthenticationConverter converter) {
 		JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
 		provider.setJwtAuthenticationConverter(converter);
@@ -105,6 +110,7 @@ public class SecurityConfig {
 		return converter(TokenClaims.SCOPE, SCOPE_PREFIX);
 	}
 
+	/** Belirtilen claim'in değerlerini verilen önekle yetki adına çeviren dönüştürücü kurar. */
 	private static JwtAuthenticationConverter converter(String claim, String prefix) {
 		JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
 		authorities.setAuthoritiesClaimName(claim);

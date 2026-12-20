@@ -6,6 +6,8 @@ import {
   isCommunityNotification,
   isEventNotification,
   isHardwareNotification,
+  isNewsNotification,
+  newsTarget,
   presentEventNotification,
   presentHardwareNotification,
   remainingText,
@@ -38,6 +40,30 @@ function item(type: NotificationRecord["type"], event?: NotificationRecord["even
     event
   };
 }
+
+describe("newsTarget (haber bildirimleri)", () => {
+  const CONTENT = "33333333-3333-4333-8333-333333333333";
+  it("oy bildirimi Topluluk → Haberler detayını, yorum bildirimi detayı ve hedef yorumu açar", () => {
+    const upvote = { ...item("NEWS_UPVOTED"), subjectId: CONTENT, news: { contentId: CONTENT } };
+    expect(newsTarget(upvote)).toEqual({ pathname: "/community/news/[contentId]", params: { contentId: CONTENT } });
+    const commented = { ...item("NEWS_COMMENTED"), subjectId: CONTENT, news: { contentId: CONTENT, commentId: "c-9", reply: true } };
+    expect(newsTarget(commented)).toEqual({ pathname: "/community/news/[contentId]", params: { contentId: CONTENT }, query: { comment: "c-9" } });
+  });
+
+  it("news alanı yoksa konu kimliğine düşer; oy bildirimi yorum hedefi taşımaz", () => {
+    const legacy = { ...item("NEWS_UPVOTED"), subjectId: CONTENT, news: { contentId: CONTENT, commentId: "c-1" } };
+    expect(newsTarget(legacy)).toEqual({ pathname: "/community/news/[contentId]", params: { contentId: CONTENT } });
+    expect(newsTarget({ ...item("NEWS_COMMENTED"), subjectId: CONTENT })).toEqual({ pathname: "/community/news/[contentId]", params: { contentId: CONTENT } });
+  });
+
+  it("yalnız haber türlerini haber bildirimi sayar; topluluk ve etkinlik sayılmaz", () => {
+    expect(isNewsNotification({ type: "NEWS_UPVOTED" })).toBe(true);
+    expect(isNewsNotification({ type: "NEWS_COMMENTED" })).toBe(true);
+    expect(isNewsNotification({ type: "POST_COMMENTED" })).toBe(false);
+    expect(isCommunityNotification({ type: "NEWS_COMMENTED" })).toBe(false);
+    expect(isEventNotification({ type: "NEWS_UPVOTED" })).toBe(false);
+  });
+});
 
 describe("communityTarget", () => {
   it("oy bildirimi gönderiyi, yorum bildirimi gönderiyi ve hedef yorumu açar", () => {

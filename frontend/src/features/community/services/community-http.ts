@@ -6,14 +6,16 @@ import { CSRF_HEADER, CSRF_PATH, readCsrfCookie } from "@/shared/lib/session/csr
  * yazmalar önce CSRF çerezini hazırlar ve aynı değeri başlıkta gönderir. Token hiçbir depoya yazılmaz.
  * Yazma istekleri bilinmeyen sonuçta (ağ kopması) otomatik tekrarlanmaz; yalnız CSRF reddinde bir kez yeniden denenir.
  */
-export type CommunityPath = `/api/v1/community/${string}`;
+type CommunityPath = `/api/v1/community/${string}`;
 /** Oturumlu POST (ör. User toplu profil) de Gateway CSRF kuralına tabidir; aynı geçitten gider. */
 export type GatewayPath = `/api/v1/${string}`;
 
+/** Okuma isteği (GET): çerez ve otomatik oturum yenilemeyi ortak istemci yürütür; önbelleğe alınmaz. */
 export function communityGet<T>(path: CommunityPath, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>(path, { signal, cache: "no-store", headers: { Accept: "application/json" } });
 }
 
+/** CSRF token'ını çerezden okur; yoksa (ya da `forceRefresh` ile) CSRF uç noktasından yeniler. */
 async function csrfToken(forceRefresh: boolean): Promise<string> {
   const existing = forceRefresh ? null : readCsrfCookie();
   if (existing) {
@@ -27,6 +29,7 @@ async function csrfToken(forceRefresh: boolean): Promise<string> {
   return token;
 }
 
+/** Yazma isteği: CSRF başlığını ekler; yalnız `CSRF_TOKEN_INVALID` 403'ünde token yenilenip bir kez daha denenir. */
 async function write<T>(path: GatewayPath, method: string, body: BodyInit | undefined, json: boolean, signal?: AbortSignal): Promise<T> {
   let forceRefresh = false;
   for (;;) {
@@ -46,6 +49,7 @@ async function write<T>(path: GatewayPath, method: string, body: BodyInit | unde
   }
 }
 
+/** JSON gövdeli yazma isteği (`payload` yoksa gövdesiz). Oturum ve CSRF gerekir. */
 export function communitySend<T>(path: GatewayPath, method: "POST" | "PUT" | "PATCH" | "DELETE", payload?: unknown, signal?: AbortSignal): Promise<T> {
   return write<T>(path, method, payload === undefined ? undefined : JSON.stringify(payload), payload !== undefined, signal);
 }

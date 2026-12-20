@@ -2,8 +2,6 @@ package com.ltz.content.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
-import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.enums.ContentType;
 import com.ltz.content.domain.exception.AdministratorRequiredException;
@@ -20,7 +17,6 @@ import com.ltz.content.domain.exception.ContentAlreadyPublishedException;
 import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.ContentNotPublishedException;
 import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
-import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentTranslationRepository;
 
@@ -53,6 +49,16 @@ public class ContentPublishingService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Taslağı yayınlar. İçerik satır kilidiyle yüklenir: aynı taslağın eşzamanlı çift yayını ya da yayın sırasında düzenlenmesi
+	 * sıraya girer. Yalnız taslak yayınlanır; yayın zamanı sunucu saatiyle yazılır.
+	 *
+	 * @throws ContentAlreadyPublishedException içerik zaten yayımlanmışsa (409)
+	 * @throws ContentNotEditableException taslak olmayan başka bir durumdaysa, örn. kaldırılmış (409)
+	 * @throws OfficialAnnouncementForbiddenException yönetici olmayan kullanıcı duyuru yayınlamak isterse (403)
+	 * @throws com.ltz.content.domain.exception.PublishRequirementsNotMetException çevirilerden biri yayın kuralını
+	 *         sağlamıyorsa (422)
+	 */
 	@Transactional
 	public ContentResponse publish(UUID contentId) {
 		Content content = contentAccess.loadManageableForUpdate(contentId, currentUser.requireUserId());
@@ -62,17 +68,27 @@ public class ContentPublishingService {
 		if (!content.isDraft()) {
 			throw new ContentNotEditableException();
 		}
+		// Rol denetimleri (duyuru, kampanya) durum denetimlerinden sonra gelir; sıra ContentAccess.requireEditable'dan
+		// farklı olduğu için o yardımcı burada kullanılmaz.
 		if (content.getType() == ContentType.ANNOUNCEMENT && !currentUser.hasAdminRole()) {
 			throw new OfficialAnnouncementForbiddenException();
 		}
 		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
-		requirePublishable(translationRepository.findByIdContentId(contentId));
+		// Bütün dillerin çevirisi ve görsel bilgisi aynı transaction'da okunur; kural bozuksa hiçbir şey yazılmaz.
+		ContentPublishRules.requirePublishable(translationRepository.findByIdContentId(contentId),
+				viewAssembler.hasImage(contentId));
 		content.publish(Instant.now(clock));
 		contentRepository.save(content);
 		audit.recordIfAudited(content, ContentAuditAction.PUBLISH);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
+	/**
+	 * İçeriği öne çıkarır (yalnız {@code ADMIN}); zaten öne çıkarılmışsa etkisizdir ve denetim kaydı yazılmaz.
+	 *
+	 * @throws AdministratorRequiredException çağıran yönetici değilse (403)
+	 * @throws ContentNotPublishedException içerik yayımlanmamışsa (409)
+	 */
 	@Transactional
 	public ContentResponse feature(UUID contentId) {
 		UUID adminId = requireAdmin();
@@ -87,6 +103,7 @@ public class ContentPublishingService {
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
+	/** Öne çıkarmayı kaldırır (yalnız {@code ADMIN}); öne çıkarılmamış içerikte etkisizdir. */
 	@Transactional
 	public ContentResponse unfeature(UUID contentId) {
 		requireAdmin();
@@ -105,16 +122,5 @@ public class ContentPublishingService {
 			throw new AdministratorRequiredException();
 		}
 		return userId;
-	}
-
-	private static void requirePublishable(List<ContentTranslation> translations) {
-		List<String> issues = new ArrayList<>();
-		for (ContentTranslation translation : translations) {
-			issues.addAll(ContentPublishRules.issuesFor(translation.getId().locale(), translation.getTitle(),
-					translation.getBody()));
-		}
-		if (!issues.isEmpty()) {
-			throw new PublishRequirementsNotMetException(issues);
-		}
 	}
 }

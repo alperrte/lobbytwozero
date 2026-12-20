@@ -13,13 +13,19 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** GAME-26 iç uçlarının ProblemDetail hataları (kod: {@code code}). Genel işleyicinin Exception yakalayıcısından önce çalışır. */
+/**
+ * GAME-26 iç uçlarının ProblemDetail hataları (kod: {@code code}). Yalnız {@link GameIdentityController} için geçerlidir ve
+ * en yüksek öncelikle çalışır; böylece genel işleyicinin {@code Exception} yakalayıcısı Game'in beklediği kodlu yanıtı
+ * ezmez. Kullanıcı girdisi yanıta yazılmaz; her kodun detay metni sabittir.
+ */
 @RestControllerAdvice(assignableTypes = GameIdentityController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GameIdentityExceptionHandler {
+	/** Sözleşme hatasını taşıdığı durum ve kodla yanıtlar. */
 	@ExceptionHandler(GameIdentityException.class)
 	public ProblemDetail identity(GameIdentityException error) { return problem(error); }
 
+	/** Okunamayan gövde ya da bozuk yol parametresi (geçersiz UUID gibi) sözleşmedeki geçersiz-istek koduna çevrilir (400). */
 	@ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
 	public ProblemDetail invalid() {
 		return problem(new GameIdentityException(400, GameIdentityException.INVALID));
@@ -31,7 +37,10 @@ public class GameIdentityExceptionHandler {
 		return problem(new GameIdentityException(503, GameIdentityException.UNAVAILABLE));
 	}
 
-	/** Genel işleyicinin kullanıcı uçları için de aynı kodlu yanıtı vermesini sağlar. */
+	/**
+	 * Hatayı ProblemDetail'e çevirir: durum hatadan, sabit detay metni koddan gelir, {@code code} özelliği sözleşmedeki kodu
+	 * taşır. Genel işleyici de kullanıcı uçlarında aynı yanıtı vermek için bunu çağırır.
+	 */
 	public static ProblemDetail problem(GameIdentityException error) {
 		var status = HttpStatus.valueOf(error.status());
 		var problem = ProblemDetail.forStatusAndDetail(status, switch (error.code()) {

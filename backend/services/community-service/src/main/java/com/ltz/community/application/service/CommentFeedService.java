@@ -47,6 +47,10 @@ public class CommentFeedService {
 		this.currentUser = currentUser;
 	}
 
+	/**
+	 * Gönderinin üst düzey yorumlarını eskiden yeniye keyset sayfalar. Gönderi çağıran için görünür olmalıdır (aksi halde
+	 * 404); engelleme ilişkisi olan yazarların yorumları sonuçtan çıkarılır. Geçersiz imleç 400 döner.
+	 */
 	@Transactional(readOnly = true)
 	public CommentPageResponse listComments(UUID postId, CommentPageRequest request) {
 		UUID viewerId = currentUser.findUserId().orElse(null);
@@ -56,11 +60,13 @@ public class CommentFeedService {
 				after == null ? null : after.createdAt(), after == null ? null : after.id()), limit(request));
 	}
 
+	/**
+	 * Bir yorumun doğrudan yanıtlarını eskiden yeniye keyset sayfalar. Üst yorum gizliyse, gönderisi görünmüyorsa ya da
+	 * yazarıyla çağıran arasında engelleme varsa 404 döner (varlık sızdırılmaz).
+	 */
 	@Transactional(readOnly = true)
 	public CommentPageResponse listReplies(UUID commentId, CommentPageRequest request) {
-		Comment parent = commentRepository.findById(commentId)
-				.filter(found -> found.getStatus() != CommentStatus.HIDDEN)
-				.orElseThrow(CommentNotFoundException::new);
+		Comment parent = requireNotHidden(commentId);
 		UUID viewerId = currentUser.findUserId().orElse(null);
 		postAccess.loadViewable(parent.getPostId(), viewerId);
 		postAccess.requireNotBlocked(viewerId, parent.getAuthorId(), CommentNotFoundException::new);
@@ -76,9 +82,7 @@ public class CommentFeedService {
 	 */
 	@Transactional(readOnly = true)
 	public CommentResponse getComment(UUID commentId) {
-		Comment comment = commentRepository.findById(commentId)
-				.filter(found -> found.getStatus() != CommentStatus.HIDDEN)
-				.orElseThrow(CommentNotFoundException::new);
+		Comment comment = requireNotHidden(commentId);
 		UUID viewerId = currentUser.findUserId().orElse(null);
 		postAccess.loadViewable(comment.getPostId(), viewerId);
 		postAccess.requireNotBlocked(viewerId, comment.getAuthorId(), CommentNotFoundException::new);
@@ -87,10 +91,22 @@ public class CommentFeedService {
 		return commentMapper.toResponse(comment, replyCount);
 	}
 
+	/** Yorumu yükler; yoksa ya da moderasyonla gizlenmişse (HIDDEN) 404. Silinmiş yorum iskelet olarak görünür kalır. */
+	private Comment requireNotHidden(UUID commentId) {
+		return commentRepository.findById(commentId)
+				.filter(found -> found.getStatus() != CommentStatus.HIDDEN)
+				.orElseThrow(CommentNotFoundException::new);
+	}
+
+	/** İstekte sayfa boyutu yoksa {@value #DEFAULT_LIMIT} kullanılır (üst sınırı istek doğrulaması koyar). */
 	private static int limit(CommentPageRequest request) {
 		return request.limit() == null ? DEFAULT_LIMIT : request.limit();
 	}
 
+	/**
+	 * Belirtime uyan yorumları eskiden yeniye sıralayıp tek sayfa üretir; sonraki sayfa imleci son yorumun
+	 * (oluşturma zamanı, kimlik) konumundan oluşur ve yalnız sayfa doluysa verilir.
+	 */
 	private CommentPageResponse page(Specification<Comment> specification, int limit) {
 		// limit + 1 satır okunur: fazla satır varsa sonraki sayfa vardır (ayrı COUNT sorgusu yok).
 		List<Comment> rows = commentRepository.findBy(specification,

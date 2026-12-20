@@ -24,6 +24,7 @@ import { SocialButtons } from "./social-buttons";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 import { TwoFactor } from "./two-factor";
 
+/** Giriş formunun girdileri. */
 type LoginFormProps = {
   /** Giriş sonrası dönülecek dahili yol (`?next=`); güvenli değilse yok sayılır. */
   next?: string | null;

@@ -1,16 +1,9 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { ContentEditorScreen } from "@/features/content";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Content.meta");
-  return { title: t("newAnnouncement.title"), description: t("newAnnouncement.description"), robots: { index: false, follow: false } };
-}
-
-export default function NewAnnouncementPage() {
-  return (
-    <Suspense>
-      <ContentEditorScreen mode="announcement" />
-    </Suspense>
-  );
+/**
+ * Eski "Resmî duyuru oluştur" adresi: yeni Content duyuru formuna yönlendirilir.
+ */
+export default async function LegacyNewAnnouncementPage() {
+  return redirect({ href: "/community/news/announcements/new", locale: await getLocale() });
 }

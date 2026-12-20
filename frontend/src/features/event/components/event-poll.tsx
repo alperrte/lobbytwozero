@@ -7,7 +7,7 @@ import { Icon } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { useAction } from "../hooks/use-action";
 import { useResource } from "../hooks/use-resource";
-import { POLL_OPTIONS_MAX, POLL_OPTION_MAX, POLL_QUESTION_MAX, validatePoll, type PollIssue } from "../schemas/event-form";
+import { INPUT_OVERFLOW_ALLOWANCE, POLL_OPTIONS_MIN, POLL_OPTIONS_MAX, POLL_OPTION_MAX, POLL_QUESTION_MAX, validatePoll, type PollIssue } from "../schemas/event-form";
 import { fetchPoll, savePoll, votePoll } from "../services/event-api";
 import { statusOf } from "../services/event-errors";
 import type { EventPhase } from "../services/event-time";
@@ -109,6 +109,7 @@ function Question({ text }: { text: string }) {
   return <p className="font-display text-xl leading-snug font-semibold break-words text-text-primary sm:text-2xl">{text}</p>;
 }
 
+/** Kişisel seçimi toplu sonuçlardan ayırır. Oy kaydedilince sunucunun döndürdüğü güncel oylamayı kullanır. */
 function PollView({ eventId, poll, phase, onChange }: { eventId: string; poll: EventPoll; phase: EventPhase; onChange: (poll: EventPoll) => void }) {
   const t = useTranslations("Event.poll");
   const locale = useLocale();
@@ -277,11 +278,12 @@ function PollView({ eventId, poll, phase, onChange }: { eventId: string; poll: E
   );
 }
 
+/** Seçenek sırasını korur, soru ve seçenek hatalarını kaydetmeden önce gösterir. */
 function PollEditor({ eventId, initial, onSaved, onCancel }: { eventId: string; initial?: EventPoll; onSaved: (poll: EventPoll) => void; onCancel?: () => void }) {
   const t = useTranslations("Event.poll");
   const id = useId();
   const [question, setQuestion] = useState(initial?.question ?? "");
-  const [options, setOptions] = useState<string[]>(initial ? initial.options.map((option) => option.label) : ["", ""]);
+  const [options, setOptions] = useState<string[]>(initial ? initial.options.map((option) => option.label) : Array.from({ length: POLL_OPTIONS_MIN }, () => ""));
   const [showIssues, setShowIssues] = useState(false);
   const save = useAction((values: string[]) => savePoll(eventId, question.trim(), values));
   const check = validatePoll(question, options);
@@ -309,7 +311,7 @@ function PollEditor({ eventId, initial, onSaved, onCancel }: { eventId: string; 
           id={`${id}-q`}
           className={inputClass}
           value={question}
-          maxLength={POLL_QUESTION_MAX + 20}
+          maxLength={POLL_QUESTION_MAX + INPUT_OVERFLOW_ALLOWANCE}
           onChange={(event) => setQuestion(event.target.value)}
           aria-invalid={showIssues && check.question ? true : undefined}
           aria-describedby={`${id}-qc${showIssues && check.question ? ` ${id}-qe` : ""}`}
@@ -328,14 +330,14 @@ function PollEditor({ eventId, initial, onSaved, onCancel }: { eventId: string; 
                 id={`${id}-o${index}`}
                 className={inputClass}
                 value={option}
-                maxLength={POLL_OPTION_MAX + 20}
+                maxLength={POLL_OPTION_MAX + INPUT_OVERFLOW_ALLOWANCE}
                 onChange={(event) => setOptions(options.map((value, position) => (position === index ? event.target.value : value)))}
               />
               <button
                 type="button"
                 className={buttonClass("ghost", "sm", "shrink-0")}
                 onClick={() => setOptions(options.filter((_, position) => position !== index))}
-                disabled={options.length <= 2}
+                disabled={options.length <= POLL_OPTIONS_MIN}
                 aria-label={t("removeOption", { number: index + 1 })}
               >
                 <Icon name="trash" className="size-4" />

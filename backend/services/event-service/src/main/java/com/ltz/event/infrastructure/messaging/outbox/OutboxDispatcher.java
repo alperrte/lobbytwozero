@@ -38,6 +38,8 @@ public class OutboxDispatcher {
 
 	private static final Logger log = LoggerFactory.getLogger(OutboxDispatcher.class);
 	static final String PRODUCER = "event-service";
+	private static final int MAX_BACKOFF_EXPONENT = 20;
+	private static final Duration PURGE_INTERVAL = Duration.ofHours(1);
 	private static final Duration MAX_BACKOFF = Duration.ofHours(1);
 	private static final Duration CLOSED_RETENTION = Duration.ofDays(7);
 	private static final TypeReference<Map<String, Object>> PAYLOAD_TYPE = new TypeReference<>() {
@@ -96,6 +98,7 @@ public class OutboxDispatcher {
 		return delivered;
 	}
 
+	/** Gönderimden önce alıcıları doğrular. Kalıcı ret ve geçici hatalarda farklı yeniden deneme kararları verir. */
 	private Result deliverOne(OutboxRecord event) {
 		Instant now = Instant.now(clock);
 		try {
@@ -122,12 +125,14 @@ public class OutboxDispatcher {
 		}
 	}
 
+	/** Token alınamadığında gönderilmeyen kayıtları deneme haklarını tüketmeden sonraki tura bırakır. */
 	private void releaseRemaining(List<OutboxRecord> remaining, Instant nextAttemptAt) {
 		for (OutboxRecord event : remaining) {
 			store.release(event.id(), nextAttemptAt);
 		}
 	}
 
+	/** Kayıtlı JSON yükünü çözer. Bozuk yükü tekrar denenmeyecek hata olarak işaretler. */
 	private Map<String, Object> payload(OutboxRecord event) {
 		try {
 			return jsonMapper.readValue(event.payloadJson(), PAYLOAD_TYPE);
@@ -136,15 +141,16 @@ public class OutboxDispatcher {
 		}
 	}
 
+	/** İlk denemeden sonra beklemeyi üstel artırır. Çarpanı ve toplam süreyi ayrı ayrı sınırlar. */
 	private Duration backoff(int attempts) {
-		long factor = 1L << Math.min(attempts - 1, 20);
+		long factor = 1L << Math.min(attempts - 1, MAX_BACKOFF_EXPONENT);
 		Duration delay = baseBackoff.multipliedBy(factor);
 		return delay.compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : delay;
 	}
 
 	/** Saatte en çok bir kez, kapanmış eski olayları temizler. */
 	private void purgeOldEvents(Instant now) {
-		if (Duration.between(lastPurge, now).compareTo(Duration.ofHours(1)) < 0) {
+		if (Duration.between(lastPurge, now).compareTo(PURGE_INTERVAL) < 0) {
 			return;
 		}
 		lastPurge = now;

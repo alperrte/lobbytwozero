@@ -31,10 +31,13 @@ export const COUNTRY_CODES = [
   "ZA", "ZM", "ZW"
 ] as const;
 
+/** Ülke seçicide bir seçenek: ISO kodu ve dile göre görünen ad. */
 export type CountryOption = { code: string; name: string };
 
+/** Hızlı üyelik kontrolü için kod kümesi. */
 const COUNTRY_SET: ReadonlySet<string> = new Set(COUNTRY_CODES);
 
+/** Kod listedeki (büyük harfli ISO 3166-1 alfa-2) bir ülke mi. */
 export function isCountryCode(code: string): boolean {
   return COUNTRY_SET.has(code);
 }

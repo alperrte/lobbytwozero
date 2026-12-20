@@ -10,6 +10,7 @@ export async function generateMetadata() {
 
 const NOTICES = ["created", "saved"] as const;
 
+/** Etkinlik kimliğini doğrular ve yalnız tanınan işlem bildirimlerini detay ekranına iletir. */
 export default async function EventPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ notice?: string }> }) {
   const { eventId } = await params;
   const { notice } = await searchParams;

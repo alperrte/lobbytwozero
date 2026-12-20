@@ -14,11 +14,13 @@ import type { EventDetail, EventPlatform, EventSummary, GameCard, UserCard } fro
 import { EventCover } from "./event-art";
 import { ActionError, Chip, MetaStat, PhaseBadge, RegistrationBadge, TypeBadge, focusRing, panel, useDates, useUserLabel } from "./event-ui";
 
+/** Platform kodlarını etkin dildeki görünen adlarına eşler. */
 export function usePlatformLabels() {
   const t = useTranslations("Event.platform");
   return (platforms: readonly EventPlatform[]) => platforms.map((platform) => t(platform)).join(", ");
 }
 
+/** Yalnız oyun kartı çözüldüğünde kapak adresini döndürür. */
 export function coverOf(game: Lookup<GameCard> | null): string | null {
   return game?.state === "found" ? game.value.coverUrl : null;
 }

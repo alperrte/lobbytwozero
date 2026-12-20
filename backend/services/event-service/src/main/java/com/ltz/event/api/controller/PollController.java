@@ -31,16 +31,19 @@ public class PollController {
 		this.pollService = pollService;
 	}
 
+	/** İzleyicinin tercihini ve oylama bittiyse toplu sonuçları döner. */
 	@GetMapping
 	public ResponseEntity<PollResponse> getPoll(@PathVariable UUID eventId) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(pollService.getPoll(eventId));
 	}
 
+	/** Düzenleyicinin soru ve seçeneklerini etkinliğin oylaması olarak kaydeder. */
 	@PutMapping
 	public PollResponse savePoll(@PathVariable UUID eventId, @Valid @RequestBody PollRequest request) {
 		return pollService.savePoll(eventId, request);
 	}
 
+	/** Seçeneği aktif oylamaya kaydeder ve çağıranın son tercihini döner. */
 	@PutMapping("/vote")
 	public PollResponse vote(@PathVariable UUID eventId, @Valid @RequestBody PollVoteRequest request) {
 		return pollService.vote(eventId, request.optionId());

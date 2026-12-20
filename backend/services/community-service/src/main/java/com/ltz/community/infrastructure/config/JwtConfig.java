@@ -47,6 +47,7 @@ public class JwtConfig {
 	/** Auth'un her token'ında bulunan, ham JWT'de zorunlu tutulan alanlar (rehber §3.2). */
 	private static final Set<String> REQUIRED_CLAIMS = Set.of("exp", "nbf", "iat", "sub");
 
+	/** Kullanıcı access token'ı çözücüsü: Auth'un JWKS'i, issuer ve yapılandırılan kullanıcı audience'ı ile. */
 	@Bean
 	JwtDecoder userTokenDecoder(@Value("${ltz.community.auth.jwks-uri}") String jwksUri,
 			@Value("${ltz.community.auth.issuer}") String issuer,
@@ -54,6 +55,7 @@ public class JwtConfig {
 		return decoder(jwksUri, accessTokenValidator(issuer, audience, Clock.systemUTC()));
 	}
 
+	/** Servis token'ı çözücüsü: aynı JWKS, ancak audience bu servisin adıdır ve ek servis token kuralları uygulanır. */
 	@Bean
 	JwtDecoder serviceTokenDecoder(@Value("${ltz.community.auth.jwks-uri}") String jwksUri,
 			@Value("${ltz.community.auth.issuer}") String issuer,
@@ -61,6 +63,7 @@ public class JwtConfig {
 		return decoder(jwksUri, serviceTokenValidator(issuer, serviceAudience, Clock.systemUTC()));
 	}
 
+	/** JWKS tabanlı RS256 çözücüsünü kurar; zorunlu zaman claim'leri ham JWT'de denetlenir, {@code typ} ise doğrulayıcıda. */
 	private static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
 				.jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -95,6 +98,7 @@ public class JwtConfig {
 		return new DelegatingOAuth2TokenValidator<>(rules);
 	}
 
+	/** İki token türünün ortak kuralları: zaman geçerliliği, issuer, {@code typ}, audience ve zorunlu claim'ler. */
 	private static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock,
 			String tokenType) {
 		JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);

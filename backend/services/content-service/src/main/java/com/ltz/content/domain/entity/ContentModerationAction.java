@@ -30,6 +30,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ContentModerationAction {
 
+	/** Gerekçe üst sınırı (karakter). */
 	public static final int REASON_MAX_LENGTH = 500;
 
 	@Id
@@ -56,6 +57,7 @@ public class ContentModerationAction {
 	@Column(nullable = false, updatable = false, length = 16)
 	private ModerationSource source;
 
+	/** Karar gerekçesi (1-500 karakter); servis katmanı boş ya da uzun gerekçeyi kaydetmeden reddeder. */
 	@Column(nullable = false, updatable = false, length = REASON_MAX_LENGTH)
 	private String reason;
 

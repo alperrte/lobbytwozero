@@ -2,6 +2,7 @@ package com.ltz.event.api.dto.request;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.ltz.event.domain.entity.Event;
@@ -25,11 +26,11 @@ public record CreateEventRequest(
 		EventType type,
 		@NotBlank
 		@Size(max = Event.TITLE_MAX_LENGTH)
-		@Pattern(regexp = Event.TITLE_ALLOWED_CHARACTERS, message = "must not contain control characters")
+		@Pattern(regexp = Event.TITLE_ALLOWED_CHARACTERS, message = EventRequestValues.CONTROL_CHARACTERS)
 		String title,
 		@NotBlank
 		@Size(max = Event.DESCRIPTION_MAX_LENGTH)
-		@Pattern(regexp = Event.DESCRIPTION_ALLOWED_CHARACTERS, message = "must not contain control characters")
+		@Pattern(regexp = Event.DESCRIPTION_ALLOWED_CHARACTERS, message = EventRequestValues.CONTROL_CHARACTERS)
 		String description,
 		@NotNull
 		Instant startsAt,
@@ -50,4 +51,9 @@ public record CreateEventRequest(
 
 	/** Bir etkinlikte en çok kaç platform seçilebilir (yinelenenler birleştirilir; sözlük 6 değerdir). */
 	public static final int MAX_PLATFORMS = 6;
+
+	/** Seçim yapılmadığında boş küme döner. Aynı platform etkinliğe yalnız bir kez bağlanır. */
+	public Set<EventPlatform> platformSet() {
+		return EventRequestValues.distinct(platforms);
+	}
 }

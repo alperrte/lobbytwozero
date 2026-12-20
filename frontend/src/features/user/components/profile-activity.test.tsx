@@ -120,7 +120,7 @@ describe("ProfileActivity", () => {
 
     pick(t.kinds.news);
     expect(await screen.findByText(t.empty.news)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t.start.news })).toHaveAttribute("href", "/tr/haberler/yeni");
+    expect(screen.getByRole("link", { name: t.start.news })).toHaveAttribute("href", "/tr/topluluk/haberler/paylas");
     expect(calls("GET", NEWS_PATH)).toHaveLength(1);
     expect(calls("GET", REVIEWS_PATH)).toHaveLength(0);
   });
@@ -139,9 +139,9 @@ describe("ProfileActivity", () => {
     renderIt();
     pick(t.kinds.news);
 
-    expect(await screen.findByRole("link", { name: "Yama notları" })).toHaveAttribute("href", `/tr/haberler/${NEWS}`);
+    expect(await screen.findByRole("link", { name: "Yama notları" })).toHaveAttribute("href", `/tr/topluluk/haberler/${NEWS}`);
     const published = await rowOf("Yama notları");
-    expect(published.getByRole("link", { name: t.edit })).toHaveAttribute("href", `/tr/haberler/duzenle/${NEWS}`);
+    expect(published.getByRole("link", { name: t.edit })).toHaveAttribute("href", `/tr/topluluk/haberler/duzenle/${NEWS}`);
     const removed = await rowOf("Kaldırılan");
     expect(screen.queryByRole("link", { name: "Kaldırılan" })).not.toBeInTheDocument();
     expect(removed.getByText(t.badges.removed)).toBeInTheDocument();

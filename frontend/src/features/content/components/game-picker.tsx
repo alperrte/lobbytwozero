@@ -1,20 +1,18 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { cn } from "@/shared/utils/cn";
+import { useDebouncedSearch } from "../hooks/use-debounced-search";
 import { useGames } from "../hooks/use-directory";
+import { LIMITS } from "../schemas/content.schema";
 import { searchGames } from "../services/content-api";
-import { isAbort } from "../services/content-errors";
-import type { GameCard } from "../types/content.types";
-
-type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 
 /**
- * Oyun seçici: Game yerel katalog araması (`/games/search`, anonim, 300 ms gecikmeli). Seçim yalnız kimliği taşır; içerik
+ * Oyun seçici: Game yerel katalog araması (`/games/search`, anonim; gecikmeli ve iptal edilebilir, bkz. `useDebouncedSearch`). Seçim yalnız kimliği taşır; içerik
  * bağlanırken geçerliliği content-service game-service'te doğrular (yoksa 422). Sonuç listesi alanın altında açılır ve
  * Escape ile kapanır; seçili oyun adıyla gösterilir ve tek düğmeyle kaldırılır.
  */
@@ -38,30 +36,14 @@ export function GamePicker({
   const t = useTranslations("Content.game");
   const id = useId();
   const lookup = useGames([value || null]);
+  // Seçili oyunun adı toplu uçtan okunur (kimlik başına ayrı istek yok).
   const selected = value ? lookup(value) : null;
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResult>();
   const trimmed = query.trim();
+  // Yalnız metin varken aranır (oyun listesi toptan çekilmez); `undefined` hâlâ aranıyor demektir.
+  const shown = useDebouncedSearch(trimmed, trimmed !== "", searchGames);
 
-  useEffect(() => {
-    if (!trimmed) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchGames(trimmed, controller.signal).then(
-        (items) => setResult({ q: trimmed, items, failed: false }),
-        (error: unknown) => {
-          if (!isAbort(error)) setResult({ q: trimmed, items: [], failed: true });
-        }
-      );
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [trimmed]);
-
-  const shown = result && result.q === trimmed ? result : undefined;
-
+  // Seçili durum: oyun adı (yüklenirken ya da okunamazken nötr metin), kaldırma düğmesiyle.
   if (value) {
     const name = selected?.state === "found" ? selected.value.title : selected?.state === "loading" ? t("loading") : t("selected");
     return (
@@ -83,6 +65,7 @@ export function GamePicker({
     );
   }
 
+  // Seçim yok: arama kutusu; sonuç listesi metin yazıldıkça açılır ve Escape ile kapanır.
   return (
     <div
       className={cn("relative", className)}
@@ -99,7 +82,7 @@ export function GamePicker({
         size={size}
         value={query}
         disabled={disabled}
-        maxLength={100}
+        maxLength={LIMITS.searchMax}
         placeholder={t("placeholder")}
         aria-controls={trimmed ? `${id}-results` : undefined}
         aria-expanded={trimmed ? true : undefined}

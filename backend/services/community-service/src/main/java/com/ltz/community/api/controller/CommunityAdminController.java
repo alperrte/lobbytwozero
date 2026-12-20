@@ -38,17 +38,20 @@ public class CommunityAdminController {
 		this.adminService = adminService;
 	}
 
+	/** Raporlanan gönderi ya da yorumun moderatör görünümü (içerik, raporlar, moderasyon geçmişi). */
 	@GetMapping("/targets/{targetType}/{targetId}")
 	public ResponseEntity<AdminTargetResponse> target(@PathVariable ReportTarget targetType,
 			@PathVariable UUID targetId) {
 		return ResponseEntity.ok().cacheControl(NO_STORE).body(adminService.target(targetType, targetId));
 	}
 
+	/** Yönetim paneli forum listesi; gizli forumlar dahil, sayfa/boyut ile sayfalanır. */
 	@GetMapping("/forums")
 	public ResponseEntity<AdminForumPageResponse> forums(@Valid AdminForumListRequest request) {
 		return ResponseEntity.ok().cacheControl(NO_STORE).body(adminService.forums(request));
 	}
 
+	/** Forumu gizler ya da yeniden açar; zorunlu gerekçe denetim kaydına yazılır. */
 	@PostMapping("/forums/{forumId}/actions")
 	public ResponseEntity<ForumResponse> moderateForum(@PathVariable UUID forumId,
 			@Valid @RequestBody ModerationActionRequest request) {

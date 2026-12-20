@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
  * RESTORE gizlenmiş (RESOLVED) vakada verilir. DISMISS içeriği değiştirmez, vakayı DISMISSED yapar; aynı hedefe yeni
  * rapor gelirse vaka yeniden OPEN olur.
  *
+ * <p>Content'in haber ve haber yorumu raporları da Community kurallarıyla vaka olur.
+ *
  * <p>HW-13/HW-14: Hardware'ın donanım incelemesi ve indirim gönderisi raporları da aynı tabloda vaka olur. Community
  * kuralları değişmez; hardware vakalarına iki ek kural uygulanır: reddedilmiş vaka yalnız ret kararından sonra
  * verilmiş raporla yeniden açılır ve vaka, hedefin hardware'da bilinen son görünürlük kararını izler
@@ -31,20 +33,29 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CommunityModeration {
 
+    public static final String COMMUNITY_SOURCE = ModerationSource.COMMUNITY.service();
+    public static final String CONTENT_SOURCE = ModerationSource.CONTENT.service();
+
     /**
      * Tek bir {@code ContentReported} olayının vaka açmak için gereken alanları. {@code occurredAt} vaka sıralamasını,
-     * {@code reportedAt} reddedilmiş hardware vakasının yeniden açılıp açılmayacağını belirler.
+     * {@code reportedAt} reddedilmiş hardware vakasının yeniden açılıp açılmayacağını belirler. {@code contextId} haber
+     * yorumu vakasında yorumun ait olduğu haberdir, diğerlerinde {@code null}.
      */
     public record Report(UUID eventId, UUID reportId, ModerationSource source, TargetType targetType, UUID targetId,
-                         UUID authorId, Instant occurredAt, Instant reportedAt) { }
+                         UUID authorId, Instant occurredAt, Instant reportedAt, UUID contextId) {
+        public Report(UUID eventId, UUID reportId, ModerationSource source, TargetType targetType, UUID targetId,
+                      UUID authorId, Instant occurredAt, Instant reportedAt) {
+            this(eventId, reportId, source, targetType, targetId, authorId, occurredAt, reportedAt, null);
+        }
+    }
     /**
      * {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); diğer vakalarda {@code null}.
      * {@code failureReason} son karar FAILED olduysa nedenidir ({@code DeliveryFailure} adı); eski kayıtlarda ve
-     * başarısız karar yokken {@code null}.
+     * başarısız karar yokken {@code null}. {@code contextId} haber yorumu vakasında yorumun ait olduğu haberdir.
      */
     public record Case(UUID id, String sourceService, TargetType targetType, UUID targetId, UUID postId, UUID authorId,
                        int reportCount, String status, String pendingAction, String failedAction,
-                       String failureReason) { }
+                       String failureReason, UUID contextId) { }
     public record Decision(UUID id, String applyStatus) { }
 
     private final JdbcTemplate jdbc;
@@ -55,11 +66,28 @@ public class CommunityModeration {
         this.states = states;
     }
 
+    /** Community raporu (gönderi ya da yorum). */
+    @Transactional
+    public boolean report(UUID eventId, UUID reportId, TargetType targetType, UUID targetId, UUID authorId,
+            Instant occurredAt) {
+        return report(eventId, reportId, COMMUNITY_SOURCE, targetType, targetId, authorId, null, occurredAt);
+    }
+
+    /** Community ya da Content raporu; kaynak servis adıyla verilir. */
+    @Transactional
+    public boolean report(UUID eventId, UUID reportId, String sourceService, TargetType targetType, UUID targetId,
+            UUID authorId, UUID contextId, Instant occurredAt) {
+        ModerationSource source = ModerationSource.of(sourceService)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown moderation source: " + sourceService));
+        return report(new Report(eventId, reportId, source, targetType, targetId, authorId, occurredAt, occurredAt,
+                contextId));
+    }
+
     /**
-     * Raporu vakaya ekler. Aynı olay ya da rapor daha önce işlendiyse {@code false} döner. Community vakasında
-     * reddedilmiş vaka her yeni raporla yeniden açılır (mevcut davranış). Hardware vakasında reddedilmiş vaka yalnız
-     * rapor son ret kararından sonra verildiyse açılır; gecikmeyle teslim edilen eski rapor sayılır ama vakayı açmaz.
-     * Hardware hedefi için vaka henüz yokken gelmiş gizleme kararı varsa vaka hemen RESOLVED olur.
+     * Raporu vakaya ekler. Aynı olay ya da rapor daha önce işlendiyse {@code false} döner. Community ve Content
+     * vakasında reddedilmiş vaka her yeni raporla yeniden açılır (mevcut davranış). Hardware vakasında reddedilmiş vaka
+     * yalnız rapor son ret kararından sonra verildiyse açılır; gecikmeyle teslim edilen eski rapor sayılır ama vakayı
+     * açmaz. Hardware hedefi için vaka henüz yokken gelmiş gizleme kararı varsa vaka hemen RESOLVED olur.
      */
     @Transactional
     public boolean report(Report report) {
@@ -71,8 +99,9 @@ public class CommunityModeration {
                 """, report.eventId(), ModerationEventType.CONTENT_REPORTED.wireName(), report.source().service(),
                 report.reportId()) == 0) return false;
         UUID caseId = jdbc.queryForObject("""
-                insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,created_at,last_reported_at)
-                values (?,?,?,?,?,?,?)
+                insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,context_id,
+                                             created_at,last_reported_at)
+                values (?,?,?,?,?,?,?,?)
                 on conflict(source_service,target_type,target_id) do update
                 set report_count=moderation_cases.report_count+1,version=moderation_cases.version+1,
                     status=case when moderation_cases.status='DISMISSED' and (not ? or ? > coalesce((
@@ -82,7 +111,7 @@ public class CommunityModeration {
                     last_reported_at=greatest(moderation_cases.last_reported_at,excluded.last_reported_at)
                 returning id
                 """, UUID.class, UUID.randomUUID(), report.source().service(), report.targetType().name(),
-                report.targetId(), report.authorId(), Timestamp.from(report.occurredAt()),
+                report.targetId(), report.authorId(), report.contextId(), Timestamp.from(report.occurredAt()),
                 Timestamp.from(report.occurredAt()), hardware, Timestamp.from(report.reportedAt()));
         if (hardware) states.resolveIfHidden(caseId);
         return true;
@@ -148,6 +177,7 @@ public class CommunityModeration {
         return new Case(row.getObject("id", UUID.class), row.getString("source_service"), type, targetId,
                 type == TargetType.POST ? targetId : null, row.getObject("target_author_id", UUID.class),
                 row.getInt("report_count"), row.getString("status"), row.getString("pending_action"),
-                row.getString("failed_action"), row.getString("failure_reason"));
+                row.getString("failed_action"), row.getString("failure_reason"),
+                row.getObject("context_id", UUID.class));
     }
 }

@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Icon, type IconName } from "@/shared/components/ui/icons";
-import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
 import { cn } from "@/shared/utils/cn";
 import type { FieldIssue } from "../schemas/content.schema";
 import { Counter, FieldError, focusRing, inputClass, labelClass } from "./content-ui";
 
-/** Alan hatası metni (sunucu sınırlarıyla aynı sayılar). */
+/** Alan hatası metni (`Content.editor.issues.*`); `max`/`min` sayıları sunucu sınırlarıyla aynıdır ve mesaja yerleştirilir. */
 export function useIssueText() {
   const t = useTranslations("Content.editor.issues");
   return (issue: FieldIssue | undefined, values: { max?: number; min?: number } = {}) =>
     issue ? t(issue, { max: values.max ?? 0, min: values.min ?? 0 }) : null;
 }
 
+// Üç alan türünün ortak özellikleri; `max` yalnız sayaç içindir (yazımı engellemez, hata `error` ile gelir).
 type FieldProps = {
   id: string;
   label: string;
@@ -32,10 +31,12 @@ type FieldProps = {
   type?: "text" | "url";
 };
 
+/** Alanın `aria-describedby` listesi: ipucu, hata ve sayaç; hangi öğeler çiziliyorsa yalnız onlara bağlanır. */
 function describedBy(id: string, hint: boolean, error: boolean) {
   return [hint ? `${id}-hint` : null, error ? `${id}-error` : null, `${id}-count`].filter(Boolean).join(" ");
 }
 
+/** Etiket: zorunlu alanda görsel yıldız (ekran okuyucuya `aria-required` ile söylenir), isteğe bağlıda "(isteğe bağlı)" notu. */
 function Label({ id, label, required, optional }: { id: string; label: string; required?: boolean; optional?: boolean }) {
   const t = useTranslations("Content.editor");
   return (
@@ -51,7 +52,7 @@ function Label({ id, label, required, optional }: { id: string; label: string; r
   );
 }
 
-/** Tek satır metin (başlık, kaynak adı). Sayaç sınırın %90'ında duyurulur; sınır aşılırsa yazım engellenmez, hata gösterilir. */
+/** Tek satır metin (başlık, kaynak adı, bağlantı). Sayaç sınırın %90'ında duyurulur; sınır aşılırsa yazım engellenmez, hata gösterilir. */
 export function TextField({ id, label, value, onChange, max, required, optional, hint, error, disabled, placeholder, lang, type = "text" }: FieldProps) {
   return (
     <div>
@@ -115,142 +116,63 @@ export function TextAreaField({ id, label, value, onChange, max, required, optio
   );
 }
 
-type Edit = { text: string; start: number; end: number };
-type Tool = "bullet" | "numbered" | "quote";
-const TOOLS: ReadonlyArray<{ id: Tool; icon: IconName | "numbered" | "quote" }> = [
-  { id: "bullet", icon: "menu" },
-  { id: "numbered", icon: "numbered" },
-  { id: "quote", icon: "quote" }
-];
 
-/** Seçili satırların başına önek ekler (zaten varsa kaldırır). `numbered` ise 1., 2. … sırayla yazılır. */
-export function toggleLinePrefix(value: string, start: number, end: number, kind: "bullet" | "numbered"): Edit {
-  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-  const nextBreak = value.indexOf("\n", end > start && value[end - 1] === "\n" ? end - 1 : end);
-  const lineEnd = nextBreak === -1 ? value.length : nextBreak;
-  const lines = value.slice(lineStart, lineEnd).split("\n");
-  const pattern = kind === "bullet" ? /^• / : /^\d+\. /;
-  const allPrefixed = lines.every((line) => pattern.test(line) || line.trim() === "");
-  let number = 0;
-  const next = lines.map((line) => {
-    if (line.trim() === "") return line;
-    const bare = line.replace(/^• /, "").replace(/^\d+\. /, "");
-    if (allPrefixed) return bare;
-    number += 1;
-    return kind === "bullet" ? `• ${bare}` : `${number}. ${bare}`;
-  });
-  const block = next.join("\n");
-  return { text: value.slice(0, lineStart) + block + value.slice(lineEnd), start: lineStart, end: lineStart + block.length };
-}
-
-/** Seçimi tırnak içine alır (düz metin alıntı); seçim yoksa imlece boş tırnak koyar. */
-export function wrapQuote(value: string, start: number, end: number, open: string, close: string): Edit {
-  const selected = value.slice(start, end);
-  const text = value.slice(0, start) + open + selected + close + value.slice(end);
-  return { text, start: start + open.length, end: start + open.length + selected.length };
-}
+/** Haber metni kutusu: `inputClass` ile aynı kenar/zemin/odak, daha geniş iç boşluk ve okuma satır yüksekliği (çakışan sınıf yok). */
+const bodyAreaClass = `min-h-44 w-full min-w-0 resize-y rounded-2xl border border-control-border bg-background px-3.5 py-2.5 text-sm leading-6 text-text-primary placeholder:text-text-secondary disabled:opacity-60 aria-invalid:border-primary ${focusRing}`;
 
 /**
- * Gövde editörü. Sunucu gövdeyi DÜZ METİN saklar (HTML/Markdown yorumlanmaz); bu yüzden kalın/italik/bağlantı düğmesi yoktur.
- * Araç çubuğu yalnız düz metinde anlamı olan işlemleri yapar: madde ve numaralı liste satırı, tırnaklı alıntı, tam ekran.
- * Tam ekranda odak alan içinde kalır, Esc çıkar.
+ * Haber metni alanı. Topluluk "Gönderi oluştur" ekranındaki metin alanıyla aynı görsel yapı (etiket, tek oval metin kutusu,
+ * altında ipucu + doluluk çubuğu + sayaç); Community bileşeni kullanılmaz ve değiştirilmez. Sunucu gövdeyi DÜZ METİN saklar
+ * (HTML/Markdown yorumlanmaz); bu yüzden biçimlendirme araç çubuğu yoktur. İpucu yayın kuralını anlatır (görsel varsa alt
+ * sınır yok, yoksa en az `publishBodyMin`).
  */
-export function BodyEditor({ id, label, value, onChange, max, required, error, disabled, lang, hint }: FieldProps) {
-  const t = useTranslations("Content.editor.body");
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [fullscreen, setFullscreen] = useState(false);
-  const [pendingSelection, setPendingSelection] = useState<{ start: number; end: number } | null>(null);
+/** Doluluk çubuğu ve sayaç bu orandan (yüzde) sonra uyarı rengine geçer. */
+const NEAR_LIMIT_PERCENT = 90;
 
-  useEffect(() => {
-    if (!pendingSelection || !ref.current) return;
-    ref.current.focus();
-    ref.current.setSelectionRange(pendingSelection.start, pendingSelection.end);
-  }, [pendingSelection]);
-
-  useEffect(() => {
-    if (!fullscreen) return;
-    const release = lockPageScroll();
-    ref.current?.focus();
-    return release;
-  }, [fullscreen]);
-
-  function runTool(tool: Tool) {
-    const area = ref.current;
-    if (!area || disabled) return;
-    const start = area.selectionStart;
-    const end = area.selectionEnd;
-    const result =
-      tool === "quote" ? wrapQuote(value, start, end, t("quoteOpen"), t("quoteClose")) : toggleLinePrefix(value, start, end, tool);
-    onChange(result.text);
-    setPendingSelection({ start: result.start, end: result.end });
-  }
-
+export function NewsBodyField({
+  id,
+  label,
+  value,
+  onChange,
+  max,
+  required,
+  hint,
+  error,
+  disabled,
+  lang,
+  placeholder
+}: FieldProps) {
+  const length = value.length;
+  // Çubuk sınırı aşınca %100'de durur; aşım sayaçta ve hata metninde görünür.
+  const percent = Math.min(100, Math.round((length / max) * 100));
+  const nearLimit = percent >= NEAR_LIMIT_PERCENT;
   return (
-    <div
-      className={cn(fullscreen && "fixed inset-0 z-50 flex flex-col overscroll-contain bg-background p-3 sm:p-6")}
-      role={fullscreen ? "dialog" : undefined}
-      aria-modal={fullscreen || undefined}
-      aria-label={fullscreen ? label : undefined}
-      onKeyDown={(event) => {
-        if (fullscreen && event.key === "Escape") {
-          event.stopPropagation();
-          setFullscreen(false);
-        }
-      }}
-    >
+    <div>
       <Label id={id} label={label} required={required} />
-      <div className={cn("flex flex-col overflow-hidden rounded-control border border-control-border bg-background has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus", error && "border-primary", fullscreen && "min-h-0 flex-1")}>
-        <div role="toolbar" aria-label={t("toolbar")} aria-controls={id} className="flex flex-wrap items-center gap-1 border-b border-border bg-surface-elevated px-1.5 py-1">
-          {TOOLS.map((tool) => (
-            <button
-              key={tool.id}
-              type="button"
-              title={t(tool.id)}
-              aria-label={t(tool.id)}
-              disabled={disabled}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => runTool(tool.id)}
-              className={cn("inline-flex size-9 items-center justify-center rounded-control text-text-secondary hover:bg-surface hover:text-text-primary disabled:opacity-50", focusRing)}
-            >
-              {tool.icon === "numbered" ? (
-                <span aria-hidden="true" className="font-display text-xs font-bold">1.</span>
-              ) : tool.icon === "quote" ? (
-                <span aria-hidden="true" className="font-display text-lg font-bold leading-none">“</span>
-              ) : (
-                <Icon name={tool.icon} className="size-4" />
-              )}
-            </button>
-          ))}
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
-          <button
-            type="button"
-            aria-pressed={fullscreen}
-            onClick={() => setFullscreen((value) => !value)}
-            className={cn("ms-auto inline-flex min-h-9 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold text-text-secondary hover:bg-surface hover:text-text-primary", focusRing)}
-          >
-            <Icon name={fullscreen ? "close" : "panelLeftOpen"} className="size-4" />
-            {fullscreen ? t("exitFullscreen") : t("fullscreen")}
-          </button>
-        </div>
-        <textarea
-          ref={ref}
-          id={id}
-          lang={lang}
-          value={value}
-          disabled={disabled}
-          rows={fullscreen ? undefined : 14}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(id, true, !!error)}
-          onChange={(event) => onChange(event.target.value)}
-          className={cn("w-full resize-y bg-transparent px-3 py-3 text-base leading-7 text-text-primary placeholder:text-text-secondary focus-visible:outline-none disabled:opacity-60", fullscreen && "min-h-0 flex-1 resize-none")}
-          placeholder={t("placeholder")}
-        />
+      <textarea
+        id={id}
+        name={id}
+        lang={lang}
+        rows={10}
+        value={value}
+        disabled={disabled}
+        placeholder={placeholder}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-count${error ? ` ${id}-error` : ""}`}
+        onChange={(event) => onChange(event.target.value)}
+        className={bodyAreaClass}
+      />
+      <div id={`${id}-count`} className="mt-2 flex items-center gap-3 text-xs text-text-secondary">
+        <span className="min-w-0 flex-1 leading-5">{hint}</span>
+        <span aria-hidden="true" className="h-1 w-20 shrink-0 overflow-hidden rounded-full bg-border">
+          <span className={cn("block h-full rounded-full", nearLimit ? "bg-warning" : "bg-primary")} style={{ width: `${percent}%` }} />
+        </span>
+        <span className={cn("tabular-nums", nearLimit && "font-semibold text-text-primary", length > max && "text-brand-text")}>
+          {length}/{max}
+        </span>
       </div>
-      <p id={`${id}-hint`} className="mt-1.5 text-xs leading-5 text-text-secondary">
-        {hint ?? t("hint")}
-      </p>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
-      <Counter id={`${id}-count`} value={value.length} max={max} />
     </div>
   );
 }

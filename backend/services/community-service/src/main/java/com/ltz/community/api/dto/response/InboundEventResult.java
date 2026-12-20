@@ -8,6 +8,7 @@ import java.util.UUID;
  */
 public record InboundEventResult(UUID eventId, Outcome outcome) {
 
+	/** Olayın işlenme sonucu türleri. */
 	public enum Outcome {
 		PROCESSED,
 		DUPLICATE,

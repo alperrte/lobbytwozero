@@ -7,6 +7,7 @@ import { commentHref } from "@/features/community/services/comment-chain";
 import { communityAdminApi, type AdminTarget } from "@/features/community/services/community-admin-api";
 import { fetchPost } from "@/features/community/services/community-api";
 import { communitySend } from "@/features/community/services/community-http";
+import { fetchContentModerationTarget, type ContentModerationTarget } from "@/features/content";
 import type { PostView } from "@/features/community/types/community.types";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { PageNavigation } from "@/shared/components/ui/page-navigation";
@@ -33,24 +34,31 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
   const community = useTranslations("Community.post.contentType");
   const [post, setPost] = useState<PostView | null>(null);
   const [comment, setComment] = useState<AdminTarget | null>(null);
+  const [news, setNews] = useState<ContentModerationTarget | null>(null);
   const [preview, setPreview] = useState<"closed" | "loading" | "unavailable" | "open">("closed");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<"accepted" | "failed" | null>(null);
   const [confirmReason, setConfirmReason] = useState<string | null>(null);
   const sending = useRef(false);
   const hardware = isHardwareCase(item);
-  const isComment = item.targetType === "COMMENT";
+  const isNewsCase = item.targetType === "NEWS" || item.targetType === "NEWS_COMMENT";
+  const isComment = item.targetType === "COMMENT" || item.targetType === "NEWS_COMMENT";
   const postId = item.postId ?? item.targetId;
   const decisions = decisionsFor(item.status);
   const chosen = useRef<Decision | null>(null);
   const ownContent = item.authorId === accountId;
-  const label = (decision: Decision) => hardware ? hardwareText(`actions.${decision}`)
-    : t(isComment && decision !== "DISMISS" ? `${decision}_COMMENT` : decision);
+  const label = (decision: Decision) => {
+    if (hardware) return hardwareText(`actions.${decision}`);
+    if (decision === "DISMISS") return t(decision);
+    if (item.targetType === "NEWS") return t(`${decision}_NEWS`);
+    return t(isComment ? `${decision}_COMMENT` : decision);
+  };
 
   async function reveal() {
     setPreview("loading");
     try {
-      if (isComment) setComment(await communityAdminApi.target("COMMENT", item.targetId));
+      if (item.targetType === "NEWS" || item.targetType === "NEWS_COMMENT") setNews(await fetchContentModerationTarget(item.targetType, item.targetId));
+      else if (isComment) setComment(await communityAdminApi.target("COMMENT", item.targetId));
       else setPost(await fetchPost(postId));
       setPreview("open");
     } catch {
@@ -79,6 +87,7 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
       setPreview("closed");
       setPost(null);
       setComment(null);
+      setNews(null);
       setFeedback("accepted");
       onSubmitted();
     } catch {
@@ -95,15 +104,30 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
     {hardware && <h2 className="font-semibold">{hardwareText(`type.${item.targetType}`)}</h2>}
     <p>{t("reports", { count: item.reportCount })} · {hardware ? hardwareText(`status.${item.status}`) : t(item.status)}</p>
     <p className="break-all text-sm text-text-secondary">{t("author", { id: item.authorId })}</p>
-    {hardware ? <HardwareCaseDetail item={item} /> : isComment ? <p className="break-all text-sm">{t("comment", { id: item.targetId })}</p> :
+    {hardware ? <HardwareCaseDetail item={item} /> :
+      item.targetType === "NEWS" ? <Link className="break-all text-brand-text underline" href={{ pathname: "/community/news/[contentId]", params: { contentId: item.targetId } }}>
+        {t("news", { id: item.targetId })}
+      </Link> :
+      item.targetType === "NEWS_COMMENT" ? <p className="break-all text-sm">{t("newsComment", { id: item.targetId })}</p> :
+      isComment ? <p className="break-all text-sm">{t("comment", { id: item.targetId })}</p> :
       <Link className="break-all text-brand-text underline" href={{ pathname: "/community/posts/[postId]", params: { postId } }}>
         {t("post", { id: postId })}
       </Link>}
     {!hardware && !item.pendingAction && item.status === "OPEN" && <div>
       <button className={button} disabled={preview === "loading"} onClick={preview === "open" ? () => setPreview("closed") : reveal}>
-        {t(preview === "open" ? "closePreview" : isComment ? "revealComment" : "reveal")}
+        {t(preview === "open" ? "closePreview" : isComment ? "revealComment" : isNewsCase ? "revealNews" : "reveal")}
       </button>
-      {preview === "unavailable" && <p role="status">{t(isComment ? "commentPreviewUnavailable" : "previewUnavailable")}</p>}
+      {preview === "unavailable" && <p role="status">{t(isComment ? "commentPreviewUnavailable" : isNewsCase ? "newsPreviewUnavailable" : "previewUnavailable")}</p>}
+      {preview === "open" && news && <div className="max-w-prose space-y-2">
+        {news.contentType === "ANNOUNCEMENT" && <p className="text-sm font-semibold">{t("officialNews")}</p>}
+        {news.title && <h2 className="font-semibold">{news.title}</h2>}
+        {news.body && <p className="line-clamp-[12] whitespace-pre-wrap break-words">{news.body}</p>}
+        <Link className="text-brand-text underline" href={news.targetType === "NEWS_COMMENT"
+          ? { pathname: "/community/news/[contentId]", params: { contentId: news.contentId }, query: { comment: news.targetId }, hash: `comment-${news.targetId}` }
+          : { pathname: "/community/news/[contentId]", params: { contentId: news.contentId } }}>
+          {t(news.targetType === "NEWS_COMMENT" ? "openNewsComment" : "openNews")}
+        </Link>
+      </div>}
       {preview === "open" && comment && <div className="max-w-prose space-y-2">
         <p className="whitespace-pre-wrap break-words">{comment.body}</p>
         <Link className="text-brand-text underline" href={commentHref(comment.postId, comment.targetId)}>{t("openComment")}</Link>
@@ -115,8 +139,9 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
         <p className="whitespace-pre-wrap break-words">{post.body}</p>
       </div>}
     </div>}
-    {item.failedAction && !item.pendingAction && <p role="alert">{hardware ? hardwareText(hardwareFailureKey(item.failureReason)) : t("deliveryFailed")}</p>}
-    {item.pendingAction ? <p role="status">{hardware ? hardwareText("queued") : t("queued")}</p> :
+    {item.failedAction && !item.pendingAction && <p role="alert">
+      {hardware ? hardwareText(hardwareFailureKey(item.failureReason)) : t(isNewsCase ? "deliveryFailedNews" : "deliveryFailed")}</p>}
+    {item.pendingAction ? <p role="status">{hardware ? hardwareText("queued") : t(isNewsCase ? "queuedNews" : "queued")}</p> :
       ownContent ? <p role="status">{hardware ? hardwareText("ownContent") : t(isComment ? "ownComment" : "ownContent")}</p> :
       decisions.length > 0 && <form onSubmit={decide} className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">{t("reason")}
@@ -140,10 +165,6 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
 }
 
 /**
- * Durum değişince kartın yerel durumu sıfırlanır. Donanım kartı otomatik yenilendiğinden teslim hatasında da sıfırlanır;
- * yoksa "Karar kaydedildi" durumu yeniden karar vermeyi engeller.
- */
-/**
  * Donanım kararının başarısızlık nedenini admin'e anlaşılır iletiye çevirir. Kalıcı iş kuralı reddi (ör. pasif
  * ürün) yeniden denenmez ve kendi açıklamasıyla gösterilir; geçici hatalarla deneme hakkının bitmesi ve bilinmeyen
  * değerler genel teslim hatası iletisine düşer.
@@ -154,6 +175,10 @@ function hardwareFailureKey(reason: FailureReason | null | undefined) {
   return "deliveryFailed";
 }
 
+/**
+ * Durum değişince kartın yerel durumu sıfırlanır. Donanım kartı otomatik yenilendiğinden teslim hatasında da sıfırlanır;
+ * yoksa "Karar kaydedildi" durumu yeniden karar vermeyi engeller.
+ */
 const caseKey = (item: Case) => isHardwareCase(item) ? `${item.id}:${item.status}:${item.failedAction}` : `${item.id}:${item.status}`;
 
 function Queue({ accountId }: { accountId: string }) {

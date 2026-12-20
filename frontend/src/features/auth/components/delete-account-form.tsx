@@ -11,11 +11,13 @@ import { AuthIcon } from "./auth-icons";
 import { authControlClass, FormField } from "./form-field";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Hesap silme onay formunun girdileri. */
 type DeleteAccountFormProps = {
   /** Test için sahte API adaptörü. */
   api?: AccountDeletionApi;
 };
 
+/** Bilgi ya da hata kutusu; hata durumunda ekran okuyucuya `alert` olarak duyurulur. */
 function Notice({ tone, children }: { tone: "info" | "error"; children: React.ReactNode }) {
   return (
     <p
@@ -28,6 +30,7 @@ function Notice({ tone, children }: { tone: "info" | "error"; children: React.Re
   );
 }
 
+/** Form altındaki bağlantıların ortak görünümü. */
 const linkClass = "inline-flex text-sm font-medium text-brand-text underline underline-offset-2";
 
 /**

@@ -36,6 +36,7 @@ public class AccountErasureService {
 		this.notificationStore = notificationStore;
 	}
 
+	/** Etkinlikleri kilitler, sahiplik bağı kopmadan oylamaları anonimleştirir ve kullanıcı izlerini aynı işlemde temizler. */
 	@Transactional
 	public void erase(UUID accountId) {
 		// Önce satırlar kilitlenir: sürmekte olan katılımlar tamamlanır ve aşağıdaki iptale dahil olur.

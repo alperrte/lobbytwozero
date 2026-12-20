@@ -72,6 +72,7 @@ public class Report {
 	@Version
 	private Long version;
 
+	/** Açık (OPEN) rapor oluşturur; içeriğin yazarı rapor anında kaydedilir. */
 	public static Report open(ReportTarget targetType, UUID targetId, UUID targetAuthorId, UUID reporterId,
 			ReportReason reason, String detail, Instant now) {
 		Report report = new Report();

@@ -17,6 +17,7 @@ import com.ltz.notification.application.service.EventNotificationHandler;
 import com.ltz.notification.application.service.FriendEventHandler;
 import com.ltz.notification.application.service.HardwareNotificationHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
+import com.ltz.notification.application.service.NewsNotificationHandler;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
 import com.ltz.notification.infrastructure.security.TokenClaims;
@@ -45,6 +46,7 @@ public class InternalEventController {
     private final EventNotificationHandler eventNotifications;
     private final CommunityNotificationHandler communityNotifications;
     private final HardwareNotificationHandler hardwareNotifications;
+    private final NewsNotificationHandler newsNotifications;
 
     @PostMapping("/internal/events")
     public ResponseEntity<EventAckResponse> receive(@Valid @RequestBody InboundEventRequest event,
@@ -72,6 +74,10 @@ public class InternalEventController {
             case CommunityNotificationHandler.PRODUCER -> {
                 require(CommunityNotificationHandler.EVENT_TYPES.contains(type));
                 communityNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
+            }
+            case NewsNotificationHandler.PRODUCER -> {
+                require(NewsNotificationHandler.EVENT_TYPES.contains(type));
+                newsNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
             }
             case HardwareNotificationHandler.PRODUCER -> {
                 require(HardwareNotificationHandler.CONTENT_REMOVED.equals(type));

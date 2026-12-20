@@ -1,5 +1,6 @@
 import { authSections } from "./auth-sections";
 import { communitySections } from "./community-sections";
+import { contentSections } from "./content-sections";
 import type { AdminGroup, AdminSection } from "./types";
 
 /**
@@ -14,10 +15,12 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { id: "auth", label: "Auth" },
   { id: "user", label: "User" },
   { id: "mail", label: "Mail" },
-  { id: "community", label: "Community" }
+  { id: "community", label: "Community" },
+  { id: "content", label: "Content" }
 ];
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   ...authSections,
-  ...communitySections
+  ...communitySections,
+  ...contentSections
 ];

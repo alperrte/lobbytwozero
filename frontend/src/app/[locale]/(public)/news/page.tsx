@@ -1,14 +1,20 @@
-import { Suspense } from "react";
-import { NewsHomeScreen } from "@/features/content";
-import { buildPageMetadata } from "@/shared/lib/seo/page-metadata";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export const generateMetadata = () => buildPageMetadata("news");
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Haberler ve duyurular (herkese açık). Filtreler URL'dedir; istemci bileşeni `useSearchParams` kullandığı için Suspense içinde. */
-export default function NewsPage() {
-  return (
-    <Suspense>
-      <NewsHomeScreen />
-    </Suspense>
+/** Yalnız yeni akışın anladığı süzgeçler taşınır (arama, kategori, oyun, dönem, etkinlik). */
+const KEPT = ["q", "category", "categories", "game", "period", "event"] as const;
+
+/** Eski "Haberler ve Duyurular" adresi: haberler Topluluk → Haberler sekmesindedir (2026-12-19). */
+export default async function LegacyNewsPage({ searchParams }: { searchParams: SearchParams }) {
+  const raw = await searchParams;
+  const query = Object.fromEntries(
+    KEPT.flatMap((key) => {
+      const value = raw[key];
+      const text = Array.isArray(value) ? value.join(",") : value;
+      return text ? [[key === "category" ? "categories" : key, text]] : [];
+    })
   );
+  return redirect({ href: { pathname: "/community/news", query }, locale: await getLocale() });
 }

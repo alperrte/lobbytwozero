@@ -1,7 +1,7 @@
 import { ApiHttpError } from "@/shared/lib/api/client";
 
 /**
- * `Content.errors.<key>` mesaj anahtarları. Sunucu metni (`detail`) arayüze taşınmaz (ortak istemci onu bilerek okumaz);
+ * Hatanın hangi kullanıcı eyleminde oluştuğu. Sunucu metni (`detail`) arayüze taşınmaz (ortak istemci onu bilerek okumaz);
  * content-service 409/422/503 alt türlerini yalnız metinle ayırdığı için anlam, isteği yapan işlemin bağlamından çıkarılır.
  */
 export type ContentOperation =
@@ -14,9 +14,12 @@ export type ContentOperation =
   | "feature"
   | "game"
   | "event"
-  | "campaign";
+  | "campaign"
+  | "vote"
+  | "comment";
 
-export type ContentErrorKey =
+/** Hata mesajı anahtarı (`Content.errors.<anahtar>`); durum kodu ve işlem bağlamından `errorKeyOf` ile seçilir. */
+type ContentErrorKey =
   | "network"
   | "validation"
   | "unauthorized"
@@ -27,6 +30,7 @@ export type ContentErrorKey =
   | "conflictSave"
   | "conflictPublish"
   | "conflictDelete"
+  | "notInteractive"
   | "imageLimit"
   | "notPublished"
   | "tooLarge"
@@ -44,15 +48,20 @@ export type ContentErrorKey =
   | "unavailable"
   | "server";
 
+// 409 Conflict: işleme göre anlam (örn. yayımlama çakışması ile görsel sınırı farklı mesajdır).
 const CONFLICT: Partial<Record<ContentOperation, ContentErrorKey>> = {
   create: "conflictCreate",
   save: "conflictSave",
   publish: "conflictPublish",
   delete: "conflictDelete",
   image: "imageLimit",
-  feature: "notPublished"
+  feature: "notPublished",
+  // Yayımlanmamış (taslak/kaldırılmış) habere oy ve yorum verilemez (InteractionNotAllowedException).
+  vote: "notInteractive",
+  comment: "notInteractive"
 };
 
+// 422: işlemin iş kuralı reddi (yayın kuralları, görsel geçersizliği, oyun/etkinlik bağlanamaması).
 const UNPROCESSABLE: Partial<Record<ContentOperation, ContentErrorKey>> = {
   save: "publishRules",
   publish: "publishRules",
@@ -61,12 +70,17 @@ const UNPROCESSABLE: Partial<Record<ContentOperation, ContentErrorKey>> = {
   event: "eventNotLinkable"
 };
 
+// 502/503/504: bağlı servis (Game, Event, görsel işleme) yanıt vermiyorsa o servise özel mesaj.
 const UNAVAILABLE: Partial<Record<ContentOperation, ContentErrorKey>> = {
   game: "gameServiceDown",
   event: "eventServiceDown",
   image: "imageBusy"
 };
 
+/**
+ * Hatadan mesaj anahtarı seçer. `ApiHttpError` olmayan hata (ağ kopması, ayrıştırma) "network" sayılır; HTTP durumu
+ * işlem bağlamıyla birlikte yorumlanır (tablolar yukarıda). Tanınmayan 4xx "validation", 5xx "server" olur.
+ */
 export function errorKeyOf(error: unknown, operation: ContentOperation = "load"): ContentErrorKey {
   if (!(error instanceof ApiHttpError)) return "network";
   switch (error.status) {
@@ -98,10 +112,12 @@ export function errorKeyOf(error: unknown, operation: ContentOperation = "load")
   }
 }
 
+/** HTTP durum kodu; HTTP hatası değilse 0 (çağıran 404/403 gibi durumları ayırmak için kullanır). */
 export function statusOf(error: unknown): number {
   return error instanceof ApiHttpError ? error.status : 0;
 }
 
+/** Sunucunun `Retry-After` süresi (saniye); yoksa ya da HTTP hatası değilse `undefined`. */
 export function retryAfterOf(error: unknown): number | undefined {
   return error instanceof ApiHttpError ? error.retryAfterSeconds : undefined;
 }

@@ -34,12 +34,14 @@ public class ParticipationController {
 		this.queryService = queryService;
 	}
 
+	/** Görüntüleme yetkisi denetlenen etkinliğin katılımcılarını sayfalı döner. */
 	@GetMapping("/events/{eventId}/participants")
 	public ResponseEntity<ParticipantPageResponse> participants(@PathVariable UUID eventId, @Valid PageQuery page) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
 				.body(queryService.participants(eventId, page));
 	}
 
+	/** Geçmiş filtresini yalnız oturum sahibinin katılımlarına uygular. */
 	@GetMapping("/me/participations")
 	public ResponseEntity<MyParticipationPageResponse> myParticipations(
 			@RequestParam(name = "eventState", required = false) HistoryState eventState, @Valid PageQuery page) {

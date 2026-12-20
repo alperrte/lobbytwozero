@@ -5,6 +5,7 @@ import {
   isActivePath,
   isNavItemAvailable,
   navigationGroups,
+  newsNavigation,
   primaryNavigation,
   settingsNavigation
 } from "./navigation";
@@ -25,15 +26,16 @@ describe("navigationGroups", () => {
     ]);
   });
 
-  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 12)", () => {
+  it("öğeleri gruplara belirlenen sırayla dağıtır (toplam 11; Haberler kenar çubuğunda değil, Topluluk sekmesi)", () => {
     expect(
       navigationGroups.map((group) => group.items.map((item) => item.labelKey))
     ).toEqual([
-      ["home", "games", "library", "reviews", "news"],
+      ["home", "games", "library", "reviews"],
       ["community", "findTeam", "events"],
       ["hardware", "campaigns", "performance"]
     ]);
-    expect(primaryNavigation).toHaveLength(12);
+    expect(primaryNavigation).toHaveLength(11);
+    expect(primaryNavigation.some((item) => item.id === "news")).toBe(false);
   });
 
   it("öğe kimlikleri tekildir", () => {
@@ -50,7 +52,6 @@ describe("navigationGroups", () => {
       games: "game-service",
       library: "library-service",
       reviews: "review-service",
-      news: "content-service",
       community: "community-service",
       messages: "messaging-service",
       findTeam: "lfp-service",
@@ -76,12 +77,14 @@ describe("navigationGroups", () => {
 });
 
 describe("primaryNavigation", () => {
-  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Haberler, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
+  it("Ana Sayfa, Oyunlar, Kütüphane, İncelemeler, Topluluk, Mesajlar, Takım Bul, Etkinlikler, Donanımlar, Kampanyalar ve Performans gerçek rotalara bağlanır", () => {
     const available = primaryNavigation.filter(isNavItemAvailable);
-    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "news", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
+    expect(available.map((item) => item.id)).toEqual(["home", "games", "library", "reviews", "community", "findTeam", "events", "hardware", "campaigns", "performance", "messages"]);
     expect(available.find((item) => item.id === "library")?.href).toBe("/library");
     expect(available.find((item) => item.id === "reviews")?.href).toBe("/reviews");
-    expect(available.find((item) => item.id === "news")?.href).toBe("/news");
+    // Haberler Topluluk sekmesindedir; haber adresleri Topluluk öğesini etkin gösterir.
+    expect(findActiveItem("/community/news")?.id).toBe("community");
+    expect(findActiveItem("/community/news/0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66")?.id).toBe("community");
     expect(available.find((item) => item.id === "performance")?.href).toBe("/performance");
     expect(available.find((item) => item.id === "messages")?.href).toBe("/messages");
     expect(available.find((item) => item.id === "findTeam")?.href).toBe("/find-team");
@@ -91,6 +94,10 @@ describe("primaryNavigation", () => {
 
   it.each(["/reviews", "/reviews/games/0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66", "/reviews/games/0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66/write", "/reviews/games/0198a3c2-bbbb-7d44-9a55-3f1c2b4d5e66/statistics", "/reviews/0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e66"])("Review rotasında aktif öğeyi korur: %s", (pathname) => {
     expect(findActiveItem(pathname)?.id).toBe("reviews");
+  });
+
+  it("Haberler kenar çubuğunda değildir; footer için ayrı öğe Topluluk → Haberler sekmesine gider", () => {
+    expect(newsNavigation).toMatchObject({ id: "news", href: "/community/news", service: "content-service" });
   });
 
   it("Yakında öğeleri href taşımaz (kırık link ve sahte rota yok)", () => {

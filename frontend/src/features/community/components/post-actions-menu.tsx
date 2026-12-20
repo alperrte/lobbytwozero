@@ -10,6 +10,10 @@ import { CommunityIcon, type CommunityIconName } from "./community-icons";
 
 type PostHref = { pathname: "/community/posts/[postId]"; params: { postId: string }; query?: { edit: string } };
 
+/**
+ * Menü işlemi: `edit` bağlantı (`href`, detay sayfasında `?edit=1`) ya da yerinde geri çağrı (`onSelect`) olabilir;
+ * `delete` ikonunu çağıran verir (silme ya da yeniden paylaşımı geri alma); `report` raporlama diyaloğunu açar.
+ */
 export type PostAction =
   | { id: "edit"; label: string; href: PostHref }
   | { id: "edit"; label: string; onSelect: () => void }
@@ -20,6 +24,7 @@ export type PostAction =
 const TRIGGER_CLASS =
   "-me-2 -mt-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors duration-150 hover:bg-surface-elevated/70 hover:text-text-primary aria-expanded:bg-surface-elevated aria-expanded:text-text-primary aria-expanded:ring-1 aria-expanded:ring-inset aria-expanded:ring-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+/** İşlem türüne göre varsayılan ikonlar (`delete` kendi ikonunu taşır). */
 const ICONS: Record<PostAction["id"], CommunityIconName> = { edit: "pencil", delete: "trash", report: "flag" };
 
 /**

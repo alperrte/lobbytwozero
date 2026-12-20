@@ -28,6 +28,7 @@ public class GameIdentityController {
 
 	public GameIdentityController(GameIdentityParticipantService participant) { this.participant = participant; }
 
+	/** Oyun bağlantılarını sayar. Hazırlık reddedilirse nedeni çakışma yanıtına taşır. */
 	@PostMapping(BASE + "/{operationId}/prepare")
 	public ResponseEntity<GameIdentityParticipantResponse> prepare(@PathVariable UUID operationId,
 			@RequestBody GameIdentityOperationRequest request) {
@@ -37,6 +38,7 @@ public class GameIdentityController {
 				null, references(request.sourceGameId(), result.sourceReferences(), request.targetGameId(), result.targetReferences())));
 	}
 
+	/** Game servisinin sürümlü kararını belirtilen işlem için uygular. */
 	@PostMapping(BASE + "/{operationId}/finalize")
 	public GameIdentityParticipantResponse finalizeOperation(@PathVariable UUID operationId,
 			@RequestBody GameIdentityFinalizeRequest request) {
@@ -48,6 +50,7 @@ public class GameIdentityController {
 				request.decisionVersion(), null);
 	}
 
+	/** Yerel işlem kaydını koordinatörün sorgulayabileceği yanıta çevirir. */
 	@GetMapping(BASE + "/{operationId}")
 	public GameIdentityParticipantResponse status(@PathVariable UUID operationId) {
 		var status = participant.status(operationId);
@@ -55,16 +58,19 @@ public class GameIdentityController {
 				status.decisionVersion(), references(status.sourceGameId(), status.sourceReferences(), status.targetGameId(), status.targetReferences()));
 	}
 
+	/** Eksik sözleşme sürümünü sıfıra eşleyerek ortak doğrulamada reddedilmesini sağlar. */
 	private static Body body(Integer contractVersion, String kind, UUID source, UUID target) {
 		return new Body(contractVersion == null ? 0 : contractVersion, kind, source, target);
 	}
 
+	/** Katılımcı kimliği ve sözleşme sürümünü işlem sonucuna ekler. */
 	private static GameIdentityParticipantResponse response(UUID operationId, String state, String kind, UUID source, UUID target,
 			Integer decisionVersion, List<Reference> references) {
 		return new GameIdentityParticipantResponse(GameIdentityParticipantService.CONTRACT_VERSION, operationId,
 				GameIdentityParticipantService.PARTICIPANT, state, references, kind, source, target, decisionVersion);
 	}
 
+	/** Bağlantı sayılarını önce kaynak, sonra hedef oyun kimliğiyle eşler. */
 	private static List<Reference> references(UUID source, long sourceReferences, UUID target, long targetReferences) {
 		return List.of(new Reference(source, sourceReferences), new Reference(target, targetReferences));
 	}

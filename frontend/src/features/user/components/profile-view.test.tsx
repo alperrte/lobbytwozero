@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 }));
 // Gönderilerim paneli Community'nin kendi testlerinde doğrulanır; burada yalnız sekme bağlantısı sınanır.
 vi.mock("@/features/community", () => ({ MyPostsPanel: () => <p>gönderilerim-paneli</p> }));
+vi.mock("@/features/content", () => ({ ProfileNewsPanel: () => <p>haberler-paneli</p> }));
 vi.mock("@/features/performance/components/my-experiences", () => ({
   MyExperiences: ({ accountId }: { accountId: string }) => <p>deneyimler:{accountId}</p>
 }));
@@ -126,6 +127,9 @@ describe("ProfileView", () => {
     expect(await hardware.findByText(tr.Profile.hardware.components)).toBeInTheDocument();
     expect(await hardware.findByText(/61,5 fps/)).toBeInTheDocument();
     expect(openTab(tr.Profile.tabs.performanceReviews).getByText(`deneyimler:${ME}`)).toBeInTheDocument();
+    // Haberler sekmesi (eski "İçeriklerim" yerine): kendi yayımlanmış haberleri; seçilince adreste tutulur.
+    expect(openTab(tr.Profile.tabs.news).getByText("haberler-paneli")).toBeInTheDocument();
+    expect(replace).toHaveBeenLastCalledWith("/tr/profil?tab=news", { scroll: false });
   });
 
   it("boş veride her sekme boş durumunu gösterir", async () => {

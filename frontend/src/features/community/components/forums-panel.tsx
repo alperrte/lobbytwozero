@@ -11,19 +11,23 @@ import { usePagedList } from "../hooks/use-paged-list";
 import type { Viewer } from "../hooks/use-viewer";
 import { fetchForums, searchGames } from "../services/community-api";
 import { isAbort } from "../services/community-errors";
+import { MAX_QUERY, MIN_QUERY, SEARCH_DEBOUNCE_MS } from "../services/post-query";
 import type { Forum, ForumFollowState } from "../types/community.types";
 import { CommunityIcon } from "./community-icons";
 import { describeError, panel } from "./community-ui";
 import { ForumFollowButton } from "./forum-follow-button";
 import { GameCover } from "./game-picker";
 
-/** Arama yazarken istek atmadan önce beklenen süre; her yeni tuş önceki aramayı iptal eder. */
-export const SEARCH_DEBOUNCE_MS = 300;
-const MIN_SEARCH = 2;
+/** Arama yazarken istek atmadan önce beklenen süre; her yeni tuş önceki aramayı iptal eder (testler de bunu kullanır). */
+export { SEARCH_DEBOUNCE_MS };
+/** "Takip ettiklerim" bölümünün sayfa boyutu. */
 const FOLLOWED_PAGE = 10;
+/** "Keşfet" bölümünün sayfa boyutu. */
 const DISCOVER_PAGE = 8;
+/** Arama sonuçlarının tek sayfada getirdiği forum sayısı (arama sonuçta sayfalanmaz). */
 const RESULT_PAGE = 20;
 
+/** Arama durumu: hangi sorgu için, sonuç ya da hata; `null` arama yok demektir. */
 type SearchState = { query: string; items: Forum[]; error?: unknown } | null;
 
 /**
@@ -31,6 +35,9 @@ type SearchState = { query: string; items: Forum[]; error?: unknown } | null;
  * adı önce Game kataloğunda çözülür, bulunan oyunların forumları başlık eşleşmeleriyle birlikte tek istekte getirilir
  * (takip edilmeyenler dahil). Arama yokken takip ettiğim forumlar ve keşfedilecek diğer forumlar listelenir. Takip
  * değişince listeler yeniden istenmez: forum ilgili bölüme yerinde taşınır.
+ *
+ * Veri akışı: `fetchForums` (imleçli sayfalar, `usePagedList`) ve arama için `searchGames` + `fetchForums`. Arama en az
+ * `MIN_QUERY` karakterde başlar. Takip listesi yalnız girişli kullanıcıya gösterilir; misafire tek "Tümü" bölümü çıkar.
  */
 export function ForumsPanel({
   viewer,
@@ -49,7 +56,7 @@ export function ForumsPanel({
   const id = useId();
   const [input, setInput] = useState("");
   const query = input.trim();
-  const searching = query.length >= MIN_SEARCH;
+  const searching = query.length >= MIN_QUERY;
   const authenticated = viewer.status === "authenticated";
   const ready = viewer.status !== "loading";
 
@@ -83,7 +90,7 @@ export function ForumsPanel({
         label={t("searchLabel")}
         placeholder={t("searchPlaceholder")}
         value={input}
-        maxLength={100}
+        maxLength={MAX_QUERY}
         onChange={(event) => setInput(event.target.value)}
         enterKeyHint="search"
       />
@@ -140,6 +147,7 @@ export function ForumsPanel({
   );
 }
 
+/** Kimliğe göre tekilleştirir (aynı forum hem "takip" hem "keşfet" sayfalarında gelebilir); ilk görülen kalır. */
 function uniqueForums(forums: Forum[]): Forum[] {
   const seen = new Set<string>();
   return forums.filter((forum) => (seen.has(forum.id) ? false : (seen.add(forum.id), true)));
@@ -177,6 +185,7 @@ function useForumSearch(query: string | null): SearchState {
   return query === null ? null : state;
 }
 
+/** Başlıklı panel bölümü (`role="group"`; başlık gruba ad verir). */
 function PanelSection({ title, titleId, className, children }: { title: string; titleId: string; className?: string; children: React.ReactNode }) {
   return (
     <div role="group" aria-labelledby={titleId} className={className}>
@@ -188,6 +197,7 @@ function PanelSection({ title, titleId, className, children }: { title: string; 
   );
 }
 
+/** Panel yükleniyor iskeleti (3 satır) ve ekran okuyucu metni. */
 function PanelLoading() {
   const t = useTranslations("Community.state");
   return (
@@ -207,6 +217,7 @@ function PanelMessage({ children }: { children: React.ReactNode }) {
   return <p className="py-2 text-sm leading-6 text-text-secondary">{children}</p>;
 }
 
+/** Panel bölümü hata mesajı ve "Tekrar dene". */
 function PanelRetry({ error, retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations("Community");
   return (
@@ -219,6 +230,7 @@ function PanelRetry({ error, retry }: { error: unknown; retry: () => void }) {
   );
 }
 
+/** Bölümün sonraki sayfasını yükler; daha fazla yoksa çizilmez. */
 function PanelMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; loadMore: () => void } }) {
   const t = useTranslations("Community.panel");
   if (!list.hasMore) return null;
@@ -234,6 +246,7 @@ function PanelMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; l
   );
 }
 
+/** Forum satırları: kapak, başlık (forum sayfasına bağlantı), oyun adı, takipçi sayısı (yerel takip kaydıyla) ve takip düğmesi. */
 function ForumRows({
   forums,
   viewer,

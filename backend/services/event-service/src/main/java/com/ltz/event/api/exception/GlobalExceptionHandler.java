@@ -42,6 +42,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final String CODE = "code";
 
+	/** Alan hatalarını istemcinin ilgili form alanıyla eşleştirebileceği ihlal listesine dönüştürür. */
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -60,21 +61,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return GameIdentityExceptionHandler.problem(exception);
 	}
 
+	/** Kimlik doğrulama nedenini açığa çıkarmadan sabit 401 yanıtı verir. */
 	@ExceptionHandler(AuthenticationRequiredException.class)
 	public ProblemDetail handleAuthenticationRequired(AuthenticationRequiredException exception) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Authentication is required.");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, AuthenticationRequiredException.DETAIL);
 	}
 
+	/** Oluşturma yetkisi bulunmadığında 403 döner. */
 	@ExceptionHandler(EventCreationForbiddenException.class)
 	public ProblemDetail handleEventCreationForbidden(EventCreationForbiddenException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
 	}
 
+	/** Bilinmeyen etkinlik kimliğini 404 yanıtına dönüştürür. */
 	@ExceptionHandler(EventNotFoundException.class)
 	public ProblemDetail handleEventNotFound(EventNotFoundException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
+	/** Katılım çakışmasının nedenini istemcinin ayırt edebileceği kodla döner. */
 	@ExceptionHandler(ParticipationConflictException.class)
 	public ProblemDetail handleParticipationConflict(ParticipationConflictException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
@@ -83,6 +88,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem;
 	}
 
+	/** Durum geçişini engelleyen nedeni 409 yanıtına ekler. */
 	@ExceptionHandler(EventStateConflictException.class)
 	public ProblemDetail handleEventState(EventStateConflictException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
@@ -91,6 +97,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem;
 	}
 
+	/** Biçimi geçerli isteğin ihlal ettiği iş kuralını 422 ve kural koduyla bildirir. */
 	@ExceptionHandler(EventRuleViolationException.class)
 	public ProblemDetail handleRuleViolation(EventRuleViolationException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
@@ -99,21 +106,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem;
 	}
 
+	/** Sahiplik veya görünürlük denetiminden geçmeyen işlemi 403 ile bildirir. */
 	@ExceptionHandler(EventActionForbiddenException.class)
 	public ProblemDetail handleActionForbidden(EventActionForbiddenException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
 	}
 
+	/** Etkinliğin oylaması bulunamadığında 404 döner. */
 	@ExceptionHandler(PollNotFoundException.class)
 	public ProblemDetail handlePollNotFound(PollNotFoundException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
+	/** İptal edilecek etkin katılım bulunmadığında 404 döner. */
 	@ExceptionHandler(ParticipationNotFoundException.class)
 	public ProblemDetail handleParticipationNotFound(ParticipationNotFoundException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
+	/** Seçilen oyun etkinliğe bağlanamıyorsa 422 döner. */
 	@ExceptionHandler(GameNotAvailableException.class)
 	public ProblemDetail handleGameNotAvailable(GameNotAvailableException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
@@ -127,6 +138,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
 	}
 
+	/** İstemcinin aramayı daraltabilmesi için katalog eşleşme sınırını bildirir. */
 	@ExceptionHandler(GameSearchTooBroadException.class)
 	public ProblemDetail handleGameSearchTooBroad(GameSearchTooBroadException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
@@ -135,6 +147,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem;
 	}
 
+	/** Tarih alanları arasındaki uyumsuzluğun nedenini 400 yanıtına ekler. */
 	@ExceptionHandler(InvalidEventScheduleException.class)
 	public ProblemDetail handleInvalidSchedule(InvalidEventScheduleException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -155,17 +168,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 				"The service is temporarily unavailable. Try again later.");
 	}
 
+	/** Eski sürüme dayanan yazma isteğini çakışma olarak bildirir. */
 	@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
 	public ProblemDetail handleConcurrentModification(ObjectOptimisticLockingFailureException exception) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"The resource was modified concurrently. Reload and retry.");
 	}
 
+	/** Yetki hatasında güvenlik katmanıyla aynı sabit açıklamayı kullanır. */
 	@ExceptionHandler(AccessDeniedException.class)
 	public ProblemDetail handleAccessDenied(AccessDeniedException exception) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access is denied.");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, EventCreationForbiddenException.DETAIL);
 	}
 
+	/** Beklenmeyen hatalarda iç hata metninin HTTP yanıtına sızmasını önler. */
 	@ExceptionHandler(Exception.class)
 	public ProblemDetail handleUnexpected(Exception exception) {
 		log.error("Unexpected error while handling request", exception);

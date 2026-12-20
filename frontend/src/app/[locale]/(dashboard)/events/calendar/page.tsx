@@ -7,6 +7,7 @@ export async function generateMetadata() {
   return { title: t("calendar.title"), description: t("calendar.description"), robots: { index: false, follow: false } };
 }
 
+/** Ay ve hafta seçimini URL üzerinden okuyan takvim ekranını açar. */
 export default function EventCalendarPage() {
   return (
     <Suspense>

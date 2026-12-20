@@ -6,21 +6,23 @@ import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useCancelDeletion } from "../hooks/use-cancel-deletion";
 import { loginLimits } from "../schemas/login.schema";
+import { recoveryCodeLength, recoveryCodePattern, totpPattern } from "../schemas/two-factor.schema";
 import type { DeletionCancelApi } from "../services/auth-api";
 import { AuthIcon } from "./auth-icons";
 import { authControlClass, FormField } from "./form-field";
 import { PasswordToggle } from "./password-toggle";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Silme talebinden vazgeçme formunun girdileri. */
 type CancelDeletionFormProps = {
   /** Test için sahte API adaptörü. */
   api?: DeletionCancelApi;
 };
 
-const TOTP = /^[0-9]{6}$/;
-const RECOVERY = /^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/;
+/** Form altındaki bağlantıların ortak görünümü. */
 const linkClass = "inline-flex text-sm font-medium text-brand-text underline underline-offset-2";
 
+/** İstemci tarafı doğrulamada hatalı bulunan alanlar. */
 type Errors = { identifier?: boolean; password?: boolean; code?: boolean };
 
 /**
@@ -62,7 +64,7 @@ export function CancelDeletionForm({ api }: CancelDeletionFormProps) {
     const found: Errors = {
       identifier: identifier.trim() === "" || undefined,
       password: password === "" || undefined,
-      code: cleanCode !== "" && !TOTP.test(cleanCode) && !RECOVERY.test(cleanCode) ? true : undefined
+      code: cleanCode !== "" && !totpPattern.test(cleanCode) && !recoveryCodePattern.test(cleanCode) ? true : undefined
     };
     setErrors(found);
     const first = found.identifier ? "identifier" : found.password ? "password" : found.code ? "code" : null;
@@ -72,7 +74,7 @@ export function CancelDeletionForm({ api }: CancelDeletionFormProps) {
       return;
     }
     const factor =
-      cleanCode === "" ? undefined : TOTP.test(cleanCode) ? { code: cleanCode } : { recoveryCode: cleanCode.toUpperCase() };
+      cleanCode === "" ? undefined : totpPattern.test(cleanCode) ? { code: cleanCode } : { recoveryCode: cleanCode.toUpperCase() };
     await submit(identifier, password, factor);
     setPassword("");
     setCode("");
@@ -150,7 +152,7 @@ export function CancelDeletionForm({ api }: CancelDeletionFormProps) {
             type="text"
             autoComplete="one-time-code"
             spellCheck={false}
-            maxLength={11}
+            maxLength={recoveryCodeLength}
             value={code}
             onChange={(event) => setCode(event.target.value)}
             className={authControlClass}

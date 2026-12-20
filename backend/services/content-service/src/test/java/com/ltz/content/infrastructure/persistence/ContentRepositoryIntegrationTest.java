@@ -357,8 +357,10 @@ class ContentRepositoryIntegrationTest extends PostgreSqlIntegrationTest {
 	// ------------------------------------------------------------------ V103 / V104 (CONT-02)
 
 	@Test
-	void theFixedCategoryListIsSeededWithBothKinds() {
-		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories", Integer.class)).isEqualTo(15);
+	void theFixedCategoryListIsSeededWithEveryKind() {
+		// V103/V104: 6 platform + 9 konu; V200: 17 oyun türü (GENRE).
+		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories", Integer.class)).isEqualTo(32);
+		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'GENRE'", Integer.class)).isEqualTo(17);
 		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'PLATFORM'", Integer.class)).isEqualTo(6);
 		assertThat(jdbcTemplate.queryForObject("select count(*) from content_categories where kind = 'TOPIC'", Integer.class)).isEqualTo(9);
 		assertThat(jdbcTemplate.queryForList("select code from content_categories order by sort_order", String.class))

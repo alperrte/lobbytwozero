@@ -12,9 +12,10 @@ import { CommunityIcon } from "./community-icons";
 import { CommunityHeading } from "./community-ui";
 
 /**
- * Akış sekmeleri: "Tümü" (genel gönderiler + tüm görünür forumların konuları) ve "Takip ettiklerim" (yalnız takip edilen
- * forumlar; oturum gerekir, misafire gösterilmez). Oyun forumları ayrı sekme değildir: akışın sağındaki paneldedir.
- * "Gönderilerim" Community sekmesi değil, profil sekmesidir (Profil → Gönderilerim).
+ * Akış sekmeleri: "Tümü" (genel gönderiler + tüm görünür forumların konuları), "Takip ettiklerim" (yalnız takip edilen
+ * forumlar; oturum gerekir, misafire gösterilmez) ve "Haberler" (content-service haber akışı; herkese açık). Haberler yalnız
+ * arayüzde Topluluk'un sekmesidir: verisi ve yetkisi content-service'tedir, Topluluk backend'i değişmez. Oyun forumları ayrı
+ * sekme değildir: akışın sağındaki paneldedir. "Gönderilerim" Community sekmesi değil, profil sekmesidir (Profil → Gönderilerim).
  */
 const TABS = [
   { id: "all", scope: "ALL" },
@@ -26,6 +27,10 @@ const TABS = [
  * yerine geçmez; yalnız Community'nin kendi bölümleri arasında gezinir. `headingHidden` verilirse büyük başlık ve açıklama
  * görünmez (sayfanın h1'i yalnız ekran okuyucuya kalır) ve ana eylem sekme satırının sağına taşınır. Başlık, sekmeler, araç çubukları ve gönderi kartları
  * AYNI içerik containerında durur (mobilde %96, sm ve üstünde %93, ortalı): sol ve sağ kenarlar hepsinde aynı hizadadır.
+ */
+/**
+ * Parametreler: `action` başlık satırının sağındaki ana eylem; `hideNav` sekme satırını gizler; `headingHidden` büyük başlığı
+ * gizleyip yalnız ekran okuyucu için h1 bırakır.
  */
 export function CommunityFrame({
   title,
@@ -63,12 +68,14 @@ export function CommunityFrame({
 }
 
 /** Akış sekme satırı (Tümü / Takip ettiklerim) ve sağında isteğe bağlı ana eylem. */
+/** Sekme satırı yalnız Community akışında "aktif" sayılır; "Takip ettiklerim" misafire gösterilmez. */
 function FeedTabs({ action }: { action: ReactNode }) {
   const t = useTranslations("Community");
   const pathname = usePathname();
   const params = useSearchParams();
   const viewer = useViewer();
   const onFeed = pathname === "/community";
+  const onNews = pathname === "/community/news" || pathname.startsWith("/community/news/");
   const scope = feedScopeFromParams((key) => params.get(key));
   // Akıştayken sekme değişimi arama/sıralama süzgeçlerini korur; diğer sayfalardan akışa varsayılanla dönülür.
   const filters = onFeed ? feedFiltersFromParams((key) => params.get(key)) : emptyFilters;
@@ -94,6 +101,19 @@ function FeedTabs({ action }: { action: ReactNode }) {
             </li>
           );
         })}
+        <li>
+          <Link
+            href="/community/news"
+            aria-current={onNews ? "page" : undefined}
+            className={cn(
+              // Mevcut sekmelerin ölçüsü değişmez; yalnız bu sekmenin mobil iç boşluğu daralır (375 px'te satır kırılmasın).
+              "inline-flex min-h-11 items-center border-b-2 px-2 text-sm sm:px-4 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+              onNews ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"
+            )}
+          >
+            {t("nav.news")}
+          </Link>
+        </li>
       </ul>
       {action ? <div className="ms-auto flex shrink-0 items-center pb-1.5">{action}</div> : null}
     </nav>

@@ -97,6 +97,7 @@ public class ForumService {
 		return forumViews.assemble(saved, creatorId);
 	}
 
+	/** Moderatörün verdiği slug başka bir forumda kullanılıyorsa 409; boşsa aynen döner. */
 	private String requireFreeSlug(String slug) {
 		if (forumRepository.existsBySlug(slug)) {
 			throw new ForumSlugTakenException();
@@ -119,6 +120,10 @@ public class ForumService {
 		throw new ForumSlugTakenException();
 	}
 
+	/**
+	 * Forumun başlığını, açıklamasını ya da durumunu (VISIBLE/HIDDEN) günceller; yalnız istekte verilen alanlar değişir.
+	 * Moderatör ya da yönetici gerekir (403); forum yoksa 404. {@code slug} ve {@code gameId} değişmez.
+	 */
 	@Transactional
 	public ForumResponse updateForum(UUID forumId, UpdateForumRequest request) {
 		UUID actorId = currentUser.requireUserId();
@@ -129,6 +134,7 @@ public class ForumService {
 		return forumViews.assemble(forumRepository.save(forum), actorId);
 	}
 
+	/** Forum detayı; gizli forum yalnız moderatör rolündeki çağırana görünür, diğerlerine 404 döner. */
 	@Transactional(readOnly = true)
 	public ForumResponse getForum(UUID forumId) {
 		Forum forum = forumRepository.findById(forumId)
@@ -137,6 +143,10 @@ public class ForumService {
 		return forumViews.assemble(forum, currentUser.findUserId().orElse(null));
 	}
 
+	/**
+	 * Herkese açık forum listesi (yalnız VISIBLE); eskiden yeniye keyset sayfalanır. Oyun, arama metni ve takip filtreleri
+	 * isteğe bağlıdır; "takip ettiklerim" filtresi oturum gerektirir (misafire 401). Geçersiz imleç 400 döner.
+	 */
 	@Transactional(readOnly = true)
 	public ForumPageResponse listForums(ForumListRequest request) {
 		int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
@@ -165,6 +175,7 @@ public class ForumService {
 		return raw == null || raw.isBlank() ? null : raw.strip();
 	}
 
+	/** Çağıran MODERATOR ya da ADMIN değilse 403 ({@link ModeratorRequiredException}). */
 	private void requireModerator() {
 		if (!currentUser.hasModeratorRole()) {
 			throw new ModeratorRequiredException();

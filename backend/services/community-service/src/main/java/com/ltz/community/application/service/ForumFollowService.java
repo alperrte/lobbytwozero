@@ -36,6 +36,7 @@ public class ForumFollowService {
 		this.clock = clock;
 	}
 
+	/** Görünür bir forumu takip eder (idempotent). Forum yoksa ya da gizliyse 404. Yanıt güncel takipçi sayısını taşır. */
 	@Transactional
 	public ForumFollowResponse follow(UUID forumId) {
 		UUID userId = currentUser.requireUserId();
@@ -45,6 +46,10 @@ public class ForumFollowService {
 		return new ForumFollowResponse(forum.getId(), true, followRepository.countByForumId(forum.getId()));
 	}
 
+	/**
+	 * Takibi bırakır (idempotent). Forum yoksa 404; gizli forum yalnız moderatör rolündeki çağıran için bulunur,
+	 * diğerlerine de 404 döner.
+	 */
 	@Transactional
 	public ForumFollowResponse unfollow(UUID forumId) {
 		UUID userId = currentUser.requireUserId();

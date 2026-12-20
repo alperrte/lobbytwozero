@@ -7,6 +7,7 @@ public enum ForumStatus {
 	VISIBLE,
 	HIDDEN;
 
+	/** JSON'dan yalnız tam adla okunur; bilinmeyen değer 400'dür (bkz. {@link StrictEnums}). */
 	@JsonCreator
 	public static ForumStatus fromJson(String value) {
 		return StrictEnums.exact(ForumStatus.class, value);

@@ -23,10 +23,12 @@ public class EventAccess {
 		this.eventRepository = eventRepository;
 	}
 
+	/** Kimlikten etkinliği yükler. Kayıt yoksa ortak bulunamadı hatasını üretir. */
 	public Event require(UUID eventId) {
 		return eventRepository.findById(eventId).orElseThrow(EventNotFoundException::new);
 	}
 
+	/** Düzenleyici kimliğini oturum sahibiyle karşılaştırarak başkasının etkinliğine yazmayı engeller. */
 	public Event requireOwned(UUID eventId, UUID userId) {
 		Event event = require(eventId);
 		if (!Objects.equals(event.getOrganizerId(), userId)) {
@@ -35,6 +37,7 @@ public class EventAccess {
 		return event;
 	}
 
+	/** Eşzamanlı güncelleme ve iptal yarışmasın diye sahipliği satır kilidini aldıktan sonra denetler. */
 	public Event lockOwned(UUID eventId, UUID userId) {
 		eventRepository.lockForUpdate(eventId);
 		return requireOwned(eventId, userId);

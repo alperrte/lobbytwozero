@@ -1,17 +1,26 @@
+/** Görünürlük seviyeleri: herkes, arkadaşlar, yalnız ben. */
 export const visibilities = ["PUBLIC", "FRIENDS", "PRIVATE"] as const;
+/** Görünürlük seviyesi. */
 export type Visibility = (typeof visibilities)[number];
 
+/** Giriş yapmamış ziyaretçinin profilde görebileceği ayrıntı düzeyi. */
 export const guestAccesses = ["BASIC", "DETAILED"] as const;
+/** Ziyaretçi erişim düzeyi. */
 export type GuestAccess = (typeof guestAccesses)[number];
 
+/** Tema seçenekleri; `SYSTEM` cihazın ayarını izler. */
 export const themes = ["SYSTEM", "LIGHT", "DARK"] as const;
+/** Tema seçeneği. */
 export type Theme = (typeof themes)[number];
 
+/** Arayüz dilleri. */
 export const locales = ["tr", "en"] as const;
+/** Arayüz dili. */
 export type SettingsLocale = (typeof locales)[number];
 
 /** Gizlilik bölümleri; adlar sunucu yanıtındaki alanlarla aynıdır. */
 export const privacyFields = ["friendsList", "library", "hardware", "performance"] as const;
+/** Gizlilik bölümü anahtarı. */
 export type PrivacyField = (typeof privacyFields)[number];
 
 /** `GET/PUT /api/v1/user/me/privacy`: kullanıcının kendi gizlilik ayarları. */

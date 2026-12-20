@@ -29,13 +29,20 @@
 
 ## 20 Aralık 2026 — Donanım moderasyon hedefleri (Alper)
 
-- hardware-service outbox aktarıcısı raporları ve yerinde verilen kararları admin-service'e, admin-service kararları da hardware-service'e teslim eder (V165).
+- hardware-service outbox aktarıcısı raporları ve yerinde verilen kararları admin-service'e, admin-service kararları da hardware-service'e teslim eder (V165, V166). Nisa'nın Content teslimi (`ltz.admin.content.url`) korunur; teslim hedefi `source_service` değerine göre community, content ya da hardware olur.
 - `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` ve `AUTH_ADMIN_SERVICE_CLIENT_SECRET` gerekir. auth-service `application.properties` dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi).
-- DEV'de V163 ve V164 uygulandı; başlangıç aktarımı 6 bekleyen kampanya raporunu kuyruğa teslim etti. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+- V165, Nisa'nın V164 kısıtlarının üst kümesidir (üç kaynak–hedef çifti). DEV'de bu migrationlar eski numaralarla uygulanmıştı; `origin/main` birleştirmesinde yeniden numaralandırıldı. DEV geçmişi `flyway repair` ya da DB sıfırlama olmadan, yedek alınarak ve yalnız beklenen geçmişte çalışan tek transaction'lık betikle hizalandı (ayrıntı: `docs/decisions/migrations.md`, "Donanım moderasyon teslimi"). Başlangıç aktarımı 6 bekleyen kampanya raporunu kuyruğa teslim etti. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
 
 ## 20 Aralık 2026 — PR öncesi revizyon (Alper, V166)
 
 - `moderation_target_states` (V166): donanım hedefi başına en yeni uygulanmış HIDE/RESTORE kararı. Vakadan önce gelen `ModerationDecisionApplied` artık `IGNORED` değil `PROCESSED` olur ve saklanır; sırası karışan ya da gecikmiş eski karar etkisizdir. Hedef kilidi her zaman vaka satırından önce alınır.
 - Community davranışı HEAD ile aynı tutuldu: reddedilmiş Community vakası her yeni raporda yeniden açılır ve teslimde her hata geçicidir. `reportedAt` karar zamanı kuralı ve 422 kalıcı ret yalnız donanım hedeflerine uygulanır.
 - `moderation_actions.failure_code`: `FAILED` kararın nedeni (`ATTEMPTS_EXHAUSTED`, `HARDWARE_PRODUCT_INACTIVE`, `TARGET_REJECTED`); vaka listesinde `failureReason` olarak döner. FAILED kayıtlar silinmez.
-- Testler: geçici PostgreSQL ile `ModerationPersistenceTest`, `ModerationControllerTest`, `CommunityModerationDeliveryTest` 34/34 PASS.
+- Testler: geçici PostgreSQL ile `ModerationPersistenceTest`, `ModerationControllerTest`, `CommunityModerationDeliveryTest` 34/34 PASS. `origin/main` birleştirmesinden sonra admin modülünün tamamı (Content testleri dahil) geçici PostgreSQL ile 44/44 PASS.
+
+## 20 Aralık 2026 — Content haber ve haber yorumu vakaları (Nisa, kullanıcının açık izniyle)
+
+- **V164:** `source_service` `community-service | content-service`, `target_type` + `NEWS | NEWS_COMMENT`, kaynak–hedef uyum CHECK'i, `context_id` kolonu. Community davranışı değişmedi; eski imzalar (`report(...)` 6 argüman, `Pending` 7 argüman, `CommunityModerationDelivery` 6 argüman) korundu.
+- **Alım:** `/internal/events` artık `svc:content-service` + `producer=content-service` kabul eder (yalnız NEWS/NEWS_COMMENT; `NEWS_COMMENT` için `contentId` zorunlu). Token `sub` ile `producer` eşleşmezse 403.
+- **Teslim:** Content vakası `ltz.admin.content.url` (varsayılan `CONTENT_SERVICE_URL`) adresine aud `content-service` token'ıyla gider; yük `{targetType: CONTENT|NEWS_COMMENT, targetId, action: REMOVE|RESTORE|DISMISS, moderatorId, moderatorRole (audit_logs), reason}`. Content 4xx (401/429 hariç) `reject` ile hemen FAILED olur (resmî duyuruda MODERATOR kararı gibi).
+- **Testler:** yeni yol için otomatik test YAZILMADI; mevcut testler derleniyor, çalıştırılmadı (kullanıcı kararı). DEV: V164 uygulandı, Content raporları vaka olarak düştü; karar teslimi NOT VERIFIED (yönetici oturumu kullanılamadı).

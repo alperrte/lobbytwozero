@@ -8,11 +8,25 @@ import { focusFirstMenuItem, onMenuKeyDown, usePopover } from "@/shared/hooks/us
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 
-type EditHref = { pathname: "/news/edit/[contentId]"; params: { contentId: string } };
+// Düzenle eylemi bağlantıdır (sayfa değiştirir); diğer eylemler `onSelect` ile aynı sayfada çalışır.
+type EditHref = { pathname: "/community/news/edit/[contentId]"; params: { contentId: string } };
 
+/** Ortak ikon setine ek olarak Content'e özel `flag` (raporla); ortak `icons.tsx` değiştirilmez. */
+type ContentActionIcon = IconName | "flag";
+
+/** Menü satırı: ya düzenleme bağlantısı ya da seçilince çağrılan eylem (`danger` kırmızı vurgu, `disabled` işlem sürerken). */
 export type ContentAction =
-  | { id: string; label: string; icon: IconName; href: EditHref; danger?: false }
-  | { id: string; label: string; icon: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean };
+  | { id: string; label: string; icon: ContentActionIcon; href: EditHref; danger?: false }
+  | { id: string; label: string; icon: ContentActionIcon; onSelect: () => void; danger?: boolean; disabled?: boolean };
+
+/** Raporla bayrağı (ortak ikonlarla aynı çizgi kalınlığı ve ölçü). */
+function FlagIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="square" strokeLinejoin="miter" className={className}>
+      <path d="M5 21V4m0 0h11l-2 4 2 4H5" />
+    </svg>
+  );
+}
 
 /** 44 px dokunma alanı; Community gönderi menüsünün tetikleyicisiyle aynı görünüm. */
 const TRIGGER_CLASS =
@@ -30,10 +44,12 @@ export function ContentActionsMenu({ actions }: { actions: readonly ContentActio
   const { open, setOpen, close, rootRef, triggerRef } = usePopover();
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // Menü açılınca odak ilk satıra taşınır (klavye ve ekran okuyucu kullanıcısı için).
   useEffect(() => {
     if (open) focusFirstMenuItem(menuRef.current);
   }, [open]);
 
+  // Yetkili olunan eylem yoksa menü hiç çizilmez (misafir ve başkasının içeriğinde üç nokta görünmez).
   if (actions.length === 0) return null;
 
   return (
@@ -68,11 +84,12 @@ export function ContentActionsMenu({ actions }: { actions: readonly ContentActio
           {actions.map((action) => {
             const content = (
               <>
-                <Icon name={action.icon} className="size-[18px] shrink-0" />
+                {action.icon === "flag" ? <FlagIcon className="size-[18px] shrink-0" /> : <Icon name={action.icon} className="size-[18px] shrink-0" />}
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
               </>
             );
             const className = cn(menuItemClass, action.danger && "text-brand-text");
+            // Bağlantı eylemi (düzenle) menüyü odak çalmadan kapatır; sayfa zaten değişir.
             if ("href" in action) {
               return (
                 <Link key={action.id} role="menuitem" href={action.href} className={className} onClick={() => close(false)}>
@@ -88,6 +105,7 @@ export function ContentActionsMenu({ actions }: { actions: readonly ContentActio
                 className={className}
                 aria-disabled={action.disabled || undefined}
                 onClick={() => {
+                  // `aria-disabled` tıklamayı engellemez, bu yüzden devre dışı eylem burada elenir.
                   if (action.disabled) return;
                   close(true);
                   action.onSelect();

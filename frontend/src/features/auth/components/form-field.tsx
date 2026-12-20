@@ -6,12 +6,14 @@ import { AuthIcon, type AuthIconName } from "./auth-icons";
 export const authControlClass =
   "block w-full min-h-12 rounded-xl border border-control-border bg-surface-elevated/60 py-3 ps-11 pe-3.5 text-base text-text-primary transition-colors duration-150 placeholder:text-text-secondary hover:border-text-secondary aria-[invalid=true]:border-primary aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-primary motion-reduce:transition-none";
 
+/** Alanı etiketine ve hata metnine bağlayan erişilebilirlik özellikleri; çocuk input'a aynen verilir. */
 type AriaProps = {
   id: string;
   "aria-invalid": boolean;
   "aria-describedby": string | undefined;
 };
 
+/** Etiket, simge, hata ve yardım metni içeren form alanı kabının girdileri. */
 type FormFieldProps = {
   id: string;
   label: string;

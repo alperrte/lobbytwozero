@@ -15,6 +15,7 @@ const TABS: ReadonlyArray<{ id: TabId; href: "/events" | "/events/calendar" | "/
   { id: "mine", href: "/events/mine", icon: "userCheck" }
 ];
 
+/** Alt sayfalarda yanlış sekmeyi seçmemek için liste yolunu tam eşleşmeyle denetler. */
 function activeTab(pathname: string): TabId | null {
   if (pathname.startsWith("/events/calendar")) return "calendar";
   if (pathname.startsWith("/events/mine")) return "mine";

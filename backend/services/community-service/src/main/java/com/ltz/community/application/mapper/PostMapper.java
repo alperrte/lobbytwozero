@@ -13,12 +13,18 @@ import com.ltz.community.api.dto.response.PostViewResponse;
 import com.ltz.community.api.dto.response.RepostSourceResponse;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.entity.PostImage;
+import com.ltz.community.domain.enums.GameContentType;
 import com.ltz.community.domain.enums.PostVote;
 import com.ltz.community.infrastructure.persistence.repository.PostImageMeta;
 
+/**
+ * Gönderi varlıklarını API yanıtlarına çevirir. Görsel adresleri ve repost kaynağının spoiler kuralı burada belirlenir;
+ * sorgu yapmaz, toplu veriyi (görseller, oylar, forum) çağıran {@code PostViewAssembler} verir.
+ */
 @Component
 public class PostMapper {
 
+	/** Yazma uçlarının (oluşturma/düzenleme) yanıtı: sayaçsız, görselsiz temel gönderi alanları. */
 	public PostResponse toResponse(Post post) {
 		return new PostResponse(
 				post.getId(),
@@ -34,6 +40,7 @@ public class PostMapper {
 				post.getTitle());
 	}
 
+	/** Görsel varlığını yanıta çevirir; baytlar yanıta girmez, içerik {@code url} üzerinden ayrı uçtan okunur. */
 	public PostImageResponse toResponse(PostImage image) {
 		return new PostImageResponse(
 				image.getId(),
@@ -47,7 +54,11 @@ public class PostMapper {
 				image.getCreatedAt());
 	}
 
-	/** {@code lastActivityAt} yalnız forum konusunda verilir (bkz. {@link PostViewResponse}); diğer gönderilerde null. */
+	/**
+	 * Okuma görünümü: gönderi, görselleri, çağıranın oyu ({@code myVote}; {@code likedByMe} yukarı oydan türetilir),
+	 * repost kaynağı ve forum özeti. {@code lastActivityAt} yalnız forum konusunda verilir (bkz. {@link PostViewResponse});
+	 * diğer gönderilerde null.
+	 */
 	public PostViewResponse toView(Post post, List<PostImageMeta> images, PostVote myVote,
 			RepostSourceResponse repostOf, Instant lastActivityAt, ForumSummaryResponse forum) {
 		return new PostViewResponse(
@@ -73,21 +84,25 @@ public class PostMapper {
 				forum);
 	}
 
-	/** Orijinal gönderi erişilebilirse sahibi ve içeriğiyle, değilse içeriksiz iskelet olarak. */
+	/**
+	 * Erişilebilir orijinal gönderinin repost kaynağı görünümü. Easter egg türlü içerik spoiler sayılır: gövdesi ve
+	 * görselleri gösterilmez, yalnız {@code spoiler = true} bayrağıyla var olduğu bildirilir.
+	 */
 	public RepostSourceResponse toSource(Post original, List<PostImageMeta> images) {
-        boolean spoiler = original.getContentType() == com.ltz.community.domain.enums.GameContentType.EASTER_EGGS;
+		boolean spoiler = original.getContentType() == GameContentType.EASTER_EGGS;
 		return new RepostSourceResponse(
 				original.getId(),
 				true,
 				original.getAuthorId(),
 				original.getGameId(),
 				original.getCategory(),
-                spoiler ? null : original.getBody(),
-                original.getCreatedAt(),
-                spoiler ? List.of() : images.stream().map(this::toResponse).toList(),
-                spoiler);
+				spoiler ? null : original.getBody(),
+				original.getCreatedAt(),
+				spoiler ? List.of() : images.stream().map(this::toResponse).toList(),
+				spoiler);
 	}
 
+	/** Görsel meta verisini (bayt içermeyen sorgu izdüşümü) yanıta çevirir; liste görünümlerinde baytlar okunmaz. */
 	public PostImageResponse toResponse(PostImageMeta image) {
 		return new PostImageResponse(
 				image.getId(),
@@ -101,6 +116,7 @@ public class PostMapper {
 				image.getCreatedAt());
 	}
 
+	/** Görselin bayt içeriğini sunan uç ({@code PostImageController}) için göreli adres. */
 	private String imageUrl(UUID postId, UUID imageId) {
 		return "/api/v1/community/posts/" + postId + "/images/" + imageId;
 	}

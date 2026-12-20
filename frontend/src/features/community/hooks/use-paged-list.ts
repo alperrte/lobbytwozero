@@ -15,15 +15,26 @@ type ListState<T> = {
   moreError?: unknown;
 };
 
-/** Kaydırma konumu çizimden sonra geri yüklenir; Next gezinme sonrası sayfayı başa sarabildiği için birkaç kez denenir. */
-const RESTORE_DELAYS = [0, 150, 400, 800, 1400];
+/** Kaydırma konumu çizimden sonra geri yüklenir; Next gezinme sonrası sayfayı başa sarabildiği için birkaç kez denenir (ms). */
+export const RESTORE_DELAYS = [0, 150, 400, 800, 1400] as const;
+/** Kaydırma konumu, kaydırma durduktan bu kadar sonra (ms) anlık görüntüye yazılır. */
+export const SCROLL_SAVE_DELAY_MS = 120;
+/** Sayfa konumu kayıtlı konumdan bu kadar pikselden az sapıyorsa yeniden kaydırılmaz. */
+export const SCROLL_TOLERANCE_PX = 2;
 
 /**
- * İmleçli (keyset) sayfalama: `key` değişince eski veri görünmez ve liste baştan yüklenir. Sonraki sayfa aynı filtre ve
- * `sort` ile istenir (imleç bunları taşımaz). Tekrarlayan kimlikler elenir; eşzamanlı "daha fazla" istekleri tek uçuştur.
+ * İmleçli (keyset) sayfalama kancası. Akış, forum konuları ve kullanıcı gönderileri listeleri kullanır.
+ *
+ * Veri akışı: `fetchPage` (bileşenin verdiği, genelde `features/community/services` içindeki bir istek) ilk sayfayı
+ * `cursor = null` ile, sonrakileri sunucunun verdiği `nextCursor` ile ister. `key` değişince (süzgeç, sıralama, kapsam)
+ * eski veri görünmez ve liste baştan yüklenir; sonraki sayfa aynı süzgeç ve `sort` ile istenir (imleç bunları taşımaz).
+ * Tekrarlayan kimlikler elenir; eşzamanlı "daha fazla" istekleri tek uçuştur. `key === null` istek atmaz (yükleniyor).
  *
  * `snapshot: true` verilirse yüklenmiş sayfalar ve kaydırma konumu bellek içi anlık görüntüye yazılır (`list-snapshot`):
  * gönderi detayından geri dönünce liste yeniden istenmez, kullanıcı kaldığı yerden devam eder.
+ *
+ * Dönen `update/remove/prepend/append` yerel (iyimser olmayan, sunucu yanıtına dayanan) liste değişiklikleri içindir;
+ * `reload` anlık görüntüyü atıp listeyi baştan ister. `error` ilk sayfa, `moreError` sonraki sayfa hatasıdır.
  */
 export function usePagedList<T extends { id: string }>(
   key: string | null,
@@ -63,7 +74,7 @@ export function usePagedList<T extends { id: string }>(
       window.addEventListener("keydown", stop);
       const timers = RESTORE_DELAYS.map((delay) =>
         window.setTimeout(() => {
-          if (!userScrolled && Math.abs(window.scrollY - saved.scrollY) > 2) window.scrollTo(0, saved.scrollY);
+          if (!userScrolled && Math.abs(window.scrollY - saved.scrollY) > SCROLL_TOLERANCE_PX) window.scrollTo(0, saved.scrollY);
         }, delay)
       );
       return () => {
@@ -105,7 +116,7 @@ export function usePagedList<T extends { id: string }>(
     // Başka sayfaya geçerken Next'in başa sarma hareketi (scrollY=0) yeni konum olarak yazılmasın: bekleyen kayıt temizlikte iptal edilir.
     function onScroll() {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => rememberListScroll(key as string, window.scrollY), 120);
+      timer = setTimeout(() => rememberListScroll(key as string, window.scrollY), SCROLL_SAVE_DELAY_MS);
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {

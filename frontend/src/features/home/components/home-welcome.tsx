@@ -12,7 +12,7 @@ import { Link } from "@/shared/lib/i18n/navigation";
 
 const links = [
   { key: "games", href: "/games", icon: "gamepad" },
-  { key: "news", href: "/news", icon: "newspaper" },
+  { key: "news", href: "/community/news", icon: "newspaper" },
   { key: "community", href: "/community", icon: "users" },
   { key: "findTeam", href: "/find-team", icon: "users" }
 ] as const satisfies ReadonlyArray<{ key: string; href: string; icon: IconName }>;

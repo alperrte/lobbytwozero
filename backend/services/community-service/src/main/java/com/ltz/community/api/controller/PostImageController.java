@@ -22,6 +22,7 @@ import com.ltz.community.api.dto.response.PostImageContent;
 import com.ltz.community.api.dto.response.PostImageResponse;
 import com.ltz.community.application.service.PostImageService;
 
+/** Gönderi görsel uçları: yükleme ve silme gönderinin sahibine, okuma gönderiyi görebilen herkese açıktır. */
 @RestController
 @RequestMapping("/api/v1/community/posts/{postId}/images")
 public class PostImageController {
@@ -32,6 +33,7 @@ public class PostImageController {
 		this.postImageService = postImageService;
 	}
 
+	/** {@code file} parçasıyla görsel yükler; içerik sunucuda doğrulanıp yeniden kodlanır, 201 döner. */
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@ResponseStatus(HttpStatus.CREATED)
 	public PostImageResponse addImage(@PathVariable UUID postId, @RequestPart("file") MultipartFile file)
@@ -39,6 +41,10 @@ public class PostImageController {
 		return postImageService.addImage(postId, file.getBytes());
 	}
 
+	/**
+	 * Görsel baytlarını sunar. Yanıt önbelleğe alınmaz ve {@code Content-Security-Policy: default-src 'none'; sandbox}
+	 * ile gelir; görsel doğrudan açılsa bile içinden betik ya da alt kaynak çalışmaz.
+	 */
 	@GetMapping("/{imageId}")
 	public ResponseEntity<byte[]> getImage(@PathVariable UUID postId, @PathVariable UUID imageId) {
 		PostImageContent image = postImageService.getImage(postId, imageId);
@@ -50,6 +56,7 @@ public class PostImageController {
 				.body(image.content());
 	}
 
+	/** Görseli siler; yalnız gönderinin sahibi, başarıda 204. */
 	@DeleteMapping("/{imageId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteImage(@PathVariable UUID postId, @PathVariable UUID imageId) {

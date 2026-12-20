@@ -7,7 +7,9 @@ import tr from "@/shared/lib/i18n/messages/tr.json";
 import type { Viewer } from "../hooks/use-viewer";
 import * as api from "../services/content-api";
 import type { ContentDetail } from "../types/content.types";
-import { BodyText, ContentDetailScreen, permissionsFor } from "./content-detail-screen";
+import { permissionsFor } from "../services/content-permissions";
+import { BodyText } from "./body-text";
+import { ContentDetailScreen } from "./content-detail-screen";
 
 const replace = vi.fn();
 let viewer: Viewer = { status: "guest", accountId: null, isAdmin: false, canModerate: false };
@@ -15,22 +17,29 @@ let viewer: Viewer = { status: "guest", accountId: null, isAdmin: false, canMode
 vi.mock("../hooks/use-viewer", () => ({ useViewer: () => viewer }));
 vi.mock("@/shared/lib/i18n/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
-  usePathname: () => "/news",
+  usePathname: () => "/community/news",
   Link: ({ href, children, ...rest }: { href: unknown; children: ReactNode }) =>
     createElement("a", { href: typeof href === "string" ? href : JSON.stringify(href), ...rest }, children)
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/tr/haberler/x" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/tr/topluluk/haberler/x",
+  useSearchParams: () => new URLSearchParams()
+}));
 vi.mock("../services/content-api", () => ({
   fetchContent: vi.fn(),
   fetchCategories: vi.fn().mockResolvedValue([{ code: "PC", kind: "PLATFORM", nameTr: "PC", nameEn: "PC" }]),
   fetchAuthorCards: vi.fn().mockResolvedValue([]),
   fetchGameCards: vi.fn().mockResolvedValue([]),
   fetchEvent: vi.fn(),
-  fetchModerationHistory: vi.fn().mockResolvedValue([]),
   publishContent: vi.fn(),
   featureContent: vi.fn(),
   unfeatureContent: vi.fn(),
-  deleteContent: vi.fn()
+  deleteContent: vi.fn(),
+  voteContent: vi.fn(),
+  clearContentVote: vi.fn(),
+  fetchComments: vi.fn().mockResolvedValue({ items: [], nextCursor: null, commentCount: 0 }),
+  createComment: vi.fn(),
+  deleteComment: vi.fn()
 }));
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -39,6 +48,7 @@ const ID = "33333333-3333-4333-8333-333333333333";
 
 function detail(patch: Partial<ContentDetail> = {}): ContentDetail {
   return {
+    interaction: { upvoteCount: 0, downvoteCount: 0, score: 0, commentCount: 0, myVote: null },
     id: ID,
     authorId: ME,
     type: "NEWS",
@@ -53,6 +63,7 @@ function detail(patch: Partial<ContentDetail> = {}): ContentDetail {
     gameId: null,
     categories: [],
     sources: [{ title: "Resmî blog", url: "https://ltz.example/blog", date: null }],
+    sourcePublicationDate: null,
     featured: false,
     publishedAt: "2026-12-01T10:00:00Z",
     availableLocales: ["tr"],
@@ -197,7 +208,7 @@ describe("ContentDetailScreen", () => {
     expect(screen.queryByText("İçerik yayımlandı.")).not.toBeInTheDocument();
   });
 
-  it("silme onay penceresinden sonra içeriklerime döner", async () => {
+  it("silme onay penceresinden sonra Topluluk → Haberler akışına döner", async () => {
     viewer = { status: "authenticated", accountId: ME, isAdmin: false, canModerate: false };
     vi.mocked(api.deleteContent).mockResolvedValue(undefined);
     renderScreen(detail());
@@ -206,7 +217,7 @@ describe("ContentDetailScreen", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Sil" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kalıcı olarak sil" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/news/mine"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/community/news"));
   });
 
   it("bulunamayan içerikte dürüst boş durum gösterir", async () => {
@@ -224,10 +235,43 @@ describe("ContentDetailScreen", () => {
     expect(screen.queryByRole("button", { name: "İçerik işlemleri" })).not.toBeInTheDocument();
   });
 
-  it("moderatör geçmişi okuyabilir", async () => {
+  it("yayımlanmış haberde oy ve yorum bölümü görünür; taslakta görünmez", async () => {
+    renderScreen(detail({ interaction: { upvoteCount: 4, downvoteCount: 1, score: 3, commentCount: 2, myVote: null } }));
+    const vote = screen.getByRole("group", { name: "Haber oyu: 4 yukarı oy, 1 aşağı oy" });
+    expect(within(vote).getByRole("button", { name: "Yukarı oy ver, şu an 4 yukarı oy" })).toBeInTheDocument();
+    const comments = screen.getByRole("button", { name: "2 yorum" });
+    expect(comments).toHaveAttribute("aria-expanded", "false");
+    expect(api.fetchComments).not.toHaveBeenCalled();
+    fireEvent.click(comments);
+    expect(comments).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("heading", { name: "Yorumlar" })).toBeInTheDocument();
+    expect(api.fetchComments).toHaveBeenCalledWith(ID, null, expect.any(AbortSignal));
+    expect(comments.closest("footer")?.parentElement).toContainElement(screen.getByRole("heading", { name: "Yorumlar" }));
+    fireEvent.click(comments);
+    expect(screen.queryByRole("heading", { name: "Yorumlar" })).not.toBeInTheDocument();
+  });
+
+  it("taslakta oy ve yorum bölümü çizilmez, yorum isteği atılmaz", () => {
+    viewer = { status: "authenticated", accountId: ME, isAdmin: false, canModerate: false };
+    renderScreen(detail({ status: "DRAFT", publishedAt: null }));
+    expect(screen.queryByRole("group", { name: /Haber oyu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Yorumlar" })).not.toBeInTheDocument();
+    expect(api.fetchComments).not.toHaveBeenCalled();
+  });
+
+  it("resmî duyuruda yorum sayısı 0 gösterilir ve yorumlar kart içinde açılır", async () => {
+    renderScreen(detail({ type: "ANNOUNCEMENT" }));
+    const comments = screen.getByRole("button", { name: "0 yorum" });
+    expect(comments).toHaveTextContent("0");
+    expect(comments).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(comments);
+    expect(await screen.findByRole("heading", { name: "Yorumlar" })).toBeInTheDocument();
+    expect(screen.queryByText("Yorum yok")).not.toBeInTheDocument();
+  });
+
+  it("moderatör detayında geçmiş paneli bulunmaz", () => {
     viewer = { status: "authenticated", accountId: OTHER, isAdmin: false, canModerate: true };
     renderScreen(detail());
-    expect(await screen.findByText("Bu içerik için moderasyon kararı yok.")).toBeInTheDocument();
-    expect(api.fetchModerationHistory).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
+    expect(screen.queryByText("Bu içerik için moderasyon kararı yok.")).not.toBeInTheDocument();
   });
 });

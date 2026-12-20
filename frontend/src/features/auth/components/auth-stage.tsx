@@ -13,6 +13,7 @@ import "./auth-stage.css";
 /** Kartın giriş animasyonu (560 ms + 60 ms gecikme) bittikten hemen sonra ilk ışık turu başlar. */
 const FIRST_LAP_DELAY_MS = 700;
 
+/** Kart geçiş türünü CSS animasyon sınıfına eşler. */
 const TRANSITION_CLASS: Record<CardTransition, string> = {
   none: "",
   "from-right": "auth-enter-from-right",
@@ -26,8 +27,13 @@ const TRANSITION_CLASS: Record<CardTransition, string> = {
 const LEAVE_REMOVE_MS = 450;
 /** Kart yüksekliğinin yeni içeriğe yumuşakça uyum süresi. */
 const HEIGHT_MS = 480;
+/** Aynı anda çıkış animasyonu oynayan en fazla kart sayısı; hızlı gezinmede eski kartlar birikmez. */
 const MAX_LEAVING = 2;
 
+/** Bundan küçük yükseklik farkında (px) yükseklik animasyonu oynatılmaz; titreme önlenir. */
+const MIN_HEIGHT_CHANGE_PX = 2;
+
+/** Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse `true`; bu durumda animasyon oynatılmaz. */
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -62,6 +68,7 @@ function snapshotOf(entry: HTMLElement): HTMLElement {
   return clone;
 }
 
+/** Kimlik doğrulama sahnesinin girdileri. */
 type AuthStageProps = {
   children: ReactNode;
   /** Ana uygulamadaki footer (sunucu bileşeni; layout verir). İlk ekranın ALTINDADIR: kaydırınca görünür. */
@@ -159,7 +166,7 @@ export function AuthStage({ children, footer }: AuthStageProps) {
     const to = container.offsetHeight;
     const from = heightRef.current;
     heightRef.current = to;
-    if (nav.previous === null || from === 0 || Math.abs(from - to) < 2 || prefersReducedMotion()) {
+    if (nav.previous === null || from === 0 || Math.abs(from - to) < MIN_HEIGHT_CHANGE_PX || prefersReducedMotion()) {
       return;
     }
     if (typeof container.animate !== "function") {

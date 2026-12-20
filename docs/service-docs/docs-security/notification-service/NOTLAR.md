@@ -34,6 +34,13 @@
 
 ## 20 Aralık 2026 — Donanım içerik kaldırma bildirimleri (Alper)
 
-- hardware-service outbox aktarıcısı `ContentRemoved` olayını `/internal/events` ucuna teslim eder; `HARDWARE_REVIEW_REMOVED` ve `DEAL_POST_REMOVED` bildirimleri yazılır (V157).
+- hardware-service outbox aktarıcısı `ContentRemoved` olayını `/internal/events` ucuna teslim eder; `HARDWARE_REVIEW_REMOVED` ve `DEAL_POST_REMOVED` bildirimleri yazılır (V157; Nisa'nın V156 haber türlerinin üst kümesi, `NEWS_UPVOTED`, `NEWS_COMMENTED` ve `NEWS` korunur).
 - `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` gerekir (moderasyon akışının karar tarafı ayrıca `AUTH_ADMIN_SERVICE_CLIENT_SECRET` ister). auth-service `application.properties` dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi).
-- DEV'de V154–V156 uygulandı. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+- DEV'de bu migrationlar eski numaralarla uygulanmıştı; `origin/main` birleştirmesinde yeniden numaralandırıldı. DEV geçmişi `flyway repair` ya da DB sıfırlama olmadan, yedek alınarak ve yalnız beklenen geçmişte çalışan tek transaction'lık betikle hizalandı (ayrıntı: `docs/decisions/migrations.md`, "Donanım moderasyon teslimi"). `origin/main` birleştirmesinden sonra notification modülünün tamamı (`NewsNotificationTest` ve `HardwareNotificationTest` dahil) geçici PostgreSQL ile 63/63 PASS. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+
+## 19 Aralık 2026 — Haber bildirimleri (Nisa, kullanıcının açık izniyle)
+
+- `NewsNotificationHandler` content-service'in `NewsUpvoted` ve `NewsCommented` (v1) olaylarını işler. V156: tür `NEWS_UPVOTED`, `NEWS_COMMENTED`; hedef `NEWS`; `NEWS_COMMENTED` okunmamış birleştirme indeksinin dışında (her yorum ayrı satır, V155 ile aynı). Yukarı oy haber başına birleşir. Aşağı oy olayı yoktur.
+- Liste yanıtına yalnız haber türlerinde `news {contentId, commentId, reply}` eklendi; diğer türlerin gövdesi değişmedi. `InternalEventController` üretici `switch`'ine `content-service` dalı eklendi; mesaj, arkadaşlık, etkinlik ve topluluk akışı aynı (mevcut testler değişmeden geçti).
+- Güvenlik: `sub == "svc:content-service"` zorunlu; yük inbox kaydından önce doğrulanır (`aggregateId` uyuşmazlığı ya da bozuk alan 400, yan etki yok); işlemi yapan alıcılardan çıkarılır; silinmiş hesabın olayı bildirim üretmez. Metin saklanmaz.
+- Doğrulama: `NewsNotificationTest` (10) dahil modül `verify` PASS (2026-12-19). 2026-12-20: V156 DEV `notification_db`'ye uygulandı; gerçek content olaylarıyla haber bildirimleri, okundu ve sayaç DEV'de doğrulandı (yeni kod değişikliği yok).

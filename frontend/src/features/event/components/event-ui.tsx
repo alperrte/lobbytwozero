@@ -241,6 +241,7 @@ export function LoadingRows({ count = 4, label }: { count?: number; label?: stri
   );
 }
 
+/** Sonuç bulunmadığında bağlama uygun açıklamayı ve varsa sonraki işlemi gösterir. */
 export function EmptyState({ icon = "calendar", title, description, children, headingLevel = 2 }: { icon?: IconName; title: string; description?: string; children?: ReactNode; headingLevel?: 1 | 2 | 3 }) {
   const Heading = headingLevel === 1 ? "h1" : headingLevel === 3 ? "h3" : "h2";
   return (
@@ -269,7 +270,7 @@ export function SignInRequired({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) {
 }
 
 /** Hata metni: yalnız durum koduna, sunucu `code` alanına ve işlem bağlamına göre çevrilir; sunucu metni gösterilmez. */
-export function useErrorText() {
+function useErrorText() {
   const t = useTranslations("Event.errors");
   return (error: unknown, operation: EventOperation = "load"): string => {
     const key = errorKeyOf(error, operation);
@@ -315,10 +316,12 @@ export function ActionError({ error, operation, className }: { error: unknown; o
   );
 }
 
+/** Alan hatasını ortak form bileşeninin erişilebilir hata gösterimine aktarır. */
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return <SharedFieldError id={id} icon>{children}</SharedFieldError>;
 }
 
+/** Sonraki sayfa alınamazsa mevcut kayıtları koruyarak yeniden deneme sunar. */
 export function LoadMore({ hasMore, loading, error, onMore, operation = "list" }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void; operation?: EventOperation }) {
   const t = useTranslations("Event.state");
   if (!hasMore && !error) return null;

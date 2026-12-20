@@ -21,7 +21,7 @@ class HardwareSchemaMigrationTest extends PostgresIntegrationSupport {
         flyway.validate();
         assertThat(Arrays.stream(flyway.info().applied())
                 .map(migration -> migration.getVersion().getVersion()))
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "191", "192", "193", "194", "195", "196", "200");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "191", "192", "193", "194", "195", "196", "203");
         assertThat(jdbc.queryForList("""
                 SELECT tablename FROM pg_tables
                 WHERE schemaname='public' AND tablename <> 'flyway_schema_history'

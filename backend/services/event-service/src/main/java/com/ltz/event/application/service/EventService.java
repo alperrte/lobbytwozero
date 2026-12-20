@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -31,7 +30,6 @@ import com.ltz.event.application.port.EventSearchCriteria;
 import com.ltz.event.application.port.GameCatalogPort;
 import com.ltz.event.domain.entity.Event;
 import com.ltz.event.domain.entity.EventParticipation;
-import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.EventStatus;
 import com.ltz.event.domain.enums.ParticipationStatus;
 import com.ltz.event.domain.exception.EventCreationForbiddenException;
@@ -91,7 +89,7 @@ public class EventService {
 		if (!currentUser.canCreateEvents()) {
 			throw new EventCreationForbiddenException();
 		}
-		Event.Options options = new Event.Options(request.gameId(), platformsOf(request), request.capacity());
+		Event.Options options = new Event.Options(request.gameId(), request.platformSet(), request.capacity());
 		Event event = Event.schedule(organizerId, request.type(), options, request.title().strip(),
 				request.description().strip(), new Event.Period(request.startsAt(), request.endsAt()),
 				Instant.now(clock));
@@ -99,11 +97,6 @@ public class EventService {
 			throw new GameNotAvailableException();
 		}
 		return eventMapper.toResponse(eventWriter.save(event));
-	}
-
-	private static Set<EventPlatform> platformsOf(CreateEventRequest request) {
-		return request.platforms() == null ? Set.of()
-				: request.platforms().stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
 	}
 
 	/**
@@ -145,11 +138,7 @@ public class EventService {
 				request.to());
 		Page<Event> page = eventRepository.search(criteria,
 				PageRequest.of(request.pageOrDefault(), request.sizeOrDefault()));
-		Map<UUID, ParticipationStatus> viewerStatuses = viewerStatuses(viewerId, page.getContent());
-		return eventMapper.toPage(page, event -> {
-			ParticipationStatus viewerStatus = viewerStatuses.get(event.getId());
-			return eventMapper.toSummary(event, viewerStatus, joinable(event, viewerId, viewerStatus, now));
-		});
+		return eventMapper.toPage(page, summaries(page.getContent(), viewerId, now));
 	}
 
 	/**
@@ -236,6 +225,7 @@ public class EventService {
 		return eventMapper.toParticipation(saved);
 	}
 
+	/** İzleyicinin yer tutan katılımlarını tek sorguyla etkinlik kimliğine göre indeksler. */
 	private Map<UUID, ParticipationStatus> viewerStatuses(UUID viewerId, List<Event> events) {
 		if (events.isEmpty()) {
 			return Map.of();

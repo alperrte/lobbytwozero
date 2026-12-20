@@ -58,6 +58,7 @@ public class EventParticipation {
 	@Version
 	private Long version;
 
+	/** Kullanıcı ve etkinlik için verilen anda etkin bir katılım başlatır. */
 	public static EventParticipation join(UUID eventId, UUID userId, Instant now) {
 		Instant at = now.truncatedTo(ChronoUnit.MILLIS);
 		EventParticipation participation = new EventParticipation();

@@ -6,6 +6,7 @@ import com.ltz.community.domain.exception.GameIdentityException;
 import com.ltz.community.infrastructure.persistence.repository.GameIdentityOperationRepository.Stored;
 import java.time.Clock;
 import java.time.Duration;
+import org.springframework.dao.DataAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,16 +35,29 @@ public class GameIdentityDecisionResolver {
 		this.batch = batch;
 	}
 
-	/** @return kesin karar uygulanan operasyon sayısı */
+	/**
+	 * Bekleme süresinden ({@code grace}) uzun süredir PREPARED kalan en çok {@code batch} operasyon için Game'e karar sorar
+	 * ve kesin karar varsa uygular. Karar yoksa ya da yerel kayıtla uyuşmuyorsa operasyon açık kalır.
+	 *
+	 * @return kesin karar uygulanan operasyon sayısı
+	 */
 	public int resolveOpenOperations() {
 		int resolved = 0;
 		for (Stored open : participant.openOlderThan(clock.instant().minus(grace), batch)) {
 			var decision = game.decision(open.operationId());
-			if (decision.isPresent() && apply(open, decision.get())) resolved++;
+			if (decision.isPresent() && apply(open, decision.get())) {
+				resolved++;
+			}
 		}
 		return resolved;
 	}
 
+	/**
+	 * Game'in kararını yerel operasyona uygular. Operasyon kimliği, gövde ve katılımcı listesi (bu servis listede olmalı)
+	 * tutmuyorsa ya da uygulama hata verirse karar kullanılmaz ve engel korunur.
+	 *
+	 * @return karar uygulandıysa true
+	 */
 	private boolean apply(Stored open, GameDecision decision) {
 		var body = new GameIdentityParticipantService.Body(GameIdentityParticipantService.CONTRACT_VERSION, decision.kind(),
 				decision.sourceGameId(), decision.targetGameId());
@@ -55,7 +69,7 @@ public class GameIdentityDecisionResolver {
 		try {
 			participant.finalizeOperation(open.operationId(), body, decision.state(), decision.decisionVersion());
 			return true;
-		} catch (GameIdentityException | org.springframework.dao.DataAccessException _) {
+		} catch (GameIdentityException | DataAccessException _) {
 			LOG.warn("Game kimlik kararı uygulanamadı; engel korunuyor.");
 			return false;
 		}

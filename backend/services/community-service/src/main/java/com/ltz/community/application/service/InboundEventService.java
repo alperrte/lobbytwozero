@@ -54,6 +54,11 @@ public class InboundEventService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Gelen olayı doğrular ve uygular. Bilinmeyen tür {@code IGNORED}, daha önce işlenmiş olay {@code DUPLICATE},
+	 * uygulananlar {@code PROCESSED} döner. Üretici türle eşleşmezse ya da yük geçersizse
+	 * {@link InvalidInboundEventException} (400) fırlatılır; kontrol inbox kaydından önce yapıldığı için olay işlenmiş sayılmaz.
+	 */
 	@Transactional
 	public InboundEventResult handle(InboundEventRequest event) {
 		String expectedProducer = switch (event.eventType()) {
@@ -83,6 +88,7 @@ public class InboundEventService {
 		return new InboundEventResult(event.eventId(), Outcome.PROCESSED);
 	}
 
+	/** {@code ModerationActionTaken} yükünü doğrular ve {@link ModerationService#apply} çağrısını hazırlar. */
 	private Runnable moderation(Map<String, Object> payload) {
 		ModerationPayload parsed = parse(payload, ModerationPayload.class);
 		if (parsed.targetType() == null || parsed.targetId() == null || parsed.action() == null) {
@@ -108,6 +114,7 @@ public class InboundEventService {
 		};
 	}
 
+	/** {@code UserUnblocked} için {@link #block} ile aynı sıralama işaretini kullanır; yalnız işaret ilerlerse engel kaydı silinir. */
 	private Runnable unblock(Map<String, Object> payload, Instant occurredAt) {
 		BlockPayload parsed = requireBlockPayload(parse(payload, BlockPayload.class));
 		Instant unblockedAt = eventTime(occurredAt);
@@ -118,6 +125,7 @@ public class InboundEventService {
 		};
 	}
 
+	/** Olay zamanı yoksa şu anki zamanı kullanır (zarf alanı isteğe bağlıdır). */
 	private Instant eventTime(Instant occurredAt) {
 		return occurredAt == null ? Instant.now(clock) : occurredAt;
 	}
@@ -132,6 +140,7 @@ public class InboundEventService {
 		};
 	}
 
+	/** Engelleyen ve engellenen kimlikleri dolu ve birbirinden farklı olmalıdır; aksi halde 400. */
 	private static BlockPayload requireBlockPayload(BlockPayload payload) {
 		if (payload.blockerId() == null || payload.blockedId() == null || payload.blockerId().equals(payload.blockedId())) {
 			throw new InvalidInboundEventException("blockerId and blockedId are required and must differ.");
@@ -139,6 +148,7 @@ public class InboundEventService {
 		return payload;
 	}
 
+	/** Serbest biçimli olay yükünü türlü kayda çevirir; dönüştürülemezse 400 ({@link InvalidInboundEventException}). */
 	private <T> T parse(Map<String, Object> payload, Class<T> type) {
 		try {
 			return jsonMapper.convertValue(payload, type);

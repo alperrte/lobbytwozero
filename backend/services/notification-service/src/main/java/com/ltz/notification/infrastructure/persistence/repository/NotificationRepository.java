@@ -24,12 +24,12 @@ import com.ltz.notification.domain.enums.HardwareRemovalType;
 public class NotificationRepository {
 
     /**
-     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk, {@code hardware} yalnız
-     * donanım kaldırma bildirimlerinde doludur.
+     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk, {@code news} yalnız haber,
+     * {@code hardware} yalnız donanım kaldırma bildirimlerinde doludur.
      */
     public record Row(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
                       boolean read, Instant createdAt, Instant updatedAt, EventDetails event,
-                      CommunityDetails community, HardwareDetails hardware) {
+                      CommunityDetails community, NewsDetails news, HardwareDetails hardware) {
     }
 
     private static final String RECIPIENT = "recipient";
@@ -69,6 +69,13 @@ public class NotificationRepository {
     }
 
     /**
+     * Haber bildiriminin hedefi (content-service): haber ve (yorum bildiriminde) yorum. {@code reply} alıcının kendi
+     * yorumuna yanıt geldiğini belirtir. İçerik metni saklanmaz.
+     */
+    public record NewsDetails(UUID contentId, UUID commentId, Boolean reply) {
+    }
+
+    /**
      * Kaldırılan donanım içeriğinin gösterim adı: inceleme bildiriminde {@code productName}, indirim gönderisi
      * bildiriminde {@code dealTitle} doludur.
      */
@@ -77,6 +84,7 @@ public class NotificationRepository {
 
     private static final String EVENT_PREFIX = "EVENT_";
     private static final String COMMUNITY_PREFIX = "POST_";
+    private static final String NEWS_PREFIX = "NEWS_";
 
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
             + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at, "
@@ -114,11 +122,12 @@ public class NotificationRepository {
 
     /**
      * Hedef bazlı birleştirme: aynı hedef ve türde okunmamış satır varsa yeni satır açılmaz
-     * ({@code ux_notifications_unread_target}). Yorum bildirimi (V155) ve donanım kaldırma bildirimleri (V157) bu
-     * kuralın dışındadır; koşul indeksin koşuluyla aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
+     * ({@code ux_notifications_unread_target}). Topluluk (V155) ve haber (V156) yorum bildirimleri ile donanım kaldırma
+     * bildirimleri (V157) bu kuralın dışındadır; koşul indeksin koşuluyla aynı olmalıdır ki PostgreSQL indeksi çakışma
+     * hedefi olarak bulsun.
      */
     private static final String MERGE_UNREAD = "on conflict (user_id, type, target_id) where read_at is null "
-            + "and type not in ('POST_COMMENTED', 'HARDWARE_REVIEW_REMOVED', 'DEAL_POST_REMOVED') ";
+            + "and type not in ('POST_COMMENTED', 'NEWS_COMMENTED', 'HARDWARE_REVIEW_REMOVED', 'DEAL_POST_REMOVED') ";
 
     /** Okunmamış satırın sayacını artırır; mevcut parametreler korunur (mesaj, arkadaşlık). */
     private static final String COUNT_UP = MERGE_UNREAD + "do update set params = jsonb_set(notifications.params, "
@@ -255,6 +264,19 @@ public class NotificationRepository {
     }
 
     /**
+     * Haber bildirimi; hedef haberdir (hedef türü {@code NEWS}). Kurallar topluluk bildirimiyle aynıdır: yukarı oy bildirimi
+     * haber başına okunmamış tek satırda birleşir ve son aktörün art arda tekrar eden oyu sayacı artırmaz; yorum/yanıt
+     * bildirimi birleşmez ve aynı olay ikinci kez gelirse yeni satır açılmaz. Silinmiş alıcı atlanır.
+     */
+    public void addNews(Origin origin, String type, String titleKey, UUID contentId, NewsDetails details) {
+        UUID commentId = details.commentId();
+        insert(commentId == null ? ADD_VOTE : ADD_COMMENT, origin, type, titleKey, "NEWS", contentId)
+                .param("comment", commentId == null ? null : commentId.toString(), Types.VARCHAR)
+                .param("reply", details.reply(), Types.BOOLEAN)
+                .update();
+    }
+
+    /**
      * Moderasyonla kaldırma bildirimi; hedef incelemede ürün, gönderide gönderinin kendisidir. Birleştirilmez: her
      * kaldırma kendi satırıdır. Silinmiş alıcı atlanır.
      */
@@ -352,7 +374,14 @@ public class NotificationRepository {
                 set.getObject("updated_at", OffsetDateTime.class).toInstant(),
                 type.startsWith(EVENT_PREFIX) ? event(set) : null,
                 type.startsWith(COMMUNITY_PREFIX) ? community(set) : null,
+                type.startsWith(NEWS_PREFIX) ? news(set) : null,
                 HardwareRemovalType.isRemovalNotification(type) ? hardware(set) : null);
+    }
+
+    private static NewsDetails news(ResultSet set) throws SQLException {
+        String comment = set.getString("community_comment_id");
+        return new NewsDetails(set.getObject("target_id", UUID.class),
+                comment == null ? null : UUID.fromString(comment), set.getObject("community_reply", Boolean.class));
     }
 
     private static HardwareDetails hardware(ResultSet set) throws SQLException {

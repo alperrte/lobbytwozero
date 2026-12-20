@@ -7,6 +7,7 @@ import { getPerformanceSummary } from "../services/activity-api";
 import type { ComputerType, HardwareSummary, PerformanceSummary } from "../types/activity.types";
 import { ProfileSection, RemoteBody, sectionLinkClass, StatBox } from "./remote-section";
 
+/** Bilgisayar türlerinin gösterim sırası. */
 const computerTypes: readonly ComputerType[] = ["DESKTOP", "LAPTOP", "OTHER"];
 
 /**
@@ -36,6 +37,7 @@ export function ProfileHardware({ hardware }: { hardware: Remote<HardwareSummary
   );
 }
 
+/** Kayıtlı bilgisayarların özeti: sayı, türe göre dağılım ve toplam kapasiteler. */
 function ComputersSummary({ summary }: { summary: HardwareSummary }) {
   const t = useTranslations("Profile.hardware");
   const format = useFormatter();
@@ -74,6 +76,7 @@ function ComputersSummary({ summary }: { summary: HardwareSummary }) {
   );
 }
 
+/** Performans ölçümlerinin özeti; değeri olmayan ölçüm boş gösterilir, uydurulmaz. */
 function PerformanceBlock({ summary }: { summary: PerformanceSummary }) {
   const t = useTranslations("Profile.hardware.performance");
   const format = useFormatter();

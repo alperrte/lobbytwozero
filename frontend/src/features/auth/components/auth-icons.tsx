@@ -46,8 +46,10 @@ const paths = {
   )
 } as const;
 
+/** Kullanılabilir simge adları (`paths` nesnesinin anahtarları). */
 export type AuthIconName = keyof typeof paths;
 
+/** Kimlik doğrulama ekranlarındaki satır içi SVG simgesi; süs amaçlıdır, ekran okuyucudan gizlenir. */
 export function AuthIcon({
   name,
   className,

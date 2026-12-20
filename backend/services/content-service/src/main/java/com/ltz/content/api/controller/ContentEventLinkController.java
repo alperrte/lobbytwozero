@@ -26,11 +26,13 @@ public class ContentEventLinkController {
 		this.eventLinkService = eventLinkService;
 	}
 
+	/** Resmî duyuruyu etkinliğe bağlar. Yalnız ADMIN; etkinlik event-service'te doğrulanır (ulaşılamazsa 503, uygun değilse 422). */
 	@PutMapping
 	public ContentResponse link(@PathVariable UUID contentId, @Valid @RequestBody LinkEventRequest request) {
 		return eventLinkService.link(contentId, request.eventId());
 	}
 
+	/** Etkinlik bağlantısını kaldırır; yalnız ADMIN. Bağlantı yoksa etkisizdir. */
 	@DeleteMapping
 	public ContentResponse unlink(@PathVariable UUID contentId) {
 		return eventLinkService.unlink(contentId);

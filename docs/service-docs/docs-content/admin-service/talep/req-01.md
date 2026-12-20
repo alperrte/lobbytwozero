@@ -2,7 +2,7 @@
 
 > Tarih: 2026-11-25 · Gönderen: Nisa (content-service) → `admin-service`
 > Sorumlu geliştirici: **atanmamış.** Admin ortak servistir (`AGENTS.md` §1). Değişiklikten önce sorumlu belirlenmelidir.
-> Durum: **TALEP — Admin'de uygulanmadı.** Content-service **alıcısı mevcut ve testlidir**; gönderici yoktur.
+> Durum: **UYGULANDI (2026-12-20, Nisa; kullanıcının açık izniyle).** Admin, Content vakalarının (V164; haber ve haber yorumu raporları) kararlarını `ModerationActionTaken` ile content-service `POST /internal/events` ucuna gönderir. Kararlar yalnız raporla açılan vakalardan verilir (raporsuz doğrudan haber kaldırma ekranı yoktur). DEV'de karar teslimi henüz doğrulanmadı. Aşağıdaki metin talebin özgün halidir.
 > **Aşama (2026-11-29): ortak servis aşamasında yapılacak.** Admin ortak servisi en son yapılacak işler arasındadır. Talep geçerlidir; ilgili iş tamamlanmış sayılmaz.
 > Gereksinim: **CONT-10** (moderatör tarafından yayından kaldırma; akış ortak `admin-service` üzerinden), **CONT-04** (resmî duyuru yetkisi), **CONT-19**.
 > Doğrulama tabanı: `main` `e5dc7b17` (2026-11-29) alınmış `feature/content-service`.

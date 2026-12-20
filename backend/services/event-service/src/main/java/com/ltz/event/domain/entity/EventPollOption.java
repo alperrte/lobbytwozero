@@ -38,6 +38,7 @@ public class EventPollOption {
 	@Column(nullable = false, length = LABEL_MAX_LENGTH)
 	private String label;
 
+	/** Seçenek metnini oylamaya bağlar ve formdaki sıra bilgisini saklar. */
 	static EventPollOption of(EventPoll poll, int position, String label) {
 		EventPollOption option = new EventPollOption();
 		option.poll = poll;

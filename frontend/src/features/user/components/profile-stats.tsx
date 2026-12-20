@@ -54,6 +54,7 @@ export function ProfileStatsStrip({
   );
 }
 
+/** Tek sayı kutusu. Değer `…` ise yükleniyor iskeleti gösterilir. */
 function Stat({ label, value }: { label: string; value: string }) {
   const loading = value === "…";
   return (

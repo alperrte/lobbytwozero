@@ -1,5 +1,6 @@
 import { twistAngle } from "../services/auth-motion";
 
+/** Harf harf burgu animasyonlu metnin girdileri. */
 type TwistTextProps = {
   text: string;
   /** Harf harf burgu animasyonu oynasın mı? Kapalıysa düz metin gösterilir. */

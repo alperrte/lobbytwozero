@@ -89,6 +89,13 @@ function ForumContext({ forum }: { forum: Forum }) {
   );
 }
 
+/**
+ * Konu formu (giriş yapmış kullanıcı için). Doğrulama: başlık `validateTitle` (en çok `LIMITS.title`, tek satır), gövde
+ * `validateText(LIMITS.postBody)`; hatalar ilk gönderim denemesinden sonra gösterilir (`touched`). Gönderim sırasında alanlar
+ * kilitlenir; yayın `usePostPublish` ile yapılır (önce konu, sonra görseller). Görsel yükleme kısmen başarısız olursa konu
+ * zaten oluşmuş olduğundan alanlar kilitli kalır ve yalnız eksik görseller yeniden denenir. Sağdaki önizleme yayındaki
+ * gönderiyle aynı `PostContent` bileşenidir.
+ */
 function TopicForm({ accountId, forum }: { accountId: string; forum: Forum }) {
   const t = useTranslations("Community");
   const id = useId();
@@ -99,6 +106,7 @@ function TopicForm({ accountId, forum }: { accountId: string; forum: Forum }) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Önizleme zamanı bir kez sabitlenir (render sırasında saat okunmaz, her render'da değişmez).
   const [now] = useState(() => new Date().toISOString());
 
   const author = useAuthors([accountId], true);

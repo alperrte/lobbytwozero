@@ -2,6 +2,7 @@ package com.ltz.content.application.port;
 
 import java.util.UUID;
 
+/** Oyunların sahibi game-service'tir; content yalnız bir oyunun yayında olup olmadığını sorar. */
 public interface GameCatalogPort {
 
 	/**

@@ -9,9 +9,10 @@ import com.ltz.content.domain.enums.ModerationSource;
 import com.ltz.content.domain.enums.ModeratorRole;
 
 /**
- * Moderasyon kaydı (CONT-10). {@code resultingStatus}, kararın içeriği getirdiği durumdur ({@code REMOVE} → {@code REMOVED},
- * {@code RESTORE} → {@code PUBLISHED}). {@code actorId} kararı veren moderatör/yöneticidir, {@code actorRole} admin-service'in doğruladığı rolüdür; yalnız moderasyon uçlarında döner,
- * içeriğin yazarına gösterilmez.
+ * {@code GET /moderation/contents/{id}/actions} öğesi: moderasyon kaydı (CONT-10). {@code resultingStatus}, kararın
+ * içeriği getirdiği durumdur ({@code REMOVE} → {@code REMOVED}, {@code RESTORE} → {@code PUBLISHED}). {@code actorId}
+ * kararı veren moderatör/yöneticidir, {@code actorRole} admin-service'in doğruladığı rolüdür; yalnız moderasyon uçlarında
+ * döner, içeriğin yazarına gösterilmez.
  */
 public record ModerationActionResponse(
 		UUID id,

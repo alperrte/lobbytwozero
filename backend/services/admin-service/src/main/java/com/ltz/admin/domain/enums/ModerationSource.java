@@ -12,6 +12,8 @@ import java.util.Set;
 public enum ModerationSource {
     COMMUNITY("community-service", Set.of(TargetType.POST, TargetType.COMMENT),
             Set.of(ModerationEventType.CONTENT_REPORTED)),
+    CONTENT("content-service", Set.of(TargetType.NEWS, TargetType.NEWS_COMMENT),
+            Set.of(ModerationEventType.CONTENT_REPORTED)),
     HARDWARE("hardware-service", Set.of(TargetType.HARDWARE_REVIEW, TargetType.DEAL_POST),
             Set.of(ModerationEventType.CONTENT_REPORTED, ModerationEventType.DECISION_APPLIED));
 

@@ -7,6 +7,7 @@ export type AuthScreen = "login" | "register" | "forgot" | "other";
 /** Kartın içeriğine uygulanan giriş hareketi. `none`: ilk açılış (kartın kendi giriş sahnesi oynar). */
 export type CardTransition = "none" | "from-right" | "from-left" | "unfold" | "settle" | "fade";
 
+/** Adres yolunu kimlik doğrulama ekranı adına çevirir; geçiş animasyonu buna göre seçilir. */
 export function screenForPath(pathname: string): AuthScreen {
   switch (pathname) {
     case "/login":
@@ -81,5 +82,6 @@ export function exitFor(transition: CardTransition): CardExit {
 
 /** Harf başına küçük, belirleyici (rastgele olmayan) açı farkı: SSR ile istemci aynı çıktıyı üretir. */
 export function twistAngle(index: number): number {
+  // 37 ile çarpıp 9'a göre mod almak harfleri 0–8 arasına dağıtır; ×4 − 16 sonucu −16°…+16° aralığına taşır.
   return ((index * 37) % 9) * 4 - 16;
 }

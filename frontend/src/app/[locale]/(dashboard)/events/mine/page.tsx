@@ -7,6 +7,7 @@ export async function generateMetadata() {
   return { title: t("mine.title"), description: t("mine.description"), robots: { index: false, follow: false } };
 }
 
+/** Oturum sahibinin katılım geçmişini URL filtresini okuyabilen ekranla sunar. */
 export default function MyEventsPage() {
   return (
     <Suspense>

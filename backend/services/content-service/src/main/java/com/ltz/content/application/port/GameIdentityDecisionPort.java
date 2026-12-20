@@ -6,6 +6,7 @@ import java.util.UUID;
 
 /** Game'in kalıcı kesin kararını sorgular. PENDING, 404, ulaşılamama veya bozuk yanıt "karar yok" (boş) demektir; engel kalkmaz. */
 public interface GameIdentityDecisionPort {
+	/** Operasyonun kesin kararını Game'den okur; karar yoksa ya da doğrulanamazsa boş döner. */
 	Optional<GameDecision> decision(UUID operationId);
 
 	/** Yalnız COMMITTED/ABORTED taşıyan, doğrulanmış karar. */

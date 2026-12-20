@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useRequireSession } from "@/features/auth";
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { MAX_FAVORITES } from "../catalog/games";
@@ -20,11 +21,11 @@ import { RemoteBody, sectionLinkClass } from "./remote-section";
 function errorKey(error: unknown): string {
   if (!(error instanceof ApiHttpError)) return "generic";
   if (error.status === 0) return "network";
-  if (error.status === 409) return "conflict";
-  if (error.status === 429) return "rateLimited";
-  if (error.status === 503) return "busy";
+  if (error.status === HTTP_STATUS.CONFLICT) return "conflict";
+  if (error.status === HTTP_STATUS.TOO_MANY_REQUESTS) return "rateLimited";
+  if (error.status === HTTP_STATUS.SERVICE_UNAVAILABLE) return "busy";
   if (error.code === "ONBOARDING_INCOMPLETE") return "incomplete";
-  if (error.status === 400) return "invalid";
+  if (error.status === HTTP_STATUS.BAD_REQUEST) return "invalid";
   return "generic";
 }
 
@@ -63,6 +64,7 @@ export function OnboardingFlow() {
   );
 }
 
+/** Kurulum tamamlandıktan sonra gösterilen kart: profile ya da profil düzenlemeye bağlantı verir. */
 function Done() {
   const t = useTranslations("Onboarding");
   return (
@@ -81,6 +83,10 @@ function Done() {
   );
 }
 
+/**
+ * İlk kurulum formu: oyuncu tipi, favori tür ve platform seçimi. Tür ve platformdan en az biri seçilmeden gönderilmez;
+ * hata kodu kullanıcı mesajına çevrilir.
+ */
 function OnboardingForm({ status, profile }: { status: OnboardingState; profile: MyProfile }) {
   const t = useTranslations("Onboarding");
   const te = useTranslations("Onboarding.errors");

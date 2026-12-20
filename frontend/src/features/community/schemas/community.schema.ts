@@ -17,12 +17,14 @@ export const LIMITS = {
   imagesPerPost: 4
 } as const;
 
+/** Kabul edilen görsel MIME türleri (sunucu da içeriğe bakarak doğrular). */
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png"] as const;
 
 /** Çok satırlı metinde satır sonu serbesttir; diğer kontrol karakterleri reddedilir. */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const CONTROL_STRICT = /[\u0000-\u001f\u007f]/;
 
+/** Alan doğrulama sonucu; değer `Community.form.error.<kod>` çeviri anahtarına karşılık gelir. */
 export type FieldError = "required" | "tooLong" | "invalidChars" | "tooShort" | "invalidSlug";
 
 /** Düz metin: kırpılmış, (zorunluysa) boş olamaz, en çok `max`. */
@@ -37,6 +39,7 @@ export function validateText(
   return (options.multiline === false ? CONTROL_STRICT : CONTROL).test(trimmed) ? "invalidChars" : null;
 }
 
+/** Forum adres kısaltması: 3-80 karakter, küçük harf/rakam ve tek tire ile ayrılmış parçalar. */
 export function validateSlug(value: string): FieldError | null {
   const slug = value.trim();
   if (slug.length < LIMITS.slugMin) return "tooShort";
@@ -49,8 +52,9 @@ export function validateTitle(value: string): FieldError | null {
   return validateText(value, LIMITS.title, { multiline: false });
 }
 
-export type ImageIssue = "type" | "size" | "count" | "empty";
+type ImageIssue = "type" | "size" | "count" | "empty";
 
+/** Tek dosya için hızlı görsel denetimi: sayı sınırı, boş dosya, tür ve boyut (bayt). */
 export function validateImage(file: File, existingCount: number): ImageIssue | null {
   if (existingCount >= LIMITS.imagesPerPost) return "count";
   if (file.size === 0) return "empty";

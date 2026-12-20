@@ -8,6 +8,7 @@ import { ThemeSwitch } from "@/shared/components/ui/theme-switch";
 import { Link, usePathname } from "@/shared/lib/i18n/navigation";
 import type { AppPathname } from "@/shared/lib/i18n/routing";
 
+/** Giriş/kayıt ekranlarının üst menüsünde gösterilen herkese açık bağlantılar ve çeviri anahtarları. */
 const PUBLIC_LINKS: ReadonlyArray<{ href: AppPathname; namespace: "Navigation" | "Footer.links"; key: string }> = [
   { href: "/", namespace: "Navigation", key: "home" },
   { href: "/games", namespace: "Navigation", key: "games" },

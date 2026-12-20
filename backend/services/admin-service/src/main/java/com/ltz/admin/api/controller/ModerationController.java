@@ -84,8 +84,14 @@ public class ModerationController {
         ReportPayload report = payload(event, ReportPayload.class);
         TargetType targetType = source.targetType(report.targetType()).orElse(null);
         if (targetType == null) return EventOutcome.IGNORED;
+        // Content'in haber yorumu vakası yorumun ait olduğu haberi (contentId) taşır; eksikse olay 400 ile reddedilir.
+        boolean newsComment = targetType == TargetType.NEWS_COMMENT;
+        if (newsComment && report.contentId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "contentId is required for NEWS_COMMENT");
+        }
         boolean inserted = moderation.report(new CommunityModeration.Report(event.eventId(), report.reportId(), source,
-                targetType, report.targetId(), report.targetAuthorId(), event.occurredAt(), report.reportedAt()));
+                targetType, report.targetId(), report.targetAuthorId(), event.occurredAt(), report.reportedAt(),
+                newsComment ? report.contentId() : null));
         return inserted ? EventOutcome.PROCESSED : EventOutcome.DUPLICATE;
     }
 
@@ -119,9 +125,10 @@ public class ModerationController {
     public record InboundEvent(@NotNull UUID eventId, @NotBlank String eventType, @Min(1) int eventVersion,
             @NotNull Instant occurredAt, @NotBlank String producer, @NotNull UUID aggregateId,
             @NotNull Map<String, Object> payload) { }
+    /** {@code contentId} yalnız Content kaynağında gelir (haber yorumu vakasında zorunlu). */
     public record ReportPayload(@NotNull UUID reportId, @NotBlank String targetType, @NotNull UUID targetId,
             @NotNull UUID targetAuthorId, @NotNull UUID reporterId, @NotBlank String reason,
-            @Size(max = 500) String detail, @NotNull Instant reportedAt) { }
+            @Size(max = 500) String detail, @NotNull Instant reportedAt, UUID contentId) { }
     public record DecisionPayload(@NotBlank String targetType, @NotNull UUID targetId, @NotNull Action action,
             @NotNull Instant decidedAt) { }
 }

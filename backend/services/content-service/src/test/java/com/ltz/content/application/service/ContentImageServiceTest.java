@@ -39,6 +39,7 @@ import com.ltz.content.domain.exception.ContentNotFoundException;
 import com.ltz.content.domain.exception.InvalidImageException;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
+import com.ltz.content.infrastructure.persistence.repository.ContentTranslationRepository;
 
 class ContentImageServiceTest {
 
@@ -53,7 +54,8 @@ class ContentImageServiceTest {
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
 	private final ContentImageService service = new ContentImageService(imageRepository, new ContentAccess(contentRepository, currentUser),
 			new ImageSanitizer(), new ContentMapper(Clock.systemUTC()), mock(ContentAuditRecorder.class),
-			TransactionOperations.withoutTransaction(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+			TransactionOperations.withoutTransaction(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC),
+			new PublishedContentGuard(imageRepository, mock(ContentTranslationRepository.class)));
 
 	@BeforeEach
 	void stubStorage() {

@@ -30,6 +30,7 @@ public class OutboxEventPublisher implements DomainEventPublisher {
 		this.jdbc = jdbc;
 	}
 
+	/** İşlem tamamlanmadan olay zarfını outbox tablosuna yazar. */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void publish(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload,
@@ -49,6 +50,7 @@ public class OutboxEventPublisher implements DomainEventPublisher {
 				.update();
 	}
 
+	/** Bildirim yükünü saklama için JSON metnine dönüştürür. */
 	private String toJson(Map<String, Object> payload) {
 		try {
 			return jsonMapper.writeValueAsString(payload);
