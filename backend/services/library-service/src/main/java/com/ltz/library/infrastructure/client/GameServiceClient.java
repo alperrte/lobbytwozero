@@ -1,5 +1,6 @@
 package com.ltz.library.infrastructure.client;
 
+import com.ltz.library.application.port.GameCatalogLimits;
 import com.ltz.library.application.port.GameCatalogPort;
 import com.ltz.library.application.port.GameSummary;
 import com.ltz.library.domain.exception.CatalogUnavailableException;
@@ -37,7 +38,7 @@ public class GameServiceClient implements GameCatalogPort {
     @Override
     public Map<UUID, GameSummary> summaries(List<UUID> gameIds) {
         if (gameIds.isEmpty()) return Map.of();
-        if (gameIds.size() > 50 || gameIds.stream().anyMatch(java.util.Objects::isNull))
+        if (gameIds.size() > GameCatalogLimits.MAX_BATCH_IDS || gameIds.stream().anyMatch(java.util.Objects::isNull))
             throw new IllegalArgumentException("Game batch sınırı 1–50 kimliktir.");
         var requested = new LinkedHashSet<>(gameIds);
         return validateResponse(fetch(List.copyOf(requested)), requested);

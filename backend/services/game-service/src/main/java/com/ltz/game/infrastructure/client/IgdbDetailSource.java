@@ -194,7 +194,7 @@ public class IgdbDetailSource implements GameDetailSource {
                 new TypeReference<List<IgdbResponses.ExternalGame>>() { });
         if (rows.size() >= IGDB_PAGE_LIMIT) {
             // Sınıra ulaşan yanıt kesilmiş olabilir; eksik satırla belirsizlik tespiti güvenilir olmaz.
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         java.util.Map<String, Set<Long>> byUid = new java.util.HashMap<>();
         Set<String> requested = Set.copyOf(ids);
@@ -217,7 +217,7 @@ public class IgdbDetailSource implements GameDetailSource {
                     EXTERNAL_GAMES_QUERY + steamSource() + " & game = (" + list + LIST_LIMIT + IGDB_PAGE_LIMIT + ";",
                     new TypeReference<List<IgdbResponses.ExternalGame>>() { });
             if (rows.size() >= IGDB_PAGE_LIMIT) {
-                throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
             for (IgdbResponses.ExternalGame row : rows) {
                 if (row != null && row.game() != null && row.uid() != null && STEAM_APP_ID.matcher(row.uid()).matches()) {
@@ -255,7 +255,7 @@ public class IgdbDetailSource implements GameDetailSource {
             List<Long> ids = rows.stream().filter(row -> row != null && row.id() != null && "steam".equalsIgnoreCase(row.name()))
                     .map(IgdbResponses.Source::id).distinct().toList();
             if (ids.size() != 1) {
-                throw new ProviderException(ids.isEmpty() ? "INVALID_PROVIDER_RESPONSE" : "AMBIGUOUS_PROVIDER_MAPPING");
+                throw new ProviderException(ids.isEmpty() ? ProviderException.INVALID_PROVIDER_RESPONSE : "AMBIGUOUS_PROVIDER_MAPPING");
             }
             steamSourceId = ids.getFirst();
         }

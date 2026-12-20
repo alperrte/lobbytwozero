@@ -114,8 +114,8 @@ public class GameAchievementSyncService {
         }
         if ("PROVIDER_REQUEST_REJECTED".equals(error.code())) delay = Duration.ofDays(7);
         Instant now = clock.instant();
-        if ("RATE_LIMITED".equals(error.code()) || "PROVIDER_ACCESS_DENIED".equals(error.code())
-                || "PROVIDER_UNAVAILABLE".equals(error.code()) || "PROVIDER_TRANSPORT_ERROR".equals(error.code())) {
+        if (ProviderException.RATE_LIMITED.equals(error.code()) || "PROVIDER_ACCESS_DENIED".equals(error.code())
+                || ProviderException.PROVIDER_UNAVAILABLE.equals(error.code()) || ProviderException.PROVIDER_TRANSPORT_ERROR.equals(error.code())) {
             pausedUntil = now.plus(delay);
         }
         Instant nextAttempt = now.plus(delay);

@@ -1,5 +1,6 @@
 package com.ltz.review.infrastructure.persistence.repository;
 
+import com.ltz.review.domain.entity.ReviewStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -70,7 +71,7 @@ public class UserSummaryOutbox {
 
     /** Gönderim anındaki görünür inceleme sayısı (yalnız VISIBLE; silinen sayılmaz). */
     public int visibleCount(UUID userId) {
-        return Objects.requireNonNull(jdbc.sql("SELECT count(*) FROM reviews WHERE user_id = ? AND status = 'VISIBLE'").param(userId)
+        return Objects.requireNonNull(jdbc.sql("SELECT count(*) FROM reviews WHERE user_id = ? AND status = ?").param(userId).param(ReviewStatus.VISIBLE)
                 .query(Integer.class).single());
     }
 

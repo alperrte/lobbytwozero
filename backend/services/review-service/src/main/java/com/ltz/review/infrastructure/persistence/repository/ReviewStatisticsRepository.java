@@ -1,5 +1,6 @@
 package com.ltz.review.infrastructure.persistence.repository;
 
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.GameReviewStatisticsResponse;
 import com.ltz.review.api.dto.response.GameReviewStatisticsResponse.Bucket;
 import com.ltz.review.api.dto.response.GameReviewStatisticsResponse.Ratings;
@@ -35,10 +36,10 @@ public class ReviewStatisticsRepository {
                      FROM generate_series(1, 10) AS s(rating)
                      LEFT JOIN (SELECT ceil(rating)::int AS rating, count(*) AS users FROM game_ratings WHERE game_id = :game GROUP BY ceil(rating)) d
                        ON d.rating = s.rating)::bigint[] AS distribution,
-                  (SELECT count(*) FROM reviews WHERE game_id = :game AND status = 'VISIBLE') AS active_reviews,
+                  (SELECT count(*) FROM reviews WHERE game_id = :game AND status = '%s') AS active_reviews,
                   (SELECT count(*) FROM game_recommendations WHERE game_id = :game AND recommended) AS recommended,
                   (SELECT count(*) FROM game_recommendations WHERE game_id = :game AND NOT recommended) AS not_recommended
-                """).param("game", gameId).query((rs, row) -> {
+                """.formatted(ReviewStatus.VISIBLE)).param("game", gameId).query((rs, row) -> {
                     long recommended = rs.getLong("recommended");
                     long notRecommended = rs.getLong("not_recommended");
                     long total = recommended + notRecommended;

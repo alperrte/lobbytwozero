@@ -1,5 +1,6 @@
 package com.ltz.review.application.service;
 
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.ReviewResponse;
 import com.ltz.review.application.mapper.ReviewMapper;
 import com.ltz.review.domain.entity.Review;
@@ -16,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReviewWriter {
-    private static final String DELETED = "DELETED";
 
     private final ReviewRepository reviews;
     private final AccountWriteLock accounts;
@@ -37,7 +37,7 @@ public class ReviewWriter {
     public ReviewResponse create(UUID userId, UUID gameId, String body) {
         accounts.requireWritable(userId);
         identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
-        if (reviews.existsByUserIdAndGameIdAndStatusNot(userId, gameId, DELETED))
+        if (reviews.existsByUserIdAndGameIdAndStatusNot(userId, gameId, ReviewStatus.DELETED))
             throw new ReviewException(409, "Bu oyun için zaten aktif incelemeniz var.");
         var review = reviews.saveAndFlush(new Review(userId, gameId, body, now()));
         outbox.touch(userId, now());
@@ -48,8 +48,8 @@ public class ReviewWriter {
     public ReviewResponse update(UUID userId, UUID reviewId, long version, String body) {
         accounts.requireWritable(userId);
         var review = owned(userId, reviewId);
-        if (DELETED.equals(review.getStatus())) throw new ReviewException(404, "İnceleme bulunamadı.");
-        if (!"VISIBLE".equals(review.getStatus())) throw moderated();
+        if (ReviewStatus.DELETED.equals(review.getStatus())) throw new ReviewException(404, "İnceleme bulunamadı.");
+        if (!ReviewStatus.VISIBLE.equals(review.getStatus())) throw moderated();
         if (review.getVersion() != version) throw new ReviewException(409, "İnceleme sürümü güncel değil.");
         review.edit(body, now());
         reviews.flush();
@@ -67,12 +67,13 @@ public class ReviewWriter {
         accounts.requireWritable(userId);
         if (version < 0) throw new ReviewException(400, "Sürüm negatif olamaz.");
         var review = owned(userId, reviewId);
-        if (DELETED.equals(review.getStatus())) return;
+        if (ReviewStatus.DELETED.equals(review.getStatus())) return;
         // ARCHIVED kalıcı moderasyondur: yazar silerek kanıtı yok edemez. HIDDEN geri alınabilir ve yazar tarafından silinebilir.
-        if ("ARCHIVED".equals(review.getStatus())) throw moderated();
+        if (ReviewStatus.ARCHIVED.equals(review.getStatus())) throw moderated();
         if (review.getVersion() != version) throw new ReviewException(409, "İnceleme sürümü güncel değil.");
         review.remove(now());
         reviews.flush();
+        // İnceleme, beğeniler ve profil özeti işareti aynı transaction’da güncellenir.
         likes.removeForReview(reviewId);
         outbox.touch(userId, now());
     }

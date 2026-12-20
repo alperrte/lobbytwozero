@@ -65,7 +65,7 @@ public class GameDetailRefreshService {
                 .findFirst().orElseThrow(GameNotFoundException::new);
         try {
             GameProvider.Details details = provider.details(reference.getExternalId());
-            if (details == null) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            if (details == null) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             applyFetched(game, details);
             return "REFRESHED";
         } catch (ProviderException error) {

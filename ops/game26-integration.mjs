@@ -193,8 +193,8 @@ async function kill(key) {
 }
 
 // Game'in başlatma bağımsız değişkenleri; participants varsayılanı application.properties'tedir (altı katılımcı).
-const gameArgs = ({ enabled = true, worker = true, extra = [] } = {}) => [`--ltz.game.identity.coordination.enabled=${enabled}`,
-  `--ltz.game.identity.coordination.worker=${worker}`, '--ltz.game.identity.coordination.stale-after=PT15S',
+const gameArgs = ({ enabled = true, worker = true, staleAfter = 'PT15S', extra = [] } = {}) => [`--ltz.game.identity.coordination.enabled=${enabled}`,
+  `--ltz.game.identity.coordination.worker=${worker}`, `--ltz.game.identity.coordination.stale-after=${staleAfter}`,
   '--ltz.game.identity.coordination.poll-interval=PT2S', '--ltz.game.identity.coordination.max-backoff=PT4S',
   '--ltz.game.rating.sync.enabled=false', ...extra];
 const resolverArgs = name => [`--ltz.${name}.game-identity.resolver.initial-delay=PT2S`, `--ltz.${name}.game-identity.resolver.poll-interval=PT2S`,
@@ -762,21 +762,33 @@ async function groupConcurrency() {
     {
       const { gameId: source, appId } = await newGame('IT Yazma-hazırlık', { steam: true });
       const target = (await newGame('IT Yazma-hazırlık hedef')).gameId;
+      await restart('game', { staleAfter: 'PT45S', extra: ['--ltz.game.identity.coordination.read-timeout=12s'] });
+      proxies.review.release(); // önceki bölümlerden kalan tutulu istekler bu senaryonun tutma sayacını doldurmasın
       proxies.review.rule(/prepare/, 'delayResponse');
       const pending = reassign(appId, source, target);
-      check('G1 prepare ortasında (review tutuluyor)', (await tryWait(async () => proxies.review.held() >= 1, 'review tutuldu', 60000)) === true);
-      const lib = await makeReference('library', source, accounts.userB);
-      const ev = await makeReference('event', source, accounts.userB);
-      const lf = await makeReference('lfp', source, accounts.userB);
-      const co = await makeReference('community', source, accounts.userB);
-      check('G1 hazırlanmış katılımcılara eşzamanlı yazma 409 GAME_IDENTITY_OPERATION_IN_PROGRESS (library, event, lfp)', [lib, ev, lf].every(x => x.response.status === 409 && /GAME_IDENTITY_OPERATION_IN_PROGRESS/.test(x.response.text)), `${lib.response.status} ${ev.response.status} ${lf.response.status}`);
-      void co; // Community henüz hazırlanmamış olabilir; yazma sonucu hazırlığı etkileyebilir (aşağıdaki sonuç bunu kabul eder).
-      proxies.review.release();
-      const done = await pending;
-      const committedOrRejected = done.status === 200 ? 'COMMITTED' : (done.status === 409 ? 'REJECTED' : 'OTHER');
-      check('G1 hazırlık, eşzamanlı yazmadan sonra tutarlı sonuçlanır (200 ya da 409 GAME_REFERENCES_EXIST)', committedOrRejected !== 'OTHER', `${done.status} ${done.text}`);
-      clearProxies();
-      if (done.json?.operationId) await waitAcked(done.json.operationId, 60000);
+      try {
+        const held = await tryWait(async () => proxies.review.held() >= 1, 'review tutuldu', 60000);
+        check('G1 son prepare yanıtı tutuluyor', held === true);
+        // Katılımcılar paralel hazırlanır; yazma denemesi ancak üçü de PREPARED olduktan sonra anlamlıdır.
+        await tryWait(async () => (await Promise.all(['library', 'event', 'lfp'].map(p => preparedBlocks(p, source)))).every(count => count === 1), 'katılımcılar hazırlandı', 30000);
+        const participants = ['library', 'event', 'lfp'];
+        const prepared = await Promise.all(participants.map(p => preparedBlocks(p, source)));
+        check('G1 yazma denemesi öncesi katılımcılar PREPARED', prepared.every(count => count === 1), prepared.join(' '));
+        const writes = await Promise.all(participants.map(p => makeReference(p, source, accounts.userB)));
+        check('G1 hazırlanmış katılımcılara eşzamanlı yazma 409 GAME_IDENTITY_OPERATION_IN_PROGRESS (library, event, lfp)',
+          writes.every(({ response }) => response.status === 409 && /GAME_IDENTITY_OPERATION_IN_PROGRESS/.test(response.text)),
+          writes.map(({ response }) => response.status).join(' '));
+      } finally {
+        proxies.review.release();
+        try {
+          const done = await pending;
+          check('G1 engellenen yazmalar eşlemeyi bozmaz; operasyon COMMITTED', done.status === 200 && done.json?.state === 'COMMITTED', `${done.status} ${done.text}`);
+          if (done.json?.operationId) await waitAcked(done.json.operationId, 60000);
+        } finally {
+          clearProxies();
+          await restart('game');
+        }
+      }
     }
     {
       const { gameId: source, appId } = await newGame('IT Aynı kaynak', { steam: true });
@@ -929,14 +941,15 @@ async function groupUpgrade() {
       const port = await freePort();
       const query = statement => run('docker', ['exec', dbId, 'psql', '-U', 'fixture', '-d', db, '-v', 'ON_ERROR_STOP=1', '-tA', '-c', statement]);
       const start = async extra => {
-        const running = spawnJava(service, { ...baseEnv, ...dbName, ...(service === 'game' ? {} : {}) }, [...extra, '--ltz.game.rating.sync.enabled=false'], port);
+        const running = spawnJava(service, { ...baseEnv, ...dbName }, [...extra, '--ltz.game.rating.sync.enabled=false'], port);
         processes[`up-${service}`] = running;
         await waitFor(async () => {
-          if (running.failed || running.child.exitCode !== null) throw new Error(`${service} yükseltme başlatması başarısız: ${running.output.slice(-1500)}`);
+          if (running.failed || running.child.exitCode !== null) throw new Error(`${service} yükseltme başlatması başarısız: ${running.output}`);
           try { return (await fetch(`http://127.0.0.1:${port}/actuator/health`, { signal: AbortSignal.timeout(2000) })).status === 200; } catch { return false; }
         }, `${service} up`, 180000);
       };
-      await start([`--spring.flyway.target=${plan.before}`]);
+      // Eski şemayı güncel JPA modeliyle doğrulamak yerine yalnız Flyway ile kur.
+      await start([`--spring.flyway.target=${plan.before}`, '--spring.jpa.hibernate.ddl-auto=none']);
       await kill(`up-${service}`);
       const versionBefore = Number(await query("SELECT max(version::int) FROM flyway_schema_history WHERE success"));
       check(`J1 ${service}: GAME-26 öncesi şema V${plan.before} (başlangıç sürümü)`, versionBefore === plan.before, String(versionBefore));
@@ -945,8 +958,8 @@ async function groupUpgrade() {
       const checksums = await query("SELECT version || ':' || checksum FROM flyway_schema_history WHERE success ORDER BY installed_rank");
       const keepBefore = await query(plan.keep);
       await start([]);
-      const versionAfter = Number(await query("SELECT max(version::int) FROM flyway_schema_history WHERE success"));
-      check(`J2 ${service}: yükseltme sonrası V${plan.after} uygulandı, Flyway doğrulaması ve ORM validate ile servis açıldı`, versionAfter === plan.after, String(versionAfter));
+      const applied = await query(`SELECT count(*) FROM flyway_schema_history WHERE version = '${plan.after}' AND success`);
+      check(`J2 ${service}: yükseltme sonrası V${plan.after} uygulandı, Flyway doğrulaması ve ORM validate ile servis açıldı`, applied === '1');
       const checksumsAfter = await query("SELECT version || ':' || checksum FROM flyway_schema_history WHERE success ORDER BY installed_rank");
       check(`J3 ${service}: eski migration sağlama toplamları değişmedi`, checksumsAfter.startsWith(checksums), '');
       check(`J3 ${service}: örnek veri korundu`, (await query(plan.keep)) === keepBefore || plan.sample === null, `${keepBefore} -> ${await query(plan.keep)}`);

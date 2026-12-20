@@ -120,5 +120,5 @@ final class SteamAchievementPayload {
         }
     }
 
-    private static ProviderException invalid() { return new ProviderException("INVALID_PROVIDER_RESPONSE"); }
+    private static ProviderException invalid() { return new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE); }
 }

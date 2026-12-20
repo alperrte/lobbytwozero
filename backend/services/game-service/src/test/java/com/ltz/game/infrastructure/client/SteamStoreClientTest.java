@@ -1,5 +1,6 @@
 package com.ltz.game.infrastructure.client;
 
+import java.net.SocketTimeoutException;
 import com.ltz.game.application.port.GameProvider;
 import com.ltz.game.domain.enums.LanguageSupportStatus;
 import com.ltz.game.domain.exception.ProviderException;
@@ -16,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -84,6 +86,13 @@ class SteamStoreClientTest {
         server.expect(method(HttpMethod.GET)).andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
         assertEquals("INVALID_PROVIDER_RESPONSE", assertThrows(ProviderException.class, () -> client.details("3")).code());
         assertEquals("INVALID_PROVIDER_REQUEST", assertThrows(ProviderException.class, () -> client.details("0; drop")).code());
+    }
+
+    @Test void appDetailsTimeoutIsReportedAsTransportFailure() {
+        server.expect(method(HttpMethod.GET)).andRespond(withException(new SocketTimeoutException()));
+        var error = assertThrows(ProviderException.class, () -> client.details("42"));
+        assertEquals("PROVIDER_TRANSPORT_ERROR", error.code());
+        server.verify();
     }
 
     @Test void requestsAreSpacedByTheMinimumInterval() {

@@ -65,7 +65,7 @@ public class SteamStoreClient implements StoreDetailSource {
             Thread.sleep(millis);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
 
@@ -77,15 +77,15 @@ public class SteamStoreClient implements StoreDetailSource {
         try {
             body = client.get().uri("/api/appdetails?appids={id}&cc=us&l=english", appId).exchange((request, response) -> {
                 int status = response.getStatusCode().value();
-                if (status == 429 || status == 403) throw new ProviderException("RATE_LIMITED", Duration.ofMinutes(5));
-                if (status >= 500) throw new ProviderException("PROVIDER_UNAVAILABLE");
+                if (status == 429 || status == 403) throw new ProviderException(ProviderException.RATE_LIMITED, Duration.ofMinutes(5));
+                if (status >= 500) throw new ProviderException(ProviderException.PROVIDER_UNAVAILABLE);
                 if (status != 200) throw new ProviderException("PROVIDER_REQUEST_REJECTED");
                 byte[] bytes = response.getBody().readNBytes((int) MAX_BODY + 1);
-                if (bytes.length > MAX_BODY) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                if (bytes.length > MAX_BODY) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                 return bytes;
             });
         } catch (RestClientException _) {
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
         return parse(appId, body);
     }
@@ -101,13 +101,13 @@ public class SteamStoreClient implements StoreDetailSource {
         try {
             root = JSON.readTree(body);
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         JsonNode entry = root == null ? null : root.get(appId);
-        if (entry == null || !entry.isObject() || !entry.has("success")) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        if (entry == null || !entry.isObject() || !entry.has("success")) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         if (!entry.get("success").asBoolean(false)) return Optional.empty();
         JsonNode data = entry.get("data");
-        if (data == null || !data.isObject()) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        if (data == null || !data.isObject()) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         return Optional.of(new StoreDetails(text(data, "type"), ProviderCoverPolicy.steamHeader(text(data, "header_image")),
                 names(data.get("developers")), names(data.get("publishers")), languages(text(data, "supported_languages")), fullGameAppId(data)));
     }

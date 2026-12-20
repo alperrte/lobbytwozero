@@ -180,10 +180,10 @@ final class SteamStoreBrowse {
             JsonNode root = JSON.readTree(body);
             items = root == null ? null : root.path("response").path("store_items");
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         if (items == null || !items.isArray()) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         return items;
     }

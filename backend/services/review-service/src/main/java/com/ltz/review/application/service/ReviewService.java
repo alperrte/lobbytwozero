@@ -1,5 +1,7 @@
 package com.ltz.review.application.service;
 
+import com.ltz.review.domain.entity.ReviewTextLimits;
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.ReviewPageResponse;
 import com.ltz.review.api.dto.response.ReviewResponse;
 import com.ltz.review.application.mapper.ReviewMapper;
@@ -14,8 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReviewService {
-    private static final String VISIBLE = "VISIBLE";
-    private static final String DELETED = "DELETED";
 
     private final GameCatalogPort games;
     private final ReviewWriter writer;
@@ -38,8 +38,8 @@ public class ReviewService {
         if (version < 0) throw new ReviewException(400, "Sürüm negatif olamaz.");
         var review = reviews.findById(reviewId).orElseThrow(ReviewService::notFound);
         if (!actor.equals(review.getUserId())) throw new ReviewException(403, "Bu inceleme için yetkiniz yok.");
-        if (DELETED.equals(review.getStatus())) throw notFound();
-        if (!VISIBLE.equals(review.getStatus())) throw new ReviewException(403, "REVIEW_MODERATED", "Bu inceleme moderasyon nedeniyle değiştirilemez.");
+        if (ReviewStatus.DELETED.equals(review.getStatus())) throw notFound();
+        if (!ReviewStatus.VISIBLE.equals(review.getStatus())) throw new ReviewException(403, "REVIEW_MODERATED", "Bu inceleme moderasyon nedeniyle değiştirilemez.");
         games.requireAvailable(review.getGameId());
         return writer.update(actor, reviewId, version, content);
     }
@@ -52,7 +52,7 @@ public class ReviewService {
     public ReviewResponse get(UUID actor, UUID reviewId) {
         // Görünür inceleme herkese, gizli/arşivli inceleme yalnız sahibine okunur (durumu `status` alanında); silinmiş her zaman 404.
         var review = reviews.findById(reviewId)
-                .filter(value -> VISIBLE.equals(value.getStatus()) || (!DELETED.equals(value.getStatus()) && actor.equals(value.getUserId())))
+                .filter(value -> ReviewStatus.VISIBLE.equals(value.getStatus()) || (!ReviewStatus.DELETED.equals(value.getStatus()) && actor.equals(value.getUserId())))
                 .orElseThrow(ReviewService::notFound);
         return ReviewMapper.response(review, actor);
     }
@@ -60,7 +60,7 @@ public class ReviewService {
     /** Kullanıcının bu oyundaki silinmemiş incelemesi (görünür/gizli/arşivli; `status` alanında); yoksa 404. Yalnız yerel okuma. */
     @Transactional(readOnly = true)
     public ReviewResponse mine(UUID actor, UUID gameId) {
-        return reviews.findByUserIdAndGameIdAndStatusNot(actor, gameId, DELETED)
+        return reviews.findByUserIdAndGameIdAndStatusNot(actor, gameId, ReviewStatus.DELETED)
                 .map(review -> ReviewMapper.response(review, actor))
                 .orElseThrow(ReviewService::notFound);
     }
@@ -68,7 +68,7 @@ public class ReviewService {
     /** Kullanıcının tüm oyunlardaki silinmemiş incelemeleri: oluşturulma tarihi azalan, eşitlikte id artan. */
     @Transactional(readOnly = true)
     public ReviewPageResponse mine(UUID actor, int page, int size) {
-        var result = reviews.findByUserIdAndStatusNot(actor, DELETED,
+        var result = reviews.findByUserIdAndStatusNot(actor, ReviewStatus.DELETED,
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))));
         return new ReviewPageResponse(result.map(review -> ReviewMapper.response(review, actor)).getContent(),
                 page, size, result.getTotalElements(), result.getTotalPages());
@@ -77,9 +77,9 @@ public class ReviewService {
     private static ReviewException notFound() { return new ReviewException(404, "İnceleme bulunamadı."); }
 
     static String checkedBody(String body) {
-        if (body == null || body.length() > 5000 || body.codePoints().allMatch(value -> Character.isWhitespace(value) || Character.isSpaceChar(value))
+        if (body == null || body.length() > ReviewTextLimits.MAX_BODY_LENGTH || body.codePoints().allMatch(value -> Character.isWhitespace(value) || Character.isSpaceChar(value))
                 || body.codePoints().anyMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t'))
-            throw new ReviewException(400, "İnceleme 1–5000 karakter düz metin olmalıdır.");
+            throw new ReviewException(400, "İnceleme 1–" + ReviewTextLimits.MAX_BODY_LENGTH + " karakter düz metin olmalıdır.");
         return body.strip();
     }
 }

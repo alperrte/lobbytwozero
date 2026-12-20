@@ -1,5 +1,6 @@
 package com.ltz.review.application.service;
 
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.ReviewLikeResponse;
 import com.ltz.review.domain.entity.Review;
 import com.ltz.review.domain.exception.ReviewException;
@@ -47,7 +48,7 @@ public class ReviewLikeService {
     }
 
     private static Review visible(Review review) {
-        if (!"VISIBLE".equals(review.getStatus())) throw missing();
+        if (!ReviewStatus.VISIBLE.equals(review.getStatus())) throw missing();
         return review;
     }
 

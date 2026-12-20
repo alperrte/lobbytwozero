@@ -45,6 +45,7 @@ public class LibrarySummaryRelay {
                 Counts counts = outbox.counts(claim.userId());
                 publisher.publish(claim.userId(), Math.toIntExact(counts.total()), Math.toIntExact(counts.completed()),
                         Math.toIntExact(counts.favorite()));
+                // Teslim sırasında yeni bir değişiklik gelmişse eski sıra numarası onun işaretini silemez.
                 outbox.acknowledge(claim.userId(), claim.changeSeq());
                 delivered++;
             } catch (RuntimeException error) {

@@ -103,10 +103,10 @@ final class SteamStoreTypes {
             JsonNode root = JSON.readTree(body);
             tags = root == null ? null : root.path("response").path("tags");
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         if (tags == null || !tags.isArray()) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         Map<Integer, String> result = new LinkedHashMap<>();
         for (JsonNode tag : tags) {

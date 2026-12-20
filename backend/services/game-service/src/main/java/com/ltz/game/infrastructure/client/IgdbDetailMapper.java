@@ -98,7 +98,7 @@ final class IgdbDetailMapper {
             return null;
         }
         if (Math.abs(epochSecond) > MAX_EPOCH_SECOND) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         return Instant.ofEpochSecond(epochSecond).atZone(ZoneOffset.UTC).toLocalDate();
     }

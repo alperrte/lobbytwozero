@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { CookieJar, captureCommand, isolatedEnvironment, requireFreshJar, scrub } from "../../../ops/hardware-auth-e2e.mjs";
+import { CookieJar, captureCommand, isolatedEnvironment, requireFreshJar, scrub } from "../../../ops/dev.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const frontendPort = 5102;

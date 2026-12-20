@@ -245,6 +245,7 @@ public class GameIdentityCoordinator {
 
     private void commit(Operation operation) {
         try {
+            // Eşleme ve kalıcı karar aynı transaction’da yazılır. Katılımcılara teslim bu işlemden sonra yapılır.
             transaction.executeWithoutResult(_ -> commitLocal(operation.operationId()));
         } catch (AbortDecision abort) {
             abort(operation.operationId(), abort.reason);

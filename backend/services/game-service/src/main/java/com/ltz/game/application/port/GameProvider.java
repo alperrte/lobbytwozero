@@ -1,5 +1,6 @@
 package com.ltz.game.application.port;
 
+import com.ltz.game.domain.exception.ProviderException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -79,7 +80,7 @@ public interface GameProvider {
         public StorePrice {
             if (finalCents < 0 || finalCents > 9_999_999_999L || originalCents < finalCents || originalCents > 9_999_999_999L
                     || discountPercent < 0 || discountPercent > 100) {
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
         }
     }
@@ -154,7 +155,7 @@ public interface GameProvider {
     record RelationEvidence(Integer providerGameType, ParentState parentState, String parentExternalId) {
         public RelationEvidence {
             if (parentState == null || (parentState == ParentState.LINKED) != (parentExternalId != null)) {
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
         }
     }
@@ -174,10 +175,10 @@ public interface GameProvider {
             categories = categories == null ? java.util.List.of() : java.util.List.copyOf(categories);
             tags = tags == null ? java.util.List.of() : java.util.List.copyOf(tags);
             if (providerType == null && releaseDate == null && genres.isEmpty() && platforms.isEmpty() && categories.isEmpty() && tags.isEmpty()) {
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
             if (providerType != null && (providerType.isBlank() || providerType.length() > 64)) {
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
         }
     }
@@ -204,7 +205,7 @@ public interface GameProvider {
                     || developers.stream().anyMatch(java.util.Objects::isNull)
                     || publishers.stream().anyMatch(java.util.Objects::isNull)
                     || languages.stream().anyMatch(java.util.Objects::isNull))
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             developers = Set.copyOf(developers);
             publishers = Set.copyOf(publishers);
             languages = List.copyOf(languages);
@@ -217,7 +218,7 @@ public interface GameProvider {
                     .anyMatch(name -> name.isBlank() || name.length() > 256)
                     || (providerType != null && providerType.length() > 64)
                     || (coverUrl != null && !com.ltz.game.application.service.ProviderCoverPolicy.accepts(coverUrl))) {
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
         }
     }
@@ -231,7 +232,7 @@ public interface GameProvider {
         public LanguageSupport {
             if (languageCode == null || !languageCode.matches("[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}")
                     || interfaceSupport == null || audioSupport == null || subtitleSupport == null)
-                throw new com.ltz.game.domain.exception.ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new com.ltz.game.domain.exception.ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
     }
     default void require(Capability capability) {

@@ -196,6 +196,7 @@ public class GamePriceService {
             run.ids=batch.stream().map(GamePriceRepository.Candidate::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
             var result=failures.refreshOrIsolate(owner,market,batch,run.ids,itad,(part,partIds) -> refreshBatch(owner,market,part,partIds,itad,false,run.timing));
             run.done+=result.refreshed();
+            // Kiralama el değiştirdiyse eski işçi kalan grupları yenilemeden turu bırakır.
             more=!result.leaseLost();
             if(result.wholeBatchCode()!=null) throw new ProviderException(result.wholeBatchCode(),PriceFailurePolicy.WHOLE_BATCH_BACKOFF);
         }

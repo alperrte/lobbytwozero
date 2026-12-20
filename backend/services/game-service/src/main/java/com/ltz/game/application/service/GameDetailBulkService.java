@@ -124,6 +124,7 @@ public class GameDetailBulkService {
     private int fetchAndApplyRefresh(List<GameExternalReferenceRepository.ClassificationRow> rows, Instant now) {
         Map<String, GameProvider.Details> found;
         try {
+            // Sağlayıcı çağrısı yazma transaction’ından önce yapılır. Ağ beklerken oyun satırları kilitli kalmaz.
             found = provider.bulkDetails(rows.stream().map(row -> row.getExternalId()).toList());
         } catch (ProviderException error) {
             refreshFailures = Math.min(refreshFailures + 1, 6);
@@ -146,6 +147,7 @@ public class GameDetailBulkService {
                     || game.getDetailsFailureCount() != 0 || game.getDetailsLastErrorCode() != null) continue;
             GameProvider.Details details = found.get(row.getExternalId());
             if (details == null) {
+                // Bu oyun için yeni kanıt gelmediyse son bilinen detayı koru ve tekrar sorgu zamanını ilerlet.
                 refresh.markRefreshChecked(game, ttl);
                 refreshedWithoutEvidence++;
             } else {

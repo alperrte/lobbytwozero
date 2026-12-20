@@ -1,5 +1,6 @@
 package com.ltz.game.application.service;
 
+import com.ltz.game.domain.GameBatchLimits;
 import com.ltz.game.api.dto.response.GameBatchResponse;
 import com.ltz.game.api.dto.response.GameCardResponse;
 import com.ltz.game.infrastructure.persistence.repository.GameBatchRepository;
@@ -17,12 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service @RequiredArgsConstructor @Transactional(readOnly = true)
 public class GameBatchService {
-    static final int MAX_IDS = 50;
     private final GameBatchRepository repository;
 
     public GameBatchResponse cards(List<UUID> requested) {
-        if (requested == null || requested.isEmpty() || requested.size() > MAX_IDS || requested.stream().anyMatch(java.util.Objects::isNull))
+        if (requested == null || requested.isEmpty() || requested.size() > GameBatchLimits.MAX_IDS || requested.stream().anyMatch(java.util.Objects::isNull))
             throw new IllegalArgumentException("Geçersiz toplu istek.");
+        // İstek sınırı ham listeye uygulanır. Yanıt, her kimliğin ilk görüldüğü sırayı izler.
         LinkedHashSet<UUID> ids = new LinkedHashSet<>(requested);
         Map<UUID, GameCardResponse> found = repository.cards(ids);
         return new GameBatchResponse(ids.stream().map(found::get).filter(java.util.Objects::nonNull).toList(),

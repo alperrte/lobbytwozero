@@ -16,6 +16,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RatingRepository {
     private static final String RATING = "rating";
+    // İlk sayfada alınan zaman sınırı sonradan eklenen puanları dışarıda tutar.
+    // Mevcut puanlar güncellenir veya silinirse değişiklik sonraki okumaya yansır.
     private static final String PAGE_SELECT = """
             SELECT game_id, rating, ceil(rating)::int AS bucket, updated_at FROM game_ratings
             WHERE user_id = :owner AND created_at < :before""";

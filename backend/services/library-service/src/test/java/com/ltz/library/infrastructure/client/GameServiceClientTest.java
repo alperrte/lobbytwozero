@@ -1,5 +1,6 @@
 package com.ltz.library.infrastructure.client;
 
+import com.ltz.library.application.port.GameCatalogLimits;
 import com.ltz.library.domain.exception.CatalogUnavailableException;
 import com.ltz.library.domain.exception.GameUnavailableException;
 import java.io.IOException;
@@ -39,6 +40,13 @@ class GameServiceClientTest {
                 .andExpect(content().json("{\"gameIds\":[\"" + GAME + "\"]}"))
                 .andRespond(withSuccess("{\"items\":[{\"gameId\":\"" + GAME + "\",\"title\":\"Test\"}],\"unavailable\":[]}", MediaType.APPLICATION_JSON));
         client.requireAvailable(GAME);
+        server.verify();
+    }
+
+    @Test void batchSizeLimitMatchesTheGameContractAndOversizedBatchesAreRejectedLocally() {
+        assertEquals(50, GameCatalogLimits.MAX_BATCH_IDS);
+        var oversized = java.util.stream.Stream.generate(UUID::randomUUID).limit(GameCatalogLimits.MAX_BATCH_IDS + 1L).toList();
+        assertThrows(IllegalArgumentException.class, () -> client.summaries(oversized));
         server.verify();
     }
 
