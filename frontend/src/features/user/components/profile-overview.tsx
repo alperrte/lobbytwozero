@@ -79,6 +79,7 @@ export function ProfileOverview({
   );
 }
 
+/** Steam bağlantı durumu satırı; bağlıysa yeşil, değilse gri işaret. */
 function SteamRow({ steam }: { steam: SteamLink | null }) {
   const t = useTranslations("Profile.steam");
   const tone = steam?.linked ? "bg-success" : "bg-text-secondary";

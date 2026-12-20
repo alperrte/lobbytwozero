@@ -77,6 +77,7 @@ export type MyParticipation = {
   cancelled: boolean;
 };
 
+/** Bilgisayar türü (Hardware servisi kodları). */
 export type ComputerType = "DESKTOP" | "LAPTOP" | "OTHER";
 
 /** `GET /api/v1/hardware/profiles/statistics`. Kapasite yalnız kayıtlı değerlerin toplamıdır; eksikler ayrı sayılır. */
@@ -90,6 +91,7 @@ export type HardwareSummary = {
   storageUnitsWithoutCapacity: number;
 };
 
+/** Bir performans ölçümünün özeti: oturum sayısı ve ortalama/en düşük/en yüksek değer (yoksa `null`). */
 export type PerformanceMetric = {
   metric: string;
   unit: string | null;

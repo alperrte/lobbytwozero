@@ -6,7 +6,9 @@ import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { cn } from "@/shared/utils/cn";
 
+/** Seçicideki bir seçenek; `group` verilirse seçenek o grubun başlığı altında listelenir. */
 export type PickerOption = { code: string; label: string; group?: string };
+/** Seçenek grubu: kimlik ve görünen başlık. */
 export type PickerGroup = { id: string; label: string };
 
 /**

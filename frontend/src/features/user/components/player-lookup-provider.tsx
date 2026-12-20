@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PlayerLookupContext, type PlayerLookup } from "@/shared/providers/player-lookup-context";
 import { normalizeSearch, searchPlayers } from "../services/players-api";
 
+/** Arama sonucunu navbar'ın beklediği kısa biçime çevirir (ad yoksa kullanıcı adı). */
 const lookup: PlayerLookup = {
   normalize: normalizeSearch,
   async search(term, signal) {

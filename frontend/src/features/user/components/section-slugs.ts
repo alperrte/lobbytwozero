@@ -19,6 +19,7 @@ const TURKISH_SLUGS = {
 /** Bölüm anahtarı; İngilizce çapa adıyla aynıdır. */
 export type SectionKey = keyof typeof TURKISH_SLUGS;
 
+/** Tüm bölüm anahtarları (adresteki çapayı çözmek için). */
 const KEYS = Object.keys(TURKISH_SLUGS) as SectionKey[];
 
 /** Bölümün bu dildeki çapa adı (başında `#` yok). */

@@ -5,11 +5,13 @@ import { ApiHttpError } from "@/shared/lib/api/client";
 import { getMyProfile, getProfileStats, getSteamLink } from "../services/profile-api";
 import type { MyProfile, ProfileStats, SteamLink } from "../types/profile.types";
 
+/** Kendi profilinin yükleme durumu; `steam` ve `stats` alınamadıysa `null`. */
 export type MyProfileState =
   | { status: "loading" }
   | { status: "error"; code: string | undefined }
   | { status: "ready"; profile: MyProfile; steam: SteamLink | null; stats: ProfileStats | null };
 
+/** Profille birlikte istenecek ikincil veriler. */
 export type MyProfileExtras = {
   /** Steam bağlantı durumu da alınsın mı. */
   steam?: boolean;

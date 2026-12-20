@@ -10,8 +10,10 @@ import { savePreferences } from "../services/settings-api";
 import { locales, themes, type Preferences, type SettingsLocale, type Theme } from "../types/settings.types";
 import { SaveBar, ChoiceRow, settingsErrorKey, type SaveMessage } from "./settings-parts";
 
+/** Dil adları bilerek çevrilmez: her dil kendi adıyla yazılır ki kullanıcı kendi dilini tanısın. */
 const nativeNames: Record<SettingsLocale, string> = { tr: "Türkçe", en: "English" };
 
+/** Sunucudaki tema değerinin tarayıcıdaki tema tercihine karşılığı. */
 const themeToDevice: Record<Theme, ThemePreference> = { SYSTEM: "system", LIGHT: "light", DARK: "dark" };
 
 /**
