@@ -1,6 +1,6 @@
 import { ApiHttpError, apiRequest, apiRequestBlob, apiUrl } from "@/shared/lib/api/client";
 import { CSRF_PATH } from "@/shared/lib/session/csrf";
-import type { Brand, Campaign, DealComment, DealImage, DealPost, DealPostInput, DealSort, DealLinkPreview, DealVote, DealVoteDirection, CaseColor, CatalogFacets, FilterOptions, Comparison, ComparisonInsights, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewPage, Statistics } from "../types/hardware";
+import type { Brand, Campaign, DealComment, DealImage, DealModerationDetail, DealPost, DealPostInput, DealSort, DealLinkPreview, DealVote, DealVoteDirection, CaseColor, CatalogFacets, FilterOptions, Comparison, ComparisonInsights, ComponentInput, Component, DeviceType, Page, Privacy, Product, Profile, ProfileComparisonItem, ProfileDetail, Review, ReviewModerationDetail, ReviewPage, Statistics } from "../types/hardware";
 
 const base = "/api/v1/hardware";
 const id = encodeURIComponent;
@@ -109,6 +109,9 @@ export const hardwareApi = {
   saveReview: (productId: string, body: { body: string; rating: number | null; reviewVersion?: number }, reviewId?: string) => write<Review>(reviewId ? `/reviews/${id(reviewId)}` : `/catalog/products/${id(productId)}/reviews`, reviewId ? "PUT" : "POST", body),
   deleteReview: (review: Review) => write<void>(`/reviews/${id(review.id)}?reviewVersion=${review.version}`, "DELETE"),
   reportReview: (reviewId: string, body: { reason: string; details?: string }) => write<{ id: string; deliveryStatus: string }>(`/reviews/${id(reviewId)}/reports`, "POST", body),
+  /** Moderatör ayrıntısı (ADMIN|MODERATOR): içerik ve sayfalı raporlar. */
+  moderationReview: (reviewId: string, page: number, signal?: AbortSignal) => read<ReviewModerationDetail>(`/moderation/reviews/${id(reviewId)}?page=${page}&size=20`, signal),
+  moderationDeal: (postId: string, page: number, signal?: AbortSignal) => read<DealModerationDetail>(`/moderation/deals/${id(postId)}?page=${page}&size=20`, signal),
   campaigns: (page: number, productId?: string, signal?: AbortSignal) => read<Page<Campaign>>(`/campaigns${queryString({ page, size: 12, productId })}`, signal),
   campaign: (campaignId: string, signal?: AbortSignal) => read<Campaign>(`/campaigns/${id(campaignId)}`, signal),
   dealPosts: (params: { sort: DealSort; category?: string; q?: string; page: number }, signal?: AbortSignal) => read<Page<DealPost>>(`/deal-posts${queryString({ ...params, size: 12 })}`, signal),

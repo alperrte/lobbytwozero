@@ -6,8 +6,11 @@ import com.ltz.hardware.application.mapper.HardwareDealMapper;
 import com.ltz.hardware.application.port.CurrentActor;
 import com.ltz.hardware.domain.entity.HardwareDealReport;
 import com.ltz.hardware.domain.enums.DealContentStatus;
+import com.ltz.hardware.domain.enums.HardwareModerationTargetType;
+import com.ltz.hardware.domain.event.HardwareModerationEvent;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
+import com.ltz.hardware.infrastructure.messaging.outbox.HardwareModerationOutbox;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareDealCommentRepository;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareDealJdbcRepository;
 import com.ltz.hardware.infrastructure.persistence.repository.HardwareDealReportRepository;
@@ -18,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Gönderi ve yorum raporları. Kullanıcı kendi içeriğini raporlayamaz, aynı içeriği bir kez raporlayabilir
- * (tekrar çakışma) ve yalnız görünür içerik raporlanabilir; yazma hız sınırına tabidir.
+ * (tekrar çakışma) ve yalnız görünür içerik raporlanabilir; yazma hız sınırına tabidir. Gönderi raporu aynı
+ * işlemde yönetim servisine gidecek olayı da yazar; yorum raporları yazmaz.
  */
 @Service
 public class HardwareDealReportService {
@@ -29,10 +33,11 @@ public class HardwareDealReportService {
     private final HardwareDealMapper mapper;
     private final HardwareReviewWriteRepository writes;
     private final CurrentActor actor;
+    private final HardwareModerationOutbox outbox;
 
     public HardwareDealReportService(HardwareDealReportRepository reports, HardwareDealCommentRepository comments,
             HardwareDealPostService postService, HardwareDealJdbcRepository jdbc, HardwareDealMapper mapper,
-            HardwareReviewWriteRepository writes, CurrentActor actor) {
+            HardwareReviewWriteRepository writes, CurrentActor actor, HardwareModerationOutbox outbox) {
         this.reports = reports;
         this.comments = comments;
         this.postService = postService;
@@ -40,6 +45,7 @@ public class HardwareDealReportService {
         this.mapper = mapper;
         this.writes = writes;
         this.actor = actor;
+        this.outbox = outbox;
     }
 
     /** Gönderiyi raporlar: görünür olmalı, yazar kendini raporlayamaz ve aynı kullanıcı aynı gönderiyi bir kez raporlar (tekrar çakışma). */
@@ -51,6 +57,9 @@ public class HardwareDealReportService {
         if (viewer.equals(post.getAuthorId())) throw new IllegalArgumentException("Kendi gönderin raporlanamaz");
         if (reports.existsByPostIdAndReporterIdAndCommentIdIsNull(postId, viewer)) throw new HardwareConflictException();
         var report = reports.saveAndFlush(new HardwareDealReport(postId, null, viewer, request.reason(), request.details()));
+        outbox.append(HardwareModerationEvent.reported(new HardwareModerationEvent.Reported(report.getId(),
+                HardwareModerationTargetType.DEAL_POST, postId, post.getAuthorId(), viewer,
+                report.getReason().name(), report.getDetails(), report.getCreatedAt())));
         jdbc.audit(viewer, "REPORT_POST", postId, "USER_DEAL_POST_REPORTED");
         return mapper.toResponse(report);
     }

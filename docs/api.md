@@ -14043,20 +14043,38 @@ Tüm yanıtlar no-store, private; mutasyonlarda 16 KiB + CSRF korunur.
 Normal raporlar actor 20/dakika; moderasyon actor 60/dakika; socket peer ortak
 120/dakika sınırındadır. X-Forwarded-For güven kaynağı değildir. Body/reason/detail
 HTML olarak işlenmez; log/audit/event'e hedef UGC metni veya ham IP kopyalanmaz.
-V6 rapor/outbox şemasını, V5 review audit'in nihai action CHECK'ini oluşturur.
-Yerel ContentReported/HardwareReviewModerated v1 zarfı actual consumer kontratı değildir.
-Producer/UUID/version/UTC metadata ve gerekli kimlik/enum payload'ı; 4 KiB/event,
-PENDING+FAILED toplamı en fazla 10000. Transaction advisory kilidi kapasite yarışını
-korur. Relay, broker ve uydurma servis URL/token modeli yok; olaylar PENDING kalır.
-Admin/Notification/User-Social gerçek sözleşme ve E2E DEFERRED_CONTRACT / NOT_VERIFIED,
-açık kullanıcı onaylı. Kullanıcı Auth JWT doğrulaması uygulanır; gerçek dış policy
-ve teslim sözleşmesi olmayan akışlar production fail-closed kalır.
+V6 rapor/outbox şemasını, V5 review audit'in action CHECK'ini oluşturur; V203 moderasyon
+teslimini, inbox'ı ve yeni audit action'larını ekler. Broker yoktur: outbox aktarıcısı
+olayları servis token'ıyla (`scope=events:ingest`) hedef servisin `POST /internal/events`
+ucuna gönderir. Zarf: `eventId,eventType,eventVersion=1,occurredAt,producer=hardware-service,
+aggregateId` (hedef kimliği),`payload`. Yük en fazla 4096 karakter; aktif kuyruk (yalnız PENDING)
+en fazla 10000. Deneme hakkı biten ya da kalıcı reddedilen kayıtlar `FAILED` olarak saklanır,
+silinmez, yeniden denenmez ve kotayı tüketmez (2026-12-20 revizyonu). Transaction advisory kilidi
+kapasite yarışını korur.
+
+Üretilen olaylar:
+- `ContentReported` → admin-service (yorum ve kampanya gönderisi raporu; yorum-altı raporu hariç):
+  `{reportId,targetType,targetId,targetAuthorId,reporterId,reason,detail,reportedAt}`.
+- `ModerationDecisionApplied` → admin-service (yorum üzerinde doğrudan verilen karar):
+  `{targetType,targetId,action: HIDE|RESTORE,decidedAt}`.
+- `ContentRemoved` → notification-service (içerik gizlenince sahibine):
+  `{targetType,targetId,ownerId}` + yorumda `productId,productName`, gönderide `dealTitle`.
+  Raporlayan ve moderatör kimliği yoktur.
+- `HardwareReviewModerated` artık üretilmez; V203 bekleyen/başarısız eski kayıtları `UNROUTED` yapar.
+
+`targetType` `HARDWARE_REVIEW` veya `DEAL_POST`. Outbox durumları `PENDING|SENT|FAILED|UNROUTED`.
+Aktarıcı varsayılan 2 sn aralıkla çalışır; 400/422 doğrudan `FAILED`, diğer başarısızlıklar en çok
+12 denemeye kadar artan beklemeyle tekrarlanır, token alınamazsa deneme sayılmaz. Client secret
+tanımlı değilse olaylar `PENDING` kalır. Açılışta, raporu daha önce kuyruğa verilmemiş görünür
+içerikler için `ContentReported` olayları üretilir. Uçtan uca doğrulama beklemededir.
+Kullanıcı Auth JWT doğrulaması uygulanır; gerçek sözleşmesi olmayan dış policy akışları
+production fail-closed kalır.
 
 ### HARDWARE — HW-13 Yorumu raporlama
 
-Durum: IMPLEMENTED — yerel kaynak sözleşmesi; gerçek entegrasyon DEFERRED_CONTRACT
+Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend, Admin (gerçek consumer NOT_VERIFIED)
+Tüketici servisler: Frontend, admin-service (`ContentReported`)
 
 #### Endpoint
 POST /api/v1/hardware/reviews/{reviewId}/reports
@@ -14072,15 +14090,15 @@ reviewId UUID; query yok.
 CreateHardwareReviewReportRequest: reason zorunlu SPAM/HARASSMENT/HATE_SPEECH/SEXUAL_CONTENT/PERSONAL_DATA/OTHER; details opsiyonel 1..500 düz metin. Bilinmeyen alan, boş/zararlı details reddedilir.
 
 #### Response
-201 HardwareReviewReportResponse: id,reviewId,reason,details,createdAt,outboxStatus=PENDING,deliveryStatus=NOT_DELIVERED. Location /api/v1/hardware/review-reports/{id}. Reporter/author UUID ve hedef metni dönmez. Doğal (reviewId,reporterId) tekilliği; tekrar 409, ikinci event/audit yok.
+201 HardwareReviewReportResponse: id,reviewId,reason,details,createdAt,outboxStatus=PENDING,deliveryStatus=NOT_DELIVERED (oluşturma yanıtında her zaman; teslim sonucu rapor okuma ucunda görülür). Location /api/v1/hardware/review-reports/{id}. Reporter/author UUID ve hedef metni dönmez. Doğal (reviewId,reporterId) tekilliği; tekrar 409, ikinci event/audit yok. Rapor, aynı işlemde admin kuyruğuna giden `ContentReported` olayını yazar.
 
 #### Hata Durumları
 400 INVALID_REQUEST (self report dahil), 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND, 409 DATA_CONFLICT (tekrar), 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED (Retry-After 60), 503 MODERATION_DELIVERY_UNAVAILABLE (outbox dolu), 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
 
 #### Bağlantı
 HardwareReviewReportService / HardwareReviewModerationService;
-V6__create_hardware_review_reports_and_outbox.sql. Hedef yazara erişim User REVIEW_AUTHOR ile doğrulanır;
-Admin ve Notification teslimi doğrulanmadı. Yerel PENDING kayıt teslim kanıtı değildir.
+V6__create_hardware_review_reports_and_outbox.sql, V203__hardware_moderation_delivery.sql. Hedef yazara erişim User REVIEW_AUTHOR ile doğrulanır;
+Admin teslimi hardware outbox → `POST {ADMIN_SERVICE_URL}/internal/events`. PENDING kayıt teslim kanıtı değildir. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 #### Test Durumu
 UNIT + INTEGRATION — HardwareReviewModerationControllerTest +
@@ -14088,6 +14106,7 @@ SecurityContextHardwareReviewModerationAccessTest. PostgreSQL 17/Flyway V1–V9/
 239 PASS / exit 0, 2026-10-21 18:56:40 +03; JaCoCo 1176/1192=%98,66.
 Permission/IDOR, rollback, doğal tekillik, global kapasite yarışı, orphan/purge,
 stale/concurrent edit ve yalnız PENDING notice testli. Gerçek consumer E2E NOT_VERIFIED.
+Admin teslimi eklemesi için UNIT/slice testleri yazıldı, bu belge görevinde çalıştırılmadı. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 2026-11-06 güncel kabul: Hardware 503 test PASS (29 yeni), coverage %98,98;
 REVIEW_AUTHOR 100'lük batch, eksik/bozuk grup, SQL sayfa/toplam/puan filtresi testli.
@@ -14095,9 +14114,9 @@ Gerçek User runtime sonucu [güncel kayıtta](../docs-hardware/integration/user
 
 ### HARDWARE — HW-13 Kendi raporunun yerel durumunu okuma
 
-Durum: IMPLEMENTED — yerel kaynak sözleşmesi; gerçek entegrasyon DEFERRED_CONTRACT
+Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend, Admin (gerçek consumer NOT_VERIFIED)
+Tüketici servisler: Frontend
 
 #### Endpoint
 GET /api/v1/hardware/review-reports/{reportId}
@@ -14113,15 +14132,15 @@ reportId UUID; query yok.
 Yok.
 
 #### Response
-200 HardwareReviewReportResponse. Gerçek consumer E2E doğrulanmaz. PENDING ise NOT_DELIVERED; yerel SENT/FAILED kaydı dahi NOT_VERIFIED. Event purge edilmişse outboxStatus=NOT_AVAILABLE ve deliveryStatus=NOT_VERIFIED. Event FK ON DELETE SET NULL raporu korur.
+200 HardwareReviewReportResponse. `deliveryStatus` önceki anlamını korur: `outboxStatus` `PENDING` ya da `UNROUTED` ise `NOT_DELIVERED`; `SENT` ve `FAILED` ise `NOT_VERIFIED` (yerel outbox alıcının işlediğini kanıtlamaz). Event purge edilmişse outboxStatus=NOT_AVAILABLE ve deliveryStatus=NOT_VERIFIED. Event FK ON DELETE SET NULL raporu korur.
 
 #### Hata Durumları
 400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED, 404 HARDWARE_NOT_FOUND, 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
 
 #### Bağlantı
 HardwareReviewReportService / HardwareReviewModerationService;
-V6__create_hardware_review_reports_and_outbox.sql. Gerçek servis/DB çağrısı yok;
-Admin ve Notification teslimi doğrulanmadı. Yerel PENDING kayıt teslim kanıtı değildir.
+V6__create_hardware_review_reports_and_outbox.sql, V203__hardware_moderation_delivery.sql. Okuma sırasında servis çağrısı yok;
+durum yerel outbox kaydından gelir. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 #### Test Durumu
 UNIT + INTEGRATION — HardwareReviewModerationControllerTest +
@@ -14129,12 +14148,13 @@ SecurityContextHardwareReviewModerationAccessTest. PostgreSQL 17/Flyway V1–V9/
 239 PASS / exit 0, 2026-10-21 18:56:40 +03; JaCoCo 1176/1192=%98,66.
 Permission/IDOR, rollback, doğal tekillik, global kapasite yarışı, orphan/purge,
 stale/concurrent edit ve yalnız PENDING notice testli. Gerçek consumer E2E NOT_VERIFIED.
+Teslim durumu eşlemesi için testler yazıldı (`HardwareReviewReportMapperTest`), bu belge görevinde çalıştırılmadı.
 
 ### HARDWARE — HW-13 Yetkili kaynak moderasyon detayı
 
-Durum: IMPLEMENTED — yerel kaynak sözleşmesi; gerçek entegrasyon DEFERRED_CONTRACT
+Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend, Admin (gerçek consumer NOT_VERIFIED)
+Tüketici servisler: Frontend (Admin moderasyon ekranı)
 
 #### Endpoint
 GET /api/v1/hardware/moderation/reviews/{reviewId}
@@ -14150,15 +14170,33 @@ reviewId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20; raporlar
 Yok.
 
 #### Response
-200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. Reporter/author UUID ve ham IP dönmez (gömülü `review.authorId` moderasyon yanıtlarında her zaman null'dır). Event status'ları tek bounded sorguyla yüklenir; 25 rapor testinde üç ORM statement + tek JDBC status sorgusu, N+1 yok.
+200 HardwareReviewModerationDetailResponse: review,reports,page,size,totalReports,totalPages. Yetkili kullanıcı HIDDEN hedefi ve rapor details'ını görür; DELETED metni null kalır. `review.product` artık doludur (`{productName,brandName,category}`; ürün bulunamazsa null). Gömülü `review.authorId` her zaman null'dır; ham IP dönmez.
+
+`reports[]` öğesi `{id,reviewId,reporterId,reason,details,status,createdAt,outboxStatus,deliveryStatus}`; `status` `PENDING|RESOLVED|DISMISSED`.
+
+**Geriye uyumlu:** `reviewId`, `outboxStatus` (`PENDING|SENT|FAILED|UNROUTED|NOT_AVAILABLE`) ve `deliveryStatus` (`NOT_DELIVERED|NOT_VERIFIED`) eski anlamlarıyla korunur; `reporterId` ve `status` yalnız eklenmiştir. `deliveryStatus` eşlemesi rapor okuma ucundakiyle aynıdır.
+
+```json
+{
+  "id": "00000000-0000-0000-0000-000000000001",
+  "reviewId": "00000000-0000-0000-0000-000000000003",
+  "reporterId": "00000000-0000-0000-0000-000000000002",
+  "reason": "SPAM",
+  "details": null,
+  "status": "PENDING",
+  "createdAt": "2026-12-20T10:00:00Z",
+  "outboxStatus": "PENDING",
+  "deliveryStatus": "NOT_DELIVERED"
+}
+```
 
 #### Hata Durumları
 400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED, 404 HARDWARE_NOT_FOUND, 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
 
 #### Bağlantı
 HardwareReviewReportService / HardwareReviewModerationService;
-V6__create_hardware_review_reports_and_outbox.sql. Gerçek servis/DB çağrısı yok;
-Admin ve Notification teslimi doğrulanmadı. Yerel PENDING kayıt teslim kanıtı değildir.
+V6__create_hardware_review_reports_and_outbox.sql, V203__hardware_moderation_delivery.sql. Servis çağrısı yok.
+E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 #### Test Durumu
 UNIT + INTEGRATION — HardwareReviewModerationControllerTest +
@@ -14166,12 +14204,13 @@ SecurityContextHardwareReviewModerationAccessTest. PostgreSQL 17/Flyway V1–V9/
 239 PASS / exit 0, 2026-10-21 18:56:40 +03; JaCoCo 1176/1192=%98,66.
 Permission/IDOR, rollback, doğal tekillik, global kapasite yarışı, orphan/purge,
 stale/concurrent edit ve yalnız PENDING notice testli. Gerçek consumer E2E NOT_VERIFIED.
+Geriye uyumlu alanlar `HardwareReviewModerationControllerTest` ve `HardwareReviewReportMapperTest` ile geçici PostgreSQL'de doğrulandı (2026-12-20, PASS). E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 ### HARDWARE — HW-13 Kaynak yorumuna HIDE/RESTORE uygulama
 
-Durum: IMPLEMENTED — yerel kaynak sözleşmesi; gerçek entegrasyon DEFERRED_CONTRACT
+Durum: IMPLEMENTED
 Sorumlu: Alper
-Tüketici servisler: Frontend, Admin (gerçek consumer NOT_VERIFIED)
+Tüketici servisler: Frontend (Admin moderasyon ekranı); admin-service (`ModerationDecisionApplied`), notification-service (`ContentRemoved`)
 
 #### Endpoint
 POST /api/v1/hardware/moderation/reviews/{reviewId}/actions
@@ -14187,15 +14226,15 @@ reviewId UUID; query yok.
 ModerateHardwareReviewRequest: reviewVersion >=0, action HIDE/RESTORE, reason 1..500; hepsi zorunlu. Geçersiz action/rol/userId alanı reddedilir. HIDE VISIBLE->HIDDEN; RESTORE HIDDEN->VISIBLE yalnız aktif üründe. DELETED geri getirilemez.
 
 #### Response
-200 HardwareReviewModerationResponse: review (artan version),noticeEventId,notificationDeliveryStatus=NOT_DELIVERED. Review kilidi/@Version, gerekçeli immutable audit ve PENDING notice aynı transaction'da. HIDDEN yorum normal liste/puan özetinden çıkar; RESTORE geri dahil eder. Outbox doluysa flush edilmiş hedef/audit/quota bile rollback olur.
+200 HardwareReviewModerationResponse: review (artan version),noticeEventId,notificationDeliveryStatus=NOT_DELIVERED (olay henüz teslim edilmemiştir). Review kilidi/@Version, gerekçeli immutable audit ve PENDING olaylar aynı transaction'da. Karar, admin kararlarıyla ortak servisten geçer: HIDE ve RESTORE admin'e `ModerationDecisionApplied` yazar; HIDE ayrıca bekleyen raporları `RESOLVED` yapar ve sahibine `ContentRemoved` yazar. `noticeEventId` HIDE'da `ContentRemoved`, RESTORE'da `ModerationDecisionApplied` olayının kimliğidir. HIDDEN yorum normal liste/puan özetinden çıkar; RESTORE geri dahil eder. Outbox doluysa flush edilmiş hedef/audit/quota bile rollback olur.
 
 #### Hata Durumları
 400 INVALID_REQUEST, 401 AUTHENTICATION_REQUIRED, 403 ACCESS_DENIED/CSRF, 404 HARDWARE_NOT_FOUND (silinmiş/olmayan hedef, RESTORE için arşivli ürün), 409 DATA_CONFLICT (eski sürüm/yanlış transition), 413 REQUEST_TOO_LARGE, 429 RATE_LIMITED, 503 MODERATION_DELIVERY_UNAVAILABLE, 500 INTERNAL_ERROR. ProblemDetail güvenli ve iç detaysızdır.
 
 #### Bağlantı
 HardwareReviewReportService / HardwareReviewModerationService;
-V6__create_hardware_review_reports_and_outbox.sql. Gerçek servis/DB çağrısı yok;
-Admin ve Notification teslimi doğrulanmadı. Yerel PENDING kayıt teslim kanıtı değildir.
+V6__create_hardware_review_reports_and_outbox.sql, V203__hardware_moderation_delivery.sql. Teslim hardware outbox ile
+admin-service ve notification-service `POST /internal/events` uçlarına yapılır. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 #### Test Durumu
 UNIT + INTEGRATION — HardwareReviewModerationControllerTest +
@@ -14203,6 +14242,127 @@ SecurityContextHardwareReviewModerationAccessTest. PostgreSQL 17/Flyway V1–V9/
 239 PASS / exit 0, 2026-10-21 18:56:40 +03; JaCoCo 1176/1192=%98,66.
 Permission/IDOR, rollback, doğal tekillik, global kapasite yarışı, orphan/purge,
 stale/concurrent edit ve yalnız PENDING notice testli. Gerçek consumer E2E NOT_VERIFIED.
+Ortak karar servisi için testler yazıldı, bu belge görevinde çalıştırılmadı. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
+
+### HARDWARE — HW-13/HW-14 Admin moderasyon kararını alma (iç uç)
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: admin-service
+
+#### Endpoint
+POST /internal/events (Gateway'e kapalı)
+
+#### Yetkilendirme
+Auth servis token'ı: `scope=events:ingest`, `sub=svc:admin-service`; zarftaki `producer` da `admin-service` olmalıdır.
+
+#### Path/Query Parameters
+Yok.
+
+#### Request Body
+En fazla 16 KiB; bilinmeyen alan reddedilir. `ModerationActionTaken` v1:
+
+```json
+{
+  "eventId": "00000000-0000-0000-0000-000000000001",
+  "eventType": "ModerationActionTaken",
+  "eventVersion": 1,
+  "occurredAt": "2026-12-20T10:00:00Z",
+  "producer": "admin-service",
+  "aggregateId": "00000000-0000-0000-0000-000000000002",
+  "payload": {
+    "targetType": "HARDWARE_REVIEW",
+    "targetId": "00000000-0000-0000-0000-000000000002",
+    "action": "HIDE",
+    "decidedAt": "2026-12-20T10:00:00Z"
+  }
+}
+```
+
+`targetType` `HARDWARE_REVIEW|DEAL_POST`, `action` `HIDE|RESTORE|DISMISS`; tüm alanlar zorunludur.
+
+#### Response
+200 `{ "eventId": "uuid", "outcome": "PROCESSED | DUPLICATE" }`. Aynı `eventId` tekrar gelirse `DUPLICATE`; olmayan hedef etkisiz `PROCESSED` döner.
+- `HIDE`: görünür içerik gizlenir, bekleyen raporlar kapanır (yorumda `RESOLVED`, gönderide `REVIEWED`) ve sahibine `ContentRemoved` yazılır; zaten gizli/silinmiş içerikte yalnız raporlar kapanır.
+- `RESTORE`: yalnız `HIDDEN` içerik geri açılır. Yorumun ürünü pasif/arşivliyse kalıcı iş kuralı hatasıdır: 422 `HARDWARE_PRODUCT_INACTIVE` döner, yorum `HIDDEN` kalır, olay inbox'a yazılmaz. Admin bu kodu kalıcı ret sayar ve kararı yeniden denemez.
+- `DISMISS`: içerik değişmez; `decidedAt` anına kadar oluşmuş bekleyen raporlar `DISMISSED` olur.
+- Gönderide yalnız gönderinin kendi raporları işlenir; yorum raporları etkilenmez.
+
+#### Hata Durumları
+400 `INVALID_REQUEST` (eksik, fazla ya da geçersiz alan), 401 token yok/geçersiz, 403 yanlış özne, kapsam ya da üretici, 409 `DATA_CONFLICT` (eşzamanlı güncelleme; geçicidir, admin yeniden dener), 413 `REQUEST_TOO_LARGE`, 422 `HARDWARE_PRODUCT_INACTIVE` (pasif ürünün yorumunu `RESTORE`; kalıcı), 422 `UNSUPPORTED_EVENT` (tür/sürüm), 503 `MODERATION_DELIVERY_UNAVAILABLE` (outbox dolu), 500 `INTERNAL_ERROR`.
+
+#### Bağlantı
+Diğer mikroservisler: admin-service → `POST {HARDWARE_SERVICE_URL}/internal/events` (Auth'ta `admin-service → hardware-service` izni `events:ingest`). Migration: `V203__hardware_moderation_delivery.sql`.
+
+#### Test Durumu
+UNIT + INTEGRATION — `HardwareModerationDecisionServiceTest` (karar mantığı, pasif ürün kalıcı reddi) ve `HardwareReviewModerationControllerTest.adminRestoreOfAnArchivedProductsReviewIsAPermanentRejection` (servis token'ıyla 422 `HARDWARE_PRODUCT_INACTIVE`, yorum HIDDEN, inbox boş); geçici PostgreSQL, 2026-12-20 PASS. DEV: bkz. migrations.md V203 DEV notu. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
+
+### HARDWARE — HW-14 Yetkili kampanya gönderisi moderasyon detayı
+
+Durum: IMPLEMENTED
+Sorumlu: Alper
+Tüketici servisler: Frontend (Admin moderasyon ekranı)
+
+#### Endpoint
+GET /api/v1/hardware/moderation/deals/{postId}
+
+#### Yetkilendirme
+Kullanıcı oturumu + `hardware:reviews:moderate` izni (HTTP ve service sınırında). Yanıt `no-store, private`.
+
+#### Path/Query Parameters
+postId UUID; page 0..10000 varsayılan 0; size 1..100 varsayılan 20; raporlar createdAt,id ASC.
+
+#### Request Body
+Yok.
+
+#### Response
+200 HardwareDealModerationDetailResponse. `HIDDEN` gönderi de döner; `DELETED` gönderinin içerik alanları null kalır. `reports[]` yalnız gönderinin kendi raporlarıdır (yorum raporları dahil değil).
+
+```json
+{
+  "id": "00000000-0000-0000-0000-000000000001",
+  "category": "HARDWARE",
+  "title": "string",
+  "body": "string",
+  "sourceName": "string",
+  "sourceUrl": "https://example.com/deal",
+  "oldPrice": 200.00,
+  "newPrice": 150.00,
+  "currency": "TRY",
+  "endsAt": "2026-12-31T00:00:00Z",
+  "status": "VISIBLE",
+  "authorId": "00000000-0000-0000-0000-000000000002",
+  "image": { "width": 800, "height": 600, "mimeType": "image/webp", "version": 0 },
+  "createdAt": "2026-12-20T10:00:00Z",
+  "updatedAt": "2026-12-20T10:00:00Z",
+  "version": 0,
+  "reports": [
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "reporterId": "00000000-0000-0000-0000-000000000004",
+      "reason": "EXPIRED",
+      "details": null,
+      "status": "PENDING",
+      "createdAt": "2026-12-20T11:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalReports": 1,
+  "totalPages": 1
+}
+```
+
+`category` `HARDWARE|SOFTWARE|GAMES|PHONES_TABLETS|CLOTHING|GROCERY|HOME|SERVICES|OTHER`; `currency` `TRY|USD|EUR|GBP`; `status` `VISIBLE|HIDDEN|DELETED`; `image` yoksa null. Rapor `reason` `EXPIRED|WRONG_INFO|SPAM|SUSPICIOUS_LINK|INAPPROPRIATE|OTHER`, `status` `PENDING|REVIEWED|DISMISSED`.
+
+#### Hata Durumları
+400 `INVALID_REQUEST`, 401 `AUTHENTICATION_REQUIRED`, 403 `ACCESS_DENIED`, 404 `HARDWARE_NOT_FOUND`, 500 `INTERNAL_ERROR`.
+
+#### Bağlantı
+Frontend: API Gateway üzerinden. Diğer mikroservisler: -. Karar bu uçtan değil, admin-service karar ucundan verilir.
+
+#### Test Durumu
+NOT IMPLEMENTED — bu uca özel backend testi yok. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 ### HARDWARE — HW-06 Açık onaylı donanım tarama önizlemesi
 
@@ -14783,7 +14943,7 @@ Durum: IMPLEMENTED
 Sorumlu: Alper
 Tüketici servisler: Frontend (Kampanyalar sayfası)
 
-Raporlar kaydedilir (`PENDING`); moderasyon uçları bu görevde yoktur (ayrı/admin görevi).
+Raporlar kaydedilir (`PENDING`). Gönderi raporu ayrıca aynı işlemde `ContentReported` olayı olarak admin moderasyon kuyruğuna gönderilir; karar sonrası durum `REVIEWED` (gizlendi) veya `DISMISSED` (reddedildi) olur. Yorum raporları olay üretmez ve admin kuyruğuna gitmez.
 
 #### Endpoint
 POST /api/v1/hardware/deal-posts/{id}/reports
@@ -14808,14 +14968,15 @@ Authenticated
 - 404: olmayan/görünmez gönderi veya yorum
 - 409: aynı içerik zaten raporlanmış
 - 429: yazma limiti
+- 503: `MODERATION_DELIVERY_UNAVAILABLE` (gönderi raporunda outbox dolu)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
 Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/reports`.
-Diğer mikroservisler: -
+Diğer mikroservisler: admin-service (yalnız gönderi raporu; hardware outbox → `POST /internal/events`).
 
 #### Test Durumu
-INTEGRATION — `HardwareDealPostControllerTest` PASS (self-report 400, tekrar 409).
+INTEGRATION — `HardwareDealPostControllerTest` PASS (self-report 400, tekrar 409). Admin kuyruğuna teslim bu testte kapsanmıyor. DEV'de başlangıç aktarımı bekleyen 6 gönderi raporunu admin'e teslim etti. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01; canlı DEV yığını, 2026-12-20, 5/5).
 
 ### HARDWARE — Kampanya forumu: gönderi görseli
 
@@ -17028,6 +17189,18 @@ Haber bildirimlerinde (`NEWS_UPVOTED`, `NEWS_COMMENTED`; V156, 2026-12-19; sorum
 - `NEWS_UPVOTED`: `POST_UPVOTED` ile aynı birleştirme: aynı haberin okunmamış bildirimi tekrar açılmaz, `actorId` son oy verendir, `count` farklı oy verenlerin sayısıdır. Content her kişinin o habere ilk yukarı oyunda tek olay üretir. Aşağı oy bildirimi yoktur.
 - `NEWS_COMMENTED`: her yorum ve yanıt ayrı bildirimdir (`count` 1). Frontend tıklanınca `/topluluk/haberler/{contentId}?comment={commentId}` açar (`NEWS_UPVOTED` için yalnız haber).
 
+Donanım kaldırma bildirimlerinde (`HARDWARE_REVIEW_REMOVED`, `DEAL_POST_REMOVED`; sorumlu: Alper, V157) `actorId` ve `conversationType` `null`, `count` 1'dir ve ek olarak `hardware` nesnesi gelir (diğer türlerde gövdede yer almaz; boş alanlar yazılmaz):
+- `HARDWARE_REVIEW_REMOVED`: `subjectId` ürün kimliği, `hardware.productName` ürün adı.
+- `DEAL_POST_REMOVED`: `subjectId` kampanya gönderisi kimliği, `hardware.dealTitle` gönderi başlığı.
+```json
+{
+  "hardware": {
+    "productName": "string — yalnız HARDWARE_REVIEW_REMOVED",
+    "dealTitle": "string — yalnız DEAL_POST_REMOVED"
+  }
+}
+```
+
 #### Hata Durumları
 - 400: `INVALID_LIMIT`, `INVALID_CURSOR`, `MALFORMED_REQUEST`
 - 401: Kimlik yok/geçersiz
@@ -17097,7 +17270,7 @@ INTEGRATION PASS
 
 Durum: IMPLEMENTED
 Sorumlu: Umut
-Tüketici servisler: messaging-service, social-service, event-service, community-service, content-service
+Tüketici servisler: messaging-service, social-service, event-service, community-service, content-service, hardware-service
 
 #### Endpoint
 POST /internal/events (Gateway'e kapalı)
@@ -17106,7 +17279,9 @@ POST /internal/events (Gateway'e kapalı)
 Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
 
 #### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa), `PostLiked` v1, `PostDownvoted` v1, `CommentCreated` v1 ve `PostReposted` v1 (`producer=community-service`, sorumlu: Nisa), `NewsUpvoted` v1 ve `NewsCommented` v1 (`producer=content-service`, sorumlu: Nisa; 2026-12-19). Yükler için content: CONTENT → "Giden olay sözleşmeleri (haber bildirimleri)". Yükler için bkz. MESSAGING, SOCIAL, EVENT ve COMMUNITY → Giden olay sözleşmeleri. Token'daki `sub`, zarftaki `producer` ile aynı olmalıdır; başka üretici adına gönderilen olay 422 alır.
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa), `PostLiked` v1, `PostDownvoted` v1, `CommentCreated` v1 ve `PostReposted` v1 (`producer=community-service`, sorumlu: Nisa), `NewsUpvoted` v1 ve `NewsCommented` v1 (`producer=content-service`, sorumlu: Nisa; 2026-12-19). Yükler için content: CONTENT → "Giden olay sözleşmeleri (haber bildirimleri)". Yükler için bkz. MESSAGING, SOCIAL, EVENT ve COMMUNITY → Giden olay sözleşmeleri. Token'daki `sub`, zarftaki `producer` ile aynı olmalıdır; başka üretici adına gönderilen olay 422 alır. Ayrıca `ContentRemoved` v1 (`producer=hardware-service`, sorumlu: Alper) desteklenir: ortak yük `{targetType,targetId,ownerId}`; `targetType=HARDWARE_REVIEW` için `productId` ve `productName`, `targetType=DEAL_POST` için `dealTitle` (boş olmayan, en çok 320 karakter) eklenir. Yükte raporlayan ya da karar veren kimliği yoktur.
+
+`hardware-service` üreticisi için yanıt 204 değil, 200 `{ "eventId": "uuid", "outcome": "PROCESSED | DUPLICATE" }` olur. Sahibine `HARDWARE_REVIEW_REMOVED` (hedef ürün) veya `DEAL_POST_REMOVED` (hedef gönderi) bildirimi yazılır; `actorId` null'dır ve bu bildirimler birleştirilmez.
 
 #### Response — 204
 `eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
@@ -17123,9 +17298,10 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
 
 #### Bağlantı
-Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. Community olayları community outbox aktarıcısından gelir (Auth'ta `community-service → notification-service` izni `events:ingest`). Haber olayları content outbox aktarıcısından gelir (Auth'ta `content-service → notification-service` izni `events:ingest`, 2026-12-19).
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. Community olayları community outbox aktarıcısından gelir (Auth'ta `community-service → notification-service` izni `events:ingest`). Haber olayları content outbox aktarıcısından gelir (Auth'ta `content-service → notification-service` izni `events:ingest`, 2026-12-19). Donanım kaldırma olayları hardware outbox aktarıcısından gelir (Auth'ta `hardware-service → notification-service` izni `events:ingest`).
 
 #### Test Durumu
+Donanım kaldırma bildirimleri (HW-13/HW-14, V157): `HardwareNotificationTest` 4/4 ve `NewsNotificationTest` 10/10 dahil modül 63/63 PASS (geçici PostgreSQL, 2026-12-20). DEV: eski numaralarla uygulanmış geçmiş, yedek alınıp `flyway repair` kullanılmadan korumalı betikle hizalandı (bkz. `docs/decisions/migrations.md`). E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01, RESTORE-E2E-01/02; canlı DEV yığını, `origin/main` birleştirmesinden sonra 2026-12-20, 7/7).
 INTEGRATION PASS (mesaj ve arkadaşlık). Etkinlik olayları: `EventNotificationTest` (INTEGRATION, 9) ve `EventNotificationHandlerTest` (UNIT, 1) PASS (2026-12-17, main birleşmesi sonrası modül `clean verify`: 29 test, Checkstyle/PMD/coverage geçti). DEV uçtan uca (2026-12-17): gerçek Gateway → Event outbox → Notification ile hatırlatma (120 dk), iptal (iki iptal isteğinde tek bildirim) ve güncelleme (iki değişiklik tek okunmamış satırda, `count` 2, `scheduleChanged` true) doğrulandı; outbox/inbox kimlikleri birebir eşleşti, organizatöre bildirim gitmedi. Mesaj ve arkadaşlık bildirimleri DEV'de canlı doğrulanmadı: DEV messaging/social konteynerleri main öncesi derleme (yalnız entegrasyon testleriyle doğrulandı).
 Aşağı oy bildirimsiz (2026-12-19): `CommunityNotificationTest` aşağı oy olayının bildirimsiz işlenip tekrarında tek inbox kaydı kaldığını, aynı gönderinin yukarı oy bildirimine dokunmadığını, bozuk aşağı oy yükünün yine 400 döndüğünü ve eski `POST_DOWNVOTED` kaydının aktörü gizli listelendiğini doğrular.
 Yorum bildirimlerinin ayrılması (V155, 2026-12-18): `CommunityNotificationTest` aynı gönderiye üç yorumda üç ayrı satır, her yanıtın ayrı satırı, aynı olayın iki kez işlenmesinde tek satır ve eski birleşik satırın korunmasını doğrular; modül `clean verify` 47 test PASS, Checkstyle 0, değişen satır kapsamı %98,2.
@@ -17166,9 +17342,9 @@ Durum **IMPLEMENTED**. Sorumlu **Admin Service** (yorum hedefi ve rapor reddi, 2
 
 #### Endpoint ve Yetkilendirme
 
-- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,targetType,targetId,postId,authorId,reportCount,status,pendingAction,failedAction,sourceService,contextId}]` (`sourceService` ve `contextId` 2026-12-20'de eklendi; alan eklemesidir). Content vakalarında (V164) `targetType` `NEWS` (haber, resmî duyuru dahil) ya da `NEWS_COMMENT`, `sourceService` `content-service`, `contextId` haber yorumu vakasında yorumun haberi, diğerlerinde null; önizleme Content `GET /api/v1/content/moderation/targets/{type}/{id}` ile okunur. Content vakasında karar Content'e gider: `HIDE`→`REMOVE`, `RESTORE`, `DISMISS`; resmî duyuruda yalnız `ADMIN` kararı uygulanır (Content `403` döner, karar `FAILED` olur ve vaka yeni karar alır). `targetType` `POST` veya `COMMENT`, `targetId` raporlanan içeriktir; `postId` geriye uyumluluk için yalnız gönderi vakasında doludur (yorum vakasında null; yorumun gönderisi Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ile okunur). `status` değeri `OPEN`, `RESOLVED` (gizlendi) veya `DISMISSED` (rapor reddedildi), `pendingAction` değeri `HIDE`, `RESTORE`, `DISMISS` veya null olur. Reddedilmiş vakaya aynı hedef için yeni rapor gelirse vaka yeniden `OPEN` olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
+- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,sourceService,targetType,targetId,postId,authorId,reportCount,status,pendingAction,failedAction,failureReason,contextId}]` (`sourceService`, `failureReason` ve `contextId` 2026-12-20'de eklendi; alan eklemesidir; donanım hedef türleri için aşağıdaki "Donanım moderasyon hedefleri" kaydına bakın). Content vakalarında (V164) `targetType` `NEWS` (haber, resmî duyuru dahil) ya da `NEWS_COMMENT`, `sourceService` `content-service`, `contextId` haber yorumu vakasında yorumun haberi, diğerlerinde null; önizleme Content `GET /api/v1/content/moderation/targets/{type}/{id}` ile okunur. Content vakasında karar Content'e gider: `HIDE`→`REMOVE`, `RESTORE`, `DISMISS`; resmî duyuruda yalnız `ADMIN` kararı uygulanır (Content `403` döner, karar `FAILED` olur ve vaka yeni karar alır). `targetType` `POST` veya `COMMENT`, `targetId` raporlanan içeriktir; `postId` geriye uyumluluk için yalnız gönderi vakasında doludur (yorum vakasında null; yorumun gönderisi Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ile okunur). `status` değeri `OPEN`, `RESOLVED` (gizlendi) veya `DISMISSED` (rapor reddedildi), `pendingAction` değeri `HIDE`, `RESTORE`, `DISMISS` veya null olur. Reddedilmiş vakaya aynı hedef için yeni rapor gelirse vaka yeniden `OPEN` olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Ek alan `failureReason`: son karar `FAILED` ise nedeni — Community için yalnız `ATTEMPTS_EXHAUSTED`; Content kalıcı reddinde (401/429 dışı 4xx, ör. resmî duyuruda `403`) `TARGET_REJECTED`; eski kayıtlarda ve `FAILED` olmayan vakada null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
 - `POST /api/v1/admin/moderation/cases/{caseId}/actions` — aynı rol ve Gateway oturum kuralları. `caseId` UUID. Gövde `{ "action": "HIDE | RESTORE | DISMISS", "reason": "1–500 karakter" }`. `HIDE` ve `DISMISS` açık vakada, `RESTORE` gizlenmiş vakada verilir; aksi 409. `DISMISS` içeriği değiştirmez, Community'de açık raporları `DISMISSED` yapar. Yanıt 202 ve `{id,applyStatus:"PENDING_APPLY"}`. Kararı veren kullanıcı imzalı oturumdan alınır. Kullanıcı, yazarı kendisi olan gönderi ya da yorum için karar veremez (403). Son karar `FAILED` olduysa aynı vaka için yeni karar verilebilir.
-- `POST /internal/events` — yalnız `sub=svc:community-service` ya da (2026-12-20) `sub=svc:content-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı; zarftaki `producer` token'ın servisiyle aynı olmalıdır (aksi 403). Content yalnız `NEWS`/`NEWS_COMMENT` hedefleri açar (başka tür `IGNORED`); `NEWS_COMMENT` için yükte `contentId` zorunludur (yoksa 400). Community yalnız `POST`/`COMMENT` açar. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi ve yorum raporları `PROCESSED` veya `DUPLICATE`, başka hedef türü `IGNORED` döner. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır.
+- `POST /internal/events` — yalnız `sub=svc:community-service` ya da (2026-12-20) `sub=svc:content-service` (hardware-service üreticisi aşağıdaki "Donanım moderasyon hedefleri" kaydındadır), `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı; zarftaki `producer` token'ın servisiyle aynı olmalıdır (aksi 403). Content yalnız `NEWS`/`NEWS_COMMENT` hedefleri açar (başka tür `IGNORED`); `NEWS_COMMENT` için yükte `contentId` zorunludur (yoksa 400). Community yalnız `POST`/`COMMENT` açar. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi ve yorum raporları `PROCESSED` veya `DUPLICATE`, başka hedef türü `IGNORED` döner. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır.
 
 #### Hata Durumları
 
@@ -17183,3 +17359,73 @@ Admin paketi derlendi ve yerel Gateway anonim liste isteğini 401 ile reddetti. 
 Content haber vakaları (2026-12-20, Nisa): V164 `source_service` ve `target_type` CHECK'lerini genişletir, kaynak–hedef uyumu kısıtını ve `context_id` kolonunu ekler (mevcut veri değişmez). Teslim, kaynağa göre Community ya da Content'e (`ltz.admin.content.url`, varsayılan `CONTENT_SERVICE_URL`) gider; Content'e karar veren kimliği, denetim kaydındaki rolü ve gerekçe gönderilir; Content 4xx (429/401 dışı) kalıcı red sayılıp karar `FAILED` olur. Moderasyon ekranı haber/yorum etiketlerini, haber önizlemesini ve habere bağlantıyı gösterir. Testler (2026-12-20): `ModerationControllerTest` (Content kimliği ve üreticisiyle `NEWS` raporu PROCESSED/DUPLICATE, `NEWS_COMMENT` haberini `contextId` olarak taşır, haber kimliği olmayan yorum raporu 400, Content kaynağında Community hedef türü IGNORED, kimlik–üretici uyuşmazlığı 403, desteklenmeyen olay 422), `CommunityModerationDeliveryTest` (Content teslimi `aud=content-service` token'ı, `CONTENT`/`REMOVE` eşlemesi, karar veren, rol ve gerekçe; kalıcı 422 reddi `reject`; 429/401 ve token yokluğu ya da yanlış onay ertelenir), `ModerationPersistenceTest` (Content yorum vakası `context_id` korur, ret yalnız güncel sürümde `FAILED` yapar ve vaka yeni karar alır). Admin `-Pci verify` izole PostgreSQL ile geçti (30 test, 0 hata, 0 atlama; coverage %93,0, değişen satırlar %98,8). DEV (2026-12-20, V164 uygulandı): Content raporları kuyruğa `NEWS` ve `NEWS_COMMENT` vakası olarak düştü (`context_id` doğru). Yönetici oturumuyla liste ve karar teslimi: NOT VERIFIED (DEV'de yönetici oturumu kullanılamadı).
 
 Yorum vakası ve rapor reddi (2026-12-19, Nisa): izole PostgreSQL ile Admin 21 testi geçti (yorum vakası, aynı kimlikli gönderi ve yorumun ayrı vakası, DISMISS ve yeni raporla yeniden açılma, yanlış durumda 409, yorum reddinin teslim yükü). Moderasyon ekranının Vitest testleri yorum önizlemesini, gizlemeyi, reddetmeyi ve kendi yorumunda formun gizlenmesini kapsar. DEV admin_db yedeklenip yalnız bu dalın test kayıtları kaldırıldı, V161–V163 izole kopyada ve DEV'de gerçek Flyway ile uygulandı. DEV uçtan uca: yorum raporu `COMMENT` vakası oldu (`postId=null`), DISMISS yorumu görünür bıraktı ve raporu `DISMISSED` yaptı, HIDE yorumu gizledi ve raporu `RESOLVED` yaptı, RESTORE yorumu geri açtı, açık vakada RESTORE ve reddedilmiş vakada yeni karar 409 döndü; gönderi raporu `postId` ile geldi, HIDE/RESTORE gönderiye yansıdı.
+
+### ADMIN — Donanım moderasyon hedefleri (HW-13/HW-14)
+
+Durum: IMPLEMENTED
+Sorumlu: Alper (donanım hedefleri; bölümün geri kalanı üstteki sorumlulukta)
+Tüketici servisler: Frontend (Admin moderasyon ekranı), hardware-service
+
+#### Endpoint
+GET /api/v1/admin/moderation/cases?page=0
+POST /api/v1/admin/moderation/cases/{caseId}/actions
+POST /internal/events (Gateway'e kapalı)
+
+#### Yetkilendirme
+Kuyruk ve karar: üstteki kayıtla aynı (`ADMIN` veya `MODERATOR` oturumu, yazarı kendisi olan içerikte karar 403). İç uç: servis token'ı `aud=admin-service`, `scope=events:ingest`, `sub=svc:hardware-service`; `sub`, zarftaki `producer` ile aynı olmalıdır.
+
+#### Path/Query Parameters
+`page` 0–10.000; `caseId` UUID.
+
+#### Request Body
+Karar gövdesi değişmez: `{ "action": "HIDE | RESTORE | DISMISS", "reason": "1–500 karakter" }`. `HARDWARE_REVIEW` ve `DEAL_POST` vakalarında `DISMISS` de geçerlidir; `HIDE` ve `DISMISS` açık vakada, `RESTORE` gizlenmiş vakada verilir.
+
+İç uç zarfı `{eventId,eventType,eventVersion,occurredAt,producer,aggregateId,payload}`; `producer=hardware-service`, `eventVersion=1`, `aggregateId` hedef kimliğidir. İki olay kabul edilir:
+
+- `ContentReported`: `{reportId,targetType,targetId,targetAuthorId,reporterId,reason,detail,reportedAt}`
+- `ModerationDecisionApplied` (kaynak serviste doğrudan verilen karar): `{targetType,targetId,action: "HIDE | RESTORE",decidedAt}`
+
+`targetType` değeri `HARDWARE_REVIEW` veya `DEAL_POST` olur.
+
+#### Response
+Kuyruk 200; her öğe:
+
+```json
+{
+  "id": "00000000-0000-0000-0000-000000000001",
+  "sourceService": "hardware-service",
+  "targetType": "HARDWARE_REVIEW",
+  "targetId": "00000000-0000-0000-0000-000000000002",
+  "postId": null,
+  "authorId": "00000000-0000-0000-0000-000000000003",
+  "reportCount": 1,
+  "status": "OPEN",
+  "pendingAction": null,
+  "failedAction": null,
+  "failureReason": null
+}
+```
+
+`failureReason` son karar `FAILED` ise nedenidir: `ATTEMPTS_EXHAUSTED` (geçici hatalarda deneme hakkı bitti), `HARDWARE_PRODUCT_INACTIVE` (pasif ürünün yorumu geri yüklenemez) veya `TARGET_REJECTED` (hardware ya da Content başka bir kalıcı iş kuralı reddi); aksi halde null. Ekran bu koda göre anlaşılır uyarı gösterir ve vaka yeni karara açılır.
+
+`sourceService` `community-service`, `content-service` veya `hardware-service`; `targetType` `POST`, `COMMENT`, `NEWS`, `NEWS_COMMENT`, `HARDWARE_REVIEW` veya `DEAL_POST`; `postId` donanım vakalarında her zaman null'dır, `contextId` donanım vakalarında null'dır. Karar 202 `{id,applyStatus:"PENDING_APPLY"}`.
+
+İç uç 200 `{eventId,outcome}`: `PROCESSED`, `DUPLICATE` veya `IGNORED` (üreticiye ait olmayan hedef türü). `ModerationDecisionApplied` kuralları (2026-12-20 revizyonu, V166):
+
+- Her uygulanmış karar hedef başına `moderation_target_states` tablosuna yazılır; yalnız `decidedAt` değeri kayıtlıdan yeni olan karar geçerli olur, eski ya da sırası karışmış olay etkisiz `PROCESSED` döner.
+- Vaka henüz yoksa olay kaybolmaz: `PROCESSED` döner, durum saklanır. Sonradan gelen `ContentReported` vakayı açtığında son karar `HIDE` ise vaka doğrudan `RESOLVED` olur.
+- `HIDE`, bekleyen admin kararı olmayan `OPEN` veya `DISMISSED` vakayı `RESOLVED` yapar; `RESTORE`, `RESOLVED` vakayı `OPEN` yapar; diğer durumlarda vaka değişmez. Admin kararının teslimi (`APPLIED`) de aynı tabloyu günceller; böylece olaylar hangi sırayla ulaşırsa ulaşsın nihai durum en yeni karardır.
+- Hedef kilidi (advisory lock) her zaman vaka satırından önce alınır; rapor, karar ve teslim yarışında kilitlenme oluşmaz.
+
+Reddedilmiş (`DISMISSED`) donanım vakası yeni raporda yalnız `reportedAt`, `FAILED` olmayan son `DISMISS` kararından (bekleyen dahil) sonraysa yeniden `OPEN` olur. Bu kural yalnız donanım hedeflerine uygulanır; Community vakaları önceki davranışla her yeni raporda yeniden açılır.
+
+Karar teslimi: vaka `sourceService` değerine göre hedef servise gönderilir. Donanım vakasında hardware-service'e `ModerationActionTaken` v1 (`eventId` = karar kimliği, `producer=admin-service`, yük `{targetType,targetId,action,decidedAt}`) `POST /internal/events` ile iletilir; yalnız `PROCESSED` veya `DUPLICATE` yanıtı kararı `APPLIED` yapar. Hardware'ın 422 yanıtı kalıcı iş kuralı reddidir: karar yeniden denenmeden hemen `FAILED` olur, `failure_code` ProblemDetail `code` alanından (`HARDWARE_PRODUCT_INACTIVE`, aksi halde `TARGET_REJECTED`) gelir. 409, 5xx, ağ ve token hataları geçicidir; deneme sınırına kadar yeniden denenir, sınır aşılınca `ATTEMPTS_EXHAUSTED` ile `FAILED` olur. Community teslimi değişmedi: her hata geçici sayılır. Content teslimi üstteki kayıttaki gibidir (401/429 dışı 4xx kalıcı red, `TARGET_REJECTED`). `FAILED` kayıtlar silinmez, audit korunur.
+
+#### Hata Durumları
+400 geçersiz yük (`DISMISS` taşıyan `ModerationDecisionApplied` dahil), 401 token/oturum yok, 403 yetersiz rol, servis kimliği/üretici uyuşmazlığı ya da kendi içeriği için karar, 404 bulunmayan vaka, 409 bekleyen karar veya geçersiz durum geçişi, 422 desteklenmeyen olay türü/sürümü.
+
+#### Bağlantı
+Diğer mikroservisler: hardware-service → `POST {ADMIN_SERVICE_URL}/internal/events`; admin-service → `POST {HARDWARE_SERVICE_URL}/internal/events`. Auth'ta `hardware-service → admin-service` ve `admin-service → hardware-service` için `events:ingest` izni gerekir. `AUTH_ADMIN_SERVICE_CLIENT_SECRET` zorunluluğu üstteki kayıtla aynıdır. Migration: `V165__allow_hardware_moderation_targets.sql` (Content V164'ün kaynak, hedef ve kaynak–hedef kısıtlarını koruyup donanım çiftini ekler), `V166__hardware_target_states_and_failure_codes.sql`.
+
+#### Test Durumu
+INTEGRATION + slice — `ModerationPersistenceTest` 15, `ModerationControllerTest` 11, `CommunityModerationDeliveryTest` 8: 34/34 PASS, geçici PostgreSQL, 2026-12-20 (vakadan önce gelen karar, sıra dışı ve gecikmiş eski karar, Community ile donanım geç rapor ayrımı, kalıcı ret, deneme sınırı ve `failureReason`); `origin/main` birleştirmesinden sonra Content testleri dahil admin modülü 44/44 PASS. DEV: eski numaralarla uygulanmış geçmiş, yedek alınıp `flyway repair` kullanılmadan korumalı betikle hizalandı (bkz. `docs/decisions/migrations.md`). Hardware-service başlangıç aktarımı bekleyen 6 kampanya gönderisi raporunu admin'e teslim etti. E2E: PASS — `frontend/e2e/hardware-moderation-real.spec.ts` (HW-E2E-01/02, CAM-E2E-01/02, COMMON-E2E-01, RESTORE-E2E-01/02; canlı DEV yığını, `origin/main` birleştirmesinden sonra 2026-12-20, 7/7).

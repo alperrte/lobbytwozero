@@ -32,6 +32,12 @@
 - main'deki `NotificationRepository` düzenlemesi (`Draft`, sabit SQL) esas alındı; Community eklemeleri (`CommunityDetails`, `MERGE_UNREAD`, ayrı yorum bildirimi) üzerine yeniden uygulandı.
 - Tüm ekleme cümleleri derleme zamanı sabitlerinden (`ADD_MESSAGE`, `ADD_FRIEND`, `ADD_EVENT`, `ADD_VOTE`, `ADD_COMMENT`) gelir; çalışma anında SQL birleştirilmez (S2077). `addEvent`/`addCommunity` alıcı, aktör, kaynak olay ve zamanı `Origin` kaydıyla alır (S107); bağlama adları sabittir (S1192). Üretilen SQL ve davranış değişmedi; aşağı oy bildirimi kapalı kalır.
 
+## 20 Aralık 2026 — Donanım içerik kaldırma bildirimleri (Alper)
+
+- hardware-service outbox aktarıcısı `ContentRemoved` olayını `/internal/events` ucuna teslim eder; `HARDWARE_REVIEW_REMOVED` ve `DEAL_POST_REMOVED` bildirimleri yazılır (V157; Nisa'nın V156 haber türlerinin üst kümesi, `NEWS_UPVOTED`, `NEWS_COMMENTED` ve `NEWS` korunur).
+- `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` gerekir (moderasyon akışının karar tarafı ayrıca `AUTH_ADMIN_SERVICE_CLIENT_SECRET` ister). auth-service `application.properties` dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi).
+- DEV'de bu migrationlar eski numaralarla uygulanmıştı; `origin/main` birleştirmesinde yeniden numaralandırıldı. DEV geçmişi `flyway repair` ya da DB sıfırlama olmadan, yedek alınarak ve yalnız beklenen geçmişte çalışan tek transaction'lık betikle hizalandı (ayrıntı: `docs/decisions/migrations.md`, "Donanım moderasyon teslimi"). `origin/main` birleştirmesinden sonra notification modülünün tamamı (`NewsNotificationTest` ve `HardwareNotificationTest` dahil) geçici PostgreSQL ile 63/63 PASS. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+
 ## 19 Aralık 2026 — Haber bildirimleri (Nisa, kullanıcının açık izniyle)
 
 - `NewsNotificationHandler` content-service'in `NewsUpvoted` ve `NewsCommented` (v1) olaylarını işler. V156: tür `NEWS_UPVOTED`, `NEWS_COMMENTED`; hedef `NEWS`; `NEWS_COMMENTED` okunmamış birleştirme indeksinin dışında (her yorum ayrı satır, V155 ile aynı). Yukarı oy haber başına birleşir. Aşağı oy olayı yoktur.

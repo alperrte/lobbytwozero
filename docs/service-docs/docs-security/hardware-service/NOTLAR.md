@@ -62,3 +62,13 @@
   Bu koşuda yalnız test JVM'leri için mevcut Mockito agent'ı ASCII geçici dizinden
   `JAVA_TOOL_OPTIONS=-javaagent:<geçici-yol>` ile başlatıldı. JaCoCo ve testler kapatılmadı.
   Gerçek ENV dosyası okunmadı/değiştirilmedi. [Kanıt ve sınırlar](../../docs-hardware/integration/auth/auth-integration-06.md).
+- 2026-12-20: Outbox aktarıcısı artık olayları admin-service ve notification-service'e teslim eder.
+  `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` (hardware) ve `AUTH_ADMIN_SERVICE_CLIENT_SECRET` (admin kararlarının
+  geri teslimi) gerekir; hardware anahtarı boşsa olaylar `PENDING` kalır. auth-service `application.properties`
+  dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi). Bu, yukarıdaki eski teslim sınırlamalarının
+  moderasyon olaylarına ait kısmının yerine geçer. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+- 2026-12-20 PR öncesi revizyon: Pasif ürünün yorumuna admin `RESTORE` kararı artık 409 değil kalıcı 422
+  `HARDWARE_PRODUCT_INACTIVE` döner; admin kararı yeniden denemez (sonsuz 409 döngüsü kapandı). 409 eşzamanlılık
+  hatası geçici kalır. Outbox kotası yalnız `PENDING` kayıtları sayar; deneme hakkı biten `FAILED` kayıtlar
+  silinmez, yeniden denenmez ve aktif kuyruğu tüketmez. Moderasyon detayındaki rapor öğesine `reviewId`,
+  `outboxStatus` ve `deliveryStatus` eski anlamlarıyla geri eklendi (`SENT`/`FAILED` → `NOT_VERIFIED`).

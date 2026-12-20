@@ -2,6 +2,7 @@ package com.ltz.hardware.infrastructure.security;
 
 import com.ltz.hardware.api.exception.HardwareProblems;
 import com.ltz.hardware.application.port.AuthenticatedActor;
+import com.ltz.hardware.domain.event.HardwareModerationEvent;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -36,6 +38,9 @@ import tools.jackson.databind.ObjectMapper;
 public class HardwareSecurityConfiguration {
     private static final String SNAPSHOTS_PATH = "/api/v1/hardware/profiles/*/sync/snapshots";
     private static final String PROBLEM_CONTENT_TYPE = "application/problem+json";
+    /** Moderasyon kararı gönderebilecek tek servis kimliği. */
+    private static final String ADMIN_SUBJECT = "svc:" + HardwareModerationEvent.ADMIN_PRODUCER;
+    private static final String EVENT_INGEST_AUTHORITY = "SCOPE_events:ingest";
     /** Hesap silme çağrısı (servisler arası): yalnız {@code account:erase} kapsamlı servis token'ı geçer. */
     private static final org.springframework.security.web.util.matcher.RequestMatcher ACCOUNT_ERASURE =
             org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
@@ -46,8 +51,8 @@ public class HardwareSecurityConfiguration {
 
     /**
      * Yol bazlı yetkilendirme: sağlık uç noktası açık; hesap silme {@code SCOPE_account:erase}
-     * servis yetkisi ister; senkronizasyon yüklemesi cihaz token'ı, moderasyon moderatör yetkisi
-     * ister; profil/yorum/fırsat yollarında doğrulanmış kullanıcı yeter; katalog ve kampanya
+     * servis yetkisi ister; olay alımı yalnız yönetim servisinin {@code events:ingest} token'ına açıktır;
+     * senkronizasyon yüklemesi cihaz token'ı, moderasyon moderatör yetkisi ister; profil/yorum/fırsat yollarında doğrulanmış kullanıcı yeter; katalog ve kampanya
      * okuması kullanıcıya, yazması katalog yazma iznine bağlıdır. Hiçbir kurala uymayan istek
      * {@code denyAll} ile reddedilir. Gövde sınırı filtresi CSRF filtresinden önce eklenir; çoklu
      * parça sınırı {@code spring.servlet.multipart.max-request-size} ayarından gelir.
@@ -81,9 +86,12 @@ public class HardwareSecurityConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(ACCOUNT_ERASURE)
                         .hasAuthority("SCOPE_account:erase")
+                        .requestMatchers(HttpMethod.POST, "/internal/events")
+                        .access((authentication, context) -> adminEventAccess(authentication.get()))
                         .requestMatchers(SNAPSHOTS_PATH)
                         .access((authentication, context) -> deviceAccess(authentication.get()))
-                        .requestMatchers("/api/v1/hardware/moderation/reviews/**")
+                        .requestMatchers("/api/v1/hardware/moderation/reviews/**",
+                                "/api/v1/hardware/moderation/deals/**")
                         .access((authentication, context) -> moderationAccess(authentication.get()))
                         .requestMatchers("/api/v1/hardware/profiles", "/api/v1/hardware/profiles/**",
                                 "/api/v1/hardware/comparisons/**", "/api/v1/hardware/reviews/**",
@@ -139,6 +147,12 @@ public class HardwareSecurityConfiguration {
     private static AuthorizationDecision moderationAccess(org.springframework.security.core.Authentication auth) {
         return new AuthorizationDecision(ownerAccess(auth).isGranted() && auth.getAuthorities().stream().anyMatch(a ->
                 com.ltz.hardware.application.port.HardwareReviewModerationAccess.PERMISSION.equals(a.getAuthority())));
+    }
+
+    /** Servis kimliği ve olay alım kapsamı birlikte gerekir. */
+    private static AuthorizationDecision adminEventAccess(org.springframework.security.core.Authentication auth) {
+        return new AuthorizationDecision(auth != null && auth.isAuthenticated() && ADMIN_SUBJECT.equals(auth.getName())
+                && auth.getAuthorities().stream().anyMatch(a -> EVENT_INGEST_AUTHORITY.equals(a.getAuthority())));
     }
 
     /** Yalnız cihaz token'ı ve senkronizasyon izni olan kimlik geçer; kullanıcı kimliği yetmez. */

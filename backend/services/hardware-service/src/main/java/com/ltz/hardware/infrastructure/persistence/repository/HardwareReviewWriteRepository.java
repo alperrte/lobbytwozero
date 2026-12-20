@@ -54,10 +54,15 @@ public class HardwareReviewWriteRepository {
         if (updated.isEmpty()) throw new HardwareRateLimitException();
     }
 
-    /** Moderasyon denetim kaydı ekler (append-only); gerekçe temizlenip 500 karaktere kırpılır. */
-    public void append(UUID actorId, String action, UUID targetId, String reason) {
+    /**
+     * Moderasyon denetim kaydı ekler (append-only); gerekçe temizlenip 500 karaktere kırpılır. Dönen kayıt
+     * kimliği, kararın olay kimliklerine kaynaklık eder.
+     */
+    public UUID append(UUID actorId, String action, UUID targetId, String reason) {
+        var auditId = UUID.randomUUID();
         jdbc.update("INSERT INTO hardware_review_audit(id,actor_id,action,target_id,reason) VALUES (?,?,?,?,?)",
-                UUID.randomUUID(), actorId, action, targetId, CatalogText.clean(reason, MAX_REASON_LENGTH));
+                auditId, actorId, action, targetId, CatalogText.clean(reason, MAX_REASON_LENGTH));
+        return auditId;
     }
 
     /** 2 dakikadan eski sayaç pencerelerini siler (geçerli dakika ve bir önceki pay bırakılır). */

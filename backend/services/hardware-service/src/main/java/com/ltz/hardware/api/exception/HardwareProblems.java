@@ -14,6 +14,11 @@ public final class HardwareProblems {
     public static final String NOT_FOUND_DETAIL = "İstenen kaynak bulunamadı.";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
     public static final String INTERNAL_ERROR_DETAIL = "İşlem tamamlanamadı.";
+    /** Kalıcı iş kuralı reddi: admin-service bu kodu yeniden denemez (HW-13). */
+    public static final String PRODUCT_INACTIVE = "HARDWARE_PRODUCT_INACTIVE";
+    public static final String PRODUCT_INACTIVE_DETAIL = "Ürün pasif olduğu için inceleme geri yüklenemez.";
+    public static final String UNSUPPORTED_EVENT = "UNSUPPORTED_EVENT";
+    public static final String UNSUPPORTED_EVENT_DETAIL = "Olay türü veya sürümü desteklenmiyor.";
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
     public static final String ACCESS_DENIED_DETAIL = "Bu işlem için erişim reddedildi.";
     public static final String AUTHENTICATION_REQUIRED = "AUTHENTICATION_REQUIRED";

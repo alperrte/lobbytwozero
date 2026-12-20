@@ -63,6 +63,17 @@ export type DealPost = {
 export type DealComment = { id: string; parentId: string | null; authorId: string | null; body: string | null; deleted: boolean; mine: boolean; version: number; createdAt: string; replies: DealComment[] };
 export type DealVoteDirection = "UP" | "DOWN";
 export type DealVote = { voted: boolean; upvoteCount: number; downvoteCount: number; viewerVote: DealVoteDirection | null };
+/** Moderatör görünümündeki tek rapor. `REVIEWED` yalnız kampanya, `RESOLVED` yalnız inceleme raporlarında görülür. */
+export type ModerationReport = { id: string; reporterId: string; reason: string; details: string | null; status: "PENDING" | "RESOLVED" | "REVIEWED" | "DISMISSED"; createdAt: string };
+type ModerationReportPage = { reports: ModerationReport[]; page: number; size: number; totalReports: number; totalPages: number };
+/** `GET /moderation/reviews/{reviewId}`: moderatör yanıtında `authorId` boştur; sahip kimliği moderasyon vakasındadır. */
+export type ReviewModerationDetail = ModerationReportPage & { review: Omit<Review, "authorId"> & { authorId: string | null } };
+/** `GET /moderation/deals/{postId}`: silinmiş gönderide içerik alanları `null` gelir. */
+export type DealModerationDetail = ModerationReportPage & {
+  id: string; category: DealCategory; title: string | null; body: string | null; sourceName: string | null; sourceUrl: string | null;
+  oldPrice: number | null; newPrice: number | null; currency: DealCurrency | null; endsAt: string | null; status: Review["status"];
+  authorId: string; image: DealImage | null; createdAt: string; updatedAt: string; version: number;
+};
 export type DealLinkPreview = { status: "OK" | "UNSUPPORTED_HOST" | "UNAVAILABLE"; title: string | null; description: string | null; image: { mimeType: string; base64: string } | null };
 export type DealPostInput = {
   category: DealCategory; title: string; body: string; sourceName?: string; sourceUrl?: string;
