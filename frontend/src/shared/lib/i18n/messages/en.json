@@ -222,21 +222,6 @@
     "hub": {
       "title": "Reviews",
       "description": "Rate games from 1 to 10, give a positive or negative recommendation and write about your experience. Reviews are reached through a game.",
-      "conceptsTitle": "Rating, recommendation and review",
-      "concepts": {
-        "rating": {
-          "title": "Rating",
-          "text": "A whole number from 1 to 10. You can give it without writing text, and it counts toward the LTZ average."
-        },
-        "recommendation": {
-          "title": "Recommendation",
-          "text": "Positive or negative. It is independent of your rating; not choosing one is not a negative."
-        },
-        "review": {
-          "title": "Review",
-          "text": "One text per game. Deleting it removes only the text; your rating and recommendation stay."
-        }
-      },
       "findTitle": "Choose a game",
       "findDescription": "Search the catalogue for a game and open its reviews, rating and statistics.",
       "searchLabel": "Search the catalogue",
@@ -342,7 +327,6 @@
     "form": {
       "label": "Review text",
       "placeholder": "Write about your experience with the game…",
-      "help": "Plain text. HTML is not executed. Leading and trailing whitespace is removed.",
       "counter": "{count} / {max} characters",
       "issue": {
         "required": "The review cannot be empty.",

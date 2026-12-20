@@ -44,12 +44,11 @@ export function ReviewForm({ value, onChange, onSubmit, pending, submitLabel, pe
           rows={10}
           disabled={pending}
           aria-invalid={visibleIssue !== null}
-          aria-describedby={`${id}-help ${id}-count${visibleIssue ? ` ${id}-error` : ""}`}
+          aria-describedby={`${id}-count${visibleIssue ? ` ${id}-error` : ""}`}
           className="block min-h-48 w-full resize-y rounded-xl border border-control-border bg-surface-elevated p-3 text-sm leading-6 text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-70 aria-invalid:border-primary"
           placeholder={t("form.placeholder")}
         />
-        <div className="flex flex-wrap items-start justify-between gap-2 text-xs text-text-secondary">
-          <p id={`${id}-help`}>{t("form.help")}</p>
+        <div className="flex justify-end text-xs text-text-secondary">
           <p id={`${id}-count`} className={over ? "font-semibold text-brand-text" : "tabular-nums"}>
             {t("form.counter", { count: value.length, max: REVIEW_BODY_MAX })}
           </p>

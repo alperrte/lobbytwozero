@@ -222,21 +222,6 @@
     "hub": {
       "title": "İncelemeler",
       "description": "Oyunları 1–10 arası puanla, olumlu ya da olumsuz tavsiye ver ve deneyimini yaz. İncelemelere oyun üzerinden ulaşılır.",
-      "conceptsTitle": "Puan, tavsiye ve inceleme farkı",
-      "concepts": {
-        "rating": {
-          "title": "Puan",
-          "text": "1–10 arası tam sayı. Metin yazmadan da verilebilir ve LTZ ortalamasına girer."
-        },
-        "recommendation": {
-          "title": "Tavsiye",
-          "text": "Olumlu ya da olumsuz. Puandan bağımsızdır; seçmediysen \"olumsuz\" sayılmaz."
-        },
-        "review": {
-          "title": "İnceleme",
-          "text": "Oyun başına bir metin. Silersen yalnız metin kalkar; puanın ve tavsiyen korunur."
-        }
-      },
       "findTitle": "Oyun seç",
       "findDescription": "Katalogdan bir oyun ara ve incelemelerini, puanını ve istatistiklerini aç.",
       "searchLabel": "Katalogda oyun ara",
@@ -342,7 +327,6 @@
     "form": {
       "label": "İnceleme metni",
       "placeholder": "Oyun hakkındaki deneyimini yaz…",
-      "help": "Düz metin. HTML çalıştırılmaz. Baştaki ve sondaki boşluklar silinir.",
       "counter": "{count} / {max} karakter",
       "issue": {
         "required": "İnceleme boş olamaz.",

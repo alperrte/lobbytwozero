@@ -124,10 +124,6 @@ describe("Review çeviri anahtarları", () => {
 
   it("dinamik anahtar aileleri TR ve EN'de eksiksizdir", () => {
     for (const messages of [tr.Review, en.Review]) {
-      for (const key of ["rating", "recommendation", "review"]) {
-        expect(typeof lookup(messages, `hub.concepts.${key}.title`)).toBe("string");
-        expect(typeof lookup(messages, `hub.concepts.${key}.text`)).toBe("string");
-      }
       for (const key of ["rate", "recommend", "write", "like", "statistics"]) expect(typeof lookup(messages, `hub.capabilities.${key}`)).toBe("string");
       for (const key of ["required", "tooLong", "invalidCharacters"]) expect(typeof lookup(messages, `form.issue.${key}`)).toBe("string");
     }
