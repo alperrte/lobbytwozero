@@ -30,7 +30,7 @@ type MenuItemId = "profile" | "friends" | "computers" | "forYou" | "account";
 
 /**
  * Menü sırası: Profilim, Arkadaşlarım, Bilgisayarlarım, Sana Özel, Hesap ayarları. `always`: misafire de gerçek bağlantı
- * olarak açılan öğe (sayfa kendi oturum korumasıyla girişe yönlendirir); diğerleri misafirde "Yakında" kalır.
+ * olarak açılan öğe (sayfa kendi oturum korumasıyla girişe yönlendirir); diğerleri misafirde hiç gösterilmez.
  */
 const items: ReadonlyArray<{ id: MenuItemId; icon: IconName; href: AppPathname; always?: boolean }> = [
   { id: "profile", icon: "user", href: "/profile" },
@@ -95,8 +95,8 @@ function Avatar({
 }
 
 /**
- * Profil avatarı + ad + menü. Misafir durumunda ad "Misafir"dir; henüz var olmayan profil/hesap
- * sayfaları tıklanamaz ve "Yakında" olarak işaretlidir (sahte rota yok). Oturum katmanı bağlıysa (`useShellSession().logout`):
+ * Profil avatarı + ad + menü. Misafir durumunda ad "Misafir"dir; yalnız `always` öğeleri
+ * (Bilgisayarlarım, Sana Özel) gösterilir, profil/arkadaş/hesap öğeleri gizlenir. Oturum katmanı bağlıysa (`useShellSession().logout`):
  * misafire "Giriş yap" bağlantısı, giriş yapmış kullanıcıya çalışan "Çıkış yap" eylemi gösterilir. Bağlı değilse çıkış satırı eski,
  * eylemsiz ("Yakında") halini korur.
  */
@@ -191,8 +191,9 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
           </div>
           <div role="separator" className="my-1 h-px bg-border" />
 
-          {items.map(({ id, icon, href, always }) =>
-            user || always ? (
+          {items
+            .filter(({ always }) => user || always)
+            .map(({ id, icon, href }) => (
               <Link
                 key={id}
                 href={href}
@@ -203,23 +204,7 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
                 <Icon name={icon} className="size-[18px] shrink-0" />
                 <span className="flex-1">{t(`items.${id}`)}</span>
               </Link>
-            ) : (
-            <button
-              key={id}
-              type="button"
-              role="menuitem"
-              aria-disabled="true"
-              onClick={(event) => event.preventDefault()}
-              className={menuItemClass}
-            >
-              <Icon name={icon} className="size-[18px] shrink-0" />
-              <span className="flex-1">{t(`items.${id}`)}</span>
-              <span className="rounded-control border border-border px-1.5 py-0.5 text-xs font-medium leading-none text-text-secondary">
-                {t("soon")}
-              </span>
-            </button>
-            )
-          )}
+            ))}
 
           <div role="separator" className="my-1 h-px bg-border" />
           {sessionAware && user ? (

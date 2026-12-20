@@ -318,8 +318,8 @@ describe("AppShell", () => {
     expect(menu).toHaveTextContent("Giriş yapılmadı");
     expect(within(menu).getByRole("menuitem", { name: "Bilgisayarlarım" })).toHaveAttribute("href", "/tr/profil/bilgisayarlarim");
     expect(within(menu).getByRole("menuitem", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
-    expect(menu).toHaveTextContent("Profilim");
-    expect(menu).toHaveTextContent("Hesap ayarları");
+    expect(menu).not.toHaveTextContent("Profilim");
+    expect(menu).not.toHaveTextContent("Hesap ayarları");
     const logout = screen.getByRole("menuitem", { name: /Çıkış yap/ });
     expect(logout).toHaveAttribute("aria-disabled", "true");
     expect(logout.className).toContain("text-brand-text");

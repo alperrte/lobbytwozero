@@ -122,13 +122,14 @@ describe("ProfileMenu oturum katmanı", () => {
     ]);
   });
 
-  it("misafirde yalnız Bilgisayarlarım ve Sana Özel gerçek bağlantıdır; diğerleri 'Yakında' kalır", () => {
+  it("misafirde yalnız Bilgisayarlarım ve Sana Özel gösterilir; profil, arkadaş ve hesap öğeleri gizlidir", () => {
     renderWithSession({ user: null, logout: vi.fn() });
     openMenu(/Misafir/);
 
     expect(screen.getByRole("menuitem", { name: "Sana Özel" })).toHaveAttribute("href", "/tr/sana-ozel");
     expect(screen.getByRole("menuitem", { name: "Bilgisayarlarım" })).toHaveAttribute("href", "/tr/profil/bilgisayarlarim");
-    expect(screen.getByRole("menuitem", { name: /Profilim/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: /Profilim|Arkadaşlarım|Hesap ayarları/ })).toBeNull();
+    expect(screen.queryByText("Yakında")).toBeNull();
   });
 
   it("onaylayınca oturumu kapatır ve giriş ekranına yönlendirir", async () => {
