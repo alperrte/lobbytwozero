@@ -22,9 +22,6 @@ public class HttpSocialRelationSource implements SocialRelationSource {
     static final int PAGE_SIZE = 50;
     static final int MAX_PAGES = 10;
     static final int MAX_CURSOR_LENGTH = 512;
-    static final String BLOCKS_PATH = "/api/v1/social/blocks";
-    static final String INCOMING_PATH = "/api/v1/social/friend-requests/incoming";
-    static final String OUTGOING_PATH = "/api/v1/social/friend-requests/outgoing";
     private static final String PENDING = "PENDING";
 
     private final RecommendationHttpClient http;
@@ -37,14 +34,16 @@ public class HttpSocialRelationSource implements SocialRelationSource {
 
     @Override
     public Set<UUID> blockedByViewer(Actor actor) {
-        return collect(actor, BLOCKS_PATH, (item, viewer) -> peer(item.path("blockedUserId"), viewer));
+        return collect(actor, "/api/v1/social/blocks", (item, viewer) -> peer(item.path("blockedUserId"), viewer));
     }
 
     @Override
     public Set<UUID> pendingRequestPeers(Actor actor) {
         // Gelen istekte karşı taraf gönderendir, giden istekte alıcıdır; izleyici her zaman diğer uçta olmalıdır.
-        Set<UUID> peers = collect(actor, INCOMING_PATH, (item, viewer) -> request(item, "receiverId", "senderId", viewer));
-        peers.addAll(collect(actor, OUTGOING_PATH, (item, viewer) -> request(item, "senderId", "receiverId", viewer)));
+        Set<UUID> peers = collect(actor, "/api/v1/social/friend-requests/incoming",
+                (item, viewer) -> request(item, "receiverId", "senderId", viewer));
+        peers.addAll(collect(actor, "/api/v1/social/friend-requests/outgoing",
+                (item, viewer) -> request(item, "senderId", "receiverId", viewer)));
         return peers;
     }
 

@@ -110,7 +110,7 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
     const links = nav.querySelectorAll("a");
-    expect(links).toHaveLength(11);
+    expect(links).toHaveLength(10);
     expect(links[1]).toHaveAttribute("href", "/tr/oyunlar");
     expect(within(nav).getByRole("link", { name: "İncelemeler" })).toHaveAttribute("href", "/tr/incelemeler");
     expect(within(nav).queryByRole("button", { name: "İncelemeler — Yakında" })).not.toBeInTheDocument();
@@ -125,7 +125,8 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Performans" })).toHaveAttribute("href", "/tr/performans");
     // Sana Özel kenar çubuğundan kullanıcı menüsüne taşındı.
     expect(within(nav).queryByRole("link", { name: "Sana Özel" })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Haberler" })).toHaveAttribute("href", "/tr/haberler");
+    // Haberler kenar çubuğunda değil, Topluluk sayfasının sekmesidir.
+    expect(within(nav).queryByRole("link", { name: "Haberler" })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Etkinlikler" })).toHaveAttribute("href", "/tr/etkinlikler");
     expect(links[0]).toHaveAttribute("href", "/tr");
     expect(links[0]).toHaveAttribute("aria-current", "page");
@@ -140,7 +141,7 @@ describe("AppShell", () => {
     expect(screen.queryAllByText("Yakında")).toHaveLength(0);
   });
 
-  it("11 öğeyi üç grupta, belirlenen sırayla sunar", () => {
+  it("10 öğeyi üç grupta, belirlenen sırayla sunar", () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
 
@@ -148,7 +149,7 @@ describe("AppShell", () => {
     expect(groups).toHaveLength(3);
     expect(
       groups.map((list) => within(list).getAllByRole("listitem").length)
-    ).toEqual([5, 3, 3]);
+    ).toEqual([4, 3, 3]);
     expect(nav).toHaveTextContent(/Genel/i);
     expect(nav).toHaveTextContent(/Sosyal/i);
     expect(nav).toHaveTextContent(/Donanım & Performans/i);
@@ -161,7 +162,6 @@ describe("AppShell", () => {
       "Oyunlar",
       "Kütüphanem",
       "İncelemeler",
-      "Haberler",
       "Topluluk",
       "Takım Bul",
       "Etkinlikler",

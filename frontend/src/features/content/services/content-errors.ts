@@ -14,7 +14,9 @@ export type ContentOperation =
   | "feature"
   | "game"
   | "event"
-  | "campaign";
+  | "campaign"
+  | "vote"
+  | "comment";
 
 export type ContentErrorKey =
   | "network"
@@ -27,6 +29,7 @@ export type ContentErrorKey =
   | "conflictSave"
   | "conflictPublish"
   | "conflictDelete"
+  | "notInteractive"
   | "imageLimit"
   | "notPublished"
   | "tooLarge"
@@ -50,7 +53,10 @@ const CONFLICT: Partial<Record<ContentOperation, ContentErrorKey>> = {
   publish: "conflictPublish",
   delete: "conflictDelete",
   image: "imageLimit",
-  feature: "notPublished"
+  feature: "notPublished",
+  // Yayımlanmamış (taslak/kaldırılmış) habere oy ve yorum verilemez (InteractionNotAllowedException).
+  vote: "notInteractive",
+  comment: "notInteractive"
 };
 
 const UNPROCESSABLE: Partial<Record<ContentOperation, ContentErrorKey>> = {

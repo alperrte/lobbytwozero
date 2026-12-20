@@ -10,6 +10,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
@@ -58,9 +61,9 @@ public class DealImageSanitizerTest {
     @Test
     void sizeLimitComesFromConfiguredFileSizeAndMustBePositive() {
         assertThat(new DealImageSanitizer(DataSize.ofKilobytes(512)).maxBytes()).isEqualTo(512 * 1024);
-        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofBytes(-1))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofBytes(0))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new DealImageSanitizer(DataSize.ofGigabytes(4))).isInstanceOf(IllegalStateException.class);
+        for (var invalid : new DataSize[] {DataSize.ofBytes(-1), DataSize.ofBytes(0), DataSize.ofGigabytes(4)}) {
+            assertThatThrownBy(() -> new DealImageSanitizer(invalid)).isInstanceOf(IllegalStateException.class);
+        }
     }
 
     @Test
@@ -71,6 +74,21 @@ public class DealImageSanitizerTest {
                     assertThat(exception.getReason()).isEqualTo(HardwareInvalidImageReason.CORRUPT);
                     assertThat(exception.getCause()).isInstanceOf(IOException.class);
                 });
+    }
+
+    /** Eşzamanlı çözme sınırı: yer doluyken yeni görsel bekler, yer açılınca işlenir; hatalı görsel yeri tutmaz. */
+    @Test
+    void waitsForAFreeSlotAndReturnsItEvenWhenTheImageIsRejected() throws Exception {
+        var upload = image("png", 8, 8);
+        for (int i = 0; i <= DealImageSanitizer.MAX_CONCURRENT_IMAGES; i++) {
+            assertReason(new byte[] {1, 2, 3}, HardwareInvalidImageReason.UNSUPPORTED_TYPE);
+        }
+        sanitizer.slots.acquire(DealImageSanitizer.MAX_CONCURRENT_IMAGES);
+        var waiting = CompletableFuture.supplyAsync(() -> sanitizer.sanitize(upload));
+        assertThatThrownBy(() -> waiting.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+        sanitizer.slots.release(DealImageSanitizer.MAX_CONCURRENT_IMAGES);
+        assertThat(waiting.get(10, TimeUnit.SECONDS).width()).isEqualTo(8);
+        assertThat(sanitizer.slots.availablePermits()).isEqualTo(DealImageSanitizer.MAX_CONCURRENT_IMAGES);
     }
 
     private void assertReason(byte[] upload, HardwareInvalidImageReason reason) {

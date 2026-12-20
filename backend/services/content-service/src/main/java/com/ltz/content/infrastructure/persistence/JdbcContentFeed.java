@@ -82,15 +82,22 @@ public class JdbcContentFeed implements ContentFeedPort {
 			sql.append(" and c.published_at < :to");
 			params.put("to", utc(criteria.to()));
 		}
-		if (criteria.categoryCode() != null) {
+		if (!criteria.categoryCodes().isEmpty()) {
+			// Çoklu kategori: seçilenlerden HERHANGİ birine sahip içerik.
 			sql.append(" and exists (select 1 from content_category_assignments a")
 					.append(" join content_categories k on k.id = a.category_id")
-					.append(" where a.content_id = c.id and k.code = :category)");
-			params.put("category", criteria.categoryCode());
+					.append(" where a.content_id = c.id and k.code in (:categories))");
+			params.put("categories", criteria.categoryCodes());
 		}
 		if (criteria.searchPattern() != null) {
-			sql.append(" and exists (select 1 from content_translations s where s.content_id = c.id and ").append(SEARCH_MATCH)
+			// Birleşik arama: metin eşleşmesi YA DA aramayla bulunan oyunlardan birine bağlı içerik.
+			sql.append(" and (exists (select 1 from content_translations s where s.content_id = c.id and ").append(SEARCH_MATCH)
 					.append(")");
+			if (!criteria.matchGameIds().isEmpty()) {
+				sql.append(" or c.game_id in (:matchGameIds)");
+				params.put("matchGameIds", criteria.matchGameIds());
+			}
+			sql.append(")");
 			params.put("q", criteria.searchPattern());
 		}
 		appendLinkedFilters(sql, params, criteria.linked());

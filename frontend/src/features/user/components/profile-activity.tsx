@@ -41,7 +41,7 @@ type Badge = "hidden" | "repost" | "draft" | "removed" | "archived" | "closed" |
 /** Her türün tamamının yönetildiği sayfa (düzenleme, silme, filtreler sahibinin özelliğindedir). */
 const allHrefs = {
   posts: { pathname: "/profile", query: { tab: "posts" } },
-  news: "/news/mine",
+  news: { pathname: "/profile", query: { tab: "news" } },
   reviews: "/reviews/mine",
   hardwareReviews: "/hardware",
   listings: "/find-team/mine",
@@ -51,7 +51,7 @@ const allHrefs = {
 /** Liste boşken önerilen ilk adım. */
 const startHrefs = {
   posts: "/community/new",
-  news: "/news/new",
+  news: "/community/news/new",
   reviews: "/reviews",
   hardwareReviews: "/hardware",
   listings: "/find-team/new",
@@ -211,7 +211,7 @@ function NewsPanel() {
             badges={newsBadges(news)}
             heading={
               news.status === "PUBLISHED" ? (
-                <Link href={{ pathname: "/news/[contentId]", params: { contentId: news.id } }} className={headingLinkClass}>
+                <Link href={{ pathname: "/community/news/[contentId]", params: { contentId: news.id } }} className={headingLinkClass}>
                   {title}
                 </Link>
               ) : (
@@ -222,7 +222,7 @@ function NewsPanel() {
             actions={
               removed ? null : (
                 <>
-                  <Link href={{ pathname: "/news/edit/[contentId]", params: { contentId: news.id } }} className={actionClass}>
+                  <Link href={{ pathname: "/community/news/edit/[contentId]", params: { contentId: news.id } }} className={actionClass}>
                     {t("edit")}
                   </Link>
                   <DeleteButton onClick={requestDelete} />

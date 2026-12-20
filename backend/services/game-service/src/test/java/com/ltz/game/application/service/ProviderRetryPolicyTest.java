@@ -25,6 +25,14 @@ class ProviderRetryPolicyTest {
         assertNull(policy.delay(new ProviderException("RATE_LIMITED",Duration.ofDays(2)), 1));
         assertEquals("PROVIDER_ERROR",new ProviderException("unsafe secret in message").code());
     }
+    @Test void scanPauseGrowsWithRepeatedFailuresBetweenOneMinuteAndOneHour() {
+        var transport = new ProviderException("PROVIDER_TRANSPORT_ERROR");
+        assertEquals(Duration.ofMinutes(1), policy.scanPause(transport, 1));
+        assertEquals(Duration.ofSeconds(80), policy.scanPause(transport, 3));
+        assertEquals(Duration.ofSeconds(320), policy.scanPause(transport, 50));
+        assertEquals(Duration.ofHours(1), policy.scanPause(new ProviderException("RATE_LIMITED",Duration.ofHours(4)), 1));
+        assertEquals(Duration.ofHours(1), policy.scanPause(new ProviderException("PROVIDER_ACCESS_DENIED"), 1));
+    }
     @Test void invalidAndEmptyDetailPayloadsAreRejectedBeforePersistence() {
         Set<String> empty = Set.of();
         Set<String> blankNames = Set.of(" ");

@@ -1,16 +1,7 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { MyContentsScreen } from "@/features/content";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/shared/lib/i18n/navigation";
 
-export async function generateMetadata() {
-  const t = await getTranslations("Content.meta");
-  return { title: t("mine.title"), description: t("mine.description"), robots: { index: false, follow: false } };
-}
-
-export default function MyContentsPage() {
-  return (
-    <Suspense>
-      <MyContentsScreen view="mine" />
-    </Suspense>
-  );
+/** Eski "İçeriklerim" adresi: kendi yayımlanmış haberleri profilin "Haberler" sekmesindedir (2026-12-19). */
+export default async function LegacyMyContentsPage() {
+  return redirect({ href: { pathname: "/profile", query: { tab: "news" } }, locale: await getLocale() });
 }

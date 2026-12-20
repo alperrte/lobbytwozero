@@ -40,6 +40,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "coverage/**",
     "next-env.d.ts",
+    // Playwright çıktısı ve yerel QA dosyaları; .gitignore'da, kaynak kod değil.
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

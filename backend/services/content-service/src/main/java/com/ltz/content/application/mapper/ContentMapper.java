@@ -13,16 +13,19 @@ import com.ltz.content.api.dto.response.ContentCardResponse;
 import com.ltz.content.api.dto.response.ContentImageResponse;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.api.dto.response.ContentSourceResponse;
+import com.ltz.content.api.dto.response.InteractionResponse;
 import com.ltz.content.api.dto.response.ManagedContentCardResponse;
 import com.ltz.content.application.port.ContentFeedPort.Card;
 import com.ltz.content.application.port.ContentFeedPort.Cover;
 import com.ltz.content.application.port.ContentFeedPort.ManagedCard;
+import com.ltz.content.application.port.ContentInteractionPort.Counts;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentCategory;
 import com.ltz.content.domain.entity.ContentImage;
 import com.ltz.content.domain.entity.ContentSource;
 import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.enums.CampaignStatus;
+import com.ltz.content.domain.enums.VoteDirection;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageMeta;
 
 @Component
@@ -36,6 +39,12 @@ public class ContentMapper {
 
 	public ContentResponse toResponse(Content content, ContentTranslation translation, List<ContentImageMeta> images,
 			List<String> categories, List<ContentSource> sources, List<String> availableLocales) {
+		return toResponse(content, translation, images, categories, sources, availableLocales, InteractionResponse.NONE);
+	}
+
+	public ContentResponse toResponse(Content content, ContentTranslation translation, List<ContentImageMeta> images,
+			List<String> categories, List<ContentSource> sources, List<String> availableLocales,
+			InteractionResponse interaction) {
 		return new ContentResponse(
 				content.getId(),
 				content.getAuthorId(),
@@ -58,11 +67,25 @@ public class ContentMapper {
 				content.getRemovedAt(),
 				content.getRemovedReason(),
 				content.getEventId(),
-				campaign(content.getCampaignStartsAt(), content.getCampaignEndsAt(), Instant.now(clock)));
+				campaign(content.getCampaignStartsAt(), content.getCampaignEndsAt(), Instant.now(clock)),
+				interaction,
+				content.getSourcePublicationDate());
+	}
+
+	/** Sayaçlar ve çağıranın oyu; içerik sayaç haritasında yoksa sıfır. */
+	public static InteractionResponse interaction(Counts counts, VoteDirection myVote) {
+		Counts value = counts == null ? Counts.NONE : counts;
+		return new InteractionResponse(value.upvotes(), value.downvotes(), value.score(), value.comments(), myVote);
+	}
+
+	/** Etkileşim özeti olmadan (sayaçlar sıfır). */
+	public ContentCardResponse toCard(Card card, List<String> categories, Cover cover, Instant now) {
+		return toCard(card, categories, cover, now, InteractionResponse.NONE);
 	}
 
 	/** {@code now}, akış filtresiyle aynı andır: kampanya durumu filtreyle çelişmez. {@code cover} yoksa null'dır. */
-	public ContentCardResponse toCard(Card card, List<String> categories, Cover cover, Instant now) {
+	public ContentCardResponse toCard(Card card, List<String> categories, Cover cover, Instant now,
+			InteractionResponse interaction) {
 		return new ContentCardResponse(
 				card.id(),
 				card.authorId(),
@@ -77,17 +100,24 @@ public class ContentMapper {
 				card.publishedAt(),
 				card.eventId(),
 				campaign(card.campaignStartsAt(), card.campaignEndsAt(), now),
-				altText(cover, card.locale()));
+				altText(cover, card.locale()),
+				interaction);
 	}
 
 	public ManagedContentCardResponse toManagedCard(ManagedCard managed, List<String> categories, Cover cover,
 			Instant now) {
+		return toManagedCard(managed, categories, cover, now, InteractionResponse.NONE);
+	}
+
+	public ManagedContentCardResponse toManagedCard(ManagedCard managed, List<String> categories, Cover cover,
+			Instant now, InteractionResponse interaction) {
 		Card card = managed.card();
 		return new ManagedContentCardResponse(card.id(), card.authorId(), card.type(), managed.status(), card.locale(),
 				card.title(), card.summary(), card.gameId(), card.eventId(),
 				campaign(card.campaignStartsAt(), card.campaignEndsAt(), now), categories,
 				cover == null ? null : imageUrl(card.id(), cover.imageId()), altText(cover, card.locale()), card.featured(),
-				managed.createdAt(), managed.updatedAt(), card.publishedAt(), managed.removedAt(), managed.removalReason());
+				managed.createdAt(), managed.updatedAt(), card.publishedAt(), managed.removedAt(), managed.removalReason(),
+				interaction);
 	}
 
 	private static CampaignResponse campaign(Instant startsAt, Instant endsAt, Instant now) {

@@ -22,7 +22,7 @@ Her iki kitle için de aynı gerçekler:
 | Dump dosyası | `ltz-game-catalog.dump` (193.117.854 bayt, adı değişmez). Git'te **yoktur**; ekipten elden alınır |
 | Dump'ın konulacağı yer | Depo kökündeki **`game-catalog-dump/`** klasörü (`git pull` ile gelir; gelmezse komut açar) |
 | Kurulum komutu | `node ops/dev.mjs --all` (repo kökünden) |
-| Gereksinimler | Node 24.7+, Docker Desktop açık, Docker'a en az 12 GB bellek, Hardware kataloğu için internet |
+| Gereksinimler | Node 24.7+, Docker Desktop açık, Docker'a en az 9 GB bellek, Hardware kataloğu için internet |
 | Doğrulama | `node ops/game-catalog-import.mjs verify` (veritabanına dokunmaz) |
 | Başarı işareti | `GAME_CATALOG_IMPORT_RESULT {"games":264509,"flyway":175,...}` ve `✓ Game kataloğu hazır` |
 
@@ -47,7 +47,7 @@ Terminalde yazacağın tek şey iki komuttur; dosyayı klasöre koymak sürükle
    node ops/dev.mjs --all
    ```
 
-   - Docker Desktop'a en az 12 GB bellek ayrılmış olmalı. Yetmezse komut başlamadan durur ve ne yapılacağını yazar (belleği artır ya da yalnız Game için `node ops/dev.mjs --with=game-service` kullan).
+   - Docker Desktop'a en az 9 GB bellek ayrılmış olmalı. Yetmezse komut başlamadan durur ve ne yapılacağını yazar (belleği artır ya da yalnız Game için `node ops/dev.mjs --with=game-service` kullan).
    - Hardware kataloğu için internet gerekir; veri seti ilk seferde indirilir.
    - E-posta için "Uygulama şifresi" sorarsa **Enter**'a bas (e-postalar yerel Mailpit'te kalır).
    - İlk çalıştırma tüm imajların derlenmesi ve Hardware kataloğu dahil on dakikayı bulabilir, bu normaldir.
@@ -211,7 +211,7 @@ node ops/dev.mjs --all --no-mail --no-frontend
 ```
 
 - `--no-mail` şifre istemini, `--no-frontend` sonsuza kadar çalışan geliştirme sunucusunu engeller; komut kendiliğinden biter. Frontend'i kullanıcı kendisi `cd frontend && npx next dev -H localhost -p 5001` ile başlatır.
-- Docker belleği en az 12 GB gerekir; yetmezse komut başlamadan kendisi durur. `--force` ekleme, kullanıcıya söyle. Kullanıcı daha az servis istiyorsa veya bellek yetmiyorsa `--all` yerine `--with=game-service` kullan.
+- Docker belleği en az 9 GB gerekir; yetmezse komut başlamadan kendisi durur. `--force` ekleme, kullanıcıya söyle. Kullanıcı daha az servis istiyorsa veya bellek yetmiyorsa `--all` yerine `--with=game-service` kullan.
 - Hardware kataloğu için internet gerekir (veri seti ilk seferde indirilir).
 - Komut uzun sürer (ilk çalıştırmada tüm imajların derlenmesi ve Hardware kataloğu dahil on dakikayı bulabilir). Arka planda çalıştır ve bitmesini bekle; sürekli yoklama yapma.
 - `.env.dev` dosyasını **okuma, açma, yazdırma**. Gerekli anahtarları komut kendisi üretir.
@@ -280,7 +280,7 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `Dump V... şemasıyla alınmış, bu depodaki en yeni Game migration V...` | Depo dalın eskimiş | `git pull` |
 | `Game servisi çalışıyor; önce durdurun` | Game konteyneri açık (`import` elle çalıştırıldı) | `node ops/dev.mjs stop`, sonra `node ops/dev.mjs --all` ile yeniden başlat (katalog Game'den önce yüklenir) |
 | `Yalnız ltz-dev postgres konteyneri kullanılabilir` | Postgres başka bir Compose projesiyle açılmış | `node ops/dev.mjs` ile `ltz-dev` yığınını başlat |
-| `... GB ister, Docker'a ... GB ayrılmış` | Docker belleği yetersiz | Docker'a daha fazla bellek ver (en az 12 GB) veya yalnız Game için `--with=game-service` kullan |
+| `... GB ister, Docker'a ... GB ayrılmış` | Docker belleği yetersiz | Docker'a daha fazla bellek ver (en az 9 GB) veya yalnız Game için `--with=game-service` kullan |
 | Oyunlar var ama yeni oyun gelmiyor | Steam anahtarı boş ya da `.env.dev` içinde `STEAM_CATALOG_ENABLED` ve `GAME_CATALOG_SYNC_ENABLED` `true` değil; katalog senkronu çalışmaz | Üçünü de kontrol et (`STEAM_WEB_API_KEY` dolu, iki bayrak `true`), sonra `node ops/dev.mjs --all` ile yeniden başlat. Anahtarı ekip liderinden al |
 | Oyun sayfasında fiyat yok, "Fiyatın güncelliği doldu" yazıyor | Dump'taki fiyatların süresi doldu ve ITAD anahtarı olmadığı için yenilenmiyor | [Fiyatlar güncel kalsın: ITAD anahtarı](#fiyatlar-güncel-kalsın-itad-anahtarı) |
 | ITAD anahtarını ekledim ama fiyat gelmiyor | Servis yeni anahtarla yeniden başlamadı, anahtar hatalı ya da ITAD hız sınırı | `node ops/dev.mjs --all` ile yeniden başlat; `docker logs ltz-dev-game-service-1` içinde `PRICE_` ile başlayan kodlara bak (`PRICE_RATE_LIMITED` geçicidir, kendiliğinden yeniden dener) |

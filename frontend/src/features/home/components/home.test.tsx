@@ -41,8 +41,8 @@ vi.mock("@/features/game/components/game-card", () => ({
 const feed = vi.hoisted(() => ({ result: {} as { data?: unknown; error?: unknown; loading?: boolean } }));
 vi.mock("@/features/content/hooks/use-resource", () => ({ useResource: () => feed.result }));
 vi.mock("@/features/content/hooks/use-card-context", () => ({ useCardContext: () => ({}) }));
-vi.mock("@/features/content/components/content-card", () => ({
-  NewsCard: ({ card }: { card: { title: string } }) => <article>{card.title}</article>
+vi.mock("@/features/content/components/news-post-card", () => ({
+  NewsPostCard: ({ card }: { card: { title: string } }) => <article>{card.title}</article>
 }));
 
 function provide(node: ReactNode) {
@@ -331,7 +331,7 @@ describe("HomeNews", () => {
   it("yüklenirken başlığı ve gizli iskeleti gösterir", () => {
     const { container } = render(provide(<HomeNews />));
 
-    expect(screen.getByRole("heading", { level: 2, name: "Haberler ve duyurular" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: tr.Home.news.title })).toBeInTheDocument();
     expect(container.querySelector("ul[aria-hidden='true']")).not.toBeNull();
   });
 
@@ -340,7 +340,7 @@ describe("HomeNews", () => {
     render(provide(<HomeNews />));
 
     expect(screen.getAllByRole("article").map((card) => card.textContent)).toEqual(["Bir", "İki", "Üç"]);
-    expect(screen.getByRole("link", { name: "Tüm haberler" })).toHaveAttribute("href", "/tr/haberler");
+    expect(screen.getByRole("link", { name: "Tüm haberler" })).toHaveAttribute("href", "/tr/topluluk/haberler");
   });
 
   it("haber yoksa bölümü gizler", () => {

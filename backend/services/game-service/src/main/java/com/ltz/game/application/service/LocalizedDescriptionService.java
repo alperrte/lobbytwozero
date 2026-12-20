@@ -3,15 +3,10 @@ package com.ltz.game.application.service;
 import com.ltz.game.application.port.GameProvider;
 import com.ltz.game.domain.entity.Game;
 import com.ltz.game.domain.entity.GameLocalizedDescription;
-import com.ltz.game.domain.enums.GameOrigin;
-import com.ltz.game.domain.enums.GameStatus;
-import com.ltz.game.domain.enums.GameType;
 import com.ltz.game.domain.enums.MetadataDataState;
 import com.ltz.game.domain.exception.ProviderException;
 import com.ltz.game.infrastructure.persistence.repository.GameExternalReferenceRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameLocalizedDescriptionRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameProviderSyncStateRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,14 +42,12 @@ public class LocalizedDescriptionService {
     static final Duration IDLE_INTERVAL = Duration.ofMinutes(30);
     static final String DEFAULT_LANGUAGE = "en";
     private static final String PROVIDER_CODE = "STEAM";
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(LocalizedDescriptionService.class);
 
     private final GameProvider provider;
-    private final GameRepository games;
+    private final CatalogGameLocker locker;
     private final GameExternalReferenceRepository references;
     private final GameLocalizedDescriptionRepository descriptions;
-    private final GameProviderSyncStateRepository states;
     private final MetadataProvenanceService provenance;
     private final ProviderRetryPolicy retries;
     private final TransactionTemplate transaction;
@@ -65,15 +58,14 @@ public class LocalizedDescriptionService {
     private long stored;
     private long fallback;
 
-    public LocalizedDescriptionService(GameProvider provider, GameRepository games, GameExternalReferenceRepository references,
-            GameLocalizedDescriptionRepository descriptions, GameProviderSyncStateRepository states, MetadataProvenanceService provenance,
+    public LocalizedDescriptionService(GameProvider provider, CatalogGameLocker locker, GameExternalReferenceRepository references,
+            GameLocalizedDescriptionRepository descriptions, MetadataProvenanceService provenance,
             ProviderRetryPolicy retries, PlatformTransactionManager transactions, Clock clock,
             @Value("${ltz.game.localized-descriptions.languages:tr}") String languages) {
         this.provider = provider;
-        this.games = games;
+        this.locker = locker;
         this.references = references;
         this.descriptions = descriptions;
-        this.states = states;
         this.provenance = provenance;
         this.retries = retries;
         this.transaction = new TransactionTemplate(transactions);
@@ -102,6 +94,7 @@ public class LocalizedDescriptionService {
             if (processed >= 0) return processed;
             if (pausedUntil != null && now.isBefore(pausedUntil)) return -1;
         }
+        pausedUntil = now.plus(IDLE_INTERVAL);
         return -1;
     }
 
@@ -129,16 +122,13 @@ public class LocalizedDescriptionService {
 
     private int apply(List<GameExternalReferenceRepository.ClassificationRow> rows, String language, Map<String, String> english,
             Map<String, String> localized, Instant now) {
-        states.lockProvider(PROVIDER_CODE).orElseThrow();
-        games.lockCatalogGames(PROVIDER_CODE, rows.stream().map(row -> row.getExternalId()).toList());
-        Map<UUID, Game> loaded = games.findAllById(rows.stream().map(row -> row.getGameId()).toList()).stream()
-                .collect(Collectors.toMap(Game::getId, Function.identity()));
+        Map<UUID, Game> loaded = locker.lockAndLoad(PROVIDER_CODE, rows);
         Map<UUID, GameLocalizedDescription> existing = descriptions.findByGamesAndLanguage(loaded.keySet(), language).stream()
                 .collect(Collectors.toMap(row -> row.getGame().getId(), Function.identity()));
         int processed = 0;
         for (var row : rows) {
             Game game = loaded.get(row.getGameId());
-            if (game == null || game.getStatus() != GameStatus.ACTIVE || game.getOrigin() != GameOrigin.EXTERNAL || game.getGameType() != GameType.MAIN_GAME) continue;
+            if (!CatalogGameLocker.isActiveExternalMainGame(game)) continue;
             String text = localized.get(row.getExternalId());
             String base = english.get(row.getExternalId());
             // İngilizce metin yoksa ayrım yapılamaz (fallback ile gerçek metin ayırt edilemez): kaydedilmez.
@@ -166,12 +156,7 @@ public class LocalizedDescriptionService {
 
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long multiplier = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(multiplier);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("Yerelleştirilmiş açıklama duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

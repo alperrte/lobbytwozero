@@ -66,8 +66,6 @@ public class CatalogClassificationService {
     static final Duration RECENT_WINDOW = Duration.ofDays(30);
     /** Anahtar kapalıyken bu sayının altındaki aday kümesi (günlük delta) yine de işlenir. */
     static final int DEFAULT_AUTO_LIMIT = 2000;
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
-    private static final Duration PERMANENT_PAUSE = Duration.ofHours(1);
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CatalogClassificationService.class);
     private static final String PROVIDER_CODE = "STEAM";
     private static final String ENRICHMENT_MARKER = "IGDB_METADATA";
@@ -179,23 +177,8 @@ public class CatalogClassificationService {
         if (passGated) return endPass(now, "büyük birikim anahtarı kapalı");
         var rows = nextRows(recentSince, cutoffRecent, cutoffOld);
         if (rows.isEmpty()) return endPass(now, "tamamlandı");
-        List<String> externalIds = rows.stream().map(row -> row.getExternalId()).toList();
-        Map<String, GameProvider.ItemEvidence> evidence;
-        try {
-            evidence = provider.itemEvidence(externalIds);
-        } catch (ProviderException error) {
-            pause(error, now);
-            return -1;
-        }
-        consecutiveFailures = 0;
-        games.lockCatalogGames(PROVIDER_CODE, externalIds);
-        Map<String, Set<OverridableField>> locked = lockedFields(externalIds);
-        Map<UUID, Game> loaded = load(rows);
-        int classified = 0;
-        Map<String, CatalogTerm> termCache = new HashMap<>();
-        for (var row : rows) {
-            if (classify(loaded.get(row.getGameId()), evidence.get(row.getExternalId()), locked.getOrDefault(row.getExternalId(), Set.of()), now, termCache)) classified++;
-        }
+        int classified = processRows(rows, now, this::classify);
+        if (classified < 0) return -1;
         advance(rows);
         passClassified += classified;
         passEvaluated += rows.size();
@@ -253,6 +236,25 @@ public class CatalogClassificationService {
             enrichUpdated = 0;
             return -1;
         }
+        int updated = processRows(rows, now, this::enrich);
+        if (updated < 0) return -1;
+        enrichBefore = Long.parseLong(rows.getLast().getExternalId());
+        enrichUpdated += updated;
+        return updated;
+    }
+
+    /** Kilit altında tek kayda uygulanan adım; kayıt değiştiyse true. */
+    @FunctionalInterface
+    private interface RowStep {
+        boolean apply(Game game, GameProvider.ItemEvidence evidence, Set<OverridableField> locked, Instant now, Map<String, CatalogTerm> termCache);
+    }
+
+    /**
+     * Satırların IGDB kanıtını tek çağrıyla alır, oyunları kilitler ve adımı her kayda uygular.
+     *
+     * @return adımın değiştirdiği kayıt sayısı; sağlayıcı hatasında (tarama duraklatılır) {@code -1}
+     */
+    private int processRows(List<GameExternalReferenceRepository.ClassificationRow> rows, Instant now, RowStep step) {
         List<String> externalIds = rows.stream().map(row -> row.getExternalId()).toList();
         Map<String, GameProvider.ItemEvidence> evidence;
         try {
@@ -265,14 +267,13 @@ public class CatalogClassificationService {
         games.lockCatalogGames(PROVIDER_CODE, externalIds);
         Map<String, Set<OverridableField>> locked = lockedFields(externalIds);
         Map<UUID, Game> loaded = load(rows);
-        int updated = 0;
+        int changed = 0;
         Map<String, CatalogTerm> termCache = new HashMap<>();
         for (var row : rows) {
-            if (enrich(loaded.get(row.getGameId()), evidence.get(row.getExternalId()), locked.getOrDefault(row.getExternalId(), Set.of()), now, termCache)) updated++;
+            Set<OverridableField> rowLocks = locked.getOrDefault(row.getExternalId(), Set.of());
+            if (step.apply(loaded.get(row.getGameId()), evidence.get(row.getExternalId()), rowLocks, now, termCache)) changed++;
         }
-        enrichBefore = Long.parseLong(rows.getLast().getExternalId());
-        enrichUpdated += updated;
-        return updated;
+        return changed;
     }
 
     private Map<String, Set<OverridableField>> lockedFields(List<String> externalIds) {
@@ -389,15 +390,9 @@ public class CatalogClassificationService {
         provenance.recordObservation(game, field, provider.detailSource(), MetadataDataState.AVAILABLE, false);
     }
 
-    /** Hata sonrası duraklama: geçici hatada artan geri çekilme (sınır {@link #MAX_PAUSE}), kalıcı hatada uzun bekleme. */
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long multiplier = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? PERMANENT_PAUSE : delay.multipliedBy(multiplier);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("Toplu IGDB işlemi duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

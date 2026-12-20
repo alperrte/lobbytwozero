@@ -17,8 +17,18 @@
   doğrudan gönderir. Outbox'a yazılmaz; community yeniden engel olayı almaz. Varsayılan KAPALI.
 - **Güvenli tekrar:** olay zamanı ilişkinin gerçek `created_at` değeri, kimliği ilişkiden türetilir. User yansıması yalnız
   daha yeni zamanlı olayı uyguladığı için sonradan gelen unblock/yeniden engel ezilmez; ikinci çalıştırma değişiklik yapmaz.
-- **Hata:** teslim hatasında (User 503 vb.) aktarım yarıda kesilir, loga `stopped after friendships=N, blocks=M` yazılır
-  ve uygulama açılmaya devam eder; bayrak açık kalırken yeniden başlatmak kaldığı yerden değil baştan güvenle çalışır.
+- **Hata ve yeniden deneme (2026-12-20):** aktarım açılışı bekletmeden arka planda başlar. Teslim ya da token hatasında
+  (Auth veya User henüz hazır değil, 503 vb.) loga `stopped after friendships=N, blocks=M` yazılır ve
+  `UserProjectionBackfillJob` aynı aktarımı baştan, artan aralıkla yeniden dener: 5 sn'den başlar, ikiye katlanır, en çok
+  5 dk bekler; en fazla 20 deneme (~70 dk), sonra `gave up` hatası loglanır ve durur. Tamamlanınca ya da servis kimliği
+  (gizli anahtar) hiç tanımlı değilse yeni deneme planlanmaz; sonsuz yoklama yoktur. Beklenmeyen hata (ör. veritabanı
+  kesintisi) da loglanır ve aynı takvimle yeniden denenir; zamanlayıcı onu yutup aktarımı bırakmaz. Ayarlar:
+  `ltz.social.projection-backfill.max-attempts`, `initial-backoff`, `max-backoff` (yeni ENV yok). Daha önce Social,
+  Auth'tan önce açılınca aktarım tek denemede kalıyor ve elle yeniden başlatma gerekiyordu; gerileme testleri
+  `UserProjectionBackfillJobTest` ve `UserProjectionBackfillStartupTest` (Auth, test onu hazır yapana kadar 503 döner).
+- **Zamanlayıcı:** aktarım Spring'in ortak zamanlayıcısında, outbox teslimi ve temizliğiyle birlikte koşar.
+  `spring.task.scheduling.pool.size=2` olduğu için uzun bir aktarım outbox işlerini bekletmez (varsayılan 1 iş parçacığıydı);
+  `UserProjectionBackfillStartupTest` aktarım beklerken zamanlayıcıya verilen işin gecikmeden çalıştığını doğrular.
 - **Kullanım sırası:** (1) Social'da bayrağı aç ve yeniden başlat, loga `finished` satırını doğrula; (2) bayrağı kapat;
   (3) User'da `projection-enabled=true` yap. Gerçek ortamda henüz çalıştırılmadı.
 - **Olay teslimi (S3):** engel/arkadaşlık olayları outbox ile en az bir kez iletilir. Relay varsayılan KAPALIDIR

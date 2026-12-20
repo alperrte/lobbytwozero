@@ -17,4 +17,10 @@ describe("admin bölüm kaydı", () => {
       expect(groupIds).toContain(section.group);
     }
   });
+
+  it("resmî duyuru mevcut panelde Content grubunda tek bölümdür (ayrı panel yok)", () => {
+    const content = ADMIN_SECTIONS.filter((section) => section.group === "content");
+    expect(content.map((section) => section.id)).toEqual(["content.announcement"]);
+    expect(content[0]?.label).toBe("Resmî duyuru");
+  });
 });

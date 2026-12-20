@@ -22,7 +22,7 @@ function hrefOf(item: FeedItem): Href {
     case "post":
       return { pathname: "/community/posts/[postId]", params: { postId: item.id } };
     case "news":
-      return { pathname: "/news/[contentId]", params: { contentId: item.id } };
+      return { pathname: "/community/news/[contentId]", params: { contentId: item.id } };
     case "event":
       return { pathname: "/events/[eventId]", params: { eventId: item.id } };
     case "deal":

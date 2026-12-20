@@ -969,7 +969,7 @@ Bu uçlar **Gateway'e açılmaz** (Gateway yalnız `/api/v1/<servis>/**` yönlen
 { "clientId": "admin-service", "clientSecret": "string, en az 32 karakter (AUTH_ADMIN_SERVICE_CLIENT_SECRET)", "audience": "isteğe bağlı; boşsa auth-service", "accountId": "UUID; signals:read, devices:verify, summary:read ve reference:read kapsamlarında zorunlu; bağsız kapsamda verilemez" }
 ```
 
-İstemci kimliği servis adıdır: `admin-service` (Auth'a `account:*`, community'ye `events:ingest`), `social-service` (community'ye `events:ingest`; user-service'e `privacy:read events:ingest users:status:read`), `community-service` (admin ve notification'a `events:ingest`), `messaging-service` (social-service'e `blocks:check`; user-service'e `users:status:read`) ve `lfp-service` (social-service'e `blocks:check`), `library-service` (user-service'e `privacy:read events:ingest`), `hardware-service` (user-service'e `privacy:read`; performance-service'e `devices:verify summary:read`, hesaba bağlı: token `account_id` taşır, hesap `ACTIVE` olmalı), `review-service` (user-service'e `events:ingest`), `game-service` (review-service'e `rating-summaries:read game-references:read`; library-service'e `game-references:read`, ikisi de kullanıcıya bağlı değil), `recommendation-service` (library-service'e `signals:read`; performance-service'e `reference:read`; iki hedef de hesaba bağlı: token `account_id` taşır, hesap `ACTIVE` olmalı). Her istemci **yalnız kendisine tanımlı (hedef, kapsam) çiftleri** için token alır; kimseye varsayılan imtiyaz yoktur. `audience` başka servis ise token o servisin JWKS doğrulamasında geçer (`aud=<servis>-service`, hedefin yapılandırılmış kapsamları, `sub=svc:<istemci>`, 60 sn) ve Auth'un iç uçlarında **geçmez**.
+İstemci kimliği servis adıdır: `admin-service` (Auth'a `account:*`, community'ye `events:ingest`; content-service'e `events:ingest`, 2026-12-20: yalnız haber ve haber yorumu moderasyon kararı), `social-service` (community'ye `events:ingest`; user-service'e `privacy:read events:ingest users:status:read`), `community-service` (admin ve notification'a `events:ingest`), `content-service` (game-service'e `game-identity:decision:read`; notification-service'e `events:ingest`, 2026-12-19: yalnız haber oy/yorum bildirimi için, hesaba bağlı değil; admin-service'e `events:ingest`, 2026-12-20: yalnız haber ve haber yorumu raporu), `messaging-service` (social-service'e `blocks:check`; user-service'e `users:status:read`) ve `lfp-service` (social-service'e `blocks:check`), `library-service` (user-service'e `privacy:read events:ingest`), `hardware-service` (user-service'e `privacy:read`; performance-service'e `devices:verify summary:read`, hesaba bağlı: token `account_id` taşır, hesap `ACTIVE` olmalı), `review-service` (user-service'e `events:ingest`), `game-service` (review-service'e `rating-summaries:read game-references:read`; library-service'e `game-references:read`, ikisi de kullanıcıya bağlı değil), `recommendation-service` (library-service'e `signals:read`; performance-service'e `reference:read`; iki hedef de hesaba bağlı: token `account_id` taşır, hesap `ACTIVE` olmalı). Her istemci **yalnız kendisine tanımlı (hedef, kapsam) çiftleri** için token alır; kimseye varsayılan imtiyaz yoktur. `audience` başka servis ise token o servisin JWKS doğrulamasında geçer (`aud=<servis>-service`, hedefin yapılandırılmış kapsamları, `sub=svc:<istemci>`, 60 sn) ve Auth'un iç uçlarında **geçmez**.
 
 **REQ-04-A (2026-11-06):** Mevcut token ucu seçilen hedefin bütün tanımlı kapsamlarını aynı token'a yazar; istek gövdesine `scope` alanı eklenmedi. Hardware → Performance token'ı `devices:verify summary:read`, Recommendation → Performance token'ı yalnız `reference:read` taşır. Recommendation cihaz doğrulayamaz/özet okuyamaz; Hardware FPS referansını okuyamaz. İkisinde de tek `aud=performance-service` ve tek hedef `account_id` korunur. Yeni ENV/migration yoktur; mevcut `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` ve `AUTH_RECOMMENDATION_SERVICE_CLIENT_SECRET` kullanılır (boşsa istemci kapalıdır).
 
@@ -1011,10 +1011,11 @@ Yok (yalnız servisler arası).
 Diğer mikroservisler:
 social-service, community-service: kendi ortamlarına `AUTH_SOCIAL_SERVICE_CLIENT_SECRET` / `AUTH_COMMUNITY_SERVICE_CLIENT_SECRET` ile aynı değer verilir; olay göndermeden önce `audience` ile hedef servis için token alırlar.
 library-service, hardware-service, review-service, recommendation-service: `AUTH_LIBRARY_SERVICE_CLIENT_SECRET` / `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` / `AUTH_REVIEW_SERVICE_CLIENT_SECRET` / `AUTH_RECOMMENDATION_SERVICE_CLIENT_SECRET`. User Service'in alıcı uçları (`POST /internal/v1/privacy/decisions`, `POST /internal/events`) hazır; gerçek Auth token'ıyla uçtan uca doğrulama NOT VERIFIED. Library sinyal ucu henüz yok → PENDING. `user-service` bir istemci değildir: kimseyi çağırmaz, dış veri olayla gelir.
+content-service: `AUTH_CONTENT_SERVICE_CLIENT_SECRET` (mevcut değişken; yeni ENV yok). Haber olaylarını (`NewsUpvoted`, `NewsCommented`) göndermeden önce `audience: "notification-service"`, raporları (`ContentReported`, 2026-12-20) göndermeden önce `audience: "admin-service"` ile token alır; ikisinde de yalnız `events:ingest` verilir. Admin, haber moderasyon kararını `clientId: "admin-service"`, `audience: "content-service"` (`events:ingest`) ile gönderir; tanımsız hedef istemi `403 SERVICE_AUDIENCE_FORBIDDEN`.
 admin-service: kendi ortamına `AUTH_ADMIN_SERVICE_CLIENT_SECRET` ile aynı değer verilir; `POST /internal/v1/service-tokens` ile token alıp iç uçları çağırır. Admin servisinin kullanıcı kimliği/rolü doğrulaması (yönetici oturumu) Admin'in kendi sorumluluğudur; Auth yalnız `actorId`'yi yeniden doğrular.
 
 #### Test Durumu
-UNIT + INTEGRATION (Auth tarafı; Admin tüketici testi yok). REQ-04-A hedef/hesap/kapsam testleri `ServiceAudienceTokenTest` ve `ServiceClientConfigTest` içindedir. Gerçek Performance token kabulü ve güncel kalite sonucu: [auth-integration-06.md](../docs-performance/integration/auth/auth-integration-06.md).
+UNIT + INTEGRATION (Auth tarafı; Admin tüketici testi yok). REQ-04-A hedef/hesap/kapsam testleri `ServiceAudienceTokenTest` ve `ServiceClientConfigTest` içindedir. Gerçek Performance token kabulü ve güncel kalite sonucu: [auth-integration-06.md](../docs-performance/integration/auth/auth-integration-06.md). `content-service → notification-service` (2026-12-19): `ServiceAudienceTokenTest#contentNotificationIcinYalnizOlayGirisiTokeniAlir` (token `aud=notification-service`, `scope=events:ingest`, `sub=svc:content-service`, rol/hesap claim'i yok; community/admin/auth hedefleri `403`, yanlış anahtar `401`) ve `ServiceClientPropertiesFileTest` PASS; modül `verify` 716 test, kapsam politikası PASS (2026-12-19). 2026-12-20: `content-service → admin-service` ve `admin-service → content-service` (`events:ingest`) çiftleri eklendi; `ServiceAudienceTokenTest` ve `ServiceClientPropertiesFileTest` beklentileri güncellendi, henüz çalıştırılmadı. DEV (2026-12-20): Auth yeniden derlendi; content'in notification ve admin token'ları gerçek teslimlerde kullanıldı (olaylar `SENT`). `admin-service → content-service` token'ı DEV'de NOT VERIFIED (karar verilemedi: yönetici oturumu kullanılamadı).
 
 ### AUTH — Giden sözleşmeler
 
@@ -9891,7 +9892,7 @@ Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 >
 > **Ortak kurallar.**
 > - **Kimlik:** yazar yalnız doğrulanmış JWT'nin `sub` claim'inden alınır (gövde/sorgu/başlıktaki kimlik güven kaynağı değildir). Token Auth Service'in JWKS anahtarıyla bu serviste doğrulanır (yalnız RS256, `typ=at+jwt`, `iss=ltz-auth`, `aud=ltz-api`, `exp`/`nbf`/`iat`/`sub` zorunlu); servis token'ı (`svc+jwt`) bu uçlarda kabul edilmez. `/internal/**` altında yalnız iki iç uç açıktır (`POST /internal/events` ve `DELETE /internal/v1/accounts/{accountId}`; yalnız servis token'ı, Gateway'de route edilmez); kalan her iç yol reddedilir.
-> - **Herkese açık okuma (ürün kararı, CONT-02):** yalnız şu `GET` uçları kimliksiz (misafir) çağrılabilir: akış (`/contents`), detay (`/contents/{id}`), görsel (`/contents/{id}/images/{imageId}`) ve kategori listesi (`/categories`). Hepsi yalnız **yayımlanmış ve silinmemiş** içeriği döndürür; taslak, kaldırılmış ve silinmiş içerik başkası için `404`'tür. Geçersiz/bozuk bir `Authorization: Bearer` başlığı bu uçlarda da `401` döndürür (misafir olarak devam edilmez). Diğer tüm uçlar kimlik ister.
+> - **Herkese açık okuma (ürün kararı, CONT-02):** yalnız şu `GET` uçları kimliksiz (misafir) çağrılabilir: akış (`/contents`), detay (`/contents/{id}`), görsel (`/contents/{id}/images/{imageId}`), yorum listesi (`/contents/{id}/comments`) ve kategori listesi (`/categories`). Hepsi yalnız **yayımlanmış ve silinmemiş** içeriği döndürür; taslak, kaldırılmış ve silinmiş içerik başkası için `404`'tür. Geçersiz/bozuk bir `Authorization: Bearer` başlığı bu uçlarda da `401` döndürür (misafir olarak devam edilmez). Diğer tüm uçlar kimlik ister.
 > - Bilinmeyen istek alanları reddedilir (400). Hatalar `ProblemDetail` (RFC 9457). Başkasının **taslağı** hiçbir uçta varlığı sızdırılmadan `404` döner; başkasının yayımlanmış içeriği üzerinde yazma girişimi `403`'tür.
 > - **Yayımlanmış içerik düzenlenebilir** (yazarı; resmî duyuruda her `ADMIN`): metin, kategori, kaynak, oyun, çeviri ve görseller değişebilir; metin değişikliklerinde yayın kuralları yeniden denetlenir. Moderatörce kaldırılmış (`REMOVED`) ve arşivlenmiş içerik düzenlenemez (`409`).
 > - **Önizleme/ön moderasyon yoktur:** yazar yayınla der demez içerik yayındadır (yayın sonrası moderasyon).
@@ -9901,6 +9902,7 @@ Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 > - **Denetim kaydı (NFR-SEC-06):** `ADMIN` rolüyle resmî duyuru ve kampanya içeriğinde yapılan her değişiklik ile bütün içeriklerde öne çıkarma ve kampanya işlemleri, işlemle aynı transaction'da `audit_logs`'a yazılır (veritabanında append-only). Okuma ucu yoktur (admin-service aşaması).
 > - **İstek sınırları (SECURITY.md §10, §12):** multipart dışındaki gövde en çok 256 KiB (aşımda `413`). Yazma istekleri kullanıcı başına sınırlıdır; aşımda `429` + `Retry-After`: görsel yükleme 30/saat, oyun ve etkinlik bağlama 20/dk, `ADMIN` yazmaları 120/dk, diğer yazmalar 60/dk. Reddedilen istekler de sayılır; sayaçlar servis örneğinin belleğindedir. `GET` ve iç uçlar kapsam dışıdır. Bu `413`/`429` yanıtları aşağıdaki bütün yazma uçları için geçerlidir.
 > - **İçerik Üreticisi rolü (CONT-17):** `CONTENT_CREATOR` rolü yalnız yüksek MVP kotalarını açar (saatte 30 yeni içerik, 20 yerine 50 etkin taslak). Normal kayıtlı kullanıcının haber/içerik yayımlama hakkı aynen korunur; öne çıkarma ve duyuru yine yalnız `ADMIN`'dir.
+> - **Haberler → Topluluk (2026-12-19, V200):** haberler arayüzde Topluluk sayfasının "Haberler" sekmesine taşındı (backend birleşmedi; bu servis aynı kalır). Yayımlanmış içeriğe **yukarı/aşağı oy** (kişi başına tek oy) ve **yorum/yanıt** (tek seviye) eklendi; kart, detay ve yönetim listesi `interaction` özeti taşır. Yukarı oy (ilk kez) ve yorum/yanıt, içerik sahibine (yanıtta üst yorumun yazarına da) notification-service üzerinden bildirim olur (outbox; bkz. "Giden olay sözleşmeleri (haber bildirimleri)"); aşağı oy ve kişinin kendi işlemi bildirim üretmez. İçerikte en az bir görsel varsa yayın için gövde asgarisi (30) aranmaz. Kategori kataloğuna oyun türü (`GENRE`) eklendi; akış birden çok kategoriyle (`categories`) ve oyun adı eşleşmesiyle (`matchGameIds`) filtrelenir. Resmî duyuru akışta sabitlenmez; yayın zamanına göre sıralanır.
 >
 > **İçerik gövdesi (`ContentResponse`)** — oluşturma, detay, düzenleme, yayın, öne çıkarma, çeviri, kategori, kaynak ve oyun uçları aynı gövdeyi döndürür:
 > ```json
@@ -9918,17 +9920,19 @@ Sorumlu: Nisa · Gateway: `/api/v1/content/**` · Görevler: CONT-
 >   "updatedAt": "ISO-8601 UTC",
 >   "gameId": "UUID | null (ilişkili LTZ oyunu)",
 >   "categories": ["PC", "UPDATE"],
->   "sources": [ { "title": "string", "url": "https://...", "date": "YYYY-MM-DD | null" } ],
+>   "sources": [ { "title": "string | null", "url": "https://... | null", "date": "YYYY-MM-DD | null (eski kayıtlar)" } ],
+>   "sourcePublicationDate": "YYYY-MM-DD | null",
 >   "featured": false,
 >   "publishedAt": "ISO-8601 UTC | null (taslakta null)",
 >   "availableLocales": ["tr", "en"],
 >   "removedAt": "ISO-8601 UTC | null (yalnız moderatörce kaldırılmış içerikte; yazara, resmî duyuruda her yöneticiye)",
 >   "removalReason": "string | null (kaldırma gerekçesi; karar veren yetkili dönmez)",
 >   "eventId": "UUID | null (resmî duyurunun bağlı olduğu etkinlik)",
->   "campaign": "null (kampanya olmayan içerik) | { \"startsAt\": \"ISO-8601 UTC | null\", \"endsAt\": \"ISO-8601 UTC\", \"status\": \"UPCOMING | ACTIVE | EXPIRED\" }"
+>   "campaign": "null (kampanya olmayan içerik) | { \"startsAt\": \"ISO-8601 UTC | null\", \"endsAt\": \"ISO-8601 UTC\", \"status\": \"UPCOMING | ACTIVE | EXPIRED\" }",
+>   "interaction": { "upvoteCount": 0, "downvoteCount": 0, "score": 0, "commentCount": 0, "myVote": "UP | DOWN | null" }
 > }
 > ```
-> `campaign` yalnız kampanya içeriğinde doludur, diğerlerinde `null`.
+> `campaign` yalnız kampanya içeriğinde doludur, diğerlerinde `null`. `interaction` (V200) oy ve yorum özetidir: `score` = yukarı − aşağı, `commentCount` görünür yorum sayısı, `myVote` çağıranın oyu (misafirde ya da oy yoksa `null`). Taslakta sayaçlar 0'dır.
 
 ### CONTENT — İçerik Taslağı Oluştur
 
@@ -9952,7 +9956,7 @@ Authenticated (kayıtlı her kullanıcı). `type=ANNOUNCEMENT` (resmî LTZ duyur
   "body": "string, opsiyonel, en çok 20000 karakter, satır sonu ve sekme dışında kontrol karakteri yok; boş/boşluk metin 'yok' sayılır (düz metin; HTML/Markdown yorumlanmaz)"
 }
 ```
-Taslak doğrulaması yayın doğrulamasından ayrıdır: taslak yalnız başlık ister; özet/gövde boş olabilir. Yayın için gereken asgari uzunluklar (MVP kuralı: başlık en az 5, gövde en az 30 karakter; baştaki ve sondaki boşluklar sayılmaz; özet için asgari yok) **yalnız yayın sırasında** (ve yayımlanmış içeriğin metni değişirken) uygulanır ve taslak kaydetmeyi engellemez.
+Taslak doğrulaması yayın doğrulamasından ayrıdır: taslak yalnız başlık ister; özet/gövde boş olabilir. Yayın için gereken asgari uzunluklar (MVP kuralı: başlık en az 5, gövde en az 30 karakter; baştaki ve sondaki boşluklar sayılmaz; özet için asgari yok; 2026-12-19: içerikte en az bir görsel varsa gövde için asgari yoktur, gövde boş olabilir; "görsel var" bilgisi istemciden alınmaz, sunucudaki görsel kayıtlarından gelir) **yalnız yayın sırasında** (ve yayımlanmış içeriğin metni değişirken) uygulanır ve taslak kaydetmeyi engellemez.
 
 #### Response — 201
 `ContentResponse` (yukarıdaki ortak gövde); `status=DRAFT`, `publishedAt=null`, `images=[]`, `categories=[]`, `sources=[]`, `featured=false`, `availableLocales=[<ilk dil>]`.
@@ -9989,7 +9993,9 @@ Public (misafir dahil). Yalnız yayımlanmış ve silinmemiş içerik listelenir
 
 #### Query Parameters
 - q: string, opsiyonel, 2–100 karakter, kontrol karakteri yok. Arama (CONT-12): başlık, özet ve gövdede büyük/küçük harf duyarsız **"içerir"** eşleşmesi (V105 `pg_trgm` GIN indeksleriyle desteklenir); içeriğin **tüm dillerindeki** metinlerine bakar. `%`, `_` ve `!` karakterleri düz metin olarak aranır (joker değildir); tek karakter `400`, boşluk/boş metin "arama yok" sayılır. Harf katlamasını sütun ve desen için aynı veritabanı `lower()` fonksiyonu yapar. Gözlenen davranış (PostgreSQL 17, `en_US.utf8`): `İ`→`i` ve `I`→`i` olduğundan `istanbul`, `İstanbul` ve `ISTANBUL` aynı içeriği bulur; **noktasız `ı` büyük `I` ile eşleşmez** (`ışık` araması `Işık` başlığını bulmaz, `Işık` araması bulur).
-- category: string, opsiyonel, kategori kodu (`GET /categories`; ör. `PC`, `UPDATE`)
+- category: string, opsiyonel, kategori kodu (`GET /categories`; ör. `PC`, `UPDATE`); tek kategori, geriye uyumlu
+- categories: string, opsiyonel, **tekrarlanabilir** (`?categories=RPG&categories=PC`), en çok 10 kategori kodu (2026-12-19). İçerik seçilenlerden **herhangi birine** sahipse eşleşir (VEYA); diğer filtrelerle VE ile birleşir. Platform, konu ve tür (`GENRE`) kodları birlikte kullanılabilir.
+- matchGameIds: UUID, opsiyonel, tekrarlanabilir, en çok 10 (2026-12-19, birleşik arama). İstemci aynı arama metniyle Game Service'te bulduğu oyunların kimliklerini gönderir; `q` verilmişse içerik metni **içeriyorsa ya da** bu oyunlardan birine bağlıysa eşleşir. `q` yoksa yok sayılır. Kategori, tarih ve diğer filtreler yine VE ile uygulanır.
 - gameId: UUID, opsiyonel, ilişkili oyun
 - type: `NEWS | ANNOUNCEMENT | USER_CONTENT`, opsiyonel
 - eventId: UUID, opsiyonel, yalnız bu etkinliğe bağlı resmî duyurular
@@ -10001,7 +10007,7 @@ Public (misafir dahil). Yalnız yayımlanmış ve silinmemiş içerik listelenir
 - limit: tamsayı, opsiyonel, 1–50, varsayılan 20
 - cursor: string, opsiyonel, önceki yanıttaki `nextCursor` (opak, en çok 200 karakter); aynı filtrelerle gönderilmelidir
 
-Sıralama sabittir: yayınlanma zamanına göre yeniden eskiye (eşitlikte `id` azalan). Sayfalama keyset'tir (sayfa numarası/toplam sayı yoktur); yeni içerik eklenirken sayfalar kaymaz.
+Sıralama sabittir: yayınlanma zamanına göre yeniden eskiye (eşitlikte `id` azalan). Düzenleme `publishedAt` değerini değiştirmez; düzenlenen içerik akışta yukarı çıkmaz. Resmî duyuru sabitlenmez. Sayfalama keyset'tir (sayfa numarası/toplam sayı yoktur); yeni içerik eklenirken sayfalar kaymaz.
 
 #### Response — 200
 ```json
@@ -10021,7 +10027,8 @@ Sıralama sabittir: yayınlanma zamanına göre yeniden eskiye (eşitlikte `id` 
       "publishedAt": "ISO-8601 UTC",
       "eventId": "UUID | null",
       "campaign": { "startsAt": "ISO-8601 UTC | null", "endsAt": "ISO-8601 UTC", "status": "UPCOMING | ACTIVE | EXPIRED" },
-      "coverImageAlt": "string | null (gösterilen dilde; yoksa diğer dildeki)"
+      "coverImageAlt": "string | null (gösterilen dilde; yoksa diğer dildeki)",
+      "interaction": { "upvoteCount": 0, "downvoteCount": 0, "score": 0, "commentCount": 0, "myVote": "UP | DOWN | null" }
     }
   ],
   "nextCursor": "string | null (null ise son sayfa)"
@@ -10032,7 +10039,7 @@ Kart gövde (`body`) taşımaz; kapak görseli ilk (en düşük `sortOrder`) gö
 **Yazar adı:** content yazar için yalnız `authorId` döndürür; ad, e-posta ya da başka kişi bilgisi saklamaz ve döndürmez. Görünen ad User Service'tendir: oturumlu arayüz sayfanın benzersiz `authorId` değerlerini `POST /api/v1/user/profiles/batch` ile tek istekte alır (üst sınır 50; bu akışın `limit` üst sınırıyla aynı). **Misafir bu toplu ucu kullanamaz (`401`)**; misafir listesinde ad için User'da anonim toplu okuma beklenir (`docs/service-docs/docs-content/user-service/talep/req-01.md`).
 
 #### Hata Durumları
-- 400: Geçersiz sorgu parametresi (limit 1–50 dışı, `locale` tr/en dışı, küçük harfli/bozuk `category`, `q` çok uzun/kontrol karakteri içeriyor ya da 1 karakter, geçersiz `type`/`gameId`/`featured`/tarih, `from` ≥ `to`, bozuk/başka akışa ait `cursor`)
+- 400: Geçersiz sorgu parametresi (limit 1–50 dışı, `locale` tr/en dışı, küçük harfli/bozuk `category` ya da `categories` öğesi, 10'dan fazla `categories`/`matchGameIds`, UUID olmayan `matchGameIds`, `q` çok uzun/kontrol karakteri içeriyor ya da 1 karakter, geçersiz `type`/`gameId`/`featured`/tarih, `from` ≥ `to`, bozuk/başka akışa ait `cursor`)
 - 401: Gönderilen `Authorization` başlığı geçersiz (başlıksız misafir isteği 401 değildir)
 - 500: Beklenmeyen sunucu hatası
 
@@ -10044,7 +10051,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (gerçek PostgreSQL: yalnız yayımlanmış içerik, filtreler, tarih aralığı, keyset sayfalama ve eşit zaman damgası, dil seçimi, arama kaçışları, SQL enjeksiyon denemesi; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim akış ve `gameId` filtresi Gateway üzerinden doğrulandı. İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): `q`, `type`, `category`, `featured`, `from`/`to` filtreleri Gateway üzerinden misafir olarak doğrulandı; kartta `authorId` vardır, e-posta yoktur. Kart alan kümesi `ContentProductDecisionsHttpIntegrationTest` ile sabitlenir. `ContentCampaignAndEventLinkHttpIntegrationTest`: `eventId` ve `campaignStatus` filtreleri. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): aynı filtreler Gateway üzerinden misafir olarak doğrulandı.
+UNIT + INTEGRATION (gerçek PostgreSQL: yalnız yayımlanmış içerik, filtreler, tarih aralığı, keyset sayfalama ve eşit zaman damgası, dil seçimi, arama kaçışları, SQL enjeksiyon denemesi; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim akış ve `gameId` filtresi Gateway üzerinden doğrulandı. İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): `q`, `type`, `category`, `featured`, `from`/`to` filtreleri Gateway üzerinden misafir olarak doğrulandı; kartta `authorId` vardır, e-posta yoktur. Kart alan kümesi `ContentProductDecisionsHttpIntegrationTest` ile sabitlenir. `ContentCampaignAndEventLinkHttpIntegrationTest`: `eventId` ve `campaignStatus` filtreleri. Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): aynı filtreler Gateway üzerinden misafir olarak doğrulandı. `categories`, `matchGameIds` ve `interaction` (2026-12-19): `NewsInteractionHttpIntegrationTest#feedFiltersByAnyOfSeveralCategoriesAndMatchesGameNamesInTheUnifiedSearch` ve `#votesAreOnePerPersonChangeableRemovableAndShownOnDetailAndFeed`, `JdbcContentFeedIntegrationTest`; modül `verify` PASS. DEV'e dağıtıldı (2026-12-20); akış uçlarına özel DEV denetimi yapılmadı.
 
 ### CONTENT — Kategori Listesi
 
@@ -10056,12 +10063,12 @@ Tüketici servisler: Frontend
 GET /api/v1/content/categories
 
 #### Yetkilendirme
-Public (misafir dahil). Kategoriler **sabit listedir** (migration ile eklenir); kategori yönetim ucu yoktur (ürün kararı). Liste: platform (`PC`, `PLAYSTATION`, `XBOX`, `NINTENDO_SWITCH`, `MOBILE`, `VR`) ve konu (`INDUSTRY`, `RELEASE`, `UPDATE`, `ESPORTS`, `GUIDE`, `HARDWARE`, `COMMUNITY`, `EVENT`, `CAMPAIGN`; `CAMPAIGN` yalnız kampanya ucuyla atanır) olmak üzere 14 kayıt.
+Public (misafir dahil). Kategoriler **sabit listedir** (migration ile eklenir); kategori yönetim ucu yoktur (ürün kararı). Liste: platform (`PC`, `PLAYSTATION`, `XBOX`, `NINTENDO_SWITCH`, `MOBILE`, `VR`), konu (`INDUSTRY`, `RELEASE`, `UPDATE`, `ESPORTS`, `GUIDE`, `HARDWARE`, `COMMUNITY`, `EVENT`, `CAMPAIGN`; `CAMPAIGN` yalnız kampanya ucuyla atanır) ve oyun türü (V200, 2026-12-19: `ACTION`, `ADVENTURE`, `RPG`, `STRATEGY`, `SIMULATION`, `SHOOTER`, `SPORTS`, `RACING`, `FIGHTING`, `SURVIVAL`, `HORROR`, `PUZZLE`, `PLATFORMER`, `MMO`, `MOBA`, `BATTLE_ROYALE`, `INDIE`) olmak üzere 32 kayıt (6 + 9 + 17). Tür kategorileri içeriğe diğer kategorilerle aynı uçla atanır ve aynı en çok 5 kategori sınırına dahildir.
 
 #### Response — 200
 ```json
 [
-  { "code": "PC", "kind": "PLATFORM | TOPIC", "nameTr": "string", "nameEn": "string" }
+  { "code": "PC", "kind": "PLATFORM | TOPIC | GENRE", "nameTr": "string", "nameEn": "string" }
 ]
 ```
 Sabit sıraya göre döner.
@@ -10078,7 +10085,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT (MockMvc) + INTEGRATION (14 sabit kategori, kısıtlar; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim liste Gateway üzerinden `200`.
+UNIT (MockMvc) + INTEGRATION (sabit kategoriler, kısıtlar; izole PostgreSQL ile çalıştırıldı ve geçti; 2026-12-19 sonrası `ContentRepositoryIntegrationTest` 32 kaydı doğrular). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): anonim liste Gateway üzerinden `200`.
 
 ### CONTENT — İçerik Getir
 
@@ -10143,7 +10150,7 @@ Kısmi güncelleme: verilen alan değişir, verilmeyen (null) alan olduğu gibi 
   "body": "string, opsiyonel, en çok 20000 karakter; boş/boşluk metin alanı temizler"
 }
 ```
-Hiçbir şeyi değiştirmeyen istek `200` döner ve `updatedAt` değişmez.
+Hiçbir şeyi değiştirmeyen istek `200` döner ve `updatedAt` değişmez. Düzenleme `publishedAt` değerini değiştirmez (akış sırası korunur).
 
 #### Response — 200
 `ContentResponse`.
@@ -10154,7 +10161,7 @@ Hiçbir şeyi değiştirmeyen istek `200` döner ve `updatedAt` değişmez.
 - 403: Başkasının **yayımlanmış** içeriğini düzenleme girişimi; ya da `ADMIN` rolü olmayan birinin resmî duyuruyu düzenlemesi (yazarı olsa bile)
 - 404: İçerik yok/silinmiş ya da başkasının taslağı (varlığı sızdırılmaz)
 - 409: İçerik düzenlenemez durumda (moderatörce kaldırılmış `REMOVED` ya da `ARCHIVED`); yeni metin yazarın başka bir etkin içeriğiyle aynı (mükerrer); eşzamanlı değişiklik (`@Version`)
-- 422: Yayımlanmış içeriğin yeni metni yayın kurallarını sağlamıyor (başlık en az 5, gövde en az 30 karakter); `issues[]` (örn. `tr:BODY_TOO_SHORT`)
+- 422: Yayımlanmış içeriğin yeni metni yayın kurallarını sağlamıyor (başlık en az 5; görselsiz içerikte gövde en az 30 karakter); `issues[]` (örn. `tr:BODY_TOO_SHORT`)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -10177,7 +10184,7 @@ Tüketici servisler: Frontend
 POST /api/v1/content/contents/{contentId}/publish
 
 #### Yetkilendirme
-**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Yalnız `DRAFT` içerik yayımlanır; **ön moderatör onayı yoktur** (yayın sonrası moderasyon). `ANNOUNCEMENT` yalnız `ADMIN` yayımlayabilir. Yayın kuralları (CONT-18, MVP: başlık en az 5, gövde en az 30 karakter) içeriğin **tüm dillerdeki** çevirileri için denetlenir.
+**Yönetebilen:** içeriğin yazarı; resmî duyuruda (`ANNOUNCEMENT`) ayrıca **her `ADMIN`** (taslaklar dahil). Resmî duyuru ve kampanya içeriği yalnız `ADMIN` rolüyle değiştirilir. Başkasının haber ya da kullanıcı içeriğinde yönetici rolü ek hak vermez. Yalnız `DRAFT` içerik yayımlanır; **ön moderatör onayı yoktur** (yayın sonrası moderasyon). `ANNOUNCEMENT` yalnız `ADMIN` yayımlayabilir. Yayın kuralları (CONT-18, MVP: başlık en az 5, gövde en az 30 karakter; 2026-12-19: içerikte en az bir görsel varsa gövde asgarisi yok) içeriğin **tüm dillerdeki** çevirileri için denetlenir.
 
 #### Path Parameters
 - contentId: UUID, zorunlu
@@ -10198,7 +10205,7 @@ Frontend:
 API Gateway üzerinden /api/v1/content/contents/{contentId}/publish
 
 Diğer mikroservisler:
-- Yok. (Yayın olayı/bildirim bu fazda üretilmez: broker kararı bekliyor; notification-service entegrasyonu yok.)
+- Yok. (Yayın olayı/bildirim üretilmez. Haber bildirimleri yalnız oy ve yorumda üretilir: bkz. "Giden olay sözleşmeleri (haber bildirimleri)".)
 
 #### Test Durumu
 UNIT + INTEGRATION (yayın kuralları, duyuru yetkisi, taslak→yayın→akış→silme tutarlılığı; izole PostgreSQL ile çalıştırıldı ve geçti). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): gerçek Auth token'ıyla yazarın haberi ve `ADMIN` duyurusu yayımlandı (doğrudan content-service). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden çerez→Bearer + CSRF ile `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
@@ -10416,11 +10423,12 @@ PUT /api/v1/content/contents/{contentId}/sources
 - contentId: UUID, zorunlu
 
 #### Request Body
-Tam değiştirme; boş liste tüm kaynakları kaldırır. En çok 3 kaynak; sıra korunur.
+Tam değiştirme; boş liste tüm kaynakları kaldırır. En çok 3 kaynak; sıra korunur. Ad veya HTTPS bağlantısından biri dolu olabilir; tamamen boş satırlar kaydedilmez.
+Eski istemcilerin kaynak satırındaki `date` alanı geriye uyumluluk için kabul edilir ve eski `source_date` kolonunda saklanır; yeni arayüz haber başına tek tarih için `/publication-date` ucunu kullanır.
 ```json
 {
   "sources": [
-    { "title": "string, zorunlu, en çok 150 karakter", "url": "https://... zorunlu, yalnız https, boşluksuz, en çok 500 karakter, kullanıcı bilgisi (user:pass@) yok", "date": "YYYY-MM-DD, opsiyonel, bugün ya da geçmiş" }
+    { "title": "string | null, isteğe bağlı, en çok 150 karakter", "url": "https://... | null, isteğe bağlı; doluysa yalnız https, boşluksuz, en çok 500 karakter, kullanıcı bilgisi (user:pass@) yok" }
   ]
 }
 ```
@@ -10429,7 +10437,7 @@ Tam değiştirme; boş liste tüm kaynakları kaldırır. En çok 3 kaynak; sır
 `ContentResponse`.
 
 #### Hata Durumları
-- 400: Liste yok/3'ten fazla, boş ad, `http://`, `javascript:`, `data:` ve diğer https dışı bağlantılar, boşluklu/çok uzun bağlantı, gelecek tarih, bilinmeyen alan
+- 400: Liste yok/3'ten fazla, girilmiş bağlantıda `http://`, `javascript:`, `data:` ve diğer https dışı adresler, boşluklu/çok uzun bağlantı, bilinmeyen alan
 - 401: Kimlik yok ya da token geçersiz
 - 403: Başkasının yayımlanmış içeriği
 - 404: İçerik yok/başkasının taslağı
@@ -10444,7 +10452,42 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
-UNIT + INTEGRATION (güvensiz bağlantı senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti). İkinci yalıtılmış gerçek servis denemesi (2026-11-29; Auth, User, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 33/33): Gateway üzerinden `200`. `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): başka yöneticinin duyurusunu yönetme, başkasının haberinde yöneticiye hak verilmemesi ve denetim kaydı.
+UNIT + INTEGRATION — `ContentWorkflowControllerTest` (başlıksız ve yalnız bağlantılı kaynak 200; http, `javascript:`/`data:` şeması, denetim karakteri, uzunluk, gelecek tarih, bilinmeyen alan ve 4 kaynaktan fazlası 400), `ContentMetadataServiceTest` (yalnız bağlantı saklanır, boş satır atlanır, https kuralı), `ContentProductDecisionsHttpIntegrationTest` (detay alan listesinde V202 `sourcePublicationDate`). Modül `-Pci verify` izole PostgreSQL ile geçti (472 test, 0 hata, 0 atlama; coverage %94,9; 2026-12-20).
+
+### CONTENT — Yayın Tarihini Değiştir
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/content/contents/{contentId}/publication-date
+
+#### Yetkilendirme
+İçeriğin yazarı; resmî duyuruda ayrıca her ADMIN. Taslak veya yayımlanmış içerik düzenlenebilir; kaldırılmış ve arşivlenmiş içerik düzenlenemez.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+
+#### Request Body
+`{ "date": "YYYY-MM-DD" }` veya tarihi temizlemek için `{ "date": null }`. Gelecek tarih reddedilir. Bu alan haber başına tektir; `publishedAt` sunucu yayın anından ayrıdır.
+
+#### Response — 200
+`ContentResponse`; `sourcePublicationDate` yeni değeri taşır.
+
+#### Hata Durumları
+- 400: Geçersiz/gelecek tarih veya gövde
+- 401: Kimlik yok/geçersiz
+- 403: Yetki yok
+- 404: İçerik yok ya da sahiplik gizleme
+- 409: İçerik düzenlenemez
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend, API Gateway üzerinden.
+
+#### Test Durumu
+UNIT — `ContentWorkflowControllerTest` (tarih atama ve `null` ile temizleme 200; gelecek tarih, bozuk metin ve bilinmeyen alan 400; oturumsuz 401), `ContentMetadataServiceTest` (tarih içerikte tutulur ve temizlenir). Modül `-Pci verify` izole PostgreSQL ile geçti (472 test, 0 hata, 0 atlama; coverage %94,9; 2026-12-20). Not: Jackson'ın varsayılan hoşgörülü `LocalDate` çözümlemesi `2026-11-01T10:00:00Z` gibi bir tarih-saati gün tarihine indirip kabul eder; katı `YYYY-MM-DD` istenirse ayrı karar gerekir.
 
 ### CONTENT — Oyun Bağla
 
@@ -10550,7 +10593,7 @@ Sıra: oluşturulma zamanına göre yeniden eskiye. `Cache-Control: no-store, pr
 ```json
 { "items": [ { "id": "UUID", "authorId": "UUID", "type": "NEWS", "status": "DRAFT", "locale": "tr", "title": "string", "summary": "string | null", "gameId": null, "eventId": null, "campaign": null, "categories": [], "coverImageUrl": null, "coverImageAlt": null, "featured": false, "createdAt": "ISO-8601 UTC", "updatedAt": "ISO-8601 UTC", "publishedAt": null, "removedAt": null, "removalReason": null } ], "nextCursor": null }
 ```
-Karar veren yetkili dönmez.
+Karar veren yetkili dönmez. Her öğe ayrıca `interaction` (V200; `ContentResponse` ile aynı oy/yorum özeti) taşır.
 
 #### Hata Durumları
 - 400: Geçersiz parametre, `limit` 1–50 dışı, bozuk ya da başka listeye ait imleç, `OFFICIAL` ile duyuru dışı `type`
@@ -10567,6 +10610,356 @@ Diğer mikroservisler:
 
 #### Test Durumu
 INTEGRATION: `ContentManagementHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS: sahiplik, durum/tür filtresi, sayfalama, rol). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): Gateway üzerinden kendi listesi, misafir `401`, oyuncu `OFFICIAL` `403`, yönetici başka yöneticinin taslağını listeledi.
+
+### CONTENT — Son Taslak (Haber Paylaş taslağı)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/content/me/contents/latest-draft
+
+#### Yetkilendirme
+Authenticated. Yalnız çağıranın (`sub`) kendi taslağı döner; başkasının taslağına bu uçla ulaşılamaz (yazar filtresi token'dan gelir, istemciden kimlik alınmaz). `type=ANNOUNCEMENT` yalnız `ADMIN` (yalnız kendi duyuru taslağı; diğer yöneticilerin taslakları için Yönetim Listesi `scope=OFFICIAL` kullanılır).
+
+#### Query Parameters
+- type: `NEWS | ANNOUNCEMENT | USER_CONTENT`, opsiyonel, varsayılan `NEWS`
+
+Taslak kaydı mevcut uçlarla yapılır ("İçerik Taslağı Oluştur", "İçerik Düzenle" ve kategori/oyun/görsel uçları); bu uç yalnız okur. Otomatik kaydetme yoktur. Yayımlanan içerik `DRAFT` olmaktan çıktığı için bir sonraki çağrıda dönmez (etkin taslak temizlenmiş olur).
+
+#### Response — 200
+`ContentResponse` (ortak gövde): çağıranın bu türdeki silinmemiş taslakları içinde `updatedAt` değeri en yeni olanı (eşitlikte `id` azalan); başlık, özet, gövde, kategoriler, oyun, kaynaklar, çeviriler ve görseller dahil. Metin içeriğin ilk dilindedir. `Cache-Control: no-store, private`.
+
+#### Response — 204
+Taslak yok (gövde yok, `Cache-Control: no-store, private`).
+
+#### Hata Durumları
+- 400: Geçersiz `type`
+- 401: Kimlik yok ya da token geçersiz
+- 403: `ADMIN` olmayanın `type=ANNOUNCEMENT` isteği
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/me/contents/latest-draft ("Haber Paylaş" ekranı açılırken bir kez; admin panelindeki resmî duyuru ekranı `type=ANNOUNCEMENT` ile).
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `NewsInteractionHttpIntegrationTest#latestDraftIsTheMostRecentlySavedOwnDraft` (gerçek HTTP portu + PostgreSQL, yerel JWKS: en son kaydedilen kendi taslağı, başkasının taslağı dönmez, yayımlanınca `204`, oyuncunun duyuru isteği `403`). Modül `verify` PASS (2026-12-19). DEV (2026-12-20, V200/V156/V164 uygulandı): gerçek Auth token'larıyla uçtan uca betik 32/32 PASS (taslak yokken `204`, kaydedilen taslak `200`); tarayıcıda Haber Paylaş formu açıldı. Frontend: son taslak okunamazsa boş form ve uyarı gösterilir ("İçerik bulunamadı" yerine).
+
+### CONTENT — Habere Oy Ver / Oyu Geri Al
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+PUT /api/v1/content/contents/{contentId}/vote
+DELETE /api/v1/content/contents/{contentId}/vote
+
+#### Yetkilendirme
+Authenticated. Oy veren yalnız token sahibidir (`sub`); kişi başına içerik başına **tek oy** (veritabanında `(content_id, user_id)` birincil anahtarı). Yalnız **yayımlanmış ve silinmemiş** içerik oylanır (haber, resmî duyuru ve kullanıcı içeriği aynı kurala tabidir). Kendi içeriğine oy verilebilir ama bildirim üretmez.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+
+#### Request Body (`PUT`)
+```json
+{ "vote": "UP | DOWN, zorunlu" }
+```
+Aynı oyun tekrarı değişiklik yapmaz; karşı oy önceki oyu değiştirir. `DELETE` oyu geri alır (oy yoksa da `200`). Bilinmeyen alan `400`.
+
+#### Response — 200
+```json
+{ "contentId": "UUID", "myVote": "UP | DOWN | null", "upvoteCount": 0, "downvoteCount": 0, "score": 0 }
+```
+`score` = `upvoteCount` − `downvoteCount`. Sayaçlar içerik satırında tutulur ve aynı transaction'da güncellenir (satır kilidiyle; eşzamanlı oylarda kayıp yok).
+
+**Bildirim:** kişinin o habere **ilk** yukarı oyu, içerik sahibine bir kez `NewsUpvoted` olayı üretir (outbox, aynı transaction). Oyu geri alıp yeniden vermek, aşağıdan yukarıya çevirmek ya da tekrarlanan istek ikinci olay üretmez (`content_upvote_notices`). Aşağı oy ve kendi içeriğine oy olay üretmez. Bkz. "Giden olay sözleşmeleri (haber bildirimleri)".
+
+#### Hata Durumları
+- 400: Geçersiz UUID, `vote` eksik/geçersiz, bilinmeyen alan, bozuk JSON
+- 401: Kimlik yok ya da token geçersiz
+- 404: İçerik yok/silinmiş, ya da çağıranın göremediği içerik (başkasının taslağı; varlığı sızdırılmaz)
+- 409: içerik yayımlanmış değil (kendi taslağı, moderatörce kaldırılmış ya da arşivlenmiş)
+- 429: Yazma sınırı (kullanıcı başına 60/dk; `ADMIN` 120/dk)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/vote (Topluluk → Haberler kartı ve detay).
+
+Diğer mikroservisler:
+- content-service → notification-service: `NewsUpvoted` (outbox aktarıcısı).
+
+#### Test Durumu
+INTEGRATION: `NewsInteractionHttpIntegrationTest` (gerçek HTTP portu + PostgreSQL, yerel JWKS): tek oy, değiştirme, geri alma, skor; detay ve akış kartında `interaction.myVote`; misafir `401`, geçersiz oy `400`; taslağa oy `409`/`404`; ilk yukarı oyda tek `NewsUpvoted`, tekrar/geri alıp yeniden verme/aşağı oy/kendi oyu olay üretmez. Modül `verify` PASS (2026-12-19). DEV (2026-12-20, V200/V156/V164 uygulandı): gerçek Auth token'larıyla uçtan uca betik 32/32 PASS (oy verme, değiştirme, geri alma).
+
+### CONTENT — Yorumları Listele
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+GET /api/v1/content/contents/{contentId}/comments
+
+#### Yetkilendirme
+Public (misafir dahil) — yalnız **yayımlanmış ve silinmemiş** içerik için; sahibi kendi taslağının (boş) listesini, resmî duyuruda her `ADMIN` görür; diğerleri için `404`. Geçersiz `Authorization` başlığı `401`.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+
+#### Query Parameters
+- limit: 1–100, varsayılan 50
+- cursor: string, opsiyonel, önceki yanıttaki `nextCursor` (opak, en çok 200 karakter)
+
+Sıra: oluşturulma zamanına göre **eskiden yeniye** (eşitlikte `id`). Yanıtlar tek seviyelidir: `parentId` her zaman kök yorumdur.
+
+#### Response — 200
+```json
+{
+  "items": [
+    { "id": "UUID", "contentId": "UUID", "parentId": "UUID | null", "authorId": "UUID | null", "body": "string | null", "status": "VISIBLE | DELETED | REMOVED", "createdAt": "ISO-8601 UTC" }
+  ],
+  "nextCursor": "string | null",
+  "commentCount": 0
+}
+```
+`DELETED` (yazarınca silindi) ve `REMOVED` (moderatör/yönetici kaldırdı) yorumda `authorId` ve `body` `null` döner; bu yorumlar yalnız görünür yanıtı olan kök yorumsa yer tutucu olarak listelenir, aksi halde hiç dönmez. `commentCount` görünür yorum sayısıdır. Yazar adı User Service'ten `authorId` ile alınır (content kişi verisi döndürmez).
+
+#### Hata Durumları
+- 400: Geçersiz UUID, `limit` 1–100 dışı, bozuk ya da çok uzun `cursor`
+- 401: Gönderilen `Authorization` başlığı geçersiz
+- 404: İçerik yok/silinmiş ya da çağıran için görünmez
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/comments
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `NewsInteractionHttpIntegrationTest#commentsRepliesNotificationsAndDeletionRules` (misafir liste, yer tutucu, sayaç). Modül `verify` PASS (2026-12-19). DEV (2026-12-20): yorumlar haber detayında tarayıcıda listelendi.
+
+### CONTENT — Yorum Yaz
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+POST /api/v1/content/contents/{contentId}/comments
+
+#### Yetkilendirme
+Authenticated. Yazar yalnız token'dan (`sub`) alınır. Yalnız **yayımlanmış** içeriğe yorum yazılır.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+
+#### Request Body
+```json
+{
+  "body": "string, zorunlu, baştaki/sondaki boşluk dışında 1–2000 karakter, satır sonu ve sekme dışında kontrol karakteri yok (düz metin; HTML/Markdown yorumlanmaz)",
+  "parentId": "UUID, opsiyonel (yanıt verilen görünür yorum; aynı içeriğe ait olmalı)"
+}
+```
+Yanıta verilen yanıt kök yorumun altına yerleşir (tek seviye).
+
+#### Response — 201
+`{ "id": "UUID", "contentId": "UUID", "parentId": "UUID | null", "authorId": "UUID", "body": "string", "status": "VISIBLE", "createdAt": "ISO-8601 UTC" }`
+
+**Bildirim:** her yorum ve yanıt bir `NewsCommented` olayı üretir (outbox, aynı transaction). Alıcılar: içerik sahibi ve (yanıtsa) üst yorumun yazarı; yorumu yazan ve tekrarlar çıkarılır, alıcı kalmazsa olay yazılmaz (kendi içeriğine kendi yorumu bildirimsizdir).
+
+#### Hata Durumları
+- 400: `body` boş/yalnız boşluk, 2000 karakteri aşıyor, kontrol karakteri; geçersiz `parentId`; bilinmeyen alan; bozuk JSON
+- 401: Kimlik yok ya da token geçersiz
+- 404: İçerik yok/görünmez; `parentId` yok, başka içeriğe ait ya da silinmiş/kaldırılmış
+- 409: içerik yayımlanmış değil
+- 429: Yazma sınırı (kullanıcı başına 60/dk; `ADMIN` 120/dk)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/comments
+
+Diğer mikroservisler:
+- content-service → notification-service: `NewsCommented` (outbox aktarıcısı).
+
+#### Test Durumu
+INTEGRATION: `NewsInteractionHttpIntegrationTest#commentsRepliesNotificationsAndDeletionRules` (yorum, yanıt, yanıta yanıtın köke yerleşmesi, olay alıcıları ve `isReply`, kendi yorumunda olay yok, boş gövde `400`, misafir `401`) ve `#draftsCannotBeVotedOrCommentedAndOthersDoNotLearnTheyExist`. Modül `verify` PASS (2026-12-19). DEV (2026-12-20, V200/V156/V164 uygulandı): gerçek Auth token'larıyla uçtan uca betik 32/32 PASS (yorum yazma ve sahibine bildirim).
+
+### CONTENT — Yorum Sil
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend
+
+#### Endpoint
+DELETE /api/v1/content/contents/{contentId}/comments/{commentId}
+
+#### Yetkilendirme
+Authenticated. **Yorumun yazarı** kendi yorumunu siler (`DELETED`); **`MODERATOR` ya da `ADMIN`** başkasının yorumunu kaldırır (`REMOVED`). Başka herkes `403`. İçerik çağıran için görünür olmalıdır.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+- commentId: UUID, zorunlu
+
+#### Response — 204
+Gövde yok. Metin listede bir daha gösterilmez; görünür yanıtı olan kök yorum yer tutucu olarak kalır. `commentCount` bir azalır. Yorum raporlama: "Haber ve Haber Yorumu Raporla" (2026-12-20; req-02 uygulandı). Moderasyon kararıyla kaldırılan yorum admin-service'ten `RESTORE` ile geri açılabilir; yazarın sildiği yorum geri gelmez.
+
+#### Hata Durumları
+- 400: Geçersiz UUID
+- 401: Kimlik yok ya da token geçersiz
+- 403: yorumun yazarı değil ve moderatör/yönetici değil
+- 404: İçerik görünmez; yorum yok, başka içeriğe ait ya da zaten silinmiş/kaldırılmış
+- 429: Yazma sınırı (kullanıcı başına 60/dk; `ADMIN` 120/dk)
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/comments/{commentId}
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION: `NewsInteractionHttpIntegrationTest#commentsRepliesNotificationsAndDeletionRules` (başkası `403`, yazar `204` + yer tutucu, ikinci silme `404`, moderatör kaldırması `204`, sayaç). Modül `verify` PASS (2026-12-19). DEV'e dağıtıldı (2026-12-20); silme ucu DEV'de ayrıca denenmedi.
+
+### CONTENT — Haber ve Haber Yorumu Raporla
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend; admin-service (rapor olayının alıcısı)
+
+#### Endpoint
+- POST /api/v1/content/contents/{contentId}/reports — haberin (resmî duyuru dahil) raporu
+- POST /api/v1/content/contents/{contentId}/comments/{commentId}/reports — haber yorumunun raporu
+
+#### Yetkilendirme
+Authenticated (kayıtlı her kullanıcı). Raporlayan oturumdan alınır. Hedef **yayımlanmış** haber ve o haberdeki **görünür** yorum olmalıdır. Kendi haberini ya da yorumunu raporlamak `422`'dir. Aynı kişi aynı hedefi bir kez raporlar (`409`). Kişi başına saatte en çok 20 rapor (`429`, `Retry-After: 3600`; eşzamanlı istekler kişi bazında kilitlenir). Raporlayan kimliği hedefin yazarına ve kamuya gösterilmez.
+
+#### Path Parameters
+- contentId: UUID, zorunlu
+- commentId: UUID, zorunlu (yalnız yorum raporu)
+
+#### Request Body
+```json
+{
+  "reason": "SPAM | HARASSMENT | HATE_SPEECH | SEXUAL_CONTENT | VIOLENCE | ILLEGAL_CONTENT | MISINFORMATION | OTHER, zorunlu (Community rapor gerekçeleriyle aynı liste)",
+  "detail": "string, opsiyonel, en çok 500 karakter; satır sonu ve sekme dışında kontrol karakteri yok; boşluk metin 'yok' sayılır"
+}
+```
+
+#### Response — 201
+```json
+{ "id": "UUID", "targetType": "NEWS | NEWS_COMMENT", "targetId": "UUID", "contentId": "UUID", "reason": "SPAM", "status": "OPEN", "createdAt": "ISO-8601 UTC" }
+```
+Rapor `content_reports` tablosuna yazılır ve aynı transaction'da outbox'a `ContentReported` v1 olayı eklenir. Olay admin-service `POST /internal/events` ucuna iletilir ve moderasyon kuyruğunda vaka açılır (bkz. "Giden olay sözleşmeleri"). Rapor durumu yalnız admin kararıyla değişir: kaldırma `RESOLVED`, ret `DISMISSED` (bkz. "İç Olay Girişi").
+
+#### Hata Durumları
+- 400: Geçersiz UUID, eksik/bilinmeyen `reason`, `detail` 500 karakteri aşıyor ya da kontrol karakteri içeriyor (`violations[]`)
+- 401: Kimlik yok ya da token geçersiz
+- 404: Haber görünmez; yorum yok, başka habere ait ya da görünür değil
+- 409: Aynı hedef daha önce raporlandı; haber yayımlanmış değil
+- 422: Kendi haberini ya da yorumunu raporlama
+- 429: Saatlik rapor sınırı (20) ya da genel yazma sınırı
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/contents/{contentId}/reports ve /api/v1/content/contents/{contentId}/comments/{commentId}/reports. Haber kartı ve detayındaki "İçerik işlemleri" menüsünde "Raporla" (sahibi olmayan, giriş yapmış kullanıcı); yorum satırında "Raporla". Form Community rapor diyaloğudur (`ReportDialog`, Haberler kendi ucunu verir).
+
+Diğer mikroservisler:
+Content → Admin: `ContentReported` v1 (Auth çifti `content-service → admin-service: events:ingest`, 2026-12-20).
+
+#### Test Durumu
+INTEGRATION — `ContentReportHttpIntegrationTest` (gerçek HTTP portu + izole PostgreSQL): oturumsuz 401; kendi haberi ve kendi yorumu 422; başkasının yayımlanmış haberine rapor 201 (yanıt alanları, DB satırı, `REPORT` kümeli `ContentReported` outbox olayı ve yükü); ikinci rapor 409; başkasının taslağı, olmayan haber, başka haberin altındaki ya da silinmiş yorum 404; kendi taslağı 409; boş gövde, geçersiz gerekçe, 500 karakteri aşan ya da denetim karakterli açıklama ve bilinmeyen alan 400; boş açıklama `null` saklanır; saatte 20 rapor sınırında 429 ve `Retry-After: 3600`. Modül `-Pci verify` izole PostgreSQL ile geçti (472 test, 0 hata, 0 atlama; coverage %94,9; 2026-12-20). DEV (2026-12-20, V200/V156/V164 uygulandı): gerçek Auth token'larıyla uçtan uca betik 32/32 PASS: haber raporu 201, ikinci rapor 409, kendi haberi 422, yorum raporu 201, geçersiz gerekçe 400, oturumsuz 401; rapor olayları `SENT`, Admin `moderation_cases` satırları `content-service|NEWS` ve `content-service|NEWS_COMMENT` (`context_id` = haber) olarak açıldı. Tarayıcıda (5001) haber detayından rapor gönderildi ve başarı mesajı göründü.
+
+### CONTENT — Moderasyon Hedefi (Admin kuyruğu önizlemesi)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: Frontend (yönetim paneli moderasyon kuyruğu)
+
+#### Endpoint
+GET /api/v1/content/moderation/targets/{targetType}/{targetId}
+
+#### Yetkilendirme
+Authenticated; yalnız `MODERATOR` ya da `ADMIN` rolü (`roles` claim'i), aksi `403`. Salt okunurdur; karar bu serviste verilmez.
+
+#### Path Parameters
+- targetType: `NEWS | NEWS_COMMENT`, zorunlu
+- targetId: UUID, zorunlu (haber ya da yorum kimliği)
+
+#### Response — 200
+```json
+{ "targetType": "NEWS_COMMENT", "targetId": "UUID", "contentId": "UUID (haber)", "contentType": "NEWS | ANNOUNCEMENT", "title": "haberin varsayılan dildeki başlığı", "body": "haber gövdesi ya da yorum metni; yazarınca silinmiş yorumda null", "status": "PUBLISHED | REMOVED | ... ya da VISIBLE | REMOVED | DELETED", "authorId": "UUID" }
+```
+Kaldırılmış hedefin metni de döner (geri açma kararı verilebilsin diye). Silinmiş (soft delete) haber `404`'tür.
+
+#### Hata Durumları
+- 400: Geçersiz `targetType` ya da UUID
+- 401: Kimlik yok ya da token geçersiz
+- 403: `MODERATOR`/`ADMIN` değil
+- 404: Haber ya da yorum yok
+- 500: Beklenmeyen sunucu hatası
+
+#### Bağlantı
+Frontend:
+API Gateway üzerinden /api/v1/content/moderation/targets/{targetType}/{targetId} (`fetchContentModerationTarget`; moderasyon kuyruğunda "Haber önizlemesini aç" / "Yorum önizlemesini aç").
+
+Diğer mikroservisler:
+-
+
+#### Test Durumu
+INTEGRATION — `ContentReportHttpIntegrationTest`: oturumsuz 401, `PLAYER` 403, `MODERATOR` ve `ADMIN` 200 (haber ve yorum önizleme alanları doğrulandı), olmayan hedef 404, geçersiz hedef türü 400. Modül `-Pci verify` izole PostgreSQL ile geçti (472 test, 0 hata, 0 atlama; coverage %94,9; 2026-12-20). DEV (2026-12-20): normal kullanıcı `403` doğrulandı; DEV'de `MODERATOR`/`ADMIN` ile `200` denenmedi (yönetici oturumu kullanılamadı).
+
+### CONTENT — Giden olay sözleşmeleri (haber bildirimleri ve raporlar)
+
+Durum: IMPLEMENTED
+Sorumlu: Nisa
+Tüketici servisler: notification-service, admin-service
+
+#### Endpoint
+- POST {NOTIFICATION_SERVICE_URL}/internal/events (content-service → notification-service; `NewsUpvoted`, `NewsCommented`; Gateway'de değil)
+- POST {ADMIN_SERVICE_URL}/internal/events (content-service → admin-service; `ContentReported`, 2026-12-20; Gateway'de değil). Yönlendirme olay türüne göredir (`RoutingEventDelivery`); alıcısı tanımsız tür teslim denenmeden `FAILED` olur.
+
+#### Yetkilendirme
+Auth'tan `POST /internal/v1/service-tokens` ile alınan 60 sn'lik servis token'ı: `clientId: "content-service"`, `audience: "notification-service"`, `scope=events:ingest`, `sub=svc:content-service` (Auth çifti 2026-12-19'da eklendi). Rapor olayı için `audience: "admin-service"`, `scope=events:ingest` (Auth çifti 2026-12-20). Başka hedef/kapsam verilmedi. Gizli anahtar mevcut `AUTH_CONTENT_SERVICE_CLIENT_SECRET` değişkeninden gelir (yeni ENV yok); boşsa aktarıcı hiçbir olayı denemez ve olaylar `PENDING` bekler.
+
+#### Request Body
+Zarf (docs/architecture.md §6.2): `{ eventId, eventType, eventVersion: 1, occurredAt, producer: "content-service", aggregateId, payload }`. Yüklerde başlık, gövde, yorum metni ya da kişi verisi yoktur; yalnız kimlikler.
+```json
+{ "eventType": "NewsUpvoted", "aggregateId": "<contentId>", "payload": { "contentId": "UUID", "actorId": "UUID", "recipientId": "UUID (içerik sahibi)" } }
+```
+```json
+{ "eventType": "NewsCommented", "aggregateId": "<commentId>", "payload": { "commentId": "UUID", "contentId": "UUID", "parentCommentId": "UUID | null (kök yorum)", "parentAuthorId": "UUID | null", "actorId": "UUID", "recipientIds": ["UUID (1–2: içerik sahibi ve/veya üst yorumun yazarı; actorId hariç)"], "isReply": false } }
+```
+Admin'e (rapor; gerekçe açıklaması kullanıcı metnidir, kişi verisi taşımaz):
+```json
+{ "eventType": "ContentReported", "aggregateId": "<reportId>", "payload": { "reportId": "UUID", "targetType": "NEWS | NEWS_COMMENT", "targetId": "UUID", "contentId": "UUID (haber)", "targetAuthorId": "UUID", "reporterId": "UUID", "reason": "SPAM | ...", "detail": "string | null", "reportedAt": "ISO-8601 UTC" } }
+```
+
+#### Response — 204
+Teslim edildi (`SENT`). Teslim **en az bir kez**dir: aktarıcı 5 sn'de bir zamanı gelmiş olayları `FOR UPDATE SKIP LOCKED` ile kiralar (60 sn), teslimi transaction dışında yapar; 2xx dışı her yanıt teslim sayılmaz ve üstel geri çekilmeyle (10 sn × 2^deneme, en çok 1 sa) yeniden denenir; 10. denemede `FAILED`. Tanınmayan olay türü ya da bozuk yük hemen `FAILED` olur. Notification `eventId` ile tekilleştirdiğinden tekrar teslim mükerrer bildirim üretmez. `SENT` olaylar 14 gün sonra silinir. Aktarıcı `LTZ_CONTENT_OUTBOX_RELAY_ENABLED=false` ile kapatılabilir (varsayılan açık).
+
+#### Hata Durumları
+- 401 / 403 (Notification): token yok/yanlış hedef, kapsam ya da üretici → yeniden denenir, sonra `FAILED`
+- 400 `INVALID_EVENT` / 422 `UNSUPPORTED_EVENT` (Notification) → yeniden denenir, sonra `FAILED`
+
+#### Bağlantı
+Diğer mikroservisler:
+- Alıcı: NOTIFICATION → "Olay alımı (iç uç)" (`NEWS_UPVOTED`, `NEWS_COMMENTED`); ADMIN → "Community gönderi ve yorum moderasyonu" (`ContentReported`, Content kaynağı V164).
+- Auth çiftleri: `content-service → notification-service: events:ingest`, `content-service → admin-service: events:ingest`.
+
+#### Test Durumu
+UNIT + INTEGRATION: `NotificationEventClientTest` (yalnız `aud=notification-service`/`events:ingest` token'ıyla istek, zarf alanları Notification `InboundEventRequest` ile birebir, token yoksa istek yok, 403/422/503 teslim sayılmaz); `NewsNotificationRelayHttpIntegrationTest` (gerçek HTTP uçları + PostgreSQL: oy ve yorum olayı zarf olarak teslim edilir, `SENT` olur ve tekrar gönderilmez; başarısız teslim geri çekilir, son denemede `FAILED`; tanınmayan tür alıcıya gitmeden `FAILED`; test ortamında gizli anahtar yokken aktarıcı boşta). Alıcı tarafı: notification-service `NewsNotificationTest`. Modüller `verify` PASS (2026-12-19). Router ve `AdminEventClient` için otomatik test yazılmadı (NOT IMPLEMENTED); `NewsNotificationRelayHttpIntegrationTest` beklentisi router'a göre güncellendi, henüz çalıştırılmadı. DEV (2026-12-20, V200/V156/V164 uygulandı): gerçek Auth token'larıyla uçtan uca betik 32/32 PASS: yukarı oy ve yorum bildirimleri sahibine ulaştı, aşağı oy, kendi oyu ve kendi yorumu bildirim üretmedi, oyu geri alıp yeniden vermek ikinci bildirim açmadı; rapor olayları admin-service'e teslim edildi (`SENT`).
 
 ### CONTENT — Kampanya Tanımla / Güncelle
 
@@ -10785,13 +11178,13 @@ UNIT + INTEGRATION (rol denetimi, yazma yöntemlerinin 405'i, geçmiş sırası 
 
 Durum: IMPLEMENTED
 Sorumlu: Nisa
-Tüketici servisler: Admin Service (üretici). Admin Service'te gönderici kod yoktur ve sorumlusu atanmamıştır: teslim NOT VERIFIED (talep: `docs/service-docs/docs-content/admin-service/talep/req-01.md`; **ortak servis aşamasında yapılacak**).
+Tüketici servisler: Admin Service (üretici). 2026-12-20: Admin'in Content vakaları (V164) kararlarını bu uca gönderir (`CommunityModerationDelivery`, `ltz.admin.content.url`); Auth çifti `admin-service → content-service: events:ingest` eklendi.
 
 #### Endpoint
 POST /internal/events
 
 #### Yetkilendirme
-Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'un servis token'ı sözleşmesine (D4: `typ=svc+jwt`, RS256/JWKS, `iss=ltz-auth`, `aud=content-service`, `jti`, ömür ≤ 60 sn) uyan token ve `SCOPE_events:ingest` kapsamı gerekir; token'ın `sub` değeri zarftaki `producer` ile **tam olarak `svc:<producer>`** olmalıdır (bir servis başkası adına olay yayınlayamaz). Kimlik yoksa/geçersizse 401 (kullanıcı token'ı dahil), kapsam ya da çağıran uyuşmazsa 403. **Auth'ta `admin-service → content-service` çifti tanımlı değildir** (2026-11-29: gerçek Auth, depodaki yapılandırmayla bu token isteğine `403 SERVICE_AUDIENCE_FORBIDDEN` döndürdü; talep: `docs/service-docs/docs-content/auth-service/talep/req-01.md`). **Karar yetkisi iki katmanda denetlenir:** admin-service kararı veren kullanıcının rolünü doğrular ve yüke `moderatorRole` olarak yazar; servis token'ı çağrıyı yapan servisin admin-service olduğunu kanıtlar, bu yüzden content-service yükteki doğrulanmış role güvenir. Content-service ayrıca içerik türünü **kendi veritabanından** okuyup yetkiyi içerik türüne göre denetler (aşağıdaki tablo). İstemci/kullanıcı hiçbir şekilde karar veremez.
+Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'un servis token'ı sözleşmesine (D4: `typ=svc+jwt`, RS256/JWKS, `iss=ltz-auth`, `aud=content-service`, `jti`, ömür ≤ 60 sn) uyan token ve `SCOPE_events:ingest` kapsamı gerekir; token'ın `sub` değeri zarftaki `producer` ile **tam olarak `svc:<producer>`** olmalıdır (bir servis başkası adına olay yayınlayamaz). Kimlik yoksa/geçersizse 401 (kullanıcı token'ı dahil), kapsam ya da çağıran uyuşmazsa 403. Auth'ta `admin-service → content-service: events:ingest` çifti 2026-12-20'de eklendi (önceki talep: `docs/service-docs/docs-content/auth-service/talep/req-01.md`). **Karar yetkisi iki katmanda denetlenir:** admin-service kararı veren kullanıcının rolünü doğrular ve yüke `moderatorRole` olarak yazar; servis token'ı çağrıyı yapan servisin admin-service olduğunu kanıtlar, bu yüzden content-service yükteki doğrulanmış role güvenir. Content-service ayrıca içerik türünü **kendi veritabanından** okuyup yetkiyi içerik türüne göre denetler (aşağıdaki tablo). İstemci/kullanıcı hiçbir şekilde karar veremez.
 
 #### Request Body (olay zarfı, docs/architecture.md §6.2)
 ```json
@@ -10803,8 +11196,8 @@ Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'
   "producer": "admin-service",
   "aggregateId": "UUID",
   "payload": {
-    "targetType": "CONTENT",
-    "targetId": "UUID (içerik)",
+    "targetType": "CONTENT (haber) | NEWS_COMMENT (haber yorumu, 2026-12-20)",
+    "targetId": "UUID (içerik ya da yorum)",
     "action": "REMOVE | RESTORE | DISMISS",
     "moderatorId": "UUID (REMOVE/RESTORE için zorunlu: kararı veren yetkili)",
     "moderatorRole": "MODERATOR | ADMIN (REMOVE/RESTORE için zorunlu: kararı veren kullanıcının admin-service tarafından doğrulanmış rolü)",
@@ -10814,6 +11207,10 @@ Internal. Gateway'de **route edilmez** (`/api/v1/...` altında değildir). Auth'
 }
 ```
 Zarfta tanımsız alan reddedilir. `ModerationActionTaken` yalnız `admin-service` üreticisinden kabul edilir. Diğer olay türleri başarıyla yok sayılır (`IGNORED`). `DISMISS` içeriği değiştirmez (yalnız olay kaydedilir). `HIDE` gibi tanınmayan eylem `400`'dür. Karar uygulandığında içerik durumu ve değişmez moderasyon kaydı (karar veren, rolü, gerekçe, `eventId`, `reportId`, zaman; `source=ADMIN_SERVICE`) aynı transaction'da yazılır. `REMOVE` yalnız yayımlanmış içeriği kaldırır ve öne çıkarmayı sona erdirir; `RESTORE` yalnız kaldırılmış içeriği yayına alır.
+
+**Haber yorumu (`NEWS_COMMENT`, 2026-12-20):** `REMOVE` görünür yorumu `REMOVED` yapar (metin saklanır, okuma yollarında gösterilmez) ve `commentCount` bir düşer; `RESTORE` yalnız moderasyonla kaldırılmış yorumu görünür yapar ve sayaç bir artar (yazarın sildiği yorum geri gelmez). Karar `content_comment_moderation_actions` tablosuna yazılır. Yorum kararı `MODERATOR` ya da `ADMIN` ile verilir.
+
+**Raporlara etkisi:** `REMOVE` hedefin açık raporlarını `RESOLVED`, `DISMISS` `DISMISSED` yapar; `RESTORE` raporlara dokunmaz.
 
 **Karar yetkisi matrisi** (içerik türü content-service veritabanından okunur):
 
@@ -10831,7 +11228,7 @@ Yetersiz yetki **reddedilir**: içerik durumu ve moderasyon geçmişi değişmez
 `PROCESSED`: olay işlendi (içerik yoksa ya da durum karara zaten uygunsa etkisiz; üretici yeniden denemesin diye başarı döner). `DUPLICATE`: aynı `eventId` daha önce işlendi (inbox), hiçbir şey yapılmadı. Olay etkisiyle aynı transaction'da tekilleştirilir; geçersiz olay "işlendi" diye kaydedilmez.
 
 #### Hata Durumları
-- 400: Geçersiz zarf/yük, üretici–tür uyuşmazlığı, `targetType` `CONTENT` değil, eksik `moderatorId`/`moderatorRole`/`reason`, `moderatorRole` `MODERATOR`/`ADMIN` değil, gerekçe 1-500 karakter dışı, tanınmayan `action`
+- 400: Geçersiz zarf/yük, üretici–tür uyuşmazlığı, `targetType` `CONTENT` ya da `NEWS_COMMENT` değil, eksik `moderatorId`/`moderatorRole`/`reason`, `moderatorRole` `MODERATOR`/`ADMIN` değil, gerekçe 1-500 karakter dışı, tanınmayan `action`
 - 401: Servis token'ı yok/geçersiz (süre, audience, issuer, `typ`, ömür > 60 sn, `jti`, `sub` biçimi), kullanıcı token'ı
 - 403: `events:ingest` kapsamı yok, `sub` ile `producer` uyuşmuyor, tanımsız iç yol; karar yetkisi içerik için yetersiz (`ANNOUNCEMENT` için `MODERATOR` kararı); olay kaydedilmez
 - 500: Beklenmeyen sunucu hatası
@@ -10841,10 +11238,10 @@ Frontend:
 -
 
 Diğer mikroservisler:
-Admin Service → Content Service (`POST /internal/events`, Auth servis token'ı). Admin-service'in kendi sözleşmesi docs/api.md ADMIN bölümünde henüz yoktur; yük biçimi buradaki gibi ortaklaştırılmalıdır (docs/api.md COMMUNITY'deki `ModerationActionTaken` yükünden farkı: hedef `CONTENT`; `moderatorId`, **`moderatorRole`** ve `reason` zorunlu). **Admin-service'te gerekenler:** (1) kararı veren kullanıcının rolünü kendi yetkilendirmesinde doğrulayıp `moderatorRole` olarak yazmak; (2) `ANNOUNCEMENT` kararını yalnız `ADMIN` rolüyle vermek (content bunu ayrıca zorlar, 403 döner); (3) 403/400'ü kalıcı red saymak (yeniden denememek; durumu `PENDING_APPLY` yerine `REJECTED` benzeri bir durumla izlemek); (4) `DUPLICATE`/`PROCESSED` ve etkisiz sonuçları başarı saymak; (5) Auth'ta `admin-service → content-service` çifti için `events:ingest` servis token'ını almak.
+Admin Service → Content Service (`POST /internal/events`, Auth servis token'ı). Admin tarafı (2026-12-20): `HIDE`→`REMOVE`, `RESTORE`, `DISMISS`; `NEWS`→`CONTENT`; `moderatorRole` Admin denetim kaydından okunur; Content `400/403/422` kalıcı red sayılır ve karar `FAILED` olur (vaka yeni karar alır). Aşağıdaki geçmiş not 2026-12-20 öncesidir: yük biçimi buradaki gibi ortaklaştırılmalıdır (docs/api.md COMMUNITY'deki `ModerationActionTaken` yükünden farkı: hedef `CONTENT`; `moderatorId`, **`moderatorRole`** ve `reason` zorunlu). **Admin-service'te gerekenler:** (1) kararı veren kullanıcının rolünü kendi yetkilendirmesinde doğrulayıp `moderatorRole` olarak yazmak; (2) `ANNOUNCEMENT` kararını yalnız `ADMIN` rolüyle vermek (content bunu ayrıca zorlar, 403 döner); (3) 403/400'ü kalıcı red saymak (yeniden denememek; durumu `PENDING_APPLY` yerine `REJECTED` benzeri bir durumla izlemek); (4) `DUPLICATE`/`PROCESSED` ve etkisiz sonuçları başarı saymak; (5) Auth'ta `admin-service → content-service` çifti için `events:ingest` servis token'ını almak.
 
 #### Test Durumu
-UNIT (gerçek RS256 servis token'ı ve yerel JWKS ile güvenlik zinciri, yük ve rol doğrulaması, yetki matrisi) + INTEGRATION (gerçek PostgreSQL: kaldırma/geri alma, duyuru yetkisi, reddedilen kararın içerik/geçmiş/inbox'ta iz bırakmaması ve aynı `eventId`'nin yetkili kararla işlenebilmesi, yeniden teslimde `DUPLICATE` ve ikinci kayıt oluşmaması). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): başka hedefe verilmiş gerçek servis token'ı ve gerçek yönetici kullanıcı token'ı `401`. **Simülasyon:** eksik Auth çifti yalnız o çalıştırmada komut satırı ayarıyla tanımlanıp gerçek Auth'un ürettiği token'la `REMOVE` (`PROCESSED`, içerik misafire `404`, yazar gerekçeyi görür), aynı `eventId` (`DUPLICATE`) ve duyuruya `MODERATOR` kararı (`403`) doğrulandı; olayı admin-service yerine test betiği gönderdi. Gerçek admin-service ve depodaki Auth yapılandırmasıyla teslim: NOT VERIFIED (engelli; ortak servis aşaması). `ContentProductDecisionsHttpIntegrationTest`: Auth biçimindeki `AccountStatusChanged` (`BANNED`) olayı `IGNORED` döner; yazarın haberi yayında kalır ve moderasyon kaydı oluşmaz (olayı test gönderir; content Auth'un olay hedefi değildir).
+UNIT (gerçek RS256 servis token'ı ve yerel JWKS ile güvenlik zinciri, yük ve rol doğrulaması, yetki matrisi) + INTEGRATION (gerçek PostgreSQL: kaldırma/geri alma, duyuru yetkisi, reddedilen kararın içerik/geçmiş/inbox'ta iz bırakmaması ve aynı `eventId`'nin yetkili kararla işlenebilmesi, yeniden teslimde `DUPLICATE` ve ikinci kayıt oluşmaması). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): başka hedefe verilmiş gerçek servis token'ı ve gerçek yönetici kullanıcı token'ı `401`. **Simülasyon:** eksik Auth çifti yalnız o çalıştırmada komut satırı ayarıyla tanımlanıp gerçek Auth'un ürettiği token'la `REMOVE` (`PROCESSED`, içerik misafire `404`, yazar gerekçeyi görür), aynı `eventId` (`DUPLICATE`) ve duyuruya `MODERATOR` kararı (`403`) doğrulandı; olayı admin-service yerine test betiği gönderdi. Gerçek admin-service ve depodaki Auth yapılandırmasıyla teslim (2026-12-20 kodu): DEV'e dağıtıldı; DEV'de yönetici oturumu kullanılamadığı için karar teslimi NOT VERIFIED. `NEWS_COMMENT` ve rapor durumu için otomatik test yazılmadı (NOT IMPLEMENTED); `InboundEventServiceTest` yeni yapıcıya uyarlandı, henüz çalıştırılmadı. `ContentProductDecisionsHttpIntegrationTest`: Auth biçimindeki `AccountStatusChanged` (`BANNED`) olayı `IGNORED` döner; yazarın haberi yayında kalır ve moderasyon kaydı oluşmaz (olayı test gönderir; content Auth'un olay hedefi değildir).
 
 ### CONTENT — Hesap Verisi Silme (Internal, Auth → Content)
 
@@ -10865,6 +11262,8 @@ Internal; Gateway'de route edilmez. Yalnız Auth'un servis token'ı (`docs/servi
 Gövde yok. Tek transaction'da: yazarın tüm içerikleri (taslak, yayımlanmış, moderatörce kaldırılmış, silme işaretli) ve bağlı kayıtları (çeviri, görsel, kategori bağlantısı, kaynak, moderasyon kaydı) kalıcı silinir. Başkasının içeriğindeki `featured_by`, `removed_by` ve moderasyon `actor_id` referansları nil UUID (`00000000-0000-0000-0000-000000000000`) olur; içerik, öne çıkarma/kaldırma durumu, karar, karar rolü, zaman ve gerekçe korunur (moderasyon geçmişi ucu bu kayıtlarda `actorId` olarak nil UUID döndürür). Hesabın verisi yoksa ve tekrar çağrıda da `204`.
 
 Denetim kaydındaki (`audit_logs`) `actor_id` referansı da nil UUID olur; kayıtlar silinmez (metin ve kişisel veri taşımazlar).
+
+Haber etkileşimleri (V200, 2026-12-19): hesabın başkalarının içeriklerindeki oyları silinir ve sayaçlardan düşülür, yukarı oy bildirim kayıtları silinir; yorumlarının metni temizlenir, yazarı nil UUID olan yer tutucuya dönüşür (başkalarının yanıtları korunur, yorum sayaçları düşer). Bekleyen bildirim olayı bu hesaba yeni bildirim açmaz (notification-service silinmiş hesabı yok sayar). Raporlar (2026-12-20): hesabın raporları silinir; hedef yazarı olduğu raporlarda ve verdiği yorum moderasyon kararlarında kimliği nil UUID olur.
 
 **Resmî duyuru saklama ayarı — KAPALI:** `ltz.content.erasure.retain-official-announcements` (varsayılan `false`). Açıldığında yazarın yayımlanmış ve moderatörce kaldırılmış resmî duyuruları silinmez, `authorId` nil UUID olur; taslaklar ve silme işaretli satırlar yine silinir. Onaylı silme politikasını değiştirdiği için **Auth sahibinin teyidi gelmeden açılmaz** (`docs/service-docs/docs-content/auth-service/talep/req-03.md`). Bugün geçerli davranış: yazarın duyuruları da silinir.
 
@@ -11042,6 +11441,7 @@ Gövde yok.
 - 403: Başkasının yayımlanmış içeriğinin görselini silme girişimi
 - 404: İçerik/görsel yok ya da başkasının taslağı
 - 409: İçerik düzenlenemez durumda
+- 422: Yayımlanmış içeriğin **son** görseli siliniyor ve gövdesi görselsiz yayın kuralını (en az 30 karakter) sağlamıyor (2026-12-19); görsel silinmez, `issues[]` (örn. `tr:BODY_TOO_SHORT`)
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
@@ -16546,7 +16946,7 @@ düzenleme, yayından kaldırma, onayla yeniden yayımlama ve silme doğrulandı
 
 ## NOTIFICATION
 
-Sorumlu: Ortak (mesaj ve arkadaşlık bildirimleri: Umut; etkinlik ve topluluk bildirimleri: Nisa; ekip onayıyla) · Gateway: `/api/v1/notification/**`
+Sorumlu: Ortak (mesaj ve arkadaşlık bildirimleri: Umut; etkinlik, topluluk ve haber bildirimleri: Nisa; ekip onayıyla; haber bildirimleri kullanıcı izniyle 2026-12-19) · Gateway: `/api/v1/notification/**`
 
 Ortak kurallar: kimlik yalnız token sahibidir (`sub`); başkasının bildirimi okunamaz ve değiştirilemez. Durum değiştiren istekler Gateway CSRF denetimine tabidir. Hatalar `ProblemDetail` + `code`. Mesaj içeriği saklanmaz ve dönmez. Saklama 30 gün.
 
@@ -16613,6 +17013,19 @@ Topluluk bildirimlerinde (`POST_UPVOTED`, `POST_DOWNVOTED`, `POST_COMMENTED`; so
 - `POST_DOWNVOTED`: **artık üretilmez** (2026-12-19: aşağı oy bildirim oluşturmaz). Tür API uyumluluğu için korunur; bu karardan önce yazılmış kayıtlar listelenmeye devam eder, `actorId` her zaman `null` döner (sunucuda yalnız hesap silme için tutulur), `count` o kayıttaki aşağı oy sayısıdır.
 - `POST_COMMENTED`: **her yorum ve her yanıt ayrı bildirimdir** (V155, 2026-12-18): `actorId` yorumu yazan, `commentId` o yorum, `createdAt` o yorumun bildirim zamanıdır ve `count` 1'dir; aynı gönderiye gelen yorumlar birleştirilmez. Frontend bildirime tıklanınca `/topluluk/gonderi/{postId}?comment={commentId}` açar ve yalnız o yorumu vurgular. V155 öncesinde birleştirilmiş eski kayıtlar olduğu gibi kalır (`count` > 1 olabilir; `commentId` son yorumdur). Oy bildirimleri birleştirilmeye devam eder.
 
+Haber bildirimlerinde (`NEWS_UPVOTED`, `NEWS_COMMENTED`; V156, 2026-12-19; sorumlu: Nisa) `subjectId` haberin (içeriğin) kimliğidir, `conversationType` `null` döner ve ek olarak `news` nesnesi gelir (diğer türlerde gövdede yer almaz; boş alanlar yazılmaz):
+```json
+{
+  "news": {
+    "contentId": "uuid — bildirimin haberi (subjectId ile aynı)",
+    "commentId": "uuid — yalnız NEWS_COMMENTED: bildirimin yorumunun/yanıtının kimliği",
+    "reply": "boolean — yalnız NEWS_COMMENTED: true ise alıcının yorumuna verilmiş yanıttır"
+  }
+}
+```
+- `NEWS_UPVOTED`: `POST_UPVOTED` ile aynı birleştirme: aynı haberin okunmamış bildirimi tekrar açılmaz, `actorId` son oy verendir, `count` farklı oy verenlerin sayısıdır. Content her kişinin o habere ilk yukarı oyunda tek olay üretir. Aşağı oy bildirimi yoktur.
+- `NEWS_COMMENTED`: her yorum ve yanıt ayrı bildirimdir (`count` 1). Frontend tıklanınca `/topluluk/haberler/{contentId}?comment={commentId}` açar (`NEWS_UPVOTED` için yalnız haber).
+
 #### Hata Durumları
 - 400: `INVALID_LIMIT`, `INVALID_CURSOR`, `MALFORMED_REQUEST`
 - 401: Kimlik yok/geçersiz
@@ -16622,6 +17035,7 @@ Frontend: API Gateway üzerinden /api/v1/notification/notifications (navbar zili
 
 #### Test Durumu
 UNIT + INTEGRATION (gerçek PostgreSQL). 2026-12-18 modül `clean verify`: 44 test PASS (topluluk türleri `CommunityNotificationTest` 15), Checkstyle/PMD 0, değişen satır kapsamı %98,2. DEV uçtan uca (2026-12-18): yukarı/aşağı oy ve yorum/yanıt bildirimleri `community` alanıyla döndü, aşağı oyda `actorId` `null`; zilden yanıt bildirimine tıklayınca gönderi açıldı ve yorum vurgulandı (Playwright).
+Haber türleri (2026-12-19): `NewsNotificationTest` (INTEGRATION, 10) listede `news` alanını, birleştirme ve okundu davranışını doğrular; modül `verify` PASS. Frontend tıklama yönlendirmesi `notification-provider.test.tsx` ve `notification-presenter.test.ts` ile PASS. DEV (2026-12-20), V156 uygulandı: gerçek content olaylarıyla `NEWS_UPVOTED` ve `NEWS_COMMENTED` (yorum kimliğiyle) sahibine düştü, okundu işaretleme okunmamış sayısını bir düşürdü ve satır `read=true` oldu; aşağı oy, kendi oyu ve kendi yorumu bildirim üretmedi, oy geri alınıp verilince ikinci bildirim açılmadı.
 
 ### NOTIFICATION — Okunmamış sayısı
 
@@ -16681,7 +17095,7 @@ INTEGRATION PASS
 
 Durum: IMPLEMENTED
 Sorumlu: Umut
-Tüketici servisler: messaging-service, social-service, event-service, community-service
+Tüketici servisler: messaging-service, social-service, event-service, community-service, content-service
 
 #### Endpoint
 POST /internal/events (Gateway'e kapalı)
@@ -16690,7 +17104,7 @@ POST /internal/events (Gateway'e kapalı)
 Auth servis token'ı: `aud=notification-service`, `scope=events:ingest`, `sub=svc:<producer>`
 
 #### Request Body
-Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa), `PostLiked` v1, `PostDownvoted` v1, `CommentCreated` v1 ve `PostReposted` v1 (`producer=community-service`, sorumlu: Nisa). Yükler için bkz. MESSAGING, SOCIAL, EVENT ve COMMUNITY → Giden olay sözleşmeleri. Token'daki `sub`, zarftaki `producer` ile aynı olmalıdır; başka üretici adına gönderilen olay 422 alır.
+Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=messaging-service`), `FriendRequestSent` v1 ve `FriendRequestAccepted` v1 (`producer=social-service`), `EventReminderDue` v1, `EventCancelled` v1 ve `EventUpdated` v1 (`producer=event-service`, sorumlu: Nisa), `PostLiked` v1, `PostDownvoted` v1, `CommentCreated` v1 ve `PostReposted` v1 (`producer=community-service`, sorumlu: Nisa), `NewsUpvoted` v1 ve `NewsCommented` v1 (`producer=content-service`, sorumlu: Nisa; 2026-12-19). Yükler için content: CONTENT → "Giden olay sözleşmeleri (haber bildirimleri)". Yükler için bkz. MESSAGING, SOCIAL, EVENT ve COMMUNITY → Giden olay sözleşmeleri. Token'daki `sub`, zarftaki `producer` ile aynı olmalıdır; başka üretici adına gönderilen olay 422 alır.
 
 #### Response — 204
 `eventId` ile tekildir; tekrar teslim etkisizdir. Her alıcıda hedef başına okunmamış tek bildirim: mesajda sohbet, arkadaşlıkta karşı hesap.
@@ -16699,6 +17113,7 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - Bildirim listesinde bu iki türde `subjectId` karşı hesabın kimliğidir, `conversationType` `null` döner.
 - Etkinlik olayları (NOT-EVT-01/02/03): `recipientIds` içindeki katılımcılara sırasıyla `EVENT_REMINDER`, `EVENT_CANCELLED`, `EVENT_UPDATED`; hedef etkinliktir. İşlemi yapan (`actorId`) alıcılardan çıkarılır. Başlamış etkinliğin hatırlatması işlenmiş sayılır ama bildirim üretmez. Aynı etkinliğin okunmamış aynı tür bildirimi yeni olayda tekrar açılmaz: son olayın bilgisi yazılır ve `count` artar.
 - Topluluk olayları (COM-16/COM-18): `PostLiked` → `recipientId`'ye `POST_UPVOTED`; `PostDownvoted` doğrulanır ve işlenmiş sayılır ama bildirim üretmez (2026-12-19; eski `POST_DOWNVOTED` kayıtları korunur, `actorId` listede gizli); `CommentCreated` → `recipientIds` (1–2 kişi: gönderi sahibi ve varsa üst yorumun sahibi) için `POST_COMMENTED`; alıcı `parentAuthorId` ise `reply=true`. Hedef gönderidir (`target_type=POST`). İşlemi yapan alıcılardan çıkarılır; silinmiş hesabın olayı bildirim üretmez. Oyda aynı gönderinin okunmamış aynı tür bildirimi tekrar açılmaz, `count` artar; aynı kişinin tekrarı sayılmaz. Yorum/yanıt (`POST_COMMENTED`) birleştirilmez (V155): her `CommentCreated` alıcı başına ayrı satır açar; aynı olayın yeniden işlenmesi inbox ve `uq_notifications_user_event` ile tek satırda kalır. Mesaj, arkadaşlık ve etkinlik birleştirme kuralları değişmedi. `PostReposted` alınır ve işlenmiş sayılır ama bildirim üretmez (frontend türü yok). `postId`/`commentId` zarftaki `aggregateId` ile uyuşmazsa ya da alıcı alanları bozuksa 400 `INVALID_EVENT`.
+- Haber olayları (V156, 2026-12-19): `NewsUpvoted` → `recipientId`'ye `NEWS_UPVOTED` (`aggregateId` = `contentId` olmalı); `NewsCommented` → `recipientIds` (1–2 kişi) için `NEWS_COMMENTED`, alıcı `parentAuthorId` ise `reply=true` (`aggregateId` = `commentId` olmalı). Hedef haberdir (`target_type=NEWS`). İşlemi yapan alıcılardan çıkarılır; silinmiş hesabın olayı bildirim üretmez. Yük inbox kaydından önce doğrulanır; uyuşmazlık ya da bozuk alan 400 `INVALID_EVENT` ve hiçbir yan etki bırakmaz. `eventId` ile tek kez uygulanır. Topluluk ve haber yorum bildirimleri aynı alıcıda ayrı kalır. Başka servisin token'ıyla content-service adına haber olayı gönderilemez (`sub` ≠ `svc:content-service` → 403).
 
 #### Hata Durumları
 - 400: `INVALID_EVENT`, `VALIDATION_FAILED`
@@ -16706,13 +17121,14 @@ Zarf (docs/architecture.md §6.2). Desteklenen: `MessageSent` v1 (`producer=mess
 - 422: `UNSUPPORTED_EVENT` (bilinmeyen tür/sürüm/üretici; kabul edilmiş sayılmaz, üreticide kalır)
 
 #### Bağlantı
-Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. Community olayları community outbox aktarıcısından gelir (Auth'ta `community-service → notification-service` izni `events:ingest`). content olayları henüz desteklenmiyor (422).
+Diğer mikroservisler: `POST {NOTIFICATION_SERVICE_URL}/internal/events`. Community olayları community outbox aktarıcısından gelir (Auth'ta `community-service → notification-service` izni `events:ingest`). Haber olayları content outbox aktarıcısından gelir (Auth'ta `content-service → notification-service` izni `events:ingest`, 2026-12-19).
 
 #### Test Durumu
 INTEGRATION PASS (mesaj ve arkadaşlık). Etkinlik olayları: `EventNotificationTest` (INTEGRATION, 9) ve `EventNotificationHandlerTest` (UNIT, 1) PASS (2026-12-17, main birleşmesi sonrası modül `clean verify`: 29 test, Checkstyle/PMD/coverage geçti). DEV uçtan uca (2026-12-17): gerçek Gateway → Event outbox → Notification ile hatırlatma (120 dk), iptal (iki iptal isteğinde tek bildirim) ve güncelleme (iki değişiklik tek okunmamış satırda, `count` 2, `scheduleChanged` true) doğrulandı; outbox/inbox kimlikleri birebir eşleşti, organizatöre bildirim gitmedi. Mesaj ve arkadaşlık bildirimleri DEV'de canlı doğrulanmadı: DEV messaging/social konteynerleri main öncesi derleme (yalnız entegrasyon testleriyle doğrulandı).
 Aşağı oy bildirimsiz (2026-12-19): `CommunityNotificationTest` aşağı oy olayının bildirimsiz işlenip tekrarında tek inbox kaydı kaldığını, aynı gönderinin yukarı oy bildirimine dokunmadığını, bozuk aşağı oy yükünün yine 400 döndüğünü ve eski `POST_DOWNVOTED` kaydının aktörü gizli listelendiğini doğrular.
 Yorum bildirimlerinin ayrılması (V155, 2026-12-18): `CommunityNotificationTest` aynı gönderiye üç yorumda üç ayrı satır, her yanıtın ayrı satırı, aynı olayın iki kez işlenmesinde tek satır ve eski birleşik satırın korunmasını doğrular; modül `clean verify` 47 test PASS, Checkstyle 0, değişen satır kapsamı %98,2.
 Topluluk olayları (2026-12-18): `CommunityNotificationTest` (INTEGRATION, 15) PASS; modül `clean verify` 44 test, Checkstyle/PMD 0. DEV uçtan uca: gerçek Gateway → Community outbox → Notification ile `PostLiked`, `PostDownvoted`, `CommentCreated` (yorum ve yanıt) SENT oldu ve doğru alıcılara bildirim düştü; aynı oy tekrarında, oy geri almada ve kendi gönderisine oyda olay üretilmedi; community outbox'ta bekleyen/başarısız kayıt kalmadı. Etkinlik iptal bildirimi aynı DEV derlemesinde regresyon olarak tekrar doğrulandı (`EVENT_CANCELLED`, `community` alanı yok).
+Haber olayları (2026-12-19): `NewsNotificationTest` (INTEGRATION, 10: sahibine yukarı oy, birleşme ve tek uygulama, her yorumun ayrı satırı, yanıtta `reply`, kendi işlemi bildirimsiz, okundu sonrası yeni satır, bilinmeyen tür 422, başka üretici reddi, bozuk yükte yan etki yok, topluluk/haber yorumu ayrı) PASS; modül `verify` PASS. Gönderen taraf content `NewsNotificationRelayHttpIntegrationTest` ve `NotificationEventClientTest`. DEV (2026-12-20) gerçek content-service token'ıyla uçtan uca doğrulandı (bkz. CONTENT → "Giden olay sözleşmeleri").
 
 ### NOTIFICATION — Hesap verisi silme (iç uç, D4)
 
@@ -16740,17 +17156,17 @@ INTEGRATION PASS
 
 ## ADMIN
 
-Sorumlu: Ortak (belirlenecek; Community yorum hedefi ve rapor reddi: Nisa) · Gateway: `/api/v1/admin/**`
+Sorumlu: Ortak (belirlenecek; Community yorum hedefi ve rapor reddi, Content haber vakaları: Nisa) · Gateway: `/api/v1/admin/**`
 
 ### ADMIN — Community gönderi ve yorum moderasyonu (GAME-11)
 
-Durum **IMPLEMENTED**. Sorumlu **Admin Service** (yorum hedefi ve rapor reddi, 2026-12-19: Nisa). Tüketiciler **Admin frontend, Community Service**.
+Durum **IMPLEMENTED**. Sorumlu **Admin Service** (yorum hedefi ve rapor reddi, 2026-12-19: Nisa; Content haber ve haber yorumu vakaları, 2026-12-20: Nisa). Tüketiciler **Admin frontend, Community Service, Content Service**.
 
 #### Endpoint ve Yetkilendirme
 
-- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,targetType,targetId,postId,authorId,reportCount,status,pendingAction,failedAction}]`. `targetType` `POST` veya `COMMENT`, `targetId` raporlanan içeriktir; `postId` geriye uyumluluk için yalnız gönderi vakasında doludur (yorum vakasında null; yorumun gönderisi Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ile okunur). `status` değeri `OPEN`, `RESOLVED` (gizlendi) veya `DISMISSED` (rapor reddedildi), `pendingAction` değeri `HIDE`, `RESTORE`, `DISMISS` veya null olur. Reddedilmiş vakaya aynı hedef için yeni rapor gelirse vaka yeniden `OPEN` olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
+- `GET /api/v1/admin/moderation/cases?page=0` — `ADMIN` veya `MODERATOR` kullanıcı oturumu. Sayfa 0–10.000, sabit boyut 20. Yanıt 200 ve `[{id,targetType,targetId,postId,authorId,reportCount,status,pendingAction,failedAction,sourceService,contextId}]` (`sourceService` ve `contextId` 2026-12-20'de eklendi; alan eklemesidir). Content vakalarında (V164) `targetType` `NEWS` (haber, resmî duyuru dahil) ya da `NEWS_COMMENT`, `sourceService` `content-service`, `contextId` haber yorumu vakasında yorumun haberi, diğerlerinde null; önizleme Content `GET /api/v1/content/moderation/targets/{type}/{id}` ile okunur. Content vakasında karar Content'e gider: `HIDE`→`REMOVE`, `RESTORE`, `DISMISS`; resmî duyuruda yalnız `ADMIN` kararı uygulanır (Content `403` döner, karar `FAILED` olur ve vaka yeni karar alır). `targetType` `POST` veya `COMMENT`, `targetId` raporlanan içeriktir; `postId` geriye uyumluluk için yalnız gönderi vakasında doludur (yorum vakasında null; yorumun gönderisi Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ile okunur). `status` değeri `OPEN`, `RESOLVED` (gizlendi) veya `DISMISSED` (rapor reddedildi), `pendingAction` değeri `HIDE`, `RESTORE`, `DISMISS` veya null olur. Reddedilmiş vakaya aynı hedef için yeni rapor gelirse vaka yeniden `OPEN` olur. `failedAction`, vakanın son kararı Community'ye deneme sınırı içinde iletilemeyip `FAILED` olduysa o kararın türüdür, aksi halde null. Liste son rapor zamanına göre (yeniden eskiye) sıralanır; eski vakaya gelen yeni rapor vakayı öne taşır.
 - `POST /api/v1/admin/moderation/cases/{caseId}/actions` — aynı rol ve Gateway oturum kuralları. `caseId` UUID. Gövde `{ "action": "HIDE | RESTORE | DISMISS", "reason": "1–500 karakter" }`. `HIDE` ve `DISMISS` açık vakada, `RESTORE` gizlenmiş vakada verilir; aksi 409. `DISMISS` içeriği değiştirmez, Community'de açık raporları `DISMISSED` yapar. Yanıt 202 ve `{id,applyStatus:"PENDING_APPLY"}`. Kararı veren kullanıcı imzalı oturumdan alınır. Kullanıcı, yazarı kendisi olan gönderi ya da yorum için karar veremez (403). Son karar `FAILED` olduysa aynı vaka için yeni karar verilebilir.
-- `POST /internal/events` — yalnız `sub=svc:community-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi ve yorum raporları `PROCESSED` veya `DUPLICATE`, başka hedef türü `IGNORED` döner. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır.
+- `POST /internal/events` — yalnız `sub=svc:community-service` ya da (2026-12-20) `sub=svc:content-service`, `aud=admin-service`, `scope=events:ingest` taşıyan kısa ömürlü servis token'ı; zarftaki `producer` token'ın servisiyle aynı olmalıdır (aksi 403). Content yalnız `NEWS`/`NEWS_COMMENT` hedefleri açar (başka tür `IGNORED`); `NEWS_COMMENT` için yükte `contentId` zorunludur (yoksa 400). Community yalnız `POST`/`COMMENT` açar. Gateway üzerinden açılmaz. Community sözleşmesindeki `ContentReported` v1 zarfını alır. Raporu olay ve rapor kimliğiyle tekilleştirir. Yanıt 200 ve `{eventId,outcome}`. Gönderi ve yorum raporları `PROCESSED` veya `DUPLICATE`, başka hedef türü `IGNORED` döner. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır.
 
 #### Hata Durumları
 
@@ -16761,5 +17177,7 @@ Durum **IMPLEMENTED**. Sorumlu **Admin Service** (yorum hedefi ve rapor reddi, 2
 `/en/admin/moderation` ve `/tr/yonetim/moderasyon` kuyruk ve karar ekranıdır. Görünür gönderi önizlemesi kullanıcı etkileşimiyle açılır ve mevcut Community detay ve oyun bağlantılarını kullanır. Admin, Community'ye `ModerationActionTaken` v1 olayını `POST /internal/events` ile gönderir. Aynı karar tekrar gönderildiğinde olay kimliği korunur. Başarılı alım kararı `APPLIED` yapar. Teslim denemesi sınırlıdır (`ltz.admin.moderation.max-attempts`, varsayılan 20, artan bekleme en çok 3840 sn): sınır aşılırsa karar `FAILED` olur, hata günlüğe yazılır, ekran "iletilemedi" uyarısı gösterir ve vaka yeni karara açılır. `AUTH_ADMIN_SERVICE_CLIENT_SECRET` boşsa açılışta ve bekleyen karar varken en çok 10 dakikada bir WARN yazılır; `prod` ya da `production` profilinde servis açılmaz. PostgreSQL V161 kuyruk, teslim durumu ve yalnız eklemeli denetim kaydını oluşturur. V162 `FAILED` durumunu ve `last_reported_at` sıralama kolonunu ekler. V163 yalnız CHECK kısıtlarını genişletir: hedef türü `COMMENT`, vaka durumu `DISMISSED`, karar `DISMISS` (veri değişmez). Teslim edilen olay `{targetType, targetId, action}` yükünü ve `aggregateId=targetId` taşır; Community bu olayı gönderi ve yorum için mevcut `ModerationService` ile uygular. Ortak yönetim konsolundaki Community → Raporlar bölümü aynı kuyruğu gösterir.
 
 Admin paketi derlendi ve yerel Gateway anonim liste isteğini 401 ile reddetti. İzole PostgreSQL ile beş Admin testi geçti. Bu testler rol denetimini, V161 uygulamasını, rapor tekilleştirmeyi, audit kaydını ve geçici Community hatasında aynı olay kimliğiyle yeniden teslimi kapsar. Moderasyon ekranının hedefli testleri ve üretim derlemesi geçti. Kalıcı yerel ortamda Community raporu Admin kuyruğuna ulaştı. MODERATOR oturumunda ekran üzerinden verilen HIDE ve RESTORE kararları 202 döndü, audit kayıtlarıyla eşleşti ve Game ile Community arayüzlerine yansıdı. Gateway eksik ve geçersiz CSRF başlıklı istekleri 403 ile reddetti.
+
+Content haber vakaları (2026-12-20, Nisa): V164 `source_service` ve `target_type` CHECK'lerini genişletir, kaynak–hedef uyumu kısıtını ve `context_id` kolonunu ekler (mevcut veri değişmez). Teslim, kaynağa göre Community ya da Content'e (`ltz.admin.content.url`, varsayılan `CONTENT_SERVICE_URL`) gider; Content'e karar veren kimliği, denetim kaydındaki rolü ve gerekçe gönderilir; Content 4xx (429/401 dışı) kalıcı red sayılıp karar `FAILED` olur. Moderasyon ekranı haber/yorum etiketlerini, haber önizlemesini ve habere bağlantıyı gösterir. Testler (2026-12-20): `ModerationControllerTest` (Content kimliği ve üreticisiyle `NEWS` raporu PROCESSED/DUPLICATE, `NEWS_COMMENT` haberini `contextId` olarak taşır, haber kimliği olmayan yorum raporu 400, Content kaynağında Community hedef türü IGNORED, kimlik–üretici uyuşmazlığı 403, desteklenmeyen olay 422), `CommunityModerationDeliveryTest` (Content teslimi `aud=content-service` token'ı, `CONTENT`/`REMOVE` eşlemesi, karar veren, rol ve gerekçe; kalıcı 422 reddi `reject`; 429/401 ve token yokluğu ya da yanlış onay ertelenir), `ModerationPersistenceTest` (Content yorum vakası `context_id` korur, ret yalnız güncel sürümde `FAILED` yapar ve vaka yeni karar alır). Admin `-Pci verify` izole PostgreSQL ile geçti (30 test, 0 hata, 0 atlama; coverage %93,0, değişen satırlar %98,8). DEV (2026-12-20, V164 uygulandı): Content raporları kuyruğa `NEWS` ve `NEWS_COMMENT` vakası olarak düştü (`context_id` doğru). Yönetici oturumuyla liste ve karar teslimi: NOT VERIFIED (DEV'de yönetici oturumu kullanılamadı).
 
 Yorum vakası ve rapor reddi (2026-12-19, Nisa): izole PostgreSQL ile Admin 21 testi geçti (yorum vakası, aynı kimlikli gönderi ve yorumun ayrı vakası, DISMISS ve yeni raporla yeniden açılma, yanlış durumda 409, yorum reddinin teslim yükü). Moderasyon ekranının Vitest testleri yorum önizlemesini, gizlemeyi, reddetmeyi ve kendi yorumunda formun gizlenmesini kapsar. DEV admin_db yedeklenip yalnız bu dalın test kayıtları kaldırıldı, V161–V163 izole kopyada ve DEV'de gerçek Flyway ile uygulandı. DEV uçtan uca: yorum raporu `COMMENT` vakası oldu (`postId=null`), DISMISS yorumu görünür bıraktı ve raporu `DISMISSED` yaptı, HIDE yorumu gizledi ve raporu `RESOLVED` yaptı, RESTORE yorumu geri açtı, açık vakada RESTORE ve reddedilmiş vakada yeni karar 409 döndü; gönderi raporu `postId` ile geldi, HIDE/RESTORE gönderiye yansıdı.

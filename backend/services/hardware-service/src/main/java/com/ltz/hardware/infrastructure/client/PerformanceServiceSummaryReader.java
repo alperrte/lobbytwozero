@@ -20,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Component
 public class PerformanceServiceSummaryReader implements PerformanceSummaryReader {
-    private static final String ACCOUNTS_PATH = "/internal/v1/accounts/";
     /** Metrik adı ve birim metinleri için uzunluk sınırı; bozuk yanıtı erken reddeder. */
     private static final int MAX_TEXT_LENGTH = 64;
     private static final Map<String, String> UNITS = Map.of("CPU_TEMP_C", "°C", "GPU_TEMP_C", "°C",
@@ -44,8 +43,7 @@ public class PerformanceServiceSummaryReader implements PerformanceSummaryReader
     public HardwarePerformanceSummaryResponse read(UUID accountId, UUID hardwareProfileId) {
         try {
             if (accountId == null || hardwareProfileId == null) throw invalid();
-            var uri = properties.performanceServiceUrl().resolve(ACCOUNTS_PATH + accountId
-                    + "/performance-summary?hardwareProfileId=" + hardwareProfileId);
+            var uri = properties.performanceSummary(accountId, hardwareProfileId);
             return parse(mapper.readTree(http.get(uri, tokens.summaryToken(accountId))), hardwareProfileId);
         } catch (RuntimeException _) {
             // Dış gövde, token veya hata zinciri loga/ProblemDetail'e taşınmaz.

@@ -14,7 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Kaynağa dayalı haberlerde kaynak (CONT-16): ad, https bağlantısı ve kaynak tarihi. Bağlantı yalnız saklanır ve gösterilir;
+ * Kaynağa dayalı haberlerde kaynak (CONT-16): isteğe bağlı ad ve https bağlantısı. Eski satırların kaynak tarihi korunur. Bağlantı yalnız saklanır ve gösterilir;
  * sunucu bu adrese istek atmaz. İçerik başına en çok {@link #MAX_PER_CONTENT} kaynak tutulur.
  */
 @Entity
@@ -34,10 +34,11 @@ public class ContentSource {
 	@Column(name = "content_id", nullable = false, updatable = false)
 	private UUID contentId;
 
-	@Column(nullable = false, updatable = false, length = TITLE_MAX_LENGTH)
+	@Column(updatable = false, length = TITLE_MAX_LENGTH)
 	private String title;
 
-	@Column(nullable = false, updatable = false, length = URL_MAX_LENGTH)
+	/** İsteğe bağlı (V201); varsa yalnız https. */
+	@Column(updatable = false, length = URL_MAX_LENGTH)
 	private String url;
 
 	@Column(name = "source_date", updatable = false)
@@ -46,7 +47,14 @@ public class ContentSource {
 	@Column(name = "sort_order", nullable = false, updatable = false)
 	private int sortOrder;
 
+	/**
+	 * Başlık ve bağlantı ayrı ayrı isteğe bağlıdır, ama ikisi birden boş olamaz (V202 `ck_content_sources_nonempty`).
+	 * Kural burada da korunur: boş kaynak veritabanı hatası (500) yerine kaydedilmeden reddedilir.
+	 */
 	public static ContentSource of(UUID contentId, String title, String url, LocalDate sourceDate, int sortOrder) {
+		if (title == null && url == null) {
+			throw new IllegalArgumentException("A source needs a title or a link");
+		}
 		ContentSource source = new ContentSource();
 		source.contentId = contentId;
 		source.title = title;

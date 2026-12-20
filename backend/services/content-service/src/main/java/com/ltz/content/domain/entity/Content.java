@@ -1,6 +1,7 @@
 package com.ltz.content.domain.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.hibernate.annotations.UuidGenerator;
@@ -63,6 +64,13 @@ public class Content {
 	/** Yayınlanma anı; taslakta null, yayınlandıktan sonra hiç değişmez. */
 	@Column(name = "published_at")
 	private Instant publishedAt;
+
+	@Column(name = "source_publication_date")
+	private LocalDate sourcePublicationDate;
+
+	public void setSourcePublicationDate(LocalDate date) {
+		this.sourcePublicationDate = date;
+	}
 
 	@Column(nullable = false)
 	private boolean featured;

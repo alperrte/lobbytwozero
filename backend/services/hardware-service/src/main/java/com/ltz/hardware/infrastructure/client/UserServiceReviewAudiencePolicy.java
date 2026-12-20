@@ -21,7 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePolicy {
     /** Tek istekte sorulan en çok yazar sayısı; User servisinin toplu karar sınırıdır. */
     private static final int BATCH_SIZE = 100;
-    private static final String DECISIONS_PATH = "/internal/v1/privacy/decisions";
     private static final String OWNER_ID = "ownerId";
     private static final String ALLOWED = "allowed";
     private static final String SETTING = "setting";
@@ -53,7 +52,7 @@ public class UserServiceReviewAudiencePolicy implements HardwareReviewAudiencePo
             for (int offset = 0; offset < ordered.size(); offset += BATCH_SIZE) {
                 var batch = ordered.subList(offset, Math.min(offset + BATCH_SIZE, ordered.size()));
                 var request = Map.of("viewerId", viewerId, "field", "REVIEW_AUTHOR", "ownerIds", batch);
-                JsonNode root = mapper.readTree(http.post(properties.userServiceUrl().resolve(DECISIONS_PATH),
+                JsonNode root = mapper.readTree(http.post(properties.privacyDecisions(),
                         request, tokens.userToken()));
                 if (!collect(root, batch, denied)) return Decision.denyOthers();
             }

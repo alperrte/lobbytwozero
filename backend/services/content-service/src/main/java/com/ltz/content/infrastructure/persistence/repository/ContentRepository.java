@@ -36,6 +36,10 @@ public interface ContentRepository extends JpaRepository<Content, UUID> {
 
 	long countByAuthorIdAndStatusAndDeletedAtIsNull(UUID authorId, ContentStatus status);
 
+	/** Yazarın verilen türdeki en son KAYDEDİLMİŞ (güncellenmiş) taslağı; Haber Paylaş ekranı bunu geri yükler. */
+	Optional<Content> findFirstByAuthorIdAndTypeAndStatusAndDeletedAtIsNullOrderByUpdatedAtDescIdDesc(UUID authorId,
+			ContentType type, ContentStatus status);
+
 	/**
 	 * Aynı yazarın eşzamanlı oluşturma isteklerini transaction sonuna kadar sıraya sokar: kota sayımı ile kayıt arasına
 	 * başka istek giremez (SECURITY.md §12). Farklı yazarlar birbirini beklemez (özet çakışması yalnız sıraya sokar).

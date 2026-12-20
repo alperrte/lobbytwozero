@@ -15,7 +15,6 @@ export type PageId =
   | "libraryPrivacy"
   | "reviews"
   | "news"
-  | "newsAnnouncements"
   | "home"
   | "games"
   | "about"
@@ -82,8 +81,8 @@ export const pages: readonly PageEntry[] = [
     indexable: true,
     keywords: ["home", "anasayfa", "başlangıç"]
   },
-  { id: "news", href: "/news", indexable: true, keywords: ["haberler", "news", "haber", "duyuru", "announcements", "kampanya"] },
-  { id: "newsAnnouncements", href: "/news/announcements", indexable: true, keywords: ["duyurular", "resmî duyuru", "announcements", "official"] },
+  // Haberler Topluluk'un sekmesidir (resmî duyurular aynı akışta, ayrı sayfa yok).
+  { id: "news", href: "/community/news", indexable: true, keywords: ["haberler", "news", "haber", "duyuru", "duyurular", "resmî duyuru", "announcements", "kampanya", "topluluk"] },
   {
     id: "about",
     href: "/about",

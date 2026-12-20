@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -92,16 +92,186 @@ describe("dev-lib", () => {
     assert.doesNotThrow(() => validateArgs(parseArgs(["--all", "--force"])));
   });
 
-  test("bellek tahmini ve karar: çekirdek 6 servis yeter, 20 servis 7,4 GB'a sığmaz", () => {
+  test("bellek tahmini ve karar: çekirdek 6 servis yeter, 20 servis 7,4 GB'a sığmaz, 9 GB'a sığar", () => {
     const gb = 1024 ** 3;
-    assert.equal(estimateMemoryMb(CORE_SERVICES), 200 + 30 + 4 * 350);
+    assert.equal(estimateMemoryMb(CORE_SERVICES), 1024 + 30 + 4 * 350);
     assert.equal(estimateMemoryMb([...CORE_SERVICES, "auth-service"]), estimateMemoryMb(CORE_SERVICES));
     assert.equal(memoryVerdict({ services: CORE_SERVICES, dockerMemBytes: 7.4 * gb }).ok, true);
     const all = [...CORE_SERVICES, ...Array.from({ length: 14 }, (_, i) => `servis-${i}-service`)];
     const verdict = memoryVerdict({ services: all, dockerMemBytes: 7.4 * gb });
     assert.equal(verdict.ok, false);
     assert.ok(verdict.needMb > verdict.haveMb * 0.85);
-    assert.equal(memoryVerdict({ services: all, dockerMemBytes: 16 * gb }).ok, true);
+    assert.equal(memoryVerdict({ services: all, dockerMemBytes: 9 * gb }).ok, true);
+  });
+});
+describe("derleme grupları ve değişiklik etkisi", () => {
+  const { BUILD_PARALLELISM, SHARED_BUILD_PATHS, affectedServices, buildGroups, parseArgs, validateArgs } = dev;
+  const root = join(here, "..");
+  const services = readdirSync(join(root, "backend", "services")).filter((name) => existsSync(join(root, "backend", "services", name, "Dockerfile")));
+
+  test("derleme en çok dörtlü gruplara bölünür; imajı derlenmeyen servisler girmez", () => {
+    assert.equal(BUILD_PARALLELISM, 4);
+    assert.deepEqual(buildGroups(["postgres", "mailpit", "a-service", "b-service", "api-gateway", "c-service", "d-service", "a-service"]),
+      [["a-service", "b-service", "api-gateway", "c-service"], ["d-service"]]);
+    assert.deepEqual(buildGroups(["postgres"]), []);
+  });
+
+  test("tek servisin kaynağı, Dockerfile'ı veya pom'u yalnız o servisi etkiler", () => {
+    for (const file of ["src/main/java/com/ltz/game/A.java", "src/main/resources/db/migration/V31__x.sql", "Dockerfile", "pom.xml"]) {
+      assert.deepEqual(affectedServices([`backend/services/game-service/${file}`], services), ["game-service"], file);
+    }
+    assert.deepEqual(affectedServices(["backend/services/api-gateway/src/main/resources/application.properties"], services), ["api-gateway"]);
+  });
+
+  test("ortak POM, kalite yapılandırması ve .dockerignore bütün Java servislerini etkiler", () => {
+    for (const file of ["backend/pom.xml", "backend/config/pmd/ruleset.xml", ".dockerignore"]) {
+      assert.deepEqual(affectedServices([file], services), services, file);
+    }
+  });
+
+  test("test, belge, frontend ve benzer adlı yollar derleme tetiklemez", () => {
+    const files = ["backend/services/game-service/src/test/java/A.java", "backend/services/game-service/README.md", "backend/services/game-service/target/app.jar",
+      "backend/services/yeni-service/pom.xml", "backend/pom.xml.bak", "docs/api.md", "frontend/package.json", "docker-compose.yml"];
+    assert.deepEqual(affectedServices(files, services), []);
+  });
+
+  test("test kaynakları derleme bağlamına girmez: test değişikliği imaj katmanını bozmaz", () => {
+    assert.ok(readFileSync(join(root, ".dockerignore"), "utf8").split(/\r?\n/).includes("backend/services/*/src/test"));
+  });
+
+  test("etki listesi gerçek Dockerfile COPY satırlarıyla aynıdır: yeni bir ortak kopya bu testi bozar", () => {
+    for (const service of services) {
+      const dockerfile = readFileSync(join(root, "backend", "services", service, "Dockerfile"), "utf8");
+      const sources = [...dockerfile.matchAll(/^(?:COPY|ADD) (?!--from)(.+)$/gm)].flatMap((match) => match[1].trim().split(/\s+/).filter((part) => !part.startsWith("--")).slice(0, -1));
+      const shared = sources.filter((source) => !source.startsWith("backend/services/"));
+      assert.deepEqual(shared.sort(), SHARED_BUILD_PATHS.filter((name) => name !== ".dockerignore").sort(), service);
+      assert.deepEqual(sources.filter((source) => source.startsWith("backend/services/")), ["backend/services/*/pom.xml", "backend/services/${SERVICE_NAME}/"], service);
+    }
+  });
+
+  test("modüller birbirine bağımlı değildir: başka servisin pom'u imaj içeriğini değiştirmez", () => {
+    for (const service of services) {
+      const pom = readFileSync(join(root, "backend", "services", service, "pom.xml"), "utf8");
+      const modules = [...pom.matchAll(/<artifactId>([^<]+)<\/artifactId>/g)].map((match) => match[1]).filter((name) => services.includes(name));
+      assert.deepEqual(modules, [service]);
+    }
+  });
+
+  test("rebuild argümanları", () => {
+    assert.doesNotThrow(() => validateArgs(parseArgs(["rebuild", "game-service", "--dry-run"])));
+    assert.doesNotThrow(() => validateArgs(parseArgs(["rebuild", "--changed", "origin/main"])));
+    assert.throws(() => validateArgs(parseArgs(["rebuild"])), /servis adı ya da --changed/);
+    assert.throws(() => validateArgs(parseArgs(["rebuild", "a;rm"])), /Geçersiz servis adı/);
+    assert.throws(() => validateArgs(parseArgs(["rebuild", "--changed", "a", "b"])), /tek bir git başvurusu/);
+    assert.throws(() => validateArgs(parseArgs(["rebuild", "--changed", "a b"])), /Geçersiz git başvurusu/);
+    assert.throws(() => validateArgs(parseArgs(["--changed"])), /yalnız rebuild/);
+  });
+
+  test("kuru çalıştırma: 4'lü derleme, sonra derlemesiz başlatma; rebuild yalnız istenen servisi yeniler", () => {
+    const run = (args) => spawnSync(process.execPath, [devPath, ...args], { encoding: "utf8" });
+    const up = run(["accounts", "up", "--dry-run", "postgres", "a-service", "b-service", "c-service", "d-service", "e-service"]);
+    assert.equal(up.status, 0, up.stderr);
+    const builds = up.stdout.split("\n").filter((line) => / build /.test(line));
+    assert.equal(builds.length, 2);
+    assert.match(builds[0], / build a-service b-service c-service d-service$/);
+    assert.match(up.stdout, / up -d --no-build postgres a-service/);
+    assert.ok(!/ build /.test(run(["accounts", "up", "--dry-run", "--no-build"]).stdout));
+    const rebuild = run(["rebuild", "game-service", "--dry-run"]);
+    assert.equal(rebuild.status, 0, rebuild.stderr);
+    assert.match(rebuild.stdout, / build game-service/);
+    assert.match(rebuild.stdout, / up -d --no-deps --no-build game-service/);
+    assert.match(run(["rebuild", "postgres", "--dry-run"]).stderr, /İmajı derlenmeyen servis: postgres/);
+  });
+});
+
+describe("compose profilleri", () => {
+  const root = join(here, "..");
+  const read = (name) => readFileSync(join(root, name), "utf8");
+  /** Servis bloğu → profil listesi (dosya biçimi sabit: iki boşlukla servis, dört boşlukla profiles). */
+  const profilesOf = (text) => new Map([...text.matchAll(/^ {2}([a-z-]+):\n {4}profiles: \[([^\]]+)\]$/gm)].map((match) => [match[1], match[2].split(",").map((part) => part.trim())]));
+
+  /** Kapalıyken yalnız ertelenen çağrılar (outbox/zamanlanmış eşitleme) ile herkese giden Auth olayları ve Gateway yönlendirmesi. */
+  const DEFERRED = {
+    "game-service": ["community-service", "content-service", "event-service", "lfp-service", "library-service", "review-service"],
+    "social-service": ["community-service"]
+  };
+
+  /** Servisin kaynak kodunda adresini okuduğu diğer servisler. */
+  function servicePeers(service) {
+    if (service === "api-gateway" || service === "auth-service") return [];
+    const source = join(root, "backend", "services", service, "src", "main");
+    const names = new Set();
+    for (const entry of readdirSync(source, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.(java|properties|ya?ml)$/.test(entry.name)) continue;
+      for (const match of readFileSync(join(entry.parentPath, entry.name), "utf8").matchAll(/\b([A-Z]+)_SERVICE_URL\b/g)) names.add(`${match[1].toLowerCase()}-service`);
+    }
+    return [...names].filter((name) => name !== service && !DEFERRED[service]?.includes(name));
+  }
+
+  test("ana dosyada yalnız mailpit profillidir: pre-push servis listesi daralmaz", () => {
+    const base = read("docker-compose.yml").replaceAll("\r\n", "\n");
+    assert.deepEqual([...base.matchAll(/^ {4}profiles: (.+)$/gm)].map((match) => match[1]), ['["dev-mail"]']);
+    for (const name of ["pre-push/quality.mjs", "pre-push/runtime-checks.mjs"]) assert.ok(!read(name).includes("docker-compose.profiles.yml"), name);
+  });
+
+  test("her Java servisi en az bir profilde, çekirdek servisler her profildedir", () => {
+    const profiles = profilesOf(read("docker-compose.profiles.yml").replaceAll("\r\n", "\n"));
+    const javaServices = readdirSync(join(root, "backend", "services")).filter((name) => existsSync(join(root, "backend", "services", name, "Dockerfile")));
+    assert.deepEqual([...profiles.keys()].sort(), javaServices.sort());
+    const all = new Set([...profiles.values()].flat());
+    assert.deepEqual([...all].sort(), ["catalog", "community", "core", "performance", "recommendation", "social"]);
+    for (const name of ["auth-service", "user-service", "mail-service", "api-gateway"]) assert.deepEqual(new Set(profiles.get(name)), all, name);
+  });
+
+  test("profil, içindeki servisin çağırdığı bütün servisleri kapsar", () => {
+    const profiles = profilesOf(read("docker-compose.profiles.yml").replaceAll("\r\n", "\n"));
+    const missing = [];
+    for (const [service, own] of profiles) {
+      for (const peer of servicePeers(service)) for (const profile of own) if (!profiles.get(peer)?.includes(profile)) missing.push(`${profile}: ${service} → ${peer}`);
+    }
+    assert.deepEqual(missing, []);
+  });
+});
+
+describe("compose kaynak sınırları", () => {
+  const root = join(here, "..");
+  const read = (name) => readFileSync(join(root, name), "utf8").replaceAll("\r\n", "\n");
+  const compose = read("docker-compose.yml");
+  const services = compose.slice(compose.indexOf("\nservices:"), compose.indexOf("\nvolumes:"));
+  const blocks = new Map(services.split(/^(?= {2}[a-z-]+:\n)/m).slice(1).map((block) => [block.match(/^ {2}([a-z-]+):/)[1], block]));
+  const javaServices = readdirSync(join(root, "backend", "services")).filter((name) => existsSync(join(root, "backend", "services", name, "Dockerfile")));
+
+  test("düz docker compose up bütün servisleri kaynak sınırıyla başlatır", () => {
+    assert.deepEqual([...blocks.keys()].sort(), [...javaServices, "postgres", "mailpit"].sort());
+    for (const [name, block] of blocks) {
+      const inherited = /^ {4}<<: \*java-(standard|image)$/m.test(block);
+      const own = /^ {4}mem_limit: /m.test(block) && (!javaServices.includes(name) || /^ {4}entrypoint: \[java, /m.test(block));
+      assert.ok(inherited || own, name);
+    }
+  });
+
+  test("her JVM komutu heap tavanı taşır ve imajdaki jar'ı başlatır", () => {
+    const commands = [...compose.matchAll(/^ +entrypoint: \[(.+)\]$/gm)].map((match) => match[1]);
+    assert.equal(commands.length, 5);
+    for (const command of commands) assert.match(command, /^java, .*-Xmx\d+m,.* -jar, \/app\/app\.jar$/);
+    for (const service of javaServices) assert.ok(read(join("backend", "services", service, "Dockerfile")).includes('"-jar", "/app/app.jar"]'), service);
+  });
+
+  test("küçük sunucu katmanı bilinen servisleri ve var olan ayarları kullanır", () => {
+    const small = read("docker-compose.small-server.yml");
+    const named = [...small.slice(small.indexOf("\nservices:")).matchAll(/^ {2}([a-z-]+):/gm)].map((match) => match[1]);
+    assert.deepEqual(named.sort(), javaServices.filter((name) => !["api-gateway", "auth-service", "game-service"].includes(name)).sort());
+    const settings = [...small.matchAll(/-D(ltz\.([a-z]+)\.[a-z.]+)=1\b/g)];
+    assert.equal(settings.length, 3);
+    for (const [, key, service] of settings) {
+      assert.ok(read(join("backend", "services", `${service}-service`, "src", "main", "resources", "application.properties")).includes(`${key}=`), key);
+    }
+  });
+
+  test("geliştirme aracı düz komutla aynı tek dosyayı kullanır", () => {
+    const args = dev.composeArgs(".env.dev");
+    const files = args.filter((value, index) => args[index - 1] === "-f");
+    assert.deepEqual(files, ["docker-compose.yml"]);
   });
 });
 // #endregion dev-lib
@@ -933,7 +1103,14 @@ describe("site-url", () => {
 
 // #region e2e-hardware
 describe("e2e-hardware", () => {
-  const { isolatedEnvironment, CookieJar, scrub, requireFreshJar, captureCommand, deletionFixtureEnvironment, deletionFixturePending } = dev;
+  const { isolatedEnvironment, CookieJar, scrub, accountPassword, requireFreshJar, captureCommand, deletionFixtureEnvironment, deletionFixturePending } = dev;
+
+  test('generated account passwords always satisfy the Auth composition policy', () => {
+    for (let i = 0; i < 500; i++) {
+      const value = accountPassword();
+      for (const required of [/[A-Z]/, /[a-z]/, /\d/, /[^A-Za-z0-9\s]/]) assert.match(value, required);
+    }
+  });
 
   test('deletion fixture bypasses only its own grace period and pins the agreed short access lifetime', () => {
     assert.deepEqual(deletionFixtureEnvironment(), { AUTH_DELETION_GRACE_PERIOD: 'PT0S', JWT_ACCESS_TTL_SECONDS: '60' });
@@ -1146,7 +1323,7 @@ describe("dispatch", () => {
   test("bilinmeyen komut tüm alt komutları gösteren hata verir", () => {
     const result = run(["calistir"]);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /Bilinmeyen komut: calistir \(start \| stop \| reset \| status \| mail \| accounts \| keys \| env-check \| site-url \| e2e \| help\)/);
+    assert.match(result.stderr, /Bilinmeyen komut: calistir \(start \| stop \| reset \| status \| rebuild \| mail \| accounts \| keys \| env-check \| site-url \| e2e \| help\)/);
   });
 
   test("bilinmeyen e2e adı 2 koduyla biter ve geçerli adları söyler", () => {

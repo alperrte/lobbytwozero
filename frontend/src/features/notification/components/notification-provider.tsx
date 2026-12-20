@@ -13,6 +13,8 @@ import {
   communityTarget,
   isCommunityNotification,
   isEventNotification,
+  isNewsNotification,
+  newsTarget,
   presentEventNotification,
   type EventNotificationTexts
 } from "../services/notification-presenter";
@@ -131,6 +133,8 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
       if (item.type === "POST_UPVOTED") return t("postUpvoted", { ...values, others: Math.max(0, item.count - 1) });
       if (item.type === "POST_DOWNVOTED") return t("postDownvoted", { count: item.count });
       if (item.type === "POST_COMMENTED") return t(item.community?.reply ? "commentReplied" : "postCommented", values);
+      if (item.type === "NEWS_UPVOTED") return t("newsUpvoted", { ...values, others: Math.max(0, item.count - 1) });
+      if (item.type === "NEWS_COMMENTED") return t(item.news?.reply ? "newsCommentReplied" : "newsCommented", values);
       if (item.type === "FRIEND_REQUEST") return t("friendRequest", values);
       if (item.type === "FRIEND_REQUEST_ACCEPTED") return t("friendRequestAccepted", values);
       return t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", values);
@@ -143,6 +147,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     (item: NotificationRecord) => {
       if (isEventNotification(item)) router.push({ pathname: "/events/[eventId]", params: { eventId: item.subjectId } });
       else if (isCommunityNotification(item)) router.push(communityTarget(item));
+      else if (isNewsNotification(item)) router.push(newsTarget(item));
       else if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
       else if (item.type === "FRIEND_REQUEST_ACCEPTED") router.push("/friends");
       else router.push({ pathname: "/messages", query: { c: item.subjectId } });

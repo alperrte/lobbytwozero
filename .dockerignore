@@ -11,3 +11,5 @@ test-results
 .vscode
 frontend/node_modules
 frontend/.next
+# Imaj derlemesi testleri calistirmaz; test degisikligi katmanlari bozmasin ve test siniflari derlenmesin.
+backend/services/*/src/test
