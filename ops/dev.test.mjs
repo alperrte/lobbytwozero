@@ -80,6 +80,9 @@ describe("dev-lib", () => {
     assert.match(real, /GERÇEK/);
     assert.match(real, /user@ltz\.test/);
     assert.match(real, /cd frontend && npx next dev/);
+    const docker = summaryLines({ domain: "ltz.com", realMail: false, frontendRunning: true, frontendInDocker: true }).join("\n");
+    assert.match(docker, /frontend dahil tüm konteynerler/);
+    assert.doesNotMatch(docker, /Ctrl\+C/);
   });
 
   test("--with= servis listesi: virgülle ayrılır, bayrak sayılmaz, adı doğrulanır", () => {
@@ -102,6 +105,7 @@ describe("dev-lib", () => {
     assert.equal(verdict.ok, false);
     assert.ok(verdict.needMb > verdict.haveMb * 0.85);
     assert.equal(memoryVerdict({ services: all, dockerMemBytes: 9 * gb }).ok, true);
+    assert.equal(estimateMemoryMb([...CORE_SERVICES, "frontend"]), estimateMemoryMb(CORE_SERVICES) + 300, "frontend JVM değil, hafif sayılır");
   });
 });
 describe("derleme grupları ve değişiklik etkisi", () => {
@@ -114,6 +118,8 @@ describe("derleme grupları ve değişiklik etkisi", () => {
     assert.deepEqual(buildGroups(["postgres", "mailpit", "a-service", "b-service", "api-gateway", "c-service", "d-service", "a-service"]),
       [["a-service", "b-service", "api-gateway", "c-service"], ["d-service"]]);
     assert.deepEqual(buildGroups(["postgres"]), []);
+    assert.deepEqual(buildGroups(["postgres", "frontend", "mailpit"]), [["frontend"]], "frontend imajı depodan derlenir");
+    assert.ok(dev.isBuiltService("frontend") && !dev.isJavaService("frontend") && !dev.isBuiltService("mailpit"));
   });
 
   test("tek servisin kaynağı, Dockerfile'ı veya pom'u yalnız o servisi etkiler", () => {
@@ -200,7 +206,8 @@ describe("compose profilleri", () => {
 
   /** Servisin kaynak kodunda adresini okuduğu diğer servisler. */
   function servicePeers(service) {
-    if (service === "api-gateway" || service === "auth-service") return [];
+    // Frontend yalnız Gateway'i çağırır (o her profilde); backend kaynağı yoktur.
+    if (service === "api-gateway" || service === "auth-service" || service === "frontend") return [];
     const source = join(root, "backend", "services", service, "src", "main");
     const names = new Set();
     for (const entry of readdirSync(source, { recursive: true, withFileTypes: true })) {
@@ -219,10 +226,10 @@ describe("compose profilleri", () => {
   test("her Java servisi en az bir profilde, çekirdek servisler her profildedir", () => {
     const profiles = profilesOf(read("docker-compose.profiles.yml").replaceAll("\r\n", "\n"));
     const javaServices = readdirSync(join(root, "backend", "services")).filter((name) => existsSync(join(root, "backend", "services", name, "Dockerfile")));
-    assert.deepEqual([...profiles.keys()].sort(), javaServices.sort());
+    assert.deepEqual([...profiles.keys()].sort(), [...javaServices, "frontend"].sort());
     const all = new Set([...profiles.values()].flat());
     assert.deepEqual([...all].sort(), ["catalog", "community", "core", "performance", "recommendation", "social"]);
-    for (const name of ["auth-service", "user-service", "mail-service", "api-gateway"]) assert.deepEqual(new Set(profiles.get(name)), all, name);
+    for (const name of ["auth-service", "user-service", "mail-service", "api-gateway", "frontend"]) assert.deepEqual(new Set(profiles.get(name)), all, name);
   });
 
   test("profil, içindeki servisin çağırdığı bütün servisleri kapsar", () => {
@@ -244,7 +251,7 @@ describe("compose kaynak sınırları", () => {
   const javaServices = readdirSync(join(root, "backend", "services")).filter((name) => existsSync(join(root, "backend", "services", name, "Dockerfile")));
 
   test("düz docker compose up bütün servisleri kaynak sınırıyla başlatır", () => {
-    assert.deepEqual([...blocks.keys()].sort(), [...javaServices, "postgres", "mailpit"].sort());
+    assert.deepEqual([...blocks.keys()].sort(), [...javaServices, "postgres", "mailpit", "frontend"].sort());
     for (const [name, block] of blocks) {
       const inherited = /^ {4}<<: \*java-(standard|image)$/m.test(block);
       const own = /^ {4}mem_limit: /m.test(block) && (!javaServices.includes(name) || /^ {4}entrypoint: \[java, /m.test(block));
@@ -1477,6 +1484,19 @@ describe("birleşik dosya", () => {
     assert.ok(!run(["--with=game-service", "--no-catalog"]).stdout.includes("game-catalog-import"));
     assert.ok(!run(["--with=hardware-service"]).stdout.includes("game-catalog-import"));
     assert.ok(run(["--all"]).stdout.includes("game-catalog-import.mjs import"));
+  });
+
+  test("--test-catalog: 100 oyunluk test dökümü --catalog=test ile indirilir ve içe aktarılır", () => {
+    assert.ok(dev.KNOWN_FLAGS.has("--test-catalog"));
+    const start = region("start");
+    const body = start.slice(start.indexOf("function importGameCatalog"), start.indexOf("function composeServices"));
+    assert.match(body, /flags\.has\("--test-catalog"\)/);
+    assert.match(body, /"ltz-game-catalog-100\.dump"/);
+    assert.match(body, /\["download", dataset, \.\.\.catalogArgs\]/);
+    assert.match(body, /\["import", dataset, \.\.\.catalogArgs\]/);
+    const out = spawnSync(process.execPath, [devPath, "--dry-run", "--no-frontend", "--no-mail", "--skip-keys", "--with=game-service", "--test-catalog"], { encoding: "utf8" });
+    assert.equal(out.status, 0, out.stderr);
+    assert.match(out.stdout, /game-catalog-import\.mjs import "[^"]+" --catalog=test/);
   });
 });
 // #endregion birleşik-dosya
