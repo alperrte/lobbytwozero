@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-export type ActionResult<R> = { ok: true; value: R } | { ok: false; skipped?: boolean };
+type ActionResult<R> = { ok: true; value: R } | { ok: false; skipped?: boolean };
 
 /**
  * Tek uçuşlu eylem: istek sürerken aynı eylem yeniden tetiklenmez (çift tıklama, Enter tekrarı). Başarısız sonuç `error`
@@ -13,6 +13,7 @@ export function useAction<A extends unknown[], R>(action: (...args: A) => Promis
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
 
+  /** React bekleme durumunu ekrana yansıtmadan gelen ikinci tıklamayı da engeller. */
   async function run(...args: A): Promise<ActionResult<R>> {
     if (inFlight.current) return { ok: false, skipped: true };
     inFlight.current = true;

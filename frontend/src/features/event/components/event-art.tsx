@@ -43,7 +43,7 @@ export function TypeIcon({ type, className, ...props }: { type: EventType; class
 }
 
 /** Sahne katmanları: ışık şeritleri ve perspektif zemin. Ebeveyn `ltz-evt-arena` sınıfını taşır. */
-export function ArenaLayers() {
+function ArenaLayers() {
   return (
     <>
       <span aria-hidden="true" className="ltz-evt-arena-beams" />
@@ -53,7 +53,7 @@ export function ArenaLayers() {
 }
 
 /** Kaide üzerinde parlayan tür amblemi. Dekoratiftir; anlamı yanındaki tür rozeti taşır. */
-export function TypeEmblem({ type, size = "md" }: { type: EventType; size?: "sm" | "md" | "lg" }) {
+function TypeEmblem({ type, size = "md" }: { type: EventType; size?: "sm" | "md" | "lg" }) {
   return (
     <span aria-hidden="true" className="flex flex-col items-center">
       <TypeIcon
@@ -66,6 +66,7 @@ export function TypeEmblem({ type, size = "md" }: { type: EventType; size?: "sm"
   );
 }
 
+/** Kapak için yalnız geçerli HTTPS adreslerini kabul eder. Diğer durumlarda tür görseli kullanılır. */
 function safeCover(url: string | null | undefined): string | null {
   if (!url) return null;
   try {

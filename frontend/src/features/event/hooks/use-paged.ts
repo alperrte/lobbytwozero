@@ -41,6 +41,7 @@ export function usePaged<T>(key: string | null, idOf: (item: T) => string, fetch
 
   const current = fullKey !== null && state?.key === fullKey ? state : undefined;
 
+  /** Filtre değişmişse eski sayfa yanıtını atar. Aynı kimliği önceki sayfalardan tekrar eklemez. */
   function loadMore() {
     if (!current || current.loadingMore || !current.hasNext) return;
     const next = current.page + 1;
