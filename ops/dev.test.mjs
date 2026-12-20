@@ -193,7 +193,9 @@ describe("compose profilleri", () => {
   /** Kapalıyken yalnız ertelenen çağrılar (outbox/zamanlanmış eşitleme) ile herkese giden Auth olayları ve Gateway yönlendirmesi. */
   const DEFERRED = {
     "game-service": ["community-service", "content-service", "event-service", "lfp-service", "library-service", "review-service"],
-    "social-service": ["community-service"]
+    "social-service": ["community-service"],
+    "hardware-service": ["admin-service", "notification-service"],
+    "admin-service": ["hardware-service"]
   };
 
   /** Servisin kaynak kodunda adresini okuduğu diğer servisler. */

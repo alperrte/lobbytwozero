@@ -5,8 +5,9 @@ import com.ltz.hardware.api.dto.response.HardwareReviewReportResponse;
 import com.ltz.hardware.application.mapper.HardwareReviewReportMapper;
 import com.ltz.hardware.application.port.CurrentActor;
 import com.ltz.hardware.domain.entity.HardwareReviewReport;
+import com.ltz.hardware.domain.enums.HardwareModerationTargetType;
 import com.ltz.hardware.domain.enums.HardwareReviewStatus;
-import com.ltz.hardware.domain.event.HardwareReviewEvent;
+import com.ltz.hardware.domain.event.HardwareModerationEvent;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
 import com.ltz.hardware.infrastructure.messaging.outbox.HardwareModerationOutbox;
@@ -65,10 +66,13 @@ public class HardwareReviewReportService {
         products.findActiveForSelection(review.getProductId()).orElseThrow(HardwareNotFoundException::new);
         if (reports.existsByReviewIdAndReporterId(reviewId, viewer)) throw new HardwareConflictException();
         var reportId = UUID.randomUUID();
-        var event = HardwareReviewEvent.reported(review, reportId, request.reason());
-        outbox.append(event);
-        var report = reports.saveAndFlush(new HardwareReviewReport(reportId, reviewId, viewer,
-                request.reason(), request.details(), event.eventId()));
+        var report = new HardwareReviewReport(reportId, reviewId, viewer, request.reason(), request.details(),
+                HardwareModerationEvent.reportedEventId(reportId));
+        // Olay, rapor satırındaki bağlantıdan (FK) önce yazılmalıdır.
+        outbox.append(HardwareModerationEvent.reported(new HardwareModerationEvent.Reported(reportId,
+                HardwareModerationTargetType.HARDWARE_REVIEW, reviewId, review.getUserId(), viewer,
+                report.getReason().name(), report.getDetails(), report.getCreatedAt())));
+        report = reports.saveAndFlush(report);
         writes.append(viewer, "REPORT_REVIEW", reviewId, "USER_CONTENT_REPORTED");
         return HardwareReviewReportMapper.toResponse(report, HardwareReviewReportMapper.PENDING);
     }

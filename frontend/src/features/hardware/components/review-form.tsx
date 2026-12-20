@@ -68,7 +68,10 @@ export function ReportReviewForm({ reviewId, onClose }: { reviewId: string; onCl
     <Field label={t("reviews.details")}>
       <textarea className={`${ovalInput} resize-y`} name="details" maxLength={500} rows={4} />
     </Field>
-    <HardwareError error={mutation.error} />
+    <HardwareError error={mutation.error} messages={{
+      400: { title: t("reviews.ownReportTitle"), description: t("reviews.ownReportDescription") },
+      409: { title: t("reviews.duplicateReportTitle"), description: t("reviews.duplicateReportDescription") }
+    }} />
     <button type="submit" className={ovalButtonClass({ variant: "primary" })} disabled={mutation.pending || mutation.requiresReview}>{t("reviews.report")}</button>
   </form>}</HardwareDialog>;
 }

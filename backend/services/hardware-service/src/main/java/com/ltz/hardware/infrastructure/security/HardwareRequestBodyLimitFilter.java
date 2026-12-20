@@ -42,10 +42,10 @@ final class HardwareRequestBodyLimitFilter extends OncePerRequestFilter {
         this.maxImageRequestBytes = maxImageRequestBytes;
     }
 
-    /** Yalnız {@code /api/v1/hardware/} altındaki POST, PUT ve DELETE istekleri sınırlanır. */
+    /** {@code /api/v1/hardware/} altındaki POST, PUT, DELETE istekleri ve olay alımı sınırlanır. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        boolean hardwarePath = path(request).startsWith("/api/v1/hardware/");
+        boolean hardwarePath = path(request).startsWith("/api/v1/hardware/") || path(request).equals("/internal/events");
         return !hardwarePath || !(request.getMethod().equals("POST") || request.getMethod().equals("PUT")
                 || request.getMethod().equals("DELETE"));
     }

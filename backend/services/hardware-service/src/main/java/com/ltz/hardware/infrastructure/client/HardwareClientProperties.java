@@ -6,13 +6,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Mevcut servis adresleri ve Hardware client credential'ı; gerçek ENV dosyası okunmaz. */
 @ConfigurationProperties("ltz.hardware.clients")
-public record HardwareClientProperties(URI userServiceUrl, URI performanceServiceUrl, String clientSecret) {
+public record HardwareClientProperties(URI userServiceUrl, URI performanceServiceUrl, URI adminServiceUrl,
+        URI notificationServiceUrl, String clientSecret) {
+    private static final String EVENTS_PATH = "/internal/events";
     /** İstemci sırrı için üst sınır; kasıtlı biçimde bozuk yapılandırmayı erken yakalar. */
     private static final int MAX_CLIENT_SECRET_LENGTH = 256;
 
     public HardwareClientProperties {
         requireOrigin(userServiceUrl);
         requireOrigin(performanceServiceUrl);
+        requireOrigin(adminServiceUrl);
+        requireOrigin(notificationServiceUrl);
         if (clientSecret == null) clientSecret = "";
         if (clientSecret.length() > MAX_CLIENT_SECRET_LENGTH) {
             throw new IllegalArgumentException("Geçersiz Hardware servis kimlik bilgisi");
@@ -41,6 +45,12 @@ public record HardwareClientProperties(URI userServiceUrl, URI performanceServic
     URI performanceSummary(UUID accountId, UUID hardwareProfileId) {
         return account(accountId, "/performance-summary?hardwareProfileId=" + hardwareProfileId);
     }
+
+    /** Yönetim servisinin olay alım ucu. */
+    URI adminEvents() { return adminServiceUrl.resolve(EVENTS_PATH); }
+
+    /** Notification servisinin olay alım ucu. */
+    URI notificationEvents() { return notificationServiceUrl.resolve(EVENTS_PATH); }
 
     private URI account(UUID accountId, String resource) {
         return performanceServiceUrl.resolve("/internal/v1/accounts/" + accountId + resource);

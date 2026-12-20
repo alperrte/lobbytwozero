@@ -114,7 +114,7 @@ class HardwareServiceClientsTest {
     }
 
     private void configure(String secret) {
-        properties = new HardwareClientProperties(origin, origin, secret);
+        properties = new HardwareClientProperties(origin, origin, origin, origin, secret);
         var auth = new HardwareAuthProperties(origin, "ltz-auth", "ltz-api", Duration.ofMillis(250), Duration.ofMillis(300));
         var http = new HardwareHttpClient(auth);
         tokens = new HardwareServiceTokenClient(properties, auth, http, mapper);
@@ -363,19 +363,27 @@ class HardwareServiceClientsTest {
             "https://user-service/path", "https://user-service?x=1", "https://user-service#fragment"})
     void configuredTargetsMustBeOrigins(String value) {
         URI invalid = URI.create(value);
-        assertThatThrownBy(() -> new HardwareClientProperties(invalid, origin, SECRET)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new HardwareClientProperties(origin, invalid, SECRET)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HardwareClientProperties(invalid, origin, origin, origin, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HardwareClientProperties(origin, invalid, origin, origin, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HardwareClientProperties(origin, origin, invalid, origin, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HardwareClientProperties(origin, origin, origin, invalid, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void credentialsAreRedactedAndConfigurationBoundsAreEnforced() {
         assertThat(properties.toString()).doesNotContain(SECRET);
         assertThat(new HardwareServiceTokenRequest("hardware-service", SECRET, "user-service", null).toString())
                 .doesNotContain(SECRET);
-        assertThat(new HardwareClientProperties(origin, origin, null).configured()).isFalse();
-        assertThatThrownBy(() -> new HardwareClientProperties(null, origin, SECRET)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new HardwareClientProperties(origin, null, SECRET)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new HardwareClientProperties(origin, origin, origin, origin, null).configured()).isFalse();
+        assertThatThrownBy(() -> new HardwareClientProperties(null, origin, origin, origin, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HardwareClientProperties(origin, null, origin, origin, SECRET))
+                .isInstanceOf(IllegalArgumentException.class);
         String oversized = "x".repeat(257);
-        assertThatThrownBy(() -> new HardwareClientProperties(origin, origin, oversized))
+        assertThatThrownBy(() -> new HardwareClientProperties(origin, origin, origin, origin, oversized))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(List.of(properties.userServiceUrl(), properties.performanceServiceUrl())).containsOnly(origin);
     }
