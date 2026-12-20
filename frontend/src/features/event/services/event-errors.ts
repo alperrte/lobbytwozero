@@ -26,9 +26,9 @@ const CODED = [
   "POLL_OPTIONS_NOT_UNIQUE",
   "INVALID_POLL_OPTION"
 ] as const;
-export type EventErrorCode = (typeof CODED)[number];
+type EventErrorCode = (typeof CODED)[number];
 
-export type EventErrorKey =
+type EventErrorKey =
   | EventErrorCode
   | "network"
   | "validation"
@@ -54,10 +54,12 @@ const FORBIDDEN: Partial<Record<EventOperation, EventErrorKey>> = {
   participants: "forbiddenParticipants"
 };
 
+/** İş kuralı kodunu yalnız ortak HTTP istemcisinin tanıdığı hatalardan okur. */
 export function codeOf(error: unknown): string | undefined {
   return error instanceof ApiHttpError ? error.code : undefined;
 }
 
+/** Önce bilinen iş kuralı kodunu kullanır. Diğer hatalarda HTTP durumunu yapılan işleme göre yorumlar. */
 export function errorKeyOf(error: unknown, operation: EventOperation = "load"): EventErrorKey {
   if (!(error instanceof ApiHttpError)) return "network";
   const code = error.code;
@@ -95,10 +97,12 @@ export function errorKeyOf(error: unknown, operation: EventOperation = "load"): 
   }
 }
 
+/** HTTP yanıtı alınamayan hataları durum kodlarından ayırmak için sıfır döner. */
 export function statusOf(error: unknown): number {
   return error instanceof ApiHttpError ? error.status : 0;
 }
 
+/** Hız sınırı mesajında kullanılacak bekleme süresini saniye olarak okur. */
 export function retryAfterOf(error: unknown): number | undefined {
   return error instanceof ApiHttpError ? error.retryAfterSeconds : undefined;
 }

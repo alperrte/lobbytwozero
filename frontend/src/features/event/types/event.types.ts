@@ -49,8 +49,8 @@ export type HistoryState = "ALL" | "UPCOMING" | "COMPLETED" | "CANCELLED";
 export type MyParticipation = { participationId: string; status: ParticipationStatus; joinedAt: string; cancelledAt: string | null; event: EventSummary };
 export type MyParticipationPage = { items: MyParticipation[]; page: number; totalItems: number; hasNext: boolean };
 
-export type PollOption = { id: string; label: string };
-export type PollResults = { totalVotes: number; options: Array<{ optionId: string; votes: number }> };
+type PollOption = { id: string; label: string };
+type PollResults = { totalVotes: number; options: Array<{ optionId: string; votes: number }> };
 export type EventPoll = {
   eventId: string;
   question: string;
@@ -88,3 +88,9 @@ export type UserCard = { userId: string; username: string | null; displayName: s
 export type GameCard = { gameId: string; title: string; coverUrl: string | null };
 
 export const DELETED_ACCOUNT_ID = "00000000-0000-0000-0000-000000000000";
+
+/** Arama alanı, URL ve API için ortak karakter sınırı. */
+export const SEARCH_MAX = 100;
+
+/** Kullanıcı ve oyun kartlarını toplu okurken istek başına kimlik sınırı. */
+export const DIRECTORY_BATCH_SIZE = 50;

@@ -25,6 +25,7 @@ import com.ltz.event.application.service.EventService;
 
 import jakarta.validation.Valid;
 
+/** Etkinlik oluşturma, keşif ve kişisel katılım isteklerini uygulama katmanına iletir. */
 @RestController
 @RequestMapping(EventController.BASE_PATH)
 public class EventController {
@@ -38,6 +39,7 @@ public class EventController {
 		this.eventService = eventService;
 	}
 
+	/** Doğrulanan formu oturum sahibinin adına kaydeder ve oluşturulan etkinliği döner. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public EventResponse createEvent(@Valid @RequestBody CreateEventRequest request) {
@@ -50,22 +52,26 @@ public class EventController {
 		return ResponseEntity.ok().cacheControl(CacheControl.empty().cachePrivate()).body(eventService.listEvents(request));
 	}
 
+	/** İstenen zaman aralığıyla kesişen etkinlikleri izleyicinin katılım bilgisiyle döner. */
 	@GetMapping("/calendar")
 	public ResponseEntity<CalendarResponse> calendar(@Valid CalendarRequest request) {
 		return ResponseEntity.ok().cacheControl(CacheControl.empty().cachePrivate()).body(eventService.calendar(request));
 	}
 
+	/** Etkinlik ayrıntısına oturum sahibinin katılım durumunu ve katılabilme bilgisini ekler. */
 	@GetMapping("/{eventId}")
 	public ResponseEntity<EventResponse> getEvent(@PathVariable UUID eventId) {
 		return ResponseEntity.ok().cacheControl(CacheControl.empty().cachePrivate()).body(eventService.getEvent(eventId));
 	}
 
+	/** Kimliği oturumdan alarak yer ayırır ve oluşan katılım kaydını döner. */
 	@PostMapping("/{eventId}/participations")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ParticipationResponse joinEvent(@PathVariable UUID eventId) {
 		return eventService.joinEvent(eventId);
 	}
 
+	/** Yalnız çağıranın etkin katılımını iptal eder ve güncel kaydı döner. */
 	@DeleteMapping("/{eventId}/participations/me")
 	public ParticipationResponse cancelParticipation(@PathVariable UUID eventId) {
 		return eventService.cancelParticipation(eventId);

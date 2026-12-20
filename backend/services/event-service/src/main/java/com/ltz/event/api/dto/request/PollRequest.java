@@ -15,10 +15,15 @@ import jakarta.validation.constraints.Size;
 public record PollRequest(
 		@NotBlank
 		@Size(max = EventPoll.QUESTION_MAX_LENGTH)
-		@Pattern(regexp = Event.TITLE_ALLOWED_CHARACTERS, message = "must not contain control characters")
+		@Pattern(regexp = Event.TITLE_ALLOWED_CHARACTERS, message = EventRequestValues.CONTROL_CHARACTERS)
 		String question,
 		@NotNull
 		@Size(min = EventPoll.MIN_OPTIONS, max = EventPoll.MAX_OPTIONS)
 		List<@NotBlank @Size(max = EventPollOption.LABEL_MAX_LENGTH) @Pattern(regexp = Event.TITLE_ALLOWED_CHARACTERS,
-				message = "must not contain control characters") String> options) {
+				message = EventRequestValues.CONTROL_CHARACTERS) String> options) {
+
+	/** Tekillik denetimi ve kayıt aynı etiketleri kullanır. Seçeneklerin formdaki sırası korunur. */
+	public List<String> strippedOptions() {
+		return options.stream().map(String::strip).toList();
+	}
 }

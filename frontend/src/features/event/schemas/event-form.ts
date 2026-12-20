@@ -5,6 +5,9 @@ import { EVENT_PLATFORMS, EVENT_TYPES, type EventPlatform, type EventType, type 
  * Oluşturma/güncelleme formu. Kurallar `CreateEventRequest` / `UpdateEventRequest` ile birebir aynıdır (docs/api.md EVT-01,
  * EVT-14). İstemci denetimi yalnız erken geri bildirimdir; son karar event-service'tedir.
  */
+
+/** Sayaç sınır aşımını gösterebilsin diye alanın kabul ettiği ek karakter sayısı. */
+export const INPUT_OVERFLOW_ALLOWANCE = 20;
 export const TITLE_MAX = 120;
 export const DESCRIPTION_MAX = 4000;
 export const CAPACITY_MAX = 100000;
@@ -50,6 +53,7 @@ export type EventIssue =
 
 export const emptyDraft: EventDraft = { type: "", title: "", description: "", startsAt: "", endsAt: "", gameId: "", platforms: [], capacity: "" };
 
+/** Oluşturma ve düzenleme kurallarını alan bazında değerlendirir. Geçersiz alanları çeviri anahtarlarıyla döner. */
 export function validateDraft(
   draft: EventDraft,
   options: { mode: "create" | "edit"; participantCount?: number; now?: number }

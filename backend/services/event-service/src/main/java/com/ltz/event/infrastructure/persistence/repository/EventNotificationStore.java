@@ -65,6 +65,7 @@ public class EventNotificationStore {
 				.list();
 	}
 
+	/** Hatırlatma gönderilmeden önce güncel durumu ve başlangıç zamanını okur. */
 	public Optional<EventState> eventState(UUID eventId) {
 		return jdbc.sql("select status, starts_at, ends_at from events where id = :eventId")
 				.param(EVENT_ID, eventId)
@@ -124,6 +125,7 @@ public class EventNotificationStore {
 				.update();
 	}
 
+	/** Silinen hesaba ait hatırlatma kayıtlarını kaldırır. */
 	public int deleteRemindersOfUser(UUID userId) {
 		return jdbc.sql("delete from event_reminders where user_id = :userId").param("userId", userId).update();
 	}

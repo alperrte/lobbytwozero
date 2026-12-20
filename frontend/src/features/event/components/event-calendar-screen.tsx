@@ -12,7 +12,7 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchCalendar, type ListQuery } from "../services/event-api";
 import { codeOf } from "../services/event-errors";
-import { addDays, dayKey, daysOf, monthGrid, monthKey, parseMonth, parseWeek, phaseOf, startOfWeek } from "../services/event-time";
+import { DAYS_PER_WEEK, MONTH_GRID_WEEKS, addDays, dayKey, daysOf, monthGrid, monthKey, parseMonth, parseWeek, phaseOf, startOfWeek } from "../services/event-time";
 import type { EventFilters, EventSummary } from "../types/event.types";
 import { EventCover, TypeIcon } from "./event-art";
 import { EventCardActions, EventStats, coverOf, usePlatformLabels } from "./event-card";
@@ -104,6 +104,7 @@ async function loadRange(query: ListQuery & { from: string; to: string }, signal
 
 type Selection = { kind: "event"; id: string } | { kind: "day"; key: string } | null;
 
+/** URL'deki görünüm ve filtrelerden sorgu aralığını kurar. Seçilen gün veya etkinlik yalnız ekran durumunda tutulur. */
 export function EventCalendarScreen() {
   const t = useTranslations("Event.calendar");
   const locale = useLocale();
@@ -114,7 +115,7 @@ export function EventCalendarScreen() {
   const { year, month } = parseMonth(params.get("month"));
   const weekStart = parseWeek(params.get("week"));
   const grid = monthGrid(year, month);
-  const range = view === "month" ? { from: grid.from, to: grid.to } : { from: weekStart, to: addDays(weekStart, 7) };
+  const range = view === "month" ? { from: grid.from, to: grid.to } : { from: weekStart, to: addDays(weekStart, DAYS_PER_WEEK) };
   const rangeKey = view === "month" ? monthKey(year, month) : `week-${dayKey(weekStart)}`;
   const todayKey = dayKey(new Date(now));
   const [selection, setSelection] = useState<Selection>(null);
@@ -140,7 +141,7 @@ export function EventCalendarScreen() {
     setFilters(filters, next);
   };
   const shift = (offset: number) => {
-    if (view === "week") go({ view: "week", week: dayKey(addDays(weekStart, offset * 7)) });
+    if (view === "week") go({ view: "week", week: dayKey(addDays(weekStart, offset * DAYS_PER_WEEK)) });
     else {
       const target = new Date(year, month + offset, 1);
       go({ month: monthKey(target.getFullYear(), target.getMonth()) });
@@ -158,9 +159,9 @@ export function EventCalendarScreen() {
   const rangeLabel =
     view === "month"
       ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(year, month, 1))
-      : new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).formatRange(weekStart, addDays(weekStart, 6));
+      : new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).formatRange(weekStart, addDays(weekStart, DAYS_PER_WEEK - 1));
   const dayLabel = (day: Date) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(day);
-  const rangeDays = view === "month" ? grid.days.filter((day) => day.getMonth() === month) : Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const rangeDays = view === "month" ? grid.days.filter((day) => day.getMonth() === month) : Array.from({ length: DAYS_PER_WEEK }, (_, index) => addDays(weekStart, index));
   const agendaDays = rangeDays.filter((day) => byDay.has(dayKey(day)));
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const selectedEvent = selection?.kind === "event" ? events.find((event) => event.id === selection.id) : undefined;
@@ -348,7 +349,7 @@ function MonthGrid({
   const t = useTranslations("Event.calendar");
   const locale = useLocale();
   const dates = useDates();
-  const weekdays = days.slice(0, 7).map((day) => ({
+  const weekdays = days.slice(0, DAYS_PER_WEEK).map((day) => ({
     short: new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day),
     long: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day)
   }));
@@ -368,9 +369,9 @@ function MonthGrid({
           </tr>
         </thead>
         <tbody>
-          {Array.from({ length: 6 }, (_, week) => (
+          {Array.from({ length: MONTH_GRID_WEEKS }, (_, week) => (
             <tr key={week}>
-              {days.slice(week * 7, week * 7 + 7).map((day) => {
+              {days.slice(week * DAYS_PER_WEEK, (week + 1) * DAYS_PER_WEEK).map((day) => {
                 const keyOfDay = dayKey(day);
                 const items = dayEvents(day);
                 const outside = day.getMonth() !== month;
@@ -467,7 +468,7 @@ function WeekGrid({
   const t = useTranslations("Event.calendar");
   const locale = useLocale();
   const dates = useDates();
-  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const days = Array.from({ length: DAYS_PER_WEEK }, (_, index) => addDays(weekStart, index));
   const dayLabel = (day: Date) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(day);
   const byStart = (a: EventSummary, b: EventSummary) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || Date.parse(a.endsAt) - Date.parse(b.endsAt);
   /** Kartın saat metni; bitiş anı dışlanır (gece yarısında biten etkinlik ertesi güne geçmez, `daysOf` ile aynı kural). */
@@ -571,6 +572,7 @@ function AgendaItem({ event, day, now, viewerId, onJoined }: { event: EventSumma
   );
 }
 
+/** Seçilen aralığın etkinliklerini gösterir. Yükleme sürerken boş sonuç mesajını bekletir. */
 function AgendaPanel({ title, events, loading, empty, onSelect, onClear }: { title: string; events: EventSummary[]; loading: boolean; empty: string; onSelect: (id: string) => void; onClear?: () => void }) {
   const t = useTranslations("Event.calendar");
   const locale = useLocale();
@@ -621,6 +623,7 @@ function AgendaPanel({ title, events, loading, empty, onSelect, onClear }: { tit
   );
 }
 
+/** Takvimde seçilen etkinliği izleyicinin katılım işlemleriyle birlikte gösterir. */
 function SelectedEvent({
   event,
   now,

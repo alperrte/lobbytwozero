@@ -32,6 +32,7 @@ public class OutboxRelay {
 		this.delivery = delivery;
 	}
 
+	/** Teslimat yapılandırılmışsa bekleyen olaylardan bir grubu gönderime alır. */
 	@Scheduled(fixedDelayString = "${ltz.event.notifications.relay.interval-ms:5000}",
 			initialDelayString = "${ltz.event.notifications.relay.interval-ms:5000}")
 	public void relay() {

@@ -18,19 +18,21 @@ import com.ltz.event.domain.exception.AuthenticationRequiredException;
 @Component
 public class SecurityContextCurrentUser implements CurrentUserPort {
 
+	/** Kullanıcı kimliğini doğrulanmış JWT konusundan okur. Geçersiz UUID ile işleme devam etmez. */
 	@Override
 	public UUID requireUserId() {
 		JwtAuthenticationToken jwtAuthentication = authenticatedJwt();
 		if (jwtAuthentication == null) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException();
 		}
 		try {
 			return UUID.fromString(jwtAuthentication.getToken().getSubject());
 		} catch (IllegalArgumentException | NullPointerException _) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException();
 		}
 	}
 
+	/** Oturum yetkilerini etkinlik oluşturabilen rollerle karşılaştırır. */
 	@Override
 	public boolean canCreateEvents() {
 		JwtAuthenticationToken jwtAuthentication = authenticatedJwt();
@@ -41,6 +43,7 @@ public class SecurityContextCurrentUser implements CurrentUserPort {
 		return roles != null && roles.stream().anyMatch(EventRoles.EVENT_CREATORS::contains);
 	}
 
+	/** Katılımcı listesine erişim için moderasyon yetkisini denetler. */
 	@Override
 	public boolean isModeratorOrAdmin() {
 		JwtAuthenticationToken jwtAuthentication = authenticatedJwt();
@@ -51,6 +54,7 @@ public class SecurityContextCurrentUser implements CurrentUserPort {
 		return roles != null && roles.stream().anyMatch(EventRoles.MODERATION_ROLES::contains);
 	}
 
+	/** Yalnız doğrulanmış JWT oturumunu kabul eder. */
 	private static JwtAuthenticationToken authenticatedJwt() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication instanceof JwtAuthenticationToken jwtAuthentication && authentication.isAuthenticated()) {

@@ -11,6 +11,7 @@ export type Viewer = {
   isStaff: boolean;
 };
 
+/** Oturum rollerini görünürlük kararlarına dönüştürür. Sunucu her işlem için yetkiyi ayrıca denetler. */
 export function useViewer(): Viewer {
   const session = useSession();
   if (session.status !== "authenticated") return { status: session.status, accountId: null, canCreate: false, isStaff: false };

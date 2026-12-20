@@ -10,10 +10,12 @@ import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
 import { cn } from "@/shared/utils/cn";
 import { useDateLabels } from "../hooks/use-date-labels";
-import { DATE_PRESETS, EMPTY_FILTERS, SEARCH_MAX, hasActiveFilters, presetOf, presetRange } from "../services/event-query";
-import { EVENT_PLATFORMS, EVENT_TYPES, type EventFilters, type EventPlatform, type EventType } from "../types/event.types";
+import { DATE_PRESETS, EMPTY_FILTERS, hasActiveFilters, presetOf, presetRange } from "../services/event-query";
+import { EVENT_PLATFORMS, EVENT_TYPES, SEARCH_MAX, type EventFilters, type EventPlatform, type EventType } from "../types/event.types";
 import { GamePicker } from "./game-picker";
 import { panel } from "./event-ui";
+
+const FILTER_DELAY_MS = 400;
 
 /** Araç çubuğu alanı: görünür etiket metni `aria-hidden`, erişilebilir ad kontrolün `aria-label`'ı (frontend-layout §3.3 b). */
 function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -59,7 +61,7 @@ export function EventFiltersBar({
 
   useEffect(() => {
     if (mode !== "list" || draft.trim() === filters.q.trim()) return;
-    const timer = setTimeout(() => onChange({ ...filters, q: draft.trim() }), 400);
+    const timer = setTimeout(() => onChange({ ...filters, q: draft.trim() }), FILTER_DELAY_MS);
     return () => clearTimeout(timer);
   }, [draft, filters, mode, onChange]);
 

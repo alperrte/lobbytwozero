@@ -51,6 +51,7 @@ public class GameServiceClient implements GameCatalogPort {
 		this.maxGames = maxGames;
 	}
 
+	/** Toplu katalog yanıtında istenen oyun kimliğini arar. Bozuk yanıtı kesinti sayar. */
 	@Override
 	public boolean isAvailable(UUID gameId) {
 		GameBatchResponse response;
@@ -70,6 +71,7 @@ public class GameServiceClient implements GameCatalogPort {
 		return response.items().stream().anyMatch(item -> item != null && gameId.equals(item.gameId()));
 	}
 
+	/** Ad önekiyle eşleşen kimlikleri sayfa sayfa toplar. Eksik sonuçla etkinlik filtresi kurmaz. */
 	@Override
 	public Set<UUID> findGameIdsByNamePrefix(String text) {
 		Set<UUID> ids = new LinkedHashSet<>();
@@ -104,6 +106,7 @@ public class GameServiceClient implements GameCatalogPort {
 		return knownTotal;
 	}
 
+	/** Katalog kartlarındaki kimlikleri tekilleştirir ve kimliği eksik kayıtları reddeder. */
 	private static void collect(GameSearchResponse response, Set<UUID> ids) {
 		for (GameSearchResponse.Item item : response.items()) {
 			if (item == null || item.game() == null || item.game().gameId() == null) {
@@ -113,10 +116,12 @@ public class GameServiceClient implements GameCatalogPort {
 		}
 	}
 
+	/** Bilinen toplam kadar farklı oyun okunduğunda sayfa taramasını durdurur. */
 	private static boolean isComplete(Set<UUID> ids, long total) {
 		return total >= 0 && ids.size() >= total;
 	}
 
+	/** Ad öneki ve sayfa numarasıyla Game servisinden bir sonuç sayfası ister. */
 	private GameSearchResponse fetchSearchPage(String text, int page) {
 		try {
 			return restClient.get()
@@ -132,6 +137,7 @@ public class GameServiceClient implements GameCatalogPort {
 		}
 	}
 
+	/** Geçersiz sayfa bilgisinin eksik veya yanıltıcı sonuç üretmesini önler. */
 	private static void validate(GameSearchResponse response) {
 		if (response == null || response.items() == null || response.totalElements() < 0
 				|| response.items().size() > SEARCH_PAGE_SIZE) {
@@ -139,6 +145,7 @@ public class GameServiceClient implements GameCatalogPort {
 		}
 	}
 
+	/** Katalog sözleşmesi ihlalini ortak erişim hatası olarak üst katmana taşır. */
 	private static GameCatalogUnavailableException invalid(String message) {
 		return new GameCatalogUnavailableException(new IllegalStateException(message));
 	}

@@ -15,6 +15,7 @@ import com.ltz.event.domain.entity.EventParticipation;
 import com.ltz.event.domain.enums.EventPlatform;
 import com.ltz.event.domain.enums.ParticipationStatus;
 
+/** Etkinlik ve katılım kayıtlarını izleyiciye sunulan API yanıtlarına dönüştürür. */
 @Component
 public class EventMapper {
 
@@ -23,6 +24,7 @@ public class EventMapper {
 		return toResponse(event, null, false);
 	}
 
+	/** Ayrıntı yanıtında katılım durumunu ve o anda yeni katılıma izin verilip verilmediğini taşır. */
 	public EventResponse toResponse(Event event, ParticipationStatus viewerParticipation, boolean joinable) {
 		return new EventResponse(
 				event.getId(),
@@ -44,6 +46,7 @@ public class EventMapper {
 				joinable);
 	}
 
+	/** Liste ve takvim için açıklamayı dışarıda bırakır, izleyicinin katılım bilgisini korur. */
 	public EventSummaryResponse toSummary(Event event, ParticipationStatus viewerParticipation, boolean joinable) {
 		return new EventSummaryResponse(
 				event.getId(),
@@ -62,6 +65,7 @@ public class EventMapper {
 				joinable);
 	}
 
+	/** Özet dönüşümünü yalnız sayfanın içeriğine uygular, toplamları sorgudan alır. */
 	public EventPageResponse toPage(Page<Event> page, Function<Event, EventSummaryResponse> summary) {
 		return new EventPageResponse(
 				page.getContent().stream().map(summary).toList(),
@@ -72,6 +76,7 @@ public class EventMapper {
 				page.hasNext());
 	}
 
+	/** Katılım kimliğini ve zamanlarını kullanıcı kimliğini taşımadan döner. */
 	public ParticipationResponse toParticipation(EventParticipation participation) {
 		return new ParticipationResponse(
 				participation.getId(),

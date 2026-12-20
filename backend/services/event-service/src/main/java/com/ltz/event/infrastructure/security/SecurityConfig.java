@@ -47,6 +47,7 @@ public class SecurityConfig {
 	/** Servisler arası uçlar: yalnız servis token'ı kabul edilir. */
 	static final RequestMatcher INTERNAL_ENDPOINTS = PATHS.matcher(InternalApiPaths.BASE + "/**");
 
+	/** İç çağrılar ve kullanıcı istekleri için ayrı doğrulama ve erişim kurallarını seçer. */
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemDetailHandler,
 			@Qualifier("userTokenDecoder") JwtDecoder userTokenDecoder,
@@ -81,12 +82,14 @@ public class SecurityConfig {
 		return http.build();
 	}
 
+	/** Token çözücüsünü istek türüne uygun kimlik doğrulama sağlayıcısına bağlar. */
 	private static AuthenticationManager jwtManager(JwtDecoder decoder, JwtAuthenticationConverter converter) {
 		JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
 		provider.setJwtAuthenticationConverter(converter);
 		return new ProviderManager(provider);
 	}
 
+	/** Doğrulanan token alanlarını Spring yetkilerine dönüştürür. */
 	private static JwtAuthenticationConverter converter(String claim, String prefix) {
 		JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
 		authorities.setAuthoritiesClaimName(claim);

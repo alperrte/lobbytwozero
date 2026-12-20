@@ -44,6 +44,7 @@ public class GameIdentityDecisionResolver {
 		return resolved;
 	}
 
+	/** Yalnız yerel işlemle eşleşen kararı uygular. Geçici hatada işlem sonraki taramaya açık kalır. */
 	private boolean apply(Stored open, GameDecision decision) {
 		var body = new GameIdentityParticipantService.Body(GameIdentityParticipantService.CONTRACT_VERSION, decision.kind(),
 				decision.sourceGameId(), decision.targetGameId());

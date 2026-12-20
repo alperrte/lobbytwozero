@@ -115,6 +115,7 @@ export function EventsHomeScreen() {
   );
 }
 
+/** Aynı kart düzenini devam eden ve yaklaşan etkinlikler için kullanır. */
 function Section({ id, title, count, total, live = false, children }: { id: string; title: string; count: number; total?: string; live?: boolean; children: ReactNode }) {
   const t = useTranslations("Event.home");
   return (
@@ -136,6 +137,7 @@ function Section({ id, title, count, total, live = false, children }: { id: stri
   );
 }
 
+/** İlk sonuçlar beklenirken kartların yerini ayırır. */
 function CardsSkeleton() {
   const t = useTranslations("Event.state");
   return (

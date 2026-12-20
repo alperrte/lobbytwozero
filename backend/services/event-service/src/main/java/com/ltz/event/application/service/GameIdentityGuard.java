@@ -19,6 +19,7 @@ public class GameIdentityGuard {
 
 	public GameIdentityGuard(GameIdentityOperationRepository operations) { this.operations = operations; }
 
+	/** Yazma süresince paylaşımlı oyun kilidi alır ve açık kimlik işlemi varsa kaydı durdurur. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void requireWritable(UUID gameId) {
 		try {

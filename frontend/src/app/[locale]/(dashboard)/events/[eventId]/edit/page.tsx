@@ -8,6 +8,7 @@ export async function generateMetadata() {
   return { title: t("edit.title"), description: t("edit.description"), robots: { index: false, follow: false } };
 }
 
+/** Geçersiz kimlikleri form yüklenmeden eler. Sahiplik kontrolü etkinlik okunduktan sonra yapılır. */
 export default async function EditEventPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   if (!isEventId(eventId)) notFound();

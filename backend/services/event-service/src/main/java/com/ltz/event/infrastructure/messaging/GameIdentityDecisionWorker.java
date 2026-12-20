@@ -18,6 +18,7 @@ public class GameIdentityDecisionWorker {
 
 	public GameIdentityDecisionWorker(GameIdentityDecisionResolver resolver) { this.resolver = resolver; }
 
+	/** Beklemede kalan kimlik işlemlerini Game kararlarıyla uzlaştırmayı dener. */
 	@Scheduled(fixedDelayString = "${ltz.event.game-identity.resolver.poll-interval:PT30S}",
 			initialDelayString = "${ltz.event.game-identity.resolver.initial-delay:PT45S}")
 	void run() {

@@ -21,12 +21,14 @@ public class EventGameIdentityReferences implements GameIdentityReferences {
 		this.jdbc = jdbc;
 	}
 
+	/** İptal edilenler dahil oyuna bağlı tüm etkinlikleri sayar. */
 	@Override
 	public long count(UUID gameId) {
 		Long count = jdbc.queryForObject("SELECT count(*) FROM events WHERE game_id = ?", Long.class, gameId);
 		return count == null ? 0 : count;
 	}
 
+	/** Event tarafında ayrıca geçersiz kılınacak türetilmiş oyun verisi yoktur. */
 	@Override
 	public void invalidateDerivedData(UUID sourceGameId, UUID targetGameId) {
 		// Event yeniden üretilebilir oyun önbelleği tutmaz; oyun adı bilinçli olarak kopyalanmaz (KD-5).

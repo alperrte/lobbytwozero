@@ -26,11 +26,13 @@ public class EventManagementController {
 		this.managementService = managementService;
 	}
 
+	/** Sahiplik ve başlangıç zamanı denetiminden sonra düzenlenen etkinliği döner. */
 	@PutMapping
 	public EventResponse updateEvent(@PathVariable UUID eventId, @Valid @RequestBody UpdateEventRequest request) {
 		return managementService.updateEvent(eventId, request);
 	}
 
+	/** Düzenleyicinin iptal isteğini işler. Tekrarlanan istekte de son durumu döner. */
 	@PostMapping("/cancel")
 	public EventResponse cancelEvent(@PathVariable UUID eventId) {
 		return managementService.cancelEvent(eventId);

@@ -133,11 +133,6 @@
 			<version>2.0.5</version>
 			<scope>test</scope>
 		</dependency>
-	        <!-- Environment configuration -->
-        <dependency>
-            <groupId>io.github.cdimascio</groupId>
-            <artifactId>dotenv-java</artifactId>
-        </dependency>
 	</dependencies>
 
 	<build>

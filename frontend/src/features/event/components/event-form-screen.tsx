@@ -16,6 +16,7 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer } from "../hooks/use-viewer";
 import {
   CAPACITY_MAX,
+  INPUT_OVERFLOW_ALLOWANCE,
   DESCRIPTION_MAX,
   TITLE_MAX,
   constrainEnd,
@@ -39,6 +40,7 @@ import { GamePicker } from "./game-picker";
 
 const FIELD_ORDER: readonly EventField[] = ["type", "title", "description", "startsAt", "endsAt", "capacity"];
 
+/** Düzenleme için sunucunun UTC zamanlarını yerel forma, isteğe bağlı alanları giriş değerlerine dönüştürür. */
 function draftFrom(event: EventDetail): EventDraft {
   return {
     type: event.type,
@@ -101,6 +103,7 @@ export function EventFormScreen({ mode, eventId }: { mode: "create" | "edit"; ev
   );
 }
 
+/** Taslağı kaydetmeden önce doğrular. Sunucunun alan hatalarını da ilgili girdilerle eşleştirir. */
 function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDetail }) {
   const t = useTranslations("Event.form");
   const tType = useTranslations("Event.type");
@@ -227,7 +230,7 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
               id={`${id}-title`}
               className={inputClass}
               value={draft.title}
-              maxLength={TITLE_MAX + 20}
+              maxLength={TITLE_MAX + INPUT_OVERFLOW_ALLOWANCE}
               autoComplete="off"
               placeholder={t("titlePlaceholder")}
               onChange={(change) => update({ title: change.target.value.replace(/[\r\n]+/g, " ") })}
@@ -324,7 +327,7 @@ function EventForm({ mode, event }: { mode: "create" | "edit"; event?: EventDeta
                 pattern="[0-9]*"
                 value={draft.capacity}
                 placeholder={t("capacityPlaceholder")}
-                onChange={(change) => update({ capacity: change.target.value.replace(/\D/g, "").slice(0, 6) })}
+                onChange={(change) => update({ capacity: change.target.value.replace(/\D/g, "").slice(0, String(CAPACITY_MAX).length) })}
                 aria-invalid={capacityField.invalid || undefined}
                 aria-describedby={cn(mode === "edit" && event && `${id}-capacity-hint`, capacityField.invalid && capacityField.errorId) || undefined}
               />
@@ -459,6 +462,7 @@ function Section({ icon, title, note, children }: { icon: IconName; title: strin
   );
 }
 
+/** Düzenlenecek etkinlik yüklenirken boş bir oluşturma formunun görünmesini önler. */
 function FormSkeleton() {
   const t = useTranslations("Event.state");
   return (

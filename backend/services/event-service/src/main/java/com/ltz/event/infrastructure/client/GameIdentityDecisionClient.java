@@ -37,6 +37,7 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
 	record DecisionResponse(Integer contractVersion, UUID operationId, String kind, UUID sourceGameId, UUID targetGameId,
 			List<String> participants, String state, Integer decisionVersion) { }
 
+	/** Game kararı doğrulanamazsa yazma engelini korumak için boş sonuç döner. */
 	@Override
 	public Optional<GameDecision> decision(UUID operationId) {
 		Optional<String> token = tokens.token(GAME_AUDIENCE, DECISION_SCOPE);
@@ -51,6 +52,7 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
 		}
 	}
 
+	/** Kararı istenen işlem kimliği ve desteklenen sözleşme sürümüyle karşılaştırır. */
 	private static Optional<GameDecision> valid(UUID operationId, DecisionResponse body) {
 		if (body == null || !operationId.equals(body.operationId()) || body.contractVersion() == null || body.contractVersion() != 1
 				|| body.state() == null || !Set.of("COMMITTED", "ABORTED").contains(body.state())

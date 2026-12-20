@@ -17,6 +17,7 @@ import com.ltz.event.domain.enums.EventPlatform;
 record EventChanges(String title, String description, Instant startsAt, Instant endsAt, UUID gameId,
 		Set<EventPlatform> platforms, Integer capacity) {
 
+	/** Güncelleme öncesi alanları kopyalar. Yönetilen nesnedeki değişiklikler bu kopyaya yansımaz. */
 	static EventChanges of(Event event) {
 		return new EventChanges(event.getTitle(), event.getDescription(), micros(event.getStartsAt()),
 				micros(event.getEndsAt()), event.getGameId(), Set.copyOf(event.getPlatforms()), event.getCapacity());
@@ -41,6 +42,7 @@ record EventChanges(String title, String description, Instant startsAt, Instant 
 		}
 	}
 
+	/** Bildirim karşılaştırmasını veritabanının mikrosaniye duyarlılığına indirger. */
 	private static Instant micros(Instant instant) {
 		return instant == null ? null : instant.truncatedTo(ChronoUnit.MICROS);
 	}

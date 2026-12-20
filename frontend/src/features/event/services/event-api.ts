@@ -2,6 +2,8 @@ import { apiRequest, apiUrl } from "@/shared/lib/api/client";
 import { eventGet, eventSend } from "./event-http";
 import {
   DELETED_ACCOUNT_ID,
+  DIRECTORY_BATCH_SIZE,
+  SEARCH_MAX,
   EVENT_PLATFORMS,
   EVENT_STATUSES,
   EVENT_TYPES,
@@ -27,6 +29,7 @@ import {
 type Raw = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Rota ve yanıt kimliklerinin UUID biçiminde olduğunu denetler. */
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
@@ -34,12 +37,13 @@ export function isUuid(value: unknown): value is string {
 const record = (value: unknown): Raw => (typeof value === "object" && value !== null ? (value as Raw) : {});
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
 const countOrNull = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+const count = (value: unknown): number => countOrNull(value) ?? 0;
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
   typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : null;
 const isInstant = (value: string | null): value is string => value !== null && !Number.isNaN(Date.parse(value));
 
+/** Kimliği, türü veya zamanları geçersiz satırları eler. Eksik kapasiteyi sıfırdan ayrı tutar. */
 export function toSummary(value: unknown): EventSummary | null {
   const raw = record(value);
   const title = text(raw.title);
@@ -69,6 +73,7 @@ export function toSummary(value: unknown): EventSummary | null {
   };
 }
 
+/** Liste satırından farklı olarak geçersiz tekil yanıtta ekranın hata durumuna geçmesini sağlar. */
 export function toDetail(value: unknown): EventDetail {
   const summary = toSummary(value);
   if (!summary) throw new Error("EVENT_RESPONSE_INVALID");
@@ -76,6 +81,7 @@ export function toDetail(value: unknown): EventDetail {
   return { ...summary, description: text(raw.description) ?? "", createdAt: text(raw.createdAt) ?? "", updatedAt: text(raw.updatedAt) ?? "" };
 }
 
+/** Okunamayan öğeleri atarak geçerli kartların gösterilmesini sağlar. */
 function summaries(value: unknown): EventSummary[] {
   return list(value).flatMap((item) => {
     const summary = toSummary(item);
@@ -83,6 +89,7 @@ function summaries(value: unknown): EventSummary[] {
   });
 }
 
+/** Soru, seçenek ve sonuçları doğrular. İzleyicinin tercihinden oy toplamı türetmez. */
 export function toPoll(value: unknown): EventPoll {
   const raw = record(value);
   const question = text(raw.question);
@@ -124,12 +131,13 @@ export type ListQuery = {
   to?: string;
 };
 
+/** Liste ve takvim filtrelerini API parametrelerine dönüştürür. Boş filtreler isteğe eklenmez. */
 export function listParams(query: ListQuery): URLSearchParams {
   const params = new URLSearchParams();
   if (query.page) params.set("page", String(query.page));
   if (query.size) params.set("size", String(query.size));
   const q = query.q?.trim();
-  if (q) params.set("q", q.slice(0, 100));
+  if (q) params.set("q", q.slice(0, SEARCH_MAX));
   for (const type of query.types ?? []) params.append("type", type);
   for (const platform of query.platforms ?? []) params.append("platform", platform);
   if (query.gameId && isUuid(query.gameId)) params.set("gameId", query.gameId);
@@ -137,6 +145,10 @@ export function listParams(query: ListQuery): URLSearchParams {
   if (query.to) params.set("to", query.to);
   return params;
 }
+
+const PARTICIPANT_PAGE_SIZE = 50;
+const HISTORY_PAGE_SIZE = 20;
+const GAME_SEARCH_SIZE = 8;
 
 const eventPath = (eventId: string) => `/api/v1/event/events/${encodeURIComponent(eventId)}` as const;
 
@@ -163,10 +175,12 @@ export async function fetchCalendar(query: Required<Pick<ListQuery, "from" | "to
   return { from: text(raw.from) ?? query.from, to: text(raw.to) ?? query.to, items: summaries(raw.items) };
 }
 
+/** Detay ekranı ve katılım sonrası yenileme için güncel izleyici bilgisini okur. */
 export async function fetchEvent(eventId: string, signal?: AbortSignal): Promise<EventDetail> {
   return toDetail(await eventGet<unknown>(eventPath(eventId), signal));
 }
 
+/** Etkinlik formunu gönderir ve yönlendirme için oluşturulan kaydı döner. */
 export async function createEvent(body: EventWriteBody, signal?: AbortSignal): Promise<EventDetail> {
   return toDetail(await eventSend<unknown>("/api/v1/event/events", "POST", body, signal));
 }
@@ -178,20 +192,24 @@ export async function updateEvent(eventId: string, body: EventWriteBody, signal?
   return toDetail(await eventSend<unknown>(eventPath(eventId), "PUT", rest, signal));
 }
 
+/** Düzenleyicinin iptalinden sonra ekranın kullanacağı son etkinlik durumunu döner. */
 export async function cancelEvent(eventId: string, signal?: AbortSignal): Promise<EventDetail> {
   return toDetail(await eventSend<unknown>(`${eventPath(eventId)}/cancel`, "POST", undefined, signal));
 }
 
+/** Oturum sahibinin katılımını kaydeder. Güncel kontenjan ayrıca etkinlikten okunur. */
 export async function joinEvent(eventId: string, signal?: AbortSignal): Promise<void> {
   await eventSend<unknown>(`${eventPath(eventId)}/participations`, "POST", undefined, signal);
 }
 
+/** Yalnız oturum sahibinin katılımını silme isteğiyle iptal eder. */
 export async function leaveEvent(eventId: string, signal?: AbortSignal): Promise<void> {
   await eventSend<unknown>(`${eventPath(eventId)}/participations/me`, "DELETE", undefined, signal);
 }
 
+/** Yetkili izleyici için katılım sayfasını okur. Profil kartları ayrıca toplu yüklenir. */
 export async function fetchParticipants(eventId: string, page: number, signal?: AbortSignal): Promise<ParticipantPage> {
-  const raw = record(await eventGet<unknown>(`${eventPath(eventId)}/participants?page=${page}&size=50`, signal));
+  const raw = record(await eventGet<unknown>(`${eventPath(eventId)}/participants?page=${page}&size=${PARTICIPANT_PAGE_SIZE}`, signal));
   return {
     items: list(raw.items).flatMap((item) => {
       const participant = record(item);
@@ -206,7 +224,7 @@ export async function fetchParticipants(eventId: string, page: number, signal?: 
 
 /** EVT-23: yalnız kendi kayıtları. `status` kayıt durumudur, doğrulanmış fiilî katılım değildir. */
 export async function fetchMyParticipations(state: HistoryState, page: number, signal?: AbortSignal): Promise<MyParticipationPage> {
-  const raw = record(await eventGet<unknown>(`/api/v1/event/me/participations?eventState=${state}&page=${page}&size=20`, signal));
+  const raw = record(await eventGet<unknown>(`/api/v1/event/me/participations?eventState=${state}&page=${page}&size=${HISTORY_PAGE_SIZE}`, signal));
   return {
     items: list(raw.items).flatMap((item): MyParticipation[] => {
       const entry = record(item);
@@ -228,10 +246,12 @@ export async function fetchPoll(eventId: string, signal?: AbortSignal): Promise<
   return toPoll(await eventGet<unknown>(`${eventPath(eventId)}/poll`, signal));
 }
 
+/** Soru ve sıralı seçenekleri etkinliğin oylaması olarak gönderir. */
 export async function savePoll(eventId: string, question: string, options: readonly string[], signal?: AbortSignal): Promise<EventPoll> {
   return toPoll(await eventSend<unknown>(`${eventPath(eventId)}/poll`, "PUT", { question, options }, signal));
 }
 
+/** Seçilen seçenek kimliğini gönderir ve güncel tercihi sunucu yanıtından okur. */
 export async function votePoll(eventId: string, optionId: string, signal?: AbortSignal): Promise<EventPoll> {
   return toPoll(await eventSend<unknown>(`${eventPath(eventId)}/poll/vote`, "PUT", { optionId }, signal));
 }
@@ -256,7 +276,7 @@ export function safeAvatarUrl(value: unknown): string | null {
  * tek istekte gider (en çok 50); silinmiş hesap kimliği gönderilmez. Yanıtta olmayan kullanıcı "bilinmeyen" gösterilir.
  */
 export async function fetchUserCards(userIds: readonly string[], signal?: AbortSignal): Promise<UserCard[]> {
-  const ids = [...new Set(userIds)].filter((id) => isUuid(id) && id !== DELETED_ACCOUNT_ID).slice(0, 50);
+  const ids = [...new Set(userIds)].filter((id) => isUuid(id) && id !== DELETED_ACCOUNT_ID).slice(0, DIRECTORY_BATCH_SIZE);
   if (ids.length === 0) return [];
   const response = record(await eventSend<unknown>("/api/v1/user/profiles/batch", "POST", { userIds: ids }, signal));
   return list(response.items).flatMap((item) => {
@@ -266,6 +286,7 @@ export async function fetchUserCards(userIds: readonly string[], signal?: AbortS
   });
 }
 
+/** Toplu sorgu ile arama sonuçlarını aynı oyun kartına çevirir. Eksik kayıtları eler. */
 function toGameCard(value: unknown): GameCard[] {
   const raw = record(value);
   const title = text(raw.title);
@@ -282,7 +303,7 @@ function toGameCard(value: unknown): GameCard[] {
 
 /** Oyun kartları: Game Service toplu ucu (anonim; çerez gönderilirse Gateway CSRF ister, bu yüzden `omit`). */
 export async function fetchGameCards(gameIds: readonly string[], signal?: AbortSignal): Promise<GameCard[]> {
-  const ids = [...new Set(gameIds)].filter(isUuid).slice(0, 50);
+  const ids = [...new Set(gameIds)].filter(isUuid).slice(0, DIRECTORY_BATCH_SIZE);
   if (ids.length === 0) return [];
   const response = record(
     await apiRequest<unknown>("/api/v1/game/games/batch", {
@@ -299,7 +320,7 @@ export async function fetchGameCards(gameIds: readonly string[], signal?: AbortS
 
 /** Oyun seçici araması (Game yerel katalog, anonim). */
 export async function searchGames(q: string, signal?: AbortSignal): Promise<GameCard[]> {
-  const query = new URLSearchParams({ q: q.trim(), size: "8" });
+  const query = new URLSearchParams({ q: q.trim(), size: String(GAME_SEARCH_SIZE) });
   const response = record(
     await apiRequest<unknown>(`/api/v1/game/games/search?${query}`, { signal, cache: "no-store", headers: { Accept: "application/json" } })
   );

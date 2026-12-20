@@ -11,6 +11,8 @@ import { searchGames } from "../services/event-api";
 import { isAbort } from "../services/event-errors";
 import type { GameCard } from "../types/event.types";
 
+const SEARCH_DELAY_MS = 300;
+
 type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 
 /**
@@ -20,9 +22,11 @@ type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 const SEARCH_CACHE_MAX = 50;
 const searchCache = new Map<string, GameCard[]>();
 const cacheKey = (text: string) => text.toLocaleLowerCase();
+/** Sorgu yeniden kaydedilirse onu en sona taşır. Sınır aşılırsa en eski girdiyi çıkarır. */
 function remember(text: string, items: GameCard[]) {
-  searchCache.delete(cacheKey(text));
-  searchCache.set(cacheKey(text), items);
+  const key = cacheKey(text);
+  searchCache.delete(key);
+  searchCache.set(key, items);
   if (searchCache.size > SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value as string);
 }
 
@@ -74,7 +78,7 @@ export function GamePicker({
           if (!isAbort(error)) setResult({ q: trimmed, items: [], failed: true });
         }
       );
-    }, 300);
+    }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -15,7 +15,7 @@ import { useNow } from "../hooks/use-now";
 import { usePaged } from "../hooks/use-paged";
 import { useViewer } from "../hooks/use-viewer";
 import { fetchMyParticipations, leaveEvent } from "../services/event-api";
-import { phaseOf, type EventPhase } from "../services/event-time";
+import { canLeaveEvent, phaseOf, type EventPhase } from "../services/event-time";
 import type { GameCard, HistoryState, MyParticipation, UserCard } from "../types/event.types";
 import { EventCover } from "./event-art";
 import { coverOf } from "./event-card";
@@ -25,6 +25,7 @@ import { ActionError, Chip, EmptyState, ErrorState, LoadMore, LoadingRows, Phase
 /** Açılır listedeki sıra; varsayılan (URL'de `state` yokken) Tümü'dür. */
 const STATES: readonly HistoryState[] = ["ALL", "UPCOMING", "COMPLETED", "CANCELLED"];
 
+/** URL'deki tanımsız geçmiş filtresini tüm kayıtlar seçimine döndürür. */
 function parseState(value: string | null): HistoryState {
   return STATES.includes(value as HistoryState) ? (value as HistoryState) : "ALL";
 }
@@ -34,8 +35,7 @@ type Row = { item: MyParticipation; phase: EventPhase; game: Lookup<GameCard> | 
 /**
  * Katılım geçmişi (EVT-23): yalnız kendi kayıtların. `status` kayıt durumudur, doğrulanmış fiilî katılım değildir ("Kayıtlıydın").
  * Ayrılıp yeniden kaydolan kullanıcıda aynı etkinlik birden çok kayıtla görünür. Durum tek açılır listeden seçilir (varsayılan
- * Tümü). Her durumda aynı görselli yatay kart kullanılır; geçerli kayıttan ayrılma karttan da yapılabilir. Ceza (EVT-10/11), hatırlatma ve bildirim tercihi
- * backend'de yoktur; burada gösterilmez.
+ * Tümü). Geçerli kayıttan kart üzerinden ayrılmak mümkündür. Hatırlatmaları sunucu planlar. Bu ekran bildirim tercihlerini yönetmez.
  */
 export function MyParticipationsScreen() {
   const t = useTranslations("Event.mine");
@@ -161,6 +161,7 @@ function RecordStatus({ item, phase }: { item: MyParticipation; phase: EventPhas
   }
 }
 
+/** Katılım durumuna göre kayıt veya iptal zamanını yerel metinle gösterir. */
 function useRecordLine() {
   const t = useTranslations("Event.mine.record");
   const dates = useDates();
@@ -178,6 +179,7 @@ function useRecordLine() {
   };
 }
 
+/** Oyuna bağlanmamış etkinliği kartı henüz çözülemeyen oyundan ayırır. */
 function GameName({ game }: { game: Lookup<GameCard> | null }) {
   const t = useTranslations("Event.card");
   const tDetail = useTranslations("Event.detail");
@@ -198,8 +200,7 @@ function ParticipationCard({ row, onLeft }: { row: Row; onLeft: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const { item, phase } = row;
   const event = item.event;
-  // Bitmiş etkinlikten ayrılma reddedilir (409 EVENT_NOT_OPEN); süren etkinlikten ayrılma serbesttir.
-  const canLeave = item.status === "ACTIVE" && (phase === "upcoming" || phase === "ongoing");
+  const canLeave = canLeaveEvent(item.status, phase);
   const titleId = `mine-${item.participationId}`;
 
   return (

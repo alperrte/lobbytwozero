@@ -62,6 +62,7 @@ public class GameIdentityParticipantService {
 	public record Status(UUID operationId, String kind, UUID sourceGameId, UUID targetGameId, String state, Integer decisionVersion,
 			long sourceReferences, long targetReferences) { }
 
+	/** Aynı işlem için önceki yanıtı kullanır. Yeni işlemde iki oyunun bağlantılarını kilit altında sayar. */
 	@Transactional(timeout = 4)
 	public PrepareResult prepare(UUID operationId, Body body) {
 		validate(operationId, body);
@@ -86,10 +87,12 @@ public class GameIdentityParticipantService {
 		return new PrepareResult(clear ? PREPARED : REJECTED, clear ? null : GameIdentityException.REFERENCES_EXIST, source, target);
 	}
 
+	/** Saklanacak işlem türünü ve kaynak ile hedef oyun çiftini ayırır. */
 	private static Scope scope(Body body) {
 	    return new Scope(body.kind(), body.sourceGameId(), body.targetGameId());
 	}
 
+	/** Aynı işlem kimliğinin farklı bir oyun çifti veya işlem türü için kullanılmasını engeller. */
 	private static PrepareResult replay(Stored stored, Body body) {
 		if (!body.matches(stored)) throw new GameIdentityException(409, GameIdentityException.OPERATION_CONFLICT);
 		return switch (stored.state()) {
@@ -100,6 +103,7 @@ public class GameIdentityParticipantService {
 		};
 	}
 
+	/** Sürümlü kararı işlem kilidi altında uygular. Hazırlıktan önce ulaşan iptali de kaydeder. */
 	@Transactional(timeout = 4)
 	public FinalState finalizeOperation(UUID operationId, Body body, String decision, int decisionVersion) {
 		validate(operationId, body);
@@ -121,6 +125,7 @@ public class GameIdentityParticipantService {
 		return new FinalState(ABORTED);
 	}
 
+	/** Kesinleşmiş kararla çelişen tekrarı reddeder. Hazır kaydı gelen karara geçirir. */
 	private FinalState transition(Stored stored, String decision, int decisionVersion) {
 		if (PREPARED.equals(stored.state())) return decide(stored, decision, decisionVersion);
 		boolean terminal = COMMITTED.equals(stored.state()) || ABORTED.equals(stored.state());
@@ -132,12 +137,14 @@ public class GameIdentityParticipantService {
 		return new FinalState(ABORTED);
 	}
 
+	/** Kararı kaydeder ve yalnız onaylanan değişiklikte türetilmiş oyun verilerini geçersiz kılar. */
 	private FinalState decide(Stored stored, String decision, int decisionVersion) {
 		operations.decide(stored.operationId(), decision, decisionVersion);
 		if (COMMITTED.equals(decision)) references.invalidateDerivedData(stored.sourceGameId(), stored.targetGameId());
 		return new FinalState(decision);
 	}
 
+	/** Koordinatörün uzlaştırma sorgusu için saklanan işlem durumunu okur. */
 	@Transactional(readOnly = true, timeout = 4)
 	public Status status(UUID operationId) {
 		Objects.requireNonNull(operationId);
@@ -150,6 +157,7 @@ public class GameIdentityParticipantService {
 	@Transactional(readOnly = true, timeout = 4)
 	public List<Stored> openOlderThan(java.time.Instant threshold, int limit) { return operations.findOpenOlderThan(threshold, limit); }
 
+	/** İşlem kimliği veya gövdesi eksikse isteği reddeder. */
 	private static void validate(UUID operationId, Body body) {
 		if (operationId == null || body == null) throw new GameIdentityException(400, GameIdentityException.INVALID);
 		body.validate();
