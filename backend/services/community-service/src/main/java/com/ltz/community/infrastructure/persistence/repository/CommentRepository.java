@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.community.domain.entity.Comment;
 
+/** Yorum erişimi: liste sorguları {@code CommentSpecifications} ile kurulur; burada yalnız toplu sayım sorguları vardır. */
 public interface CommentRepository extends JpaRepository<Comment, UUID>, JpaSpecificationExecutor<Comment> {
 
 	/** Verilen üst yorumların doğrudan, herkese açık (VISIBLE) yanıt sayıları; sayfa başına tek sorgu. */
@@ -32,6 +33,7 @@ public interface CommentRepository extends JpaRepository<Comment, UUID>, JpaSpec
 			""")
 	List<LastComment> findLastVisibleCommentTimes(@Param("postIds") Collection<UUID> postIds);
 
+	/** Gönderi başına en yeni görünür yorum zamanı izdüşümü. */
 	interface LastComment {
 		UUID getPostId();
 

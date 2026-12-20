@@ -30,6 +30,10 @@ public class GameServiceClient implements GameCatalogPort {
 		this.batchPath = batchPath;
 	}
 
+	/**
+	 * Oyun kataloğunda bu kimlikle bir kart döndü mü? Ağ hatası ya da boş yanıt "yok" sayılmaz;
+	 * {@link GameCatalogUnavailableException} (503) fırlatılır, böylece gönderi doğrulanamayan oyunla yazılmaz.
+	 */
 	@Override
 	public boolean isAvailable(UUID gameId) {
 		GameBatchResponse response;

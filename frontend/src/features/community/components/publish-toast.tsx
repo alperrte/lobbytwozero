@@ -18,6 +18,7 @@ export function PublishToast() {
   return flash ? <ToastBody key={flash.at} flash={flash} /> : null;
 }
 
+/** Bildirim gövdesi: `FLASH_MS` sonra solarak kapanma başlar, `FADE_MS` sonra depodan silinir; kapat düğmesi aynı geçişi hemen başlatır. */
 function ToastBody({ flash }: { flash: PublishFlash }) {
   const t = useTranslations("Community");
   const [leaving, setLeaving] = useState(false);

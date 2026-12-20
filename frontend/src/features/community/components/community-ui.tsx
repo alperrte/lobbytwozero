@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Community ekranlarının ortak yapı taşları: sınıf sabitleri, başlık, avatar, göreli zaman, yükleniyor/boş/hata blokları,
+ * "daha fazla yükle" düğmesi ve diyaloglar. Renkler ve yarıçaplar yalnız semantik tokenlardan gelir (frontend-layout.md).
+ */
+
 import { FieldError as SharedFieldError } from "@/shared/components/ui/field-error";
 import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -12,18 +17,29 @@ import { errorKeyOf, type CommunityErrorKey } from "../services/community-errors
 import type { AuthorCard } from "../types/community.types";
 
 /* Yalnız semantik tokenlar (globals.css). Yarıçap ve renkler ortak sistemden gelir; Community'ye özel palet yoktur. */
+/** Klavye odak halkası (tüm etkileşimli öğelerde ortak). */
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+/** Kart/panel yüzeyi (ortak `panelSurfaceClass`). */
 export const panel = panelSurfaceClass;
+/** Metin kutusu/textarea ortak görünümü (en az 44px yükseklik). */
 export const inputClass = `min-h-11 w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 ${focusRing}`;
+/** Düğmelerin ortak tabanı (en az 44px dokunma hedefi). */
 const buttonBase = `inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+/** İkincil (çerçeveli) düğme. */
 export const buttonClass = `${buttonBase} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
+/** Birincil eylem düğmesi (marka rengi). */
 export const primaryButtonClass = `${buttonBase} border-primary bg-primary text-primary-foreground hover:bg-secondary hover:border-secondary`;
-export const dangerButtonClass = `${buttonBase} border-primary/60 bg-primary/10 text-brand-text hover:bg-primary/20`;
+/** Geri alınamaz eylem düğmesi (silme onayı). */
+const dangerButtonClass = `${buttonBase} border-primary/60 bg-primary/10 text-brand-text hover:bg-primary/20`;
 /** Satır içi eylem (beğen, yanıtla…): metin + ikon, en az 44px dokunma hedefi. */
 export const actionClass = `inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+/** Küçük etiket (kategori, oyun, içerik türü vb.). */
 export const chipClass = "inline-flex max-w-full items-center gap-1.5 rounded-control border border-border bg-surface-elevated px-2 py-0.5 text-xs font-medium text-text-secondary";
 
-/** Başlık sol çizgisi tüm LTZ ekranlarında aynıdır (Hardware ile aynı kimlik). */
+/**
+ * Community ekranlarının sayfa başlığı: `title` h1, `description` varsa altında açıklama; `children` sağda eylem alanıdır.
+ * Başlık sol çizgisi tüm LTZ ekranlarında aynıdır (Hardware ile aynı kimlik).
+ */
 export function CommunityHeading({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
   return (
     <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
@@ -39,16 +55,19 @@ export function CommunityHeading({ title, description, children }: { title: stri
 
 /* ----------------------------- Avatar ve zaman ---------------------------- */
 
+/** Avatar yedeği: adın ilk ve son sözcüğünün baş harfleri (boşsa "?"). */
 function initialsOf(label: string): string {
   const parts = label.trim().split(/\s+/).filter(Boolean);
   const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : [parts[0] ?? ""];
   return letters.map((part) => [...part][0] ?? "").join("").toLocaleUpperCase() || "?";
 }
 
+/** Görünen yazar adı: önce görünen ad, sonra kullanıcı adı, ikisi de yoksa `fallback`. */
 export function authorLabel(author: AuthorCard | null, fallback: string): string {
   return author?.displayName?.trim() || author?.username?.trim() || fallback;
 }
 
+/** Yazar avatarı: doğrulanmış görsel adresi varsa görsel, yoksa baş harfler. Süs öğesidir (erişilebilir ad yanındaki metindedir). */
 export function Avatar({ author, label, size = "md" }: { author: AuthorCard | null; label: string; size?: "sm" | "md" | "lg" }) {
   const box = size === "lg" ? "size-16 text-xl" : size === "sm" ? "size-8 text-xs" : "size-11 text-sm";
   return (
@@ -70,15 +89,27 @@ export function Avatar({ author, label, size = "md" }: { author: AuthorCard | nu
   );
 }
 
+/** Göreli zaman birimleri için saniye karşılıkları (yıl 365 gün, ay 30 gün kabul edilir). */
+const MINUTE_SECONDS = 60;
+const HOUR_SECONDS = 3_600;
+const DAY_SECONDS = 86_400;
+/** Bundan eski içerik göreli değil mutlak tarihle gösterilir (bir hafta). */
+const RELATIVE_LIMIT_SECONDS = 7 * DAY_SECONDS;
+
+/** Büyükten küçüğe birimler; ilk uyan birim seçilir. */
 const UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
   ["year", 31_536_000],
   ["month", 2_592_000],
-  ["day", 86_400],
-  ["hour", 3600],
-  ["minute", 60]
+  ["day", DAY_SECONDS],
+  ["hour", HOUR_SECONDS],
+  ["minute", MINUTE_SECONDS]
 ];
 
-/** "2 saat önce" biçimi; bir haftadan eski içerikte mutlak tarih. Tam tarih `title` ve `dateTime` içindedir. */
+/**
+ * "2 saat önce" biçimi; bir haftadan eski içerikte mutlak tarih, bir dakikadan yakında "şimdi" gibi `numeric: auto` çıktısı.
+ * Tam tarih `title` ve `dateTime` içindedir. "Şimdi" ilk render'da sabitlenir (`useState`), render sırasında saat okunmaz;
+ * geçersiz tarih hiçbir şey çizmez.
+ */
 export function RelativeTime({ value, className }: { value: string; className?: string }) {
   const locale = useLocale();
   const [now] = useState(() => Date.now());
@@ -87,12 +118,12 @@ export function RelativeTime({ value, className }: { value: string; className?: 
   const seconds = Math.round((date.getTime() - now) / 1000);
   const absolute = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
   let text: string;
-  if (Math.abs(seconds) > 7 * 86_400) {
+  if (Math.abs(seconds) > RELATIVE_LIMIT_SECONDS) {
     text = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
   } else {
-    const [unit, size] = UNITS.find(([, span]) => Math.abs(seconds) >= span) ?? (["minute", 60] as const);
+    const [unit, size] = UNITS.find(([, span]) => Math.abs(seconds) >= span) ?? (["minute", MINUTE_SECONDS] as const);
     const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    text = Math.abs(seconds) < 60 ? formatter.format(0, "second") : formatter.format(Math.round(seconds / size), unit);
+    text = Math.abs(seconds) < MINUTE_SECONDS ? formatter.format(0, "second") : formatter.format(Math.round(seconds / size), unit);
   }
   return (
     <time dateTime={date.toISOString()} title={absolute} className={className}>
@@ -103,6 +134,7 @@ export function RelativeTime({ value, className }: { value: string; className?: 
 
 /* ------------------------------- Durum panelleri --------------------------- */
 
+/** Yükleniyor iskeleti (`rows` satırlık kart); ekran okuyucu için gizli "yükleniyor" metni taşır. */
 export function LoadingBlock({ rows = 3 }: { rows?: number }) {
   const t = useTranslations("Community.state");
   return (
@@ -144,6 +176,7 @@ export function BackToFeedLink({ query, className }: { query?: Record<string, st
   );
 }
 
+/** Boş durum paneli: başlık, isteğe bağlı açıklama ve eylem (`children`). */
 export function EmptyBlock({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
     <div className={cn(panel, "flex flex-col items-center px-6 py-12 text-center")}>
@@ -167,6 +200,7 @@ export function describeError(t: ReturnType<typeof useTranslations>, error: unkn
   return base;
 }
 
+/** Sayfa/liste yükleme hatası paneli; `retry` verilirse "Tekrar dene" düğmesi çıkar. `error` yoksa hiçbir şey çizmez. */
 export function ErrorBlock({ error, retry }: { error: unknown; retry?: () => void }) {
   const t = useTranslations("Community");
   if (!error) return null;
@@ -194,10 +228,15 @@ export function ActionError({ error }: { error: unknown }) {
   );
 }
 
+/** Alan hatası mesajı (ortak bileşen; `alert` olarak duyurulur). `id`, alanın `aria-describedby` hedefidir. */
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return <SharedFieldError id={id} announcement="alert">{children}</SharedFieldError>;
 }
 
+/**
+ * Liste sonu düğmesi: daha fazla sayfa varsa "Daha fazla" gösterir; sonraki sayfa hatası varsa hata ve "Tekrar dene" çıkar.
+ * Ne daha fazla sayfa ne hata varsa hiçbir şey çizmez.
+ */
 export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void }) {
   const t = useTranslations("Community.state");
   if (!hasMore && !error) return null;

@@ -23,6 +23,11 @@ import com.ltz.community.domain.exception.PostImageNotFoundException;
 import com.ltz.community.domain.exception.PostNotEditableException;
 import com.ltz.community.infrastructure.persistence.repository.PostImageRepository;
 
+/**
+ * Gönderi görselleri: yükleme, okuma ve silme. Yükleme yalnız gönderinin sahibine ve yalnız VISIBLE, repost olmayan
+ * gönderiye açıktır; görsel sunucuda doğrulanıp yeniden kodlanır ({@link ImageSanitizer}) ve veritabanında saklanır.
+ * Eşzamanlı yüklemeler gönderi satır kilidiyle sıralanır, böylece görsel sınırı aşılamaz.
+ */
 @Service
 public class PostImageService {
 
@@ -43,6 +48,10 @@ public class PostImageService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Gönderiye görsel ekler. Gönderi satırı kilitlenir; gönderi düzenlenemezse 409, gönderi başına görsel sınırı dolmuşsa
+	 * 409, görsel geçersizse {@link ImageSanitizer} hataları döner. Yeni görsel ilk boş sıraya yerleşir.
+	 */
 	@Transactional
 	public PostImageResponse addImage(UUID postId, byte[] upload) {
 		Post post = postAccess.loadOwnedForUpdate(postId, currentUser.requireUserId());
@@ -59,6 +68,7 @@ public class PostImageService {
 		return postMapper.toResponse(saved);
 	}
 
+	/** Görselin baytlarını döndürür; gönderi çağıran için görünür olmalıdır (aksi halde 404), görsel bu gönderiye ait olmalıdır. */
 	@Transactional(readOnly = true)
 	public PostImageContent getImage(UUID postId, UUID imageId) {
 		postAccess.loadViewable(postId, currentUser.findUserId().orElse(null));
@@ -67,6 +77,7 @@ public class PostImageService {
 		return new PostImageContent(image.getContent(), image.getMimeType());
 	}
 
+	/** Görseli siler; yalnız gönderinin sahibi silebilir (başkası 403, görünmeyen gönderi 404, görsel yoksa 404). */
 	@Transactional
 	public void deleteImage(UUID postId, UUID imageId) {
 		postAccess.loadOwnedForUpdate(postId, currentUser.requireUserId());
@@ -75,6 +86,7 @@ public class PostImageService {
 		postImageRepository.delete(image);
 	}
 
+	/** Kullanılmayan en küçük sıra numarasını bulur; silinen görselin boşluğu yeniden kullanılır. */
 	private int firstFreeSlot(List<Integer> usedSlots) {
 		Set<Integer> used = new HashSet<>(usedSlots);
 		int slot = 0;

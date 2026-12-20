@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class OutboxEventPublisher implements DomainEventPublisher {
 
+	/** Giden olay şeması sürümü; zarfın {@code eventVersion} alanına yazılır. */
 	static final int EVENT_VERSION = 1;
 
 	private final JdbcClient jdbc;
@@ -34,6 +35,7 @@ public class OutboxEventPublisher implements DomainEventPublisher {
 		this.clock = clock;
 	}
 
+	/** Olayı yükü JSON olarak {@code outbox_events} tablosuna PENDING ve hemen denenebilir biçimde yazar. */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void publish(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload) {

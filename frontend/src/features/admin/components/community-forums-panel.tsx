@@ -8,17 +8,29 @@ import { ModerationForm } from "./moderation-form";
 import { formatDate } from "./deletion-requests-panel";
 import { errorClass, inputClass, labelClass, linkButton, okClass, outlineButton, primaryButton } from "./ui";
 
+/** Yönetim listesi sayfa boyutu (sayfa numaralı, imleçsiz uç). */
 const PAGE_SIZE = 20;
+/**
+ * Başlık/açıklama sınırları Community forum formundaki `LIMITS.forumTitle`/`LIMITS.forumDescription` değerleriyle aynıdır;
+ * panel Community'nin yalnız genel dışa aktarımlarını kullandığından değerler burada tekrar yazılır.
+ */
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 1000;
 
+/** Durum süzgeci: boş = tümü. */
 type Filter = "" | CommunityForum["status"];
+/** Liste yükleme durumu: yükleniyor, hata (mesajla) ya da hazır (öğeler ve sonraki sayfa var mı). */
 type Loaded = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: CommunityForum[]; hasMore: boolean };
 
 /**
  * Community forum yönetimi: gizliler dahil tüm forumlar. Gizleme/yeniden açma gerekçelidir ve denetim kaydına yazılır;
  * başlık/açıklama düzenleme ve yeni forum oluşturma mevcut moderatör uçlarıyla yapılır (oluşturma formu Topluluk →
  * Forumlar sayfasındakiyle aynıdır). Yetki kararı Community sunucusundadır (MODERATOR/ADMIN).
+ *
+ * Veri akışı: `communityAdminApi.forums` (sayfa numaralı, durum süzgeçli); süzgeç/sayfa/yeniden deneme değişince liste yeniden
+ * okunur ve eski istek iptal edilir. Satır işlemleri güncel forumu listeye yerinde yazar (liste yeniden istenmez).
+ * Metinler bilerek sabit Türkçedir: yönetim paneli dil önekli kökün dışındadır, `NextIntlClientProvider` içermez ve yalnız
+ * Türkçe dahili araçtır; bu yüzden i18n anahtarına taşınmazlar.
  */
 export function CommunityForumsPanel() {
   const [filter, setFilter] = useState<Filter>("");
@@ -132,6 +144,10 @@ export function CommunityForumsPanel() {
   );
 }
 
+/**
+ * Forum satırı: başlık, adres kısaltması, durum ve açıklama. "Düzenle" başlık/açıklama formunu, "Gizle/Yeniden aç" gerekçeli
+ * moderasyon formunu açar (aynı anda yalnız biri); işlem başarısında satır bildirimi gösterilir.
+ */
 function ForumRow({ forum, onChanged }: { forum: CommunityForum; onChanged: (forum: CommunityForum) => void }) {
   const [mode, setMode] = useState<"closed" | "status" | "edit">("closed");
   const [notice, setNotice] = useState<string | null>(null);
@@ -182,6 +198,10 @@ function ForumRow({ forum, onChanged }: { forum: CommunityForum; onChanged: (for
   );
 }
 
+/**
+ * Başlık/açıklama düzenleme formu. Başlık boş olamaz (en çok `LIMITS.forumTitle`), açıklama `LIMITS.forumDescription` ile sınırlıdır.
+ * Sunucu boş açıklamayı "değişiklik yok" saydığından boş açıklama hiç gönderilmez.
+ */
 function ForumEditForm({ forum, onCancel, onSaved }: { forum: CommunityForum; onCancel: () => void; onSaved: (forum: CommunityForum) => void }) {
   const id = useId();
   const [title, setTitle] = useState(forum.title);

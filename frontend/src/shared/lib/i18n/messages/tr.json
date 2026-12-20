@@ -3398,7 +3398,6 @@
     },
     "feed": {
       "title": "Topluluk Akış",
-      "description": "Oyunları, deneyimlerini ve fikirlerini paylaş; diğer oyuncuların gönderilerini oku.",
       "emptyTitle": "Henüz gönderi yok",
       "emptyBody": "İlk gönderiyi sen paylaşabilirsin.",
       "emptyFilteredTitle": "Eşleşen gönderi yok",
@@ -3412,7 +3411,6 @@
     },
     "filters": {
       "label": "Arama ve filtreler",
-      "sortLabel": "Sıralama",
       "sort": {
         "NEWEST": "En yeni",
         "POPULAR": "Popüler (beğeni + yorum)",
@@ -3423,7 +3421,6 @@
       "search": "Gönderilerde ara",
       "searchPlaceholder": "Gönderi metninde ara…",
       "searchMin": "Arama için en az 2 karakter yaz.",
-      "apply": "Ara",
       "game": "Oyun",
       "category": "Kategori",
       "allCategories": "Tüm kategoriler",
@@ -3447,8 +3444,7 @@
     },
     "author": {
       "unknown": "Oyuncu",
-      "deleted": "Silinmiş hesap",
-      "you": "Sen"
+      "deleted": "Silinmiş hesap"
     },
     "game": {
       "linked": "Bağlı oyun",
@@ -3478,7 +3474,6 @@
       "repost": "Yeniden paylaş",
       "edit": "Düzenle",
       "delete": "Sil",
-      "report": "Raporla",
       "repostDone": "Gönderi yeniden paylaşıldı.",
       "deleteTitle": "Gönderi silinsin mi?",
       "deleteBody": "Gönderi ve görselleri kalıcı olarak kaldırılır. Bu işlem geri alınamaz.",
@@ -3506,7 +3501,6 @@
     "images": {
       "alt": "Gönderi görseli {number}",
       "broken": "Görsel yüklenemedi",
-      "open": "Görsel {number} tam boyutta aç",
       "add": "Görsel seç",
       "hint": "görsel · JPEG veya PNG, dosya başına en çok 2 MB. Birden fazla dosya seçebilir ya da buraya sürükleyebilirsin.",
       "previewAlt": "Seçilen görsel {number}: {name}",
@@ -3558,10 +3552,7 @@
     "form": {
       "easterSourceInvalid": "HTTPS kaynak bağlantısı girin.",
       "titlePost": "Gönderi oluştur",
-      "titleTopic": "Konu aç",
       "description": "Oyun deneyimini, sorularını ve ekran görüntülerini topluluğa duyur.",
-      "descriptionTopic": "Forumda yeni bir konu başlat.",
-      "forumContext": "Forum:",
       "type": "Gönderi türü",
       "titleLabel": "Başlık",
       "bodyLabel": "Metin",
@@ -3578,7 +3569,6 @@
       "previewLabel": "Gönderi önizlemesi",
       "preview": "Önizleme",
       "previewHelp": "Yayınlandığında akışta bu şekilde görünecektir.",
-      "previewNow": "Şimdi",
       "previewEmpty": "Gönderi metni burada görünecek.",
       "error": {
         "required": "Bu alan zorunlu.",
@@ -3592,7 +3582,6 @@
       "sectionKindHint": "Gönderi topluluk akışında görünecektir.",
       "modePost": "Gönderi",
       "modeGame": "Oyun içeriği",
-      "sectionContent": "İçerik",
       "plainText": "Düz metin: biçimlendirme ve bağlantılar yorumlanmaz.",
       "sectionGame": "Oyun bağlantısı",
       "sectionGameHint": "İsteğe bağlı. Seçtiğin oyun katalogda doğrulanır.",
@@ -3659,12 +3648,6 @@
     "forums": {
       "title": "Oyun Forumları",
       "description": "Forumları ara, takip et; takip ettiğin forumların konuları akışında öne çıkar.",
-      "create": "Forum oluştur",
-      "createTitle": "Forum oluştur",
-      "emptyTitle": "Henüz forum yok",
-      "emptyBody": "Forumlar moderatörler tarafından açılır. Yakında burada görünecek.",
-      "noDescription": "Açıklama eklenmemiş.",
-      "open": "Konulara git",
       "fieldTitle": "Başlık",
       "fieldDescription": "Açıklama",
       "fieldGame": "Oyun",
@@ -3683,14 +3666,6 @@
       "noDescription": "Bu forumdaki konular.",
       "emptyTitle": "Bu forumda henüz konu yok",
       "emptyBody": "İlk konuyu sen aç.",
-      "untitled": "Başlıksız konu",
-      "likes": "Beğeni",
-      "replies": "Yanıt",
-      "opened": "Açılış",
-      "lastActivity": "Son etkinlik",
-      "replyCount": "{count, plural, =0 {Yanıt yok} other {# yanıt}}",
-      "topic": "Konu",
-      "startedBy": "Açan",
       "backToFeed": "Akışa dön",
       "hidden": "Gizli forum",
       "chipFallback": "Forum"
@@ -3706,11 +3681,6 @@
       "searchMin": "Arama için en az 2 karakter yaz.",
       "filter": "Filtrele",
       "filterCount": "{count} etkin filtre",
-      "sortLabel": "Sıralama",
-      "sort": {
-        "NEWEST": "Yeni",
-        "OLDEST": "Eski"
-      },
       "game": "Oyun",
       "category": "Kategori",
       "allCategories": "Tüm kategoriler",
@@ -3736,18 +3706,10 @@
       "searchingBody": "Şimdiye dek taranan kayıtlarda bu görünüme uygun içerik çıkmadı, liste devam ediyor.",
       "continueSearch": "Aramaya devam et",
       "card": {
-        "menu": "Gönderi işlemleri",
-        "edit": "Düzenle",
-        "delete": "Sil",
-        "openOriginal": "Orijinali aç",
         "undoRepost": "Yeniden paylaşımı geri al",
         "undoTitle": "Yeniden paylaşım geri alınsın?",
         "undoBody": "Yeniden paylaşım kaldırılır; orijinal gönderi etkilenmez. Bu işlem geri alınamaz.",
-        "undoConfirm": "Geri al",
-        "likes": "Beğeni",
-        "comments": "Yorum",
-        "noText": "Metinsiz gönderi",
-        "originalBy": "Orijinal yazar"
+        "undoConfirm": "Geri al"
       },
       "priority": "Öncelik",
       "priorityOptions": {

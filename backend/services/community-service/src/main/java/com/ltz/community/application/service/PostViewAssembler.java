@@ -86,6 +86,7 @@ public class PostViewAssembler {
 				forum -> new ForumSummaryResponse(forum.getId(), forum.getSlug(), forum.getTitle(), forum.getGameId())));
 	}
 
+	/** Gönderi bir forum konusuysa önceden yüklenmiş forum özetini verir, değilse null. */
 	private static ForumSummaryResponse forumOf(Post post, Map<UUID, ForumSummaryResponse> forums) {
 		return post.getForumId() == null ? null : forums.get(post.getForumId());
 	}
@@ -110,6 +111,7 @@ public class PostViewAssembler {
 		return lastComment != null && lastComment.isAfter(post.getCreatedAt()) ? lastComment : post.getCreatedAt();
 	}
 
+	/** Repost ise kaynağı (erişilebilirse içerikle, değilse "kullanılamıyor" iskeleti); repost değilse null. */
 	private RepostSourceResponse source(Post post, Map<UUID, Post> originals, Map<UUID, List<PostImageMeta>> images) {
 		if (!post.isRepost()) {
 			return null;

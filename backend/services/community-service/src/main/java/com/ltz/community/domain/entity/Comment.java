@@ -75,14 +75,17 @@ public class Comment {
 		return comment;
 	}
 
+	/** Yorumu yazan kullanıcı verilen kullanıcı mı (sahiplik denetimi için)? */
 	public boolean isOwnedBy(UUID userId) {
 		return authorId.equals(userId);
 	}
 
+	/** Herkese açık (VISIBLE) mi; gizli ve silinmiş yorumlar açık değildir. */
 	public boolean isVisible() {
 		return status == CommentStatus.VISIBLE;
 	}
 
+	/** Gövdeyi değiştirir; aynı metinse {@code updatedAt} dokunulmaz. */
 	public void editBody(String newBody, Instant now) {
 		if (body.equals(newBody)) {
 			return;

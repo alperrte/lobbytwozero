@@ -3398,7 +3398,6 @@
     },
     "feed": {
       "title": "Community Feed",
-      "description": "Share games, experiences and ideas, and read what other players post.",
       "emptyTitle": "No posts yet",
       "emptyBody": "You can share the first post.",
       "emptyFilteredTitle": "No matching posts",
@@ -3412,7 +3411,6 @@
     },
     "filters": {
       "label": "Search and filters",
-      "sortLabel": "Sort order",
       "sort": {
         "NEWEST": "Newest",
         "POPULAR": "Popular (likes + comments)",
@@ -3423,7 +3421,6 @@
       "search": "Search posts",
       "searchPlaceholder": "Search post text…",
       "searchMin": "Type at least 2 characters to search.",
-      "apply": "Search",
       "game": "Game",
       "category": "Category",
       "allCategories": "All categories",
@@ -3447,8 +3444,7 @@
     },
     "author": {
       "unknown": "Player",
-      "deleted": "Deleted account",
-      "you": "You"
+      "deleted": "Deleted account"
     },
     "game": {
       "linked": "Linked game",
@@ -3478,7 +3474,6 @@
       "repost": "Repost",
       "edit": "Edit",
       "delete": "Delete",
-      "report": "Report",
       "repostDone": "Post reposted.",
       "deleteTitle": "Delete this post?",
       "deleteBody": "The post and its images will be permanently removed. This cannot be undone.",
@@ -3506,7 +3501,6 @@
     "images": {
       "alt": "Post image {number}",
       "broken": "Image could not be loaded",
-      "open": "Open image {number} full size",
       "add": "Select images",
       "hint": "images · JPEG or PNG, up to 2 MB each. Select several files at once or drop them here.",
       "previewAlt": "Selected image {number}: {name}",
@@ -3558,10 +3552,7 @@
     "form": {
       "easterSourceInvalid": "Enter an HTTPS source link.",
       "titlePost": "Create post",
-      "titleTopic": "Open a topic",
       "description": "Share your game experiences, questions and screenshots with the community.",
-      "descriptionTopic": "Start a new topic in the forum.",
-      "forumContext": "Forum:",
       "type": "Post type",
       "titleLabel": "Title",
       "bodyLabel": "Text",
@@ -3578,7 +3569,6 @@
       "previewLabel": "Post preview",
       "preview": "Preview",
       "previewHelp": "This is how it will appear in the feed once published.",
-      "previewNow": "Now",
       "previewEmpty": "Your post text will appear here.",
       "error": {
         "required": "This field is required.",
@@ -3592,7 +3582,6 @@
       "sectionKindHint": "The post will appear in the community feed.",
       "modePost": "Post",
       "modeGame": "Game content",
-      "sectionContent": "Content",
       "plainText": "Plain text: formatting and links are not interpreted.",
       "sectionGame": "Game link",
       "sectionGameHint": "Optional. The selected game is verified against the catalogue.",
@@ -3659,12 +3648,6 @@
     "forums": {
       "title": "Game Forums",
       "description": "Search and follow forums; topics from the forums you follow show up in your feed.",
-      "create": "Create forum",
-      "createTitle": "Create forum",
-      "emptyTitle": "No forums yet",
-      "emptyBody": "Forums are opened by moderators. They will appear here.",
-      "noDescription": "No description provided.",
-      "open": "Go to topics",
       "fieldTitle": "Title",
       "fieldDescription": "Description",
       "fieldGame": "Game",
@@ -3683,14 +3666,6 @@
       "noDescription": "Topics in this forum.",
       "emptyTitle": "No topics in this forum yet",
       "emptyBody": "Open the first topic.",
-      "untitled": "Untitled topic",
-      "likes": "Likes",
-      "replies": "Replies",
-      "opened": "Opened",
-      "lastActivity": "Last activity",
-      "replyCount": "{count, plural, =0 {No replies} one {# reply} other {# replies}}",
-      "topic": "Topic",
-      "startedBy": "Started by",
       "backToFeed": "Back to feed",
       "hidden": "Hidden forum",
       "chipFallback": "Forum"
@@ -3706,11 +3681,6 @@
       "searchMin": "Type at least 2 characters to search.",
       "filter": "Filter",
       "filterCount": "{count, plural, one {# active filter} other {# active filters}}",
-      "sortLabel": "Sort order",
-      "sort": {
-        "NEWEST": "Newest",
-        "OLDEST": "Oldest"
-      },
       "game": "Game",
       "category": "Category",
       "allCategories": "All categories",
@@ -3736,18 +3706,10 @@
       "searchingBody": "None of the records scanned so far belong to this view; the list continues.",
       "continueSearch": "Keep searching",
       "card": {
-        "menu": "Post actions",
-        "edit": "Edit",
-        "delete": "Delete",
-        "openOriginal": "Open original",
         "undoRepost": "Undo repost",
         "undoTitle": "Undo this repost?",
         "undoBody": "The repost is removed; the original post is not affected. This cannot be undone.",
-        "undoConfirm": "Undo repost",
-        "likes": "Likes",
-        "comments": "Comments",
-        "noText": "Post without text",
-        "originalBy": "Original author"
+        "undoConfirm": "Undo repost"
       },
       "priority": "Priority",
       "priorityOptions": {

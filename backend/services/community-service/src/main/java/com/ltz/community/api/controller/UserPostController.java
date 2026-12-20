@@ -24,6 +24,7 @@ public class UserPostController {
 		this.postFeedService = postFeedService;
 	}
 
+	/** Kullanıcının gönderilerini listeler; kendi profilinde moderasyonla gizlenmiş gönderileri de görür. */
 	@GetMapping
 	public PostPageResponse listUserPosts(@PathVariable UUID userId, @Valid PostFeedRequest request) {
 		return postFeedService.listUserPosts(userId, request);

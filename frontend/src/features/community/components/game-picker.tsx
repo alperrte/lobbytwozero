@@ -7,9 +7,11 @@ import { cn } from "@/shared/utils/cn";
 import { primeGames, useGames } from "../hooks/use-directory";
 import { searchGames } from "../services/community-api";
 import { isAbort } from "../services/community-errors";
+import { SEARCH_DEBOUNCE_MS } from "../services/post-query";
 import type { GameCard } from "../types/community.types";
 import { actionClass, buttonClass } from "./community-ui";
 
+/** Bir arama sorgusunun sonucu (`q` hangi sorguya ait olduğunu gösterir; eski sorgunun sonucu gösterilmez). */
 type SearchResult = { q: string; items: GameCard[]; failed: boolean };
 
 /**
@@ -50,7 +52,7 @@ export function GamePicker({
           if (!isAbort(error)) setResult({ q: trimmed, items: [], failed: true });
         }
       );
-    }, 300);
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();

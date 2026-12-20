@@ -28,6 +28,10 @@ const TABS = [
  * görünmez (sayfanın h1'i yalnız ekran okuyucuya kalır) ve ana eylem sekme satırının sağına taşınır. Başlık, sekmeler, araç çubukları ve gönderi kartları
  * AYNI içerik containerında durur (mobilde %96, sm ve üstünde %93, ortalı): sol ve sağ kenarlar hepsinde aynı hizadadır.
  */
+/**
+ * Parametreler: `action` başlık satırının sağındaki ana eylem; `hideNav` sekme satırını gizler; `headingHidden` büyük başlığı
+ * gizleyip yalnız ekran okuyucu için h1 bırakır.
+ */
 export function CommunityFrame({
   title,
   description,
@@ -64,6 +68,7 @@ export function CommunityFrame({
 }
 
 /** Akış sekme satırı (Tümü / Takip ettiklerim) ve sağında isteğe bağlı ana eylem. */
+/** Sekme satırı yalnız Community akışında "aktif" sayılır; "Takip ettiklerim" misafire gösterilmez. */
 function FeedTabs({ action }: { action: ReactNode }) {
   const t = useTranslations("Community");
   const pathname = usePathname();

@@ -48,6 +48,12 @@ public class CommentService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Gönderiye yorum ya da (üst yorum verilmişse) yanıt yazar. Gönderi VISIBLE ve çağıran için görünür olmalıdır; aksi
+	 * halde 404. Yorum kaydı, gönderinin yorum sayacı ve bildirim olayı aynı transaction'da yazılır.
+	 *
+	 * @throws CommentNotFoundException üst yorum bu gönderide değilse, herkese açık değilse ya da yazarı engelliyse (404)
+	 */
 	@Transactional
 	public CommentResponse createComment(UUID postId, CreateCommentRequest request) {
 		UUID authorId = currentUser.requireUserId();
@@ -64,6 +70,7 @@ public class CommentService {
 		return commentMapper.toResponse(saved, 0);
 	}
 
+	/** Yorum gövdesini düzenler; yalnız yazarı düzenleyebilir (başkası 403, görünmeyen yorum 404). */
 	@Transactional
 	public CommentResponse updateComment(UUID commentId, UpdateCommentRequest request) {
 		Comment comment = loadOwnedVisible(commentId, currentUser.requireUserId());

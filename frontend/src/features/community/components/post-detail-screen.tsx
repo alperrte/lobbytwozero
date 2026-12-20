@@ -22,6 +22,9 @@ import { PostEditor } from "./post-editor";
  * Gönderi detayı: tam metin, tam boyutlu görsel bağlantıları, yorumlar ve (sahip için) düzenleme. Bulunamayan, silinmiş,
  * gizli ya da engelli içerik aynı 404 ile gelir ve aynı mesajla gösterilir (varlığı sızdırılmaz). `?comment={id}` (bildirimden
  * yorum bağlantısı) hedef yorumu zinciriyle yorumların üstünde gösterir, oraya kaydırır ve kısa süre vurgular.
+ *
+ * Gönderi `useResource` ile okunur (anahtar oturum durumunu içerir; oturum netleşene dek istek atılmaz). Geçersiz kimlik ya da
+ * 404/400 "bulunamadı" ekranıdır; diğer hatalar yeniden denenebilir hata bloğudur. Yorumlar yalnız görünür gönderide açılır.
  */
 export function PostDetailScreen({ postId }: { postId: string }) {
   const t = useTranslations("Community");
@@ -52,6 +55,11 @@ export function PostDetailScreen({ postId }: { postId: string }) {
   );
 }
 
+/**
+ * Detay gövdesi: "geri" bağlantısı (son açılan liste: akış ya da gönderinin forumu), kart ya da (sahibi için) düzenleyici ve
+ * yorumlar. Düzenle yalnız sahibine gösterilir (arayüz ipucu; sunucu sahipliği denetler); `?edit=1` düzenleyiciyi açar.
+ * Yorum sayacı değişince gönderi yerinde güncellenir.
+ */
 function DetailBody({ post, onPost }: { post: PostView; onPost: (post: PostView) => void }) {
   const t = useTranslations("Community");
   const viewer = useViewer();

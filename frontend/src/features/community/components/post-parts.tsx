@@ -27,6 +27,10 @@ export function useAuthorLabel(lookups: Lookups) {
   };
 }
 
+/**
+ * Yazar satırı: avatar, ad (silinmemiş hesapsa kullanıcı sayfasına bağlantı), göreli tarih ve `trailing` ek öğe.
+ * Ad `lookups` ile çözülemezse yedek etiket gösterilir.
+ */
 export function AuthorLine({
   authorId,
   lookups,
@@ -130,7 +134,7 @@ export function PostImageView({ image, index, className }: { image: PostImage; i
 }
 
 /** Sunucu görsellerini carousel öğelerine çevirir (sıra: `sortOrder`); alt metin genel ve numaralıdır. */
-export function toMediaItems(images: readonly PostImage[], alt: (number: number) => string): MediaItem[] {
+function toMediaItems(images: readonly PostImage[], alt: (number: number) => string): MediaItem[] {
   return [...images]
     .sort((left, right) => left.sortOrder - right.sortOrder)
     .map((image, index) => ({ key: image.id, src: imageSrc(image), alt: alt(index + 1), width: image.width, height: image.height }));

@@ -9,7 +9,7 @@ import { EmptyBlock, ErrorBlock, LoadMore, LoadingBlock } from "./community-ui";
 import { PostCard } from "./post-card";
 import "./community.css";
 
-export type PostListState = ReturnType<typeof usePagedList<PostView>>;
+type PostListState = ReturnType<typeof usePagedList<PostView>>;
 
 /**
  * Gönderi listesi: yazar ve oyun kartlarını tüm sayfa için tek toplu istekle çözer, yükleme/boş/hata durumlarını ayırır

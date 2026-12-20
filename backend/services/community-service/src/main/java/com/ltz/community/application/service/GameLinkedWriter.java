@@ -35,6 +35,7 @@ public class GameLinkedWriter {
 		return postRepository.save(post);
 	}
 
+	/** Forum oyuna bağlıysa {@link #savePost} ile aynı engel denetimi yapılır; kayıt anında flush edilir ki UNIQUE ihlali burada yakalansın. */
 	@Transactional
 	public Forum saveForum(Forum forum) {
 		if (forum.getGameId() != null) {

@@ -9,6 +9,7 @@ final class StrictEnums {
 	private StrictEnums() {
 	}
 
+	/** Değer, enum sabitinin adıyla birebir aynıysa o sabiti döndürür; aksi halde {@link IllegalArgumentException} (istekte 400). */
 	static <E extends Enum<E>> E exact(Class<E> type, String value) {
 		for (E constant : type.getEnumConstants()) {
 			if (constant.name().equals(value)) {

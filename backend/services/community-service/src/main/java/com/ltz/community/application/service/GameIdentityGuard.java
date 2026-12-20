@@ -19,12 +19,18 @@ public class GameIdentityGuard {
 
 	public GameIdentityGuard(GameIdentityOperationRepository operations) { this.operations = operations; }
 
+	/**
+	 * Oyuna yeni ilişki yazılabilir mi? Yazımla aynı transaction'da çağrılmalıdır (aksi halde hata verir). Oyun kilidi
+	 * paylaşımlı alınır; oyun açık bir operasyonun kaynağı ya da hedefiyse 409, kilit/veritabanı sorununda 503 döner.
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void requireWritable(UUID gameId) {
 		try {
 			operations.limitLockWait();
 			operations.lockGameShared(gameId);
-			if (operations.isBlocked(gameId)) throw new GameIdentityException(409, GameIdentityException.IN_PROGRESS);
+			if (operations.isBlocked(gameId)) {
+				throw new GameIdentityException(409, GameIdentityException.IN_PROGRESS);
+			}
 		} catch (DataAccessException error) {
 			throw new GameIdentityException(503, GameIdentityException.UNAVAILABLE, error);
 		}

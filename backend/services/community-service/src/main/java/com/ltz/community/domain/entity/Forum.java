@@ -81,6 +81,7 @@ public class Forum {
 		return forum;
 	}
 
+	/** Forum herkese açık mı; gizli forum ve konuları moderatör dışındakilere görünmez. */
 	public boolean isVisible() {
 		return status == ForumStatus.VISIBLE;
 	}

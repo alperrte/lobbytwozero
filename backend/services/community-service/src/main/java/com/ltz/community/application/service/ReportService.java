@@ -27,7 +27,9 @@ import com.ltz.community.infrastructure.persistence.repository.ReportRepository;
 
 /**
  * Gönderi ve yorum raporlama (COM-16). Rapor, içerik referansı ve gerekçeyle kaydedilir ve {@code ContentReported}
- * olayı aynı transaction'da outbox'a yazılarak admin-service moderasyon kuyruğuna aktarılır. Yalnız çağıranın görebildiği
+ * olayı aynı transaction'da outbox'a yazılarak admin-service'e iletilir. Kararlar Admin'de verilir; sonuç
+ * HIDE/RESTORE/DISMISS olarak {@link InboundEventService} üzerinden geri gelir (Community'de rapor kuyruğu ucu yoktur).
+ * Yalnız çağıranın görebildiği
  * (VISIBLE, engelleme/forum kurallarına uyan) içerik raporlanabilir; kendi içeriğin raporlanamaz; aynı içerik aynı kullanıcı
  * tarafından bir kez raporlanır (veritabanı UNIQUE kısıtı ile de korunur). Kullanıcı başına saatlik rapor sayısı sınırlıdır.
  */
@@ -55,6 +57,13 @@ public class ReportService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Gönderiyi raporlar. Gönderi çağıran için görünür olmalıdır ({@link PostAccess#loadViewable}); aksi halde 404.
+	 *
+	 * @throws ReportingOwnContentException kendi gönderisi raporlanırsa (422)
+	 * @throws TooManyReportsException saatlik rapor sınırı aşılırsa (429)
+	 * @throws AlreadyReportedException aynı gönderi aynı kullanıcıdan daha önce raporlandıysa (409)
+	 */
 	@Transactional
 	public ReportResponse reportPost(UUID postId, CreateReportRequest request) {
 		UUID reporterId = currentUser.requireUserId();
@@ -62,6 +71,10 @@ public class ReportService {
 		return file(ReportTarget.POST, postId, authorId, reporterId, request);
 	}
 
+	/**
+	 * Yorumu raporlar. Yalnız herkese açık (VISIBLE) yorum raporlanabilir; yorumun gönderisi ve yazarı çağıran için
+	 * görünür olmalıdır, değilse yorumun varlığı sızdırılmadan 404 döner. Diğer hatalar {@link #reportPost} ile aynıdır.
+	 */
 	@Transactional
 	public ReportResponse reportComment(UUID commentId, CreateReportRequest request) {
 		UUID reporterId = currentUser.requireUserId();
@@ -73,6 +86,11 @@ public class ReportService {
 		return file(ReportTarget.COMMENT, commentId, comment.getAuthorId(), reporterId, request);
 	}
 
+	/**
+	 * Ortak kayıt adımı. Sıra: kendi içeriği engeli, saatlik sınır ({@value #MAX_REPORTS_PER_HOUR} rapor), önceden
+	 * raporlanmış mı; sonra rapor kaydedilir ve {@code ContentReported} olayı aynı transaction'da outbox'a yazılır.
+	 * Eşzamanlı çift isteği veritabanındaki UNIQUE kısıtı yakalar ve yine 409 olarak döner.
+	 */
 	private ReportResponse file(ReportTarget targetType, UUID targetId, UUID authorId, UUID reporterId,
 			CreateReportRequest request) {
 		if (authorId.equals(reporterId)) {

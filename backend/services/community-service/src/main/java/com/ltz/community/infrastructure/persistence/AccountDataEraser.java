@@ -44,6 +44,10 @@ public class AccountDataEraser implements AccountErasurePort {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Hesabın verisini tek transaction'da siler/anonimleştirir. Sıra önemlidir: sayaçlar, ilgili satırlar silinmeden
+	 * önce hesaplanır (beğeni ve yorum sayacı düşürülür), sonra içerik anonimleştirilir; en son outbox temizlenir.
+	 */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void erase(UUID accountId, Instant now) {
@@ -59,10 +63,12 @@ public class AccountDataEraser implements AccountErasurePort {
 		eraseOutboxEvents(accountId);
 	}
 
+	/** Hesabın forum takip kayıtlarını siler. */
 	private void eraseForumFollows(UUID accountId) {
 		jdbc.sql("delete from forum_follows where user_id = :account").param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın oylarını, ilgili gönderilerin yukarı/aşağı oy sayaçlarını düşürerek siler (sayaç sıfırın altına inmez). */
 	private void eraseLikes(UUID accountId) {
 		jdbc.sql("""
 				update posts set like_count = like_count - 1
@@ -75,6 +81,7 @@ public class AccountDataEraser implements AccountErasurePort {
 		jdbc.sql("delete from post_likes where user_id = :account").param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın yorumlarını anonimleştirir (metin yer tutucu, yazar "silinmiş hesap", durum DELETED) ve görünür olanları gönderi sayacından düşer. */
 	private void eraseComments(UUID accountId, OffsetDateTime at) {
 		// Yalnız sayılan (VISIBLE) yorumlar gönderinin comment_count değerinden düşer.
 		jdbc.sql("""
@@ -92,6 +99,7 @@ public class AccountDataEraser implements AccountErasurePort {
 				.param("at", at).param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın gönderilerinin görsellerini siler, gönderileri anonimleştirir (metin/başlık yer tutucu, yazar "silinmiş hesap", durum DELETED). */
 	private void erasePosts(UUID accountId, OffsetDateTime at) {
 		jdbc.sql("delete from post_images where post_id in (select id from posts where author_id = :account)")
 				.param(ACCOUNT, accountId).update();
@@ -107,6 +115,7 @@ public class AccountDataEraser implements AccountErasurePort {
 				.param("at", at).param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın yaptığı raporları siler; hesabın içeriği hakkındaki raporlarda içerik yazarını anonimleştirir. */
 	private void eraseReports(UUID accountId, OffsetDateTime at) {
 		jdbc.sql("delete from community_reports where reporter_id = :account").param(ACCOUNT, accountId).update();
 		jdbc.sql("""
@@ -115,6 +124,7 @@ public class AccountDataEraser implements AccountErasurePort {
 				""").param(ANONYMOUS, DELETED_ACCOUNT_ID).param("at", at).param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın taraf olduğu engellemeleri ve olay sırası işaretlerini siler. */
 	private void eraseBlocks(UUID accountId) {
 		jdbc.sql("delete from user_blocks where blocker_id = :account or blocked_id = :account")
 				.param(ACCOUNT, accountId).update();
@@ -122,6 +132,7 @@ public class AccountDataEraser implements AccountErasurePort {
 				.param(ACCOUNT, accountId).update();
 	}
 
+	/** Hesabın açtığı forumların oluşturan referansını anonimleştirir; forum içeriği kişisel veri sayılmaz. */
 	private void anonymizeForums(UUID accountId, OffsetDateTime at) {
 		jdbc.sql("""
 				update forums set created_by = :anonymous, updated_at = :at, version = version + 1

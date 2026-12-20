@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -43,6 +44,7 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
 			List<String> participants, String state, Integer decisionVersion) {
 	}
 
+	/** Game'den kesin kararı okur; yalnız 200 yanıt ve doğrulanabilen gövde karar sayılır, diğer her durum boş döner. */
 	@Override
 	public Optional<GameDecision> decision(UUID operationId) {
 		if (!tokens.isConfigured()) {
@@ -52,13 +54,17 @@ public class GameIdentityDecisionClient implements GameIdentityDecisionPort {
 			String token = tokens.tokenFor(GAME_AUDIENCE);
 			var result = client.get().uri("/internal/v1/game-identity/operations/{id}/decision", operationId)
 					.headers(headers -> headers.setBearerAuth(token)).retrieve().toEntity(DecisionResponse.class);
-			return result.getStatusCode().value() == 200 ? valid(operationId, result.getBody()) : Optional.empty();
+			return result.getStatusCode().value() == HttpStatus.OK.value() ? valid(operationId, result.getBody()) : Optional.empty();
 		} catch (RestClientException | ServiceTokenUnavailableException _) {
 			LOG.warn("Game kimlik kararı sorgulanamadı; engel korunuyor.");
 			return Optional.empty();
 		}
 	}
 
+	/**
+	 * Yanıt gövdesini doğrular: operasyon kimliği eşleşmeli, sözleşme sürümü 1, durum COMMITTED/ABORTED, karar sürümü en az
+	 * 1 olmalı ve zorunlu alanlar dolu olmalıdır. Biri bile tutmazsa karar yok sayılır.
+	 */
 	private static Optional<GameDecision> valid(UUID operationId, DecisionResponse body) {
 		if (body == null || !operationId.equals(body.operationId()) || body.contractVersion() == null || body.contractVersion() != 1
 				|| body.state() == null || !Set.of("COMMITTED", "ABORTED").contains(body.state())

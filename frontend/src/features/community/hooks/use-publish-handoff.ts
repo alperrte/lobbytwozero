@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { clearReveal, finishPublish, usePublishState } from "../services/publish-flow";
 
+/** `revealId` (giriş animasyonu işareti) bu süre (ms) sonra temizlenir. */
+const REVEAL_CLEAR_MS = 1200;
+
 /**
  * Paylaşım sonrası liste ekranının görevi: liste sunucudan okunup hazır olunca (`ready`) tam ekran yükleme katmanı
  * kaldırılır. Yeni gönderi sunucudan okunan listede zaten yer aldığı için yerel kopya eklenmez ve kart yinelenmez.
@@ -17,7 +20,7 @@ export function usePublishHandoff(ready: boolean): string | null {
 
   useEffect(() => {
     if (revealId === null) return;
-    const timer = setTimeout(clearReveal, 1200);
+    const timer = setTimeout(clearReveal, REVEAL_CLEAR_MS);
     return () => clearTimeout(timer);
   }, [revealId]);
 

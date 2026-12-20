@@ -25,7 +25,9 @@ public class GameIdentityException extends RuntimeException {
 		this.code = code;
 	}
 
+	/** HTTP durum kodu (400, 404, 409 ya da 503). */
 	public int status() { return status; }
 
+	/** Sözleşmedeki ProblemDetail hata kodu; sabit değerlerden biridir. */
 	public String code() { return code; }
 }

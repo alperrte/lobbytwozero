@@ -30,6 +30,7 @@ public class AccountErasureService {
 		this.clock = clock;
 	}
 
+	/** Hesabın verisini tek transaction'da siler/anonimleştirir ve yalnız hesap kimliğini loglar. Veri yoksa sessizce geçer. */
 	@Transactional
 	public void erase(UUID accountId) {
 		eraser.erase(accountId, Instant.now(clock));

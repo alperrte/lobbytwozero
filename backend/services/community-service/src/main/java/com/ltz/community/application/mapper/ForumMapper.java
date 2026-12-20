@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import com.ltz.community.api.dto.response.ForumResponse;
 import com.ltz.community.domain.entity.Forum;
 
+/** Forum varlığını yanıta çevirir; takipçi sayısı ve çağıranın takip durumu dışarıdan verilir. */
 @Component
 public class ForumMapper {
 

@@ -12,14 +12,15 @@ import { useSyncExternalStore } from "react";
  * Katman çok hızlı yanıp sönmesin diye en az `MIN_OVERLAY_MS` görünür. Bu yalnız katmanın KAPANIŞINI geciktirir: gerçek
  * istekler ve liste yenilemesi hiç bekletilmez; istek daha uzun sürerse katman tamamlanana dek açık kalır.
  */
-export type PublishStage = { kind: "post" } | { kind: "image"; current: number; total: number } | { kind: "list" };
+type PublishStage = { kind: "post" } | { kind: "image"; current: number; total: number } | { kind: "list" };
 
 /** Yayınlanan içerik: akış gönderisi ya da forum konusu (katman ve bildirim metni buna göre seçilir). */
 export type PublishKind = "post" | "topic";
 
+/** Başarı bildirimi: hangi gönderi, ne zaman (`at`, bildirimi tanıyan anahtar) ve türü. */
 export type PublishFlash = { postId: string; at: number; kind: PublishKind };
 
-export type PublishState = {
+type PublishState = {
   phase: "idle" | "publishing" | "awaitingList";
   kind: PublishKind;
   stage: PublishStage | null;
@@ -36,10 +37,14 @@ const IDLE: PublishState = { phase: "idle", kind: "post", stage: null, postId: n
 export const MIN_OVERLAY_MS = 1200;
 /** Başarı bildirimi bu kadar görünür kalır, ardından `FADE_MS` süren geçişle kaybolur. */
 export const FLASH_MS = 2000;
+/** Bildirimin kaybolma geçişi süresi (ms). */
 export const FADE_MS = 300;
+/** Bildirim, görünürlük süresi bittikten sonra bu kadar (ms) daha beklenip depodan silinir (geçiş bitişi için pay). */
+const EXPIRY_MARGIN_MS = 400;
 /** Bildirim, yeni gönderinin giriş animasyonundan ("ardından") sonra başlar; hiçbir şeyi bekletmez. */
 export const FLASH_DELAY_MS = 520;
 
+/** Modül düzeyindeki tek durum; `usePublishState` ile okunur. */
 let state: PublishState = IDLE;
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -47,13 +52,16 @@ let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let startedAt = 0;
 const listeners = new Set<() => void>();
 
+/** Durumu kısmen günceller ve tüm abonelere haber verir. */
 function set(next: Partial<PublishState>): void {
   state = { ...state, ...next };
   listeners.forEach((listener) => listener());
 }
 
+/** Güncel durum (`useSyncExternalStore` anlık görüntüsü). */
 export const getPublishState = (): PublishState => state;
-export const subscribePublish = (listener: () => void): (() => void) => {
+/** Durum değişimine abone olur; dönen işlev aboneliği kaldırır. */
+const subscribePublish = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -66,6 +74,7 @@ export function startPublish(kind: PublishKind = "post"): boolean {
   return true;
 }
 
+/** Yükleme katmanının aşamasını günceller (gönderi / görsel n/m / liste); yalnız "publishing" evresinde işler. */
 export function setPublishStage(stage: PublishStage): void {
   if (state.phase === "publishing") set({ stage });
 }
@@ -111,15 +120,17 @@ export function finishPublish(): void {
     flashTimer = setTimeout(() => {
       const at = Date.now();
       set({ flash: { postId, at, kind } });
-      expiryTimer = setTimeout(() => dismissFlash(at), FLASH_MS + FADE_MS + 400);
+      expiryTimer = setTimeout(() => dismissFlash(at), FLASH_MS + FADE_MS + EXPIRY_MARGIN_MS);
     }, FLASH_DELAY_MS);
   });
 }
 
+/** Bildirimi kaldırır; yalnız `at` hâlâ geçerli bildirime aitse (yeni paylaşım eskisini ezmişse dokunmaz). */
 export function dismissFlash(at: number): void {
   if (state.flash?.at === at) set({ flash: null });
 }
 
+/** Giriş animasyonu işaretini (`revealId`) temizler. */
 export function clearReveal(): void {
   if (state.revealId !== null) set({ revealId: null });
 }
@@ -133,6 +144,7 @@ export function resetPublishFlow(): void {
   listeners.forEach((listener) => listener());
 }
 
+/** Paylaşım akışının durumunu bileşene bağlar (sunucuda `idle` döner). */
 export function usePublishState(): PublishState {
   return useSyncExternalStore(subscribePublish, getPublishState, () => IDLE);
 }

@@ -15,9 +15,13 @@ import { buttonClass, primaryButtonClass } from "./community-ui";
  */
 const CRITERIA = ["NEWEST", "OLDEST", "MOST_LIKED", "MOST_REPOSTED"] as const satisfies readonly PostSort[];
 
+/** Hiç ölçüt seçilmediğinde uygulanan varsayılan sıralama. */
 const DEFAULT: PostSort[] = ["NEWEST"];
+/** Birlikte seçilemeyen zıt yönler. */
 const OPPOSITE: Partial<Record<PostSort, PostSort>> = { NEWEST: "OLDEST", OLDEST: "NEWEST" };
+/** İki ölçüt listesi aynı ölçütleri aynı sırada mı içeriyor? */
 const same = (a: readonly PostSort[], b: readonly PostSort[]) => a.length === b.length && a.every((key, index) => key === b[index]);
+/** Boş seçim "En yeni" demektir. */
 const effective = (keys: readonly PostSort[]) => (keys.length > 0 ? [...keys] : DEFAULT);
 
 /**
@@ -35,6 +39,7 @@ export function SortCriteriaMenu({ value, onApply }: { value: PostSort[]; onAppl
   const t = useTranslations("Community.filters");
   const id = useId();
   const { open, setOpen, close, rootRef, triggerRef } = usePopover();
+  // `applied` sunucuya gitmiş seçimdir, `draft` menü açıkken düzenlenen taslaktır ("Uygula"ya kadar sıralama değişmez).
   const [applied, setApplied] = useState<PostSort[]>(value);
   const [draft, setDraft] = useState<PostSort[]>(value);
 

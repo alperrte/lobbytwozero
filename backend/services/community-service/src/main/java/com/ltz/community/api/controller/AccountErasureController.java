@@ -29,6 +29,10 @@ public class AccountErasureController {
 		this.erasureService = erasureService;
 	}
 
+	/**
+	 * Hesabın Community verisini siler/anonimleştirir. Token yalnız Auth servisine ait ve yoldaki hesaba bağlıysa kabul
+	 * edilir, aksi halde 403; başarıda gövdesiz 204.
+	 */
 	@DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {

@@ -13,6 +13,10 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Gönderiye eklenmiş, sunucuda doğrulanıp yeniden kodlanmış görsel. Bayt içeriği veritabanında saklanır ve oluşturulduktan
+ * sonra değişmez; sınırlar (adet, bayt, kenar ve toplam piksel) yükleme sırasında {@code ImageSanitizer} tarafından uygulanır.
+ */
 @Entity
 @Table(name = "post_images")
 @Getter
@@ -52,6 +56,7 @@ public class PostImage {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** Temizlenmiş görseli gönderiye ekler; {@code sortOrder} gönderideki görüntülenme sırasıdır (en küçük boş sıra). */
 	public static PostImage attach(UUID postId, byte[] content, String mimeType, int width, int height,
 			int sortOrder, Instant now) {
 		PostImage image = new PostImage();

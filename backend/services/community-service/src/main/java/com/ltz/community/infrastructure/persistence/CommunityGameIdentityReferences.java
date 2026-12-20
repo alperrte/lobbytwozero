@@ -23,6 +23,7 @@ public class CommunityGameIdentityReferences implements GameIdentityReferences {
 		this.jdbc = jdbc;
 	}
 
+	/** Oyuna bağlı toplam gönderi ve forum sayısı (durumdan bağımsız); hazırlama aşamasında "bu oyunda iş ilişkisi var mı" kararını verir. */
 	@Override
 	public long count(UUID gameId) {
 		Long count = jdbc.queryForObject("select (select count(*) from posts where game_id = ?)"
@@ -30,6 +31,7 @@ public class CommunityGameIdentityReferences implements GameIdentityReferences {
 		return count == null ? 0 : count;
 	}
 
+	/** Community'de commit sonrası temizlenecek türetilmiş önbellek yoktur; bu yüzden hiçbir şey yapmaz. */
 	@Override
 	public void invalidateDerivedData(UUID sourceGameId, UUID targetGameId) {
 		// Türetilmiş kalıcı önbellek yok.

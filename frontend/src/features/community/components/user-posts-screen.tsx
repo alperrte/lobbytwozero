@@ -18,6 +18,9 @@ import { PostList } from "./post-list";
 /**
  * Başka bir oyuncunun herkese açık gönderi geçmişi (kendi sayfam için bkz. `MyPostsScreen`). Sunucunun döndürdüğü liste
  * olduğu gibi gösterilir; yeniden paylaşımlar orijinal yazar atfıyla kartlarda görünür.
+ *
+ * Giriş gerekir (`useRequireSession`, misafir girişe yönlenir). Liste `GET /users/{id}/posts` ile imleçli gelir; süzgeçler yerel
+ * durumdadır. Yazar bilgisi (ad, kullanıcı adı, avatar) profil toplu ucundan çözülür; çözülemezse yedek etiket gösterilir.
  */
 export function UserPostsScreen({ userId }: { userId: string }) {
   const t = useTranslations("Community");

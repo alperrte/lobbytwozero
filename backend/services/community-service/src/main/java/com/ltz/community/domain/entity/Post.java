@@ -20,6 +20,12 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Topluluk gönderisi. Tek tabloda dört türü taşır: sıradan gönderi, forum konusu ({@code forumId} dolu), oyuna bağlı
+ * türlü içerik ({@code contentType} dolu; rehber, easter egg, oyuncu deneyimi) ve repost ({@code repostOfId} dolu).
+ * Gönderi silinmez, durumu değişir (soft delete); beğeni/yorum/repost sayaçları yalnız atomik sorgularla güncellenir.
+ * Eşzamanlı düzenleme çakışmaları {@code @Version} ile yakalanır.
+ */
 @Entity
 @Table(name = "posts")
 @Getter
@@ -119,6 +125,7 @@ public class Post {
 	@Version
 	private Long version;
 
+	/** Oyunsuz, kategorisiz (GENERAL) sıradan gönderi yayımlar. */
 	public static Post publish(UUID authorId, String body, Instant now) {
 		return publish(authorId, body, null, now);
 	}
@@ -185,10 +192,12 @@ public class Post {
 		return post;
 	}
 
+	/** Oyuna bağlı türlü içerik mi? */
 	public boolean isGameContent() {
 		return contentType != null;
 	}
 
+	/** Bir forumda açılmış konu mu? */
 	public boolean isForumTopic() {
 		return forumId != null;
 	}
@@ -198,10 +207,12 @@ public class Post {
 		return isGameContent() || isForumTopic();
 	}
 
+	/** Başka bir gönderinin yeniden paylaşımı mı? */
 	public boolean isRepost() {
 		return repostOfId != null;
 	}
 
+	/** Gönderiyi yazan kullanıcı verilen kullanıcı mı (sahiplik denetimi için)? */
 	public boolean isOwnedBy(UUID userId) {
 		return authorId.equals(userId);
 	}
@@ -236,6 +247,7 @@ public class Post {
 		return true;
 	}
 
+	/** Kategoriyi değiştirir; aynı değerse hiçbir şey yapmaz ({@code updatedAt} değişmez). */
 	public void changeCategory(PostCategory newCategory, Instant now) {
 		if (newCategory == category) {
 			return;
@@ -244,6 +256,7 @@ public class Post {
 		this.updatedAt = now;
 	}
 
+	/** Oyun bağlantısını ekler ya da değiştirir; çağıran oyunun katalogda doğrulandığından emin olmalıdır. */
 	public void linkGame(UUID newGameId, Instant now) {
 		if (newGameId.equals(gameId)) {
 			return;
@@ -252,6 +265,7 @@ public class Post {
 		this.updatedAt = now;
 	}
 
+	/** Oyun bağlantısını kaldırır; zaten bağlı değilse hiçbir şey yapmaz. */
 	public void unlinkGame(Instant now) {
 		if (gameId == null) {
 			return;
@@ -269,6 +283,7 @@ public class Post {
 		this.updatedAt = now;
 	}
 
+	/** Gövdeyi değiştirir; aynı metinse {@code updatedAt} dokunulmaz. */
 	public void editBody(String newBody, Instant now) {
 		if (newBody.equals(body)) {
 			return;

@@ -76,12 +76,14 @@ public class GameContentService {
 				view.commentCount(), view.likedByMe(), view.images());
 	}
 
+	/** Liste öğesi: gövde yerine kısa özet ve detay uç adresi taşır. */
 	private static GameContentSummaryResponse toSummary(Post post) {
 		return new GameContentSummaryResponse(post.getId(), post.getGameId(), post.getContentType(), post.getTitle(),
 				excerpt(post.getBody()), post.getAuthorId(), post.getCreatedAt(), post.getUpdatedAt(),
 				detailPath(post.getGameId(), post.getId()));
 	}
 
+	/** İçeriğin detay ucunun göreli adresi (istemcinin listeden detaya gitmesi için). */
 	static String detailPath(UUID gameId, UUID contentId) {
 		return "/api/v1/community/games/" + gameId + "/content/" + contentId;
 	}

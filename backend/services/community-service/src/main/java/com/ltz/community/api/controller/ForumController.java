@@ -25,6 +25,10 @@ import com.ltz.community.application.service.ForumService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Oyun forumu uçları (COM-19). Liste ve detay misafire açıktır; forum oluşturma/güncelleme moderatör ya da yönetici rolü
+ * ister; takip uçları kimlik ister. Yetki ve iş kuralları {@link ForumService} ve {@link ForumFollowService}'tedir.
+ */
 @RestController
 @RequestMapping("/api/v1/community/forums")
 public class ForumController {
@@ -37,22 +41,26 @@ public class ForumController {
 		this.followService = followService;
 	}
 
+	/** Görünür forumları keyset sayfalar; oyun, arama ve takip filtreleri isteğe bağlıdır. */
 	@GetMapping
 	public ForumPageResponse listForums(@Valid ForumListRequest request) {
 		return forumService.listForums(request);
 	}
 
+	/** Forum detayı; gizli forum yalnız moderatöre görünür. */
 	@GetMapping("/{forumId}")
 	public ForumResponse getForum(@PathVariable UUID forumId) {
 		return forumService.getForum(forumId);
 	}
 
+	/** Oyuna bağlı yeni forum açar (moderatör/yönetici); 201 döner. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ForumResponse createForum(@Valid @RequestBody CreateForumRequest request) {
 		return forumService.createForum(request);
 	}
 
+	/** Forumun başlık, açıklama ya da durumunu günceller (moderatör/yönetici). */
 	@PatchMapping("/{forumId}")
 	public ForumResponse updateForum(@PathVariable UUID forumId, @Valid @RequestBody UpdateForumRequest request) {
 		return forumService.updateForum(forumId, request);

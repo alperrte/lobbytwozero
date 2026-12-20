@@ -9,6 +9,7 @@ import { cn } from "@/shared/utils/cn";
 import type { PostSort } from "../types/community.types";
 import { buttonClass } from "./community-ui";
 
+/** Seçenekler (sunucu `sort=OLDEST|NEWEST`); "Popüler" bu sayfada sunulmaz. */
 const OPTIONS = ["OLDEST", "NEWEST"] as const;
 type Priority = (typeof OPTIONS)[number];
 

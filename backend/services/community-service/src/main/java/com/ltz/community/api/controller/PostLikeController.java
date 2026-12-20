@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ltz.community.api.dto.response.LikeStateResponse;
 import com.ltz.community.application.service.PostLikeService;
 
+/** Eski beğeni uçları (yukarı oy); yeni istemciler {@link PostVoteController} kullanır, bunlar geriye dönük uyum içindir. */
 @RestController
 @RequestMapping("/api/v1/community/posts/{postId}/like")
 public class PostLikeController {
@@ -21,11 +22,13 @@ public class PostLikeController {
 		this.postLikeService = postLikeService;
 	}
 
+	/** Gönderiyi beğenir (yukarı oy, idempotent). */
 	@PutMapping
 	public LikeStateResponse like(@PathVariable UUID postId) {
 		return postLikeService.like(postId);
 	}
 
+	/** Beğeniyi geri alır (idempotent). */
 	@DeleteMapping
 	public LikeStateResponse unlike(@PathVariable UUID postId) {
 		return postLikeService.unlike(postId);

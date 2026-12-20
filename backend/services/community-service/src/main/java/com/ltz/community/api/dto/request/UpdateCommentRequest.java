@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Yorum düzenleme isteği: yeni gövde zorunludur (boş olamaz, kontrol karakteri içeremez). */
 public record UpdateCommentRequest(
 		@NotBlank
 		@Size(max = Comment.BODY_MAX_LENGTH)

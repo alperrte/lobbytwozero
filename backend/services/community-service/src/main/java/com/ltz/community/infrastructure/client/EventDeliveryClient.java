@@ -33,6 +33,10 @@ public class EventDeliveryClient implements EventDeliveryPort {
 		this.serviceTokens = serviceTokens;
 	}
 
+	/**
+	 * Zarfı hedef servisin {@code /internal/events} ucuna POST eder. Token alınamazsa ya da hedef 4xx/5xx dönerse
+	 * istisna fırlatılır; yeniden denemeyi outbox relay yapar.
+	 */
 	@Override
 	public void deliver(Target target, Envelope envelope) {
 		boolean admin = target == Target.ADMIN;
