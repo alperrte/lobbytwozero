@@ -52,14 +52,23 @@ public class ContentEventLinkService {
 		this.clock = clock;
 	}
 
-	/** Aynı etkinliğe yeniden bağlama etkisizdir ve etkinlik tekrar sorulmaz. */
+	/**
+	 * Duyuruyu etkinliğe bağlar. Aynı etkinliğe yeniden bağlama etkisizdir ve etkinlik tekrar sorulmaz. Bu metot bilerek
+	 * {@code @Transactional} değildir: event-service çağrısı yavaş olabilir ve bağlantı havuzu küçüktür; yalnız kısa yazma
+	 * {@link TransactionOperations} ile ayrı bir transaction'da yapılır. Aynı duyuruya eşzamanlı yazım {@code @Version} ile
+	 * yakalanır.
+	 *
+	 * @throws EventNotLinkableException etkinlik yok, iptal, tamamlanmış ya da bitmişse (422)
+	 */
 	public ContentResponse link(UUID contentId, UUID eventId) {
+		// Yetki ve tür denetimi dış çağrıdan önce yapılır: yetkisiz çağıran event-service'e istek attıramaz.
 		Content content = requireLinkable(contentAccess.loadManageable(contentId, currentUser.requireUserId()));
 		if (!eventId.equals(content.getEventId())) {
 			if (!eventCatalog.isLinkable(eventId)) {
 				throw new EventNotLinkableException();
 			}
 			content.linkEvent(eventId, Instant.now(clock));
+			// Kayıt ve denetim kaydı tek transaction'dadır: biri yazılıp diğeri yazılmamış durumda kalmaz.
 			transactions.executeWithoutResult(status -> {
 				contentRepository.save(content);
 				audit.recordIfAudited(content, ContentAuditAction.EVENT_LINK);
@@ -68,6 +77,10 @@ public class ContentEventLinkService {
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 
+	/**
+	 * Duyurunun etkinlik bağlantısını kaldırır; bağlı etkinlik yoksa etkisizdir. Dış çağrı olmadığından yükleme, değişiklik
+	 * ve denetim kaydı tek transaction içindedir ve duyuru satırı kilitlenir.
+	 */
 	public ContentResponse unlink(UUID contentId) {
 		return transactions.execute(status -> {
 			Content content = requireLinkable(
@@ -80,6 +93,11 @@ public class ContentEventLinkService {
 		});
 	}
 
+	/**
+	 * Bağlama/kaldırma ön koşulları, sırasıyla: düzenleme hakkı, yönetici rolü, duyuru türü ve düzenlenebilir durum.
+	 * İlk başarısız denetimin hatası döner. Burada {@link ContentAccess#requireEditable} kullanılmaz: araya yönetici ve
+	 * tür denetimleri girdiği için sıra farklıdır.
+	 */
 	private Content requireLinkable(Content content) {
 		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
 		if (!currentUser.hasAdminRole()) {

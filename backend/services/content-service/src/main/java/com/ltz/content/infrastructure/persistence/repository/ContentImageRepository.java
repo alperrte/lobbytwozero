@@ -11,8 +11,13 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.content.domain.entity.ContentImage;
 
+/**
+ * İçerik görselleri (doğrulanmış, yeniden kodlanmış baytlar). Liste ve varlık sorguları baytları yüklemeden çalışır; baytlar
+ * yalnız tek görsel okunurken gelir.
+ */
 public interface ContentImageRepository extends JpaRepository<ContentImage, UUID> {
 
+	/** Görseli yalnız kendi içeriği altında bulur; başka içeriğin görseli bu yoldan okunmaz (IDOR). */
 	Optional<ContentImage> findByIdAndContentId(UUID id, UUID contentId);
 
 	/** İçeriğin görsel bilgisini baytlar olmadan, sıra numarasına göre getirir. */
@@ -30,6 +35,7 @@ public interface ContentImageRepository extends JpaRepository<ContentImage, UUID
 			+ " and i.height > 0")
 	boolean hasValidImage(@Param("contentId") UUID contentId);
 
+	/** İçeriğin tüm görsellerini siler (içerik kalıcı silinirken); silinen satır sayısını döndürür. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from ContentImage i where i.contentId = :contentId")
 	int deleteByContentId(@Param("contentId") UUID contentId);

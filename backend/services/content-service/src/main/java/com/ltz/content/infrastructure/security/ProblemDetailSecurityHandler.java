@@ -13,6 +13,8 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.stereotype.Component;
 
+import com.ltz.content.domain.exception.AuthenticationRequiredException;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -20,23 +22,29 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
+	/** Kimlik doğrulanamadı (token yok, bozuk ya da süresi dolmuş): hata ayrıntısı sızdırmadan 401. */
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException authException) throws IOException {
-		write(response, HttpStatus.UNAUTHORIZED, "Authentication is required.");
+		write(response, HttpStatus.UNAUTHORIZED, AuthenticationRequiredException.MESSAGE);
 	}
 
+	/** Kimlik doğrulandı ama yetki yok: 403. Kimlik başlığı olmayan CSRF reddi 401'e çevrilir (aşağıya bakın). */
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
 			AccessDeniedException accessDeniedException) throws IOException {
 		// Kimlik bilgisi göndermeyen yazma isteği CSRF filtresine takılsa da kimliksiz (401) sayılır.
 		if (accessDeniedException instanceof CsrfException && request.getHeader(HttpHeaders.AUTHORIZATION) == null) {
-			write(response, HttpStatus.UNAUTHORIZED, "Authentication is required.");
+			write(response, HttpStatus.UNAUTHORIZED, AuthenticationRequiredException.MESSAGE);
 			return;
 		}
 		write(response, HttpStatus.FORBIDDEN, "Access is denied.");
 	}
 
+	/**
+	 * ProblemDetail gövdesini elle yazar. {@code detail} yalnız bu sınıftaki sabit metinlerdir, kullanıcı girdisi içermez; bu
+	 * yüzden JSON kaçışı gerekmez.
+	 */
 	private void write(HttpServletResponse response, HttpStatus status, String detail) throws IOException {
 		response.setStatus(status.value());
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

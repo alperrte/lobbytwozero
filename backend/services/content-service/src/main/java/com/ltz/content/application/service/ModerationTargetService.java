@@ -39,8 +39,17 @@ public class ModerationTargetService {
 		this.currentUser = currentUser;
 	}
 
+	/**
+	 * Raporlanan hedefin moderatöre gösterilecek özetini döndürür: haber için başlık ve gövde, yorum için yorum metni ve
+	 * bağlı olduğu haberin başlığı. Durum filtresi uygulanmaz çünkü kaldırılmış hedef de incelenebilmelidir.
+	 *
+	 * @throws ModeratorRequiredException çağıran moderatör ya da yönetici değilse (403)
+	 * @throws ContentNotFoundException haber yoksa ya da silinmişse (404)
+	 * @throws CommentNotFoundException yorum yoksa (404)
+	 */
 	@Transactional(readOnly = true)
 	public ModerationTargetResponse target(ReportTargetType targetType, UUID targetId) {
+		// Yetki içerik okunmadan önce denetlenir: yetkisiz kullanıcı için hedefin var olup olmadığı bile sızmaz.
 		currentUser.requireUserId();
 		if (!currentUser.hasAdminRole() && !currentUser.hasModeratorRole()) {
 			throw new ModeratorRequiredException();
@@ -52,11 +61,13 @@ public class ModerationTargetService {
 					text == null ? null : text.getBody(), content.getStatus().name(), content.getAuthorId());
 		}
 		ContentComment comment = commentRepository.findById(targetId).orElseThrow(CommentNotFoundException::new);
+		// Yorumun bağlı olduğu haber silinmişse yorum da önizlenemez (404).
 		Content content = loadContent(comment.getContentId());
 		return new ModerationTargetResponse(targetType, targetId, content.getId(), content.getType(),
 				titleOf(primaryText(content)), comment.getBody(), comment.getStatus().name(), comment.getAuthorId());
 	}
 
+	/** Silinmemiş haberi yükler; durum (taslak, kaldırılmış) önemsizdir. */
 	private Content loadContent(UUID contentId) {
 		return contentRepository.findByIdAndDeletedAtIsNull(contentId).orElseThrow(ContentNotFoundException::new);
 	}

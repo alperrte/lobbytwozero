@@ -7,8 +7,14 @@ import com.fasterxml.jackson.annotation.JsonCreator;
  * {@code USER_CONTENT} kayıtlı her kullanıcıya açıktır. Veritabanında varchar + CHECK olarak tutulur.
  */
 public enum ContentType {
+
+	/** Kayıtlı kullanıcının paylaştığı haber. */
 	NEWS,
+
+	/** Resmî LTZ duyurusu; yalnız yönetici oluşturur ve yönetir, etkinliğe bağlanabilen tek türdür. */
 	ANNOUNCEMENT,
+
+	/** Kullanıcı içeriği; haberle aynı kurallara tabidir ve kayıtlı her kullanıcıya açıktır. */
 	USER_CONTENT;
 
 	/**

@@ -41,6 +41,10 @@ public record ContentResponse(
 		InteractionResponse interaction,
 		LocalDate sourcePublicationDate) {
 
+	/**
+	 * Kaynak yayın tarihi olmayan kısa kurucu. Üretim kodu ({@code ContentMapper}) tam kurucuyu kullanır; bu biçim yalnız
+	 * testlerde yanıt kurmayı kolaylaştırır.
+	 */
 	public ContentResponse(UUID id, UUID authorId, ContentType type, ContentStatus status, String locale, String title,
 			String summary, String body, List<ContentImageResponse> images, Instant createdAt, Instant updatedAt, UUID gameId,
 			List<String> categories, List<ContentSourceResponse> sources, boolean featured, Instant publishedAt,
@@ -50,7 +54,10 @@ public record ContentResponse(
 				featured, publishedAt, availableLocales, removedAt, removalReason, eventId, campaign, interaction, null);
 	}
 
-	/** Etkileşim özeti olmadan (geriye uyumlu kurucu; sayaçlar sıfır). */
+	/**
+	 * Etkileşim özeti ve kaynak yayın tarihi olmayan kısa kurucu (sayaçlar sıfır, tarih null); yalnız testlerde kullanılır,
+	 * üretim kodu tam kurucuyu çağırır.
+	 */
 	public ContentResponse(UUID id, UUID authorId, ContentType type, ContentStatus status, String locale, String title,
 			String summary, String body, List<ContentImageResponse> images, Instant createdAt, Instant updatedAt, UUID gameId,
 			List<String> categories, List<ContentSourceResponse> sources, boolean featured, Instant publishedAt,

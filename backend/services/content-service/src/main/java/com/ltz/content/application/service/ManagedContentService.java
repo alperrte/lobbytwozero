@@ -59,6 +59,13 @@ public class ManagedContentService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Yönetim listesinin bir sayfasını döndürür (en yeni oluşturulan önce, keyset sayfalama). Kapsam yetkisi
+	 * {@link #criteria} içinde uygulanır.
+	 *
+	 * @throws AdministratorRequiredException resmî kapsamı yönetici olmayan isterse (403)
+	 * @throws InvalidContentQueryException resmî kapsamda duyuru dışı tür istenirse ya da imleç bozuksa (400)
+	 */
 	@Transactional(readOnly = true)
 	public ManagedContentPageResponse list(ManagedContentRequest request) {
 		int limit = request.limit() == null ? ContentFeedService.DEFAULT_LIMIT : request.limit();
@@ -67,16 +74,19 @@ public class ManagedContentService {
 		boolean hasMore = rows.size() > limit;
 		List<ManagedCard> cards = hasMore ? rows.subList(0, limit) : rows;
 
+		// Sayfadaki bütün kartlar için kategori, kapak ve sayaçlar kart başına değil, toplu (tek sorgu) okunur.
 		List<UUID> ids = cards.stream().map(managed -> managed.card().id()).toList();
 		Map<UUID, List<String>> categories = feed.categoryCodes(ids);
 		Map<UUID, Cover> covers = feed.covers(ids);
 		Map<UUID, Counts> counts = interactions.counts(ids);
 		Instant now = Instant.now(clock);
+		// Yönetim listesinde çağıranın kendi oyu gösterilmez (null).
 		List<ManagedContentCardResponse> items = cards.stream()
 				.map(managed -> contentMapper.toManagedCard(managed,
 						categories.getOrDefault(managed.card().id(), List.of()), covers.get(managed.card().id()), now,
 						ContentMapper.interaction(counts.get(managed.card().id()), null)))
 				.toList();
+		// Sonraki sayfa imleci, bu sayfanın son kartından (fazla okunan satır hariç) üretilir.
 		String nextCursor = null;
 		if (hasMore) {
 			ManagedCard last = cards.getLast();
@@ -88,6 +98,8 @@ public class ManagedContentService {
 	/**
 	 * Çağıranın verilen türdeki en son kaydedilmiş taslağı (Haber Paylaş ekranı açılınca geri yüklenir); yoksa boş. Yalnız
 	 * kendi taslağı döner: yazar her zaman doğrulanmış token'dan gelir. Resmî duyuru taslağı yalnız yöneticiye döner.
+	 *
+	 * @throws AdministratorRequiredException duyuru taslağını yönetici olmayan isterse (403)
 	 */
 	@Transactional(readOnly = true)
 	public Optional<ContentResponse> latestDraft(ContentType type) {
@@ -101,7 +113,10 @@ public class ManagedContentService {
 				.map(content -> viewAssembler.assemble(content, content.getDefaultLocale()));
 	}
 
-	/** Kapsam yetkisini uygular: {@code OWN} yalnız çağıranın içeriği, {@code OFFICIAL} yalnız yöneticiye duyurular. */
+	/**
+	 * Kapsam yetkisini uygular: {@code OWN} yalnız çağıranın içeriği, {@code OFFICIAL} yalnız yöneticiye duyurular. Yazar
+	 * filtresi isteğe değil, doğrulanmış kimliğe bağlanır; resmî kapsamda yazar filtresi kalkar ve tür duyuruya sabitlenir.
+	 */
 	private ManagedCriteria criteria(ManagedContentRequest request, int fetchSize) {
 		UUID userId = currentUser.requireUserId();
 		UUID authorFilter = userId;
@@ -116,6 +131,7 @@ public class ManagedContentService {
 		return new ManagedCriteria(authorFilter, type, request.status(), locale, after, fetchSize);
 	}
 
+	/** Resmî kapsam yalnız yöneticiye açıktır ve yalnız duyuruları listeler; başka tür istenmesi tutarsız istektir. */
 	private void requireOfficialScope(ContentType requestedType) {
 		if (!currentUser.hasAdminRole()) {
 			throw new AdministratorRequiredException();

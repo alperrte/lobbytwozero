@@ -26,6 +26,10 @@ public class JdbcContentAuditLog implements ContentAuditPort {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Yönetici işlemini denetim kaydı olarak ekler. Rol sabit {@code ADMIN}, hedef türü {@code CONTENT}'tir; içerik türü
+	 * {@code metadata} jsonb alanına yalnız enum adıyla girer.
+	 */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void append(UUID adminId, ContentAuditAction action, UUID contentId, ContentType contentType, Instant now) {
@@ -43,6 +47,10 @@ public class JdbcContentAuditLog implements ContentAuditPort {
 				.update();
 	}
 
+	/**
+	 * Hesap silme: kişinin denetim kayıtlarındaki {@code actor_id} yer tutucu kimlikle değişir; kayıtlar silinmez. Etkilenen satır
+	 * sayısını döndürür.
+	 */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public int anonymizeActor(UUID accountId, UUID replacement) {

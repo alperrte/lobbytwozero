@@ -1,12 +1,8 @@
 package com.ltz.content.application.service;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import org.springframework.stereotype.Component;
 
 import com.ltz.content.domain.entity.Content;
-import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentTranslationRepository;
@@ -28,18 +24,19 @@ public class PublishedContentGuard {
 		this.translationRepository = translationRepository;
 	}
 
-	/** İçerik yayımlanmışsa ve artık görseli yoksa bütün çevirilerin görselsiz yayın kuralını sağlamasını ister. */
+	/**
+	 * İçerik yayımlanmışsa ve artık görseli yoksa bütün çevirilerin görselsiz yayın kuralını sağlamasını ister. Görsel silme
+	 * işleminden <b>sonra</b> (silme flush edilmiş olarak) çağrılır ki {@code hasValidImage} güncel durumu görsün; taslakta
+	 * ve hâlâ görseli olan içerikte etkisizdir.
+	 *
+	 * @throws PublishRequirementsNotMetException görselsiz kalan yayında kurala uymayan çeviri varsa; çağıranın
+	 *         transaction'ı geri alınır ve silinen görsel geri gelir
+	 */
 	public void requirePublishableAfterImageChange(Content content) {
 		if (!content.isPublished() || imageRepository.hasValidImage(content.getId())) {
 			return;
 		}
-		List<String> issues = new ArrayList<>();
-		for (ContentTranslation translation : translationRepository.findByIdContentId(content.getId())) {
-			issues.addAll(ContentPublishRules.issuesFor(translation.getId().locale(), translation.getTitle(),
-					translation.getBody(), false));
-		}
-		if (!issues.isEmpty()) {
-			throw new PublishRequirementsNotMetException(issues);
-		}
+		// Görsel kalmadı: gövde için görselli içeriğe tanınan muafiyet bitti, her dil 30 karakter kuralına tabidir.
+		ContentPublishRules.requirePublishable(translationRepository.findByIdContentId(content.getId()), false);
 	}
 }

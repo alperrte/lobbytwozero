@@ -24,6 +24,11 @@ import com.ltz.content.application.service.ContentService;
 
 import jakarta.validation.Valid;
 
+/**
+ * İçerik akışı, detay ve yazar işlemleri (CONT-02/05/06/07). Controller yalnız istek doğrulaması ve yönlendirme yapar; kimlik,
+ * sahiplik (IDOR) ve rol denetimleri servis katmanındadır ({@code ContentAccess}). Okuma uçları {@code SecurityConfig}'te
+ * herkese açıktır; yazma uçları oturum ister ve {@code WriteRateLimitInterceptor} sınırına tabidir.
+ */
 @RestController
 @RequestMapping("/api/v1/content/contents")
 public class ContentController {
@@ -42,6 +47,10 @@ public class ContentController {
 		return feedService.list(request);
 	}
 
+	/**
+	 * Yeni taslak oluşturur (201). Oturum ister; yazar token'dan alınır, durum her zaman {@code DRAFT}'tır. Resmî duyuru
+	 * yalnız yöneticiye açıktır. Saatlik oluşturma ve taslak kotası serviste denetlenir.
+	 */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ContentResponse createDraft(@Valid @RequestBody CreateContentRequest request) {
@@ -55,11 +64,13 @@ public class ContentController {
 		return contentService.getContent(contentId, locale);
 	}
 
+	/** İlk dildeki metni kısmen günceller. Yalnız sahibi (resmî duyuruda yönetici) ve yalnız taslak/yayımlanmış içerikte. */
 	@PatchMapping("/{contentId}")
 	public ContentResponse updateContent(@PathVariable UUID contentId, @Valid @RequestBody UpdateContentRequest request) {
 		return contentService.updateContent(contentId, request);
 	}
 
+	/** İçeriği siler (204): silme işareti konur, metin, görsel, kategori, kaynak, yorum ve oylar kalıcı silinir. Yalnız sahibi. */
 	@DeleteMapping("/{contentId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteContent(@PathVariable UUID contentId) {

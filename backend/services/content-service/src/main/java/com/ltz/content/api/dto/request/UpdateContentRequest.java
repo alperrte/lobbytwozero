@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 /**
  * Taslak düzenleme (kısmi güncelleme): yalnız verilen alanlar değişir, verilmeyen (null) alan olduğu gibi kalır.
  * {@code summary} ya da {@code body} için boş metin alanı temizler; başlık boş olamaz. En az bir alan verilmelidir. Yazar,
- * tür, dil ve durum bu istekle değiştirilemez (bilinmeyen alanlar reddedilir).
+ * tür, dil ve durum bu istekle değiştirilemez (bilinmeyen alanlar reddedilir). {@code PATCH /contents/{id}} gövdesidir.
  */
 public record UpdateContentRequest(
 		@Size(max = ContentTranslation.TITLE_MAX_LENGTH)

@@ -31,12 +31,17 @@ public class ContentAuditRecorder {
 		this.clock = clock;
 	}
 
+	/**
+	 * İşlem denetime tabiyse kaydı {@code audit_logs}'a ekler; değilse sessizce döner. Önce rol bakılır: yönetici olmayan
+	 * kullanıcının işlemi hiçbir koşulda denetim kaydı üretmez.
+	 */
 	public void recordIfAudited(Content content, ContentAuditAction action) {
 		if (currentUser.hasAdminRole() && isAudited(content, action)) {
 			auditPort.append(currentUser.requireUserId(), action, content.getId(), content.getType(), Instant.now(clock));
 		}
 	}
 
+	/** Resmî duyuru ve kampanya içeriğindeki her işlem ile, içerik türünden bağımsız öne çıkarma ve kampanya işlemleri. */
 	private static boolean isAudited(Content content, ContentAuditAction action) {
 		return content.getType() == ContentType.ANNOUNCEMENT || content.isCampaign()
 				|| action == ContentAuditAction.FEATURE || action == ContentAuditAction.UNFEATURE

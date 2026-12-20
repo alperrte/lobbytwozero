@@ -48,6 +48,10 @@ public class JwtConfig {
 	/** Auth'un her token'ında bulunan, ham JWT'de zorunlu tutulan alanlar. */
 	private static final Set<String> REQUIRED_CLAIMS = Set.of("exp", "nbf", "iat", "sub");
 
+	/**
+	 * Kullanıcı access token'ı çözücüsü ({@code /api/v1/content/**} için): {@code typ=at+jwt}, {@code iss} ve {@code aud}
+	 * ({@code ltz.content.auth.*} ayarları) beklenen değerlerdir.
+	 */
 	@Bean
 	JwtDecoder userTokenDecoder(@Value("${ltz.content.auth.jwks-uri}") String jwksUri,
 			@Value("${ltz.content.auth.issuer}") String issuer,
@@ -55,6 +59,10 @@ public class JwtConfig {
 		return decoder(jwksUri, accessTokenValidator(issuer, audience, Clock.systemUTC()));
 	}
 
+	/**
+	 * Servis token'ı çözücüsü ({@code /internal/**} için): {@code typ=svc+jwt} ve {@code aud} bu servisin adıdır
+	 * ({@code ltz.content.auth.service-audience}); kullanıcı token'ı bu çözücüden geçemez, tersi de geçerlidir.
+	 */
 	@Bean
 	JwtDecoder serviceTokenDecoder(@Value("${ltz.content.auth.jwks-uri}") String jwksUri,
 			@Value("${ltz.content.auth.issuer}") String issuer,
@@ -62,6 +70,10 @@ public class JwtConfig {
 		return decoder(jwksUri, serviceTokenValidator(issuer, serviceAudience, Clock.systemUTC()));
 	}
 
+	/**
+	 * Ortak çözücü kurulumu: imza JWKS'ten RS256 ile doğrulanır; ayrıca zorunlu alanlar ({@link #REQUIRED_CLAIMS}) ham haliyle
+	 * aranır ve iş kuralları {@code validator} ile uygulanır.
+	 */
 	private static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
 				.jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -96,6 +108,11 @@ public class JwtConfig {
 		return new DelegatingOAuth2TokenValidator<>(rules);
 	}
 
+	/**
+	 * İki token türünün ortak kuralları: zaman damgaları (saat sapması toleransıyla), yayıncı ({@code iss}), başlık türü
+	 * ({@code typ}), hedef ({@code aud} bu serviste beklenen değeri içermeli) ve {@code exp}/{@code iat}/{@code sub}
+	 * varlığı.
+	 */
 	private static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock,
 			String tokenType) {
 		JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);

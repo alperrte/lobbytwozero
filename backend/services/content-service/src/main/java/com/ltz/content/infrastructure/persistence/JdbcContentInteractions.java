@@ -17,7 +17,8 @@ import com.ltz.content.application.port.ContentInteractionPort;
 import com.ltz.content.domain.enums.VoteDirection;
 
 /**
- * {@link ContentInteractionPort} için sabit SQL'ler (kullanıcı girdisi yalnız bağlı parametredir). Oy satırı ve sayaç güncellemesi
+ * {@link ContentInteractionPort} için sabit SQL'ler (kullanıcı girdisi yalnız bağlı parametredir). Oy satırı ve sayaç
+ * güncellemesi
  * çağıranın transaction'ında çalışır; çağıran içerik satırını önceden kilitler, böylece aynı kişinin eşzamanlı oyları sıraya
  * girer ve sayaçlar tutarlı kalır.
  */
@@ -41,6 +42,11 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 				.query(String.class).optional().map(VoteDirection::valueOf);
 	}
 
+	/**
+	 * Oyu yazar ya da değiştirir. Aynı yönde tekrar oy sayaçları şişirmesin diye hiçbir şey yazılmaz. Satır
+	 * {@code on conflict (content_id, user_id) do update} ile eklenir/güncellenir; sayaç farkı önceki oya göre hesaplanır.
+	 * Önceki oku-sonra-yaz sırasının eşzamanlı oylarda sayacı bozmaması, çağıranın içerik satırını önceden kilitlemesine bağlıdır.
+	 */
 	@Override
 	public Optional<VoteDirection> putVote(UUID contentId, UUID userId, VoteDirection direction, Instant now) {
 		Optional<VoteDirection> previous = voteOf(contentId, userId);
@@ -54,10 +60,12 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 				""")
 				.param(CONTENT, contentId).param(USER, userId).param("direction", direction.name()).param("now", utc(now))
 				.update();
-		adjust(contentId, delta(direction, 1, previous.orElse(null)));
+		// Sayaç, oy satırıyla aynı transaction'da güncellenir: yeni yön +1, değişen oyda eski yön -1.
+		adjust(contentId, delta(direction, previous.orElse(null)));
 		return previous;
 	}
 
+	/** Oyu siler ve sayaçtan düşer; oy yoksa hiçbir şey yapmaz (boş döner). Kilit gerekçesi {@link #putVote} ile aynıdır. */
 	@Override
 	public Optional<VoteDirection> removeVote(UUID contentId, UUID userId) {
 		Optional<VoteDirection> previous = voteOf(contentId, userId);
@@ -66,10 +74,14 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 		}
 		jdbc.sql("delete from content_votes where content_id = :content and user_id = :user")
 				.param(CONTENT, contentId).param(USER, userId).update();
-		adjust(contentId, delta(null, 0, previous.get()));
+		adjust(contentId, delta(null, previous.get()));
 		return previous;
 	}
 
+	/**
+	 * Bildirim kaydını yazar; {@code on conflict do nothing} yüzünden yalnız ilk yukarı oyda satır eklenir ({@code true}).
+	 * Oy geri alınıp yeniden verilse bile kayıt silinmediği için ikinci bildirim üretilmez.
+	 */
 	@Override
 	public boolean markUpvoteNotified(UUID contentId, UUID userId, Instant now) {
 		return jdbc.sql("""
@@ -79,6 +91,7 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 				.param(CONTENT, contentId).param(USER, userId).param("now", utc(now)).update() == 1;
 	}
 
+	/** Yorum sayacını tek atomik {@code update} ile değiştirir; {@code greatest(.., 0)} eksiye düşmeyi önler. */
 	@Override
 	public void adjustCommentCount(UUID contentId, int delta) {
 		jdbc.sql("update contents set comment_count = greatest(comment_count + :delta, 0) where id = :content")
@@ -118,6 +131,7 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 		return votes;
 	}
 
+	/** İçerik silinirken oy ve bildirim kayıtlarını siler ve sayaçları sıfırlar. */
 	@Override
 	public void deleteForContent(UUID contentId) {
 		jdbc.sql("delete from content_votes where content_id = :content").param(CONTENT, contentId).update();
@@ -126,6 +140,10 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 				.param(CONTENT, contentId).update();
 	}
 
+	/**
+	 * Hesap silme: kişinin oy ve bildirim kayıtlarını siler, yorumlarını anonimleştirir. Sıra önemlidir: sayaçlar oy satırları
+	 * silinmeden önce, kişinin içerik başına oy sayısı kadar düşürülür; yorum sayacı da yorumlar anonimleşmeden önce düşer.
+	 */
 	@Override
 	public void eraseAccount(UUID accountId, UUID erasedAccount, Instant now) {
 		// Önce sayaçlar: kişinin oyları içerik başına düşülür, sonra oy satırları silinir.
@@ -155,14 +173,17 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 				""").param("erased", erasedAccount).param("now", utc(now)).param(USER, accountId).update();
 	}
 
-	/** Sayaç değişimi: yeni oy +1, önceki oy -1. */
-	private static int[] delta(VoteDirection added, int addedWeight, VoteDirection removed) {
+	/**
+	 * Sayaç değişimi {@code {up, down}}: eklenen oyun yönü +1, kaldırılan (ya da değiştirilen) önceki oyun yönü -1.
+	 * {@code added} null ise yalnız silme, {@code removed} null ise yalnız yeni oy söz konusudur.
+	 */
+	private static int[] delta(VoteDirection added, VoteDirection removed) {
 		int up = 0;
 		int down = 0;
 		if (added == VoteDirection.UP) {
-			up += addedWeight;
+			up++;
 		} else if (added == VoteDirection.DOWN) {
-			down += addedWeight;
+			down++;
 		}
 		if (removed == VoteDirection.UP) {
 			up--;
@@ -172,6 +193,10 @@ public class JdbcContentInteractions implements ContentInteractionPort {
 		return new int[] { up, down };
 	}
 
+	/**
+	 * {@code contents} satırındaki oy sayaçlarını {@code {up, down}} farkıyla günceller; {@code greatest(.., 0)} sayacın eksiye
+	 * düşmesini önler.
+	 */
 	private void adjust(UUID contentId, int[] delta) {
 		jdbc.sql("""
 				update contents set upvote_count = greatest(upvote_count + :up, 0),

@@ -40,6 +40,9 @@ public class ContentReportService {
 	static final String AGGREGATE_REPORT = "REPORT";
 	static final int HOURLY_LIMIT = 20;
 
+	/** Rapor sınırının kayan penceresi: {@link #HOURLY_LIMIT} bu süre içinde sayılır. */
+	private static final Duration REPORT_LIMIT_WINDOW = Duration.ofHours(1);
+
 	private final ContentAccess contentAccess;
 	private final ContentCommentRepository commentRepository;
 	private final ContentReportPort reports;
@@ -57,6 +60,14 @@ public class ContentReportService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Yayımlanmış haberi raporlar.
+	 *
+	 * @throws OwnContentReportException kişi kendi haberini raporlarsa (422)
+	 * @throws InteractionNotAllowedException haber yayımlanmamışsa (409)
+	 * @throws AlreadyReportedException aynı kişi aynı haberi daha önce raporladıysa (409)
+	 * @throws TooManyReportsException saatlik rapor sınırı dolmuşsa (429)
+	 */
 	@Transactional
 	public ReportResponse reportContent(UUID contentId, CreateReportRequest request) {
 		UUID reporterId = currentUser.requireUserId();
@@ -67,6 +78,13 @@ public class ContentReportService {
 		return save(ReportTargetType.NEWS, contentId, contentId, content.getAuthorId(), reporterId, request);
 	}
 
+	/**
+	 * Yayımlanmış haberdeki görünür bir yorumu raporlar. Silinmiş ya da kaldırılmış yorum görünmez olduğundan bulunamaz
+	 * (404) sayılır; böylece raporlanan şey, kullanıcının gördüğü şeydir.
+	 *
+	 * @throws CommentNotFoundException yorum o haberde yoksa ya da görünür değilse (404)
+	 * @throws OwnContentReportException kişi kendi yorumunu raporlarsa (422)
+	 */
 	@Transactional
 	public ReportResponse reportComment(UUID contentId, UUID commentId, CreateReportRequest request) {
 		UUID reporterId = currentUser.requireUserId();
@@ -80,6 +98,7 @@ public class ContentReportService {
 		return save(ReportTargetType.NEWS_COMMENT, commentId, contentId, comment.getAuthorId(), reporterId, request);
 	}
 
+	/** Haber çağıran için görünür ve yayımlanmış olmalıdır; taslak ve kaldırılmış içerik raporlanamaz. */
 	private Content loadPublished(UUID contentId, UUID reporterId) {
 		Content content = contentAccess.loadViewable(contentId, reporterId);
 		if (!content.isPublished()) {
@@ -88,11 +107,16 @@ public class ContentReportService {
 		return content;
 	}
 
+	/**
+	 * Sınırı denetler, raporu yazar ve {@code ContentReported} olayını outbox'a bırakır. Aynı kişinin eşzamanlı raporları
+	 * önce kilitlenerek sıraya sokulur; kilit olmadan iki istek de sayımı geçip saatlik sınırı aşabilirdi. Tekrar eden
+	 * rapor, {@code insert}'ün {@code false} dönmesiyle yakalanır.
+	 */
 	private ReportResponse save(ReportTargetType targetType, UUID targetId, UUID contentId, UUID targetAuthorId,
 			UUID reporterId, CreateReportRequest request) {
 		Instant now = Instant.now(clock);
 		reports.lockReporter(reporterId);
-		if (reports.countSince(reporterId, now.minus(Duration.ofHours(1))) >= HOURLY_LIMIT) {
+		if (reports.countSince(reporterId, now.minus(REPORT_LIMIT_WINDOW)) >= HOURLY_LIMIT) {
 			throw new TooManyReportsException();
 		}
 		NewReport report = new NewReport(UUID.randomUUID(), targetType, targetId, contentId, reporterId, targetAuthorId,
@@ -100,6 +124,7 @@ public class ContentReportService {
 		if (!reports.insert(report)) {
 			throw new AlreadyReportedException();
 		}
+		// Olay rapor satırıyla aynı transaction'da outbox'a yazılır: rapor geri alınırsa olay da yazılmamış olur.
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("reportId", report.id());
 		payload.put("targetType", targetType.name());
@@ -114,6 +139,7 @@ public class ContentReportService {
 		return new ReportResponse(report.id(), targetType, targetId, contentId, request.reason(), ReportStatus.OPEN, now);
 	}
 
+	/** İsteğe bağlı açıklama: boş ya da yalnız boşluktan oluşuyorsa {@code null}, değilse kırpılmış metin. */
 	private static String cleanDetail(String raw) {
 		if (raw == null || raw.isBlank()) {
 			return null;

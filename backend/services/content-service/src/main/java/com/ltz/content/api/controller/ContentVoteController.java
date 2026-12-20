@@ -26,11 +26,13 @@ public class ContentVoteController {
 		this.voteService = voteService;
 	}
 
+	/** Oy verir ya da değiştirir. Oturum ister; yalnız yayımlanmış içerikte, kişi başına tek oy. */
 	@PutMapping
 	public VoteStateResponse vote(@PathVariable UUID contentId, @Valid @RequestBody VoteRequest request) {
 		return voteService.vote(contentId, request.vote());
 	}
 
+	/** Oyu geri alır; oy yoksa etkisizdir. */
 	@DeleteMapping
 	public VoteStateResponse removeVote(@PathVariable UUID contentId) {
 		return voteService.removeVote(contentId);

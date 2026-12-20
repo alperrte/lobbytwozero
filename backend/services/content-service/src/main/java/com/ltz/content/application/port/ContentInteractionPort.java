@@ -18,8 +18,10 @@ public interface ContentInteractionPort {
 	/** Bir içeriğin oy ve yorum sayaçları. */
 	record Counts(int upvotes, int downvotes, int comments) {
 
+		/** Sayaçları sıfır olan boş özet. */
 		public static final Counts NONE = new Counts(0, 0, 0);
 
+		/** Skor: yukarı oy eksi aşağı oy. */
 		public int score() {
 			return upvotes - downvotes;
 		}
@@ -43,8 +45,13 @@ public interface ContentInteractionPort {
 	 */
 	boolean markUpvoteNotified(UUID contentId, UUID userId, Instant now);
 
+	/**
+	 * Görünür yorum sayacını {@code delta} kadar değiştirir (yorum eklenince +1, silinince ya da moderasyonla kaldırılınca -1,
+	 * kaldırma geri alınınca +1). Atomik SQL ifadesiyle yazılır; içeriğin {@code updated_at} alanına dokunulmaz.
+	 */
 	void adjustCommentCount(UUID contentId, int delta);
 
+	/** Tek içeriğin sayaçları; içerik yoksa {@link Counts#NONE}. */
 	Counts counts(UUID contentId);
 
 	/** Verilen içeriklerin sayaçları (kart listesi için tek sorgu). */

@@ -22,7 +22,6 @@ import com.ltz.content.domain.entity.ContentTranslation;
 import com.ltz.content.domain.enums.ContentAuditAction;
 import com.ltz.content.domain.exception.ContentImageLimitExceededException;
 import com.ltz.content.domain.exception.ContentImageNotFoundException;
-import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.InvalidContentRequestException;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageRepository;
 
@@ -63,14 +62,21 @@ public class ContentImageService {
 	 * Yetki ve sınır önce kilitsiz denetlenir; görsel <b>transaction dışında</b> işlenir (bağlantı havuzu küçüktür ve
 	 * işleme sırası beklenebilir); kayıt sırasında içerik satır kilidiyle yeniden yüklenip aynı kurallar tekrar uygulanır.
 	 * Alternatif metinler isteğe bağlıdır.
+	 *
+	 * @throws ContentImageLimitExceededException içerikte görsel sınırı dolmuşsa (409)
+	 * @throws InvalidContentRequestException alternatif metin geçersizse (400)
+	 * @throws com.ltz.content.domain.exception.InvalidImageException yükleme geçerli bir JPEG/PNG değilse
+	 * @throws com.ltz.content.domain.exception.ImageProcessingBusyException görsel işleme kapasitesi doluysa (503)
 	 */
 	public ContentImageResponse addImage(UUID contentId, byte[] upload, String altTr, String altEn) {
 		UUID userId = currentUser.requireUserId();
+		// Ucuz denetimler pahalı görsel işlemeden önce yapılır: yetkisiz ya da geçersiz istek işleme yuvası tüketmez.
 		String turkish = cleanAltText(altTr);
 		String english = cleanAltText(altEn);
 		requireRoomForImage(requireEditable(contentAccess.loadManageable(contentId, userId)));
 		SanitizedImage image = imageSanitizer.sanitize(upload);
 		return transactions.execute(status -> {
+			// Görsel işlenirken içerik değişmiş olabilir (silinmiş, kaldırılmış, başka görsel eklenmiş): kilitle yeniden denetle.
 			Content content = requireEditable(contentAccess.loadManageableForUpdate(contentId, userId));
 			List<Integer> usedSlots = requireRoomForImage(content);
 			ContentImage saved = imageRepository.save(ContentImage.attach(contentId, image.content(), image.mimeType(),
@@ -81,6 +87,12 @@ public class ContentImageService {
 		});
 	}
 
+	/**
+	 * Görselin baytlarını ve MIME türünü döndürür. Görünürlük içerikle aynıdır: yayımlanmış içeriğin görseli herkese, taslağın
+	 * görseli yalnız sahibine açıktır.
+	 *
+	 * @throws ContentImageNotFoundException görsel o içerikte yoksa (404)
+	 */
 	@Transactional(readOnly = true)
 	public ContentImageContent getImage(UUID contentId, UUID imageId) {
 		contentAccess.loadViewable(contentId, currentUser.findUserId().orElse(null));
@@ -89,6 +101,12 @@ public class ContentImageService {
 		return new ContentImageContent(image.getContent(), image.getMimeType());
 	}
 
+	/**
+	 * Görseli siler. Yayımlanmış içerikte son görsel silinirse ve metin görselsiz yayın kuralını sağlamıyorsa silme
+	 * reddedilir (422) ve transaction geri alınır.
+	 *
+	 * @throws ContentImageNotFoundException görsel o içerikte yoksa (404)
+	 */
 	@Transactional
 	public void deleteImage(UUID contentId, UUID imageId) {
 		Content content = requireEditable(
@@ -102,11 +120,9 @@ public class ContentImageService {
 		audit.recordIfAudited(content, ContentAuditAction.IMAGE_DELETE);
 	}
 
+	/** Sahibin içeriği düzenleme hakkını ve içeriğin düzenlenebilir durumda olduğunu doğrular; içeriği döndürür. */
 	private Content requireEditable(Content content) {
-		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
-		if (!content.isEditableByOwner()) {
-			throw new ContentNotEditableException();
-		}
+		ContentAccess.requireEditable(content, currentUser.hasAdminRole());
 		return content;
 	}
 
@@ -119,7 +135,11 @@ public class ContentImageService {
 		return usedSlots;
 	}
 
-	/** Boş metin "yok" sayılır; alternatif metin düz metindir, kontrol karakteri içermez ve sınırlıdır. */
+	/**
+	 * Boş metin "yok" sayılır; alternatif metin düz metindir, kontrol karakteri içermez ve sınırlıdır. Karakter kuralı için
+	 * başlığın kuralı ({@code TITLE_ALLOWED_CHARACTERS}) yeniden kullanılır: başlık gibi alternatif metin de tek satırdır ve
+	 * satır sonu, sekme dahil bütün kontrol karakterleri reddedilir.
+	 */
 	private static String cleanAltText(String raw) {
 		String text = ContentService.clean(raw);
 		if (text == null) {
@@ -133,6 +153,7 @@ public class ContentImageService {
 		return text;
 	}
 
+	/** Silinen görsellerin bıraktığı boşlukları yeniden kullanır: kullanılmayan en küçük sıra numarasını döndürür. */
 	private static int firstFreeSlot(List<Integer> usedSlots) {
 		Set<Integer> used = new HashSet<>(usedSlots);
 		int slot = 0;

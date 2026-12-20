@@ -22,12 +22,14 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class GameIdentityController {
+	/** Üç ucun ortak yol öneki; güvenlik kuralları {@code SecurityConfig} içinde bu yola göre tanımlıdır. */
 	public static final String BASE = "/internal/v1/game-identity/operations";
 
 	private final GameIdentityParticipantService participant;
 
 	public GameIdentityController(GameIdentityParticipantService participant) { this.participant = participant; }
 
+	/** Hazırlama: oyunlara yeni ilişki yazımını durdurur ve referans sayar. Hazırlanamazsa 409 ve neden kodu döner. */
 	@PostMapping(BASE + "/{operationId}/prepare")
 	public ResponseEntity<GameIdentityParticipantResponse> prepare(@PathVariable UUID operationId,
 			@RequestBody GameIdentityOperationRequest request) {
@@ -37,6 +39,7 @@ public class GameIdentityController {
 				null, references(request.sourceGameId(), result.sourceReferences(), request.targetGameId(), result.targetReferences())));
 	}
 
+	/** Kesin karar (COMMITTED/ABORTED); {@code decisionVersion} zorunludur. Tekrarlanan aynı karar aynı yanıtı verir. */
 	@PostMapping(BASE + "/{operationId}/finalize")
 	public GameIdentityParticipantResponse finalizeOperation(@PathVariable UUID operationId,
 			@RequestBody GameIdentityFinalizeRequest request) {
@@ -48,6 +51,7 @@ public class GameIdentityController {
 				request.decisionVersion(), null);
 	}
 
+	/** Operasyonun kayıtlı durumunu ve oyun başına referans sayılarını döndürür (kurtarma ve doğrulama için). */
 	@GetMapping(BASE + "/{operationId}")
 	public GameIdentityParticipantResponse status(@PathVariable UUID operationId) {
 		var status = participant.status(operationId);
@@ -55,6 +59,7 @@ public class GameIdentityController {
 				status.decisionVersion(), references(status.sourceGameId(), status.sourceReferences(), status.targetGameId(), status.targetReferences()));
 	}
 
+	/** Eksik sözleşme sürümü 0 sayılır; böylece servis katmanındaki doğrulama bunu 400 kodlu hataya çevirir. */
 	private static Body body(Integer contractVersion, String kind, UUID source, UUID target) {
 		return new Body(contractVersion == null ? 0 : contractVersion, kind, source, target);
 	}

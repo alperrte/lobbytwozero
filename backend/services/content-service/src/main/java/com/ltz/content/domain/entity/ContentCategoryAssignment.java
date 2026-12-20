@@ -16,11 +16,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ContentCategoryAssignment {
 
+	/** İçerik başına kategori sınırı; kampanya kategorisi ({@code CAMPAIGN}) de bu sınıra dahildir. */
 	public static final int MAX_PER_CONTENT = 5;
 
 	@EmbeddedId
 	private ContentCategoryAssignmentId id;
 
+	/** İçeriği kategoriye bağlayan yeni satır; sınır ve kategori geçerliliği servis katmanında denetlenir. */
 	public static ContentCategoryAssignment of(UUID contentId, UUID categoryId) {
 		ContentCategoryAssignment assignment = new ContentCategoryAssignment();
 		assignment.id = new ContentCategoryAssignmentId(contentId, categoryId);

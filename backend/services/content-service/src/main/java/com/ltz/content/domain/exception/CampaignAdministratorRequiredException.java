@@ -1,6 +1,9 @@
 package com.ltz.content.domain.exception;
 
-/** Kampanya içeriğini yalnız yönetici oluşturur, değiştirir ve yayımlar; diğer içerik hakları etkilenmez. */
+/**
+ * Kampanya içeriğini yalnız yönetici ({@code ADMIN}) oluşturur, değiştirir ve yayımlar; sahibi olsa bile normal kullanıcı için
+ * fırlatılır ve {@code GlobalExceptionHandler} 403 döner. Kullanıcının diğer haberlerindeki hakları etkilenmez.
+ */
 public class CampaignAdministratorRequiredException extends RuntimeException {
 
 	public CampaignAdministratorRequiredException() {

@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class OutboxEventPublisher implements DomainEventPublisher {
 
+	/** Zarf şemasının sürümü; alıcılar bu sayıyla ileride uyumsuz değişiklikleri ayırt eder. */
 	static final int EVENT_VERSION = 1;
 
 	private final JdbcClient jdbc;
@@ -34,6 +35,10 @@ public class OutboxEventPublisher implements DomainEventPublisher {
 		this.clock = clock;
 	}
 
+	/**
+	 * Olayı yeni bir PENDING satır olarak yazar. {@code next_attempt_at} oluşma anına eşittir, yani relay'in bir sonraki turunda
+	 * teslime hazırdır; {@code attempts} sıfırdan başlar. Yük JSON'a çevrilip {@code jsonb} olarak saklanır.
+	 */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void publish(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload) {
