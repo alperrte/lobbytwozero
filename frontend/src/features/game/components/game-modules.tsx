@@ -7,6 +7,7 @@ import { AuthorLine } from "@/features/community/components/post-parts";
 import { useAuthors } from "@/features/community/hooks/use-directory";
 import { splitEasterEggBody } from "@/features/community/services/easter-egg-source";
 import { Link } from "@/shared/lib/i18n/navigation";
+import { ModalDialog } from "@/shared/components/ui/modal-dialog";
 import { hasSessionHint } from "@/shared/lib/session/session-hint";
 import { ApiHttpError, apiUrl } from "@/shared/lib/api/client";
 import { GameExperiences } from "@/features/performance";
@@ -80,6 +81,7 @@ function AchievementItem({ item }: { item: Achievement }) {
 
 function EasterEggForm({ gameId, onPublished }: { gameId: string; onPublished: () => void }) {
   const t = useTranslations("Game.easterEgg");
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<"published" | "error" | "unauthorized">();
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -91,8 +93,8 @@ function EasterEggForm({ gameId, onPublished }: { gameId: string; onPublished: (
     setOutcome(undefined);
     try {
       await publishEasterEgg(gameId, String(fields.get("title")), String(fields.get("description")), String(fields.get("source")));
-      form.reset();
       setOutcome("published");
+      setOpen(false);
       onPublished();
     } catch (error) {
       setOutcome(error instanceof ApiHttpError && [401, 403].includes(error.status) ? "unauthorized" : "error");
@@ -100,17 +102,19 @@ function EasterEggForm({ gameId, onPublished }: { gameId: string; onPublished: (
       setPending(false);
     }
   }
-  return <details className="mb-4">
-    <summary className={controlClass}>{t("add")}</summary>
-    <form onSubmit={submit} className="mt-3 grid max-w-xl gap-3">
-      <label className="grid gap-1">{t("title")}<input name="title" required maxLength={120} className={controlClass} /></label>
-      <label className="grid gap-1">{t("description")}<textarea name="description" required maxLength={4450} className={controlClass} /></label>
-      <label className="grid gap-1">{t("source")}<input name="source" type="url" required maxLength={500} className={controlClass} /></label>
-      <p className="text-sm text-text-secondary">{t("manual")}</p>
-      <button className={controlClass} type="submit" disabled={pending}>{t(pending ? "publishing" : "publish")}</button>
-      {outcome && <p role={outcome === "published" ? "status" : "alert"}>{t(outcome)}</p>}
-    </form>
-  </details>;
+  return <div className="mb-4 space-y-3">
+    <button type="button" aria-haspopup="dialog" className={controlClass} onClick={() => { setOutcome(undefined); setOpen(true); }}>{t("add")}</button>
+    {outcome === "published" && <p role="status" className="text-sm text-success">{t(outcome)}</p>}
+    {open && <ModalDialog title={t("add")} description={t("manual")} closeLabel={t("close")} dismissible={!pending} onClose={() => setOpen(false)}>
+      <form onSubmit={submit} className="grid gap-4">
+        <label className="grid gap-1">{t("title")}<input name="title" required maxLength={120} className={controlClass} /></label>
+        <label className="grid gap-1">{t("description")}<textarea name="description" required maxLength={4450} rows={4} className={controlClass} /></label>
+        <label className="grid gap-1">{t("source")}<input name="source" type="url" required maxLength={500} className={controlClass} /></label>
+        {outcome && outcome !== "published" && <p role="alert" className="text-sm text-brand-text">{t(outcome)}</p>}
+        <button className={`${controlClass} justify-self-end`} type="submit" disabled={pending}>{t(pending ? "publishing" : "publish")}</button>
+      </form>
+    </ModalDialog>}
+  </div>;
 }
 
 function ModuleContent({ gameId, type }: { gameId: string; type: ModuleType }) {
@@ -163,7 +167,10 @@ export function GameModules({ gameId }: { gameId: string }) {
     <div role="group" aria-label={t("modules")} className="my-6 flex flex-wrap gap-2">
       {moduleTypes.map((value) => <button key={value} type="button" aria-pressed={type === value} className={ovalChoiceClass} onClick={() => setType(value)}>{t(`types.${value}`)}</button>)}
     </div>
-    {type === "EXPERIENCES" ? <GameExperiences gameId={gameId} /> : null}
-    <ModuleContent key={`${gameId}/${type}`} gameId={gameId} type={type} />
+    {/* Masaüstünde kısa veya yüklenen sekme, sayfayı sabit kenar çubuğunun altına kadar kısaltmasın. */}
+    <div className="lg:min-h-[calc(100dvh-4rem)]">
+      {type === "EXPERIENCES" ? <GameExperiences gameId={gameId} /> : null}
+      <ModuleContent key={`${gameId}/${type}`} gameId={gameId} type={type} />
+    </div>
   </section>;
 }

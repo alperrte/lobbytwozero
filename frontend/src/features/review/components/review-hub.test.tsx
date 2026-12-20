@@ -62,13 +62,12 @@ beforeEach(() => {
 });
 
 describe("İnceleme merkezi", () => {
-  it("üç kavramı ve desteklenen işlemleri açıklar; sahte genel akış göstermez", async () => {
+  it("desteklenen işlemleri gösterir; açıklama kartları veya sahte genel akış göstermez", async () => {
     render(wrap(<ReviewHub />));
     expect(await screen.findByRole("heading", { level: 1, name: "İncelemeler" })).toBeVisible();
     for (const concept of ["Puan", "Tavsiye", "İnceleme"]) {
-      expect(screen.getByRole("heading", { level: 2, name: concept })).toBeVisible();
+      expect(screen.queryByRole("heading", { level: 2, name: concept })).toBeNull();
     }
-    expect(screen.getByText(/seçmediysen "olumsuz" sayılmaz/)).toBeVisible();
     expect(screen.getByText(/tek bir akış/)).toBeVisible();
     expect(screen.queryByText(/incelemelerim. geçmişi/)).toBeNull();
     expect(screen.queryByRole("article", { name: /son incelemeler/i })).toBeNull();
