@@ -70,6 +70,7 @@ public class PasswordSetService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** İkinci faktörü doğrulayıp parola belirleme kodunu e-postaya gönderir. */
     public void requestCode(UUID accountId, String code, String recoveryCode) {
         String throttleKey = codeHasher.hash(THROTTLE_DOMAIN, accountId.toString());
         attemptThrottle.reserve(throttleKey);
@@ -100,12 +101,14 @@ public class PasswordSetService {
         }
     }
 
+    /** Aktif hesabı okur; değilse oturum geçersiz sayılır. */
     private Account activeAccount(UUID accountId) {
         Optional<Account> active = transactionTemplate.execute(status -> accountRepository.findById(accountId)
                 .filter(Account::isActive));
         return active.orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
     }
 
+    /** Parolasız ve e-postalı hesapta sınır aşılmamışsa yeni kod üretir. */
     private Optional<VerificationCodeMail> issueCode(UUID accountId) {
         Account account = accountRepository.findByIdForUpdate(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -131,6 +134,7 @@ public class PasswordSetService {
                 properties.codeTtl()));
     }
 
+    /** Bekleme süresi ya da günlük kod sınırı dolmuş mu. */
     private boolean isThrottled(UUID accountId, Instant now) {
         boolean coolingDown = codeRepository.findFirstByAccountIdAndPurposeOrderByCreatedAtDesc(accountId, PURPOSE)
                 .map(latest -> now.isBefore(latest.getCreatedAt().plus(properties.resendCooldown())))
@@ -139,6 +143,7 @@ public class PasswordSetService {
                 accountId, PURPOSE, now.minus(DAILY_LIMIT_WINDOW)) >= properties.dailyLimit();
     }
 
+    /** Kodu tüketip ilk parolayı yazar; oturum ve cihazları kapatır. */
     private boolean tryConfirm(UUID accountId, String submittedCode, String newHash) {
         Instant now = clock.instant();
         Optional<EmailVerificationCode> usable = codeRepository.findActiveForUpdate(accountId, PURPOSE)

@@ -2,7 +2,7 @@
 
 > Tarih: 2026-11-07 · Gönderen: Nisa (community-service) → `admin-service`
 > Sorumlu geliştirici: **atanmamış.** Admin ortak servistir (`AGENTS.md` §1, `docs-security/admin-service/NOTLAR.md`); belgelerde bir sahip yazılı değil. Değişiklikten önce sorumluluğun kimde olduğu belirlenmelidir.
-> Durum: **TALEP / ÖNERİ — Admin'de uygulanmadı.** Aşağıdaki "İstenen sözleşme" bölümü öneridir; bugün Admin'de bulunan bir uç ya da olay değildir.
+> Durum: **KISMEN UYGULANDI (2026-12-18).** `ContentReported` alıcısı Admin'e eklendi (yalnız alındı kaydı, durum tutmaz). `ModerationActionTaken` göndericisi ve Admin vaka kuyruğu **yapılmadı ve gerekmiyor**: moderasyon Community yönetim uçlarıyla yapılır. Ayrıntı: `req-03.md` §4. Aşağısı talep anındaki metindir.
 > Community gereksinimleri: **COM-16** (gönderi ve yorum raporlama), **COM-17** (moderasyon entegrasyonu), **COM-21** (servis sınırları).
 
 ## 1. İhtiyaç ve kullanım senaryosu

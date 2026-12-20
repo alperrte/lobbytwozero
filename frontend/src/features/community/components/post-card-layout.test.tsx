@@ -19,8 +19,8 @@ vi.mock("@/shared/lib/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/tr/topluluk" }));
 vi.mock("../services/community-api", () => ({
-  likePost: vi.fn(),
-  unlikePost: vi.fn(),
+  votePost: vi.fn(),
+  clearPostVote: vi.fn(),
   deletePost: vi.fn(),
   repostPost: vi.fn(),
   reportPost: vi.fn(),

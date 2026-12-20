@@ -36,6 +36,7 @@ class JwtValidationTest extends IntegrationTestSupport {
     private static final int ATTACKER_KEY_BITS = 2048;
     private static final String PROTECTED = AuthApiPaths.TOTP_SETUP;
 
+    /** Gerçek oturum token'ının Bearer başlığıyla, CSRF istenmeden kabul edildiğini doğrular. */
     @Test
     void gecerliTokenBearerBasligiylaKabulEdilirCsrfGerekmez() throws Exception {
         String token = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access().getValue();
@@ -43,6 +44,7 @@ class JwtValidationTest extends IntegrationTestSupport {
         callProtected(token).andExpect(status().isOk());
     }
 
+    /** Saldırganın anahtarıyla imzalanıp ADMIN rolü eklenmiş token'ın reddedildiğini doğrular. */
     @Test
     void baskaAnahtarlaImzalanmisTokenReddedilirRolEnjeksiyonuIseYaramaz() throws Exception {
         SignedJWT original = realToken();
@@ -54,6 +56,7 @@ class JwtValidationTest extends IntegrationTestSupport {
         callProtected(forged).andExpect(status().isUnauthorized());
     }
 
+    /** Yanlış audience, issuer, token türü ya da eksik oturum kimliğinin reddedildiğini doğrular. */
     @Test
     void yanlisAudienceIssuerVeTurReddedilir() throws Exception {
         SignedJWT original = realToken();
@@ -67,6 +70,7 @@ class JwtValidationTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Süresi geçmiş token'ın reddedildiğini doğrular. */
     @Test
     void suresiDolmusTokenReddedilir() throws Exception {
         SignedJWT original = realToken();
@@ -78,6 +82,7 @@ class JwtValidationTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** İmzasız (none) ve açık anahtarla HS256 imzalanmış token'ların reddedildiğini doğrular. */
     @Test
     void algoritmaKarisikligiReddedilirNoneVeHs256() throws Exception {
         SignedJWT original = realToken();
@@ -91,6 +96,7 @@ class JwtValidationTest extends IntegrationTestSupport {
         callProtected(hmac.serialize()).andExpect(status().isUnauthorized());
     }
 
+    /** İmzasının sonu değiştirilmiş token'ın reddedildiğini doğrular. */
     @Test
     void bozulmusImzaReddedilir() throws Exception {
         String token = realToken().serialize();
@@ -99,6 +105,7 @@ class JwtValidationTest extends IntegrationTestSupport {
         callProtected(tampered).andExpect(status().isUnauthorized());
     }
 
+    /** Token'sız isteğin 401, yetkisi yetmeyen token'ın 403 aldığını doğrular. */
     @Test
     void tokensizIstek401GecerliTokenleIzinVerilmeyenUc403() throws Exception {
         String token = realToken().serialize();
@@ -110,6 +117,7 @@ class JwtValidationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    /** JWKS ucunun yalnız açık anahtar alanlarını yayınladığını doğrular. */
     @Test
     void jwksYalnizAcikAnahtariYayinlar() throws Exception {
         String keyId = realToken().getHeader().getKeyID();
@@ -125,19 +133,23 @@ class JwtValidationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.keys[0].p").doesNotExist());
     }
 
+    /** Yeni hesap açıp giriş yaparak gerçek bir access token alır. */
     private SignedJWT realToken() throws Exception {
         return SignedJWT.parse(loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername())).access().getValue());
     }
 
+    /** Korumalı uca verilen Bearer token ile istek atar. */
     private ResultActions callProtected(String token) throws Exception {
         return mockMvc.perform(post(PROTECTED).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
+    /** Gerçek token'ın claim'lerini değiştirip aynı tür başlığıyla yeniden imzalar. */
     private static String sign(RSAPrivateKey key, SignedJWT original, UnaryOperator<JWTClaimsSet.Builder> change)
             throws Exception {
         return sign(key, original, original.getHeader().getType(), change);
     }
 
+    /** Claim'leri değiştirip verilen anahtar ve token türüyle yeniden imzalar. */
     private static String sign(RSAPrivateKey key, SignedJWT original, JOSEObjectType type,
                                UnaryOperator<JWTClaimsSet.Builder> change) throws Exception {
         JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256)

@@ -6,7 +6,7 @@ import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { DateTimePicker } from "@/shared/components/ui/date-time-picker";
 import { Select } from "@/shared/components/ui/select";
-import { ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
+import { ovalControlClass, ovalControlSize, panelSurfaceClass } from "@/shared/components/ui/styles";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { useListingVisuals } from "../hooks/use-lfp-data";
@@ -447,7 +447,7 @@ function limitFor(name: FormField): number {
 function FormSection({ icon, title, children }: Readonly<{ icon: IconName; title: string; children: ReactNode }>) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-panel border border-border bg-surface p-4 sm:p-5">
+    <section aria-labelledby={id} className={`${panelSurfaceClass} p-4 sm:p-5`}>
       <h2 id={id} className="mb-4 flex items-center gap-2.5 font-display text-lg font-semibold">
         <Icon name={icon} className="size-5 text-brand-text" />
         {title}

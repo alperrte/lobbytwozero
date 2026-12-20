@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { Select } from "@/shared/components/ui/select";
 import { SearchField } from "@/shared/components/ui/search-field";
-import { menuItemClass, ovalControlClass, ovalControlSize } from "@/shared/components/ui/styles";
+import { menuItemClass, ovalTextInputClass, ovalTextareaClass } from "@/shared/components/ui/styles";
 import { cn } from "@/shared/utils/cn";
 import { performanceApi } from "../services/performance-api";
 import { graphicsPresets, type ExperienceHardware, type GameChoice, type GraphicsPreset } from "../types/performance";
@@ -13,9 +13,9 @@ import { graphicsPresets, type ExperienceHardware, type GameChoice, type Graphic
 export const RESOLUTION_PATTERN = /^\d{3,5}x\d{3,5}$/;
 export const COMMON_RESOLUTIONS = ["1280x720", "1920x1080", "2560x1440", "3440x1440", "3840x2160"] as const;
 /** Tek satırlık metin alanları: LTZ ovali, 40px (Select ve SearchField ile aynı yükseklik ve yarıçap). */
-export const inputClass = cn(ovalControlClass, ovalControlSize.md, "placeholder:text-text-secondary aria-invalid:border-primary");
+export const inputClass = ovalTextInputClass;
 /** Çok satırlı not alanı: aynı yüzey ve kenarlık dili, ama hap değil (rounded-xl) ve yükseklik içeriğe göre. */
-export const textareaClass = cn(ovalControlClass, "block min-h-20 resize-y px-3.5 py-2.5 text-sm leading-6 placeholder:text-text-secondary");
+export const textareaClass = cn(ovalTextareaClass, "min-h-20");
 
 function usePresetOptions(allLabel?: string) {
   const t = useTranslations("Performance.experiences");

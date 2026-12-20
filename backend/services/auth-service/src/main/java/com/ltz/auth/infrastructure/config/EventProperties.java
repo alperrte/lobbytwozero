@@ -36,6 +36,7 @@ public record EventProperties(
         @NotNull @DurationMin(days = 1) @DurationMax(days = 90) Duration deliveredRetention,
         @NotNull @DurationMin(millis = 100) @DurationMax(seconds = 30) Duration httpTimeout) {
 
+    /** Hedef listesi verilmemişse boş küme yapar. */
     public EventProperties {
         targets = targets == null ? Set.of() : Set.copyOf(targets);
     }

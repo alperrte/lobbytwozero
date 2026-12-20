@@ -25,12 +25,15 @@ public interface EmailVerificationCodeRepository extends JpaRepository<EmailVeri
             """)
     Optional<EmailVerificationCode> findActiveForUpdate(UUID accountId, VerificationPurpose purpose);
 
+    /** Kodu kimliğiyle kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from EmailVerificationCode c where c.id = :id")
     Optional<EmailVerificationCode> findByIdForUpdate(UUID id);
 
+    /** Hesabın bu amaçla üretilen son kodu (yeniden gönderme bekleme süresi için). */
     Optional<EmailVerificationCode> findFirstByAccountIdAndPurposeOrderByCreatedAtDesc(
             UUID accountId, VerificationPurpose purpose);
 
+    /** Verilen andan sonra üretilen kod sayısı (günlük sınır için). */
     long countByAccountIdAndPurposeAndCreatedAtAfter(UUID accountId, VerificationPurpose purpose, Instant since);
 }

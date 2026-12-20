@@ -13,6 +13,7 @@ public class CleanupConfig {
 
     private static final int NONCE_WINDOW_FACTOR = 2;
 
+    /** Saklama süreleri güvenlik pencerelerinden kısaysa açılışı durdurur. */
     CleanupConfig(CleanupProperties cleanup, OAuthProperties oauth, AttemptProperties attempts) {
         if (cleanup.nonceRetention().compareTo(oauth.steam().assertionMaxAge().multipliedBy(NONCE_WINDOW_FACTOR)) < 0) {
             throw new IllegalStateException(

@@ -40,6 +40,7 @@ public class GoogleRegistration {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Bekleyen Google kaydını oluşturur. */
     public static GoogleRegistration issue(String tokenHash, String subject, String email, Instant now,
                                            Instant expiresAt) {
         GoogleRegistration registration = new GoogleRegistration();
@@ -51,14 +52,17 @@ public class GoogleRegistration {
         return registration;
     }
 
+    /** Kullanılmamış ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now) {
         return consumedAt == null && now.isBefore(expiresAt);
     }
 
+    /** Kaydı kullanıldı işaretler. */
     public void consume(Instant now) {
         consumedAt = now;
     }
 
+    /** Sağlayıcı kimliği ve e-posta log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "GoogleRegistration[subject=***, email=***, expiresAt=" + expiresAt + "]";

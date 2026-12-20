@@ -44,7 +44,7 @@ function ToastBody({ flash }: { flash: PublishFlash }) {
         )}
       >
         <Icon name="check" className="size-5 shrink-0 text-success" />
-        <span className="min-w-0 flex-1 font-medium">{t("feed.published")}</span>
+        <span className="min-w-0 flex-1 font-medium">{flash.kind === "topic" ? t("topicForm.published") : t("feed.published")}</span>
         <button
           type="button"
           aria-label={t("toast.close")}

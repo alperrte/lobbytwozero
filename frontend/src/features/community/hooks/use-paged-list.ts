@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { isAbort } from "../services/community-errors";
+import { dropListSnapshot, loadListSnapshot, rememberListScroll, saveListSnapshot } from "../services/list-snapshot";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -14,14 +15,22 @@ type ListState<T> = {
   moreError?: unknown;
 };
 
+/** Kaydırma konumu çizimden sonra geri yüklenir; Next gezinme sonrası sayfayı başa sarabildiği için birkaç kez denenir. */
+const RESTORE_DELAYS = [0, 150, 400, 800, 1400];
+
 /**
  * İmleçli (keyset) sayfalama: `key` değişince eski veri görünmez ve liste baştan yüklenir. Sonraki sayfa aynı filtre ve
  * `sort` ile istenir (imleç bunları taşımaz). Tekrarlayan kimlikler elenir; eşzamanlı "daha fazla" istekleri tek uçuştur.
+ *
+ * `snapshot: true` verilirse yüklenmiş sayfalar ve kaydırma konumu bellek içi anlık görüntüye yazılır (`list-snapshot`):
+ * gönderi detayından geri dönünce liste yeniden istenmez, kullanıcı kaldığı yerden devam eder.
  */
 export function usePagedList<T extends { id: string }>(
   key: string | null,
-  fetchPage: (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>
+  fetchPage: (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>,
+  options: { snapshot?: boolean } = {}
 ) {
+  const useSnapshot = options.snapshot === true;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ListState<T>>();
   const moreController = useRef<AbortController | null>(null);
@@ -31,9 +40,39 @@ export function usePagedList<T extends { id: string }>(
     fetchRef.current = fetchPage;
   });
   const fullKey = key === null ? null : `${key}#${revision}`;
+  const snapshot = useSnapshot && key !== null ? loadListSnapshot<T>(key) : undefined;
+
+  const current: ListState<T> | undefined =
+    fullKey !== null && state?.key === fullKey
+      ? state
+      : fullKey !== null && snapshot
+        ? { key: fullKey, items: snapshot.items, nextCursor: snapshot.nextCursor, loadingMore: false }
+        : undefined;
 
   useEffect(() => {
-    if (fullKey === null) return;
+    if (fullKey === null || key === null) return;
+    const saved = useSnapshot ? loadListSnapshot<T>(key) : undefined;
+    if (saved) {
+      if (saved.scrollY <= 0) return;
+      let userScrolled = false;
+      const stop = () => {
+        userScrolled = true;
+      };
+      window.addEventListener("wheel", stop, { passive: true });
+      window.addEventListener("touchstart", stop, { passive: true });
+      window.addEventListener("keydown", stop);
+      const timers = RESTORE_DELAYS.map((delay) =>
+        window.setTimeout(() => {
+          if (!userScrolled && Math.abs(window.scrollY - saved.scrollY) > 2) window.scrollTo(0, saved.scrollY);
+        }, delay)
+      );
+      return () => {
+        timers.forEach((timer) => window.clearTimeout(timer));
+        window.removeEventListener("wheel", stop);
+        window.removeEventListener("touchstart", stop);
+        window.removeEventListener("keydown", stop);
+      };
+    }
     const controller = new AbortController();
     let active = true;
     fetchRef.current(null, controller.signal).then(
@@ -47,16 +86,47 @@ export function usePagedList<T extends { id: string }>(
       controller.abort();
       moreController.current?.abort();
     };
+    // Anlık görüntü yalnız anahtar değişiminde okunur; sonraki kayıtlar bu efekti yeniden çalıştırmamalıdır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fullKey]);
 
-  const current = fullKey !== null && state?.key === fullKey ? state : undefined;
+  // Yüklenmiş liste anlık görüntüye yazılır; kaydırma konumu kaydırdıkça (gecikmeli) güncellenir.
+  const currentItems = current?.items;
+  const currentCursor = current?.nextCursor ?? null;
+  const currentError = current?.error;
+  useEffect(() => {
+    if (!useSnapshot || key === null || currentItems === undefined || currentError) return;
+    saveListSnapshot(key, currentItems, currentCursor, window.scrollY);
+  }, [useSnapshot, key, currentItems, currentCursor, currentError]);
+
+  useEffect(() => {
+    if (!useSnapshot || key === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Başka sayfaya geçerken Next'in başa sarma hareketi (scrollY=0) yeni konum olarak yazılmasın: bekleyen kayıt temizlikte iptal edilir.
+    function onScroll() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => rememberListScroll(key as string, window.scrollY), 120);
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [useSnapshot, key]);
+
+  /** Anlık görüntüden gelen liste henüz duruma yazılmamış olabilir: değişiklikler o temel üzerinden uygulanır. */
+  function change(apply: (base: ListState<T>) => ListState<T>) {
+    if (!current) return;
+    const base = current;
+    setState((previous) => apply(previous && previous.key === fullKey ? previous : base));
+  }
 
   function loadMore() {
     if (!current || current.loadingMore || current.nextCursor === null) return;
     const cursor = current.nextCursor;
     const controller = new AbortController();
     moreController.current = controller;
-    setState({ ...current, loadingMore: true, moreError: undefined });
+    change((base) => ({ ...base, loadingMore: true, moreError: undefined }));
     fetchRef.current(cursor, controller.signal).then(
       (page) =>
         setState((previous) => {
@@ -76,34 +146,20 @@ export function usePagedList<T extends { id: string }>(
     );
   }
 
-  function update(id: string, change: (item: T) => T) {
-    setState((previous) =>
-      previous && previous.key === fullKey
-        ? { ...previous, items: previous.items.map((item) => (item.id === id ? change(item) : item)) }
-        : previous
-    );
+  function update(id: string, next: (item: T) => T) {
+    change((base) => ({ ...base, items: base.items.map((item) => (item.id === id ? next(item) : item)) }));
   }
 
   function remove(id: string) {
-    setState((previous) =>
-      previous && previous.key === fullKey ? { ...previous, items: previous.items.filter((item) => item.id !== id) } : previous
-    );
+    change((base) => ({ ...base, items: base.items.filter((item) => item.id !== id) }));
   }
 
   function prepend(item: T) {
-    setState((previous) =>
-      previous && previous.key === fullKey && !previous.items.some((existing) => existing.id === item.id)
-        ? { ...previous, items: [item, ...previous.items] }
-        : previous
-    );
+    change((base) => (base.items.some((existing) => existing.id === item.id) ? base : { ...base, items: [item, ...base.items] }));
   }
 
   function append(item: T) {
-    setState((previous) =>
-      previous && previous.key === fullKey && !previous.items.some((existing) => existing.id === item.id)
-        ? { ...previous, items: [...previous.items, item] }
-        : previous
-    );
+    change((base) => (base.items.some((existing) => existing.id === item.id) ? base : { ...base, items: [...base.items, item] }));
   }
 
   return {
@@ -114,7 +170,10 @@ export function usePagedList<T extends { id: string }>(
     loadingMore: current?.loadingMore ?? false,
     moreError: current?.moreError,
     loadMore,
-    reload: () => setRevision((value) => value + 1),
+    reload: () => {
+      if (key !== null) dropListSnapshot(key);
+      setRevision((value) => value + 1);
+    },
     update,
     remove,
     prepend,

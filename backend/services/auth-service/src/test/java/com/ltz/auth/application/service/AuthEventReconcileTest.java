@@ -35,12 +35,14 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
     @Autowired
     private AccountAdministrationService administration;
 
+    /** user olay hedefini erişilemeyen bir adresle tanımlar. */
     @DynamicPropertySource
     static void eventTargets(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.events.targets", () -> TARGET);
         registry.add("ltz.auth.deletion.service-urls.user", () -> "http://127.0.0.1:1");
     }
 
+    /** Olayı eksik kalan değişiklik gerçek zamanıyla yeniden yazılır; ikinci tur yazmaz. */
     @Test
     void olaySizDegisiklikGercekZamanlaYenidenYazilirIkinciTurYazmaz() throws Exception {
         UUID account = newActive();
@@ -61,6 +63,7 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
         assertThat(outbox(account)).as("ikinci tur aynı olayı tekrar yazmaz").hasSize(1);
     }
 
+    /** Normal akışın yazdığı olay varsa yeniden yazılmaz. */
     @Test
     void normalAkistaYazilmisOlayVarsaYenidenYazilmaz() throws Exception {
         UUID account = newActive();
@@ -73,6 +76,7 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
         assertThat(outbox(account)).hasSize(1);
     }
 
+    /** Eski duruma ait olay, güncel durum için yeterli sayılmaz. */
     @Test
     void ayniDurumdaFakatEskiOlayYeterliSayilmaz() throws Exception {
         UUID account = newActive();
@@ -88,6 +92,7 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
                 "ACTIVE");
     }
 
+    /** Bekleme süresi içindeki ve pencere dışındaki değişiklikler atlanır. */
     @Test
     void bekleSuresiVePencereDisindakiDegisiklikAtlanir() throws Exception {
         UUID fresh = newActive();
@@ -101,6 +106,7 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
         assertThat(outbox(old)).as("pencere dışı").isEmpty();
     }
 
+    /** Değişim zamanı boş olan ve doğrulanmamış hesaplar atlanır. */
     @Test
     void kolonuBosVeDogrulanmamisHesapAtlanir() throws Exception {
         UUID legacy = newActive();
@@ -117,6 +123,7 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
         assertThat(outbox(pending)).isEmpty();
     }
 
+    /** Yeniden gönderim eski durumu değil güncel durumu taşır. */
     @Test
     void yenidenGonderimGuncelDurumuTasirEskiDurumuDegil() throws Exception {
         UUID account = newActive();
@@ -130,19 +137,23 @@ class AuthEventReconcileTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Aktif bir test hesabı oluşturur. */
     private UUID newActive() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Verilen dakika kadar önceki zamanı döner. */
     private static Instant ago(int minutes) {
         return Instant.now().minusSeconds(minutes * 60L).truncatedTo(ChronoUnit.MICROS);
     }
 
+    /** Hesabın durumunu ve değişim zamanını doğrudan yazar. */
     private void setStatus(UUID account, String status, Instant changedAt) {
         jdbc.update("update accounts set status = ?, status_changed_at = ? where id = ?", status,
                 Timestamp.from(changedAt), account);
     }
 
+    /** Hesabın outbox satırlarını döner. */
     private List<Map<String, Object>> outbox(UUID account) {
         return jdbc.queryForList("select target, event_type, payload_value, status, occurred_at "
                 + "from auth_event_outbox where account_id = ? order by created_at, payload_value", account);

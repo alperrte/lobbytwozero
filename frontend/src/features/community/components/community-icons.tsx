@@ -18,7 +18,10 @@ const paths = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   forum: "M4 4h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm14 6h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v3l-4-3h-5a1 1 0 0 1-1-1v-1",
   clock: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
-  list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
+  list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+  voteUp: "M12 4 4.500 12.500H9V20h6v-7.500h4.500L12 4Z",
+  voteDown: "M12 20 4.500 11.500H9V4h6v7.500h4.500L12 20Z",
+  check: "m5 12.500 4.500 4.500L19 7"
 } as const;
 
 export type CommunityIconName = keyof typeof paths;

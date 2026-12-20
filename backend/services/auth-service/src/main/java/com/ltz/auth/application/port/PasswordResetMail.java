@@ -13,15 +13,18 @@ import java.util.UUID;
 public record PasswordResetMail(UUID idempotencyKey, UUID accountId, String recipientEmail, String resetLink,
                                 Duration validity, String requestLocale) {
 
+    /** İstek dili olmadan e-posta isteği kurar. */
     public PasswordResetMail(UUID idempotencyKey, UUID accountId, String recipientEmail, String resetLink,
                              Duration validity) {
         this(idempotencyKey, accountId, recipientEmail, resetLink, validity, null);
     }
 
+    /** İstek dilini ekleyerek kopya döner. */
     public PasswordResetMail withRequestLocale(String locale) {
         return new PasswordResetMail(idempotencyKey, accountId, recipientEmail, resetLink, validity, locale);
     }
 
+    /** Alıcı adresi ve sıfırlama bağlantısı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "PasswordResetMail[idempotencyKey=" + idempotencyKey + ", accountId=" + accountId

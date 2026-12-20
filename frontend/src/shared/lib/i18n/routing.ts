@@ -81,6 +81,7 @@ export const pathnames = {
   "/community/mine/reposts": { tr: "/topluluk/gonderilerim/yeniden-paylasimlarim", en: "/community/mine/reposts" },
   "/community/forums": { tr: "/topluluk/forumlar", en: "/community/forums" },
   "/community/forums/[forumId]": { tr: "/topluluk/forumlar/[forumId]", en: "/community/forums/[forumId]" },
+  "/community/forums/[forumId]/new": { tr: "/topluluk/forumlar/[forumId]/yeni-konu", en: "/community/forums/[forumId]/new" },
   "/community/posts/[postId]": { tr: "/topluluk/gonderi/[postId]", en: "/community/posts/[postId]" },
   "/community/users/[userId]": { tr: "/topluluk/oyuncu/[userId]", en: "/community/users/[userId]" },
   "/events": { tr: "/etkinlikler", en: "/events" },

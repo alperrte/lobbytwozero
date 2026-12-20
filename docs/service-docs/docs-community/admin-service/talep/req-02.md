@@ -2,7 +2,7 @@
 
 > Tarih: 2026-11-07 · Gönderen: Nisa (community-service) → `admin-service`
 > Sorumlu geliştirici: **atanmamış** (ortak servis; bkz. `req-01.md`). Bu talep aynı zamanda **Auth** (yeni kapsam) kararı gerektirir; Admin sahibi öneriyi kabul ederse Auth'a ayrıca talep açılacaktır (şimdi açılmadı).
-> Durum: **TALEP / ÖNERİ — karar bekliyor.** Community'de ve Admin'de hiçbir şey uygulanmadı.
+> Durum: **GEREK KALMADI (2026-12-18).** Moderatör içeriği `GET /api/v1/community/admin/targets/...` ile kendi oturumuyla görür; Admin'e içerik okuma ucu ve Auth'a yeni kapsam istenmez. Ayrıntı: `req-03.md` §4.
 > Community gereksinimleri: **COM-16**, **COM-17**.
 > Bağımlılık: `req-01.md` (olay alıcısı/göndericisi). Bu talep ondan bağımsız karara bağlanabilir, ama ikisi birlikte olmadan moderasyon akışı kullanılamaz.
 

@@ -24,6 +24,7 @@ class AccountErasureStorageFailureTest extends IntegrationTestSupport {
     @MockitoBean
     private MediaStoragePort storage;
 
+    /** Dosya silinemezse {@code 503} döner; satırlar kalır ve silme izi yazılmaz. */
     @Test
     void depoHatasindaSilme503VeSatirlarKorunur() throws Exception {
         UUID account = newUser();

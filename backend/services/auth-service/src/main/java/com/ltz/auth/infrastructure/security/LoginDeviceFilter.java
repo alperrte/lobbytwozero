@@ -27,6 +27,7 @@ public class LoginDeviceFilter extends OncePerRequestFilter {
     private final SecureTokens secureTokens;
     private final String[] pathPrefixes;
 
+    /** Çerez adını, taşıyıcıyı ve uygulanacağı yol öneklerini alır. */
     public LoginDeviceFilter(String cookieName, LoginDeviceHolder holder, SecureTokens secureTokens,
                              String... pathPrefixes) {
         this.cookieName = cookieName;
@@ -35,6 +36,7 @@ public class LoginDeviceFilter extends OncePerRequestFilter {
         this.pathPrefixes = pathPrefixes.clone();
     }
 
+    /** Giriş yolları dışındaki istekleri atlar. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
@@ -46,6 +48,7 @@ public class LoginDeviceFilter extends OncePerRequestFilter {
         return true;
     }
 
+    /** Cihaz token'ını istek süresince taşıyıcıya koyar. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

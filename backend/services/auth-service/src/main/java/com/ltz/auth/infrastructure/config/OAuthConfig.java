@@ -31,6 +31,7 @@ public class OAuthConfig {
 
     private HttpClient httpClient;
 
+    /** Google kimlik bilgisinin tamlığını ve prod'da https adresleri denetler. */
     OAuthConfig(OAuthProperties properties, Environment environment) {
         OAuthProperties.Google google = properties.google();
         boolean idSet = google.clientId() != null && !google.clientId().isBlank();
@@ -48,11 +49,13 @@ public class OAuthConfig {
         }
     }
 
+    /** Google OIDC istemcisi. */
     @Bean
     GoogleOidcPort googleOidcPort(OAuthProperties properties, Clock clock) {
         return new GoogleOidcClient(properties.google(), requestFactory(properties), clock);
     }
 
+    /** Steam yanıt doğrulayıcısı. */
     @Bean
     SteamAssertionVerifier steamAssertionVerifier(OAuthProperties properties) {
         return new SteamOpenIdClient(properties.steam(), requestFactory(properties));
@@ -79,6 +82,7 @@ public class OAuthConfig {
         }
     }
 
+    /** Adres https değilse açılışı durdurur. */
     private static void requireHttps(String scheme, String property) {
         if (!HTTPS.equalsIgnoreCase(scheme)) {
             throw new IllegalStateException("ltz.auth.oauth." + property + " must use https in the 'prod' profile");

@@ -1,13 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
-import { activeFilterCount, supportsFilters, type MyPostsView } from "../services/my-posts-query";
+import { activeFilterCount, MY_REPOSTS_HREF, supportsFilters, type MyPostsView } from "../services/my-posts-query";
 import { isInvalidRange } from "../services/post-query";
 import { emptyFilters, postCategories, type PostFilters } from "../types/community.types";
 import { CommunityIcon } from "./community-icons";
@@ -24,11 +24,14 @@ import { PriorityMenu } from "./priority-menu";
 export function MyPostsToolbar({
   view,
   filters,
-  onChange
+  onChange,
+  action
 }: {
   view: MyPostsView;
   filters: PostFilters;
   onChange: (next: PostFilters) => void;
+  /** Araç çubuğunun sağındaki ek eylem (ör. "Gönderi oluştur" düğmesi). */
+  action?: ReactNode;
 }) {
   const t = useTranslations("Community.mine");
   const id = useId();
@@ -69,11 +72,12 @@ export function MyPostsToolbar({
           ) : null}
 
           {view !== "reposts" ? (
-            <Link href="/community/mine/reposts" className={cn(buttonClass, "gap-2")}>
+            <Link href={MY_REPOSTS_HREF} className={cn(buttonClass, "gap-2")}>
               <CommunityIcon name="repost" className="size-4" />
               {t("repostsLink")}
             </Link>
           ) : null}
+          {action}
         </div>
       </div>
 

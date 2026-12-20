@@ -15,8 +15,8 @@ import com.ltz.community.api.dto.response.GameContentPageResponse;
 import com.ltz.community.api.dto.response.GameContentSummaryResponse;
 import com.ltz.community.api.dto.response.PostViewResponse;
 import com.ltz.community.application.port.CurrentUserPort;
+import com.ltz.community.application.port.FeedOrder;
 import com.ltz.community.domain.entity.Post;
-import com.ltz.community.domain.enums.PostSort;
 import com.ltz.community.domain.exception.PostNotFoundException;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostSpecifications;
@@ -57,7 +57,7 @@ public class GameContentService {
 		int size = request.sizeOrDefault();
 		Page<Post> result = postRepository.findAll(
 				PostSpecifications.gameContent(gameId, request.type(), blockedAuthors),
-				PageRequest.of(page, size, PostSpecifications.sort(PostSort.NEWEST)));
+				PageRequest.of(page, size, PostSpecifications.sort(FeedOrder.NEWEST)));
 		List<GameContentSummaryResponse> items = result.getContent().stream().map(GameContentService::toSummary).toList();
 		return new GameContentPageResponse(gameId, request.type(), items, page, size, result.getTotalElements());
 	}

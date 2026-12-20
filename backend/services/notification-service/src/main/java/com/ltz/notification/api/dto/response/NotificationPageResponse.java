@@ -10,10 +10,22 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record NotificationPageResponse(List<Item> items, String nextCursor) {
 
-    /** {@code event} yalnız etkinlik bildirimlerinde gövdede yer alır. */
+    /**
+     * {@code event} yalnız etkinlik, {@code community} yalnız topluluk bildirimlerinde gövdede yer alır.
+     * {@code actorId} aşağı oy bildiriminde {@code null} döner (oyu verenin kimliği gösterilmez).
+     */
     public record Item(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
                        boolean read, Instant createdAt, Instant updatedAt,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Event event) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Event event,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Community community) {
+    }
+
+    /**
+     * Topluluk bildiriminin hedefi: gönderi ve (yorum bildiriminde) en son yorum. {@code reply} alıcının kendi yorumuna
+     * yanıt geldiğini belirtir. Bağlantıyı istemci kurar; boş alanlar gövdede yer almaz.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Community(UUID postId, UUID commentId, Boolean reply) {
     }
 
     /** Etkinlik bildiriminin anlık görüntüsü; boş alanlar gövdede yer almaz. */

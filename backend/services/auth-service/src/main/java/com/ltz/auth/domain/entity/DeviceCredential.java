@@ -65,6 +65,7 @@ public class DeviceCredential {
     @Column(name = "revoke_reason", length = 32)
     private DeviceRevokeReason revokeReason;
 
+    /** Süreli, ACTIVE cihaz kimliği oluşturur. */
     public static DeviceCredential bind(UUID accountId, String label, String secretHash, Instant now, Duration ttl) {
         DeviceCredential device = new DeviceCredential();
         device.accountId = accountId;
@@ -76,6 +77,7 @@ public class DeviceCredential {
         return device;
     }
 
+    /** Cihaz iptal edilmemiş ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now) {
         return status == DeviceStatus.ACTIVE && now.isBefore(expiresAt);
     }

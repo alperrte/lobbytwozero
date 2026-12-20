@@ -33,6 +33,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ tercihler
 
+    /** Tercih okumak varsayılanları döner ve satır oluşturmaz. */
     @Test
     void okumaVarsayilanDonerVeSatirOlusturmaz() throws Exception {
         UUID user = newUser();
@@ -45,6 +46,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
         assertThat(rows("user_preferences", user)).isZero();
     }
 
+    /** İlk yazma profili açar; sürüm yalnız değişiklikte artar, eski sürüm {@code 409} alır. */
     @Test
     void ilkPutProfiliAcarSurumArtarVeDegisiklikYoksaArtmaz() throws Exception {
         UUID user = newUser();
@@ -59,6 +61,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
     }
 
+    /** Geçersiz, eksik ya da tanımsız alanlı tercih {@code 400} döner. */
     @Test
     void gecersizTercihler400() throws Exception {
         UUID user = newUser();
@@ -72,6 +75,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
         put(user, prefs(0, "tr", "DARK").replace("}", ",\"x\":1}")).andExpect(status().isBadRequest());
     }
 
+    /** Eşzamanlı ilk kayıtlardan sonra tek tercih satırı kalır. */
     @Test
     void esZamanliIlkKayitlardanYalnizBiriBasarili() throws Exception {
         UUID user = newUser();
@@ -84,6 +88,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
         assertThat(rows("user_preferences", user)).isEqualTo(1);
     }
 
+    /** Token'sız ve servis token'lı çağrılar {@code 401} alır. */
     @Test
     void tokenKurallari() throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.get(PREFS)).andExpect(status().isUnauthorized());
@@ -95,6 +100,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ onboarding
 
+    /** Yeni kullanıcıda kurulum tamamlanmamıştır ve eksik adımlar listelenir. */
     @Test
     void durumEksikAdimlariGosterir() throws Exception {
         UUID user = newUser();
@@ -104,6 +110,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.missing.length()").value(2));
     }
 
+    /** Kurulum profili ve tercihleri yazar; ikinci çağrı hiçbir şeyi değiştirmez. */
     @Test
     void tamamlamaProfilVeTercihYazarIdempotentKalir() throws Exception {
         UUID user = newUser();
@@ -127,6 +134,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
                 .isEqualTo(after);
     }
 
+    /** Dil ve tema verilmezse tercih satırı oluşmaz. */
     @Test
     void dilTemaVerilmezseTercihSatiriOlusmaz() throws Exception {
         UUID user = newUser();
@@ -136,6 +144,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
         assertThat(rows("user_preferences", user)).isZero();
     }
 
+    /** Yalnız dil verilirse tema varsayılan kalır. */
     @Test
     void yalnizDilVerilinceTemaVarsayilanKalir() throws Exception {
         UUID user = newUser();
@@ -147,6 +156,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
                 .isEqualTo("SYSTEM");
     }
 
+    /** Eksik, geçersiz ya da eski sürümlü kurulum reddedilir ve yazmaz. */
     @Test
     void eksikGecersizVeEskiSurum() throws Exception {
         UUID user = newUser();
@@ -168,6 +178,7 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
                 Boolean.class, user)).isTrue();
     }
 
+    /** Eşzamanlı iki tamamlamadan tek sonuç kalır. */
     @Test
     void esZamanliIkiTamamlamadaTekSonuc() throws Exception {
         UUID user = newUser();
@@ -186,39 +197,47 @@ class PreferenceOnboardingTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Kurulum durumundaki profil sürümünü okur. */
     private long onboardingVersion(UUID user) throws Exception {
         MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get(ONBOARDING).header(HttpHeaders.AUTHORIZATION,
                 bearer(user))).andExpect(status().isOk()).andReturn();
         return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.version")).longValue();
     }
 
+    /** Tercih güncelleme isteği gönderir. */
     private ResultActions put(UUID user, String body) throws Exception {
         return send(MockMvcRequestBuilders.put(PREFS), user, body);
     }
 
+    /** Kurulumu tamamlama isteği gönderir. */
     private ResultActions complete(UUID user, String body) throws Exception {
         return send(MockMvcRequestBuilders.post(COMPLETE), user, body);
     }
 
+    /** İsteği kullanıcı token'ı ve JSON gövdeyle gönderir. */
     private ResultActions send(MockHttpServletRequestBuilder request, UUID user, String body) throws Exception {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer(user))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Tercih gövdesi kurar. */
     private static String prefs(long version, String locale, String theme) {
         return "{\"version\":%d,\"locale\":\"%s\",\"theme\":\"%s\",\"reducedMotion\":false,\"compactLayout\":false}"
                 .formatted(version, locale, theme);
     }
 
+    /** Kurulum gövdesi kurar. */
     private static String onboarding(long version, String genres, String platforms, String extra) {
         return "{\"version\":%d,\"favoriteGenres\":%s,\"favoritePlatforms\":%s%s}".formatted(version, genres,
                 platforms, extra);
     }
 
+    /** Tabloda kullanıcıya ait satır sayısı. */
     private int rows(String table, UUID user) {
         return jdbc.queryForObject("select count(*) from " + table + " where user_id = ?", Integer.class, user);
     }
 
+    /** Görevleri paralel çalıştırıp durum kodlarını toplar. */
     @SafeVarargs
     private static List<Integer> parallel(Callable<Integer>... tasks) throws Exception {
         try (ExecutorService pool = Executors.newFixedThreadPool(tasks.length)) {

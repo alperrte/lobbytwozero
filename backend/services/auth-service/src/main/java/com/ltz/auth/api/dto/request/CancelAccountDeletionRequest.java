@@ -22,11 +22,13 @@ public record CancelAccountDeletionRequest(
         return password == null ? "" : password;
     }
 
+    /** TOTP kodu ile kurtarma kodu birlikte gönderilemez. */
     @AssertTrue
     public boolean isAtMostOneSecondFactor() {
         return code == null || recoveryCode == null || recoveryCode.isBlank();
     }
 
+    /** Kimlik, parola ve kodlar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "CancelAccountDeletionRequest[identifier=***, password=***, code=***, recoveryCode=***]";

@@ -134,7 +134,9 @@ class AccountDataEraserIntegrationTest extends PostgreSqlIntegrationTest {
 		userBlockRepository.advanceMarker(account, other, NOW);
 		userBlockRepository.advanceMarker(third, account, NOW);
 		userBlockRepository.advanceMarker(other, third, NOW);
-		forumRepository.saveAndFlush(Forum.open(account, null, "hesabin-forumu", "Forum", null, NOW));
+		Forum forum = forumRepository.saveAndFlush(Forum.open(account, null, "hesabin-forumu", "Forum", null, NOW));
+		jdbcTemplate.update("insert into forum_follows (forum_id, user_id, created_at) values (?, ?, now())", forum.getId(), account);
+		jdbcTemplate.update("insert into forum_follows (forum_id, user_id, created_at) values (?, ?, now())", forum.getId(), other);
 
 		outbox("PostLiked", "{\"actorId\": \"" + account + "\", \"recipientId\": \"" + other + "\"}");
 		outbox("CommentCreated", "{\"actorId\": \"" + other + "\", \"recipientIds\": [\"" + account + "\"]}");
@@ -229,6 +231,32 @@ class AccountDataEraserIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void downvotesOfTheAccountLowerOnlyTheDownvoteCounter() {
+		postLikeRepository.insertVoteIfAbsent(otherPostTwo.getId(), account, NOW, "DOWN");
+		postLikeRepository.insertVoteIfAbsent(otherPostTwo.getId(), third, NOW, "UP");
+		jdbcTemplate.update("update posts set like_count = 1, downvote_count = 1 where id = ?", otherPostTwo.getId());
+
+		erasure.erase(account);
+
+		assertThat(row("posts", otherPostTwo.getId())).containsEntry("like_count", 1).containsEntry("downvote_count", 0);
+		assertThat(count("select count(*) from post_likes where post_id = ?", otherPostTwo.getId())).isEqualTo(1);
+	}
+
+	@Test
+	void moderationAuditKeepsTheEntryButForgetsTheActingAccount() {
+		UUID entryId = UUID.randomUUID();
+		jdbcTemplate.update("""
+				insert into community_moderation_actions (id, actor_id, target_type, target_id, action, reason, created_at)
+				values (?, ?, 'POST', ?, 'HIDE', 'spam', now())
+				""", entryId, account, otherPost.getId());
+
+		erasure.erase(account);
+
+		assertThat(row("community_moderation_actions", entryId)).containsEntry("actor_id", ANONYMOUS)
+				.containsEntry("reason", "spam");
+	}
+
+	@Test
 	void reportsByTheAccountAreDeletedAndReportsAboutItLoseOnlyTheAuthorReference() {
 		erasure.erase(account);
 
@@ -252,6 +280,8 @@ class AccountDataEraserIntegrationTest extends PostgreSqlIntegrationTest {
 		assertThat(count("select count(*) from user_block_markers where blocker_id = ?", other))
 				.as("ilgisiz işaret durur").isEqualTo(1);
 		assertThat(count("select count(*) from forums where created_by = ?", account)).isZero();
+		assertThat(count("select count(*) from forum_follows where user_id = ?", account)).as("hesabın forum takipleri silinir").isZero();
+		assertThat(count("select count(*) from forum_follows where user_id = ?", other)).as("başkasının takibi durur").isEqualTo(1);
 		assertThat(forumRepository.findAll()).anySatisfy(forum -> assertThat(forum.getCreatedBy()).isEqualTo(ANONYMOUS));
 		// Hesabın kimliğini taşıyan her olay silinir; ilgisiz olay durur.
 		assertThat(count("select count(*) from outbox_events where cast(payload as text) like ?", "%" + account + "%")).isZero();

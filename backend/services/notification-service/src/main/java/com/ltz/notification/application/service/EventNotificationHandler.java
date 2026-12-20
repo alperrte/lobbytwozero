@@ -17,7 +17,7 @@ import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.EventDetails;
-import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.EventNotice;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.Origin;
 
 import lombok.RequiredArgsConstructor;
 
@@ -75,11 +75,11 @@ public class EventNotificationHandler {
             return;
         }
         String type = type(eventType);
-        EventNotice notice = new EventNotice(type, titleKey(type), target, details);
         recipients.stream()
                 .filter(recipient -> !recipient.equals(actor))
-                .forEach(recipient -> notifications.addEvent(recipient, notice,
-                        actor == null ? recipient : actor, eventId, now));
+                .forEach(recipient -> notifications.addEvent(
+                        new Origin(recipient, actor == null ? recipient : actor, eventId, now), type, titleKey(type),
+                        target, details));
     }
 
     /** Kalan süre dakika olarak yukarı yuvarlanır ve 180 dakikayla sınırlanır (en az 1). */

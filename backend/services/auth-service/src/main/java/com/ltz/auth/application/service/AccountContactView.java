@@ -18,6 +18,7 @@ public record AccountContactView(UUID accountId, AccountStatus status, String em
                 usable && account.getEmailVerifiedAt() != null);
     }
 
+    /** E-posta log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "AccountContactView[accountId=" + accountId + ", status=" + status + ", email=***]";

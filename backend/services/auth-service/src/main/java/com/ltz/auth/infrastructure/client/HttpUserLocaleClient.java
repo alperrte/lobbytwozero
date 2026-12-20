@@ -53,6 +53,7 @@ public class HttpUserLocaleClient implements UserLocalePort {
             Pattern.compile("^\\s*\\{\\s*\"locale\"\\s*:\\s*\"(tr|en)\"\\s*}\\s*$");
     private static final String BEARER = "Bearer ";
 
+    /** Önbellekteki dil ve geçerlilik sonu. */
     private record Cached(String locale, Instant expiresAt) {
     }
 
@@ -63,6 +64,7 @@ public class HttpUserLocaleClient implements UserLocalePort {
     private final URI baseUrl;
     private final Map<UUID, Cached> cache = new ConcurrentHashMap<>();
 
+    /** User Service adresini ve kısa zaman aşımlı HTTP istemcisini hazırlar. */
     public HttpUserLocaleClient(DeletionProperties properties, ServiceTokenIssuer serviceTokens,
                                 Clock clock) {
         this.baseUrl = properties.serviceUrls().get(USER_SERVICE);
@@ -78,11 +80,13 @@ public class HttpUserLocaleClient implements UserLocalePort {
         this.clock = clock;
     }
 
+    /** Bağlam kapanırken HTTP istemcisini kapatır. */
     @PreDestroy
     void close() {
         httpClient.close();
     }
 
+    /** Hesabın dilini önbellekten ya da User Service'ten döner; bilinmiyorsa boş. */
     @Override
     public Optional<String> localeOf(UUID accountId) {
         if (accountId == null || baseUrl == null) {
@@ -98,6 +102,7 @@ public class HttpUserLocaleClient implements UserLocalePort {
         return fetched;
     }
 
+    /** Dili User Service'ten okur; her hata boş döner. */
     private Optional<String> fetch(UUID accountId) {
         try {
             String token = serviceTokens.issue(ServiceTokenIssuer.audienceFor(USER_SERVICE),
@@ -121,6 +126,7 @@ public class HttpUserLocaleClient implements UserLocalePort {
         }
     }
 
+    /** Dili önbelleğe yazar; önbellek doluysa önce süresi dolanları atar. */
     private void remember(UUID accountId, String locale, Instant now) {
         if (cache.size() >= MAX_CACHE_ENTRIES) {
             cache.entrySet().removeIf(entry -> !now.isBefore(entry.getValue().expiresAt()));
@@ -131,6 +137,7 @@ public class HttpUserLocaleClient implements UserLocalePort {
         cache.put(accountId, new Cached(locale, now.plus(CACHE_TTL)));
     }
 
+    /** Dil sorgusunun adresi. */
     private URI uri(UUID accountId) {
         return UriComponentsBuilder.newInstance()
                 .scheme(baseUrl.getScheme())

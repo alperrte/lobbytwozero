@@ -51,14 +51,17 @@ public abstract class SingleUseToken {
         this.expiresAt = expiresAt;
     }
 
+    /** Kullanılmamış ve geçersiz kılınmamış mı. */
     public boolean isActive() {
         return consumedAt == null && invalidatedAt == null;
     }
 
+    /** Aktif ve süresi dolmamış mı. */
     public boolean isUsableAt(Instant now) {
         return isActive() && now.isBefore(expiresAt);
     }
 
+    /** Token'ı kullanıldı işaretler; aktif değilse hata. */
     public void consume(Instant now) {
         requireActive();
         consumedAt = now;

@@ -23,10 +23,12 @@ class LocalFileMediaStorageTest {
     @TempDir
     Path root;
 
+    /** Geçici klasörü kök alan depolama. */
     private LocalFileMediaStorage storage() {
         return new LocalFileMediaStorage(MediaTestProperties.withRoot(root));
     }
 
+    /** Dosya yazılıp okunur ve anahtarın ilk iki karakterli klasöründe durur. */
     @Test
     void yazilanDosyaOkunurVeIlkIkiKarakterKlasorundedir() throws IOException {
         LocalFileMediaStorage storage = storage();
@@ -38,6 +40,7 @@ class LocalFileMediaStorageTest {
         assertThat(root.resolve("01").resolve(NAME)).exists();
     }
 
+    /** Üzerine yazma geçici dosya bırakmaz. */
     @Test
     void uzerineYazmaAtomikVeGeciciDosyaKalmaz() throws IOException {
         LocalFileMediaStorage storage = storage();
@@ -51,6 +54,7 @@ class LocalFileMediaStorageTest {
         }
     }
 
+    /** Aynı dosyayı iki kez silmek sorun çıkarmaz. */
     @Test
     void silmeIdempotent() {
         LocalFileMediaStorage storage = storage();
@@ -62,6 +66,7 @@ class LocalFileMediaStorageTest {
         assertThat(storage.open(NAME)).isEmpty();
     }
 
+    /** Geçersiz ve yol atlatmalı adlar yazılamaz, silinemez, açılamaz. */
     @Test
     void gecersizAdlarYazilamazSilinemezAcilamaz() {
         LocalFileMediaStorage storage = storage();
@@ -76,6 +81,7 @@ class LocalFileMediaStorageTest {
         assertThatThrownBy(() -> storage.write(null, new byte[] {1})).isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Kök klasöre yazılamıyorsa depo istisnası atılır. */
     @Test
     void kokKlasorYazilamazsaStorageExceptionDoner() throws IOException {
         Path blocker = Files.createFile(root.resolve("not-a-directory"));

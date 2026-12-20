@@ -322,6 +322,41 @@ class CommentServiceIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void singleCommentIsReadableWithTheSameAccessRulesAsReplies() {
+		Post post = savePost(PostStatus.VISIBLE);
+		UUID author = UUID.randomUUID();
+		actAs(author);
+		CommentResponse root = write(post.getId(), "kök", null);
+		CommentResponse reply = write(post.getId(), "yanıt", root.id());
+		CommentResponse removed = write(post.getId(), "silinecek", null);
+		CommentResponse hidden = write(post.getId(), "gizlenecek", null);
+		comments.deleteComment(removed.id());
+		jdbcTemplate.update("update comments set status = 'HIDDEN' where id = ?", hidden.id());
+		entityManager.clear();
+		when(currentUser.findUserId()).thenReturn(Optional.empty());
+
+		assertThat(feed.getComment(root.id()).replyCount()).isEqualTo(1);
+		CommentResponse loadedReply = feed.getComment(reply.id());
+		assertThat(loadedReply.parentCommentId()).isEqualTo(root.id());
+		assertThat(loadedReply.body()).isEqualTo("yanıt");
+		// Silinmiş yorum içeriksiz iskelet döner; gizlenmiş ve bilinmeyen yorum 404'tür.
+		CommentResponse placeholder = feed.getComment(removed.id());
+		assertThat(placeholder.status()).isEqualTo(CommentStatus.DELETED);
+		assertThat(placeholder.body()).isNull();
+		assertThat(placeholder.authorId()).isNull();
+		UUID hiddenId = hidden.id();
+		UUID unknownId = UUID.randomUUID();
+		assertThatThrownBy(() -> feed.getComment(hiddenId)).isInstanceOf(CommentNotFoundException.class);
+		assertThatThrownBy(() -> feed.getComment(unknownId)).isInstanceOf(CommentNotFoundException.class);
+
+		// Gönderisi gizlenen yorum yalnız gönderi sahibine açıktır.
+		jdbcTemplate.update("update posts set status = 'HIDDEN' where id = ?", post.getId());
+		entityManager.clear();
+		UUID rootId = root.id();
+		assertThatThrownBy(() -> feed.getComment(rootId)).isInstanceOf(PostNotFoundException.class);
+	}
+
+	@Test
 	void repliesOfUnknownOrHiddenCommentsAreNotFound() {
 		Post post = savePost(PostStatus.VISIBLE);
 		actAs(UUID.randomUUID());

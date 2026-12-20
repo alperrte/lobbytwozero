@@ -35,6 +35,7 @@ public class VerificationCodeHasher {
     private final SecretKeySpec key;
     private final SecretKeySpec previousKey;
 
+    /** Güncel ve varsa önceki HMAC anahtarını yükler. */
     public VerificationCodeHasher(VerificationProperties properties) {
         this.key = new SecretKeySpec(decodeKey(properties.hmacKey(), invalidKeyMessage()), ALGORITHM);
         String previous = properties.previousHmacKey();
@@ -43,6 +44,7 @@ public class VerificationCodeHasher {
                 : new SecretKeySpec(decodeKey(previous, invalidPreviousKeyMessage()), ALGORITHM);
     }
 
+    /** Hesap ve amaca bağlı kod özeti. */
     public String hash(UUID accountId, VerificationPurpose purpose, String code) {
         return hmacHex(key, purpose.name() + FIELD_SEPARATOR + accountId + FIELD_SEPARATOR + code);
     }
@@ -66,6 +68,7 @@ public class VerificationCodeHasher {
         return allHashes(domain + FIELD_SEPARATOR + value);
     }
 
+    /** Girdinin güncel ve önceki anahtarla özetleri. */
     private List<String> allHashes(String input) {
         List<String> hashes = new ArrayList<>(2);
         hashes.add(hmacHex(key, input));
@@ -75,6 +78,7 @@ public class VerificationCodeHasher {
         return List.copyOf(hashes);
     }
 
+    /** HMAC-SHA256 özetini onaltılık döner. */
     private static String hmacHex(SecretKeySpec secretKey, String input) {
         try {
             Mac mac = Mac.getInstance(ALGORITHM);
@@ -86,6 +90,7 @@ public class VerificationCodeHasher {
     }
 
     // Hata mesajları ve cause zinciri anahtarın herhangi bir parçasını içermez.
+    /** Base64 anahtarı çözüp en az uzunluğu denetler. */
     private static byte[] decodeKey(String encodedKey, String errorMessage) {
         byte[] decoded;
         try {
@@ -99,11 +104,13 @@ public class VerificationCodeHasher {
         return decoded;
     }
 
+    /** Güncel anahtar hata mesajı. */
     private static String invalidKeyMessage() {
         return "ltz.auth.verification.hmac-key (AUTH_OTP_HMAC_KEY) must be Base64 encoded and at least "
                 + MIN_KEY_BYTES + " bytes";
     }
 
+    /** Önceki anahtar hata mesajı. */
     private static String invalidPreviousKeyMessage() {
         return "ltz.auth.verification.previous-hmac-key (AUTH_OTP_HMAC_PREVIOUS_KEY) must be Base64 encoded and at least "
                 + MIN_KEY_BYTES + " bytes";

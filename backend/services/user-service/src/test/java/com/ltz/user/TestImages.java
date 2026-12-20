@@ -13,9 +13,11 @@ import javax.imageio.ImageIO;
 /** Testlerde gerçek, geçerli görseller üretir (repoda ikili dosya tutulmaz). */
 public final class TestImages {
 
+    /** Yalnız statik üreticiler içerir; nesnesi oluşturulmaz. */
     private TestImages() {
     }
 
+    /** Verilen boyutta opak PNG üretir. */
     public static byte[] png(int width, int height) {
         return write(filled(width, height, BufferedImage.TYPE_INT_RGB, new Color(30, 120, 200)), "png");
     }
@@ -40,6 +42,7 @@ public final class TestImages {
         return write(new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY), "png");
     }
 
+    /** Verilen boyutta JPEG üretir. */
     public static byte[] jpeg(int width, int height) {
         return write(filled(width, height, BufferedImage.TYPE_INT_RGB, new Color(220, 160, 20)), "jpg");
     }
@@ -55,6 +58,7 @@ public final class TestImages {
         return result;
     }
 
+    /** Kodlanmış görseli çözer; sonuç ölçü ve piksel denetimi için kullanılır. */
     public static BufferedImage read(byte[] bytes) {
         try {
             return ImageIO.read(new ByteArrayInputStream(bytes));
@@ -106,6 +110,7 @@ public final class TestImages {
         return out.toByteArray();
     }
 
+    /** Sol üst köşesi beyaz, kalanı tek renk bir görsel çizer (yön testlerinde ayırt edilir). */
     private static BufferedImage filled(int width, int height, int type, Color color) {
         BufferedImage image = new BufferedImage(width, height, type);
         Graphics2D graphics = image.createGraphics();
@@ -117,6 +122,7 @@ public final class TestImages {
         return image;
     }
 
+    /** Görseli verilen biçimde bayta kodlar. */
     private static byte[] write(BufferedImage image, String format) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {

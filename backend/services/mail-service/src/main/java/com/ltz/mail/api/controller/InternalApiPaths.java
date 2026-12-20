@@ -17,6 +17,7 @@ public final class InternalApiPaths {
     public static final String NOTICES = MAIL + "/notices";
     public static final String ACCOUNT_ERASURE = BASE + "/v1/accounts/{accountId}";
 
+    /** Yalnız sabit tutan sınıftır; nesnesi oluşturulmaz. */
     private InternalApiPaths() {
     }
 }

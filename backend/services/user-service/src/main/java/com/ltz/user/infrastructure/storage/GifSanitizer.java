@@ -26,6 +26,7 @@ final class GifSanitizer {
     private final ByteArrayOutputStream output;
     private int position;
 
+    /** Girdiyi tutar ve aynı kapasitede çıktı tamponu açar. */
     private GifSanitizer(byte[] input) {
         this.input = input;
         this.output = new ByteArrayOutputStream(input.length);
@@ -34,6 +35,7 @@ final class GifSanitizer {
     /** Temizlenmiş GIF ve ölçüleri. */
     record Result(byte[] bytes, int width, int height, int frames) {
 
+        /** Bayt dizilerini içeriğe göre karşılaştırır. */
         @Override
         public boolean equals(Object other) {
             return other instanceof Result(byte[] otherBytes, int otherWidth, int otherHeight, int otherFrames)
@@ -41,11 +43,13 @@ final class GifSanitizer {
                     && frames == otherFrames && Arrays.equals(bytes, otherBytes);
         }
 
+        /** {@link #equals} ile tutarlı, dizi içeriğine dayalı özet. */
         @Override
         public int hashCode() {
             return 31 * Objects.hash(width, height, frames) + Arrays.hashCode(bytes);
         }
 
+        /** Bayt içeriğini yazdırmadan yalnız uzunluk ve ölçüleri gösterir. */
         @Override
         public String toString() {
             return "Result[bytes=" + bytes.length + ", width=" + width + ", height=" + height + ", frames=" + frames
@@ -53,15 +57,18 @@ final class GifSanitizer {
         }
     }
 
+    /** Veri {@code GIF87a} ya da {@code GIF89a} ile başlıyor mu. */
     static boolean hasGifSignature(byte[] data) {
         return data.length >= HEADER_LENGTH && data[0] == 'G' && data[1] == 'I' && data[2] == 'F' && data[3] == '8'
                 && (data[4] == '7' || data[4] == '9') && data[5] == 'a';
     }
 
+    /** Yapıyı doğrulayıp temizlenmiş kopyayı ve ölçüleri döner. */
     static Result sanitize(byte[] data, int maxFrames) {
         return new GifSanitizer(data).run(maxFrames);
     }
 
+    /** Başlığı, ekran tanımlayıcısını ve blokları sırayla işler; karesiz ya da sıfır ölçülü GIF reddedilir. */
     private Result run(int maxFrames) {
         if (!hasGifSignature(input) || input.length < HEADER_LENGTH + SCREEN_DESCRIPTOR_LENGTH) {
             throw new InvalidGifException();
@@ -109,6 +116,7 @@ final class GifSanitizer {
         }
     }
 
+    /** Grafik denetim ve döngü bloklarını kopyalar, diğer uzantı bloklarını atar. */
     private void extension() {
         int label = require(position++);
         if (label == GRAPHIC_CONTROL || (label == APPLICATION && isLoopApplication())) {
@@ -130,6 +138,7 @@ final class GifSanitizer {
         return LOOP_APPLICATION.equals(id);
     }
 
+    /** Bir karenin tanımlayıcısını, varsa yerel renk tablosunu ve piksel verisini kopyalar. */
     private void frame() {
         output.write(IMAGE_DESCRIPTOR);
         require(position + IMAGE_DESCRIPTOR_LENGTH - 1);
@@ -142,10 +151,12 @@ final class GifSanitizer {
         copySubBlocks();
     }
 
+    /** Paket baytından renk tablosunun bayt uzunluğunu hesaplar. */
     private static int colorTableLength(int packed) {
         return 3 * (1 << ((packed & 0x07) + 1));
     }
 
+    /** Alt blokları sıfır uzunluklu sonlandırıcıya kadar kopyalar. */
     private void copySubBlocks() {
         while (true) {
             int size = require(position);
@@ -157,6 +168,7 @@ final class GifSanitizer {
         }
     }
 
+    /** Alt blokları çıktıya yazmadan atlar. */
     private void skipSubBlocks() {
         while (true) {
             int size = require(position++);
@@ -170,6 +182,7 @@ final class GifSanitizer {
         }
     }
 
+    /** Sonraki {@code count} baytı kopyalar; girdi yetmiyorsa reddeder. */
     private void copy(int count) {
         if (count < 0 || position + count > input.length) {
             throw new InvalidGifException();
@@ -178,6 +191,7 @@ final class GifSanitizer {
         position += count;
     }
 
+    /** Konumdaki baytı okur; girdi dışındaysa reddeder. */
     private int require(int index) {
         if (index < 0 || index >= input.length) {
             throw new InvalidGifException();
@@ -185,6 +199,7 @@ final class GifSanitizer {
         return input[index] & 0xFF;
     }
 
+    /** Küçük uçlu (little-endian) 16 bit sayı okur. */
     private int u16(int index) {
         return require(index) | (require(index + 1) << 8);
     }
@@ -194,6 +209,7 @@ final class GifSanitizer {
 
         private static final long serialVersionUID = 1L;
 
+        /** Yığın izi tutmayan reddetme istisnası. */
         InvalidGifException() {
             super("Invalid GIF structure", null, false, false);
         }

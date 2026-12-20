@@ -44,11 +44,13 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
 
     private static final String WRONG_PASSWORD = "yanlis-parola-yanlis-parola";
 
+    /** Bağlama olayının hedefini user yapar. */
     @DynamicPropertySource
     static void eventTarget(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.events.targets", () -> "user");
     }
 
+    /** Sahte sağlayıcının durumunu sıfırlar. */
     @BeforeEach
     void resetProviders() {
         PROVIDERS.reset();
@@ -56,6 +58,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
 
     // ---- Başlatma ----
 
+    /** Başlatma yeniden doğrulama ister ve Google'a PKCE, nonce ve state ile yönlendirir. */
     @Test
     void baslatmaYenidenDogrulamaIsterGoogleaPkceVeNonceIleYonlendirir() throws Exception {
         UUID account = newAccount();
@@ -86,6 +89,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
                 account)).isEqualTo("GOOGLE");
     }
 
+    /** Parolasız veya Google zaten bağlı hesap bağlama başlatamaz. */
     @Test
     void parolasizHesapVeZatenGoogleBagliHesapBaglamayaBaslayamaz() throws Exception {
         UUID passwordless = newAccount();
@@ -100,6 +104,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(linkFlowCount(linked)).isZero();
     }
 
+    /** TOTP etkin hesapta bağlama ikinci faktör ister. */
     @Test
     void totpEtkinseIkinciFaktorZorunludur() throws Exception {
         UUID account = newAccount();
@@ -118,6 +123,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
 
     // ---- Tamamlama ----
 
+    /** Başarılı bağlama kimliği yazar, olay ve bildirim üretir; Google girişi aynı hesaba açılır. */
     @Test
     void basariliBaglamaKimligiYazarOlayiKuyrugaKoyarVeGoogleGirisiAyniHesabaAcilir() throws Exception {
         UUID account = newAccount();
@@ -154,6 +160,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(jdbc.queryForObject("select count(*) from accounts", Integer.class)).isEqualTo(accountsBefore);
     }
 
+    /** State tek kullanımlıktır ve başlatan tarayıcının çerezine bağlıdır. */
     @Test
     void ayniStateIkinciKezVeCerezsizVeBaskaCerezleKullanilamaz() throws Exception {
         UUID account = newAccount();
@@ -174,6 +181,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isEqualTo(1);
     }
 
+    /** Giriş ve bağlama state'leri birbirinin yerine kullanılamaz. */
     @Test
     void girisVeBaglamaStateleriBirbirininYerineGecmez() throws Exception {
         UUID account = newAccount();
@@ -196,6 +204,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isZero();
     }
 
+    /** Başka hesapta bağlı Google kimliği reddedilir, mevcut bağ korunur. */
     @Test
     void baskaHesaptaBagliGoogleKimligiReddedilirMevcutBagKorunur() throws Exception {
         String subject = "g-" + uniqueSuffix();
@@ -211,6 +220,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(securityEventCount(other, "EXTERNAL_LINK_CONFLICT")).isEqualTo(1);
     }
 
+    /** Google kod değişimi başarısızsa bağlanmaz. */
     @Test
     void googleKodDegisimiBasarisizsaBaglanmaz() throws Exception {
         UUID account = newAccount();
@@ -223,6 +233,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isZero();
     }
 
+    /** Yanlış nonce veya kodsuz dönüş bağlamaz. */
     @Test
     void yanlisNonceVeKodsuzDonusBaglamaz() throws Exception {
         UUID account = newAccount();
@@ -241,6 +252,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isZero();
     }
 
+    /** Kullanıcının bağlantıyı kaldırma ucu yoktur. */
     @Test
     void kullaniciTarafiKaldirmaUcuYokBagliKimlikKalir() throws Exception {
         UUID account = newAccount();
@@ -254,19 +266,23 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Aktif yeni hesap. */
     private UUID newAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Parola ile yeniden doğrulama gövdesi. */
     private static String reauth(String password) {
         return "{\"password\":\"%s\"}".formatted(password);
     }
 
+    /** Google bağlama başlatma isteği gönderir. */
     private ResultActions linkStart(String bearer, String body) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.GOOGLE_LINK_START).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Başlatılan bağlama akışının state, nonce ve çerezi. */
     private record LinkStart(String state, String nonce, Cookie stateCookie) {
     }
 
@@ -278,6 +294,7 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         return new LinkStart(cookie.getValue(), query(redirect).get("nonce"), cookie);
     }
 
+    /** Bağlama akışını baştan sona yürütür. */
     private MvcResult linkGoogle(UUID account, String subject, String googleEmail) throws Exception {
         LinkStart started = startLink(account);
         return callback(started, subject, googleEmail, started.stateCookie());
@@ -294,19 +311,23 @@ class GoogleLinkTest extends ExternalProviderTestSupport {
         return mockMvc.perform(request).andExpect(status().isFound()).andReturn();
     }
 
+    /** Hesaba doğrudan Google kimliği ekler. */
     private void insertGoogleIdentity(UUID account, String subject) {
         jdbc.update("insert into external_identities (id, account_id, provider, provider_subject, linked_at) "
                 + "values (gen_random_uuid(), ?, 'GOOGLE', ?, now())", account, subject);
     }
 
+    /** Hesabın bağlama akışı kaydı sayısı. */
     private int linkFlowCount(UUID account) {
         return jdbc.queryForObject("select count(*) from oauth_link_flows where account_id = ?", Integer.class, account);
     }
 
+    /** Hesabın dış kimlik sayısı. */
     private int identityCount(UUID account) {
         return jdbc.queryForObject("select count(*) from external_identities where account_id = ?", Integer.class, account);
     }
 
+    /** Hesabın outbox'a yazılan olayları. */
     private List<Map<String, Object>> outbox(UUID account) {
         return jdbc.queryForList("select event_type, payload_value, target from auth_event_outbox where account_id = ? "
                 + "order by created_at, event_type", account);

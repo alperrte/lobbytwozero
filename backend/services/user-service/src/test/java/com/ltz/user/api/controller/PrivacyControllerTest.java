@@ -28,6 +28,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
             {"version":%d,"friendsList":"PUBLIC","library":"PUBLIC","hardware":"PUBLIC","performance":"PUBLIC",
              "guestProfileAccess":"DETAILED"}""";
 
+    /** Kayıt yokken varsayılanlar döner ve satır oluşmaz. */
     @Test
     void kayitYokkenVarsayilanlarDoner() throws Exception {
         UUID user = newUser();
@@ -45,6 +46,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
                 .as("okuma satır oluşturmaz").isZero();
     }
 
+    /** İlk kayıt ve güncelleme değerleri yazar ve sürümü artırır. */
     @Test
     void ilkKayitVeGuncellemeSurumArtirir() throws Exception {
         UUID user = newUser();
@@ -64,6 +66,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
         assertThat(profileCount(user)).as("profil yoksa açılır (FK)").isEqualTo(1);
     }
 
+    /** Aynı değerlerle yazma sürümü artırmaz. */
     @Test
     void ayniDegerlerSurumuArtirmaz() throws Exception {
         UUID user = newUser();
@@ -72,6 +75,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
         write(user, ALL_PUBLIC.formatted(0)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
     }
 
+    /** Eski sürümle yazma {@code 409} alır. */
     @Test
     void eskiSurum409() throws Exception {
         UUID user = newUser();
@@ -84,6 +88,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
         write(newUser(), ALL_PUBLIC.formatted(3)).andExpect(status().isConflict());
     }
 
+    /** Eşzamanlı ilk kayıtlardan sonra tek satır kalır. */
     @Test
     void eszamanliIlkKayitlardanYalnizBiriBasarili() throws Exception {
         UUID user = newUser();
@@ -98,6 +103,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
                 .isEqualTo(1);
     }
 
+    /** Eksik, tanımsız ya da geçersiz alan {@code 400} döner ve yazmaz. */
     @Test
     void eksikTanimsizVeGecersizDegerler400() throws Exception {
         UUID user = newUser();
@@ -112,6 +118,7 @@ class PrivacyControllerTest extends IntegrationTestSupport {
         read(user).andExpect(jsonPath("$.version").value(0)).andExpect(jsonPath("$.guestProfileAccess").value("BASIC"));
     }
 
+    /** Gizlilik uçları kullanıcı token'ı ister; servis token'ı geçmez. */
     @Test
     void kimlikZorunluServisTokeniGecmez() throws Exception {
         mockMvc.perform(get(UserApiPaths.ME_PRIVACY)).andExpect(status().isUnauthorized());
@@ -121,10 +128,12 @@ class PrivacyControllerTest extends IntegrationTestSupport {
                 "Bearer " + serviceToken(newUser(), UnaryOperator.identity()))).andExpect(status().isUnauthorized());
     }
 
+    /** Kullanıcının gizlilik ayarlarını ister. */
     private ResultActions read(UUID user) throws Exception {
         return mockMvc.perform(get(UserApiPaths.ME_PRIVACY).header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    /** Gizlilik ayarlarını günceller. */
     private ResultActions write(UUID user, String body) throws Exception {
         return mockMvc.perform(put(UserApiPaths.ME_PRIVACY).header(HttpHeaders.AUTHORIZATION, bearer(user))
                 .contentType(MediaType.APPLICATION_JSON).content(body));

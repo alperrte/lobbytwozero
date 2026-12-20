@@ -19,11 +19,13 @@ public class StubRecipientResolver implements RecipientResolverPort {
     private volatile MailDeliveryException nextFailure;
     private volatile boolean configured = true;
 
+    /** Testin ayarladığı yapılandırma durumunu döner. */
     @Override
     public boolean isConfigured() {
         return configured;
     }
 
+    /** Programlanmış hesabı döner; hata programlanmışsa onu, hesap yoksa "bulunamadı" hatası fırlatır. */
     @Override
     public AccountContact resolve(UUID accountId) {
         calls.incrementAndGet();
@@ -39,22 +41,27 @@ public class StubRecipientResolver implements RecipientResolverPort {
         return contact;
     }
 
+    /** Verilen hesabın adresini ve durumunu tanımlar. */
     public void givenAccount(UUID accountId, String email, boolean verified, String status) {
         contacts.put(accountId, new AccountContact(email, verified, status));
     }
 
+    /** Sıradaki çözümlemenin verilen hatayla bitmesini sağlar. */
     public void failNext(MailDeliveryException failure) {
         this.nextFailure = failure;
     }
 
+    /** Platform kapısının yapılandırılmış olup olmadığını ayarlar. */
     public void setConfigured(boolean configured) {
         this.configured = configured;
     }
 
+    /** Kaç kez adres sorulduğu. */
     public int calls() {
         return calls.get();
     }
 
+    /** Sahte hesapları, sayacı ve ayarları sıfırlar. */
     public void reset() {
         contacts.clear();
         calls.set(0);

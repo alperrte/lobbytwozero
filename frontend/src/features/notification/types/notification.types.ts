@@ -1,19 +1,36 @@
 /** notification-service yanıtı (`docs/api.md` → `## NOTIFICATION`). */
 export type NotificationRecord = {
   id: string;
-  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType;
-  /** `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın, etkinlik bildirimleri için etkinliğin kimliği. */
+  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType | CommunityNotificationType;
+  /**
+   * `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın, etkinlik bildirimleri için etkinliğin, topluluk
+   * bildirimleri için gönderinin kimliği.
+   */
   subjectId: string;
   /** Yalnız `MESSAGE` bildirimlerinde doludur. */
   conversationType?: "DIRECT" | "GROUP";
-  actorId: string;
-  /** Okunmadan biriken mesaj sayısı. */
+  /** Son işlemi yapan hesap; `POST_DOWNVOTED` bildiriminde gizlidir (`null`). */
+  actorId: string | null;
+  /** Okunmadan biriken olay sayısı (mesaj, oy, yorum). */
   count: number;
   read: boolean;
   createdAt: string;
   updatedAt: string;
   /** Yalnız etkinlik bildirimlerinde doludur. */
   event?: NotificationEventDetails;
+  /** Yalnız topluluk bildirimlerinde doludur. */
+  community?: NotificationCommunityDetails;
+};
+
+/** Topluluk bildirimleri (community-service, COM-18): gönderiye yukarı oy, aşağı oy ve yorum. */
+export type CommunityNotificationType = "POST_UPVOTED" | "POST_DOWNVOTED" | "POST_COMMENTED";
+
+/** Bildirimin hedefi; `commentId` ve `reply` yalnız yorum bildiriminde gelir (en son yorum). */
+export type NotificationCommunityDetails = {
+  postId: string;
+  commentId?: string;
+  /** Alıcının kendi yorumuna yanıt geldi. */
+  reply?: boolean;
 };
 
 /** Etkinlik bildirimleri (event-service, NOT-EVT-01/02/03). */

@@ -44,7 +44,8 @@ import lombok.RequiredArgsConstructor;
  *       bağlantıları geçersiz kılınır.</li>
  * </ol>
  * Yeni adres başka bir hesapta varsa yanıt farksızdır (e-posta numaralandırması sızmaz): kod gönderilmez, yalnız
- * güvenlik olayı yazılır. Parolasız (yalnız Google/Steam) hesap bu yoldan adres değiştiremez.
+ * güvenlik olayı yazılır. Doğrudan Google ile açılan hesabın adresi sağlayıcıya bağlıdır, değiştirilemez. Parolasız
+ * Steam hesabı TOTP/kurtarma koduyla doğrulanıp adres ekleyebilir; hiçbir faktörü yoksa istek reddedilir.
  */
 @Service
 @RequiredArgsConstructor
@@ -113,6 +114,7 @@ public class EmailChangeService {
         }
     }
 
+    /** Yeni adres boşta ve sınır aşılmamışsa kod üretir; değilse sessizce boş döner. */
     private Optional<VerificationCodeMail> issueCode(UUID accountId, String newEmail) {
         Account account = accountRepository.findByIdForUpdate(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -137,6 +139,7 @@ public class EmailChangeService {
                 properties.codeTtl()));
     }
 
+    /** Bekleme süresi ya da günlük kod sınırı dolmuş mu. */
     private boolean isThrottled(UUID accountId, Instant now) {
         boolean coolingDown = codeRepository.findFirstByAccountIdAndPurposeOrderByCreatedAtDesc(accountId, PURPOSE)
                 .map(latest -> now.isBefore(latest.getCreatedAt().plus(properties.resendCooldown())))
@@ -145,6 +148,7 @@ public class EmailChangeService {
                 accountId, PURPOSE, now.minus(DAILY_LIMIT_WINDOW)) >= properties.dailyLimit();
     }
 
+    /** Kodu doğrular; doğruysa adresi değiştirir, oturum, cihaz ve sıfırlama bağlantılarını kapatır. */
     private boolean tryConfirm(UUID accountId, String submittedCode) {
         Instant now = clock.instant();
         Optional<EmailVerificationCode> usable = codeRepository.findActiveForUpdate(accountId, PURPOSE)

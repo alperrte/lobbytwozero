@@ -58,6 +58,10 @@ public class NoticeEnqueueService {
     private final ErasedAccountRepository erased;
     private final Clock clock;
 
+    /**
+     * Platform bildirimini kuyruğa alır: yapılandırma, içerik, silinmiş hesap, tekrar ve hız sınırı denetimlerinden
+     * sonra adressiz kayıt yazar.
+     */
     @Transactional
     public void enqueue(String caller, PlatformProperties.Caller limits, NoticeCommand command) {
         if (!resolver.isConfigured()) {
@@ -107,6 +111,7 @@ public class NoticeEnqueueService {
         }).orElse(false);
     }
 
+    /** Son bir saatte hesap başına veya çağıran başına sınır dolduysa {@code 429} döndürecek hatayı fırlatır. */
     private void enforceRateLimits(String caller, PlatformProperties.Caller limits, UUID accountId, Instant now) {
         Instant since = now.minus(RATE_WINDOW);
         if (messages.countForAccountSince(caller, accountId, since) >= limits.accountPerHour()
@@ -116,6 +121,7 @@ public class NoticeEnqueueService {
         }
     }
 
+    /** Düğme alanlarının birlikte geldiğini, yasak karakter olmadığını ve bağlantının izinli olduğunu denetler. */
     private void validate(NoticeContent content) {
         // Düğme yazısı ve adresi ya birlikte gelir ya hiç gelmez.
         boolean hasLabel = content.actionLabel() != null && !content.actionLabel().isBlank();
@@ -132,6 +138,7 @@ public class NoticeEnqueueService {
         }
     }
 
+    /** Parmak izi alınacak sabit metni kurar (çağıran, hesap, dil ve bütün içerik alanları). */
     private static String canonical(String caller, NoticeCommand command, MailLocale locale) {
         NoticeContent content = command.content();
         StringBuilder canonical = new StringBuilder();

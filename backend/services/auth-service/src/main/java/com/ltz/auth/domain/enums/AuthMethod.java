@@ -9,10 +9,12 @@ public enum AuthMethod {
 
     private final String claimValue;
 
+    /** JWT'deki {@code amr} karşılığını tanımlar. */
     AuthMethod(String claimValue) {
         this.claimValue = claimValue;
     }
 
+    /** JWT {@code amr} değeri. */
     public String claimValue() {
         return claimValue;
     }

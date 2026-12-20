@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Yük şifrelemesinin birim testleri. */
 class AesGcmPayloadCipherTest {
 
     private static final byte[] PLAIN = "123456".getBytes(StandardCharsets.UTF_8);
@@ -22,6 +23,7 @@ class AesGcmPayloadCipherTest {
     private final AesGcmPayloadCipher cipher = cipher((byte) 1);
     private final UUID id = UUID.randomUUID();
 
+    /** Şifreli içerik aynı kayıtta çözülür; her şifreleme farklı çıktı verir. */
     @Test
     void sifrelenenIcerikAyniKayittaCozulurVeHerSeferindeFarklidir() {
         byte[] first = cipher.encrypt(id, PLAIN);
@@ -30,6 +32,7 @@ class AesGcmPayloadCipherTest {
         assertThat(first).isNotEqualTo(cipher.encrypt(id, PLAIN));
     }
 
+    /** Başka kayıt, başka anahtar, kurcalanmış veri ve bilinmeyen sürüm çözülmez. */
     @Test
     void baskaKayitBaskaAnahtarKurcalamaVeBilinmeyenSurumCozulmez() {
         byte[] encrypted = cipher.encrypt(id, PLAIN);
@@ -45,12 +48,14 @@ class AesGcmPayloadCipherTest {
         assertFails(() -> cipher.decrypt(id, version, null));
     }
 
+    /** Parmak izi aynı girdide sabittir ve anahtara bağlıdır. */
     @Test
     void parmakIziAnahtaraBaglidir() {
         assertThat(cipher.fingerprint("istek")).hasSize(64).isEqualTo(cipher.fingerprint("istek"))
                 .isNotEqualTo(cipher.fingerprint("baska")).isNotEqualTo(cipher((byte) 2).fingerprint("istek"));
     }
 
+    /** Boş, Base64 olmayan veya kısa anahtarla servis açılmaz. */
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"Base64 değil!", "a2lzYQ=="})
@@ -61,10 +66,12 @@ class AesGcmPayloadCipherTest {
                 .hasMessageContaining("MAIL_PAYLOAD_ENCRYPTION_KEY");
     }
 
+    /** İşlemin şifre çözme hatası verdiğini doğrular. */
     private static void assertFails(Runnable action) {
         assertThatThrownBy(action::run).isInstanceOf(PayloadCipherException.class);
     }
 
+    /** Tek değerle doldurulmuş 32 baytlık anahtarla şifreleyici kurar. */
     private static AesGcmPayloadCipher cipher(byte fill) {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, fill);

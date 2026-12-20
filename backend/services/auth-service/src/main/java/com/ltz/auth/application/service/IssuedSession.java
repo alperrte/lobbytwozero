@@ -6,6 +6,7 @@ import java.time.Instant;
 public record IssuedSession(String accessToken, Instant accessTokenExpiresAt,
                             String refreshToken, Instant refreshTokenExpiresAt) {
 
+    /** Token'lar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "IssuedSession[accessToken=***, accessTokenExpiresAt=" + accessTokenExpiresAt

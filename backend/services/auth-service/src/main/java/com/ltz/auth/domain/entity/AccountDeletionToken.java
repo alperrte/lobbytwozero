@@ -29,10 +29,12 @@ public class AccountDeletionToken extends SingleUseToken {
         super(accountId, tokenHash, now, expiresAt);
     }
 
+    /** Yeni silme onay token'ı kaydı oluşturur. */
     public static AccountDeletionToken issue(UUID accountId, String tokenHash, Instant now, Instant expiresAt) {
         return new AccountDeletionToken(accountId, tokenHash, now, expiresAt);
     }
 
+    /** Token'ı nedeniyle birlikte geçersiz kılar; aktif değilse hata. */
     public void invalidate(CodeInvalidationReason reason, Instant now) {
         markInvalidated(now);
         invalidationReason = reason;

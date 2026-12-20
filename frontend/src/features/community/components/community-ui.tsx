@@ -1,16 +1,19 @@
 "use client";
 
+import { FieldError as SharedFieldError } from "@/shared/components/ui/field-error";
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/shared/components/ui/icons";
 import { ApiHttpError } from "@/shared/lib/api/client";
+import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { errorKeyOf, type CommunityErrorKey } from "../services/community-errors";
 import type { AuthorCard } from "../types/community.types";
 
 /* Yalnız semantik tokenlar (globals.css). Yarıçap ve renkler ortak sistemden gelir; Community'ye özel palet yoktur. */
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-export const panel = "rounded-panel border border-border bg-surface";
+export const panel = panelSurfaceClass;
 export const inputClass = `min-h-11 w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 ${focusRing}`;
 const buttonBase = `inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
 export const buttonClass = `${buttonBase} border-control-border bg-surface text-text-primary hover:bg-surface-elevated`;
@@ -27,7 +30,7 @@ export function CommunityHeading({ title, description, children }: { title: stri
       <div className="max-w-2xl">
         <div aria-hidden="true" className="mb-3 h-1 w-10 bg-primary" />
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
+        {description ? <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p> : null}
       </div>
       {children}
     </header>
@@ -121,6 +124,26 @@ export function LoadingBlock({ rows = 3 }: { rows?: number }) {
   );
 }
 
+/**
+ * Geri ok simgeli "Akışa dön" bağlantısı (forum sayfası ve yeni konu ekranı). Varsayılan hedef akıştır; verilen sorgu, akışın
+ * son kapsamını ve süzgeçlerini korur.
+ */
+export function BackToFeedLink({ query, className }: { query?: Record<string, string>; className?: string }) {
+  const t = useTranslations("Community.forum");
+  return (
+    <Link
+      href={query ? { pathname: "/community", query } : "/community"}
+      className={cn(
+        "inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        className
+      )}
+    >
+      <Icon name="arrowLeft" className="size-4 shrink-0" />
+      {t("backToFeed")}
+    </Link>
+  );
+}
+
 export function EmptyBlock({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
     <div className={cn(panel, "flex flex-col items-center px-6 py-12 text-center")}>
@@ -172,11 +195,7 @@ export function ActionError({ error }: { error: unknown }) {
 }
 
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} role="alert" className="mt-1.5 text-sm text-brand-text">
-      {children}
-    </p>
-  );
+  return <SharedFieldError id={id} announcement="alert">{children}</SharedFieldError>;
 }
 
 export function LoadMore({ hasMore, loading, error, onMore }: { hasMore: boolean; loading: boolean; error?: unknown; onMore: () => void }) {

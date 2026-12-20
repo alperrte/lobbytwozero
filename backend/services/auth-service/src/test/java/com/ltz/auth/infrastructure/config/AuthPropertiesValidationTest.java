@@ -12,6 +12,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 
 import com.ltz.auth.infrastructure.security.VerificationCodeHasher;
 
+/** Auth ayarlarının açılışta doğrulanmasını sınar. */
 class AuthPropertiesValidationTest {
 
     private static final String VALID_KEY = randomKey();
@@ -50,6 +51,7 @@ class AuthPropertiesValidationTest {
                     "ltz.auth.device.credential-ttl=P365D",
                     "ltz.auth.device.daily-bind-limit=10");
 
+    /** Geçersiz cihaz ayarlarıyla uygulama başlamaz. */
     @Test
     void gecersizCihazAyarlariylaBaslamaz() {
         runner.withPropertyValues("ltz.auth.device.max-active=0").run(context -> assertThat(context).hasFailed());
@@ -60,17 +62,20 @@ class AuthPropertiesValidationTest {
         runner.withPropertyValues("ltz.auth.device.daily-bind-limit=101").run(context -> assertThat(context).hasFailed());
     }
 
+    /** Geçerli ayarlarla uygulama başlar. */
     @Test
     void gecerliAyarlarlaBaslar() {
         runner.run(context -> assertThat(context).hasNotFailed().hasSingleBean(VerificationCodeHasher.class));
     }
 
+    /** HMAC anahtarı yoksa başlamaz. */
     @Test
     void anahtarYoksaBaslamaz() {
         runner.withPropertyValues("ltz.auth.verification.hmac-key=")
                 .run(context -> assertThat(context).hasFailed());
     }
 
+    /** Kısa anahtarla başlamaz ve hata mesajı anahtarı içermez. */
     @Test
     void kisaAnahtarlaBaslamazHataAnahtariIcermez() {
         String shortKey = Base64.getEncoder().encodeToString(new byte[8]);
@@ -82,6 +87,7 @@ class AuthPropertiesValidationTest {
                 });
     }
 
+    /** Geçersiz süre ve limitlerle başlamaz. */
     @Test
     void gecersizSureVeLimitlerleBaslamaz() {
         runner.withPropertyValues("ltz.auth.verification.code-ttl=PT0S").run(context -> assertThat(context).hasFailed());
@@ -98,6 +104,7 @@ class AuthPropertiesValidationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
+    /** İki faktör zorunluluğu yalnız dev ve test profilinde kaldırılabilir. */
     @Test
     void ikiFaktorZorunluluguYalnizDevVeTestProfilindeKaldirilabilir() {
         ApplicationContextRunner policy = runner.withUserConfiguration(TwoFactorPolicyConfig.class);
@@ -118,6 +125,7 @@ class AuthPropertiesValidationTest {
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
+    /** Tanınmayan profil adıyla başlamaz. */
     @Test
     void taninmayanProfilAdiylaBaslamaz() {
         ApplicationContextRunner guard = new ApplicationContextRunner().withUserConfiguration(ProfileGuardConfig.class);
@@ -130,6 +138,7 @@ class AuthPropertiesValidationTest {
         guard.withPropertyValues("spring.profiles.active=").run(context -> assertThat(context).hasNotFailed());
     }
 
+    /** Hata zincirindeki tüm mesajları birleştirir. */
     private static String fullMessage(Throwable failure) {
         StringBuilder message = new StringBuilder();
         for (Throwable current = failure; current != null; current = current.getCause()) {
@@ -138,6 +147,7 @@ class AuthPropertiesValidationTest {
         return message.toString();
     }
 
+    /** Rastgele 32 baytlık Base64 anahtar üretir. */
     private static String randomKey() {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);

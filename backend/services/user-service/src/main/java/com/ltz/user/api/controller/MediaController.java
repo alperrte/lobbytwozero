@@ -46,6 +46,7 @@ public class MediaController {
     private final MediaService media;
     private final MediaStoragePort storage;
 
+    /** Avatar yükler ya da değiştirir; gövde görselin kendisidir. */
     @PutMapping(value = UserApiPaths.ME_AVATAR, consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE,
             MediaType.IMAGE_GIF_VALUE})
     public ResponseEntity<ProfileResponse> putAvatar(@AuthenticationPrincipal Jwt token, @RequestBody byte[] body,
@@ -53,6 +54,7 @@ public class MediaController {
         return upload(token, MediaKind.AVATAR, body, contentType);
     }
 
+    /** Kapak görseli yükler ya da değiştirir; gövde görselin kendisidir. */
     @PutMapping(value = UserApiPaths.ME_COVER, consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE,
             MediaType.IMAGE_GIF_VALUE})
     public ResponseEntity<ProfileResponse> putCover(@AuthenticationPrincipal Jwt token, @RequestBody byte[] body,
@@ -60,12 +62,14 @@ public class MediaController {
         return upload(token, MediaKind.COVER, body, contentType);
     }
 
+    /** Avatarı kaldırır. */
     @DeleteMapping(UserApiPaths.ME_AVATAR)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAvatar(@AuthenticationPrincipal Jwt token) {
         media.remove(userId(token), MediaKind.AVATAR);
     }
 
+    /** Kapak görselini kaldırır. */
     @DeleteMapping(UserApiPaths.ME_COVER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCover(@AuthenticationPrincipal Jwt token) {
@@ -94,11 +98,13 @@ public class MediaController {
         }
     }
 
+    /** Görseli doğrulayıp kaydeder ve güncel profili döner. */
     private ResponseEntity<ProfileResponse> upload(Jwt token, MediaKind kind, byte[] body, String contentType) {
         ProfileResponse response = ProfileResponse.from(media.replace(userId(token), kind, body, contentType));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 
+    /** Dosya uzantısından yanıtın {@code Content-Type} değerini belirler. */
     private static MediaType mediaTypeOf(String fileName) {
         if (fileName.endsWith(".png")) {
             return MediaType.IMAGE_PNG;

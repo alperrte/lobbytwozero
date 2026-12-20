@@ -228,7 +228,7 @@ function CardSkeleton({ label, view }: Readonly<{ label: string; view: ViewMode 
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className={cn("grid gap-4", view === "grid" && "lg:grid-cols-2 xl:grid-cols-3")}>
         {Array.from({ length: SEARCH_PAGE_SIZE }, (_, index) => (
-          <div key={index} className={cn(view === "grid" ? "h-64" : "h-40", "animate-pulse rounded-panel border border-border bg-surface motion-reduce:animate-none")} />
+          <div key={index} className={cn(view === "grid" ? "h-64" : "h-40", "motion-safe:animate-pulse rounded-panel border border-border bg-surface")} />
         ))}
       </div>
     </div>

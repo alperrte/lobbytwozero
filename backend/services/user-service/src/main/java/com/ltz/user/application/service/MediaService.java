@@ -94,6 +94,7 @@ public class MediaService {
         deleteFiles(removed);
     }
 
+    /** Aynı türdeki eski görseli silinecek diye işaretleyip yenisini ekler (tek transaction). */
     private List<UserMedia> swap(UserMedia created, Instant now) {
         provisioner.provisionOrReject(created.getUserId(), now);
         List<UserMedia> current = media.findByUserIdAndKindAndStatus(created.getUserId(), created.getKind(),
@@ -106,6 +107,7 @@ public class MediaService {
         return current;
     }
 
+    /** Son bir saatteki yükleme sayısı sınıra ulaştıysa {@code MEDIA_RATE_LIMITED} fırlatır. */
     private void requireWithinUploadLimit(UUID userId, Instant now) {
         // Yaklaşık sınır: aynı anda gelen istekler sayacı birlikte okuyup birkaç fazla geçebilir.
         if (media.countUploadsSince(userId, now.minus(UPLOAD_WINDOW)) >= properties.uploadLimitPerHour()) {
@@ -113,6 +115,7 @@ public class MediaService {
         }
     }
 
+    /** Büyük ve küçük sürümü depoya yazar; biri başarısızsa yazılanları geri siler. */
     private List<String> writeFiles(UserMedia created, ProcessedImage image) {
         List<String> written = new ArrayList<>();
         try {
@@ -140,6 +143,7 @@ public class MediaService {
         }
     }
 
+    /** Başarısız yüklemeden kalan dosyaları silmeyi dener; silinemezse yalnız loglar. */
     private void deleteQuietly(List<String> fileNames) {
         for (String fileName : fileNames) {
             try {
@@ -150,10 +154,12 @@ public class MediaService {
         }
     }
 
+    /** İki sürümün toplam bayt boyutu. */
     private static long size(ProcessedImage image) {
         return (long) image.large().length + (image.small() == null ? 0 : image.small().length);
     }
 
+    /** Dosya için 128 bitlik rastgele ad üretir. */
     private static String newKey() {
         // 128 bit rastgele ad: adres tahmin edilemez ve kullanıcının dosya adı hiç kullanılmaz.
         byte[] bytes = new byte[KEY_BYTES];

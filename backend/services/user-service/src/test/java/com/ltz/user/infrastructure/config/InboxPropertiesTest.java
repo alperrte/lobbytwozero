@@ -7,8 +7,10 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 
+/** Inbox saklama süresi ayarının doğrulamasını sınar. */
 class InboxPropertiesTest {
 
+    /** Bir günden kısa saklama süresi reddedilir. */
     @Test
     void birGundenKisaSaklamaSuresiReddedilir() {
         Duration birGundenKisa = Duration.ofHours(23);

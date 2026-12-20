@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -20,7 +23,9 @@ import com.ltz.community.application.port.CurrentUserPort;
 import com.ltz.community.application.port.GameCatalogPort;
 import com.ltz.community.domain.entity.Forum;
 import com.ltz.community.domain.enums.ForumStatus;
+import com.ltz.community.domain.exception.ForumGameRequiredException;
 import com.ltz.community.domain.exception.ForumSlugTakenException;
+import com.ltz.community.infrastructure.persistence.repository.ForumFollowRepository;
 import com.ltz.community.infrastructure.persistence.repository.ForumRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 
@@ -31,9 +36,21 @@ class ForumServiceTest {
 
 	private final ForumRepository forumRepository = mock(ForumRepository.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
-	private final ForumService service = new ForumService(forumRepository, mock(GameCatalogPort.class),
-			new ForumMapper(), currentUser, new GameLinkedWriter(mock(PostRepository.class), forumRepository, mock(GameIdentityGuard.class)),
+	private final GameCatalogPort gameCatalog = mock(GameCatalogPort.class);
+	private final ForumService service = new ForumService(forumRepository, gameCatalog,
+			new ForumViewAssembler(mock(ForumFollowRepository.class), new ForumMapper()), currentUser, new GameLinkedWriter(mock(PostRepository.class), forumRepository, mock(GameIdentityGuard.class)),
 			Clock.fixed(NOW, ZoneOffset.UTC));
+
+	@Test
+	void newForumWithoutAGameIsRejectedBeforeAnyLookupOrWrite() {
+		when(currentUser.requireUserId()).thenReturn(UUID.randomUUID());
+		when(currentUser.hasModeratorRole()).thenReturn(true);
+		CreateForumRequest request = new CreateForumRequest(null, "Genel", null, null);
+
+		assertThatThrownBy(() -> service.createForum(request)).isInstanceOf(ForumGameRequiredException.class);
+		verifyNoInteractions(gameCatalog);
+		verify(forumRepository, never()).saveAndFlush(any());
+	}
 
 	@Test
 	void uniqueConstraintRaceIsReportedAsSlugConflict() {
@@ -42,7 +59,9 @@ class ForumServiceTest {
 		when(forumRepository.existsBySlug("yarisma")).thenReturn(false);
 		when(forumRepository.saveAndFlush(any(Forum.class))).thenThrow(new DataIntegrityViolationException("uq_forums_slug"));
 
-		CreateForumRequest request = new CreateForumRequest("yarisma", "Başlık", null, null);
+		UUID gameId = UUID.randomUUID();
+		when(gameCatalog.isAvailable(gameId)).thenReturn(true);
+		CreateForumRequest request = new CreateForumRequest("yarisma", "Başlık", null, gameId);
 
 		assertThatThrownBy(() -> service.createForum(request))
 				.isInstanceOf(ForumSlugTakenException.class);

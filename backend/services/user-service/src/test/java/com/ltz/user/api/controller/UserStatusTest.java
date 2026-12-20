@@ -34,6 +34,7 @@ class UserStatusTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ karar
 
+    /** Yalnız {@code ACTIVE} hesap etkin döner; diğer durumlar {@code UNAVAILABLE}. */
     @Test
     void yalnizEtkinHesapActiveDigerHerDurumUnavailable() throws Exception {
         UUID active = profile("ACTIVE");
@@ -49,6 +50,7 @@ class UserStatusTest extends IntegrationTestSupport {
         }
     }
 
+    /** Profili olmayan hesap {@code UNAVAILABLE} döner. */
     @Test
     void profiliOlmayanHesapUnavailable() throws Exception {
         UUID unknown = newUser();
@@ -58,6 +60,7 @@ class UserStatusTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.results[0].status").value(UNAVAILABLE));
     }
 
+    /** Sonuçlar istek sırasındadır ve yinelenenler bir kez döner. */
     @Test
     void sonucIstekSirasindaYinelenenlerBirKez() throws Exception {
         UUID first = profile("ACTIVE");
@@ -71,6 +74,7 @@ class UserStatusTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.results[1].status").value("ACTIVE"));
     }
 
+    /** 100 kimlik kabul edilir; yanıt önbelleğe alınmaz. */
     @Test
     void yuzKimlikKabulEdilirYanitOnbellegeAlinmaz() throws Exception {
         List<UUID> ids = new ArrayList<>(List.of(profile("ACTIVE")));
@@ -83,6 +87,7 @@ class UserStatusTest extends IntegrationTestSupport {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
     }
 
+    /** Yanıt profil verisi içermez. */
     @Test
     void profilVerisiSizmaz() throws Exception {
         UUID user = newUser();
@@ -97,6 +102,7 @@ class UserStatusTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ doğrulama (400)
 
+    /** 101 kimlik, boş liste ve bozuk gövde {@code 400} döner. */
     @Test
     void yuzBirKimlikVeGecersizGovde400() throws Exception {
         List<UUID> tooMany = new ArrayList<>();
@@ -114,6 +120,7 @@ class UserStatusTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yetki (403)
 
+    /** İzinli olmayan çağıran {@code 403} alır. */
     @Test
     void baskaCagiranSub403() throws Exception {
         List<UUID> ids = List.of(profile("ACTIVE"));
@@ -124,6 +131,7 @@ class UserStatusTest extends IntegrationTestSupport {
         }
     }
 
+    /** Yanlış kapsam {@code 403} alır. */
     @Test
     void yanlisKapsam403() throws Exception {
         String body = body(List.of(profile("ACTIVE")));
@@ -133,6 +141,7 @@ class UserStatusTest extends IntegrationTestSupport {
         perform(token("svc:social-service", "account:erase"), body).andExpect(status().isForbidden());
     }
 
+    /** Reddedilen yanıt hesap durumunu sızdırmaz. */
     @Test
     void yetkisizIstekDurumSizdirmaz() throws Exception {
         UUID user = profile("ACTIVE");
@@ -142,6 +151,7 @@ class UserStatusTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik (401)
 
+    /** Token'sız ve kullanıcı token'lı istek {@code 401} alır. */
     @Test
     void tokensizVeKullaniciTokeni401() throws Exception {
         String body = body(List.of(newUser()));
@@ -152,6 +162,7 @@ class UserStatusTest extends IntegrationTestSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
     }
 
+    /** Yanlış audience'lı token {@code 401} alır. */
     @Test
     void yanlisAudience401() throws Exception {
         String wrongAudience = sign(SIGNING_KEY, SERVICE_TOKEN_TYPE,
@@ -160,6 +171,7 @@ class UserStatusTest extends IntegrationTestSupport {
         perform(wrongAudience, body(List.of(newUser()))).andExpect(status().isUnauthorized());
     }
 
+    /** Durum ucu GET ile açılmaz. */
     @Test
     void getIleAcilmaz() throws Exception {
         mockMvc.perform(get(InternalApiPaths.USER_STATUS).header(HttpHeaders.AUTHORIZATION,
@@ -168,15 +180,18 @@ class UserStatusTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Verilen servis adına durum sorar. */
     private ResultActions ask(String caller, List<UUID> ids) throws Exception {
         return perform(token("svc:" + caller, SCOPE), body(ids));
     }
 
+    /** Verilen token ve gövdeyle durum ucunu çağırır. */
     private ResultActions perform(String token, String json) throws Exception {
         return mockMvc.perform(post(InternalApiPaths.USER_STATUS).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Kimlik listesinden istek gövdesi kurar. */
     private static String body(List<UUID> ids) {
         StringBuilder json = new StringBuilder("{\"userIds\":[");
         for (int i = 0; i < ids.size(); i++) {
@@ -185,10 +200,12 @@ class UserStatusTest extends IntegrationTestSupport {
         return json.append("]}").toString();
     }
 
+    /** Verilen özne ve kapsamla servis token'ı imzalar. */
     private static String token(String subject, String scope) {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, serviceClaims(subject, scope).build());
     }
 
+    /** Verilen durumda profil ekler. */
     private UUID profile(String status) {
         UUID user = newUser();
         jdbc.update("""

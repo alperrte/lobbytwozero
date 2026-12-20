@@ -19,10 +19,12 @@ public record DeviceTokenRequest(
         @NotBlank @Size(max = 128) String deviceSecret,
         @Pattern(regexp = DeviceTokenTarget.REQUEST_PATTERN) String target) {
 
+    /** Hedef servis belirtmeden istek kurar. */
     public DeviceTokenRequest(UUID deviceId, String deviceSecret) {
         this(deviceId, deviceSecret, null);
     }
 
+    /** Cihazın gizli anahtarı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "DeviceTokenRequest[deviceId=" + deviceId + ", deviceSecret=***, target=" + target + "]";

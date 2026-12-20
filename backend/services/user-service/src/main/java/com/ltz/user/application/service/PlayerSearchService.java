@@ -40,6 +40,7 @@ public class PlayerSearchService {
     private final UserMediaRepository media;
     private final SocialProjectionRepository social;
 
+    /** Ada önekle uyan oyuncuların kartlarını döner. */
     @Transactional(readOnly = true)
     public List<ProfileCardView> search(UUID viewer, String query) {
         return cards(profiles.search(ProfileText.searchPrefix(query), viewer, SEARCH_LIMIT));
@@ -69,6 +70,7 @@ public class PlayerSearchService {
         return cards(visible);
     }
 
+    /** Profillerin avatarlarını tek sorguda okuyup kart listesine çevirir. */
     private List<ProfileCardView> cards(List<UserProfile> list) {
         if (list.isEmpty()) {
             return List.of();

@@ -11,6 +11,7 @@ class AdultVerificationServiceAgeTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 12);
 
+    /** 18. doğum günü 18 sayılır, bir gün eksiği sayılmaz. */
     @Test
     void onSekizinciDogumGunuOnSekizSayilirBirGunEksikSayilmaz() {
         assertThat(AdultVerificationService.isAdultOn(LocalDate.of(2008, 11, 12), TODAY)).isTrue();
@@ -18,6 +19,7 @@ class AdultVerificationServiceAgeTest {
         assertThat(AdultVerificationService.isAdultOn(LocalDate.of(2000, 1, 1), TODAY)).isTrue();
     }
 
+    /** 29 Şubat doğumlu kişi 1 Mart'ta 18 olur. */
     @Test
     void subatYirmiDokuzdaDoganMarttaOnSekizOlur() {
         LocalDate born = LocalDate.of(2008, 2, 29);

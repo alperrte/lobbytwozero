@@ -270,3 +270,41 @@ fireEvent.change(screen.getByRole("searchbox", { name: "Ara" }), { target: { val
 - [ ] `npm run lint`, `npm run typecheck`, `npm run test` geçti.
 - [ ] Layout veya kontrol değiştiyse `npm run test:e2e -- layout controls` geçti; 375/768/1440/1920'de light/dark gözle kontrol edildi.
 - [ ] E2E testinde ortak `Select` seçimi `locator.selectOption` ile değil, `e2e/fixtures/select.ts` içindeki `chooseOption(trigger, "deger")` (veya `{ index }`) ile yapılır; seçenekler `data-value` taşır.
+
+## 6. Ortak bileşen kullanımı
+
+Genel arayüz parçaları `src/shared/components/ui` içinde yer alır. Birden çok ekranda kullanılan bileşimler aynı dizindeki temel bileşenleri kullanır. Sayfa iskeleti `src/shared/components/layout` içindedir. API sorgusu, çeviri anahtarı seçimi, URL durumu, oyun veya donanım kartının içeriği ve yetki kararları ilgili feature katmanında kalır. Shared bileşenler ekrana özgü metin ve eylemleri props üzerinden alır.
+
+| İhtiyaç | Kullanım |
+| --- | --- |
+| Düğme ve bağlantı stili | `button-styles` içindeki `buttonClass` ve oval yüzeyler için `ovalButtonClass`. Bir eylemde `<button>`, yönlendirmede locale uyumlu `Link` kullan. İkon düğmesini erişilebilir bir adla sun. |
+| Form ve panel stilleri | `styles` içindeki `ovalTextInputClass`, `ovalTextareaClass` ve `panelSurfaceClass`. Alanın `label`, `aria-invalid` ve `aria-describedby` ilişkilerini kur. `FieldError` ile hata metnine kararlı bir `id` ver. |
+| Arama ve filtreler | `SearchField`, `Select`, `MultiSelect` ve katlanabilir `FilterToolbar`. Toolbar içeriğini ilgili ekran sağlar. Arama debounce'u ve sorgu değişimi feature'a aittir. |
+| Modal ve onay | `ModalDialog` ile genel içerik, `ConfirmDialog` ile açık onay gereken eylemler. Özel dialog yüzeyi zaten varsa `useModalActivation` ile tarayıcı modalını aç, kaydırmayı kilitle ve kapatınca odağı geri ver. |
+| Yükleme ve hata | Panel yüzeyi gerekiyorsa `StatusPanel`. Yükleme ve bekleme için `status`, hata duyurusu için `alert` seç. Yardım, yeniden deneme ve oturum açma eylemlerini çağıran ekran verir. |
+| Sayfalama | Önceki/sonraki için `PageNavigation`. Sayfaya doğrudan atlama için `Pager`. URL, sayfa numarası tabanı ve veri sınırları çağıran ekranda hesaplanır. |
+| Kullanıcı ve puan gösterimi | `Avatar`, ortak profil satırı için `AuthorByline`, yıldız kontrolü için `StarRating`. `AuthorByline` erişilemeyen profilde yerelleştirilmiş etiketi gösterir. |
+| Geniş tablolar ve grafikler | `ScrollRegion` içinde yerelleştirilmiş bir etiketle sun. Tablo `caption`, sütun başlıkları ve alan verileri çağıran ekranın sorumluluğundadır. |
+
+Diğer ortak bileşenler arasında `Checkbox`, `OptionGroup`, `DatePicker`, `DateTimePicker`, `ViewToggle`, `Accordion`, `IconAction`, `InfoTip`, `Notice` ve `CardSnake` bulunur. `PageHeader`, `AppShell` ve `PageContainer` layout katmanından gelir. Locale yönlendirmesi için `@/shared/lib/i18n/navigation` kullanılır.
+
+Shared bileşeni doğrudan dosyasından import et. Aşağıdaki örnek bir form gönderimi için oval düğme, bir hata mesajı için durum paneli kullanır. `pending` ve `errorMessage` değerleri formu yöneten bileşene aittir.
+
+```tsx
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
+import { StatusPanel } from "@/shared/components/ui/status-panel";
+
+<button type="submit" className={ovalButtonClass({ variant: "primary" })}
+  disabled={pending} aria-busy={pending}>{saveLabel}</button>
+{errorMessage && <StatusPanel role="alert" className="p-4">{errorMessage}</StatusPanel>}
+```
+
+Yeni bileşen eklemeden önce mevcut shared seçenekleri ve Hardware ile Performance kullanımlarını kontrol et. Etkileşimler farklıysa ortak görsel stil veya erişilebilirlik davranışını yeniden kullan. Etkileşimli kontrolü bir Client Component sınırı içinde tut. Açık/koyu temayı, klavye akışını ve dar ekranı mevcut kullanım noktasında doğrula.
+
+Yeni sayfayı mevcut locale layout altında aç ve sayfaya ait dil yollarını i18n rota kaydına ekle. Sayfaya özgü veri ve eylemleri ilgili feature bileşenine bağla. Loading, boş sonuç ve hata durumlarını ayrı ele al. Ortak bileşenin sözleşmesini Vitest ile, sayfa üzerindeki temel kullanıcı akışını gerektiğinde Playwright ile doğrula.
+
+## 7. Hareket stilleri
+
+`PageTransition`, yeni sayfanın `main` içeriğine 220 ms'lik bir opaklık geçişi uygular. Navbar, sidebar ve footer mevcut layout içinde kalır. Sorgu ve sayfa içi bağlantı değişiklikleri geçişi yeniden başlatmaz. Sayfalar kendi giriş animasyonunu eklemeden ortak layout'u kullanır.
+
+Kontroller için `--ltz-motion-control`, açılır bölümler için `--ltz-motion-panel` ve kategori vurguları için `--ltz-motion-emphasis` tokenını kullan. Menü ve popover girişleri `animate-pop-in`, yükleme durumları `motion-safe:animate-pulse` kullanır. `prefers-reduced-motion` açıkken sayfa geçişi, popover girişi ve yükleme hareketi çalışmaz. Auth kartlarının, tema sahnelerinin ve 3D Atölye'nin kendi etkileşim animasyonları feature davranışına bağlıdır.

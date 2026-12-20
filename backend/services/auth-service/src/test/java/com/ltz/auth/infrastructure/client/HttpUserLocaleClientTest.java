@@ -34,16 +34,19 @@ class HttpUserLocaleClientTest {
     private static final UUID ACCOUNT = UUID.randomUUID();
     private static final AtomicReference<Instant> NOW = new AtomicReference<>(Instant.parse("2026-11-10T10:00:00Z"));
     private static final Clock MUTABLE_CLOCK = new Clock() {
+        /** Saatin dilimini UTC olarak döner. */
         @Override
         public ZoneId getZone() {
             return ZoneOffset.UTC;
         }
 
+        /** Dilim değiştirmeyi yok sayar. */
         @Override
         public Clock withZone(ZoneId zone) {
             return this;
         }
 
+        /** Testin ayarladığı anı döner. */
         @Override
         public Instant instant() {
             return NOW.get();
@@ -52,6 +55,7 @@ class HttpUserLocaleClientTest {
 
     private HttpUserLocaleClient client;
 
+    /** Her testten önce hedefi, saati ve istemciyi sıfırlar. */
     @BeforeEach
     void reset() {
         TARGET.reset();
@@ -59,11 +63,13 @@ class HttpUserLocaleClientTest {
         client = client(Map.of("user", URI.create(TARGET.baseUrl())));
     }
 
+    /** Sahte hedef sunucuyu kapatır. */
     @AfterAll
     static void stop() {
         TARGET.close();
     }
 
+    /** Tercih en ise en döner ve istek sözleşmeye uyar. */
     @Test
     void tercihEnIkenEnDonerVeIstekSozlesmeyeUyar() {
         TARGET.respondWithJson("{\"locale\":\"en\"}");
@@ -79,6 +85,7 @@ class HttpUserLocaleClientTest {
         });
     }
 
+    /** Tercih tr ise tr döner. */
     @Test
     void tercihTrIkenTrDoner() {
         TARGET.respondWithJson("{\"locale\":\"tr\"}");
@@ -86,6 +93,7 @@ class HttpUserLocaleClientTest {
         assertThat(client.localeOf(ACCOUNT)).contains("tr");
     }
 
+    /** Hata durum kodlarında dil bilinmiyor sayılır. */
     @ParameterizedTest
     @ValueSource(ints = {401, 403, 404, 429, 500, 503})
     void hataDurumlarindaDilBilinmiyorSayilir(int status) {
@@ -94,6 +102,7 @@ class HttpUserLocaleClientTest {
         assertThat(client.localeOf(ACCOUNT)).isEmpty();
     }
 
+    /** Geçersiz yanıt gövdesinde dil bilinmiyor sayılır. */
     @ParameterizedTest
     @ValueSource(strings = {"{\"locale\":\"de\"}", "{\"locale\":\"EN\"}", "{\"locale\":null}", "{}", "tr", "",
             "{\"locale\":\"tr\",\"theme\":\"dark\"}"})
@@ -103,6 +112,7 @@ class HttpUserLocaleClientTest {
         assertThat(client.localeOf(ACCOUNT)).isEmpty();
     }
 
+    /** Zaman aşımında dil bilinmiyor sayılır. */
     @Test
     void zamanAsimindaDilBilinmiyorSayilir() {
         TARGET.respondWithJson("{\"locale\":\"en\"}");
@@ -111,6 +121,7 @@ class HttpUserLocaleClientTest {
         assertThat(client.localeOf(ACCOUNT)).isEmpty();
     }
 
+    /** User Service'e ulaşılamazsa dil bilinmiyor sayılır. */
     @Test
     void ulasilamayanUserDilBilinmiyorSayilir() {
         String closedUrl;
@@ -121,12 +132,14 @@ class HttpUserLocaleClientTest {
         assertThat(client(Map.of("user", URI.create(closedUrl))).localeOf(ACCOUNT)).isEmpty();
     }
 
+    /** User adresi tanımlı değilse istek atılmadan boş döner. */
     @Test
     void userAdresiYoksaBosDoner() {
         assertThat(client(Map.of("mail", URI.create(TARGET.baseUrl()))).localeOf(ACCOUNT)).isEmpty();
         assertThat(TARGET.received()).isEmpty();
     }
 
+    /** Başarılı değer kısa süre önbellekte tutulur. */
     @Test
     void basariliDegerKisaSureOnbellegeAlinir() {
         TARGET.respondWithJson("{\"locale\":\"en\"}");
@@ -142,6 +155,7 @@ class HttpUserLocaleClientTest {
         assertThat(TARGET.received()).hasSize(2);
     }
 
+    /** Hata önbelleğe alınmaz; profil sonradan oluşunca okunur. */
     @Test
     void hataOnbellegeAlinmazProfilSonradanOlusabilir() {
         TARGET.respondWith(404);
@@ -151,6 +165,7 @@ class HttpUserLocaleClientTest {
         assertThat(client.localeOf(ACCOUNT)).isEqualTo(Optional.of("en"));
     }
 
+    /** Verilen servis adresleriyle dil istemcisi oluşturur. */
     private static HttpUserLocaleClient client(Map<String, URI> serviceUrls) {
         DeletionProperties properties = new DeletionProperties(Set.copyOf(serviceUrls.keySet()), serviceUrls, TIMEOUT,
                 Duration.ofMinutes(30), Duration.ofSeconds(60), Duration.ofMinutes(10),

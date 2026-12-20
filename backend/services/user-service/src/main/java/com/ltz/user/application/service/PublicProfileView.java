@@ -30,9 +30,11 @@ public record PublicProfileView(UUID userId, String username, String displayName
     public record Summary(Count friends, Library library, Count reviews) {
     }
 
+    /** Tek sayılık özet (durum ve sayı). */
     public record Count(SummaryStatus status, Integer count) {
     }
 
+    /** Kütüphane özeti (durum ve sayılar). */
     public record Library(SummaryStatus status, Integer collection, Integer completed, Integer favorite) {
     }
 

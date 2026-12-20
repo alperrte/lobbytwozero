@@ -21,6 +21,7 @@ class MediaCleanupServiceTest extends IntegrationTestSupport {
     @Autowired
     private MediaStoragePort storage;
 
+    /** Bekleyen görselin dosyası hemen, satırı sayaç penceresi dolunca silinir. */
     @Test
     void bekleyenGorselinDosyasiSilinirSatirPencereDolanaKadarKalir() {
         UUID user = newUser();
@@ -40,6 +41,7 @@ class MediaCleanupServiceTest extends IntegrationTestSupport {
         assertThat(rows(user, "CURRENT", current)).isEqualTo(1);
     }
 
+    /** Temizlik ikinci kez çalışınca sorun çıkarmaz. */
     @Test
     void ikinciTurIdempotent() {
         UUID user = newUser();
@@ -52,6 +54,7 @@ class MediaCleanupServiceTest extends IntegrationTestSupport {
         assertThat(rows(user, "PENDING_DELETE", key)).isZero();
     }
 
+    /** Dosyası silinemeyen satır korunur ve sonraki turda yeniden denenir. */
     @Test
     void silinemeyenDosyaninSatiriKorunurSonrakiTurdaYenidenDenenir() throws Exception {
         UUID user = newUser();
@@ -82,6 +85,7 @@ class MediaCleanupServiceTest extends IntegrationTestSupport {
         return key;
     }
 
+    /** Verilen anahtar ve yaşla görsel satırı ekler. */
     private void insertRow(UUID user, String kind, String status, String age, String key) {
         jdbc.update("""
                 insert into user_media (id, user_id, kind, storage_key, content_type, byte_size, width, height, status,
@@ -90,6 +94,7 @@ class MediaCleanupServiceTest extends IntegrationTestSupport {
                 UUID.randomUUID(), user, kind, key, status, age);
     }
 
+    /** Durum ve anahtara göre satır sayısı. */
     private int rows(UUID user, String status, String key) {
         return jdbc.queryForObject("select count(*) from user_media where user_id = ? and status = ? and storage_key = ?",
                 Integer.class, user, status, key);

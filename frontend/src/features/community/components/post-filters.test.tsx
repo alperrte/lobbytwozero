@@ -94,18 +94,17 @@ describe("Akış arama ve sıralama çubuğu", () => {
     expect(changes).toHaveLength(0);
   });
 
-  it("çoklu seçim: dört seçenek aynı anda işaretli kalır, yeni seçim öncekini kaldırmaz; menü açık kalır", () => {
+  it("çoklu seçim: sayaç ölçütleri zaman yönüyle birlikte işaretli kalır, yeni seçim öncekini kaldırmaz; menü açık kalır", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Filtrele/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "En eski" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "En fazla yeniden paylaşılan" }));
     const boxes = screen.getAllByRole("checkbox");
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, true, true, true]);
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, true, true]);
     expect(screen.getByRole("group", { name: "Filtrele" })).toBeInTheDocument();
     // Yalnız basılan seçeneğin işareti kalkar.
     fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" }));
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, true, false, true]);
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, false, true]);
   });
 
   it("panel odaklanabilirdir: etikete/boşluğa basınca odak sayfaya kaçıp menüyü kapatmaz (çoklu seçim bozulmaz)", () => {
@@ -130,48 +129,51 @@ describe("Akış arama ve sıralama çubuğu", () => {
     expect(within(row("En yeni")).getByText("2. sıra")).toBeInTheDocument();
   });
 
-  it("zıt yönler (En yeni + En eski) birlikte seçilirse önce seçilen uygulanır ve menüde açıkça belirtilir", () => {
+  it("En yeni ile En eski birlikte seçilemez: birini seçmek diğerinin yerini aynı sırada alır ve kural menüde yazılıdır", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Filtrele/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "En eski" })); // En yeni zaten 1. sırada
-    expect(screen.getByRole("status")).toHaveTextContent("zıt yönlerdir: önce seçtiğin (“En yeni”) uygulanır");
-    expect(within((screen.getByRole("checkbox", { name: "En eski" }).closest("li")) as HTMLElement).getByText("Etkisiz (zıt yön)")).toBeInTheDocument();
+    expect(screen.getByText(/En yeni ve En eski birlikte seçilemez/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" })); // En yeni 1., beğeni 2.
+    fireEvent.click(screen.getByRole("checkbox", { name: "En eski" }));
+    expect(screen.getByRole("checkbox", { name: "En yeni" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "En eski" })).toBeChecked();
+    const row = (name: string) => screen.getByRole("checkbox", { name }).closest("li") as HTMLElement;
+    expect(within(row("En eski")).getByText("1. sıra")).toBeInTheDocument();
+    expect(within(row("En fazla beğeni alan")).getByText("2. sıra")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Uygula" }));
-    expect(changes.at(-1)).toMatchObject({ sort: "NEWEST" });
+    expect(changes.at(-1)).toMatchObject({ sort: "OLDEST", thenBy: ["MOST_LIKED"] });
   });
 
-  it("'Uygula' bütün seçimi birlikte uygular, menüyü kapatır ve yeniden açınca seçimler ve numaralar korunur; arama korunur", () => {
+  it("'Uygula' bütün seçimi öncelik sırasıyla uygular, menüyü kapatır ve yeniden açınca seçimler ve numaralar korunur; arama korunur", () => {
     render(<Harness initial={{ ...emptyFilters, q: "harita" }} />);
     fireEvent.click(screen.getByRole("button", { name: /^Filtrele/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "En yeni" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "En yeni" })); // kaldır
+    fireEvent.click(screen.getByRole("checkbox", { name: "En fazla yeniden paylaşılan" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "En eski" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "En yeni" }));
     fireEvent.click(screen.getByRole("button", { name: "Uygula" }));
-    expect(changes.at(-1)).toMatchObject({ sort: "OLDEST", q: "harita" });
+    expect(changes.at(-1)).toMatchObject({ sort: "MOST_REPOSTED", thenBy: ["MOST_LIKED", "OLDEST"], q: "harita" });
     expect(screen.queryByRole("group", { name: "Filtrele" })).toBeNull();
     expect(screen.getByRole("button", { name: /^Filtrele/ })).toHaveTextContent("Filtrele");
 
     fireEvent.click(screen.getByRole("button", { name: /^Filtrele/ }));
-    expect(screen.getByRole("checkbox", { name: "En eski" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "En yeni" })).toBeChecked();
-    expect(within(screen.getByRole("checkbox", { name: "En eski" }).closest("li") as HTMLElement).getByText("1. sıra")).toBeInTheDocument();
-    expect(within(screen.getByRole("checkbox", { name: "En yeni" }).closest("li") as HTMLElement).getByText("2. sıra")).toBeInTheDocument();
+    const row = (name: string) => screen.getByRole("checkbox", { name }).closest("li") as HTMLElement;
+    expect(within(row("En fazla yeniden paylaşılan")).getByText("1. sıra")).toBeInTheDocument();
+    expect(within(row("En fazla beğeni alan")).getByText("2. sıra")).toBeInTheDocument();
+    expect(within(row("En eski")).getByText("3. sıra")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "En yeni" })).not.toBeChecked();
   });
 
-  it("API'nin sıralayamadığı ölçüt işaretlidir ama 'Uygula' bunu uygulamaz: hiçbir istek/filtre değişmez, seçim korunur, neden yazılır", () => {
+  it("dört ölçüt de uygulanır: API desteklemiyor uyarısı yoktur; tek ölçüt ikincil ölçüt bırakmaz", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Filtrele/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "En yeni" })); // kaldır
     fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" }));
     fireEvent.click(screen.getByRole("button", { name: "Uygula" }));
-    expect(changes).toHaveLength(0);
-    expect(screen.getByRole("alert")).toHaveTextContent("“En fazla beğeni alan” sıralaması API tarafında henüz desteklenmiyor");
-    expect(screen.getByRole("group", { name: "Filtrele" })).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "En fazla beğeni alan" })).toBeChecked();
-    // Seçim kaldırılınca uyarı kalkar ve uygulanabilir.
-    fireEvent.click(screen.getByRole("checkbox", { name: "En fazla beğeni alan" }));
     expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Uygula" }));
-    expect(changes.at(-1)).toMatchObject({ sort: "NEWEST" });
+    expect(changes.at(-1)).toMatchObject({ sort: "MOST_LIKED" });
+    expect(changes.at(-1)).not.toHaveProperty("thenBy");
+    expect(screen.getByRole("button", { name: /^Filtrele/ })).toHaveTextContent("1");
   });
 
   it("'Temizle' tüm seçimleri ve sıra numaralarını sıfırlar; sıralama En yeni olur", () => {

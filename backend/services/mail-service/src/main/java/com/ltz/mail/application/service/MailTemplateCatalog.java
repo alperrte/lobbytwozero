@@ -14,7 +14,8 @@ import com.ltz.mail.domain.enums.MailLocale;
 import com.ltz.mail.domain.enums.MailType;
 
 /**
- * Şablon kataloğu: her {@link MailType} x {@link MailLocale} için {@code mail/templates/<TÜR>.<dil>.mail} dosyasını açılışta
+ * Şablon kataloğu: dosyası olan her {@link MailType} x {@link MailLocale} için ({@code NOTICE} hariç)
+ * {@code mail/templates/<TÜR>.<dil>.mail} dosyasını açılışta
  * okur ve doğrular. Eksik ya da hatalı dosya uygulamanın açılmasını engeller (fail-fast); çalışma anında şablon aranmaz.
  * Şablon eklemek/değiştirmek için yalnız ilgili dosya düzenlenir; veritabanı ve migration gerekmez.
  */
@@ -25,6 +26,7 @@ public class MailTemplateCatalog {
 
     private final Map<MailType, Map<MailLocale, MailTemplateDefinition>> templates = new EnumMap<>(MailType.class);
 
+    /** Dosyası olan her tür ve dil için şablonu açılışta okuyup doğrular; {@code NOTICE} atlanır. */
     public MailTemplateCatalog() {
         for (MailType type : MailType.values()) {
             if (type.isDynamic()) {
@@ -39,10 +41,12 @@ public class MailTemplateCatalog {
         }
     }
 
+    /** Verilen tür ve dilin hazır şablonunu döner; {@code NOTICE} için çağrılmaz. */
     MailTemplateDefinition get(MailType type, MailLocale locale) {
         return templates.get(type).get(locale);
     }
 
+    /** Şablon dosyasını UTF-8 okur; dosya yoksa uygulamayı durduracak hata verir. */
     private static String read(String name) {
         ClassPathResource resource = new ClassPathResource(DIRECTORY + name);
         if (!resource.exists()) {

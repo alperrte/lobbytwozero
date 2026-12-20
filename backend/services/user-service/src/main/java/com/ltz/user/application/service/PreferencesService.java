@@ -26,6 +26,7 @@ public class PreferencesService {
     private final ProfileProvisioner provisioner;
     private final Clock clock;
 
+    /** Tercihleri döner; hiç kaydedilmediyse varsayılanlar. */
     @Transactional(readOnly = true)
     public PreferencesView get(UUID userId) {
         return PreferencesView.of(preferences.findById(userId).orElseGet(() -> UserPreferences.defaults(userId)));
@@ -81,6 +82,7 @@ public class PreferencesService {
         return locale;
     }
 
+    /** Komuttaki değerleri kayda uygular; bir şey değiştiyse {@code true}. */
     private static boolean apply(UserPreferences target, UpdatePreferencesCommand command, String locale, Instant now) {
         return target.apply(locale, command.theme(), command.reducedMotion(), command.compactLayout(), now);
     }

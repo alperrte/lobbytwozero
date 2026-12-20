@@ -20,6 +20,7 @@ public record SecurityNotificationMailRequest(
         @NotNull Instant occurredAt,
         @Pattern(regexp = "^(tr|en)$") String locale) {
 
+    /** Loga düşse bile alıcı adresi görünmesin diye gizler. */
     @Override
     public String toString() {
         return "SecurityNotificationMailRequest[idempotencyKey=" + idempotencyKey + ", type=" + type

@@ -64,6 +64,7 @@ public class AuthEvent extends LeasedDelivery {
         super(now, now);
     }
 
+    /** Hemen teslim edilecek olay satırı oluşturur. */
     public static AuthEvent pending(UUID eventId, UUID accountId, AuthEventType type, String value, String target,
                                     Instant now) {
         return pending(eventId, accountId, type, value, target, now, now);
@@ -86,10 +87,12 @@ public class AuthEvent extends LeasedDelivery {
         return event;
     }
 
+    /** Olay henüz teslim edilmedi mi. */
     public boolean isPending() {
         return status == AuthEventStatus.PENDING;
     }
 
+    /** Olayı teslim edildi olarak işaretler. */
     public void deliver(Instant now) {
         status = AuthEventStatus.DELIVERED;
         deliveredAt = now;

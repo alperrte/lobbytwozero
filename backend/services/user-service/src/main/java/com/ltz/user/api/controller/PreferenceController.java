@@ -35,11 +35,13 @@ public class PreferenceController {
     private final PreferencesService preferences;
     private final OnboardingService onboarding;
 
+    /** Kendi tercihlerimi (dil, tema, görünüm) döner. */
     @GetMapping(UserApiPaths.ME_PREFERENCES)
     public ResponseEntity<PreferencesResponse> preferences(@AuthenticationPrincipal Jwt token) {
         return noStore(PreferencesResponse.from(preferences.get(userId(token))));
     }
 
+    /** Tercihlerimi günceller. */
     @PutMapping(UserApiPaths.ME_PREFERENCES)
     public ResponseEntity<PreferencesResponse> updatePreferences(@AuthenticationPrincipal Jwt token,
                                                                  @Valid @RequestBody UpdatePreferencesRequest request) {
@@ -48,11 +50,13 @@ public class PreferenceController {
         return noStore(PreferencesResponse.from(preferences.update(userId(token), command)));
     }
 
+    /** İlk kurulum durumunu ve eksik adımları döner. */
     @GetMapping(UserApiPaths.ME_ONBOARDING)
     public ResponseEntity<OnboardingResponse> onboarding(@AuthenticationPrincipal Jwt token) {
         return noStore(OnboardingResponse.from(onboarding.status(userId(token))));
     }
 
+    /** İlk kurulum yanıtlarını kaydedip kurulumu tamamlar. */
     @PostMapping(UserApiPaths.ME_ONBOARDING_COMPLETE)
     public ResponseEntity<OnboardingResponse> completeOnboarding(@AuthenticationPrincipal Jwt token,
                                                                  @Valid @RequestBody CompleteOnboardingRequest request) {
@@ -61,10 +65,12 @@ public class PreferenceController {
         return noStore(OnboardingResponse.from(onboarding.complete(userId(token), command)));
     }
 
+    /** Token'ın {@code sub} değerinden kullanıcı kimliğini çıkarır. */
     private static UUID userId(Jwt token) {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Yanıtı {@code Cache-Control: no-store} ile sarar (kişisel veri önbelleğe alınmaz). */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

@@ -28,11 +28,13 @@ public class AccessTokenCookieFilter extends OncePerRequestFilter {
     private final String accessCookieName;
     private final RequestMatcher publicEndpoints;
 
+    /** Çerez adını ve public uçları alır. */
     public AccessTokenCookieFilter(String accessCookieName, RequestMatcher publicEndpoints) {
         this.accessCookieName = accessCookieName;
         this.publicEndpoints = publicEndpoints;
     }
 
+    /** Uygunsa çerezdeki token'ı Authorization başlığı gibi sunar. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -43,20 +45,24 @@ public class AccessTokenCookieFilter extends OncePerRequestFilter {
         chain.doFilter(translate ? new BearerRequest(request, BEARER_PREFIX + cookie.getValue()) : request, response);
     }
 
+    /** Authorization başlığı eklenmiş istek sarmalayıcısı. */
     private static final class BearerRequest extends HttpServletRequestWrapper {
 
         private final String authorization;
 
+        /** İsteği ve eklenecek başlık değerini alır. */
         BearerRequest(HttpServletRequest request, String authorization) {
             super(request);
             this.authorization = authorization;
         }
 
+        /** Authorization için eklenen değeri döner. */
         @Override
         public String getHeader(String name) {
             return HttpHeaders.AUTHORIZATION.equalsIgnoreCase(name) ? authorization : super.getHeader(name);
         }
 
+        /** Authorization için eklenen değeri liste olarak döner. */
         @Override
         public Enumeration<String> getHeaders(String name) {
             return HttpHeaders.AUTHORIZATION.equalsIgnoreCase(name)

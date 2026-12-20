@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useRunDetail } from "../../hooks/use-runs";
@@ -15,7 +15,7 @@ export function RunDetailScreen({ runId }: { runId: string }) {
   const t = useTranslations("Recommendation.history");
   const headingId = useId();
   const detail = useRunDetail(runId);
-  const back = <Link href="/for-you/history" className={hardwareButtonClass({ variant: "ghost", size: "compact" })}><Icon name="chevron" className="size-4 rotate-90 rtl:-rotate-90" />{t("back")}</Link>;
+  const back = <Link href="/for-you/history" className={ovalButtonClass({ variant: "ghost", size: "compact" })}><Icon name="chevron" className="size-4 rotate-90 rtl:-rotate-90" />{t("back")}</Link>;
 
   if (detail.error && errorStatus(detail.error) === 404) {
     return <RecommendationEmpty icon="clock" title={t("notFoundTitle")} description={t("notFoundDescription")}>{back}</RecommendationEmpty>;

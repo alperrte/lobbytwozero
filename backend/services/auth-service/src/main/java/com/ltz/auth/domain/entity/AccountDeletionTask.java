@@ -62,10 +62,12 @@ public class AccountDeletionTask extends LeasedDelivery {
         return task;
     }
 
+    /** Görev henüz onaylanmadı mı. */
     public boolean isPending() {
         return status == DeletionTaskStatus.PENDING;
     }
 
+    /** Servis silmeyi onayladı; görev kapanır. */
     public void confirm(Instant now) {
         status = DeletionTaskStatus.CONFIRMED;
         confirmedAt = now;

@@ -25,6 +25,7 @@ import com.ltz.user.IntegrationTestSupport;
  */
 class PrivacyDecisionTest extends IntegrationTestSupport {
 
+    /** Yansıma güvenilir değilken ayar döner ama başkasına izin verilmez. */
     @Test
     void yansimaGuvenilmezkenAyarDonerAmaIzinVerilmez() throws Exception {
         UUID owner = newUser();
@@ -41,6 +42,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.decisions[1].setting").value("FRIENDS"));
     }
 
+    /** Sahip kendi bölümünü ayardan bağımsız görür. */
     @Test
     void sahipKendiBolumunuHerZamanGorur() throws Exception {
         UUID owner = newUser();
@@ -52,6 +54,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.decisions[0].setting").value("PRIVATE"));
     }
 
+    /** Karar istenen alanın ayarını kullanır; kapalı hesap {@code PRIVATE} sayılır. */
     @Test
     void alanaGoreAyarVeKapaliHesapPrivate() throws Exception {
         UUID owner = newUser();
@@ -69,6 +72,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
         decide("hardware-service", null, "PERFORMANCE", List.of(owner)).andExpect(jsonPath("$.decisions[0].setting").value("FRIENDS"));
     }
 
+    /** Yinelenen sahipler bir kez ve istek sırasıyla döner. */
     @Test
     void yinelenenSahiplerBirKezIstekSirasiylaDoner() throws Exception {
         UUID first = newUser();
@@ -82,6 +86,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik ve yetki
 
+    /** İzinli olmayan servis ya da yanlış kapsam {@code 403} alır. */
     @Test
     void izinliOlmayanServis403KapsamYoksa403() throws Exception {
         decide("community-service", null, "LIBRARY", List.of(newUser())).andExpect(status().isForbidden());
@@ -90,6 +95,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
                 .andExpect(status().isForbidden());
     }
 
+    /** Kullanıcı token'ı ve token'sız istek {@code 401} alır. */
     @Test
     void kullaniciTokeniVeTokensiz401() throws Exception {
         String body = body(null, "LIBRARY", List.of(newUser()));
@@ -99,6 +105,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Liste boyutu, alan adı ve eksik gövde doğrulanır. */
     @Test
     void dogrulama400() throws Exception {
         List<UUID> tooMany = Collections.nCopies(101, UUID.randomUUID());
@@ -109,6 +116,7 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
         perform(serviceToken("svc:social-service", "privacy:read"), "{\"ownerIds\":[]}").andExpect(status().isBadRequest());
     }
 
+    /** Karar ucu GET ile açılmaz. */
     @Test
     void getIleAcilmaz() throws Exception {
         mockMvc.perform(get(InternalApiPaths.PRIVACY_DECISIONS).header(HttpHeaders.AUTHORIZATION,
@@ -117,20 +125,24 @@ class PrivacyDecisionTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Verilen servis adına karar ister. */
     protected ResultActions decide(String caller, UUID viewer, String field, List<UUID> owners) throws Exception {
         return perform(serviceToken("svc:" + caller, "privacy:read"), body(viewer, field, owners));
     }
 
+    /** Verilen token ve gövdeyle karar ucunu çağırır. */
     private ResultActions perform(String token, String body) throws Exception {
         return mockMvc.perform(post(InternalApiPaths.PRIVACY_DECISIONS)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Verilen özne ve kapsamla servis token'ı imzalar. */
     private static String serviceToken(String subject, String scope) {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, serviceClaims(subject, scope).build());
     }
 
+    /** Karar isteğinin JSON gövdesini kurar. */
     private static String body(UUID viewer, String field, List<UUID> owners) {
         String ids = owners.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
         String viewerJson = viewer == null ? "null" : "\"" + viewer + "\"";

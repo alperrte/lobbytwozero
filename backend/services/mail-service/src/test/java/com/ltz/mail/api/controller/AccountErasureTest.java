@@ -13,10 +13,14 @@ import org.springframework.http.MediaType;
 
 import com.ltz.mail.IntegrationTestSupport;
 
+/**
+ * Hesap verisi silme ucunun entegrasyon testleri: yalnız ilgili hesabın silinmesi, tekrar çağrı ve yetki denetimi.
+ */
 class AccountErasureTest extends IntegrationTestSupport {
 
     private static final String PATH = "/internal/v1/accounts/{accountId}";
 
+    /** Hesaba bekleyen bir mail kaydı ve bir deneme satırı ekler. */
     private void seed(UUID account, UUID key) {
         jdbc.update("""
                 insert into mail_messages (id, idempotency_key, request_hash, type, recipient_user_id, recipient_email,
@@ -31,6 +35,7 @@ class AccountErasureTest extends IntegrationTestSupport {
                 values (?, ?, 1, now(), 'TRANSIENT_FAILURE', 5)""", UUID.randomUUID(), messageId);
     }
 
+    /** Silme yalnız o hesabın kuyruğunu ve deneme geçmişini kaldırır; başka hesabınkine dokunmaz. */
     @Test
     void erasesQueueAndHistoryOfOnlyThatAccount() throws Exception {
         UUID account = newAccount();
@@ -49,6 +54,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("select count(*) from mail_delivery_attempts", Integer.class)).isEqualTo(1);
     }
 
+    /** Hesap silindikten sonra gelen Auth maili {@code 202} alır ama kaydedilmez. */
     @Test
     void authMailArrivingAfterErasureIsAcceptedButNotStored() throws Exception {
         UUID account = newAccount();
@@ -64,6 +70,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(messageCount()).isZero();
     }
 
+    /** Silinecek veri olmasa da tekrar tekrar {@code 204} döner. */
     @Test
     void isIdempotentAndSucceedsWithoutData() throws Exception {
         UUID account = newAccount();
@@ -74,6 +81,10 @@ class AccountErasureTest extends IntegrationTestSupport {
         }
     }
 
+    /**
+     * Token'sız, kullanıcı token'lı, yanlış kapsamlı, başka hesaba ait token'lı ve geçersiz kimlikli istekler
+     * reddedilir, veri silinmez.
+     */
     @Test
     void rejectsWrongCallerScopeAccountAndTokenType() throws Exception {
         UUID account = newAccount();

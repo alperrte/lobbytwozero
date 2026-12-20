@@ -34,6 +34,7 @@ import com.nimbusds.jwt.SignedJWT;
 
 import jakarta.servlet.http.Cookie;
 
+/** Google ile giriş ve kayıt akışının güvenlik kurallarını sahte sağlayıcıyla doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class GoogleLoginTest extends ExternalProviderTestSupport {
@@ -41,11 +42,13 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
     @Autowired
     private RecordingMailPortConfiguration.RecordingMailPort mailPort;
 
+    /** Sahte sağlayıcının durumunu sıfırlar. */
     @BeforeEach
     void resetProviders() {
         PROVIDERS.reset();
     }
 
+    /** Başlangıç PKCE, state, nonce ve güvenli state çereziyle yönlendirir; state özet olarak saklanır. */
     @Test
     void baslangicPkceStateNonceVeHttpOnlyStateCookieIleYonlendirir() throws Exception {
         MvcResult result = mockMvc.perform(get(AuthApiPaths.GOOGLE_START)).andExpect(status().isFound()).andReturn();
@@ -64,6 +67,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 Integer.class, query.get("state"))).as("state is stored only as hash").isEqualTo(1);
     }
 
+    /** İlk girişte hesap, ancak kullanıcı adı seçilince açılır; PKCE doğrulanır ve sırlar loga yazılmaz. */
     @Test
     void ilkGirisHesapAcmazKullaniciAdiSecilinceHesapVeOturumOlusurPkceDogrulanirSirlarLogaYazilmaz(CapturedOutput output)
             throws Exception {
@@ -121,6 +125,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(mailPort.notificationsTo(email)).hasSize(1);
     }
 
+    /** Kayıt token'ı tek kullanımlıktır; sahte veya süresi dolmuş token reddedilir. */
     @Test
     void kayitTokeniTekKullanimlikSahteyaDaSuresiDolmusTokenReddedilirIkinciHesapAcilmaz() throws Exception {
         String email = uniqueEmail();
@@ -140,6 +145,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 .andExpect(jsonPath("$.code").value("REGISTRATION_TOKEN_INVALID"));
     }
 
+    /** Kullanıcı adı çakışması veya yasaklı ad token'ı harcamaz. */
     @Test
     void kullaniciAdiCakismasi409VerirTokenTuketilmezBaskaAdlaDevamEdilir() throws Exception {
         String taken = uniqueUsername();
@@ -158,6 +164,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(accountCount(email)).isEqualTo(1);
     }
 
+    /** E-posta ve sağlayıcı kimliği istemciden alınmaz; sunucudaki Google kaydı kullanılır. */
     @Test
     void gecersizKullaniciAdiVeIstemcidenGelenEpostaYaDaSaglayiciKimligiReddedilirHesapSunucuVerisiyleAcilir() throws Exception {
         String email = uniqueEmail();
@@ -185,6 +192,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 + "and provider = 'GOOGLE'", String.class, accountId(email))).isEqualTo(subject);
     }
 
+    /** Kayıt tamamlama CSRF token'ı olmadan hesap açmaz. */
     @Test
     void kayitTamamlamaCsrfKorumalidirAcikOrijinliIstekHesapAcmaz() throws Exception {
         String email = uniqueEmail();
@@ -196,6 +204,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** Kayıtlı Google kullanıcısı ikinci girişte doğrudan girer. */
     @Test
     void mevcutGoogleKullanicisiIkinciGiristeKullaniciAdiSorulmadanDogrudanGirer() throws Exception {
         String subject = "g-" + uniqueSuffix();
@@ -211,6 +220,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 Integer.class, subject)).isEqualTo(1);
     }
 
+    /** Otomatik kullanıcı adlı eski Google hesabı aynen giriş yapar. */
     @Test
     void eskiOtomatikAdliGoogleHesabiBozulmazVeDogrudanGirer() throws Exception {
         String subject = "g-" + uniqueSuffix();
@@ -231,6 +241,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 .isEqualTo(legacyName);
     }
 
+    /** State tek kullanımlıktır ve çereze bağlıdır. */
     @Test
     void stateTekKullanimlikVeCookieyeBagliDir() throws Exception {
         Started started = start(AuthApiPaths.GOOGLE_START);
@@ -247,9 +258,11 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 .isEqualTo("error=EXTERNAL_AUTH_FAILED");
     }
 
+    /** Geçersiz id_token çeşitlerinin hiçbiri hesap açmaz. */
     @Test
     void gecersizIdTokenlarReddedilirHesapOlusmaz() throws Exception {
         KeyPair attacker = newKeyPair();
+        /** Geçersiz token senaryosu: adı ve token üreticisi. */
         record Case(String name, TokenFactory token) {
         }
         List<Case> cases = List.of(
@@ -278,6 +291,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(jdbc.queryForObject("select count(*) from accounts", Integer.class)).isEqualTo(accountsBefore);
     }
 
+    /** Token ucu hatası başarısız giriş sayılır. */
     @Test
     void tokenUcuHatasiBasarisizGirisSayilir() throws Exception {
         Started started = start(AuthApiPaths.GOOGLE_START);
@@ -286,6 +300,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(fragment(callback("code-" + uniqueSuffix(), started))).isEqualTo("error=EXTERNAL_AUTH_FAILED");
     }
 
+    /** Kullanıcı Google'da erişimi reddederse giriş başarısız olur. */
     @Test
     void saglayiciErisimiReddetmisseKodYoktur() throws Exception {
         Started started = start(AuthApiPaths.GOOGLE_START);
@@ -296,6 +311,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(fragment(result)).isEqualTo("error=EXTERNAL_AUTH_FAILED");
     }
 
+    /** Doğrulanmamış e-postayla yeni hesap açılmaz. */
     @Test
     void dogrulanmamisEpostaylaYeniHesapAcilmaz() throws Exception {
         String email = uniqueEmail();
@@ -304,6 +320,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(accountCount(email)).isZero();
     }
 
+    /** Kayıtlı e-posta sessizce birleştirilmez; bağlama gerekir. */
     @Test
     void kayitliEpostaSessizceBirlestirilmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -319,6 +336,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(securityEventCount(accountId, "EXTERNAL_LINK_CONFLICT")).isEqualTo(1);
     }
 
+    /** Askıdaki veya 2FA kurmamış yönetici hesabına oturum verilmez. */
     @Test
     void bagliHesapAskidaysaVeyaZorunluRoldeTotpYoksaOturumVerilmez() throws Exception {
         String suspendedSubject = "g-" + uniqueSuffix();
@@ -342,6 +360,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         assertThat(adminResult.getResponse().getCookie(ACCESS_COOKIE)).isNull();
     }
 
+    /** Eşzamanlı ilk girişlerden yalnız bir hesap oluşur. */
     @Test
     void eszamanliIlkGirislerdenYalnizBirHesapOlusur() throws Exception {
         String subject = "g-" + uniqueSuffix();
@@ -369,6 +388,7 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
                 Integer.class, subject)).isEqualTo(1);
     }
 
+    /** Aynı token'la eşzamanlı tamamlamalardan yalnız bir hesap oluşur. */
     @Test
     void ayniTokenlaEszamanliTamamlamadaYalnizBirHesapOlusur() throws Exception {
         String email = uniqueEmail();
@@ -386,11 +406,13 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         completeExternal(AuthApiPaths.GOOGLE_COMPLETE, token, username).andExpect(status().isOk());
     }
 
+    /** Callback'in kayıt token'ı döndürdüğünü doğrulayıp token'ı alır. */
     private String registrationToken(MvcResult callbackResult) {
         assertThat(fragment(callbackResult)).startsWith("status=registration_required&provider=google&token=");
         return fragmentValue(callbackResult, "token");
     }
 
+    /** Akışı başlatır ve sahte sağlayıcı dönüşünü tamamlar. */
     private MvcResult completeLogin(String subject, String email, boolean emailVerified) throws Exception {
         Started started = start(AuthApiPaths.GOOGLE_START);
         String code = "code-" + uniqueSuffix();
@@ -398,10 +420,12 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         return callback(code, started);
     }
 
+    /** Başlatılan akışın state ve çereziyle callback'i çağırır. */
     private MvcResult callback(String code, Started started) throws Exception {
         return callbackWithState(code, started.state(), started.stateCookie());
     }
 
+    /** Callback'i verilen state ve çerezle (çerez yoksa çerezsiz) çağırır. */
     private MvcResult callbackWithState(String code, String state, Cookie stateCookie) throws Exception {
         var request = get(AuthApiPaths.GOOGLE_CALLBACK).param("code", code).param("state", state);
         if (stateCookie != null) {
@@ -410,13 +434,16 @@ class GoogleLoginTest extends ExternalProviderTestSupport {
         return mockMvc.perform(request).andExpect(status().isFound()).andReturn();
     }
 
+    /** PKCE S256 özetini hesaplar. */
     private static String s256(String verifier) throws Exception {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
     }
 
+    /** Verilen nonce ile id_token üreten test arayüzü. */
     @FunctionalInterface
     private interface TokenFactory {
+        /** Nonce değerine göre token üretir. */
         String create(String nonce) throws Exception;
     }
 

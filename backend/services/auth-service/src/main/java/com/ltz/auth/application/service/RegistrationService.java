@@ -66,6 +66,7 @@ public class RegistrationService {
         emailVerificationService.dispatch(mail);
     }
 
+    /** Bekleyen hesabı ve doğrulama kodunu tek işlemde oluşturur. */
     private VerificationCodeMail createPendingAccount(String email, String username, String passwordHash) {
         Role initialRole = roleRepository.findByCode(INITIAL_ROLE)
                 .orElseThrow(() -> new IllegalStateException(missingRoleSeed(INITIAL_ROLE)));
@@ -77,6 +78,7 @@ public class RegistrationService {
         return emailVerificationService.issueCode(account, now);
     }
 
+    /** Kullanıcı adı çakışmasını hataya çevirir; e-posta çakışmasını yalnız olay olarak yazar. */
     private void handleUniqueViolation(DataIntegrityViolationException exception, String email) {
         String constraint = violatedConstraint(exception);
         if (USERNAME_UNIQUE_CONSTRAINT.equalsIgnoreCase(constraint)) {

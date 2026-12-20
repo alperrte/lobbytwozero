@@ -16,6 +16,7 @@ public class SecurityNotificationWorker {
 
     private final SecurityNotificationRelay relay;
 
+    /** Vadesi gelen bildirimleri teslim eder. */
     @Scheduled(fixedDelayString = "${ltz.auth.notifications.poll-interval}")
     void run() {
         relay.processDue();

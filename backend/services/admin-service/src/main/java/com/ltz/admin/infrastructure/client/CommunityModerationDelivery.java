@@ -75,7 +75,8 @@ public class CommunityModerationDelivery {
             var response = community.post().uri("/internal/events")
                     .headers(headers -> headers.setBearerAuth(token.accessToken()))
                     .body(new Event(pending.id(), "ModerationActionTaken", 1, pending.createdAt(),
-                            "admin-service", pending.postId(), new Payload("POST", pending.postId(), pending.action())))
+                            "admin-service", pending.targetId(),
+                            new Payload(pending.targetType(), pending.targetId(), pending.action())))
                     .retrieve().body(EventResponse.class);
             if (response != null && pending.id().equals(response.eventId())
                     && ("PROCESSED".equals(response.outcome()) || "DUPLICATE".equals(response.outcome()))) {

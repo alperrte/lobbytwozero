@@ -20,7 +20,7 @@
 .hardwareVisual--detail .hardwareVisual__notice { bottom: 12px; inset-inline-end: 20px; font-size: 10px; }
 .hardwareVisual--compact .hardwareVisual__image, .hardwareVisual--category .hardwareVisual__image { padding: 0; }
 .hardwareVisual--category { width: 66px; height: 44px; flex: none; }
-.ltzCatalog_category .hardwareVisual--category { transition: transform 380ms cubic-bezier(.22,1,.36,1); }
+.ltzCatalog_category .hardwareVisual--category { transition: transform var(--ltz-motion-emphasis) var(--ltz-motion-emphasis-easing); }
 .ltzCatalog_category[aria-pressed="true"] .hardwareVisual--category { transform: scale(1.14); }
 @media (prefers-reduced-motion: reduce) { .ltzCatalog_category .hardwareVisual--category { transition: none; } }
 .hardwareVisual--compact { width: 64px; height: 44px; flex: none; }

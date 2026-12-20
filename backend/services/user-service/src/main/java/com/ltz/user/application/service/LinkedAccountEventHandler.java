@@ -28,6 +28,7 @@ class LinkedAccountEventHandler {
     private final LinkedAccountRepository accounts;
     private final ProfileProvisioner provisioner;
 
+    /** Dış hesap bağlandı olayını yansıtır; başka hesapta etkin olan kimlik reddedilir. */
     void linked(IncomingEvent event, Instant now) {
         UUID accountId = accountId(event);
         Optional<LinkedProvider> provider = provider(event);
@@ -46,6 +47,7 @@ class LinkedAccountEventHandler {
         accounts.upsertLinked(UUID.randomUUID(), accountId, provider.get().name(), subject, event.occurredAt());
     }
 
+    /** Dış hesap bağlantısı kaldırıldı olayını yansıtır. */
     void unlinked(IncomingEvent event, Instant now) {
         UUID accountId = accountId(event);
         Optional<LinkedProvider> provider = provider(event);
@@ -58,6 +60,7 @@ class LinkedAccountEventHandler {
         accounts.upsertUnlinked(UUID.randomUUID(), accountId, provider.get().name(), event.occurredAt());
     }
 
+    /** Yükteki hesap kimliğini okur ve zarftakiyle aynı olduğunu denetler. */
     private static UUID accountId(IncomingEvent event) {
         UUID accountId = EventPayload.uuid(event.payload(), "accountId");
         if (!accountId.equals(event.aggregateId())) {
@@ -66,6 +69,7 @@ class LinkedAccountEventHandler {
         return accountId;
     }
 
+    /** Sağlayıcı adını çözer; desteklenmeyen sağlayıcıyı loglayıp boş döner. */
     private static Optional<LinkedProvider> provider(IncomingEvent event) {
         Optional<LinkedProvider> provider = LinkedProvider.parse(EventPayload.text(event.payload(), "provider"));
         if (provider.isEmpty()) {

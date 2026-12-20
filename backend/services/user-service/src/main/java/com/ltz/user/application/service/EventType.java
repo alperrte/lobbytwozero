@@ -26,6 +26,7 @@ enum EventType {
         static final String AUTH = "auth-service";
         static final String SOCIAL = "social-service";
 
+        /** Yalnız sabit tutar; nesnesi oluşturulmaz. */
         private Producers() {
         }
     }
@@ -33,15 +34,18 @@ enum EventType {
     private final String eventName;
     private final String producer;
 
+    /** Olay adını ve tek geçerli üreticisini bağlar. */
     EventType(String eventName, String producer) {
         this.eventName = eventName;
         this.producer = producer;
     }
 
+    /** Bu olayı yayınlayabilecek servisin adı. */
     String producer() {
         return producer;
     }
 
+    /** Gelen olay adının karşılığını arar; ilgilenilmeyen olayda boş döner. */
     static Optional<EventType> find(String eventName) {
         for (EventType type : values()) {
             if (type.eventName.equals(eventName)) {

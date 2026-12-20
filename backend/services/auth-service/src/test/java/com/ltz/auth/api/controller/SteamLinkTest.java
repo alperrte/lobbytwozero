@@ -41,6 +41,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
     private static final String STEAM_ID_PREFIX = "https://steamcommunity.com/openid/id/";
     private static final String WRONG_PASSWORD = "yanlis-parola-yanlis-parola";
 
+    /** Bağlama olaylarının kuyruğa yazılması için user olay hedefini tanımlar. */
     @DynamicPropertySource
     static void eventTarget(DynamicPropertyRegistry registry) {
         // Olay satırları yazılsın (aktarıcı testlerde elle tetiklenir).
@@ -50,6 +51,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
     @Autowired
     private AuthDataEraser dataEraser;
 
+    /** Her testten önce sahte sağlayıcıyı sıfırlar. */
     @BeforeEach
     void resetProviders() {
         PROVIDERS.reset();
@@ -57,6 +59,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
 
     // ---- Başlatma: yeniden doğrulama ve hesaba bağlı akış ----
 
+    /** Bağlama başlatmak yeniden doğrulama ister ve Steam'e hesaba bağlı state ile yönlendirir. */
     @Test
     void baslatmaYenidenDogrulamaIsterSteamaHesabaBagliYonlendirir() throws Exception {
         UUID account = newAccount();
@@ -86,6 +89,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
                 stateCookie.getValue())).as("state düz metin saklanmaz, yalnız özeti").isZero();
     }
 
+    /** Parolasız hesap ve zaten Steam bağlı hesap bağlama başlatamaz. */
     @Test
     void parolasizHesapVeZatenSteamBagliHesapBaglamayaBaslayamaz() throws Exception {
         UUID passwordless = newAccount();
@@ -100,6 +104,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         assertThat(linkFlowCount(linked)).isZero();
     }
 
+    /** TOTP etkinse ikinci faktör zorunludur. */
     @Test
     void totpEtkinseIkinciFaktorZorunludur() throws Exception {
         UUID account = newAccount();
@@ -118,6 +123,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
 
     // ---- Tamamlama ----
 
+    /** Başarılı bağlama kimliği yazar, olayı kuyruğa koyar ve Steam ile girişi açar. */
     @Test
     void basariliBaglamaKimligiYazarOlayiKuyrugaKoyarVeSteamGirisiAcilir() throws Exception {
         UUID account = newAccount();
@@ -145,6 +151,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         assertThat(fragment(loggedIn)).isEqualTo("status=authenticated");
     }
 
+    /** State çerezsiz, başka tarayıcıdan veya ikinci kez kullanılamaz. */
     @Test
     void ayniStateIkinciKezVeCerezsizVeBaskaCerezleKullanilamaz() throws Exception {
         UUID account = newAccount();
@@ -163,6 +170,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isEqualTo(1);
     }
 
+    /** Giriş ve bağlama state'leri birbirinin yerine geçmez. */
     @Test
     void girisVeBaglamaStateleriBirbirininYerineGecmez() throws Exception {
         UUID account = newAccount();
@@ -179,6 +187,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         assertThat(identityCount(account)).isZero();
     }
 
+    /** Başka hesapta bağlı Steam kimliği reddedilir, mevcut bağ korunur. */
     @Test
     void baskaHesaptaBagliSteamKimligiReddedilirMevcutBagKorunur() throws Exception {
         UUID owner = newAccount();
@@ -196,6 +205,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         assertThat(outbox(attacker)).isEmpty();
     }
 
+    /** Steam imzası geçersizse hesap bağlanmaz. */
     @Test
     void steamImzasiGecersizseBaglanmaz() throws Exception {
         UUID account = newAccount();
@@ -210,6 +220,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
 
     // ---- Kaldırma ----
 
+    /** Kullanıcının bağlantıyı kaldırabileceği bir uç yoktur. */
     @Test
     void kullaniciTarafiKaldirmaUcuYokBagliKimlikKalir() throws Exception {
         UUID account = newAccount();
@@ -225,6 +236,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
 
     // ---- Hesap silme ----
 
+    /** Silme onayı ve silme tamamlanması bekleyen bağlama akışlarını temizler. */
     @Test
     void hesapSilmeVeSilmeOnayiBekleyenBaglamaAkislariniTemizler() throws Exception {
         UUID onayda = newAccount();
@@ -241,14 +253,17 @@ class SteamLinkTest extends ExternalProviderTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Aktif bir test hesabı oluşturur. */
     private UUID newAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Parolayla yeniden doğrulama gövdesi üretir. */
     private static String reauth(String password) {
         return "{\"password\":\"%s\"}".formatted(password);
     }
 
+    /** Bağlama başlatma isteği gönderir. */
     private ResultActions linkStart(String bearer, String body) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.STEAM_LINK_START).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
@@ -261,14 +276,17 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         return new LinkStart(cookie.getValue(), cookie);
     }
 
+    /** Başlatılan bağlama akışının state değeri ve çerezi. */
     private record LinkStart(String state, Cookie stateCookie) {
     }
 
+    /** Verilen Steam kimliğini hesaba baştan sona bağlar. */
     private MvcResult linkSteam(UUID account, String steamId) throws Exception {
         LinkStart started = startLink(account);
         return callback(started.state(), steamId, started.stateCookie());
     }
 
+    /** Bağlama geri dönüşünü çağırır; çerez verilmezse çerezsiz gider. */
     private MvcResult callback(String state, String steamId, Cookie stateCookie) throws Exception {
         MockHttpServletRequestBuilder request = callbackRequest(AuthApiPaths.STEAM_LINK_CALLBACK, state, steamId);
         if (stateCookie != null) {
@@ -277,6 +295,7 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         return mockMvc.perform(request).andExpect(status().isFound()).andReturn();
     }
 
+    /** Sahte Steam'in imzalı geri dönüş isteğini kurar. */
     private MockHttpServletRequestBuilder callbackRequest(String path, String state, String steamId) {
         Map<String, String[]> params = new LinkedHashMap<>();
         params.put("state", new String[]{state});
@@ -296,24 +315,29 @@ class SteamLinkTest extends ExternalProviderTestSupport {
         return request;
     }
 
+    /** Hesaba doğrudan veritabanından Steam kimliği ekler. */
     private void insertSteamIdentity(UUID account, String steamId) {
         jdbc.update("insert into external_identities (id, account_id, provider, provider_subject, linked_at) "
                 + "values (gen_random_uuid(), ?, 'STEAM', ?, now())", account, steamId);
     }
 
+    /** Hesabın bağlama akışı sayısını döner. */
     private int linkFlowCount(UUID account) {
         return jdbc.queryForObject("select count(*) from oauth_link_flows where account_id = ?", Integer.class, account);
     }
 
+    /** Hesabın dış kimlik sayısını döner. */
     private int identityCount(UUID account) {
         return jdbc.queryForObject("select count(*) from external_identities where account_id = ?", Integer.class, account);
     }
 
+    /** Hesabın kuyruktaki olaylarını döner. */
     private List<Map<String, Object>> outbox(UUID account) {
         return jdbc.queryForList("select event_type, payload_value, target from auth_event_outbox where account_id = ? "
                 + "order by created_at, event_type", account);
     }
 
+    /** Rastgele bir SteamID üretir. */
     private static String newSteamId() {
         return "7656119" + String.format("%010d", Math.abs(UUID.randomUUID().getMostSignificantBits()) % 10_000_000_000L);
     }

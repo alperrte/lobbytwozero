@@ -75,7 +75,7 @@ describe("CatalogScreen: araç çubuğu ve aşağı açılan filtre paneli", () 
 
   it("araç çubuğu Filtreler düğmesini, aramayı ve görünüm seçiciyi tek satırda sunar", () => {
     show();
-    const bar = screen.getByTestId("hardware-toolbar");
+    const bar = screen.getByTestId("filter-toolbar");
     expect(bar.querySelector("button[aria-controls=catalog-filter-panel]")).not.toBeNull();
     expect(screen.getByRole("searchbox", { name: "Model ara" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Görünüm" })).toBeInTheDocument();

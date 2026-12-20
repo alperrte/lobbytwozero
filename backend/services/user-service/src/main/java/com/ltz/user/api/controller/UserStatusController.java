@@ -29,6 +29,7 @@ public class UserStatusController {
 
     private final UserStatusService statuses;
 
+    /** Verilen hesapların kullanılabilir olup olmadığını döner (Messaging ve Social için). */
     @PostMapping(InternalApiPaths.USER_STATUS)
     public ResponseEntity<UserStatusResponse> status(@Valid @RequestBody UserStatusRequest request,
                                                      @AuthenticationPrincipal Jwt token) {

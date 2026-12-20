@@ -45,6 +45,7 @@ public class OAuthLinkFlow {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Hesaba bağlı yeni kimlik bağlama akışı oluşturur. */
     public static OAuthLinkFlow start(String stateHash, UUID accountId, ExternalProvider provider, Instant now,
                                       Instant expiresAt) {
         OAuthLinkFlow flow = new OAuthLinkFlow();

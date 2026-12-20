@@ -13,6 +13,7 @@ import com.ltz.user.TestImages;
 /** GIF yapı doğrulaması ve temizliği (çözme yapılmaz). */
 class GifSanitizerTest {
 
+    /** Yorum bloğu atılır; döngü bloğu ve kare sayısı korunur. */
     @Test
     void yorumBlokuAtilirDongBloguVeKareSayisiKorunur() {
         byte[] gif = TestImages.gif(3, true, 32, 16);
@@ -27,6 +28,7 @@ class GifSanitizerTest {
         assertThat(result.bytes()).hasSize(gif.length - 9); // yorum bloğu: 2 + 1 + 5 + 1 bayt
     }
 
+    /** Atılacak bloğu olmayan GIF değişmez. */
     @Test
     void yorumsuzGifAyniKalir() {
         byte[] gif = TestImages.gif(1, false, 8, 8);
@@ -34,6 +36,7 @@ class GifSanitizerTest {
         assertThat(GifSanitizer.sanitize(gif, 100).bytes()).isEqualTo(gif);
     }
 
+    /** {@code NETSCAPE2.0} dışındaki uygulama bloğu atılır. */
     @Test
     void bilinmeyenUygulamaBloguAtilir() {
         byte[] gif = TestImages.gif(1, false, 8, 8);
@@ -51,6 +54,7 @@ class GifSanitizerTest {
         assertThat(result.bytes()).isEqualTo(gif);
     }
 
+    /** Kare sınırı aşılınca reddedilir. */
     @Test
     void kareSiniriAsilirsaReddedilir() {
         assertThat(GifSanitizer.sanitize(TestImages.gif(100, false, 8, 8), 100).frames()).isEqualTo(100);
@@ -58,6 +62,7 @@ class GifSanitizerTest {
                 .isInstanceOf(GifSanitizer.InvalidGifException.class);
     }
 
+    /** Kesik ve tanınmayan yapılar reddedilir. */
     @Test
     void bozukYapilarReddedilir() {
         byte[] valid = TestImages.gif(1, false, 8, 8);
@@ -77,6 +82,7 @@ class GifSanitizerTest {
                 .isInstanceOf(GifSanitizer.InvalidGifException.class);
     }
 
+    /** Karesi ya da boyutu olmayan GIF reddedilir. */
     @Test
     void karesizVeSifirBoyutluGifReddedilir() {
         assertThatThrownBy(() -> GifSanitizer.sanitize(TestImages.gif(0, false, 8, 8), 100))
@@ -85,6 +91,7 @@ class GifSanitizerTest {
                 .isInstanceOf(GifSanitizer.InvalidGifException.class);
     }
 
+    /** Yalnız {@code GIF87a} ve {@code GIF89a} imzası kabul edilir. */
     @Test
     void imzaDenetimi() {
         assertThat(GifSanitizer.hasGifSignature(TestImages.gif(1, false, 1, 1))).isTrue();
@@ -93,6 +100,7 @@ class GifSanitizerTest {
         assertThat(GifSanitizer.hasGifSignature(new byte[] {'G', 'I'})).isFalse();
     }
 
+    /** Sonuç kaydı dizi kimliğine değil içeriğe göre karşılaştırılır. */
     @Test
     void resultComparesByContentNotByArrayIdentity() {
         byte[] gif = TestImages.gif(2, false, 8, 8);

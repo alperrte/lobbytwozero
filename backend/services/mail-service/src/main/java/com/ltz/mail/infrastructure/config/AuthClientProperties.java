@@ -15,10 +15,12 @@ import jakarta.validation.constraints.NotBlank;
 public record AuthClientProperties(@NotBlank String baseUrl, @NotBlank String clientId, String clientSecret,
                                    @NotBlank String tokenPath, @NotBlank String contactPath) {
 
+    /** İstemci gizli anahtarı dolu mu. */
     public boolean configured() {
         return clientSecret != null && !clientSecret.isBlank();
     }
 
+    /** Gizli anahtarı göstermeden ayarları yazar. */
     @Override
     public String toString() {
         return "AuthClientProperties[baseUrl=" + baseUrl + ", clientId=" + clientId + ", clientSecret=***]";

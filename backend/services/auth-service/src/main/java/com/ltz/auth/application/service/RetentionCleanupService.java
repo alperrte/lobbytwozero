@@ -42,6 +42,7 @@ public class RetentionCleanupService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** Bir temizlik turu çalıştırır ve silinen satır sayılarını döner. */
     public CleanupResult run() {
         Instant now = clock.instant();
         int batch = properties.batchSize();
@@ -64,6 +65,7 @@ public class RetentionCleanupService {
         return new CleanupResult(pendingAccounts, ephemeral, securityEvents);
     }
 
+    /** Süresi dolan doğrulanmamış hesapları partiler halinde anonimleştirir. */
     private int purgePendingAccounts(Instant now) {
         int total = 0;
         for (int round = 0; round < MAX_BATCHES_PER_RUN; round++) {
@@ -76,6 +78,7 @@ public class RetentionCleanupService {
         return total;
     }
 
+    /** Tek parti bekleyen hesabı kilitleyip anonimleştirir. */
     private int purgePendingBatch(Instant now) {
         List<Account> expired = accountRepository.findStaleForUpdate(AccountStatus.PENDING_VERIFICATION,
                 now.minus(properties.pendingAccountTtl()), PageRequest.of(0, properties.batchSize()));
@@ -87,6 +90,7 @@ public class RetentionCleanupService {
         return expired.size();
     }
 
+    /** Silme işini parti boyutundan az dönene ya da tur sınırına kadar yineler. */
     private int drain(IntSupplier batchDelete) {
         int total = 0;
         for (int round = 0; round < MAX_BATCHES_PER_RUN; round++) {
@@ -99,8 +103,10 @@ public class RetentionCleanupService {
         return total;
     }
 
+    /** Temizlik turunun sonuç sayıları. */
     public record CleanupResult(int expiredPendingAccounts, int ephemeralRows, int securityEvents) {
 
+        /** Toplam işlenen kayıt sayısı. */
         public int total() {
             return expiredPendingAccounts + ephemeralRows + securityEvents;
         }

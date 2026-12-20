@@ -11,5 +11,6 @@ import com.ltz.auth.domain.enums.RoleCode;
 /** Sistem rolleri. */
 public interface RoleRepository extends JpaRepository<Role, UUID> {
 
+    /** Rolü koduyla bulur. */
     Optional<Role> findByCode(RoleCode code);
 }

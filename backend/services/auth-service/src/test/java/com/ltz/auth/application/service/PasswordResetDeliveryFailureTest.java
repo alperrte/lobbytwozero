@@ -23,6 +23,7 @@ class PasswordResetDeliveryFailureTest extends IntegrationTestSupport {
 
     private static final Duration DELIVERY_TIMEOUT = Duration.ofSeconds(10);
 
+    /** Teslim edilemeyen token geçersiz kılınır ve yanıt değişmez. */
     @Test
     void teslimEdilemeyenTokenGecersizKilinirYanitDegismez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -43,6 +44,7 @@ class PasswordResetDeliveryFailureTest extends IntegrationTestSupport {
         await().atMost(DELIVERY_TIMEOUT).until(() -> failedTokens(accountId) == 2);
     }
 
+    /** Sıfırlama mailinin metne çevrimi adresi ve token'ı gizler. */
     @Test
     void parolaSifirlamaEpostasiMaskelenmisGosterilir() {
         PasswordResetMail mail = new PasswordResetMail(UUID.randomUUID(), UUID.randomUUID(), "user@example.test",
@@ -52,6 +54,7 @@ class PasswordResetDeliveryFailureTest extends IntegrationTestSupport {
         assertThat(PasswordResetMailPort.class).isInterface();
     }
 
+    /** Teslim hatasıyla geçersiz kılınan token sayısını döner. */
     private int failedTokens(UUID accountId) {
         return jdbc.queryForObject("select count(*) from password_reset_tokens where account_id = ? "
                 + "and invalidation_reason = 'DELIVERY_FAILED'", Integer.class, accountId);

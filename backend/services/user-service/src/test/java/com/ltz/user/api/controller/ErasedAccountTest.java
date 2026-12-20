@@ -42,6 +42,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
     @Autowired
     private TransactionTemplate transactions;
 
+    /** Silinen hesabın okuma istekleri profili yeniden açmaz. */
     @Test
     void silinenHesabinProfiliOkumaIleYenidenAcilmaz() throws Exception {
         UUID account = erasedUser();
@@ -52,6 +53,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         assertThat(profileCount(account)).isZero();
     }
 
+    /** Silinen hesap hiçbir yazma ucuyla satır ya da dosya bırakamaz. */
     @Test
     void silinenHesapHicbirYazmaUcuylaVeriBirakamaz() throws Exception {
         UUID account = erasedUser();
@@ -70,6 +72,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         assertThat(mediaFileCount()).as("reddedilen yüklemenin dosyası kalmamalı").isEqualTo(filesBefore);
     }
 
+    /** Gecikmiş olaylar işlendi sayılır ama silinen hesaba satır yazmaz. */
     @Test
     void gecikmisOlaylarKabulEdilirAmaSilinenHesabaSatirYazmaz() throws Exception {
         UUID account = erasedUser();
@@ -102,6 +105,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         assertThat(profileCount(other)).isOne();
     }
 
+    /** Verisi olmayan hesabın silinmesi de iz bırakır; tekrarı sorunsuzdur. */
     @Test
     void hicProfiliOlmayanHesabinSilinmesiDeIzBirakir() throws Exception {
         UUID account = newUser();
@@ -132,6 +136,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Kullanıcının {@code /me} isteğinin durum kodunu döner. */
     private int statusOfMe(UUID account) {
         try {
             return mockMvc.perform(get(UserApiPaths.ME).header(HttpHeaders.AUTHORIZATION, bearer(account)))
@@ -141,6 +146,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         }
     }
 
+    /** Bir istek kilitte beklemeye başlayana kadar bekler. */
     private void waitUntilBlocked() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (jdbc.queryForObject("select count(*) from pg_locks where locktype = 'advisory' and not granted",
@@ -150,6 +156,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
         }
     }
 
+    /** Profili açılıp ardından silinmiş bir hesap üretir. */
     private UUID erasedUser() throws Exception {
         UUID account = newUser();
         insertProfile(account);
@@ -157,22 +164,26 @@ class ErasedAccountTest extends IntegrationTestSupport {
         return account;
     }
 
+    /** Hesabı iç silme ucuyla siler. */
     private void erase(UUID account) throws Exception {
         mockMvc.perform(delete(InternalApiPaths.ACCOUNT_ERASURE, account)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + serviceToken(account, UnaryOperator.identity())))
                 .andExpect(status().isNoContent());
     }
 
+    /** İsteğin silinen hesap için {@code PROFILE_NOT_FOUND} ile reddedildiğini doğrular. */
     private void rejected(MockHttpServletRequestBuilder request, UUID account) throws Exception {
         mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer(account)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));
     }
 
+    /** İsteğe JSON gövdesi ekler. */
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
         return request.contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
+    /** Verilen üretici adına olay gönderir ve işlendiğini doğrular. */
     private void ingest(String producer, String type, UUID aggregate, String payload) throws Exception {
         String token = sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, serviceClaims("svc:" + producer, EVENTS_SCOPE)
                 .claim("account_id", aggregate.toString()).build());
@@ -186,6 +197,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.outcome").value("PROCESSED"));
     }
 
+    /** Hesapla ilgili tüm tablolardaki satır toplamı. */
     private int rowsOf(UUID account) {
         return jdbc.queryForObject("""
                 select (select count(*) from user_profiles where user_id = ?)
@@ -201,6 +213,7 @@ class ErasedAccountTest extends IntegrationTestSupport {
                 account, account);
     }
 
+    /** Görsel klasöründeki dosya sayısı. */
     private static long mediaFileCount() throws IOException {
         try (Stream<Path> files = Files.walk(MEDIA_ROOT)) {
             return files.filter(Files::isRegularFile).count();

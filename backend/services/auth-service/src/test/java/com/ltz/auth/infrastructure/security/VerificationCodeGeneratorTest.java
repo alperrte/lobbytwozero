@@ -8,18 +8,22 @@ import java.util.random.RandomGenerator;
 
 import org.junit.jupiter.api.Test;
 
+/** Altı haneli doğrulama kodu üreticisini sınar. */
 class VerificationCodeGeneratorTest {
 
     private static final int SAMPLE_SIZE = 1_000;
 
+    /** Küçük rastgele değerin baştan sıfırla altı haneye tamamlandığını doğrular. */
     @Test
     void kucukDegerlerBasindaSifirlaAltiHaneyeTamamlanir() {
         RandomGenerator fixed = new RandomGenerator() {
+            /** Kullanılmayan yöntem; sabit 0 döndürür. */
             @Override
             public long nextLong() {
                 return 0;
             }
 
+            /** Her zaman 42 döndürerek sonucu öngörülebilir kılar. */
             @Override
             public int nextInt(int bound) {
                 return 42;
@@ -29,6 +33,9 @@ class VerificationCodeGeneratorTest {
         assertThat(new VerificationCodeGenerator(fixed).generate()).isEqualTo("000042");
     }
 
+    /**
+     * Gerçek rastgele kaynakla üretilen kodların altı rakamlı olduğunu ve büyük ölçüde tekrar etmediğini doğrular.
+     */
     @Test
     void secureRandomIleUretilenKodlarAltiHaneliSayisaldir() {
         VerificationCodeGenerator generator = new VerificationCodeGenerator();

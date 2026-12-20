@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { lockPageScroll } from "@/shared/lib/ui/scroll-lock";
+import { useModalActivation } from "@/shared/hooks/use-modal-activation";
 import { useRetryCountdown } from "../hooks/use-retry-countdown";
 import { useReviewAction } from "../hooks/use-review-action";
 import { REPORT_DETAIL_MAX, REPORT_REASONS, isReportReason, reportDetailIssue } from "../schemas/review-schema";
@@ -69,18 +69,7 @@ function ReportDialog({ reviewId, onClose, onReported }: { reviewId: string; onC
     closeHandler.current = onClose;
   });
 
-  useEffect(() => {
-    const element = dialog.current;
-    const previous = document.activeElement as HTMLElement | null;
-    element?.showModal();
-    const unlock = lockPageScroll();
-    element?.querySelector<HTMLElement>("[role=combobox]")?.focus();
-    return () => {
-      element?.close();
-      unlock();
-      previous?.focus();
-    };
-  }, []);
+  useModalActivation(dialog, "[role=combobox]");
 
   const detailIssue = reportDetailIssue(detail);
   const reasonMissing = !isReportReason(reason);

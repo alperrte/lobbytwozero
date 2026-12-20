@@ -9,6 +9,7 @@ import com.ltz.auth.domain.entity.DeletionSupportRequest;
 public record AdminDeletionSupportResponse(UUID id, UUID accountId, String status, String message, Instant createdAt,
                                            Instant decidedAt, UUID decidedBy, String decisionNote) {
 
+    /** Silme talebinden yönetici yanıtını kurar. */
     public static AdminDeletionSupportResponse from(DeletionSupportRequest request) {
         return new AdminDeletionSupportResponse(request.getId(), request.getAccountId(), request.getStatus().name(),
                 request.getMessage(), request.getCreatedAt(), request.getDecidedAt(), request.getDecidedBy(),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { NotificationRecord } from "../types/notification.types";
 import {
+  communityTarget,
+  isCommunityNotification,
   isEventNotification,
   presentEventNotification,
   remainingText,
@@ -33,6 +35,31 @@ function item(type: NotificationRecord["type"], event?: NotificationRecord["even
     event
   };
 }
+
+describe("communityTarget", () => {
+  it("oy bildirimi gönderiyi, yorum bildirimi gönderiyi ve hedef yorumu açar", () => {
+    const vote = { ...item("POST_DOWNVOTED"), subjectId: "p-1", actorId: null, community: { postId: "p-1" } };
+    const comment = { ...item("POST_COMMENTED"), subjectId: "p-1", community: { postId: "p-1", commentId: "c-1" } };
+
+    expect(communityTarget(vote)).toEqual({ pathname: "/community/posts/[postId]", params: { postId: "p-1" } });
+    expect(communityTarget(comment)).toEqual({
+      pathname: "/community/posts/[postId]",
+      params: { postId: "p-1" },
+      query: { comment: "c-1" }
+    });
+    expect(communityTarget({ ...item("POST_UPVOTED"), subjectId: "p-2" })).toEqual({
+      pathname: "/community/posts/[postId]",
+      params: { postId: "p-2" }
+    });
+  });
+
+  it("yalnız topluluk türlerini topluluk bildirimi sayar", () => {
+    expect(isCommunityNotification(item("POST_UPVOTED"))).toBe(true);
+    expect(isCommunityNotification(item("POST_COMMENTED"))).toBe(true);
+    expect(isCommunityNotification(item("EVENT_UPDATED"))).toBe(false);
+    expect(isEventNotification(item("POST_DOWNVOTED"))).toBe(false);
+  });
+});
 
 describe("remainingText", () => {
   it("3 saat ve üstünü '3 saat', altını saat ve dakika olarak yazar", () => {

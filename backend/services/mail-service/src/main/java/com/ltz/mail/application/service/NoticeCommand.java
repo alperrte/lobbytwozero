@@ -10,6 +10,7 @@ import com.ltz.mail.domain.enums.MailLocale;
  */
 public record NoticeCommand(UUID idempotencyKey, UUID accountId, MailLocale locale, NoticeContent content) {
 
+    /** Bildirim içeriğini gizleyerek yalnız idempotency anahtarını yazar. */
     @Override
     public String toString() {
         return "NoticeCommand[idempotencyKey=" + idempotencyKey + ", content=***]";

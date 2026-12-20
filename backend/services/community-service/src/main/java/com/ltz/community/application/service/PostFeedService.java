@@ -12,10 +12,12 @@ import com.ltz.community.api.dto.response.PostPageResponse;
 import com.ltz.community.api.dto.response.PostViewResponse;
 import com.ltz.community.application.port.CurrentUserPort;
 import com.ltz.community.application.port.PostSearchCriteria;
+import com.ltz.community.application.port.FeedOrder;
 import com.ltz.community.application.port.PostSearchCriteria.FeedPosition;
 import com.ltz.community.domain.entity.Post;
-import com.ltz.community.domain.enums.PostSort;
+import com.ltz.community.domain.enums.FeedScope;
 import com.ltz.community.domain.enums.PostStatus;
+import com.ltz.community.domain.exception.AuthenticationRequiredException;
 import com.ltz.community.domain.exception.InvalidPostQueryException;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostSpecifications;
@@ -63,14 +65,26 @@ public class PostFeedService {
 	/** İstek parametrelerini doğrulayıp sorgu kriterine çevirir (akış ve profil geçmişi için ortak). */
 	private PostSearchCriteria criteria(PostFeedRequest request, Set<PostStatus> statuses, UUID authorId) {
 		int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
-		PostSort sort = request.sort() == null ? PostSort.NEWEST : request.sort();
+		FeedOrder sort = FeedOrder.of(request.sort());
 		FeedPosition after = request.cursor() == null ? null : PostCursor.decode(request.cursor(), sort);
 		if (request.from() != null && request.to() != null && !request.from().isBefore(request.to())) {
 			throw new InvalidPostQueryException("The 'from' date must be before the 'to' date.");
 		}
-		Set<UUID> blockedAuthors = blockPolicy.counterparts(currentUser.findUserId().orElse(null));
+		UUID viewerId = currentUser.findUserId().orElse(null);
+		Set<UUID> blockedAuthors = blockPolicy.counterparts(viewerId);
 		return new PostSearchCriteria(statuses, authorId, blockedAuthors, searchText(request.q()), request.gameId(),
-				request.forumId(), request.category(), request.from(), request.to(), sort, after, limit);
+				request.forumId(), follower(request.scope(), viewerId), request.category(), request.from(), request.to(), sort, after, limit);
+	}
+
+	/** FOLLOWING kapsamı oturum ister: misafirin takip ettiği forum yoktur, boş sayfa yerine 401 döner. */
+	private static UUID follower(FeedScope scope, UUID viewerId) {
+		if (scope != FeedScope.FOLLOWING) {
+			return null;
+		}
+		if (viewerId == null) {
+			throw new AuthenticationRequiredException("Sign in to see posts from the forums you follow.");
+		}
+		return viewerId;
 	}
 
 	/** Boşluklar kırpılır; boş metin "arama yok" sayılır, tek karakterlik arama reddedilir (gürültü ve taramayı sınırlar). */
@@ -107,7 +121,8 @@ public class PostFeedService {
 		Post last = posts.isEmpty() ? null : posts.getLast();
 		String nextCursor = hasMore
 				? PostCursor.encode(criteria.sort(),
-						new FeedPosition(last.getCreatedAt(), last.getId(), last.getPopularityScore()))
+						new FeedPosition(last.getCreatedAt(), last.getId(), last.getPopularityScore(),
+								last.getLikeCount(), last.getRepostCount()))
 				: null;
 		return new PostPageResponse(items, nextCursor);
 	}

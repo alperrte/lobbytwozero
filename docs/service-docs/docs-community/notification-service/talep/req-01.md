@@ -2,7 +2,7 @@
 
 > Tarih: 2026-11-07 · Gönderen: Nisa (community-service) → `notification-service`
 > Sorumlu geliştirici: **atanmamış.** Notification ortak servistir (`AGENTS.md` §1, `docs-security/notification-service/NOTLAR.md`); belgelerde sahip yazılı değil. Değişiklikten önce sorumluluğun kimde olduğu belirlenmelidir.
-> Durum: **TALEP / ÖNERİ — Notification'da uygulanmadı.** "İstenen sözleşme" öneridir; bugün Notification'da bulunan bir uç değildir. Olayların **Community tarafı üretimi mevcut ve testlidir**.
+> Durum: **UYGULANDI (2026-12-18, `req-02.md` ile birlikte).** Notification `CommentCreated`, `PostLiked`, `PostDownvoted` ve `PostReposted` olaylarını `community-service`'ten kabul eder; `PostReposted` bildirim üretmeden işlenir. Gerçekleşen sözleşme: `req-02.md` §0 ve `docs/api.md` NOTIFICATION. Aşağısı talep anındaki metindir.
 > Community gereksinimleri: **COM-18** (topluluk bildirimleri), **COM-21** (servis sınırları).
 
 ## 1. İhtiyaç ve kullanım senaryosu

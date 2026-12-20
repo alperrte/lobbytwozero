@@ -6,6 +6,7 @@ import Script from "next/script";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { PlayerLookupProvider } from "@/features/user/components/player-lookup-provider";
+import { PageTransition } from "@/shared/components/layout/page-transition";
 import { routing } from "@/shared/lib/i18n/routing";
 import { preferencesInitScript } from "@/shared/lib/preferences/init-script";
 import {
@@ -100,6 +101,7 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={messages}>
           <PlayerLookupProvider>{children}</PlayerLookupProvider>
         </NextIntlClientProvider>
+        <PageTransition />
       </body>
     </html>
   );

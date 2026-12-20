@@ -40,6 +40,7 @@ public class ServiceClientTokenIssuer {
     private final JwtProperties properties;
     private final Clock clock;
 
+    /** Encoder, imza anahtarı, JWT ayarları ve saati alır. */
     public ServiceClientTokenIssuer(JwtEncoder jwtEncoder, JwtSigningKey signingKey, JwtProperties properties,
                                     Clock clock) {
         this.jwtEncoder = jwtEncoder;

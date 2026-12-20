@@ -29,6 +29,7 @@ public class PrivacyDecisionController {
 
     private final PrivacyDecisionService decisions;
 
+    /** İzleyicinin, verilen profil sahiplerinin istenen alanını görüp göremeyeceğini döner. */
     @PostMapping(InternalApiPaths.PRIVACY_DECISIONS)
     public PrivacyDecisionResponse decide(@Valid @RequestBody PrivacyDecisionRequest request,
                                           @AuthenticationPrincipal Jwt token) {

@@ -9,14 +9,14 @@ import {
   buildSignature, isCompleteBuild, pickQuality, qualityPreferences, workshopFallbackPath, workshopModelPath,
   type AssemblyStep, type QualityPreference, type SceneQuality, type WorkshopBuild, type WorkshopSlot
 } from "../schemas/workshop";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import type { WorkshopScene } from "./workshop-scene";
 import "./workshop.css";
 
 type StageMode = "poster" | "loading" | "3d" | "image";
 // Sahne kontrolleri 40px: aynı satırdaki kalite seçicisi (`Select` md) ile hizalanır.
-const control = hardwareButtonClass({ size: "compact" });
-const toggle = hardwareButtonClass({ size: "compact", className: "aria-pressed:border-primary" });
+const control = ovalButtonClass({ size: "compact" });
+const toggle = ovalButtonClass({ size: "compact", className: "aria-pressed:border-primary" });
 type Assembly = "idle" | "playing" | "done";
 type Capability = { quality: SceneQuality; interactive: boolean } | undefined;
 
@@ -210,7 +210,7 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
           <p className="font-display text-lg font-semibold">{t("workshop.missing.title")}</p>
           <p className="mt-1 text-sm leading-6 text-on-stage-muted">{t("workshop.missing.description")}</p>
           <ul className="mt-3 flex flex-wrap gap-2">{missing.map((slot) => <li key={slot} className="workshopStage__chip workshopStage__chip--missing">{t(`categories.${slot}`)}</li>)}</ul>
-          <button type="button" className={hardwareButtonClass({ variant: "primary", className: "mt-4" })} onClick={onPickParts}>{t("workshop.missing.pick")}</button>
+          <button type="button" className={ovalButtonClass({ variant: "primary", className: "mt-4" })} onClick={onPickParts}>{t("workshop.missing.pick")}</button>
         </div>
       </div> : null}
       {mode === "3d" && interactive && !preferImage && complete && assembly !== "playing" ? <p className="workshopStage__hint" aria-hidden="true">{t("workshop.stage.dragHint")}</p> : null}
@@ -219,7 +219,7 @@ export function WorkshopStage({ build, replayToken, profileKey, missing, onPickP
     <div className="flex flex-wrap items-center gap-2">
       {assembly === "playing" ? <button type="button" className={control} onClick={() => sceneRef.current?.showFinal()}>
         <Icon name="arrowRight" className="size-4" />{t("workshop.stage.skip")}
-      </button> : <button type="button" className={hardwareButtonClass({ variant: "primary", size: "compact" })} disabled={!canPlay} onClick={play}>
+      </button> : <button type="button" className={ovalButtonClass({ variant: "primary", size: "compact" })} disabled={!canPlay} onClick={play}>
         <Icon name="sparkles" className="size-4" />{t(assembly === "done" ? "workshop.stage.replay" : "workshop.stage.play")}
       </button>}
       {canPlay && !reducedMotion && assembly !== "playing" ? <button type="button" className={toggle} aria-pressed={spinning} onClick={() => sceneRef.current?.setMotion(!spinning)}>

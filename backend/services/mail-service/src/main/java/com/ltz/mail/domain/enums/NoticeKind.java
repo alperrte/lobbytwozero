@@ -9,6 +9,7 @@ public enum NoticeKind {
 
     private final String color;
 
+    /** Bildirim türünü renk anahtarıyla eşler. */
     NoticeKind(String color) {
         this.color = color;
     }

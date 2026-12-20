@@ -12,10 +12,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import com.ltz.community.application.port.ServiceTokenPort;
 
 /**
- * Outbox relay'ini zamanlar. Alıcı servislerin {@code /internal/events} uçları hazır olana kadar varsayılan olarak
- * KAPALIDIR: olaylar outbox'ta PENDING bekler ve veri kaybolmaz. Açmak için {@code ltz.outbox.relay.enabled=true}
- * verilir (ortam değişkeni karşılığı {@code LTZ_OUTBOX_RELAY_ENABLED}). Açıkken de Auth istemci gizli anahtarı
- * tanımlı değilse hiçbir olay denenmez; token alınamayan çağrılar olayların deneme hakkını boşuna tüketirdi.
+ * Outbox relay'ini zamanlar. Alıcılar (notification-service ve admin-service {@code /internal/events}) hazır olduğundan
+ * varsayılan olarak AÇIKTIR; kapatmak için {@code ltz.outbox.relay.enabled=false} verilir (ortam değişkeni karşılığı
+ * {@code LTZ_OUTBOX_RELAY_ENABLED}). Kapalıyken olaylar outbox'ta PENDING bekler ve veri kaybolmaz. Açıkken de Auth
+ * istemci gizli anahtarı tanımlı değilse hiçbir olay denenmez; token alınamayan çağrılar olayların deneme hakkını
+ * boşuna tüketirdi.
  */
 @Configuration
 @EnableScheduling

@@ -42,6 +42,7 @@ public class ServiceTokenIssuer {
     private final JwtProperties properties;
     private final Clock clock;
 
+    /** Encoder, imza anahtarı, JWT ayarları ve saati alır. */
     public ServiceTokenIssuer(JwtEncoder jwtEncoder, JwtSigningKey signingKey, JwtProperties properties, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.signingKey = signingKey;
@@ -54,6 +55,7 @@ public class ServiceTokenIssuer {
         return service + TokenClaims.SERVICE_AUDIENCE_SUFFIX;
     }
 
+    /** Tek hedef, tek kapsam ve tek hesaba bağlı servis token'ı imzalar. */
     public String issue(String audience, String scope, UUID accountId) {
         if (audience == null || !AUDIENCE.matcher(audience).matches()) {
             throw new IllegalArgumentException("Invalid service token audience");

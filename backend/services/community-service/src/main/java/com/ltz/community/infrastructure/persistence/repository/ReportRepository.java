@@ -17,4 +17,7 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
 	long countByReporterIdAndCreatedAtAfter(UUID reporterId, Instant after);
 
 	List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTarget targetType, UUID targetId, ReportStatus status);
+
+	/** İçeriğin raporları, yeniden eskiye (moderatör görünümü; en çok 100 kayıt). */
+	List<Report> findTop100ByTargetTypeAndTargetIdOrderByCreatedAtDesc(ReportTarget targetType, UUID targetId);
 }

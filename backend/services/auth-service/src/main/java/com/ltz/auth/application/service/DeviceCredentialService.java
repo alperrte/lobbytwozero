@@ -72,6 +72,7 @@ public class DeviceCredentialService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** Parola ve ikinci faktörle doğrulayıp yeni cihaz bağlar. */
     public BoundDevice bind(UUID accountId, String label, String password, String code, String recoveryCode) {
         String throttleKey = throttleHasher.hash(THROTTLE_DOMAIN, accountId.toString());
         attemptThrottle.reserve(throttleKey);
@@ -108,6 +109,7 @@ public class DeviceCredentialService {
         });
     }
 
+    /** {@code hardware} hedefli cihaz token'ı verir. */
     public IssuedDeviceToken issueToken(UUID deviceId, String deviceSecret) {
         return issueToken(deviceId, deviceSecret, DeviceTokenTarget.HARDWARE);
     }
@@ -122,6 +124,7 @@ public class DeviceCredentialService {
         return issued.get();
     }
 
+    /** Cihaz sayısı ve günlük bağlama sınırını denetleyip cihazı kaydeder. */
     private BoundDevice persist(UUID accountId, String label) {
         // Hesap satırı kilidi: eşzamanlı bağlamalar sınırı birlikte aşamaz.
         Account account = accountRepository.findByIdForUpdate(accountId).filter(Account::isActive)
@@ -141,6 +144,7 @@ public class DeviceCredentialService {
         return new BoundDevice(device, secret);
     }
 
+    /** Anahtar, cihaz ve hesap geçerliyse token üretir; değilse boş döner. */
     private Optional<IssuedDeviceToken> tryIssue(UUID deviceId, String deviceSecret, DeviceTokenTarget target) {
         Instant now = clock.instant();
         String presentedHash = secureTokens.sha256Hex(deviceSecret == null ? "" : deviceSecret.strip());
@@ -157,6 +161,7 @@ public class DeviceCredentialService {
                 });
     }
 
+    /** Sahte karşılaştırma için rastgele bayt üretir. */
     private static byte[] randomBytes() {
         byte[] bytes = new byte[DIGEST_LENGTH];
         RANDOM.nextBytes(bytes);
@@ -166,14 +171,17 @@ public class DeviceCredentialService {
     /** Bağlama sonucu: gizli anahtar yalnız burada, bir kez. */
     public record BoundDevice(DeviceCredential device, String secret) {
 
+        /** Gizli anahtar log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "BoundDevice[deviceId=" + device.getId() + ", secret=***]";
         }
     }
 
+    /** Üretilen cihaz token'ı, ömrü ve kapsamı. */
     public record IssuedDeviceToken(String accessToken, Duration expiresIn, String scope) {
 
+        /** Token log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "IssuedDeviceToken[accessToken=***, expiresIn=" + expiresIn + ", scope=" + scope + "]";

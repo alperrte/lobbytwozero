@@ -12,6 +12,7 @@ import com.ltz.auth.domain.enums.AccountTier;
 public record AccountProfile(boolean passwordSet, List<String> providers, boolean totpEnabled,
                              Account.RegistrationMethod registrationMethod, AccountTier tier) {
 
+    /** Sağlayıcı listesini değiştirilemez kopyayla saklar. */
     public AccountProfile {
         providers = List.copyOf(providers);
     }

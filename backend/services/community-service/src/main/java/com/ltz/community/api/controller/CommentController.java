@@ -46,6 +46,11 @@ public class CommentController {
 		return commentFeedService.listComments(postId, request);
 	}
 
+	@GetMapping("/comments/{commentId}")
+	public CommentResponse getComment(@PathVariable UUID commentId) {
+		return commentFeedService.getComment(commentId);
+	}
+
 	@GetMapping("/comments/{commentId}/replies")
 	public CommentPageResponse listReplies(@PathVariable UUID commentId, @Valid CommentPageRequest request) {
 		return commentFeedService.listReplies(commentId, request);

@@ -23,6 +23,7 @@ public class PasswordEncoderConfig {
     static final int MEMORY_KIB = 19 * 1024;
     static final int ITERATIONS = 2;
 
+    /** Argon2id ile hash'leyen, eşzamanlılığı sınırlı parola kodlayıcı. */
     @Bean
     PasswordEncoder passwordEncoder(PasswordHashingProperties properties) {
         Argon2PasswordEncoder argon2 = new Argon2PasswordEncoder(

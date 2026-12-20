@@ -7,5 +7,6 @@ package com.ltz.auth.application.port;
  */
 public interface VerificationCodeMailPort {
 
+    /** Doğrulama kodunu teslim için Mail Service'e verir. */
     void sendVerificationCode(VerificationCodeMail mail);
 }

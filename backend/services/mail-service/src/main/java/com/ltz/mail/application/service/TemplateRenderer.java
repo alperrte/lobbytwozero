@@ -52,6 +52,7 @@ public class TemplateRenderer {
     private final String layout;
     private final Map<MailLocale, MailTexts> texts = new EnumMap<>(MailLocale.class);
 
+    /** Şablon kataloğunu alır; dil metinlerini ve ortak HTML çerçevesini açılışta belleğe yükler. */
     public TemplateRenderer(MailTemplateCatalog templates) {
         this.templates = templates;
         for (MailLocale locale : MailLocale.values()) {
@@ -146,6 +147,7 @@ public class TemplateRenderer {
         return new Body(html.toString(), String.join("\n", text));
     }
 
+    /** Biriken özellik satırlarını tek tablo olarak HTML'e ekler ve listeyi boşaltır. */
     private static void flushFeatures(StringBuilder html, List<String[]> features) {
         if (!features.isEmpty()) {
             html.append(MailBlocks.features(features));
@@ -153,6 +155,7 @@ public class TemplateRenderer {
         }
     }
 
+    /** Tek şablon bloğunu türüne göre hem HTML'e hem düz metne ekler. */
     private static void appendBlock(StringBuilder html, List<String> text, MailTemplateDefinition template, Block block,
                                     Map<String, String> variables) {
         String value = Placeholders.apply(block.value(), variables, false);
@@ -185,9 +188,11 @@ public class TemplateRenderer {
         }
     }
 
+    /** Tek dildeki gövdenin HTML ve düz metin hâli. */
     private record Body(String html, String text) {
     }
 
+    /** Dil gövdelerini ve altbilgileri ortak {@code layout.html} çerçevesine yerleştirir. */
     private String html(List<MailLocale> locales, String subject, List<String> parts, List<String> footers) {
         Map<String, String> values = new HashMap<>();
         values.put("lang", locales.getFirst().code());
@@ -198,6 +203,7 @@ public class TemplateRenderer {
         return Placeholders.apply(layout, values, false);
     }
 
+    /** Seçilen dilde marka, neden ve yasal metinleri içeren HTML altbilgiyi üretir. */
     private String footerHtml(MailLocale locale) {
         MailTexts copy = texts.get(locale);
         return "<p class=\"ft-brand\" style=\"" + FOOTER_BRAND_STYLE + "\">" + BRAND + "</p>"
@@ -207,20 +213,24 @@ public class TemplateRenderer {
                 + "<p style=\"margin:0\">" + copyright(copy) + "</p>";
     }
 
+    /** Altbilginin düz metin hâlini üretir. */
     private String footerText(MailLocale locale) {
         MailTexts copy = texts.get(locale);
         return String.join("\n", BRAND, copy.footerTagline(), copy.footerReason(), copy.footerLegal(), copyright(copy));
     }
 
+    /** Telif satırına içinde bulunulan yılı (UTC) yazar. */
     private static String copyright(MailTexts copy) {
         return String.format(Locale.ROOT, copy.footerCopyright(), Year.now(ZoneOffset.UTC).getValue());
     }
 
+    /** Konuları birleştirir, satır sonlarını temizler (başlık enjeksiyonu) ve 200 karaktere kırpar. */
     private static String subject(List<String> subjects) {
         String joined = String.join(SUBJECT_SEPARATOR, subjects).replaceAll("[\\r\\n]+", " ").strip();
         return joined.length() > MAX_SUBJECT_LENGTH ? joined.substring(0, MAX_SUBJECT_LENGTH) : joined;
     }
 
+    /** Yükteki dolu alanlardan şablon değişkenlerini üretir; süre dakikaya, tarih dile göre biçimlenir. */
     private static Map<String, String> variables(MailLocale locale, MailPayload payload) {
         Map<String, String> values = new HashMap<>();
         if (payload.code() != null) {

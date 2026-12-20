@@ -8,7 +8,7 @@ import { Link } from "@/shared/lib/i18n/navigation";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import { categories, type Review } from "../types/hardware";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { HardwareEmpty, HardwareError, HardwareLoading, HardwarePagination, ovalPanel } from "./hardware-ui";
 import { ReviewForm } from "./review-form";
 
@@ -67,9 +67,9 @@ export function MyHardwareReviews() {
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {review.status === "VISIBLE"
-            ? <button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setEditor(review)}>{t("common.edit")}</button>
+            ? <button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setEditor(review)}>{t("common.edit")}</button>
             : <span className="text-sm text-warning">{t("reviews.hidden")}</span>}
-          <button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setDeleting(review)}>{t("common.delete")}</button>
+          <button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setDeleting(review)}>{t("common.delete")}</button>
         </div>
       </article>
     </li>;

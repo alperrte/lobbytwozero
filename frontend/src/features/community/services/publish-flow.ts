@@ -14,10 +14,14 @@ import { useSyncExternalStore } from "react";
  */
 export type PublishStage = { kind: "post" } | { kind: "image"; current: number; total: number } | { kind: "list" };
 
-export type PublishFlash = { postId: string; at: number };
+/** Yayınlanan içerik: akış gönderisi ya da forum konusu (katman ve bildirim metni buna göre seçilir). */
+export type PublishKind = "post" | "topic";
+
+export type PublishFlash = { postId: string; at: number; kind: PublishKind };
 
 export type PublishState = {
   phase: "idle" | "publishing" | "awaitingList";
+  kind: PublishKind;
   stage: PublishStage | null;
   postId: string | null;
   /** Başarı bildirimi (2 sn görünür); her yeni başarılı paylaşım yeni `at` ile süreyi yeniden başlatır. */
@@ -26,7 +30,7 @@ export type PublishState = {
   revealId: string | null;
 };
 
-const IDLE: PublishState = { phase: "idle", stage: null, postId: null, flash: null, revealId: null };
+const IDLE: PublishState = { phase: "idle", kind: "post", stage: null, postId: null, flash: null, revealId: null };
 
 /** Katmanın en az görünme süresi (ms). */
 export const MIN_OVERLAY_MS = 1200;
@@ -55,10 +59,10 @@ export const subscribePublish = (listener: () => void): (() => void) => {
 };
 
 /** Paylaşımı başlatır; zaten sürüyorsa `false` döner (tekrar paylaşım engellenir). */
-export function startPublish(): boolean {
+export function startPublish(kind: PublishKind = "post"): boolean {
   if (state.phase !== "idle") return false;
   startedAt = Date.now();
-  set({ phase: "publishing", stage: { kind: "post" }, postId: null, revealId: null });
+  set({ phase: "publishing", kind, stage: { kind: "post" }, postId: null, revealId: null });
   return true;
 }
 
@@ -96,6 +100,7 @@ export function completePublish(postId: string): void {
 export function finishPublish(): void {
   if (state.phase !== "awaitingList" || !state.postId) return;
   const postId = state.postId;
+  const kind = state.kind;
   settle(() => {
     if (state.phase !== "awaitingList") return;
     set({ phase: "idle", stage: null, revealId: postId, postId: null });
@@ -105,7 +110,7 @@ export function finishPublish(): void {
     if (expiryTimer) clearTimeout(expiryTimer);
     flashTimer = setTimeout(() => {
       const at = Date.now();
-      set({ flash: { postId, at } });
+      set({ flash: { postId, at, kind } });
       expiryTimer = setTimeout(() => dismissFlash(at), FLASH_MS + FADE_MS + 400);
     }, FLASH_DELAY_MS);
   });

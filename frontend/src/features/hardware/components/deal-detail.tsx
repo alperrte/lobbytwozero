@@ -5,21 +5,21 @@ import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Icon, type IconName } from "@/shared/components/ui/icons";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
-import { useAuthorProfiles, type AuthorProfile } from "../hooks/use-author-profiles";
+import { useAuthorProfiles } from "@/features/user/hooks/use-author-profiles";
 import { hardwareApi } from "../services/hardware-api";
 import { safeExternalUrl } from "../schemas/hardware";
 import { dealDiscountPercent, hasDealPrice } from "../services/deal-price";
-import { AuthorByline } from "./author-byline";
+import { AuthorByline, type AuthorProfile } from "@/shared/components/ui/author-byline";
 import { DealSourceLink } from "./deal-card";
 import { DealImage } from "./deal-image";
 import { DealVoteControl, useDealVote } from "./deal-vote";
 import type { DealComment, DealPost } from "../types/hardware";
 import { DealReportForm } from "./deal-form";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { ovalButton, ovalPrimaryButton, ovalTextarea, HardwareDialog, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
 const chip = "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
-const quiet = hardwareButtonClass({ variant: "quiet", size: "compact" });
+const quiet = ovalButtonClass({ variant: "quiet", size: "compact" });
 
 function QuietButton({ icon, label, onClick, expanded }: { icon: IconName; label: string; onClick: () => void; expanded?: boolean }) {
   return <button type="button" className={quiet} aria-expanded={expanded} onClick={onClick}><Icon name={icon} className="size-4" />{label}</button>;
@@ -130,6 +130,7 @@ type CommentProps = { postId: string; comment: DealComment; authors: Authors; re
 
 /** Silinmiş yorumda yazar gösterilmez; kimliği olmayan ya da çözülemeyen yazar için `AuthorByline` nötr yedeği çizer. */
 function CommentItem({ postId, comment, authors, reply = false, replying = false, onChanged, onReply, onReport }: CommentProps) {
+  const authorText = useTranslations("Hardware.author");
   const t = useTranslations("Hardware");
   const format = useFormatter();
   const mutation = useHardwareMutation(onChanged);
@@ -137,7 +138,7 @@ function CommentItem({ postId, comment, authors, reply = false, replying = false
   const gone = comment.deleted || comment.body === null;
   return <li className={reply ? "" : "px-5 py-5 sm:px-7"}>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-secondary">
-      {gone ? null : <AuthorByline profile={comment.authorId ? authors.profiles.get(comment.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={comment.mine} />}
+      {gone ? null : <AuthorByline unavailableLabel={authorText("unavailable")} profile={comment.authorId ? authors.profiles.get(comment.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={comment.mine} />}
       {comment.mine && !gone ? <span className={`${chip} border-border text-text-secondary`}>{t("deals.comments.mine")}</span> : null}
       <time dateTime={comment.createdAt}>{format.dateTime(new Date(comment.createdAt), { dateStyle: "medium", timeStyle: "short" })}</time>
     </div>

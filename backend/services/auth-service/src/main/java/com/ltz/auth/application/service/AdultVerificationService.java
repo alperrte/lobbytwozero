@@ -121,6 +121,7 @@ public class AdultVerificationService {
                 }));
     }
 
+    /** Yöneticinin kendi hesabında işlem yapmadığını ve hedef hesabın var olduğunu denetler. */
     private void requireOtherExistingAccount(UUID actorId, UUID accountId) {
         if (actorId.equals(accountId)) {
             throw new AuthException(AuthErrorCode.SELF_MODIFICATION_FORBIDDEN);
@@ -130,6 +131,7 @@ public class AdultVerificationService {
         }
     }
 
+    /** Doğrulamayı yazar ya da geri alınmış kaydı yeniden etkinleştirir. */
     private void recordVerification(UUID accountId, Instant now) {
         AccountAgeVerification existing = repository.findByAccountIdForUpdate(accountId).orElse(null);
         if (existing == null) {

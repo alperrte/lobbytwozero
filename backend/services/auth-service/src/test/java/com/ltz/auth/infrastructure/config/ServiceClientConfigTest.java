@@ -8,10 +8,12 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+/** Servis istemcisi kayıtlarının açılış denetimini sınar: gizli anahtar gücü, kimlik biçimi ve izinli kapsamlar. */
 class ServiceClientConfigTest {
 
     private static final String STRONG_SECRET = "a".repeat(ServiceClientConfig.MIN_SECRET_LENGTH);
 
+    /** Gizli anahtarı boş (devre dışı) istemcinin ve hiç istemci olmamasının açılışı durdurmadığını doğrular. */
     @Test
     void gizliAnahtariBosIstemciDevreDisiOlarakKabulEdilir() {
         assertAccepted("admin", new ServiceClientProperties.Client("", Set.of()));
@@ -20,12 +22,14 @@ class ServiceClientConfigTest {
         assertThatCode(() -> new ServiceClientConfig(empty)).doesNotThrowAnyException();
     }
 
+    /** Güçlü anahtarlı ve geçerli kapsamlı istemcinin kabul edildiğini doğrular. */
     @Test
     void gecerliIstemciAcilir() {
         assertAccepted("admin",
                 new ServiceClientProperties.Client(STRONG_SECRET, Set.of("account:read", "account:status:write")));
     }
 
+    /** Kısa gizli anahtarın açılışı durdurduğunu ve hata mesajına anahtarın yazılmadığını doğrular. */
     @Test
     void zayifGizliAnahtarServisiAcmazMesajAnahtariIcermez() {
         String weak = "kisa-anahtar";
@@ -37,6 +41,7 @@ class ServiceClientConfigTest {
                 .hasMessageNotContaining(weak);
     }
 
+    /** Kapsamsız ya da istemciye verilemeyen kapsam isteyen kaydın reddedildiğini doğrular. */
     @Test
     void kapsamsizVeyaBilinmeyenKapsamliIstemciServisiAcmaz() {
         assertRejected("admin", new ServiceClientProperties.Client(STRONG_SECRET, Set.of()), "scopes");
@@ -44,11 +49,13 @@ class ServiceClientConfigTest {
         assertRejected("admin", new ServiceClientProperties.Client(STRONG_SECRET, Set.of("account:erase")), "scopes");
     }
 
+    /** Biçime uymayan istemci kimliğinin reddedildiğini doğrular. */
     @Test
     void gecersizIstemciKimligiServisiAcmaz() {
         assertRejected("Admin_X", new ServiceClientProperties.Client(STRONG_SECRET, Set.of("account:read")), "client id");
     }
 
+    /** Yalnız hedef kapsamı olan istemcinin açıldığını, hedefsiz ve kapsamsız kaydın reddedildiğini doğrular. */
     @Test
     void yalnizHedefKapsamliIstemciAcilirKapsamiOlmayanHedefAcmaz() {
         assertAccepted("social-service", targets(Map.of("community-service", Set.of("events:ingest"))));
@@ -57,6 +64,7 @@ class ServiceClientConfigTest {
         assertRejected("social-service", targets(Map.of("community-service", Set.of())), "targets.community-service");
     }
 
+    /** Hedefin bilinen başka bir servis, kapsamın da o hedefe ait olması gerektiğini doğrular. */
     @Test
     void hedefKapsamlariBilinenListedenOlmaliVeHedefBaskaServisOlmali() {
         // Auth iç kapsamı başka servise, başka servis kapsamı Auth'a verilemez.
@@ -68,6 +76,7 @@ class ServiceClientConfigTest {
                 new ServiceClientProperties.Client(STRONG_SECRET, Set.of("events:ingest"), Map.of()), "scopes");
     }
 
+    /** Hesaba bağlı kapsamın tek başına açılabildiğini, bağsız ya da silme kapsamıyla birleşemediğini doğrular. */
     @Test
     void hesabaBagliKapsamTekBasinaAcilirBagsizKapsamlaKarisamaz() {
         assertAccepted("recommendation-service", targets(Map.of("library-service", Set.of("signals:read"))));
@@ -78,6 +87,10 @@ class ServiceClientConfigTest {
                 "targets.library-service");
     }
 
+    /**
+     * Cihaz doğrulama kapsamının bağsız kapsamla karışamadığını, puan özeti gibi bağsız okumaların açılabildiğini
+     * doğrular.
+     */
     @Test
     void cihazDogrulamaHesabaBagliOlduguIcinBagsizKapsamlaKarisamaz() {
         assertAccepted("hardware-service", targets(Map.of("performance-service", Set.of("devices:verify"))));
@@ -141,17 +154,20 @@ class ServiceClientConfigTest {
         return new ServiceClientProperties.Client(STRONG_SECRET, Set.of(), targets);
     }
 
+    /** İstemci kaydının açılış denetiminden geçtiğini doğrular. */
     private static void assertAccepted(String id, ServiceClientProperties.Client client) {
         ServiceClientProperties properties = properties(id, client);
         assertThatCode(() -> new ServiceClientConfig(properties)).doesNotThrowAnyException();
     }
 
+    /** İstemci kaydının açılışta verilen mesaj parçasıyla reddedildiğini doğrular. */
     private static void assertRejected(String id, ServiceClientProperties.Client client, String messagePart) {
         ServiceClientProperties properties = properties(id, client);
         assertThatThrownBy(() -> new ServiceClientConfig(properties))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining(messagePart);
     }
 
+    /** Tek istemcili ayar nesnesi kurar. */
     private static ServiceClientProperties properties(String id, ServiceClientProperties.Client client) {
         return new ServiceClientProperties(Map.of(id, client));
     }

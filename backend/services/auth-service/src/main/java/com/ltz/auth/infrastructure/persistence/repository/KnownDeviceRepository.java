@@ -12,8 +12,10 @@ import com.ltz.auth.domain.entity.KnownDevice;
 /** Daha önce giriş yapılmış cihazlar; yeni cihazdan girişte bildirim göndermek için kullanılır. */
 public interface KnownDeviceRepository extends JpaRepository<KnownDevice, UUID> {
 
+    /** Hesabın bilinen cihaz sayısı. */
     long countByAccountId(UUID accountId);
 
+    /** Verilen andan sonra yeni cihaz bildirimi gönderilmiş mi. */
     boolean existsByAccountIdAndNotifiedAtAfter(UUID accountId, Instant after);
 
     /** Bilinen cihazsa son görülme zamanını yeniler; etkilenen satır sayısı 0 ise cihaz yenidir. */
@@ -30,6 +32,7 @@ public interface KnownDeviceRepository extends JpaRepository<KnownDevice, UUID> 
             """)
     int insertIfAbsent(UUID id, UUID accountId, String hash, Instant now);
 
+    /** Cihaz için bildirim zamanını yazar. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update KnownDevice d set d.notifiedAt = :now where d.accountId = :accountId and d.deviceHash = :hash")
     int markNotified(UUID accountId, String hash, Instant now);

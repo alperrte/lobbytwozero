@@ -216,7 +216,7 @@ const paths = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
-  filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
+  filter: <path d="M2 3h20l-8 9v8l-4 2V12L2 3Z" />
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

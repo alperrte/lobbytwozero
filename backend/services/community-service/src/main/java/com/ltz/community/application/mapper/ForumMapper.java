@@ -8,7 +8,8 @@ import com.ltz.community.domain.entity.Forum;
 @Component
 public class ForumMapper {
 
-	public ForumResponse toResponse(Forum forum) {
+	/** Takip bilgileri çağıran tarafından toplu hesaplanır (bkz. {@code ForumViewAssembler}). */
+	public ForumResponse toResponse(Forum forum, long followerCount, boolean followedByMe) {
 		return new ForumResponse(
 				forum.getId(),
 				forum.getGameId(),
@@ -17,6 +18,8 @@ public class ForumMapper {
 				forum.getDescription(),
 				forum.getStatus(),
 				forum.getCreatedAt(),
-				forum.getUpdatedAt());
+				forum.getUpdatedAt(),
+				followerCount,
+				followedByMe);
 	}
 }

@@ -47,6 +47,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
 
     // ---- Token ucu ----
 
+    /** Token ucu admin-service'e 60 saniyelik, sözleşmeye uygun servis token'ı verir. */
     @Test
     void tokenUcuSozlesmeyeUygunKisaOmurluTokenVerir() throws Exception {
         String body = tokenRequest("admin-service", ADMIN_CLIENT_SECRET).andExpect(status().isOk())
@@ -68,6 +69,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         assertThat(jwt.getJWTClaimsSet().getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr", "account_id");
     }
 
+    /** Yanlış anahtar ve bilinmeyen istemci aynı yanıtı alır; biçimsiz istek 400 döner. */
     @Test
     void yanlisBilinmeyenVeBosAnahtarAyniYanitiAlir() throws Exception {
         String wrong = tokenRequest("admin-service", "yanlis-anahtar-yanlis-anahtar-yanlis-anahtar").andExpect(status().isUnauthorized())
@@ -82,6 +84,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
 
     // ---- Kimlik doğrulama sertliği ----
 
+    /** İç uçlara kimliksiz, kullanıcı token'ı veya çerezle girilemez. */
     @Test
     void kimliksizKullaniciTokeniVeCookieIleIcUclaraGirilemez() throws Exception {
         UUID target = newAccount();
@@ -100,6 +103,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Tür, aud, sub, issuer, süre veya kapsamı bozuk token'lar reddedilir. */
     @Test
     void sozlesmeyiBozanTokenlarReddedilir() throws Exception {
         String path = "/internal/v1/accounts/" + newAccount();
@@ -129,6 +133,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         }
     }
 
+    /** Kapsam dışındaki işlem 403 alır. */
     @Test
     void kapsamDisindaIslemYasak403() throws Exception {
         UUID target = newAccount();
@@ -144,6 +149,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
 
     // ---- Mail adres çözme (/contact) ----
 
+    /** Adres çözme ucu yalnız mail-service kapsamıyla adres döner. */
     @Test
     void contactYalnizMailServiceKapsamiylaAdresiDonerDigerleri403() throws Exception {
         UUID target = newAccount();
@@ -166,6 +172,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
                 .andExpect(status().isForbidden());
     }
 
+    /** Olmayan hesap 404 alır; adresi olmayan hesapta e-posta null döner. */
     @Test
     void contactOlmayanHesap404AdresiOlmayanHesapNullDoner() throws Exception {
         String bearer = mailBearer();
@@ -179,6 +186,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.emailVerified").value(false));
     }
 
+    /** Adres çözme e-postayı loga yazmaz. */
     @Test
     void contactAdresiVeGovdeyiLogaYazmaz(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
         UUID target = newAccount();
@@ -190,6 +198,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
 
     // ---- İşlemler ----
 
+    /** Servis çağrısıyla durum değişikliği aynı kurallara uyar ve denetime yönetici yazılır. */
     @Test
     void durumDegisikligiKullaniciUcuylaAyniKurallarlaYapilirDenetimeYoneticiYazilir() throws Exception {
         UUID target = newAccount();
@@ -211,6 +220,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         assertThat(statusOf(target)).isEqualTo("ACTIVE");
     }
 
+    /** Servis çağrısıyla rol verilip alınır; 2FA zorunluluğu gevşemez. */
     @Test
     void rolVerilipAlinirHesapOkunur() throws Exception {
         UUID target = newAccount();
@@ -228,6 +238,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("ROLE_REQUIRES_TWO_FACTOR"));
     }
 
+    /** İşlemi yapan yönetici Auth tarafında doğrulanır; kendi hesabını değiştiremez. */
     @Test
     void islemiYapanYoneticiAuthtaDogrulanir() throws Exception {
         UUID target = newAccount();
@@ -248,6 +259,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         assertThat(statusOf(target)).isEqualTo("ACTIVE");
     }
 
+    /** Geçersiz gövde, bilinmeyen alan ve olmayan hesap reddedilir. */
     @Test
     void gecersizGovdeVeBilinmeyenAlanReddedilir() throws Exception {
         UUID target = newAccount();
@@ -267,6 +279,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Servis token'ı ister. */
     private ResultActions tokenRequest(String clientId, String secret) throws Exception {
         return postJson("/internal/v1/service-tokens", "{\"clientId\":\"%s\",\"clientSecret\":\"%s\"}".formatted(clientId, secret));
     }
@@ -278,22 +291,26 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         return "Bearer " + com.jayway.jsonpath.JsonPath.read(body, "$.accessToken");
     }
 
+    /** mail-service için servis token'ının Authorization başlığı. */
     private String mailBearer() throws Exception {
         String body = tokenRequest("mail-service", MAIL_CLIENT_SECRET).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString();
         return "Bearer " + com.jayway.jsonpath.JsonPath.read(body, "$.accessToken");
     }
 
+    /** Servis ucundan hesap durumunu değiştirir. */
     private ResultActions changeStatus(String bearer, UUID target, UUID actor, String status) throws Exception {
         return send(bearer, "/internal/v1/accounts/" + target + "/status",
                 "{\"actorId\":\"%s\",\"status\":\"%s\",\"reason\":\"%s\"}".formatted(actor, status, REASON));
     }
 
+    /** Servis ucundan rol verir veya alır. */
     private ResultActions role(String bearer, UUID target, UUID actor, String action, String role) throws Exception {
         return send(bearer, "/internal/v1/accounts/" + target + "/roles/" + action,
                 "{\"actorId\":\"%s\",\"role\":\"%s\",\"reason\":\"%s\"}".formatted(actor, role, REASON));
     }
 
+    /** Servis token'ıyla JSON gövdeli POST gönderir. */
     private ResultActions send(String bearer, String path, String json) throws Exception {
         return mockMvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
@@ -311,10 +328,12 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         return jwtEncoder.encode(JwtEncoderParameters.from(header, builder.build())).getTokenValue();
     }
 
+    /** Aktif yeni hesap. */
     private UUID newAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Güvenceli, ADMIN rollü yeni hesap. */
     private UUID newAdmin() throws Exception {
         UUID admin = newAccount();
         enableTotp(admin);
@@ -322,6 +341,7 @@ class InternalAccountAdministrationTest extends IntegrationTestSupport {
         return admin;
     }
 
+    /** Hesabın durumu. */
     private String statusOf(UUID accountId) {
         return jdbc.queryForObject("select status from accounts where id = ?", String.class, accountId);
     }

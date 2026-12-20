@@ -30,11 +30,13 @@ public record VerificationProperties(
         @NotBlank String hmacKey,
         String previousHmacKey) {
 
+    /** Boş önceki anahtarı null yapar. */
     public VerificationProperties {
         // Boş ya da yalnız boşluktan oluşan önceki anahtar "rotasyon yok" demektir (ENV'de satır boş bırakılabilir).
         previousHmacKey = previousHmacKey == null || previousHmacKey.isBlank() ? null : previousHmacKey.strip();
     }
 
+    /** HMAC anahtarları log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "VerificationProperties[codeTtl=" + codeTtl + ", maxAttempts=" + maxAttempts

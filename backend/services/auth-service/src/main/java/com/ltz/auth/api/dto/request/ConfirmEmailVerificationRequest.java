@@ -16,6 +16,7 @@ public record ConfirmEmailVerificationRequest(
         @Size(max = Account.PASSWORD_MAX_LENGTH) String password,
         @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String verificationProof) {
 
+    /** E-posta, kod, parola ve kanıt log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ConfirmEmailVerificationRequest[email=***, code=***, password=***, verificationProof=***]";

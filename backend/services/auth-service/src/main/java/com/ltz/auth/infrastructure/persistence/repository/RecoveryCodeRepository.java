@@ -15,6 +15,7 @@ import jakarta.persistence.LockModeType;
 /** 2FA kurtarma kodları (hash olarak); her kod bir kez kullanılır. */
 public interface RecoveryCodeRepository extends JpaRepository<RecoveryCode, UUID> {
 
+    /** Kullanılmamış kurtarma kodunu kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select c from RecoveryCode c
@@ -22,6 +23,7 @@ public interface RecoveryCodeRepository extends JpaRepository<RecoveryCode, UUID
             """)
     Optional<RecoveryCode> findUnusedForUpdate(UUID accountId, String codeHash);
 
+    /** Hesabın tüm kurtarma kodlarını siler. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from RecoveryCode c where c.accountId = :accountId")
     int deleteAllByAccountId(UUID accountId);

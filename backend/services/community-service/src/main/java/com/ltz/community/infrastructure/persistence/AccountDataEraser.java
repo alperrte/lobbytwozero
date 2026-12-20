@@ -25,7 +25,8 @@ import com.ltz.community.application.port.AccountErasurePort;
  *       referansı anonimleşir (moderasyon kaydı kalır, kişi tanımlanmaz).</li>
  *   <li><b>Engellemeler</b> (social-service yansıması): hesabın taraf olduğu tüm satırlar ve olay sırası işaretleri
  *       ({@code user_block_markers}) silinir.</li>
- *   <li><b>Forumlar</b>: forumu oluşturan referansı anonimleşir (forum içeriği kişisel değildir).</li>
+ *   <li><b>Forumlar</b>: forumu oluşturan referansı anonimleşir (forum içeriği kişisel değildir). Hesabın forum takipleri
+ *       ({@code forum_follows}) silinir.</li>
  *   <li><b>Outbox</b>: hesabın kimliğini taşıyan tüm olaylar (bekleyen, başarısız ve teslim edilmiş) silinir.</li>
  * </ul>
  * Yer tutucu metin mevcut CHECK kısıtlarını sağlar (türlü içeriğin başlığı da aynı yer tutucuyla değiştirilir).
@@ -52,14 +53,24 @@ public class AccountDataEraser implements AccountErasurePort {
 		erasePosts(accountId, at);
 		eraseReports(accountId, at);
 		eraseBlocks(accountId);
+		eraseForumFollows(accountId);
 		anonymizeForums(accountId, at);
+		anonymizeModerationActions(accountId);
 		eraseOutboxEvents(accountId);
+	}
+
+	private void eraseForumFollows(UUID accountId) {
+		jdbc.sql("delete from forum_follows where user_id = :account").param(ACCOUNT, accountId).update();
 	}
 
 	private void eraseLikes(UUID accountId) {
 		jdbc.sql("""
 				update posts set like_count = like_count - 1
-				where like_count > 0 and id in (select post_id from post_likes where user_id = :account)
+				where like_count > 0 and id in (select post_id from post_likes where user_id = :account and vote = 'UP')
+				""").param(ACCOUNT, accountId).update();
+		jdbc.sql("""
+				update posts set downvote_count = downvote_count - 1
+				where downvote_count > 0 and id in (select post_id from post_likes where user_id = :account and vote = 'DOWN')
 				""").param(ACCOUNT, accountId).update();
 		jdbc.sql("delete from post_likes where user_id = :account").param(ACCOUNT, accountId).update();
 	}
@@ -116,6 +127,12 @@ public class AccountDataEraser implements AccountErasurePort {
 				update forums set created_by = :anonymous, updated_at = :at, version = version + 1
 				where created_by = :account
 				""").param(ANONYMOUS, DELETED_ACCOUNT_ID).param("at", at).param(ACCOUNT, accountId).update();
+	}
+
+	/** Moderasyon denetim kaydı silinmez (append-only); yalnız işlemi yapan hesabın kimliği anonimleştirilir. */
+	private void anonymizeModerationActions(UUID accountId) {
+		jdbc.sql("update community_moderation_actions set actor_id = :anonymous where actor_id = :account")
+				.param(ANONYMOUS, DELETED_ACCOUNT_ID).param(ACCOUNT, accountId).update();
 	}
 
 	/** Olay yükleri kimlikleri metin olarak taşır (UUID); hesabın kimliğini içeren her olay silinir. */

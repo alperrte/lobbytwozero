@@ -9,12 +9,14 @@ import type { PostView } from "../types/community.types";
 import { PostFormScreen } from "./post-form-screen";
 
 const push = vi.fn();
+const replace = vi.fn();
+const search = { current: new URLSearchParams() };
 vi.mock("@/features/auth", () => ({
   useRequireSession: () => ({ status: "authenticated", me: { accountId: "11111111-1111-4111-8111-111111111111", roles: [] } })
 }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => search.current }));
 vi.mock("@/shared/lib/i18n/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   usePathname: () => "/community/new",
   Link: ({ href, children, ...rest }: { href: unknown; children: ReactNode }) =>
     createElement("a", { href: typeof href === "string" ? href : JSON.stringify(href), ...rest }, children)
@@ -42,6 +44,7 @@ const submit = () => screen.getByRole("button", { name: "Paylaş" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  search.current = new URLSearchParams();
   vi.mocked(api.fetchAuthorCards).mockResolvedValue([]);
   vi.mocked(api.fetchGameCards).mockResolvedValue([]);
 });
@@ -251,5 +254,14 @@ describe("Gönderi oluşturma formu", () => {
     expect(submit().className).toContain("h-12");
     expect(cancel.className).toContain("w-full");
     expect(submit().className).toContain("w-full");
+  });
+
+  it("forum konusu bu formda açılmaz: eski ?forum= bağlantısı ayrı konu ekranına yönlendirilir", async () => {
+    const forumId = "0198a3c2-aaaa-7d44-9a55-3f1c2b4d5e01";
+    search.current = new URLSearchParams({ forum: forumId });
+    mount();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith({ pathname: "/community/forums/[forumId]/new", params: { forumId } }));
+    expect(screen.queryByRole("button", { name: "Paylaş" })).toBeNull();
+    expect(api.fetchForum).not.toHaveBeenCalled();
   });
 });

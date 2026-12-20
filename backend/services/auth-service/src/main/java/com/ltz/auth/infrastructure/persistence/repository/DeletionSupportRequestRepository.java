@@ -17,8 +17,10 @@ import jakarta.persistence.LockModeType;
 /** Yönetici onayı bekleyen silme destek talepleri. */
 public interface DeletionSupportRequestRepository extends JpaRepository<DeletionSupportRequest, UUID> {
 
+    /** Hesabın verilen durumdaki talebi. */
     Optional<DeletionSupportRequest> findFirstByAccountIdAndStatus(UUID accountId, DeletionSupportStatus status);
 
+    /** Hesabın en son talebi. */
     Optional<DeletionSupportRequest> findFirstByAccountIdOrderByCreatedAtDesc(UUID accountId);
 
     /** En eski talep önce: yönetici sırayı bozmadan işler. */

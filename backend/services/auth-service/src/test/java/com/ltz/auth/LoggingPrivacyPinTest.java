@@ -20,6 +20,7 @@ import ch.qos.logback.classic.Logger;
  */
 class LoggingPrivacyPinTest extends IntegrationTestSupport {
 
+    /** Gizli değer yazabilen her logger açıkça INFO seviyesine sabitlenmiştir. */
     @ParameterizedTest
     @ValueSource(strings = {
             "org.springframework.web.client",

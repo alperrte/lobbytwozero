@@ -11,6 +11,7 @@ class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
+    /** Büyük gövde sabit kod ve metinle {@code 413} döner. */
     @Test
     void buyukGovdeSabitKodVeMetinle413Doner() {
         ResponseEntity<ProblemDetail> response = handler.handleContentTooLarge();

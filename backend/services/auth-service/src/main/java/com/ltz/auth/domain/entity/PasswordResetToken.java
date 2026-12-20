@@ -29,10 +29,12 @@ public class PasswordResetToken extends SingleUseToken {
         super(accountId, tokenHash, now, expiresAt);
     }
 
+    /** Yeni parola sıfırlama token'ı kaydı oluşturur. */
     public static PasswordResetToken issue(UUID accountId, String tokenHash, Instant now, Instant expiresAt) {
         return new PasswordResetToken(accountId, tokenHash, now, expiresAt);
     }
 
+    /** Token'ı nedeniyle birlikte geçersiz kılar; aktif değilse hata. */
     public void invalidate(PasswordResetInvalidationReason reason, Instant now) {
         markInvalidated(now);
         invalidationReason = reason;

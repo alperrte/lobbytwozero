@@ -32,11 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.community.api.dto.request.PostFeedRequest;
 import com.ltz.community.api.dto.response.LikeStateResponse;
 import com.ltz.community.api.dto.response.PostViewResponse;
+import com.ltz.community.api.dto.response.VoteStateResponse;
 import com.ltz.community.application.mapper.PostMapper;
 import com.ltz.community.application.port.CurrentUserPort;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.PostSort;
 import com.ltz.community.domain.enums.PostStatus;
+import com.ltz.community.domain.enums.PostVote;
 import com.ltz.community.domain.exception.PostNotFoundException;
 import com.ltz.community.infrastructure.config.ClockConfig;
 import com.ltz.community.infrastructure.persistence.PostgreSqlIntegrationTest;
@@ -168,7 +170,7 @@ class PostLikeServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		likes.like(liked.getId());
 		entityManager.clear();
 
-		List<PostViewResponse> items = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, PostSort.NEWEST, null, null))
+		List<PostViewResponse> items = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, List.of(PostSort.NEWEST), null, null, null))
 				.items();
 		assertThat(items).filteredOn(PostViewResponse::likedByMe).extracting(PostViewResponse::id)
 				.containsExactly(liked.getId());
@@ -192,7 +194,7 @@ class PostLikeServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		entityManager.clear();
 		when(currentUser.findUserId()).thenReturn(Optional.empty());
 
-		List<UUID> order = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, PostSort.POPULAR, null, null))
+		List<UUID> order = feed.listPosts(new PostFeedRequest(null, null, null, null, null, null, List.of(PostSort.POPULAR), null, null, null))
 				.items().stream().map(PostViewResponse::id).toList();
 
 		assertThat(order).containsExactly(popular.getId(), quiet.getId());
@@ -246,6 +248,125 @@ class PostLikeServiceIntegrationTest extends PostgreSqlIntegrationTest {
 		} finally {
 			deleteTestData(post);
 		}
+	}
+
+	@Test
+	void votesCanBeGivenChangedAndRemovedWithConsistentCounters() {
+		Post post = savePost(PostStatus.VISIBLE);
+		UUID alice = UUID.randomUUID();
+		UUID bob = UUID.randomUUID();
+
+		actAs(alice);
+		assertThat(likes.vote(post.getId(), PostVote.DOWN))
+				.isEqualTo(new VoteStateResponse(post.getId(), PostVote.DOWN, 0, 1));
+		assertThat(likes.vote(post.getId(), PostVote.DOWN)).isEqualTo(new VoteStateResponse(post.getId(), PostVote.DOWN, 0, 1));
+		actAs(bob);
+		likes.vote(post.getId(), PostVote.UP);
+		actAs(alice);
+		assertThat(likes.vote(post.getId(), PostVote.UP)).isEqualTo(new VoteStateResponse(post.getId(), PostVote.UP, 2, 0));
+		assertThat(likes.vote(post.getId(), PostVote.DOWN)).isEqualTo(new VoteStateResponse(post.getId(), PostVote.DOWN, 1, 1));
+		assertThat(likeRows(post.getId())).isEqualTo(2);
+
+		// Eski beğeni geri alma ucu aşağı oyu kaldırmaz; yeni uç her iki yönü kaldırır.
+		assertThat(likes.unlike(post.getId()).likeCount()).isEqualTo(1);
+		assertThat(voteOf(post.getId(), alice)).isEqualTo("DOWN");
+		assertThat(likes.removeVote(post.getId())).isEqualTo(new VoteStateResponse(post.getId(), null, 1, 0));
+		assertThat(likes.removeVote(post.getId())).isEqualTo(new VoteStateResponse(post.getId(), null, 1, 0));
+		assertThat(likeRows(post.getId())).isEqualTo(1);
+	}
+
+	@Test
+	void likeTurnsAnExistingDownvoteIntoAnUpvote() {
+		Post post = savePost(PostStatus.VISIBLE);
+		actAs(UUID.randomUUID());
+		likes.vote(post.getId(), PostVote.DOWN);
+
+		assertThat(likes.like(post.getId())).isEqualTo(new LikeStateResponse(post.getId(), true, 1));
+		assertThat(postRepository.findVoteCountsById(post.getId()).orElseThrow().getDownvoteCount()).isZero();
+	}
+
+	@Test
+	void myVoteAndDownvoteCountAppearInViews() {
+		Post post = savePost(PostStatus.VISIBLE);
+		UUID alice = UUID.randomUUID();
+		actAs(alice);
+		likes.vote(post.getId(), PostVote.DOWN);
+		entityManager.clear();
+
+		PostViewResponse view = feed.getPost(post.getId());
+		assertThat(view.myVote()).isEqualTo(PostVote.DOWN);
+		assertThat(view.likedByMe()).isFalse();
+		assertThat(view.downvoteCount()).isEqualTo(1);
+		actAs(UUID.randomUUID());
+		assertThat(feed.getPost(post.getId()).myVote()).isNull();
+	}
+
+	@Test
+	void hiddenPostsCannotBeVotedOn() {
+		Post hidden = savePost(PostStatus.HIDDEN);
+		UUID hiddenId = hidden.getId();
+		actAs(UUID.randomUUID());
+		assertThatThrownBy(() -> likes.vote(hiddenId, PostVote.DOWN)).isInstanceOf(PostNotFoundException.class);
+		assertThatThrownBy(() -> likes.removeVote(hiddenId)).isInstanceOf(PostNotFoundException.class);
+	}
+
+	@Test
+	void voteNotificationsAreWrittenOnlyForNewOrChangedVotesOfOthers() {
+		Post post = savePost(PostStatus.VISIBLE);
+		UUID voter = UUID.randomUUID();
+		actAs(voter);
+		likes.vote(post.getId(), PostVote.UP);
+		likes.vote(post.getId(), PostVote.UP);
+		likes.vote(post.getId(), PostVote.DOWN);
+		likes.vote(post.getId(), PostVote.DOWN);
+		likes.removeVote(post.getId());
+		actAs(post.getAuthorId());
+		likes.vote(post.getId(), PostVote.DOWN);
+		likes.vote(post.getId(), PostVote.UP);
+
+		assertThat(outboxEvents(post.getId(), "PostLiked")).isEqualTo(1);
+		assertThat(outboxEvents(post.getId(), "PostDownvoted")).isEqualTo(1);
+	}
+
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void concurrentVoteFlipsFromTheSameUserKeepCountersConsistent() throws Exception {
+		Post post = savePost(PostStatus.VISIBLE);
+		UUID user = UUID.randomUUID();
+		try {
+			// close() tüm işlerin bitmesini bekler (Java 21+ ExecutorService AutoCloseable'dır).
+			try (ExecutorService executor = Executors.newFixedThreadPool(10)) {
+				List<Future<VoteStateResponse>> results = new ArrayList<>();
+				for (int i = 0; i < 10; i++) {
+					PostVote vote = i % 2 == 0 ? PostVote.UP : PostVote.DOWN;
+					results.add(executor.submit(() -> {
+						actAs(user);
+						return likes.vote(post.getId(), vote);
+					}));
+				}
+				for (Future<VoteStateResponse> result : results) {
+					result.get();
+				}
+			}
+
+			PostRepository.VoteCounts counts = postRepository.findVoteCountsById(post.getId()).orElseThrow();
+			assertThat(counts.getUpvoteCount() + counts.getDownvoteCount()).isEqualTo(1);
+			assertThat(likeRows(post.getId())).isEqualTo(1);
+			String stored = voteOf(post.getId(), user);
+			assertThat(stored.equals("UP") ? counts.getUpvoteCount() : counts.getDownvoteCount()).isEqualTo(1);
+		} finally {
+			deleteTestData(post);
+		}
+	}
+
+	private String voteOf(UUID postId, UUID userId) {
+		return jdbcTemplate.queryForObject("select vote from post_likes where post_id = ? and user_id = ?", String.class,
+				postId, userId);
+	}
+
+	private int outboxEvents(UUID postId, String eventType) {
+		return jdbcTemplate.queryForObject("select count(*) from outbox_events where aggregate_id = ? and event_type = ?",
+				Integer.class, postId, eventType);
 	}
 
 	private void deleteTestData(Post post) {

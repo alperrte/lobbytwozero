@@ -18,6 +18,7 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 @Import(RecordingMailPortConfiguration.class)
 class AccountDeletionUnavailableServicesTest extends AccountDeletionTestSupport {
 
+    /** Servisler silmeyi onaylamazsa hesap silinmiş sayılmaz ve görevler bekler. */
     @Test
     void servisSilmeyiOnaylayamazsaHesapDeletedOlmazGorevlerPendingKalir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());

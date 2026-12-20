@@ -17,6 +17,7 @@ public class InboxCleanupWorker {
 
     private final InboxCleanupService cleanup;
 
+    /** Belirli aralıklarla eski olay kayıtlarını siler; hata olursa sonraki turda yeniden dener. */
     @Scheduled(fixedDelayString = "${ltz.user.inbox.cleanup-interval:PT6H}",
             initialDelayString = "${ltz.user.inbox.cleanup-initial-delay:PT10M}")
     void run() {

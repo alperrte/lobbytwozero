@@ -10,9 +10,11 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
+import com.ltz.community.application.port.FeedOrder;
 import com.ltz.community.application.port.PostSearchCriteria;
 import com.ltz.community.application.port.PostSearchCriteria.FeedPosition;
 import com.ltz.community.domain.entity.Forum;
+import com.ltz.community.domain.entity.ForumFollow;
 import com.ltz.community.domain.entity.Post;
 import com.ltz.community.domain.enums.ForumStatus;
 import com.ltz.community.domain.enums.GameContentType;
@@ -20,6 +22,8 @@ import com.ltz.community.domain.enums.PostSort;
 import com.ltz.community.domain.enums.PostStatus;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -30,6 +34,9 @@ public final class PostSpecifications {
 	private static final char LIKE_ESCAPE = '\\';
 	private static final String CREATED_AT = "createdAt";
 	private static final String POPULARITY_SCORE = "popularityScore";
+	private static final String LIKE_COUNT = "likeCount";
+	private static final String REPOST_COUNT = "repostCount";
+	private static final String ID = "id";
 	private static final String FORUM_ID = "forumId";
 	private static final String STATUS = "status";
 	private static final String AUTHOR_ID = "authorId";
@@ -45,22 +52,11 @@ public final class PostSpecifications {
 			if (criteria.forumId() != null) {
 				predicates.add(cb.equal(root.<UUID>get(FORUM_ID), criteria.forumId()));
 			}
-			if (!criteria.excludedAuthorIds().isEmpty()) {
-				predicates.add(cb.not(root.get(AUTHOR_ID).in(criteria.excludedAuthorIds())));
+			if (criteria.followerId() != null) {
+				predicates.add(inFollowedForum(root, query.subquery(Integer.class), cb, criteria.followerId()));
 			}
-			if (criteria.authorId() != null) {
-				predicates.add(cb.equal(root.<UUID>get(AUTHOR_ID), criteria.authorId()));
-			}
-			if (criteria.text() != null) {
-				// ix_posts_body_trgm (gin, lower(body) gin_trgm_ops) bu ifadeyi kullanır.
-				predicates.add(cb.like(cb.lower(root.<String>get("body")), containsPattern(criteria.text()), LIKE_ESCAPE));
-			}
-			if (criteria.gameId() != null) {
-				predicates.add(cb.equal(root.<UUID>get("gameId"), criteria.gameId()));
-			}
-			if (criteria.category() != null) {
-				predicates.add(cb.equal(root.get("category"), criteria.category()));
-			}
+			addAuthorFilters(predicates, root, cb, criteria);
+			addContentFilters(predicates, root, cb, criteria);
 			addCreatedBetween(predicates, root, cb, criteria.createdFrom(), criteria.createdTo());
 			if (criteria.after() != null) {
 				predicates.add(after(cb, root, criteria.sort(), criteria.after()));
@@ -88,6 +84,32 @@ public final class PostSpecifications {
 		};
 	}
 
+	/** Engellenen yazarlar dışarıda kalır; yazar verilirse yalnız onun gönderileri. */
+	private static void addAuthorFilters(List<Predicate> predicates, Root<Post> root, CriteriaBuilder cb,
+			PostSearchCriteria criteria) {
+		if (!criteria.excludedAuthorIds().isEmpty()) {
+			predicates.add(cb.not(root.get(AUTHOR_ID).in(criteria.excludedAuthorIds())));
+		}
+		if (criteria.authorId() != null) {
+			predicates.add(cb.equal(root.<UUID>get(AUTHOR_ID), criteria.authorId()));
+		}
+	}
+
+	/** Metin, oyun ve kategori süzgeçleri; verilmeyen süzgeç uygulanmaz. */
+	private static void addContentFilters(List<Predicate> predicates, Root<Post> root, CriteriaBuilder cb,
+			PostSearchCriteria criteria) {
+		if (criteria.text() != null) {
+			// ix_posts_body_trgm (gin, lower(body) gin_trgm_ops) bu ifadeyi kullanır.
+			predicates.add(cb.like(cb.lower(root.<String>get("body")), containsPattern(criteria.text()), LIKE_ESCAPE));
+		}
+		if (criteria.gameId() != null) {
+			predicates.add(cb.equal(root.<UUID>get("gameId"), criteria.gameId()));
+		}
+		if (criteria.category() != null) {
+			predicates.add(cb.equal(root.get("category"), criteria.category()));
+		}
+	}
+
 	/** Oluşturulma zamanı aralığı: {@code from} dahil, {@code to} hariç; null sınır uygulanmaz. */
 	private static void addCreatedBetween(List<Predicate> predicates, Root<Post> root, CriteriaBuilder cb, Instant from,
 			Instant to) {
@@ -108,33 +130,71 @@ public final class PostSpecifications {
 		return cb.or(cb.isNull(root.get(FORUM_ID)), cb.exists(visibleForum));
 	}
 
-	/** Sıralamadaki anahtar sırasına göre "bu konumdan sonra" koşulu (keyset). */
-	private static Predicate after(CriteriaBuilder cb, Root<Post> root, PostSort sort, FeedPosition after) {
-		Predicate createdAfterInSortOrder = switch (sort) {
-			case OLDEST -> cb.or(
-					cb.greaterThan(root.<Instant>get(CREATED_AT), after.createdAt()),
-					cb.and(cb.equal(root.get(CREATED_AT), after.createdAt()),
-							cb.greaterThan(root.<UUID>get("id"), after.id())));
-			case NEWEST, POPULAR -> cb.or(
-					cb.lessThan(root.<Instant>get(CREATED_AT), after.createdAt()),
-					cb.and(cb.equal(root.get(CREATED_AT), after.createdAt()),
-							cb.lessThan(root.<UUID>get("id"), after.id())));
-		};
-		if (sort != PostSort.POPULAR) {
-			return createdAfterInSortOrder;
-		}
-		return cb.or(
-				cb.lessThan(root.<Integer>get(POPULARITY_SCORE), after.score()),
-				cb.and(cb.equal(root.get(POPULARITY_SCORE), after.score()), createdAfterInSortOrder));
+	/**
+	 * Yalnız kullanıcının takip ettiği forumların konuları (ix_forum_follows_user_created_at); forum dışı gönderi
+	 * (forum_id null) EXISTS koşulunu sağlamaz. Forumun görünürlüğü ayrıca {@link #inVisibleForumOrNone} ile denetlenir.
+	 */
+	private static Predicate inFollowedForum(Root<Post> root, Subquery<Integer> follow, CriteriaBuilder cb, UUID userId) {
+		Root<ForumFollow> followed = follow.from(ForumFollow.class);
+		follow.select(cb.literal(1)).where(
+				cb.equal(followed.get("id").get(FORUM_ID), root.get(FORUM_ID)),
+				cb.equal(followed.get("id").get("userId"), userId));
+		return cb.exists(follow);
 	}
 
-	public static Sort sort(PostSort sort) {
-		return switch (sort) {
-			case NEWEST -> Sort.by(Sort.Order.desc(CREATED_AT), Sort.Order.desc("id"));
-			case OLDEST -> Sort.by(Sort.Order.asc(CREATED_AT), Sort.Order.asc("id"));
-			case POPULAR -> Sort.by(Sort.Order.desc(POPULARITY_SCORE), Sort.Order.desc(CREATED_AT),
-					Sort.Order.desc("id"));
+	/**
+	 * Sıralamadaki anahtar sırasına göre "bu konumdan sonra" koşulu (keyset): ilk anahtarda ileride olan ya da ilk
+	 * anahtarda eşit olup sonraki anahtarlarda ileride olan kayıtlar. Son anahtar kimliktir, böylece koşul kesindir.
+	 */
+	private static Predicate after(CriteriaBuilder cb, Root<Post> root, FeedOrder order, FeedPosition after) {
+		List<Bound> bounds = new ArrayList<>(order.keys().size() + 1);
+		for (PostSort key : order.keys()) {
+			bounds.add(bound(cb, root, key, after));
+		}
+		Path<UUID> id = root.get(ID);
+		bounds.add(new Bound(order.ascending() ? cb.greaterThan(id, after.id()) : cb.lessThan(id, after.id()), null));
+		Predicate result = bounds.getLast().beyond();
+		for (int index = bounds.size() - 2; index >= 0; index--) {
+			Bound bound = bounds.get(index);
+			result = cb.or(bound.beyond(), cb.and(bound.same(), result));
+		}
+		return result;
+	}
+
+	private static Bound bound(CriteriaBuilder cb, Root<Post> root, PostSort key, FeedPosition at) {
+		return switch (key) {
+			case NEWEST -> new Bound(cb.lessThan(root.<Instant>get(CREATED_AT), at.createdAt()),
+					cb.equal(root.get(CREATED_AT), at.createdAt()));
+			case OLDEST -> new Bound(cb.greaterThan(root.<Instant>get(CREATED_AT), at.createdAt()),
+					cb.equal(root.get(CREATED_AT), at.createdAt()));
+			case POPULAR -> descending(cb, root.get(POPULARITY_SCORE), at.score());
+			case MOST_LIKED -> descending(cb, root.get(LIKE_COUNT), at.likes());
+			case MOST_REPOSTED -> descending(cb, root.get(REPOST_COUNT), at.reposts());
 		};
+	}
+
+	private static Bound descending(CriteriaBuilder cb, Expression<Integer> count, int value) {
+		return new Bound(cb.lessThan(count, value), cb.equal(count, value));
+	}
+
+	/** Bir sıralama anahtarı için "ileride" ve "eşit" koşulları. */
+	private record Bound(Predicate beyond, Predicate same) {
+	}
+
+	/** Ölçütler öncelik sırasıyla; en sonda kimlik (zaman yönüyle aynı yönde) eşitlikte sırayı kararlı kılar. */
+	public static Sort sort(FeedOrder order) {
+		List<Sort.Order> orders = new ArrayList<>(order.keys().size() + 1);
+		for (PostSort key : order.keys()) {
+			orders.add(switch (key) {
+				case NEWEST -> Sort.Order.desc(CREATED_AT);
+				case OLDEST -> Sort.Order.asc(CREATED_AT);
+				case POPULAR -> Sort.Order.desc(POPULARITY_SCORE);
+				case MOST_LIKED -> Sort.Order.desc(LIKE_COUNT);
+				case MOST_REPOSTED -> Sort.Order.desc(REPOST_COUNT);
+			});
+		}
+		orders.add(order.ascending() ? Sort.Order.asc(ID) : Sort.Order.desc(ID));
+		return Sort.by(orders);
 	}
 
 	/** Kullanıcı metnindeki LIKE joker karakterleri (%, _) ve kaçış karakteri düz metin olarak aranır. */

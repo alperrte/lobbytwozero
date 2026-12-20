@@ -13,6 +13,7 @@ import com.ltz.mail.domain.enums.NoticeKind;
  */
 public record NoticeContent(NoticeKind kind, String title, String message, String actionLabel, String actionLink) {
 
+    /** Başlık, mesaj ve bağlantıyı gizleyerek yalnız türü yazar. */
     @Override
     public String toString() {
         return "NoticeContent[kind=" + kind + ", content=***]";

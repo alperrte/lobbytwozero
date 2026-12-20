@@ -42,6 +42,7 @@ public class SecurityEvent {
     @Column(name = "request_id", updatable = false, length = 64)
     private String requestId;
 
+    /** Yeni güvenlik olayı kaydı oluşturur. */
     public static SecurityEvent of(SecurityEventType type, UUID accountId, String requestId, Instant now) {
         SecurityEvent event = new SecurityEvent();
         event.type = type;

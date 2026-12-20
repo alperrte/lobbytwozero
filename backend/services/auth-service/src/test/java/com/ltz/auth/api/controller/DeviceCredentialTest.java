@@ -45,6 +45,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
 
     // ---- Bağlama ve listeleme ----
 
+    /** Bağlamada gizli anahtar bir kez döner; veritabanında yalnız özeti saklanır. */
     @Test
     void baglamaGizliAnahtariBirKezVerirSaklananYalnizOzettir() throws Exception {
         UUID account = newAccount();
@@ -63,6 +64,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         assertThat(securityEventCount(account, "DEVICE_BOUND")).isEqualTo(1);
     }
 
+    /** Liste yalnız kendi cihazlarını döner; anahtar ve özet asla görünmez. */
     @Test
     void listeAnahtariVeOzetiAslaDonmezSadeceKendiCihazlari() throws Exception {
         UUID owner = newAccount();
@@ -80,6 +82,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         assertThat(list).doesNotContain("deviceSecret").doesNotContain("secret").doesNotContain("hash");
     }
 
+    /** Yanlış parolayla cihaz bağlanamaz. */
     @Test
     void yanlisParolaBaglamayiReddeder() throws Exception {
         UUID account = newAccount();
@@ -91,6 +94,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         assertThat(securityEventCount(account, "DEVICE_BIND_REJECTED")).isEqualTo(1);
     }
 
+    /** TOTP etkin hesapta cihaz bağlamak ikinci faktör ister. */
     @Test
     void totpEtkinseIkinciFaktorZorunludur() throws Exception {
         UUID account = newAccount();
@@ -109,6 +113,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
                 .andExpect(status().isCreated());
     }
 
+    /** İşaretleme karakterli, boş veya aşırı uzun cihaz adı reddedilir. */
     @Test
     void cihazAdiIsaretlemeKarakteriVeAsiriUzunlukKabulEtmez() throws Exception {
         String bearer = bearerFor(newAccount());
@@ -118,6 +123,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         }
     }
 
+    /** Aktif cihaz sınırı aşılamaz; iptal edilince yeni cihaz bağlanır. */
     @Test
     void aktifCihazSiniriAsilamazIptalSonrasiYenisiBaglanir() throws Exception {
         UUID account = newAccount();
@@ -137,6 +143,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         bind(bearer, "Altıncı", VALID_PASSWORD).andExpect(status().isCreated());
     }
 
+    /** Bağlayıp iptal etme döngüsüyle günlük bağlama sınırı aşılamaz. */
     @Test
     void gunlukBaglamaSiniriIptalBaglamaDongusuyleAsilamaz() throws Exception {
         UUID account = newAccount();
@@ -153,6 +160,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
 
     // ---- İptal ----
 
+    /** İptal yalnız sahibinde çalışır ve idempotenttir; başkasının cihazı 404 döner. */
     @Test
     void iptalYalnizKendiCihaziIcinIdempotentBaskasininkiAyirtEdilmeden404() throws Exception {
         UUID owner = newAccount();
@@ -179,6 +187,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         tokenRequest(deviceId, device.secret()).andExpect(status().isUnauthorized());
     }
 
+    /** Kimliksiz ve CSRF'siz çerezli istekler reddedilir. */
     @Test
     void kimliksizIstekVeCsrfsizCerezliIstekReddedilir() throws Exception {
         UUID account = newAccount();
@@ -206,6 +215,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
 
     // ---- Cihaz token'ı ----
 
+    /** Cihaz token'ı kısa ömürlü, tek hedefli, dar yetkili ve imzalıdır. */
     @Test
     void cihazTokeniSozlesmeyeUygunDarYetkiliKisaOmurluVeImzalidir() throws Exception {
         UUID account = newAccount();
@@ -232,6 +242,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr");
     }
 
+    /** Hedef verilmezse hardware, performance istenirse yalnız performance token'ı üretilir. */
     @Test
     void hedefVerilmezseHardwareVerilirPerformanceHedefiTekAudienceVeTekKapsamlaToken() throws Exception {
         UUID account = newAccount();
@@ -260,6 +271,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr");
     }
 
+    /** Tanımsız hedef reddedilir; iptal edilmiş cihaz hiçbir hedef için token alamaz. */
     @Test
     void tanimsizHedefReddedilirVeIptalEdilmisCihazHicbirHedefIcinTokenAlamaz() throws Exception {
         UUID account = newAccount();
@@ -278,6 +290,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         tokenRequest(device.deviceId(), device.secret(), "hardware").andExpect(status().isUnauthorized());
     }
 
+    /** Tüm başarısız durumlar aynı yanıtı döner (bilgi sızmaz). */
     @Test
     void yanlisBilinmeyenIptalSuresiDolmusCihazVeAktifOlmayanHesapAyniYaniti() throws Exception {
         UUID account = newAccount();
@@ -302,6 +315,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
                 .getResponse().getContentAsString()).isEqualTo(wrong);
     }
 
+    /** Cihaz token ucu çerez okumaz ve CSRF istemez. */
     @Test
     void tokenUcuCerezOkumazVeCsrfIstemez() throws Exception {
         UUID account = newAccount();
@@ -318,6 +332,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Cihaz token'ı Auth'un hiçbir ucunda kimlik olarak geçmez. */
     @Test
     void cihazTokeniAuthinHicbirUcundaGecmez() throws Exception {
         UUID account = newAccount();
@@ -338,6 +353,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
 
     // ---- Hesap güvenliği değişince cihazlar kapanır ----
 
+    /** Parola değişince tüm cihazlar iptal olur. */
     @Test
     void parolaDegisinceTumCihazlarIptalOlurTokenAlinamaz() throws Exception {
         UUID account = newAccount();
@@ -358,6 +374,7 @@ class DeviceCredentialTest extends IntegrationTestSupport {
         tokenRequest(device.deviceId(), device.secret()).andExpect(status().isUnauthorized());
     }
 
+    /** Hesap kısıtlanınca cihazlar iptal olur. */
     @Test
     void hesapAskiyaAlinincaCihazlarIptalOlur() throws Exception {
         UUID account = newAccount();
@@ -372,10 +389,12 @@ class DeviceCredentialTest extends IntegrationTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Aktif yeni hesap. */
     private UUID newAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Cihaz bağlama isteği gönderir. */
     private ResultActions bind(String bearer, String label, String password) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.DEVICES).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -384,12 +403,14 @@ class DeviceCredentialTest extends IntegrationTestSupport {
                         """.formatted(label, password)));
     }
 
+    /** Cihaz bağlar ve kimliğiyle gizli anahtarını döner. */
     private Bound bound(String bearer) throws Exception {
         String body = bind(bearer, LABEL, VALID_PASSWORD).andExpect(status().isCreated()).andReturn().getResponse()
                 .getContentAsString();
         return new Bound(JsonPath.read(body, "$.deviceId"), JsonPath.read(body, "$.deviceSecret"));
     }
 
+    /** Hedef belirtmeden cihaz token'ı ister. */
     private ResultActions tokenRequest(String deviceId, String secret) throws Exception {
         return postJson(AuthApiPaths.DEVICES_TOKEN,
                 "{\"deviceId\":\"%s\",\"deviceSecret\":\"%s\"}".formatted(deviceId, secret));
@@ -402,19 +423,23 @@ class DeviceCredentialTest extends IntegrationTestSupport {
                 "{\"deviceId\":\"%s\",\"deviceSecret\":\"%s\"%s}".formatted(deviceId, secret, targetField));
     }
 
+    /** Başarılı token yanıtındaki JWT claim'lerini döner. */
     private JWTClaimsSet tokenClaims(ResultActions result) throws Exception {
         String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return SignedJWT.parse(JsonPath.<String>read(body, "$.accessToken")).getJWTClaimsSet();
     }
 
+    /** Hesabın cihaz kaydı sayısı. */
     private int deviceCount(UUID account) {
         return jdbc.queryForObject("select count(*) from device_credentials where account_id = ?", Integer.class, account);
     }
 
+    /** Cihazın durumu. */
     private String deviceStatus(String deviceId) {
         return jdbc.queryForObject("select status from device_credentials where id = ?::uuid", String.class, deviceId);
     }
 
+    /** Bağlanan cihazın kimliği ve gizli anahtarı. */
     private record Bound(String deviceId, String secret) {
     }
 }

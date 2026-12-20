@@ -17,3 +17,12 @@
 - Vaka listesi `created_at` yerine `last_reported_at` (V162) ile sıralanır; yeni rapor alan eski vaka öne çıkar.
 - Moderatör ve yönetici, yazarı kendisi olan gönderi için HIDE/RESTORE kararı veremez (403). Bu bilinçli bir çıkar çatışması kuralıdır; ekran bu vakada karar formunu göstermez.
 - Açık mimari not: admin-service ilk gerçek kodunu bu PR'la aldı ve `application/service` katmanında `JdbcTemplate` ile ham SQL kullanır; controller servis kayıtlarını DTO olmadan döndürür. `docs/folder-structure.md` ile uyumu ekip onayına bırakılmıştır.
+
+## 19 Aralık 2026 — Community yorum vakası ve rapor reddi (Nisa, kullanıcı onayıyla)
+
+- main birleşmesinde bu dalın ayrı Admin alıcısı (`ContentReportIngestService`, `SecurityConfig`/`JwtConfig`, `V161__create_content_report_receipts.sql`) kaldırıldı; tek moderasyon yolu Hamza'nın GAME-11 altyapısıdır. İkinci güvenlik zinciri ve ikinci `/internal/events` ucu kalmadı.
+- Yalnız Community için genişletildi: `/internal/events` artık `COMMENT` raporunu da vakaya çevirir (önceden `IGNORED`); karar türlerine `DISMISS` eklendi. Gönderi ve yorum aynı kimliği taşısa da ayrı vakadır. Durum geçişleri: `OPEN` → `HIDE` (RESOLVED) veya `DISMISS` (DISMISSED); `RESOLVED` → `RESTORE` (OPEN). Reddedilmiş vakaya yeni rapor gelirse vaka yeniden `OPEN` olur. Kendi içeriğine karar kuralı yorumlar için de geçerlidir.
+- API: vaka listesine `targetType` ve `targetId` eklendi; `postId` geriye uyumluluk için yalnız gönderi vakasında dolu kalır. Teslim yükü `{targetType, targetId, action}` ve `aggregateId=targetId` olur. Community bu olayı değişiklik gerekmeden uygular.
+- V163 yalnız CHECK kısıtlarını genişletir (veri ve tablo değişmez). V163 tahsisi `origin/main` ve tüm uzak dallarda kontrol edildi.
+- Testler: `ModerationPersistenceTest` (yorum vakası, aynı kimlikli gönderi/yorum, DISMISS ve yeniden açılma, yanlış durumda 409), `ModerationControllerTest` (yorum raporu, DISMISS kararı, bilinmeyen hedef `IGNORED`), `CommunityModerationDeliveryTest` (yorum reddinin yükü).
+- Ortak yönetim konsolundaki Community → Raporlar bölümü bu kuyruğu (`ModerationQueue`) gösterir; ekran yorum önizlemesini Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ucundan okur.

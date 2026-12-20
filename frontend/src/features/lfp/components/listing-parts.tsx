@@ -18,8 +18,8 @@ export function LfpSessionGate({ children }: Readonly<{ children: (meId: string)
   return (
     <div role="status" aria-live="polite" className="space-y-5">
       <span className="sr-only">{t("loading")}</span>
-      <div aria-hidden="true" className="h-40 animate-pulse rounded-panel border border-border bg-surface motion-reduce:animate-none" />
-      <div aria-hidden="true" className="h-96 animate-pulse rounded-panel border border-border bg-surface motion-reduce:animate-none" />
+      <div aria-hidden="true" className="h-40 motion-safe:animate-pulse rounded-panel border border-border bg-surface" />
+      <div aria-hidden="true" className="h-96 motion-safe:animate-pulse rounded-panel border border-border bg-surface" />
     </div>
   );
 }

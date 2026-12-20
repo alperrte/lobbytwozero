@@ -22,19 +22,23 @@ public final class TestServiceTokens {
     private static final String PRIVATE_KEY = generateKey();
     private static final JwtSigningKey SIGNING_KEY = JwtSigningKey.fromBase64Pkcs8(PRIVATE_KEY);
 
+    /** Yalnız statik yardımcı; örneklenmez. */
     private TestServiceTokens() {
     }
 
+    /** Testin imza anahtarı. */
     public static JwtSigningKey signingKey() {
         return SIGNING_KEY;
     }
 
+    /** Verilen saatle çalışan servis token üreticisi. */
     public static ServiceTokenIssuer issuer(Clock clock) {
         JwtProperties properties = new JwtProperties(ISSUER, "ltz-api", Duration.ofMinutes(5), PRIVATE_KEY, null);
         return new ServiceTokenIssuer(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(SIGNING_KEY.jwk()))),
                 SIGNING_KEY, properties, clock);
     }
 
+    /** Çalıştırmaya özel RSA özel anahtarını Base64 olarak üretir. */
     private static String generateKey() {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

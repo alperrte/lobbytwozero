@@ -37,18 +37,21 @@ public class ServiceClientTokenValidator implements OAuth2TokenValidator<Jwt> {
     private final Clock clock;
     private final String signingKeyId;
 
+    /** İstemci kayıtlarını, saati ve beklenen {@code kid} değerini alır. */
     public ServiceClientTokenValidator(ServiceClientProperties clients, Clock clock, String signingKeyId) {
         this.clients = clients;
         this.clock = clock;
         this.signingKeyId = signingKeyId;
     }
 
+    /** Sözleşmeye uymayan token'ı reddeder. */
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         return isValid(jwt) ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(
                 new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Invalid service token", null));
     }
 
+    /** Tür, imza kimliği, audience, zaman, istemci ve kapsam denetimi. */
     private boolean isValid(Jwt jwt) {
         Instant now = clock.instant();
         Instant issued = jwt.getIssuedAt();
@@ -77,6 +80,7 @@ public class ServiceClientTokenValidator implements OAuth2TokenValidator<Jwt> {
         return client != null && client.enabled() ? client : null;
     }
 
+    /** İstenen her kapsam istemciye kayıtlı mı. */
     private static boolean scopesWithin(String scopeClaim, Set<String> allowed) {
         if (scopeClaim == null || scopeClaim.isBlank()) {
             return false;

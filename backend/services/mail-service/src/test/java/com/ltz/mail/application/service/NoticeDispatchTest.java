@@ -25,6 +25,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
     @Autowired
     private MailDispatchService dispatch;
 
+    /** Bildirim ucundan kuyruğa bir kayıt ekler ve anahtarını döner. */
     private UUID queue(UUID account, String title, String message) throws Exception {
         UUID key = UUID.randomUUID();
         mockMvc.perform(post(InternalApiPaths.NOTICES).contentType(MediaType.APPLICATION_JSON)
@@ -34,6 +35,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
         return key;
     }
 
+    /** Doğrulanmış etkin hesaba mail, gönderim anında Auth'tan çözülen adrese gider ve adres saklanmaz. */
     @Test
     void verifiedActiveAccountGetsTheMailAtTheAddressResolvedAtSendTime() throws Exception {
         UUID account = newAccount();
@@ -57,6 +59,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
         assertThat(row.get("payload_encrypted")).isNull();
     }
 
+    /** HTML'de içerik kaçışlanır, düğme izinli bağlantıyı taşır. */
     @Test
     void contentIsEscapedInHtmlAndTheButtonCarriesTheAllowedLink() throws Exception {
         UUID account = newAccount();
@@ -79,6 +82,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
         assertThat(mail.text()).contains("<script>alert(1)</script>", "Aç: " + RESET_LINK);
     }
 
+    /** Adresi olmayan, doğrulanmamış, askıda veya bilinmeyen hesaba gönderilmez; kayıt {@code FAILED} olur. */
     @Test
     void recipientsThatCannotReceiveAreSkippedPermanentlyAndNothingIsSent() throws Exception {
         UUID noEmail = newAccount();
@@ -102,6 +106,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
         assertThat(messageByKey(k4)).containsEntry("status", "FAILED").containsEntry("last_error_code", "RECIPIENT_NOT_FOUND");
     }
 
+    /** Auth kapalıyken kayıt bekler, Auth dönünce gönderilir. */
     @Test
     void authOutageKeepsTheMailQueuedAndItIsSentOnceAuthIsBack() throws Exception {
         UUID account = newAccount();
@@ -122,6 +127,7 @@ class NoticeDispatchTest extends IntegrationTestSupport {
         assertThat(messageByKey(key)).containsEntry("status", "SENT");
     }
 
+    /** Auth kapısında adres istekten alınır, Auth'a adres sorulmaz. */
     @Test
     void theAuthGateStillUsesTheAddressFromTheRequestAndNeverCallsTheResolver() throws Exception {
         UUID account = newAccount();

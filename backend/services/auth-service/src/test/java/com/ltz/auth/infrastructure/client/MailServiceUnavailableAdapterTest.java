@@ -14,11 +14,13 @@ import com.ltz.auth.api.dto.request.ResendEmailVerificationRequest;
 import com.ltz.auth.application.port.VerificationCodeDeliveryException;
 import com.ltz.auth.application.port.VerificationCodeMail;
 
+/** Mail Service yokken teslimin davranışını ve hassas alan maskelemesini doğrular. */
 class MailServiceUnavailableAdapterTest {
 
     private static final String EMAIL = "player@example.test";
     private static final String CODE = "012345";
 
+    /** Teslim sessizce başarılı sayılmaz. */
     @Test
     void teslimSessizceBasariliSayilmaz() {
         VerificationCodeMail mail = new VerificationCodeMail(UUID.randomUUID(), UUID.randomUUID(), EMAIL, CODE,
@@ -31,6 +33,7 @@ class MailServiceUnavailableAdapterTest {
                 .hasMessageNotContaining(CODE);
     }
 
+    /** Hassas alanlar nesnelerin metin gösteriminde maskelenir. */
     @Test
     void hassasAlanlarMetinGosterimindeMaskelenir() {
         VerificationCodeMail mail = new VerificationCodeMail(UUID.randomUUID(), UUID.randomUUID(), EMAIL, CODE,
@@ -45,6 +48,7 @@ class MailServiceUnavailableAdapterTest {
         assertThat(new ResendEmailVerificationRequest(EMAIL).toString()).doesNotContain(EMAIL);
     }
 
+    /** Teslim hatası asıl nedeni korur. */
     @Test
     void sebepliTeslimHatasiSebebiKorur() {
         IllegalStateException cause = new IllegalStateException("timeout");

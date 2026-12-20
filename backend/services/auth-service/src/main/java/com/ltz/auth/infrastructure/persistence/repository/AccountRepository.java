@@ -21,10 +21,13 @@ import jakarta.persistence.QueryHint;
 /** Hesaplar. {@code WithRoles} sorguları rolleri tek sorguda getirir; {@code ForUpdate} sorguları satır kilitler. */
 public interface AccountRepository extends JpaRepository<Account, UUID> {
 
+    /** Kullanıcı adı alınmış mı. */
     boolean existsByUsernameNormalized(String usernameNormalized);
 
+    /** E-posta kayıtlı mı. */
     boolean existsByEmailNormalized(String emailNormalized);
 
+    /** Hesabı e-postayla bulur. */
     Optional<Account> findByEmailNormalized(String emailNormalized);
 
     /** Aynı hesap için eşzamanlı kod üretimini sıraya sokar (yeniden gönderme yarışı). */
@@ -32,12 +35,15 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Query("select a from Account a where a.emailNormalized = :emailNormalized")
     Optional<Account> findByEmailNormalizedForUpdate(String emailNormalized);
 
+    /** Hesabı rolleriyle birlikte e-postayla bulur. */
     @EntityGraph(attributePaths = "roles")
     Optional<Account> findWithRolesByEmailNormalized(String emailNormalized);
 
+    /** Hesabı rolleriyle birlikte kullanıcı adıyla bulur. */
     @EntityGraph(attributePaths = "roles")
     Optional<Account> findWithRolesByUsernameNormalized(String usernameNormalized);
 
+    /** Hesabı rolleriyle birlikte kimliğiyle bulur. */
     @EntityGraph(attributePaths = "roles")
     Optional<Account> findWithRolesById(UUID id);
 
@@ -47,6 +53,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Query("select a from Account a where a.status = :status and a.createdAt < :cutoff order by a.createdAt")
     List<Account> findStaleForUpdate(AccountStatus status, Instant cutoff, Pageable page);
 
+    /** Hesabı kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(UUID id);

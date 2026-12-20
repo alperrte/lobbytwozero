@@ -41,6 +41,9 @@ public class ExternalIdentityLinkController {
     private final SessionCookies sessionCookies;
     private final OAuthProperties properties;
 
+    /**
+     * Yeniden doğrulamadan sonra Steam bağlama akışını başlatır; sağlayıcı adresini döner ve state çerezini yazar.
+     */
     @PostMapping(AuthApiPaths.STEAM_LINK_START)
     public ResponseEntity<ExternalLinkStartResponse> steamLinkStart(@AuthenticationPrincipal Jwt jwt,
                                                                     @Valid @RequestBody ExternalIdentityReauthRequest request,
@@ -66,6 +69,9 @@ public class ExternalIdentityLinkController {
         }
     }
 
+    /**
+     * Yeniden doğrulamadan sonra Google bağlama akışını başlatır; sağlayıcı adresini döner ve state çerezini yazar.
+     */
     @PostMapping(AuthApiPaths.GOOGLE_LINK_START)
     public ResponseEntity<ExternalLinkStartResponse> googleLinkStart(@AuthenticationPrincipal Jwt jwt,
                                                                      @Valid @RequestBody ExternalIdentityReauthRequest request,
@@ -92,6 +98,7 @@ public class ExternalIdentityLinkController {
         }
     }
 
+    /** Sonucu fragment'te taşıyarak sabit frontend adresine yönlendirir. */
     private ResponseEntity<Void> frontend(String fragment) {
         URI location = UriComponentsBuilder.fromUri(properties.frontendRedirectUrl()).fragment(fragment).build().toUri();
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();

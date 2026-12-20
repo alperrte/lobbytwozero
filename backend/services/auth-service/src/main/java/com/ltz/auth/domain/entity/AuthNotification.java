@@ -48,6 +48,7 @@ public class AuthNotification extends LeasedDelivery {
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
 
+    /** Şifreli alıcıyla, hemen teslim edilebilir bildirim satırı oluşturur. */
     @Builder
     private AuthNotification(UUID accountId, UUID idempotencyKey, String type,
                              byte[] recipientCiphertext, byte[] recipientNonce, short keyVersion,

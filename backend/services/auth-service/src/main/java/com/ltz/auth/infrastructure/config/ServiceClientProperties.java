@@ -19,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("ltz.auth.service-clients")
 public record ServiceClientProperties(Map<String, Client> clients) {
 
+    /** İstemci listesi verilmemişse boş yapar. */
     public ServiceClientProperties {
         clients = clients == null ? Map.of() : Map.copyOf(clients);
     }
@@ -33,6 +34,7 @@ public record ServiceClientProperties(Map<String, Client> clients) {
      */
     public record Client(String secret, Set<String> scopes, Map<String, Set<String>> targets) {
 
+        /** Kapsam ve hedefleri değiştirilemez kopyalara alır. */
         @ConstructorBinding
         public Client {
             scopes = scopes == null ? Set.of() : Set.copyOf(scopes);
@@ -43,14 +45,17 @@ public record ServiceClientProperties(Map<String, Client> clients) {
             targets = Map.copyOf(safeTargets);
         }
 
+        /** Hedefsiz istemci kısayolu. */
         public Client(String secret, Set<String> scopes) {
             this(secret, scopes, null);
         }
 
+        /** Gizli anahtar tanımlı mı. */
         public boolean enabled() {
             return secret != null && !secret.isBlank();
         }
 
+        /** Gizli anahtar log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "Client[secret=***, scopes=" + scopes + ", targets=" + targets + "]";

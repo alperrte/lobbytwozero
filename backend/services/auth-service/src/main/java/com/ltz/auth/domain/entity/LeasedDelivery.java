@@ -44,7 +44,7 @@ public abstract class LeasedDelivery {
         nextAttemptAt = now.plus(lease);
     }
 
-    /** Sonraki deneme: initialBackoff * 2^(deneme-1), en fazla maxBackoff. */
+    /** Hatayı kaydeder ve sonraki denemeyi üstel geri çekilmeyle planlar: initialBackoff * 2^(deneme-1), en fazla maxBackoff. */
     public void fail(Instant now, String errorCode, Duration initialBackoff, Duration maxBackoff) {
         lastError = errorCode;
         Duration backoff = initialBackoff.multipliedBy(1L << Math.clamp(attempts - 1L, 0, MAX_BACKOFF_SHIFT));

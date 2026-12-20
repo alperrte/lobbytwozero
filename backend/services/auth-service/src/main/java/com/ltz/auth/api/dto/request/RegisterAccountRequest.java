@@ -14,6 +14,7 @@ public record RegisterAccountRequest(
         @NotNull @Pattern(regexp = Account.USERNAME_PATTERN) String username,
         @NotNull @Size(min = Account.PASSWORD_MIN_LENGTH, max = Account.PASSWORD_MAX_LENGTH) String password) {
 
+    /** E-posta ve parola log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "RegisterAccountRequest[email=***, username=" + username + ", password=***]";

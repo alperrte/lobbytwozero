@@ -6,7 +6,7 @@ import { SearchField } from "@/shared/components/ui/search-field";
 import { Select } from "@/shared/components/ui/select";
 import { cn } from "@/shared/utils/cn";
 import { isInvalidRange } from "../services/post-query";
-import { emptyFilters, postCategories, type PostFilters } from "../types/community.types";
+import { emptyFilters, hasActiveFilters, postCategories, sortKeys, withSortKeys, type PostFilters } from "../types/community.types";
 import { buttonClass, FieldError, inputClass, panel } from "./community-ui";
 import { GamePicker } from "./game-picker";
 import { SortCriteriaMenu } from "./sort-criteria-menu";
@@ -16,8 +16,8 @@ export type FilterOptions = { game?: boolean; category?: boolean; dates?: boolea
 /**
  * Akış arama/filtre/sıralama çubuğu (yalnız API'nin desteklediği parametreler: q, gameId, category, from/to, sort).
  * Arama yazarken kısa bir gecikmeyle (debounce) ya da Enter ile uygulanır; alan temizlenince hemen sıfırlanır. Sıralama "Filtrele"
- * çoklu seçim menüsündedir (bkz. `SortCriteriaMenu`); YALNIZ sunucunun sıralayabildiği ölçütler seçilebilir (yüklenmiş kayıtlar
- * istemcide sıralanmaz); sıralama ya da arama değişince liste ve sayfalama baştan yüklenir.
+ * çoklu seçim menüsündedir (bkz. `SortCriteriaMenu`); ölçütler öncelik sırasıyla sunucuya gider ve sunucuda sıralanır (yüklenmiş
+ * kayıtlar istemcide sıralanmaz); sıralama ya da arama değişince liste ve sayfalama baştan yüklenir.
  */
 export function PostFilterBar({
   filters,
@@ -36,7 +36,7 @@ export function PostFilterBar({
   const [expanded, setExpanded] = useState(extraActive);
   const showExtra = hasExtra && expanded;
   const invalidRange = isInvalidRange(filters);
-  const active = JSON.stringify({ ...filters, sort: "NEWEST" }) !== JSON.stringify(emptyFilters);
+  const active = hasActiveFilters(filters);
 
   return (
     <section aria-label={t("filters.label")} className={cn(panel, "mb-5 px-4 py-3")}>
@@ -45,7 +45,7 @@ export function PostFilterBar({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
         <SearchForm id={id} value={filters.q} onApply={(q) => onChange({ ...filters, q })} />
         <div className="flex w-full flex-wrap items-center gap-3 sm:ms-auto sm:w-auto sm:flex-nowrap">
-          <SortCriteriaMenu value={filters.sort} onApply={(sort) => onChange({ ...filters, sort })} />
+          <SortCriteriaMenu value={sortKeys(filters)} onApply={(keys) => onChange(withSortKeys(filters, keys))} />
           {hasExtra ? (
             <button
               type="button"
@@ -102,7 +102,7 @@ export function PostFilterBar({
           <button
             type="button"
             className={buttonClass}
-            onClick={() => onChange({ ...emptyFilters, sort: filters.sort })}
+            onClick={() => onChange(withSortKeys(emptyFilters, sortKeys(filters)))}
           >
             {t("filters.clear")}
           </button>

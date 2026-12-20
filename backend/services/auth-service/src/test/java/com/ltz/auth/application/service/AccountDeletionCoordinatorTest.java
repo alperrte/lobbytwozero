@@ -27,6 +27,7 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
     @Autowired
     private FakeEraser eraser;
 
+    /** Tüm servisler onaylayınca auth'ta kullanıcıya ait hiçbir kayıt kalmaz. */
     @Test
     void tumServislerOnaylayincaAuthtaSilinenKullaniciyaAitHicbirKayitKalmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -59,6 +60,7 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
                 email)).as("e-posta serbest").isZero();
     }
 
+    /** İşlem tekrarlandığında hiçbir servis ikinci kez çağrılmaz. */
     @Test
     void islemTekrarlandigindaIdempotentTirHicbirServisIkinciKezCagrilmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -74,6 +76,7 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
         assertThat(accountExists(accountId)).isFalse();
     }
 
+    /** Kısmi hatada hesap silinmez; yalnız başarısız servis artan beklemeyle yeniden denenir. */
     @Test
     void kismiBasarisizlikHesabiSilmezSadeceBasarisizServisGeriCekilmeylTekrarlanir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -117,6 +120,7 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_DELETION_TASK_FAILED")).isZero();
     }
 
+    /** Eşzamanlı işlemciler aynı görevi iki kez çalıştırmaz. */
     @Test
     void eszamanliIslemcilerAyniGoreviIkiKezCalistirmazTekTamamlamaOlur() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -133,6 +137,7 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
         assertThat(pendingTasks(accountId)).isZero();
     }
 
+    /** Kiradaki görev başkasına verilmez; kira dolunca yeniden alınır. */
     @Test
     void kiradakiGorevBaskaIslemciyeVerilmezKiraDoluncaYenidenAlinir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -150,24 +155,29 @@ class AccountDeletionCoordinatorTest extends AccountDeletionTestSupport {
         assertThat(accountExists(accountId)).isFalse();
     }
 
+    /** Hesabın durumunu okur. */
     private String statusOf(UUID accountId) {
         return jdbc.queryForObject("select status from accounts where id = ?", String.class, accountId);
     }
 
+    /** Hesabın hâlâ var olup olmadığını döner. */
     private boolean accountExists(UUID accountId) {
         return jdbc.queryForObject("select count(*) from accounts where id = ?", Integer.class, accountId) > 0;
     }
 
+    /** Silme görevinin zamanını hemen çalışacak hale getirir. */
     private void makeTaskDue(UUID accountId, String service) {
         jdbc.update("update account_deletion_tasks set next_attempt_at = now() - interval '1 second' "
                 + "where account_id = ? and service = ?", accountId, service);
     }
 
+    /** Servisin silme görevini okur. */
     private Map<String, Object> task(UUID accountId, String service) {
         return jdbc.queryForMap("select status, attempts, last_error, next_attempt_at from account_deletion_tasks "
                 + "where account_id = ? and service = ?", accountId, service);
     }
 
+    /** Servisin silme görevi durumunu okur. */
     private String taskStatus(UUID accountId, String service) {
         return (String) task(accountId, service).get("status");
     }

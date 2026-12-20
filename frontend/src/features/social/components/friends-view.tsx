@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { FriendSuggestions } from "@/features/recommendation";
@@ -60,7 +61,7 @@ function FriendsList() {
 
   return (
     <section aria-label={t("friends.listLabel")} className="space-y-4">
-      <div className="rounded-panel border border-border bg-surface p-3">
+      <div className={`${panelSurfaceClass} p-3`}>
         <SearchField
           label={t("friends.searchLabel")}
           placeholder={t("friends.searchPlaceholder")}

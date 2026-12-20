@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 public record TwoFactorEnrollmentStartRequest(
         @NotBlank @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String challengeId) {
 
+    /** Challenge log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "TwoFactorEnrollmentStartRequest[challengeId=***]";

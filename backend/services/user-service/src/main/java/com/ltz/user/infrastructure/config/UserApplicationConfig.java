@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 })
 public class UserApplicationConfig {
 
+    /** Uygulamanın kullandığı UTC saati. */
     @Bean
     Clock clock() {
         return Clock.systemUTC();

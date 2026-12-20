@@ -16,6 +16,7 @@ public record InboxProperties(@DefaultValue("P30D") Duration retention) {
 
     private static final Duration MINIMUM = Duration.ofDays(1);
 
+    /** Saklama süresi bir günden kısaysa uygulamanın açılmasını engeller. */
     public InboxProperties {
         if (retention.compareTo(MINIMUM) < 0) {
             throw new IllegalStateException("ltz.user.inbox.retention must be at least " + MINIMUM);

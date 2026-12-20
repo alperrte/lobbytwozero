@@ -8,7 +8,7 @@ import { cn } from "@/shared/utils/cn";
  * Sekme listesi yalnız KENDİ profilinde (`ProfileView`) kullanılır; başkasının profili (`PlayerProfile`) sekme çubuğu çizmez.
  * `hardwareReviews` (Donanım Değerlendirmelerim) bu yüzden başkasına görünmez ve paneline ulaşılamaz.
  */
-export const profileTabs = ["overview", "activity", "games", "hardware", "hardwareReviews", "performanceReviews", "friends"] as const;
+export const profileTabs = ["overview", "activity", "posts", "games", "hardware", "hardwareReviews", "performanceReviews", "friends"] as const;
 export type ProfileTabId = (typeof profileTabs)[number];
 
 export function tabId(prefix: string, tab: ProfileTabId): string {
@@ -21,7 +21,7 @@ export function panelId(prefix: string, tab: ProfileTabId): string {
 
 /**
  * Erişilebilir sekme çubuğu (WAI-ARIA tabs): yalnız etkin sekme Tab ile odaklanır, ok tuşları/Home/End sekme değiştirir.
- * Sekme durumu yereldir; adrese yazılmaz. Dar ekranda yatay kaydırılır.
+ * Sekme durumu yereldir; yalnız "Gönderilerim" adreste tutulur (`?tab=posts`; süzgeçleri de adrestedir). Dar ekranda yatay kaydırılır.
  */
 export function ProfileTabs({
   active,

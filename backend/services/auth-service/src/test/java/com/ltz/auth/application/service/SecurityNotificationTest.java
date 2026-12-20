@@ -36,6 +36,7 @@ class SecurityNotificationTest extends IntegrationTestSupport {
     @Autowired
     private AccountAdministrationService administration;
 
+    /** Parola değişince bildirim gider; yanlış parola denemesi bildirim üretmez. */
     @Test
     void parolaDegisinceBildirimGiderYanlisParolaBildirimUretmez() throws Exception {
         UUID account = newActive();
@@ -52,6 +53,7 @@ class SecurityNotificationTest extends IntegrationTestSupport {
         assertThat(mailPort.notificationsTo(email)).as("yalnız başarılı değişiklik için tek bildirim").hasSize(1);
     }
 
+    /** Parola sıfırlanınca bildirim gider. */
     @Test
     void parolaSifirlaninceBildirimGider() throws Exception {
         UUID account = newActive();
@@ -66,6 +68,7 @@ class SecurityNotificationTest extends IntegrationTestSupport {
         assertThat(mail.accountId()).isEqualTo(account);
     }
 
+    /** E-posta değişince bildirim yeni adrese değil eski adrese gider. */
     @Test
     void epostaDegisinceBildirimESKIAdreseGiderYeniAdreseGitmez() throws Exception {
         UUID account = newActive();
@@ -85,6 +88,7 @@ class SecurityNotificationTest extends IntegrationTestSupport {
         assertThat(mailPort.notificationsTo(newEmail)).isEmpty();
     }
 
+    /** Her durum geçişi kendine uygun bildirimi üretir. */
     @Test
     void durumDegisikligiHerGeciseUygunBildirimiUretir() throws Exception {
         UUID account = newActive();
@@ -103,14 +107,17 @@ class SecurityNotificationTest extends IntegrationTestSupport {
                         SecurityNotificationType.ACCOUNT_REACTIVATED, SecurityNotificationType.ACCOUNT_BANNED);
     }
 
+    /** Aktif bir test hesabı oluşturur. */
     private UUID newActive() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Hesabın e-posta adresini okur. */
     private String emailOf(UUID account) {
         return jdbc.queryForObject("select email from accounts where id = ?", String.class, account);
     }
 
+    /** Parola değiştirme isteği gönderir. */
     private ResultActions changePassword(String bearer, String current, String replacement) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.PASSWORD_CHANGE).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)

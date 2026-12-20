@@ -28,20 +28,24 @@ public record OAuthProperties(
         @NotNull @Valid Google google,
         @NotNull @Valid Steam steam) {
 
+    /** Google istemci ayarları. */
     public record Google(String clientId, String clientSecret, @NotNull URI authorizationUri, @NotNull URI tokenUri,
                          @NotNull URI jwksUri, @NotBlank String issuer,
                          @NotNull @DurationMin(minutes = 1) @DurationMax(minutes = 60) Duration registrationTtl) {
 
+        /** Client id ve secret tanımlı mı. */
         public boolean isConfigured() {
             return clientId != null && !clientId.isBlank() && clientSecret != null && !clientSecret.isBlank();
         }
 
+        /** Client secret log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "Google[clientId=" + clientId + ", clientSecret=***, issuer=" + issuer + "]";
         }
     }
 
+    /** Steam OpenID ayarları. */
     public record Steam(@NotNull URI openIdEndpoint,
                         @NotNull @DurationMin(seconds = 30) Duration assertionMaxAge,
                         @NotNull @DurationMin(minutes = 1) @DurationMax(minutes = 60) Duration registrationTtl,

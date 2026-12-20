@@ -8,6 +8,7 @@ import com.ltz.user.domain.enums.Visibility;
 public record PrivacySettingsView(Visibility friendsList, Visibility library, Visibility hardware,
                                   Visibility performance, GuestAccess guestProfileAccess, long version) {
 
+    /** Ayar kaydını görünüme çevirir. */
     static PrivacySettingsView of(PrivacySettings settings) {
         return new PrivacySettingsView(settings.getFriendsList(), settings.getLibrary(), settings.getHardware(),
                 settings.getPerformance(), settings.getGuestAccess(), settings.getVersion());

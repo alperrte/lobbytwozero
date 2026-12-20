@@ -24,6 +24,7 @@ class DevSmtpDeliveryFailureTest extends IntegrationTestSupport {
 
     private static final Duration DELIVERY_TIMEOUT = Duration.ofSeconds(15);
 
+    /** SMTP ayarını dinlenmeyen bir porta yönlendirir. */
     @DynamicPropertySource
     static void unreachableSmtp(DynamicPropertyRegistry registry) {
         int closedPort = freePort();
@@ -32,6 +33,7 @@ class DevSmtpDeliveryFailureTest extends IntegrationTestSupport {
         registry.add("ltz.auth.mail.dev-smtp.connect-timeout", () -> "PT1S");
     }
 
+    /** SMTP'ye bağlanılamazsa kod teslim edilemedi olarak geçersiz kılınır. */
     @Test
     void smtpBaglantisiBasarisizsaKodTeslimEdilemediOlarakGecersizKilinir() throws Exception {
         String email = uniqueEmail();
@@ -51,6 +53,7 @@ class DevSmtpDeliveryFailureTest extends IntegrationTestSupport {
     }
 
     // Port bağlanıp hemen bırakılır; test süresince dinleyen bir SMTP sunucusu yoktur.
+    /** Kimsenin dinlemediği boş bir port döner. */
     private static int freePort() {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();

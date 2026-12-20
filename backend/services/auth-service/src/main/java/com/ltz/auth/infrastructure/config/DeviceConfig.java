@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(DeviceProperties.class)
 public class DeviceConfig {
 
+    /** Günlük bağlama sınırı etkin cihaz sınırından küçükse açılışı durdurur. */
     DeviceConfig(DeviceProperties properties) {
         if (properties.dailyBindLimit() < properties.maxActive()) {
             throw new IllegalStateException("ltz.auth.device.daily-bind-limit must not be lower than max-active");

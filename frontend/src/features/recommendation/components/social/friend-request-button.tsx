@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useFriendRequest } from "../../hooks/use-social-recommendations";
@@ -20,7 +20,7 @@ export function FriendRequestButton({ receiverId, name, compact = false }: { rec
   if (request.outcome === "INCOMING_FRIEND_REQUEST_PENDING") {
     return <div className="space-y-1.5" role="status">
       <p className="text-xs leading-5 text-text-secondary">{t("outcome.INCOMING_FRIEND_REQUEST_PENDING")}</p>
-      <Link href="/friends/requests" className={hardwareButtonClass({ variant: "secondary", size, className: "w-full" })}>{t("openRequests")}</Link>
+      <Link href="/friends/requests" className={ovalButtonClass({ variant: "secondary", size, className: "w-full" })}>{t("openRequests")}</Link>
     </div>;
   }
   if (request.outcome) {
@@ -30,7 +30,7 @@ export function FriendRequestButton({ receiverId, name, compact = false }: { rec
     </p>;
   }
   return <div className="space-y-1.5">
-    <button type="button" className={hardwareButtonClass({ variant: "primary", size, className: "w-full" })} disabled={request.pending || request.cooldown > 0} aria-busy={request.pending}
+    <button type="button" className={ovalButtonClass({ variant: "primary", size, className: "w-full" })} disabled={request.pending || request.cooldown > 0} aria-busy={request.pending}
       aria-label={t("addFriendLabel", { name })} onClick={() => void request.send()}>
       <Icon name="userPlus" className="size-4" />
       {request.pending ? common("working") : request.cooldown > 0 ? common("retryIn", { seconds: request.cooldown }) : t("addFriend")}

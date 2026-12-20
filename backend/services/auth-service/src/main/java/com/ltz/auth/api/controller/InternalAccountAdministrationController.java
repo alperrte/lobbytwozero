@@ -39,6 +39,7 @@ public class InternalAccountAdministrationController {
     private final ServiceAccountAdministration administration;
     private final AccountContactService contactService;
 
+    /** Servis çağrısı için hesabın yönetici görünümünü döner. */
     @GetMapping(AuthApiPaths.INTERNAL_ACCOUNT)
     public AdminAccountResponse account(@PathVariable UUID accountId) {
         return AdminAccountResponse.from(administration.get(accountId));
@@ -50,6 +51,7 @@ public class InternalAccountAdministrationController {
         return AccountContactResponse.from(contactService.get(accountId));
     }
 
+    /** Admin servisi adına hesabın durumunu değiştirir. */
     @PostMapping(AuthApiPaths.INTERNAL_ACCOUNT_STATUS)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeStatus(@AuthenticationPrincipal Jwt serviceToken, @PathVariable UUID accountId,
@@ -59,6 +61,7 @@ public class InternalAccountAdministrationController {
         log.info("Internal account status change caller={} account={}", serviceToken.getSubject(), accountId);
     }
 
+    /** Admin servisi adına hesaba rol verir. */
     @PostMapping(AuthApiPaths.INTERNAL_ACCOUNT_ROLES_GRANT)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void grantRole(@AuthenticationPrincipal Jwt serviceToken, @PathVariable UUID accountId,
@@ -67,6 +70,7 @@ public class InternalAccountAdministrationController {
         log.info("Internal role grant caller={} account={}", serviceToken.getSubject(), accountId);
     }
 
+    /** Admin servisi adına hesaptan rol alır. */
     @PostMapping(AuthApiPaths.INTERNAL_ACCOUNT_ROLES_REVOKE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeRole(@AuthenticationPrincipal Jwt serviceToken, @PathVariable UUID accountId,

@@ -22,10 +22,12 @@ public class RequestLocaleFilter extends OncePerRequestFilter {
 
     private final RequestLocaleHolder holder;
 
+    /** Dilin yazılacağı taşıyıcıyı alır. */
     public RequestLocaleFilter(RequestLocaleHolder holder) {
         this.holder = holder;
     }
 
+    /** İstek süresince arayüz dilini taşıyıcıya koyar. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

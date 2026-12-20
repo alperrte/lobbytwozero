@@ -25,10 +25,10 @@ export function ListSkeleton({ variant, count = 4 }: { variant: "cards" | "rows"
               variant === "cards" ? "h-40" : "h-24"
             )}
           >
-            <span className="size-14 shrink-0 animate-pulse rounded-full bg-surface-elevated motion-reduce:animate-none" />
+            <span className="size-14 shrink-0 motion-safe:animate-pulse rounded-full bg-surface-elevated" />
             <span className="flex-1 space-y-2.5">
-              <span className="block h-4 w-2/5 animate-pulse rounded-control bg-surface-elevated motion-reduce:animate-none" />
-              <span className="block h-3 w-1/4 animate-pulse rounded-control bg-surface-elevated motion-reduce:animate-none" />
+              <span className="block h-4 w-2/5 motion-safe:animate-pulse rounded-control bg-surface-elevated" />
+              <span className="block h-3 w-1/4 motion-safe:animate-pulse rounded-control bg-surface-elevated" />
             </span>
           </div>
         ))}

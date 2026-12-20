@@ -43,6 +43,7 @@ public class ProfileService {
         return view(loadOrProvision(userId));
     }
 
+    /** Profil alanlarını doğrulayıp günceller; sürüm eskiyse {@code 409}. */
     @Transactional
     public ProfileView update(UUID userId, UpdateProfileCommand command) {
         // Girdi, veritabanına dokunmadan önce doğrulanır.
@@ -67,6 +68,7 @@ public class ProfileService {
         return view(profile);
     }
 
+    /** Profili güncel görselleriyle görünüme çevirir. */
     private ProfileView view(UserProfile profile) {
         return ProfileMapper.toView(profile, media.findByUserIdAndStatus(profile.getUserId(), MediaStatus.CURRENT));
     }
@@ -80,6 +82,7 @@ public class ProfileService {
         });
     }
 
+    /** Gönderilen alanları kurallardan geçirip değişiklik listesine çevirir; {@code null} alan değişmez. */
     private static ProfileChanges validate(UpdateProfileCommand command) {
         return new ProfileChanges(
                 command.displayName() != null, ProfileText.displayName(command.displayName()),
@@ -90,6 +93,7 @@ public class ProfileService {
                 mapIfPresent(command.favoritePlatforms(), ProfileText::favoritePlatforms));
     }
 
+    /** Liste gönderildiyse kuralı uygular, gönderilmediyse {@code null} bırakır. */
     private static List<String> mapIfPresent(List<String> raw, UnaryOperator<List<String>> rule) {
         return raw == null ? null : rule.apply(raw);
     }

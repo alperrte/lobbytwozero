@@ -18,10 +18,12 @@ public class AccessTokenResolver implements BearerTokenResolver {
     private final DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();
     private final RequestMatcher publicEndpoints;
 
+    /** Token okunmayacak public uçları alır. */
     public AccessTokenResolver(RequestMatcher publicEndpoints) {
         this.publicEndpoints = publicEndpoints;
     }
 
+    /** Public uçlar dışında token'ı Authorization başlığından okur. */
     @Override
     public String resolve(HttpServletRequest request) {
         return publicEndpoints.matches(request) ? null : headerResolver.resolve(request);

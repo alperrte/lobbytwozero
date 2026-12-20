@@ -24,6 +24,7 @@ public class AccessTokenIssuer {
     private final JwtSigningKey signingKey;
     private final JwtProperties properties;
 
+    /** Encoder, imza anahtarı ve JWT ayarlarını alır. */
     public AccessTokenIssuer(JwtEncoder jwtEncoder, JwtSigningKey signingKey, JwtProperties properties) {
         this.jwtEncoder = jwtEncoder;
         this.signingKey = signingKey;
@@ -78,8 +79,10 @@ public class AccessTokenIssuer {
         return new IssuedAccessToken(value, expiresAt);
     }
 
+    /** Üretilen token ve bitiş zamanı. */
     public record IssuedAccessToken(String value, Instant expiresAt) {
 
+        /** Token log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "IssuedAccessToken[value=***, expiresAt=" + expiresAt + "]";

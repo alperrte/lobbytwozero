@@ -11,6 +11,7 @@ public record LoginRequest(
         @NotBlank @Size(max = Account.EMAIL_MAX_LENGTH) String identifier,
         @NotNull @Size(max = Account.PASSWORD_MAX_LENGTH) String password) {
 
+    /** Kimlik ve parola log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "LoginRequest[identifier=***, password=***]";

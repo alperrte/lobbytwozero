@@ -17,16 +17,19 @@ public enum DeviceTokenTarget {
     private final String audience;
     private final String scope;
 
+    /** İstek adını, audience'ı ve kapsamı tanımlar. */
     DeviceTokenTarget(String requestName, String audience, String scope) {
         this.requestName = requestName;
         this.audience = audience;
         this.scope = scope;
     }
 
+    /** Hedefin {@code aud} değeri. */
     public String audience() {
         return audience;
     }
 
+    /** Hedefin tek kapsamı. */
     public String scope() {
         return scope;
     }
