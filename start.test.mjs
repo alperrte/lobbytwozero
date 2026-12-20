@@ -8,6 +8,7 @@ import {
   DATABASE_BOOTSTRAP,
   SECRET_CATALOG,
   STEAM_SYNC_KEYS,
+  availableSecretGroups,
   devArguments,
   disabledFeatures,
   finalSummaryLines,
@@ -106,7 +107,9 @@ test("disabledFeatures: boş ve yarım çiftler", () => {
   const values = { ...allFilled(), GOOGLE_CLIENT_SECRET: "", GIPHY_API_KEY: "  " };
   const result = disabledFeatures(values);
   assert.deepEqual(result.map((item) => [item.id, item.partial]), [["google", true], ["giphy", false]]);
-  assert.equal(disabledFeatures({}).length, SECRET_CATALOG.length);
+  // Bu kurulumda olan gruplar sayılır (sürüm paketinde Sonar yok); tam katalogla sayı sabittir.
+  assert.equal(disabledFeatures({}, SECRET_CATALOG).length, SECRET_CATALOG.length);
+  assert.equal(disabledFeatures({}).length, availableSecretGroups().length);
 });
 
 test("planDatabaseBootstrap: volume yoksa üretilir, varsa korunur; değer döndürmez", () => {
@@ -152,6 +155,17 @@ test("finalSummaryLines: hepsi doluyken kapalı özellik listesi yok", () => {
   assert.doesNotMatch(full, /çalışmayacaklar/);
   const partial = finalSummaryLines({ ...allFilled(), IGDB_CLIENT_SECRET: "" }).join("\n");
   assert.match(partial, /IGDB.*\(yalnız biri dolu\)/);
+});
+
+test("availableSecretGroups: sonarqube/ olmayan sürüm paketinde Sonar sorulmaz ve özette çıkmaz", () => {
+  const ids = (groups) => groups.map((group) => group.id);
+  assert.deepEqual(ids(availableSecretGroups(() => true)), ids(SECRET_CATALOG));
+  const withoutSonar = availableSecretGroups((path) => path !== "sonarqube/sonar.mjs");
+  assert.ok(!ids(withoutSonar).includes("sonar"));
+  assert.equal(withoutSonar.length, SECRET_CATALOG.length - 1);
+  const summary = finalSummaryLines({}, withoutSonar).join("\n");
+  assert.doesNotMatch(summary, /SonarQube/);
+  assert.match(summary, /GIPHY anahtarı/);
 });
 
 test("stripTerminalEscapes: yapıştırma işaretleri ve ok tuşları anahtara karışmaz", () => {

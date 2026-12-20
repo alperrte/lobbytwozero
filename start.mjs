@@ -101,6 +101,8 @@ export const SECRET_CATALOG = Object.freeze([
     keys: ["SONAR_TOKEN"],
     fields: { SONAR_TOKEN: "Belirteç" },
     source: "SonarQube (http://localhost:5199) > My Account > Security",
+    // Sürüm paketinde sonarqube/ yoktur (.gitattributes export-ignore): orada bu anahtar sorulmaz.
+    requires: "sonarqube/sonar.mjs",
     disabled: "Yalnız kod kalitesi analizi (sonarqube/sonar.mjs) çalışmaz; uygulama etkilenmez."
   }
 ]);
@@ -188,9 +190,14 @@ export function planSecretChanges(current, answers = {}, steamSync = undefined) 
   return Object.fromEntries(Object.entries(next).filter(([key, value]) => String(current[key] ?? "") !== value));
 }
 
+/** Bu kurulumda anlamı olan gruplar: `requires` dosyası yoksa (ör. sürüm paketinde Sonar) grup atlanır. */
+export function availableSecretGroups(exists = (path) => existsSync(resolve(root, path))) {
+  return SECRET_CATALOG.filter((group) => !group.requires || exists(group.requires));
+}
+
 /** Tamamı dolu olmayan gruplar: çalışmayacak özellikler. `partial`: çiftin yalnız biri dolu (yanlış yapılandırma). */
-export function disabledFeatures(values) {
-  return SECRET_CATALOG.flatMap((group) => {
+export function disabledFeatures(values, groups = availableSecretGroups()) {
+  return groups.flatMap((group) => {
     const count = group.keys.filter((key) => filled(values, key)).length;
     if (count === group.keys.length) return [];
     return [{ id: group.id, label: group.label, disabled: group.disabled, partial: count > 0 }];
@@ -235,8 +242,8 @@ export function secretStatus(values, group) {
  * Kapanış özeti: `ops/dev.mjs` hesapları, parolanın yerini ve e-postayı zaten yazdı; burada adresler ve anahtarı girilmediği
  * için çalışmayacak özellikler kalır (değer içermez).
  */
-export function finalSummaryLines(values) {
-  const disabled = disabledFeatures(values);
+export function finalSummaryLines(values, groups = availableSecretGroups()) {
+  const disabled = disabledFeatures(values, groups);
   const lines = ["", "  Uygulama:  http://localhost:5001    Gateway: http://localhost:5080    Ayrıntı: ops/KULLANIM.md"];
   if (disabled.length === 0) return [...lines, "  Tüm dış servis anahtarları dolu."];
   lines.push("  Anahtarı girilmediği için çalışmayacaklar:");
@@ -419,15 +426,16 @@ function fillPlaceholders(options) {
 async function secretWizard(options, interactive) {
   const values = readValues();
   const answers = {};
+  const groups = availableSecretGroups();
   let steamSync;
   if (!interactive) {
-    for (const group of SECRET_CATALOG) console.log(`  ${group.label}: ${secretStatus(values, group)}`);
+    for (const group of groups) console.log(`  ${group.label}: ${secretStatus(values, group)}`);
     console.log("  (soru sorulmadı: dolu olanlar korunur, boşlar geçilir)");
   } else {
     console.log("  Hepsi isteğe bağlı. Anahtarı yapıştırıp Enter'a bas; yoksa sadece Enter'a bas.");
-    for (const [index, group] of SECRET_CATALOG.entries()) {
+    for (const [index, group] of groups.entries()) {
       const allFilled = group.keys.every((key) => filled(values, key));
-      console.log(`\n  ${index + 1}/${SECRET_CATALOG.length}  ${group.label}  ${allFilled ? "(kayıtlı ✓)" : "(boş)"}`);
+      console.log(`\n  ${index + 1}/${groups.length}  ${group.label}  ${allFilled ? "(kayıtlı ✓)" : "(boş)"}`);
       console.log(`       Yoksa: ${group.disabled}`);
       console.log(`       Nereden: ${group.source}`);
       for (const key of group.keys) {

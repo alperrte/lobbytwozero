@@ -221,7 +221,10 @@ describe("compose profilleri", () => {
   test("ana dosyada yalnız mailpit profillidir: pre-push servis listesi daralmaz", () => {
     const base = read("docker-compose.yml").replaceAll("\r\n", "\n");
     assert.deepEqual([...base.matchAll(/^ {4}profiles: (.+)$/gm)].map((match) => match[1]), ['["dev-mail"]']);
-    for (const name of ["pre-push/quality.mjs", "pre-push/runtime-checks.mjs"]) assert.ok(!read(name).includes("docker-compose.profiles.yml"), name);
+    // Sürüm paketinde pre-push yoktur (.gitattributes export-ignore); repoda iki dosya da denetlenir.
+    const prePush = ["pre-push/quality.mjs", "pre-push/runtime-checks.mjs"].filter((name) => existsSync(join(root, name)));
+    if (existsSync(join(root, ".git"))) assert.equal(prePush.length, 2, "repoda pre-push dosyaları bulunmalı");
+    for (const name of prePush) assert.ok(!read(name).includes("docker-compose.profiles.yml"), name);
   });
 
   test("her Java servisi en az bir profilde, çekirdek servisler her profildedir", () => {
