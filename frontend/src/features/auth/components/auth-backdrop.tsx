@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AUTH_BACKDROP, chooseNext, initialPlaylistState, type PlaylistState } from "../services/backdrop-playlist";
 
+/** CSS medya sorgusunu dinler; ekran değişince bileşeni yeniden çizer. */
 function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (notify) => {
@@ -15,15 +16,21 @@ function useMediaQuery(query: string): boolean {
   );
 }
 
+/** Geçişten sonra eski video durdurulmadan önce beklenen ek süre (ms); kararma bitmeden görüntü kesilmesin. */
+const SWAP_SETTLE_MS = 150;
+
+/** Hiçbir şey yapmayan geri çağırım; `play()` reddini sessizce yutmak için. */
 const noop = () => undefined;
 
 /** Tarayıcı "veri tasarrufu" istiyorsa (Network Information API) video indirilmez; yalnız poster görünür. */
 type ConnectionLike = EventTarget & { saveData?: boolean };
 
+/** Tarayıcının bağlantı bilgisini döner; API yoksa `undefined`. */
 function connectionOf(): ConnectionLike | undefined {
   return (navigator as Navigator & { connection?: ConnectionLike }).connection;
 }
 
+/** Kullanıcı veri tasarrufu modundaysa `true` döner; değişirse bileşen güncellenir. */
 function useSaveData(): boolean {
   return useSyncExternalStore(
     (notify) => {
@@ -89,7 +96,7 @@ export function AuthBackdrop() {
 
     function swap() {
       const next = players[active === 0 ? 1 : 0];
-      if (swapping || disposed || next.readyState < 3) {
+      if (swapping || disposed || next.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
         return; // sıradaki henüz hazır değil; hazır olunca (canplay) ya da sonraki zaman güncellemesinde yeniden denenir
       }
       swapping = true;
@@ -106,7 +113,7 @@ export function AuthBackdrop() {
         old.pause();
         load(old); // eski etiket artık "sıradaki"
         swapping = false;
-      }, fadeMs + 150);
+      }, fadeMs + SWAP_SETTLE_MS);
     }
 
     const listeners: Array<() => void> = [];

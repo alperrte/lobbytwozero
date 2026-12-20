@@ -56,6 +56,7 @@ export type ResetServerErrors = {
   newPassword?: "weak" | "same" | "invalid";
 };
 
+/** Parola sıfırlama sonucu. */
 export type ResetOutcome = "reset" | "failed";
 
 /**

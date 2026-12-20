@@ -348,7 +348,7 @@ Sorun giderme:
 | Kod e-postası gelmiyor | `COMPOSE_PROFILES=dev-mail` yok |
 | Yeni uç `403` veriyor | Auth imajı eski: `--build` ile yeniden derle (bilinmeyen yol varsayılan reddedilir) |
 | `409 PASSWORD_REQUIRED` | Hesap Google/Steam ile açılmış, parolası yok → `password/set/request` sonra `password/set` |
-| Girişte `MFA_ENROLLMENT_REQUIRED` | Steam hesabında 2FA zorunlu, kurulu değil → `login/2fa/enrollment/start` sonra `complete` |
+| Girişte `403 TWO_FACTOR_ENROLLMENT_REQUIRED` | 2FA zorunlu rol (ADMIN/MODERATOR) hesabında TOTP kurulu değil. Rol normalde TOTP açılmadan verilemez (`409`); rolü veritabanından verilen hesapta rol geçici alınıp 2FA açılır. |
 | DB "checksum mismatch" | Uygulanmış migration dosyası değişmiş → yerel DB'yi sıfırla; uygulanmış migration'a asla dokunma |
 | İlk ADMIN nasıl olur? | Prod yolu **bilinçli olarak bekliyor** (B7). Dev sırası: kayıt+doğrulama, giriş, TOTP kur+aktifleştir, SQL ile ADMIN rolü ekle, yeniden giriş |
 

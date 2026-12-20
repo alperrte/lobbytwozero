@@ -445,6 +445,8 @@ Tüketici servisler: Frontend
 **KALDIRILDI (2026-11-10):** Steam hesabı için zorunlu TOTP kurulumu artık yoktur; Steam girişi doğrudan oturum açar. Aşağıdaki akış yalnız ADMIN/MODERATOR gibi 2FA zorunlu roller için geçerlidir. (Eski metin:) Steam kimliği bağlı bir hesap, TOTP etkin değilken **oturum alamaz**. Parola veya Steam girişi parolayı/kimliği doğruladıktan sonra token yerine kısa ömürlü (`AUTH_MFA_CHALLENGE_TTL`, varsayılan 5 dk), tek kullanımlık bir **kurulum challenge'ı** döner. Kurulum bitince oturum açılır. TOTP etkinse olağan ikinci faktör akışı (`/login/2fa`) çalışır. TOTP kapatma yalnız zorunlu rolü olan hesapta engellidir (`403 TWO_FACTOR_REQUIRED_FOR_ROLE`).
 
 #### Giriş yanıtları
+
+> **Güncel davranış (2026-12-20):** Parola girişi şu anda `MFA_ENROLLMENT_REQUIRED` döndürmüyor; 2FA zorunlu rolde TOTP yoksa `403 TWO_FACTOR_ENROLLMENT_REQUIRED` döner. Rol, hesapta TOTP açılmadan verilemez (`409`). `enrollment` uçları durur ama kurulum challenge'ı üreten bir akış yoktur; kaldırma ya da yeniden bağlama kararı açık.
 - Parola girişi (`POST /login`): `200 { "status": "MFA_ENROLLMENT_REQUIRED", "challengeId", "challengeExpiresAt" }`, çerez yazılmaz.
 - Harici giriş dönüşü: `#status=mfa_enrollment_required&challenge=<id>`, çerez yazılmaz.
 

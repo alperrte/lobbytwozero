@@ -21,6 +21,7 @@ import { authControlClass, FormField } from "./form-field";
 import { PasswordToggle } from "./password-toggle";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Yeni parola belirleme formunun girdileri. */
 type ResetPasswordFormProps = {
   /** Test için sahte API adaptörü. */
   api?: PasswordResetApi;

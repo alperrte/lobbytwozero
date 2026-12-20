@@ -24,6 +24,7 @@ export function hasRequiredPasswordComposition(password: string): boolean {
   );
 }
 
+/** Kullanıcı adı: 3–20 karakter; yalnız harf, rakam ve alt çizgi. */
 export const usernamePattern = /^[A-Za-z0-9_]{3,20}$/;
 
 /** Basit biçim denetimi: boşluksuz yerel kısım, tek `@`, noktalı alan adı. Teslim edilebilirlik doğrulanmaz. */
@@ -31,8 +32,10 @@ export const emailPattern = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 
 /** Formdaki sıra (tasarım): kullanıcı adı, e-posta, şifre, koşulların kabulü. */
 export const registerFieldOrder = ["username", "email", "password", "acceptTerms"] as const;
+/** Kayıt formu alan adları. */
 export type RegisterField = (typeof registerFieldOrder)[number];
 
+/** Kayıt formu değerleri. */
 export type RegisterValues = {
   username: string;
   email: string;
@@ -40,6 +43,7 @@ export type RegisterValues = {
   acceptTerms: boolean;
 };
 
+/** Boş kayıt formu. */
 export const emptyRegisterValues: RegisterValues = {
   username: "",
   email: "",
@@ -47,6 +51,7 @@ export const emptyRegisterValues: RegisterValues = {
   acceptTerms: false
 };
 
+/** Alan bazında doğrulama hataları. */
 export type RegisterErrors = {
   username?: "required" | "pattern";
   email?: "required" | "invalid" | "tooLong";
@@ -54,6 +59,7 @@ export type RegisterErrors = {
   acceptTerms?: "required";
 };
 
+/** Kayıt formunu istemcide doğrular (zorunlu alan, uzunluk, biçim); asıl kontrol sunucudadır. */
 export function validateRegister(values: RegisterValues): RegisterErrors {
   const errors: RegisterErrors = {};
 
@@ -90,6 +96,7 @@ export function validateRegister(values: RegisterValues): RegisterErrors {
   return errors;
 }
 
+/** Odaklanılacak ilk hatalı alanı döner; hata yoksa `null`. */
 export function firstInvalidRegisterField(errors: RegisterErrors): RegisterField | null {
   return registerFieldOrder.find((field) => errors[field] !== undefined) ?? null;
 }

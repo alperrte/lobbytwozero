@@ -7,6 +7,7 @@ import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode } from "../types/auth.types";
 import { useCooldown } from "./use-cooldown";
 
+/** Vazgeçme başarısız olduğunda ekranda gösterilecek neden. */
 export type CancelReason = "notPending" | "windowClosed" | "invalidCode";
 
 /**

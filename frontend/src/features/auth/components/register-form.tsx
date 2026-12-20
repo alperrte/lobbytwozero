@@ -22,11 +22,13 @@ import { PasswordToggle } from "./password-toggle";
 import { SocialButtons } from "./social-buttons";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Kayıt formunun girdileri. */
 type RegisterFormProps = {
   /** Test için sahte API adaptörü. */
   api?: RegistrationApi;
 };
 
+/** Kayıt formundaki metin alanlarının adları. */
 type TextField = "username" | "email" | "password";
 
 /**

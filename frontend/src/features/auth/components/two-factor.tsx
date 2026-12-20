@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useTwoFactor } from "../hooks/use-two-factor";
+import { recoveryCodeLength, recoveryCodePattern, totpCodeLength, totpPattern } from "../schemas/two-factor.schema";
 import type { TwoFactorApi } from "../services/auth-api";
 import type { MfaChallenge } from "../types/auth.types";
 import { authControlClass, FormField } from "./form-field";
@@ -10,6 +11,7 @@ import { AuthIcon } from "./auth-icons";
 import { TotpQr } from "./totp-qr";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Girişin ikinci adımı (TOTP doğrulama ya da zorunlu kurulum) bileşeninin girdileri. */
 type TwoFactorProps = {
   challenge: MfaChallenge;
   /** Oturum açıldı (çerezler yazıldı): çağıran yönlendirmeyi yapar. */
@@ -24,9 +26,7 @@ const submitClass =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none";
 const linkButtonClass = "text-sm font-medium text-brand-text underline underline-offset-2";
 
-const TOTP = /^[0-9]{6}$/;
-const RECOVERY = /^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/;
-
+/** Gönder düğmesi; istek sürerken ya da bekleme süresinde devre dışıdır ve kalan süreyi yazar. */
 function Submit({ pending, cooldown, children }: { pending: boolean; cooldown: number; children: React.ReactNode }) {
   const formatWait = useWaitFormatter();
   const t = useTranslations("Auth");
@@ -49,7 +49,7 @@ function VerifyStep({ challenge, onAuthenticated, onCancel, api }: TwoFactorProp
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = value.trim();
-    if (!(useRecovery ? RECOVERY.test(clean) : TOTP.test(clean))) {
+    if (!(useRecovery ? recoveryCodePattern.test(clean) : totpPattern.test(clean))) {
       setInvalid(true);
       return;
     }
@@ -82,7 +82,7 @@ function VerifyStep({ challenge, onAuthenticated, onCancel, api }: TwoFactorProp
             autoComplete="one-time-code"
             autoCapitalize="characters"
             spellCheck={false}
-            maxLength={useRecovery ? 11 : 6}
+            maxLength={useRecovery ? recoveryCodeLength : totpCodeLength}
             value={value}
             onChange={(event) => setValue(event.target.value)}
             className={authControlClass}
@@ -173,7 +173,7 @@ function EnrollStep({ challenge, onAuthenticated, onCancel, api }: TwoFactorProp
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = code.trim();
-    if (!TOTP.test(clean)) {
+    if (!totpPattern.test(clean)) {
       setInvalid(true);
       return;
     }
@@ -210,7 +210,7 @@ function EnrollStep({ challenge, onAuthenticated, onCancel, api }: TwoFactorProp
             inputMode="numeric"
             autoComplete="one-time-code"
             spellCheck={false}
-            maxLength={6}
+            maxLength={totpCodeLength}
             value={code}
             onChange={(event) => setCode(event.target.value)}
             className={authControlClass}

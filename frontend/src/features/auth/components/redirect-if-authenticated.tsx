@@ -5,6 +5,7 @@ import { useRouter } from "@/shared/lib/i18n/navigation";
 import { authApi, type SessionApi } from "../services/auth-api";
 import { hasSessionHint } from "../services/session-hint";
 
+/** Girişli kullanıcıyı yönlendiren bileşenin girdileri. */
 type RedirectIfAuthenticatedProps = {
   /** Test için sahte API adaptörü. */
   api?: SessionApi;

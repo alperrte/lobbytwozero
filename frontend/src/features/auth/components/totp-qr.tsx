@@ -1,5 +1,6 @@
 import qrcode from "qrcode-generator";
 
+/** TOTP QR kodu bileşeninin girdileri. */
 type TotpQrProps = {
   /** `otpauth://` adresi (gizli anahtarı içerir). Yalnız tarayıcıda çizilir; hiçbir dış servise gönderilmez. */
   uri: string;
@@ -7,6 +8,7 @@ type TotpQrProps = {
   label: string;
 };
 
+/** QR kodun çevresinde bırakılan boş kenar (hücre); okuyucuların kodu ayırt etmesi için standart değer. */
 const QUIET_ZONE = 4;
 
 /** QR matrisini tek bir SVG yoluna çevirir (koyu hücreler); `null`: veri QR'a sığmadı ya da boş. */

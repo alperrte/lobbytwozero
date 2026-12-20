@@ -28,6 +28,10 @@ import { authControlClass, FormField } from "./form-field";
 import { PasswordToggle } from "./password-toggle";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Boşluk ya da tire ile yapıştırılan kod için pay; rakam dışı karakterler gönderimden önce atılır. */
+const CODE_INPUT_SLACK = 4;
+
+/** E-posta doğrulama formunun girdileri. */
 type VerifyEmailFormProps = {
   /** Test için sahte API adaptörü. */
   api?: RegistrationApi & Partial<SteamApi>;
@@ -187,7 +191,7 @@ export function VerifyEmailForm({ api }: VerifyEmailFormProps) {
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]*"
-            maxLength={verifyCodeLength + 4}
+            maxLength={verifyCodeLength + CODE_INPUT_SLACK}
             placeholder="000000"
             value={code}
             onChange={onCode}

@@ -59,6 +59,7 @@ export type AuthErrorCode =
   | "NETWORK"
   | "UNKNOWN";
 
+/** Arayüzün tanıdığı Auth hata kodları; listede olmayan kod `UNKNOWN` sayılır. */
 export const knownAuthErrorCodes: readonly AuthErrorCode[] = [
   "INVALID_CREDENTIALS",
   "EMAIL_NOT_VERIFIED",

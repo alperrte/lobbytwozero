@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { apiUrl } from "@/shared/lib/api/client";
 import { GoogleLogo, SteamLogo } from "./brand-logos";
 
+/** Google/Steam düğmelerinin girdileri. */
 type SocialButtonsProps = {
   /** Metinler `Auth.social.<mode>.*` anahtarından gelir. */
   mode: "login" | "register";

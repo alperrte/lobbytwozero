@@ -169,6 +169,8 @@ describe("AccountSecuritySection", () => {
   });
 
   it("e-posta değişikliği: istek → yeni adrese gelen kodla onay → oturumlar kapandı mesajı", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     api.requestEmailChange.mockResolvedValue(undefined);
     api.confirmEmailChange.mockResolvedValue(undefined);
     renderSection();
@@ -186,6 +188,8 @@ describe("AccountSecuritySection", () => {
     expect(await screen.findByText(/tüm oturumların kapandı/)).toBeInTheDocument();
     expect(api.confirmEmailChange).toHaveBeenCalledWith("654321");
     expect(screen.getByRole("link", { name: "Girişe git" })).toHaveAttribute("href", "/login");
+    // Panel kaybolup sayfa kısalır; mesaj görünür alana getirilmezse kullanıcı ne olduğunu göremez.
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ block: "center" }));
   });
 
   it("parola belirleme: kod iste → kod + yeni parola; eşleşmezse istek atılmaz", async () => {

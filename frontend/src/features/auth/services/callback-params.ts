@@ -13,6 +13,7 @@ export type CallbackStatus =
   | "google_linked"
   | "steam_linked";
 
+/** Google/Steam dönüşünde sunucunun gönderebileceği durum değerleri; listede olmayan değer yok sayılır. */
 const STATUSES: readonly string[] = [
   "authenticated",
   "mfa_required",
@@ -26,12 +27,15 @@ const STATUSES: readonly string[] = [
 /** İlk girişte kullanıcı adı seçilecek sağlayıcı (Auth `registration_required` ile bildirir). */
 export type CallbackProvider = "google" | "steam";
 
+/** Dönüş adresindeki URL parçasının çözülmüş hali: durum, hata kodu ya da boş. */
 export type CallbackResult =
   | { kind: "status"; status: CallbackStatus; provider?: CallbackProvider; token?: string; proof?: string; challenge?: string }
   | { kind: "error"; code: string }
   | { kind: "empty" };
 
+/** Token/kanıt değerlerine izin verilen karakterler ve uzunluk. */
 const VALUE_PATTERN = /^[A-Za-z0-9_-]{1,512}$/;
+/** Hata kodu biçimi: büyük harf ve alt çizgi. */
 const ERROR_PATTERN = /^[A-Z_]{1,64}$/;
 
 /** `#a=b&c=d` metnini çözer; bilinmeyen anahtar, tekrar eden anahtar ve geçersiz değer sonucu `empty` yapar. */
@@ -98,10 +102,12 @@ export function readCallbackResult(): CallbackResult | undefined {
   return captured;
 }
 
+/** Bellekteki dönüş sonucunu siler; sonuç yalnız bir kez işlenir. */
 export function forgetCallbackResult(): void {
   captured = undefined;
 }
 
+/** `useSyncExternalStore` için dönüş sonucu deposu; sunucuda her zaman `undefined` döner. */
 export const callbackResultStore = {
   subscribe: () => () => undefined,
   getSnapshot: readCallbackResult,

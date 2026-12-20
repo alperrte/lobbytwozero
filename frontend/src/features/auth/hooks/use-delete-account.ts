@@ -1,12 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import { authApi, type AccountDeletionApi } from "../services/auth-api";
 import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode } from "../types/auth.types";
 import { useCooldown } from "./use-cooldown";
 
+/** Silme onayı başarısız olduğunda ekranda gösterilecek neden. */
 export type DeleteReason = "confirmation" | "login" | "admin";
 
 /**
@@ -45,7 +47,7 @@ export function useDeleteAccount(api: AccountDeletionApi = authApi) {
         setReason("confirmation");
       } else if (code === "ADMIN_DELETION_FORBIDDEN") {
         setReason("admin");
-      } else if (error.status === 401 || code === "SESSION_INVALID") {
+      } else if (error.status === HTTP_STATUS.UNAUTHORIZED || code === "SESSION_INVALID") {
         setReason("login");
       } else {
         setProblem(code);

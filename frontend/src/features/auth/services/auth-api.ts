@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError } from "@/shared/lib/api/client";
 import type { AdminAccount, AdminDeletionRequest, AdminTargetStatus, AuthMe, DeletionSupportRequest, LoginResult, TotpEnrollment } from "../types/auth.types";
 import { authRequest } from "./auth-http";
@@ -58,6 +59,7 @@ export type SessionApi = {
   logout(): Promise<void>;
 };
 
+/** Sunucudan gelen silme destek talebini güvenli biçimde okur; eksik alanlar boş değerle doldurulur. */
 function toSupportRequest(value: unknown): DeletionSupportRequest {
   const r = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   return {
@@ -75,6 +77,7 @@ export type AdminDeletionApi = {
   rejectDeletionRequest(requestId: string, message?: string, signal?: AbortSignal): Promise<void>;
 };
 
+/** Yönetici listesindeki silme talebini güvenli biçimde okur. */
 function toAdminRequest(value: unknown): AdminDeletionRequest {
   const r = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const text = (key: string) => (typeof r[key] === "string" ? (r[key] as string) : null);
@@ -90,6 +93,7 @@ function toAdminRequest(value: unknown): AdminDeletionRequest {
   };
 }
 
+/** Yönetici hesap görünümünü güvenli biçimde okur. */
 function toAdminAccount(value: unknown): AdminAccount {
   const r = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   return {
@@ -103,6 +107,7 @@ function toAdminAccount(value: unknown): AdminAccount {
   };
 }
 
+/** Auth servisinin uç noktalarını çağıran fonksiyonlar. Bileşenler doğrudan değil, hook'lar üzerinden kullanır. */
 export const authApi = {
   /** Tanımlı rol kodları (`ROLE_ADMIN` gerekir). */
   async listAdminRoles(signal?: AbortSignal): Promise<string[]> {
@@ -190,7 +195,7 @@ export const authApi = {
     });
     const record = typeof result === "object" && result !== null ? (result as Record<string, unknown>) : {};
     if (typeof record.secret !== "string" || typeof record.otpauthUri !== "string") {
-      throw new ApiHttpError(200, { code: "UNKNOWN" });
+      throw new ApiHttpError(HTTP_STATUS.OK, { code: "UNKNOWN" });
     }
     return { secret: record.secret, otpauthUri: record.otpauthUri };
   },
@@ -236,7 +241,7 @@ export const authApi = {
   ): Promise<string> {
     const result = await authRequest<unknown>(`/api/v1/auth/oauth/${provider}/link/start`, { method: "POST", body, signal });
     const url = typeof result === "object" && result !== null ? (result as Record<string, unknown>).redirectUrl : undefined;
-    if (typeof url !== "string" || url === "") throw new ApiHttpError(200, { code: "UNKNOWN" });
+    if (typeof url !== "string" || url === "") throw new ApiHttpError(HTTP_STATUS.OK, { code: "UNKNOWN" });
     return url;
   },
 
@@ -433,5 +438,5 @@ export function toLoginResult(value: unknown): LoginResult {
       };
     }
   }
-  throw new ApiHttpError(200, { code: "UNKNOWN" });
+  throw new ApiHttpError(HTTP_STATUS.OK, { code: "UNKNOWN" });
 }
