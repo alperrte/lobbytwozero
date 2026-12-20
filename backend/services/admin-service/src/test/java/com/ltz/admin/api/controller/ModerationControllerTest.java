@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.UUID;
 
 import com.ltz.admin.application.service.CommunityModeration;
-import com.ltz.admin.application.service.CommunityModeration.Action;
 import com.ltz.admin.application.service.CommunityModeration.Decision;
-import com.ltz.admin.application.service.CommunityModeration.TargetType;
+import com.ltz.admin.application.service.HardwareModerationSync;
+import com.ltz.admin.domain.enums.Action;
+import com.ltz.admin.domain.enums.EventOutcome;
+import com.ltz.admin.domain.enums.ModerationSource;
+import com.ltz.admin.domain.enums.TargetType;
 import com.ltz.admin.infrastructure.security.AdminModerationSecurity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +42,7 @@ class ModerationControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private CommunityModeration moderation;
+    @MockitoBean private HardwareModerationSync hardwareSync;
 
     @Test
     void playerCannotReadOrApplyReports() throws Exception {
@@ -93,8 +97,7 @@ class ModerationControllerTest {
     @Test
     void communityPostReportIsProcessedOnce() throws Exception {
         var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        when(moderation.report(report.eventId(), report.reportId(), TargetType.POST, report.postId(), report.authorId(),
-                REPORTED_AT)).thenReturn(true, false);
+        when(moderation.report(report.expected(ModerationSource.COMMUNITY, TargetType.POST))).thenReturn(true, false);
 
         mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "POST")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
@@ -105,13 +108,11 @@ class ModerationControllerTest {
     @Test
     void communityCommentReportBecomesACommentCase() throws Exception {
         var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        when(moderation.report(report.eventId(), report.reportId(), TargetType.COMMENT, report.postId(),
-                report.authorId(), REPORTED_AT)).thenReturn(true);
+        when(moderation.report(report.expected(ModerationSource.COMMUNITY, TargetType.COMMENT))).thenReturn(true);
 
         mvc.perform(eventRequest("svc:community-service", report.body("community-service", "ContentReported", "COMMENT")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
-        verify(moderation).report(report.eventId(), report.reportId(), TargetType.COMMENT, report.postId(),
-                report.authorId(), REPORTED_AT);
+        verify(moderation).report(report.expected(ModerationSource.COMMUNITY, TargetType.COMMENT));
     }
 
     @Test
@@ -144,6 +145,58 @@ class ModerationControllerTest {
         verifyNoInteractions(moderation);
     }
 
+    @Test
+    void hardwareReportsBecomeHardwareCases() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        when(moderation.report(report.expected(ModerationSource.HARDWARE, TargetType.DEAL_POST))).thenReturn(true);
+
+        mvc.perform(eventRequest("svc:hardware-service", report.body("hardware-service", "ContentReported", "DEAL_POST")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        verify(moderation).report(report.expected(ModerationSource.HARDWARE, TargetType.DEAL_POST));
+    }
+
+    @Test
+    void aProducerCannotActForAnotherServiceOrItsTargets() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+        mvc.perform(eventRequest("svc:community-service", report.body("hardware-service", "ContentReported", "DEAL_POST")))
+                .andExpect(status().isForbidden());
+        mvc.perform(eventRequest("svc:hardware-service", report.body("community-service", "ContentReported", "POST")))
+                .andExpect(status().isForbidden());
+        mvc.perform(eventRequest("svc:hardware-service", report.body("hardware-service", "ContentReported", "POST")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("IGNORED"));
+        mvc.perform(eventRequest("svc:community-service",
+                        report.body("community-service", "ContentReported", "HARDWARE_REVIEW")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("IGNORED"));
+        mvc.perform(eventRequest("svc:community-service",
+                        decisionBody("community-service", UUID.randomUUID(), UUID.randomUUID(), "HIDE")))
+                .andExpect(status().isUnprocessableContent());
+        verifyNoInteractions(moderation, hardwareSync);
+    }
+
+    @Test
+    void anAppliedHardwareDecisionIsForwardedToTheCaseSync() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        UUID reviewId = UUID.randomUUID();
+        var expected = new HardwareModerationSync.AppliedDecision(eventId, TargetType.HARDWARE_REVIEW, reviewId,
+                Action.HIDE, REPORTED_AT);
+        when(hardwareSync.apply(expected)).thenReturn(EventOutcome.PROCESSED);
+
+        mvc.perform(eventRequest("svc:hardware-service", decisionBody("hardware-service", eventId, reviewId, "HIDE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        mvc.perform(eventRequest("svc:hardware-service", decisionBody("hardware-service", eventId, reviewId, "DISMISS")))
+                .andExpect(status().isBadRequest());
+        verify(hardwareSync).apply(expected);
+    }
+
+    private static String decisionBody(String producer, UUID eventId, UUID targetId, String action) {
+        return """
+                {"eventId":"%s","eventType":"ModerationDecisionApplied","eventVersion":1,"occurredAt":"%s",
+                "producer":"%s","aggregateId":"%s","payload":{"targetType":"HARDWARE_REVIEW","targetId":"%s",
+                "action":"%s","decidedAt":"%s"}}
+                """.formatted(eventId, REPORTED_AT, producer, targetId, targetId, action, REPORTED_AT);
+    }
+
     private static MockHttpServletRequestBuilder eventRequest(String subject, String body) {
         return post(EVENTS).with(csrf()).with(jwt().jwt(token -> token.subject(subject))
                         .authorities(new SimpleGrantedAuthority("SCOPE_events:ingest")))
@@ -151,6 +204,11 @@ class ModerationControllerTest {
     }
 
     private record ReportFixture(UUID eventId, UUID reportId, UUID postId, UUID authorId) {
+        CommunityModeration.Report expected(ModerationSource source, TargetType targetType) {
+            return new CommunityModeration.Report(eventId, reportId, source, targetType, postId, authorId, REPORTED_AT,
+                    REPORTED_AT);
+        }
+
         String body(String producer, String type, String targetType) {
             return """
                     {"eventId":"%s","eventType":"%s","eventVersion":1,"occurredAt":"%s",

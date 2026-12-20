@@ -133,6 +133,23 @@ public class HardwareDealPost {
         deletedAt = updatedAt;
     }
 
+    /**
+     * Moderasyon kararıyla gönderiyi gizler; yalnız VISIBLE gönderi gizlenebilir. İçerik korunur, böylece
+     * karar geri alınabilir.
+     */
+    public void hide() {
+        if (status != DealContentStatus.VISIBLE) throw new HardwareConflictException();
+        status = DealContentStatus.HIDDEN;
+        touch();
+    }
+
+    /** Moderasyonla gizlenen gönderiyi yeniden görünür yapar; yazarın sildiği gönderi geri açılmaz. */
+    public void restore() {
+        if (status != DealContentStatus.HIDDEN) throw new HardwareConflictException();
+        status = DealContentStatus.VISIBLE;
+        touch();
+    }
+
     /** Bitiş zamanı geçtiyse true; bitiş tarihi olmayan fırsat süresiz sayılır. */
     public boolean expired(Instant now) { return endsAt != null && !endsAt.isAfter(now); }
 

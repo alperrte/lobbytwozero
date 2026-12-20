@@ -2,19 +2,20 @@ package com.ltz.notification.api.controller;
 
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ltz.notification.api.dto.request.InboundEventRequest;
+import com.ltz.notification.api.dto.response.EventAckResponse;
 import com.ltz.notification.application.service.CommunityNotificationHandler;
 import com.ltz.notification.application.service.EventNotificationHandler;
 import com.ltz.notification.application.service.FriendEventHandler;
+import com.ltz.notification.application.service.HardwareNotificationHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
@@ -25,7 +26,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Servisler arası olay girişi (Gateway'e açık değil). Token'ın çağıranı zarftaki {@code producer} ile aynı olmalıdır.
- * Desteklenmeyen olay 422 döner: kabul edilmiş sayılmaz, üreticide kalır.
+ * Desteklenmeyen olay 422 döner: kabul edilmiş sayılmaz, üreticide kalır. Kabul edilen olay 204 döner;
+ * {@code hardware-service} sonucu 200 gövdesinde ({@code eventId}, {@code outcome}) alır.
  */
 @RestController
 @RequiredArgsConstructor
@@ -42,10 +44,11 @@ public class InternalEventController {
     private final FriendEventHandler friendEvents;
     private final EventNotificationHandler eventNotifications;
     private final CommunityNotificationHandler communityNotifications;
+    private final HardwareNotificationHandler hardwareNotifications;
 
     @PostMapping("/internal/events")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void receive(@Valid @RequestBody InboundEventRequest event, @AuthenticationPrincipal Jwt token) {
+    public ResponseEntity<EventAckResponse> receive(@Valid @RequestBody InboundEventRequest event,
+                                                    @AuthenticationPrincipal Jwt token) {
         if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {
             throw new AccessDeniedException("The service token does not belong to the declared producer");
         }
@@ -70,8 +73,14 @@ public class InternalEventController {
                 require(CommunityNotificationHandler.EVENT_TYPES.contains(type));
                 communityNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
             }
+            case HardwareNotificationHandler.PRODUCER -> {
+                require(HardwareNotificationHandler.CONTENT_REMOVED.equals(type));
+                return ResponseEntity.ok(new EventAckResponse(event.eventId(),
+                        hardwareNotifications.handle(event.eventId(), type, event.payload())));
+            }
             default -> throw unsupported();
         }
+        return ResponseEntity.noContent().build();
     }
 
     private static void require(boolean supported) {

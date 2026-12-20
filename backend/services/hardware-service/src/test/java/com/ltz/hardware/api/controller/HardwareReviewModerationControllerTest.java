@@ -4,10 +4,10 @@ import com.ltz.hardware.application.port.AuthenticatedActor;
 import com.ltz.hardware.application.port.CatalogWriteAccess;
 import com.ltz.hardware.application.port.HardwareReviewAudiencePolicy;
 import com.ltz.hardware.application.port.HardwareReviewModerationAccess;
-import com.ltz.hardware.domain.event.HardwareReviewEvent;
+import com.ltz.hardware.domain.enums.HardwareModerationTargetType;
+import com.ltz.hardware.domain.event.HardwareModerationEvent;
 import com.ltz.hardware.infrastructure.messaging.outbox.HardwareModerationOutbox;
 import com.ltz.hardware.infrastructure.persistence.PostgresIntegrationSupport;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -133,7 +133,12 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
         assertThat(event.get("eventType").asText()).isEqualTo("ContentReported");
         assertThat(event.get("eventVersion").asInt()).isEqualTo(1);
         assertThat(event.get("payload").get("reportId").asText()).isEqualTo(id.toString());
-        assertThat(payload).doesNotContain("Review private text", "Private report details", owner.toString(), reporter.toString());
+        assertThat(payload).doesNotContain("Review private text");
+        assertThat(event.get("payload").get("targetType").asText()).isEqualTo("HARDWARE_REVIEW");
+        assertThat(event.get("payload").get("targetId").asText()).isEqualTo(review.toString());
+        assertThat(event.get("payload").get("targetAuthorId").asText()).isEqualTo(owner.toString());
+        assertThat(event.get("payload").get("reporterId").asText()).isEqualTo(reporter.toString());
+        assertThat(event.get("payload").get("detail").asText()).isEqualTo("Private report details");
         assertThat(jdbc.queryForObject("SELECT attempts FROM outbox_events", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT sent_at FROM outbox_events", java.sql.Timestamp.class)).isNull();
         mvc.perform(get(BASE + "/review-reports/" + id).with(actor(reporter))).andExpect(status().isOk());
@@ -238,11 +243,11 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
                 .andExpect(status().isConflict());
         mvc.perform(post(target() + "/actions").with(moderator()).with(csrf()).contentType("application/json").content(action("RESTORE", 2)))
                 .andExpect(status().isConflict());
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE status<>'PENDING' OR sent_at IS NOT NULL", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_review_audit WHERE actor_id=? AND reason='Policy decision'", Long.class, moderator)).isEqualTo(2);
         assertThat(jdbc.queryForList("SELECT payload::text FROM outbox_events", String.class))
-                .allMatch(p -> !p.contains("Review private text") && !p.contains("Private report details"));
+                .allMatch(p -> !p.contains("Review private text"));
         mvc.perform(delete(BASE + "/reviews/" + review).with(actor(owner)).with(csrf()).param("reviewVersion", "2"))
                 .andExpect(status().isNoContent());
         mvc.perform(post(target() + "/actions").with(moderator()).with(csrf()).contentType("application/json").content(action("RESTORE", 3)))
@@ -271,7 +276,7 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
         mvc.perform(post(target() + "/actions").with(moderator()).with(csrf()).contentType("application/json").content(action("RESTORE", 1)))
                 .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "60"));
         assertThat(jdbc.queryForObject("SELECT status FROM hardware_reviews WHERE id=?", String.class, review)).isEqualTo("HIDDEN");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(2);
     }
 
     @Test
@@ -284,6 +289,17 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_review_audit WHERE actor_id=?", Long.class, reporter)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_write_limits WHERE bucket_key=?", Long.class, "actor:" + reporter)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(10000);
+    }
+
+    @Test
+    void terminalFailedEventsAreKeptButDoNotConsumeTheActiveQueueCapacity() throws Exception {
+        seedPending(10000);
+        jdbc.update("UPDATE outbox_events SET status='FAILED',attempts=8");
+        mvc.perform(post(reports(review)).with(actor(reporter)).with(csrf()).contentType("application/json")
+                .content("{\"reason\":\"SPAM\"}")).andExpect(status().isCreated());
+        // Başarısız kayıtlar silinmez (veri kaybı yok), yalnız kota dışında kalır.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE status='FAILED'", Long.class)).isEqualTo(10000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE status='PENDING'", Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -358,18 +374,24 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
     }
 
     @Test
-    void moderationReportPageUsesBoundedQueriesAndNeverExposesReporterIds() throws Exception {
+    void moderationReportPageUsesBoundedQueriesAndExposesReportersToModeratorOnly() throws Exception {
         for (int i = 0; i < 25; i++) report(UUID.randomUUID(), review);
         var statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);
         statistics.clear();
         try {
-            var result = mvc.perform(get(target()).with(moderator()).param("size", "1"))
+            mvc.perform(get(target()).with(moderator()).param("size", "1"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalReports").value(25))
                     .andExpect(jsonPath("$.totalPages").value(25)).andExpect(jsonPath("$.reports.length()").value(1))
-                    .andExpect(jsonPath("$.reports[0].reporterId").doesNotExist()).andReturn().getResponse().getContentAsString();
-            assertThat(result).doesNotContain(reporter.toString());
-            assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
+                    .andExpect(jsonPath("$.reports[0].reporterId").exists())
+                    .andExpect(jsonPath("$.reports[0].status").value("PENDING"))
+                    // Eski sözleşme alanları geriye uyumluluk için aynı anlamla döner.
+                    .andExpect(jsonPath("$.reports[0].reviewId").value(review.toString()))
+                    .andExpect(jsonPath("$.reports[0].outboxStatus").value("PENDING"))
+                    .andExpect(jsonPath("$.reports[0].deliveryStatus").value("NOT_DELIVERED"))
+                    .andExpect(jsonPath("$.review.product.productName").exists());
+            // İnceleme, ürün, markalar, rapor sayfası ve sayım; rapor başına ek sorgu yoktur.
+            assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(5);
         } finally {
             statistics.setStatisticsEnabled(false);
         }
@@ -387,21 +409,27 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
     }
 
     @Test
-    void purgedOrLocallyMarkedEventsNeverClaimVerifiedConsumerDelivery() throws Exception {
+    void sentEventsStayUnverifiedAsBeforeAndPurgedEventsAreNotAvailable() throws Exception {
         var id = report(reporter, review);
         jdbc.update("UPDATE outbox_events SET status='SENT'");
         mvc.perform(get(BASE + "/review-reports/" + id).with(actor(reporter))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.outboxStatus").value("SENT")).andExpect(jsonPath("$.deliveryStatus").value("NOT_VERIFIED"));
+        mvc.perform(get(target()).with(moderator())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reports[0].outboxStatus").value("SENT"))
+                .andExpect(jsonPath("$.reports[0].deliveryStatus").value("NOT_VERIFIED"));
         jdbc.update("DELETE FROM outbox_events");
         mvc.perform(get(BASE + "/review-reports/" + id).with(actor(reporter))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.outboxStatus").value("NOT_AVAILABLE")).andExpect(jsonPath("$.deliveryStatus").value("NOT_VERIFIED"));
         mvc.perform(get(target()).with(moderator())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.reports[0].outboxStatus").value("NOT_AVAILABLE"));
+                .andExpect(jsonPath("$.reports[0].outboxStatus").value("NOT_AVAILABLE"))
+                .andExpect(jsonPath("$.reports[0].deliveryStatus").value("NOT_VERIFIED"))
+                .andExpect(jsonPath("$.reports[0].status").value("PENDING"));
     }
 
     @Test
     void oversizedLocalEventFailsBeforeAnyOutboxWrite() {
-        var event = new HardwareReviewEvent<>(UUID.randomUUID(), "ContentReported", 1, Instant.now(), "hardware-service", review, "x".repeat(5000));
+        var event = HardwareModerationEvent.removed(UUID.randomUUID(), new HardwareModerationEvent.DealRemoved(
+                HardwareModerationTargetType.DEAL_POST, review, owner, "x".repeat(5000)));
         var transaction = new TransactionTemplate(transactionManager);
         java.util.function.Consumer<org.springframework.transaction.TransactionStatus> append = ignored -> outbox.append(event);
         assertThatThrownBy(() -> transaction.executeWithoutResult(append))
@@ -411,12 +439,33 @@ class HardwareReviewModerationControllerTest extends PostgresIntegrationSupport 
     }
 
     @Test
+    void adminRestoreOfAnArchivedProductsReviewIsAPermanentRejection() throws Exception {
+        jdbc.update("UPDATE hardware_reviews SET status='HIDDEN' WHERE id=?", review);
+        jdbc.update("UPDATE hardware_products SET status='ARCHIVED' WHERE id=?", product);
+        var eventId = UUID.randomUUID();
+        var admin = authentication(new UsernamePasswordAuthenticationToken("svc:admin-service", null,
+                List.of(new SimpleGrantedAuthority("SCOPE_events:ingest"))));
+        var body = """
+            {"eventId":"%s","eventType":"ModerationActionTaken","eventVersion":1,"occurredAt":"2026-12-20T10:00:00Z",
+             "producer":"admin-service","aggregateId":"%s",
+             "payload":{"targetType":"HARDWARE_REVIEW","targetId":"%s","action":"RESTORE","decidedAt":"2026-12-20T10:00:00Z"}}
+            """.formatted(eventId, review, review);
+        // 409 geçici çakışma sayılıp sonsuza dek yeniden denenirdi; 422 ve özel kod kalıcı reddi bildirir.
+        mvc.perform(post("/internal/events").with(admin).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("HARDWARE_PRODUCT_INACTIVE"));
+        assertThat(jdbc.queryForObject("SELECT status FROM hardware_reviews WHERE id=?", String.class, review)).isEqualTo("HIDDEN");
+        // Transaction geri alındığı için inbox kaydı kalmaz; ürün yeniden aktif olursa aynı karar uygulanabilir.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM hardware_inbox_events WHERE event_id=?", Long.class, eventId)).isZero();
+    }
+
+    @Test
     void archivedProductCannotBeRestoredToPublicVisibility() throws Exception {
         mvc.perform(post(target() + "/actions").with(moderator()).with(csrf()).contentType("application/json").content(action("HIDE", 0)))
                 .andExpect(status().isOk());
         jdbc.update("UPDATE hardware_products SET status='ARCHIVED' WHERE id=?", product);
         mvc.perform(post(target() + "/actions").with(moderator()).with(csrf()).contentType("application/json").content(action("RESTORE", 1)))
                 .andExpect(status().isNotFound());
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Long.class)).isEqualTo(2);
     }
 }

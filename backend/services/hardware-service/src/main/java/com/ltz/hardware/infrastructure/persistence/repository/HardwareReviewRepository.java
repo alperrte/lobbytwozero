@@ -24,4 +24,8 @@ public interface HardwareReviewRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from HardwareReview r where r.id = :id and r.status <> 'DELETED'")
     Optional<HardwareReview> findForUpdate(UUID id);
+    /** Moderasyon kararı için kilitli okuma; silinmiş inceleme de döner, raporları sonuçlandırılabilsin. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from HardwareReview r where r.id = :id")
+    Optional<HardwareReview> findForModeration(UUID id);
 }

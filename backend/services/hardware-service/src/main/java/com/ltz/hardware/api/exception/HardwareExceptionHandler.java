@@ -4,10 +4,12 @@ import com.ltz.hardware.domain.enums.HardwareInvalidImageReason;
 import com.ltz.hardware.domain.exception.HardwareConflictException;
 import com.ltz.hardware.domain.exception.HardwareInvalidImageException;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
+import com.ltz.hardware.domain.exception.HardwareProductInactiveException;
 import com.ltz.hardware.domain.exception.HardwareRateLimitException;
 import com.ltz.hardware.domain.exception.HardwareDeliveryUnavailableException;
 import com.ltz.hardware.domain.exception.HardwareSyncCapacityException;
 import com.ltz.hardware.domain.exception.HardwarePerformanceUnavailableException;
+import com.ltz.hardware.domain.exception.HardwareUnsupportedEventException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -72,6 +74,21 @@ public class HardwareExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(HardwareNotFoundException.class)
     ResponseEntity<Object> notFound(HardwareNotFoundException exception) {
         return problem(404, HardwareProblems.NOT_FOUND, HardwareProblems.NOT_FOUND_DETAIL);
+    }
+
+    /**
+     * Pasif ürünün incelemesi geri yüklenemez. Bu kalıcı bir iş kuralı reddi olduğu için 422 döner; admin-service
+     * bu kodu görünce kararı yeniden denemez, başarısız sayar ve nedeni admin'e gösterir.
+     */
+    @ExceptionHandler(HardwareProductInactiveException.class)
+    ResponseEntity<Object> productInactive(HardwareProductInactiveException exception) {
+        return problem(422, HardwareProblems.PRODUCT_INACTIVE, HardwareProblems.PRODUCT_INACTIVE_DETAIL);
+    }
+
+    /** Desteklenmeyen servis olayı 422 alır; gönderen yeniden denemez. */
+    @ExceptionHandler(HardwareUnsupportedEventException.class)
+    ResponseEntity<Object> unsupportedEvent(HardwareUnsupportedEventException exception) {
+        return problem(422, HardwareProblems.UNSUPPORTED_EVENT, HardwareProblems.UNSUPPORTED_EVENT_DETAIL);
     }
 
     /** Görsel reddinin durumu ve kodu neden tarafından belirlenir; ileti sabit, kullanıcıya gösterilebilir metindir. */

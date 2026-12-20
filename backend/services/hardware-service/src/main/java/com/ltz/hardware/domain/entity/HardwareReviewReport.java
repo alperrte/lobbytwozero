@@ -1,6 +1,8 @@
 package com.ltz.hardware.domain.entity;
 
 import com.ltz.hardware.domain.enums.HardwareReviewReportReason;
+import com.ltz.hardware.domain.enums.HardwareReviewReportStatus;
+import com.ltz.hardware.domain.exception.HardwareConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,7 +18,7 @@ import lombok.Getter;
 /**
  * Yoruma yapılan şikâyet ({@code hardware_review_reports} tablosu). {@code outboxEventId} bu
  * şikâyetin moderasyon outbox olayına işaret eder; neden ve açıklama oluşturulduktan sonra
- * değişmez.
+ * değişmez, durum yalnız PENDING iken bir kez sonuçlandırılır.
  */
 @Entity
 @Table(name = "hardware_review_reports")
@@ -32,6 +34,9 @@ public class HardwareReviewReport {
     @Column(nullable = false, updatable = false, length = 32) private HardwareReviewReportReason reason;
     @Column(updatable = false, length = DETAILS_MAX_LENGTH) private String details;
     @Column(name = "outbox_event_id") private UUID outboxEventId;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16) private HardwareReviewReportStatus status;
+    @Column(name = "resolved_at") private Instant resolvedAt;
     @Version private Long version;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
 
@@ -50,6 +55,20 @@ public class HardwareReviewReport {
         this.reason = Objects.requireNonNull(reason);
         this.details = details == null ? null : HardwareReviewText.clean(details, DETAILS_MAX_LENGTH);
         this.outboxEventId = Objects.requireNonNull(outboxEventId);
+        status = HardwareReviewReportStatus.PENDING;
         createdAt = Instant.now();
+    }
+
+    /** İçerik kaldırıldığı için bekleyen raporu sonuçlandırır. */
+    public void resolve() { close(HardwareReviewReportStatus.RESOLVED); }
+
+    /** Bekleyen raporu reddeder; içerik değişmez. */
+    public void dismiss() { close(HardwareReviewReportStatus.DISMISSED); }
+
+    /** Sonuçlanmış rapor yeniden değiştirilemez. */
+    private void close(HardwareReviewReportStatus result) {
+        if (status != HardwareReviewReportStatus.PENDING) throw new HardwareConflictException();
+        status = result;
+        resolvedAt = Instant.now();
     }
 }

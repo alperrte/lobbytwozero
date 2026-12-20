@@ -14,6 +14,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.ltz.notification.domain.enums.HardwareRemovalType;
+
 /**
  * Bildirim, inbox ve silinen hesap tabloları (docs/database.md §3.17). Yazmalar tek SQL cümlesidir ({@code ON CONFLICT}), bu yüzden ORM yerine
  * {@link JdbcClient} kullanılır. Kullanıcıya ait her sorgu {@code user_id} ile sınırlıdır (IDOR).
@@ -22,11 +24,12 @@ import org.springframework.stereotype.Repository;
 public class NotificationRepository {
 
     /**
-     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk bildirimlerinde doludur.
+     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk, {@code hardware} yalnız
+     * donanım kaldırma bildirimlerinde doludur.
      */
     public record Row(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
                       boolean read, Instant createdAt, Instant updatedAt, EventDetails event,
-                      CommunityDetails community) {
+                      CommunityDetails community, HardwareDetails hardware) {
     }
 
     private static final String RECIPIENT = "recipient";
@@ -43,7 +46,7 @@ public class NotificationRepository {
      * Bildirimin alıcısı, aktörü, kaynak olayı ve zamanı; her eklemede bağlanır.
      *
      * @param recipientId bildirimi alacak hesap
-     * @param actorId     bildirimi doğuran hesap
+     * @param actorId     bildirimi doğuran hesap; moderasyon bildiriminde {@code null}
      * @param sourceEventId kaynak olay ({@code eventId}); aynı olay aynı alıcıya iki kez yazılmaz
      * @param at          olayın işlendiği an
      */
@@ -65,6 +68,13 @@ public class NotificationRepository {
     public record CommunityDetails(UUID postId, UUID commentId, Boolean reply) {
     }
 
+    /**
+     * Kaldırılan donanım içeriğinin gösterim adı: inceleme bildiriminde {@code productName}, indirim gönderisi
+     * bildiriminde {@code dealTitle} doludur.
+     */
+    public record HardwareDetails(String productName, String dealTitle) {
+    }
+
     private static final String EVENT_PREFIX = "EVENT_";
     private static final String COMMUNITY_PREFIX = "POST_";
 
@@ -73,7 +83,8 @@ public class NotificationRepository {
             + "params ->> 'eventTitle' as event_title, params ->> 'startsAt' as event_starts_at, "
             + "params ->> 'endsAt' as event_ends_at, (params ->> 'minutesUntilStart')::int as event_minutes, "
             + "(params ->> 'scheduleChanged')::boolean as event_schedule_changed, "
-            + "params ->> 'commentId' as community_comment_id, (params ->> 'reply')::boolean as community_reply "
+            + "params ->> 'commentId' as community_comment_id, (params ->> 'reply')::boolean as community_reply, "
+            + "params ->> 'productName' as hardware_product_name, params ->> 'dealTitle' as hardware_deal_title "
             + "from notifications where user_id = :recipient";
     private static final String UNREAD = " and read_at is null";
     private static final String KEYSET = " and (updated_at, id) < (:beforeAt, :beforeId)";
@@ -103,11 +114,11 @@ public class NotificationRepository {
 
     /**
      * Hedef bazlı birleştirme: aynı hedef ve türde okunmamış satır varsa yeni satır açılmaz
-     * ({@code ux_notifications_unread_target}). Yorum bildirimi (V155) bu kuralın dışındadır; koşul indeksin koşuluyla
-     * aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
+     * ({@code ux_notifications_unread_target}). Yorum bildirimi (V155) ve donanım kaldırma bildirimleri (V157) bu
+     * kuralın dışındadır; koşul indeksin koşuluyla aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
      */
-    private static final String MERGE_UNREAD =
-            "on conflict (user_id, type, target_id) where read_at is null and type <> 'POST_COMMENTED' ";
+    private static final String MERGE_UNREAD = "on conflict (user_id, type, target_id) where read_at is null "
+            + "and type not in ('POST_COMMENTED', 'HARDWARE_REVIEW_REMOVED', 'DEAL_POST_REMOVED') ";
 
     /** Okunmamış satırın sayacını artırır; mevcut parametreler korunur (mesaj, arkadaşlık). */
     private static final String COUNT_UP = MERGE_UNREAD + "do update set params = jsonb_set(notifications.params, "
@@ -123,9 +134,14 @@ public class NotificationRepository {
     /** Son aktörün art arda tekrar eden oyu sayacı artırmaz. */
     private static final String ADD_VOTE = insertSql(COMMUNITY_PARAMS,
             REFRESH_AND_COUNT_UP + " where notifications.actor_id <> excluded.actor_id");
+    private static final String IGNORE_SAME_EVENT = "on conflict (user_id, source_event_id) do nothing";
+
     /** Yorum ve yanıt birleştirilmez (V155); aynı olay ikinci kez gelirse yeni satır açılmaz. */
-    private static final String ADD_COMMENT = insertSql(COMMUNITY_PARAMS,
-            "on conflict (user_id, source_event_id) do nothing");
+    private static final String ADD_COMMENT = insertSql(COMMUNITY_PARAMS, IGNORE_SAME_EVENT);
+    /** Kaldırma bildirimi birleştirilmez (V157). */
+    private static final String ADD_HARDWARE_REMOVAL = insertSql("jsonb_strip_nulls(jsonb_build_object("
+            + "'productName', cast(:productName as text), 'dealTitle', cast(:dealTitle as text), 'count', 1))",
+            IGNORE_SAME_EVENT);
 
     private final JdbcClient jdbc;
 
@@ -238,6 +254,18 @@ public class NotificationRepository {
                 .update();
     }
 
+    /**
+     * Moderasyonla kaldırma bildirimi; hedef incelemede ürün, gönderide gönderinin kendisidir. Birleştirilmez: her
+     * kaldırma kendi satırıdır. Silinmiş alıcı atlanır.
+     */
+    public void addHardwareRemoval(Origin origin, HardwareRemovalType removal, UUID targetId, HardwareDetails details) {
+        insert(ADD_HARDWARE_REMOVAL, origin, removal.notificationType(), removal.titleKey(), removal.targetType(),
+                targetId)
+                .param("productName", details.productName(), Types.VARCHAR)
+                .param("dealTitle", details.dealTitle(), Types.VARCHAR)
+                .update();
+    }
+
     /** Kabul edilen isteğin "istek geldi" bildirimi okunmuş sayılır. */
     public void markFriendRequestRead(UUID recipientId, UUID senderId, Instant now) {
         jdbc.sql("update notifications set read_at = :now where user_id = :recipient and type = 'FRIEND_REQUEST' "
@@ -323,7 +351,12 @@ public class NotificationRepository {
                 set.getObject("created_at", OffsetDateTime.class).toInstant(),
                 set.getObject("updated_at", OffsetDateTime.class).toInstant(),
                 type.startsWith(EVENT_PREFIX) ? event(set) : null,
-                type.startsWith(COMMUNITY_PREFIX) ? community(set) : null);
+                type.startsWith(COMMUNITY_PREFIX) ? community(set) : null,
+                HardwareRemovalType.isRemovalNotification(type) ? hardware(set) : null);
+    }
+
+    private static HardwareDetails hardware(ResultSet set) throws SQLException {
+        return new HardwareDetails(set.getString("hardware_product_name"), set.getString("hardware_deal_title"));
     }
 
     private static CommunityDetails community(ResultSet set) throws SQLException {

@@ -43,6 +43,9 @@ public class HardwareServiceTokenClient {
     /** Performance servisinin özet okuma uç noktası için hesaba bağlı token. */
     String summaryToken(UUID accountId) { return performanceToken(accountId, "summary:read"); }
 
+    /** Alıcı servisin {@code /internal/events} ucu için hesaba bağlı olmayan token. */
+    String ingestToken(String audience) { return issue(audience, "events:ingest", null); }
+
     /** Performance token'ı daima bir hesaba bağlanır. */
     private String performanceToken(UUID accountId, String scope) {
         if (accountId == null) throw new IllegalArgumentException("Hesap bağlantısı gerekli");

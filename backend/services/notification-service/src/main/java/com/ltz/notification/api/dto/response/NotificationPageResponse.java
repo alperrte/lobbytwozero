@@ -11,13 +11,20 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record NotificationPageResponse(List<Item> items, String nextCursor) {
 
     /**
-     * {@code event} yalnız etkinlik, {@code community} yalnız topluluk bildirimlerinde gövdede yer alır.
-     * {@code actorId} aşağı oy bildiriminde {@code null} döner (oyu verenin kimliği gösterilmez).
+     * {@code event} yalnız etkinlik, {@code community} yalnız topluluk, {@code hardware} yalnız donanım kaldırma
+     * bildirimlerinde gövdede yer alır. {@code actorId} aşağı oy bildiriminde (oyu verenin kimliği gösterilmez) ve
+     * moderasyonla kaldırma bildiriminde {@code null} döner.
      */
     public record Item(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
                        boolean read, Instant createdAt, Instant updatedAt,
                        @JsonInclude(JsonInclude.Include.NON_NULL) Event event,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Community community) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Community community,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Hardware hardware) {
+    }
+
+    /** Kaldırılan donanım içeriğinin adı: ürün adı ya da indirim başlığı; boş alan gövdede yer almaz. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Hardware(String productName, String dealTitle) {
     }
 
     /**

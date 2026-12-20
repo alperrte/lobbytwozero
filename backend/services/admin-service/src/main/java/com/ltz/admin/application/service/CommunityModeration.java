@@ -7,6 +7,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.ltz.admin.domain.enums.Action;
+import com.ltz.admin.domain.enums.ModerationEventType;
+import com.ltz.admin.domain.enums.ModerationSource;
+import com.ltz.admin.domain.enums.TargetType;
+import com.ltz.admin.infrastructure.persistence.ModerationTargetStateStore;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -17,50 +22,85 @@ import org.springframework.web.server.ResponseStatusException;
  * Community raporlarının moderasyon vakaları. Hedef gönderi ya da yorumdur. Kararlar: HIDE ve DISMISS açık vakada,
  * RESTORE gizlenmiş (RESOLVED) vakada verilir. DISMISS içeriği değiştirmez, vakayı DISMISSED yapar; aynı hedefe yeni
  * rapor gelirse vaka yeniden OPEN olur.
+ *
+ * <p>HW-13/HW-14: Hardware'ın donanım incelemesi ve indirim gönderisi raporları da aynı tabloda vaka olur. Community
+ * kuralları değişmez; hardware vakalarına iki ek kural uygulanır: reddedilmiş vaka yalnız ret kararından sonra
+ * verilmiş raporla yeniden açılır ve vaka, hedefin hardware'da bilinen son görünürlük kararını izler
+ * ({@link ModerationTargetStateStore}).
  */
 @Service
 public class CommunityModeration {
-    public enum Action { HIDE, RESTORE, DISMISS }
-    public enum TargetType { POST, COMMENT }
 
-    /** {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); yorum vakasında {@code null}. */
-    public record Case(UUID id, TargetType targetType, UUID targetId, UUID postId, UUID authorId, int reportCount,
-                       String status, String pendingAction, String failedAction) { }
+    /**
+     * Tek bir {@code ContentReported} olayının vaka açmak için gereken alanları. {@code occurredAt} vaka sıralamasını,
+     * {@code reportedAt} reddedilmiş hardware vakasının yeniden açılıp açılmayacağını belirler.
+     */
+    public record Report(UUID eventId, UUID reportId, ModerationSource source, TargetType targetType, UUID targetId,
+                         UUID authorId, Instant occurredAt, Instant reportedAt) { }
+    /**
+     * {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); diğer vakalarda {@code null}.
+     * {@code failureReason} son karar FAILED olduysa nedenidir ({@code DeliveryFailure} adı); eski kayıtlarda ve
+     * başarısız karar yokken {@code null}.
+     */
+    public record Case(UUID id, String sourceService, TargetType targetType, UUID targetId, UUID postId, UUID authorId,
+                       int reportCount, String status, String pendingAction, String failedAction,
+                       String failureReason) { }
     public record Decision(UUID id, String applyStatus) { }
 
     private final JdbcTemplate jdbc;
+    private final ModerationTargetStateStore states;
 
-    public CommunityModeration(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public CommunityModeration(JdbcTemplate jdbc, ModerationTargetStateStore states) {
+        this.jdbc = jdbc;
+        this.states = states;
+    }
 
+    /**
+     * Raporu vakaya ekler. Aynı olay ya da rapor daha önce işlendiyse {@code false} döner. Community vakasında
+     * reddedilmiş vaka her yeni raporla yeniden açılır (mevcut davranış). Hardware vakasında reddedilmiş vaka yalnız
+     * rapor son ret kararından sonra verildiyse açılır; gecikmeyle teslim edilen eski rapor sayılır ama vakayı açmaz.
+     * Hardware hedefi için vaka henüz yokken gelmiş gizleme kararı varsa vaka hemen RESOLVED olur.
+     */
     @Transactional
-    public boolean report(UUID eventId, UUID reportId, TargetType targetType, UUID targetId, UUID authorId,
-            Instant occurredAt) {
+    public boolean report(Report report) {
+        boolean hardware = report.source() == ModerationSource.HARDWARE;
+        if (hardware) states.lock(report.targetType(), report.targetId());
         if (jdbc.update("""
                 insert into inbox_events(event_id,event_type,producer,report_id)
-                values (?,'ContentReported','community-service',?) on conflict do nothing
-                """, eventId, reportId) == 0) return false;
-        jdbc.update("""
+                values (?,?,?,?) on conflict do nothing
+                """, report.eventId(), ModerationEventType.CONTENT_REPORTED.wireName(), report.source().service(),
+                report.reportId()) == 0) return false;
+        UUID caseId = jdbc.queryForObject("""
                 insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,created_at,last_reported_at)
-                values (?,'community-service',?,?,?,?,?)
+                values (?,?,?,?,?,?,?)
                 on conflict(source_service,target_type,target_id) do update
                 set report_count=moderation_cases.report_count+1,version=moderation_cases.version+1,
-                    status=case when moderation_cases.status='DISMISSED' then 'OPEN' else moderation_cases.status end,
+                    status=case when moderation_cases.status='DISMISSED' and (not ? or ? > coalesce((
+                            select max(created_at) from moderation_actions
+                            where case_id=moderation_cases.id and action='DISMISS' and apply_status<>'FAILED'
+                        ), '-infinity')) then 'OPEN' else moderation_cases.status end,
                     last_reported_at=greatest(moderation_cases.last_reported_at,excluded.last_reported_at)
-                """, UUID.randomUUID(), targetType.name(), targetId, authorId, Timestamp.from(occurredAt),
-                Timestamp.from(occurredAt));
+                returning id
+                """, UUID.class, UUID.randomUUID(), report.source().service(), report.targetType().name(),
+                report.targetId(), report.authorId(), Timestamp.from(report.occurredAt()),
+                Timestamp.from(report.occurredAt()), hardware, Timestamp.from(report.reportedAt()));
+        if (hardware) states.resolveIfHidden(caseId);
         return true;
     }
 
     public List<Case> cases(int page) {
         // failed_action: son karar teslim edilemeyip FAILED olduysa o karar; moderatör yeniden karar verebilir.
+        // failure_reason: aynı kararın nedeni (deneme hakkı bitti ya da kalıcı iş kuralı reddi).
         return jdbc.query("""
-                select c.*, a.action as pending_action,
-                    (select l.action from (
-                        select action, apply_status from moderation_actions
-                        where case_id=c.id order by created_at desc limit 1
-                    ) l where l.apply_status='FAILED') as failed_action
+                select c.*, a.action as pending_action, f.action as failed_action, f.failure_code as failure_reason
                 from moderation_cases c
                 left join moderation_actions a on a.case_id=c.id and a.apply_status='PENDING_APPLY'
+                left join lateral (
+                    select l.action, l.failure_code from (
+                        select action, apply_status, failure_code from moderation_actions
+                        where case_id=c.id order by created_at desc limit 1
+                    ) l where l.apply_status='FAILED'
+                ) f on true
                 order by c.last_reported_at desc,c.id limit 20 offset ?
                 """, (row, _) -> readCase(row), 20L * page);
     }
@@ -68,7 +108,8 @@ public class CommunityModeration {
     @Transactional
     public Decision decide(UUID caseId, UUID actorId, String role, Action action, String reason) {
         Case target = jdbc.query("""
-                select c.*, null as pending_action, null as failed_action from moderation_cases c where id=? for update
+                select c.*, null as pending_action, null as failed_action, null as failure_reason
+                from moderation_cases c where id=? for update
                 """, (row, _) -> readCase(row), caseId).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (target.authorId().equals(actorId)) {
@@ -104,8 +145,9 @@ public class CommunityModeration {
     private static Case readCase(ResultSet row) throws SQLException {
         TargetType type = TargetType.valueOf(row.getString("target_type"));
         UUID targetId = row.getObject("target_id", UUID.class);
-        return new Case(row.getObject("id", UUID.class), type, targetId, type == TargetType.POST ? targetId : null,
-                row.getObject("target_author_id", UUID.class), row.getInt("report_count"),
-                row.getString("status"), row.getString("pending_action"), row.getString("failed_action"));
+        return new Case(row.getObject("id", UUID.class), row.getString("source_service"), type, targetId,
+                type == TargetType.POST ? targetId : null, row.getObject("target_author_id", UUID.class),
+                row.getInt("report_count"), row.getString("status"), row.getString("pending_action"),
+                row.getString("failed_action"), row.getString("failure_reason"));
     }
 }

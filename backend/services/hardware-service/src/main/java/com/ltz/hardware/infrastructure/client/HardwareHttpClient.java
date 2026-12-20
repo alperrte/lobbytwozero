@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * Auth, User ve Performance servislerine giden ortak HTTP istemcisi: sınırlı yanıt, timeout (bağlantı
+ * İç servislere giden ortak HTTP istemcisi: sınırlı yanıt, timeout (bağlantı
  * ve okuma değerleri {@link HardwareAuthProperties}'ten) ve sabit hedef; yönlendirme ve otomatik
  * retry yoktur. Hata durumunda {@link IOException} fırlatılır, çağıranlar fail closed davranır.
  */
@@ -43,6 +43,20 @@ public class HardwareHttpClient {
                 .exchange((request, response) -> readJson(response));
     }
 
+    /** Olay teslimi: her durum kodu çağırana döner; gövde yalnız başarılı yanıtta, sınırlı okunur. */
+    EventReply deliver(URI uri, byte[] json, String authorization) {
+        return client.post().uri(uri).contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, authorization).body(json)
+                .exchange((request, response) -> {
+                    var status = response.getStatusCode();
+                    return new EventReply(status.value(), status.is2xxSuccessful(),
+                            status.is2xxSuccessful() ? readBounded(response) : new byte[0]);
+                });
+    }
+
+    /** Alıcının olay yanıtı. */
+    record EventReply(int status, boolean successful, byte[] body) { }
+
     /** Yalnız 200 ve JSON içerik türünü kabul eder; gövde 64 KiB'ı aşarsa hata verir. */
     private static byte[] readJson(ClientHttpResponse response) throws IOException {
         if (response.getStatusCode().value() != 200) throw new IOException("Servis yanıtı alınamadı");
@@ -50,6 +64,10 @@ public class HardwareHttpClient {
                 || !MediaType.APPLICATION_JSON.isCompatibleWith(response.getHeaders().getContentType())) {
             throw new IOException("Servis yanıt türü geçersiz");
         }
+        return readBounded(response);
+    }
+
+    private static byte[] readBounded(ClientHttpResponse response) throws IOException {
         // Sınırın bir fazlası okunur: taşma, tam sınırdaki yanıttan ayırt edilebilsin.
         byte[] bytes = response.getBody().readNBytes(MAX_BODY_BYTES + 1);
         if (bytes.length > MAX_BODY_BYTES) throw new IOException("Servis yanıtı sınırı aşıyor");

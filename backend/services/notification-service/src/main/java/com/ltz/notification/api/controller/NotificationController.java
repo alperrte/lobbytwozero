@@ -41,13 +41,18 @@ public class NotificationController {
                         row.conversationType(),
                         CommunityNotificationHandler.hidesActor(row.type()) ? null : row.actorId(), row.count(),
                         row.read(), row.createdAt(), row.updatedAt(), event(row.event()),
-                        community(row.community())))
+                        community(row.community()), hardware(row.hardware())))
                 .toList(), page.nextCursor());
     }
 
     private static NotificationPageResponse.Community community(NotificationRepository.CommunityDetails details) {
         return details == null ? null
                 : new NotificationPageResponse.Community(details.postId(), details.commentId(), details.reply());
+    }
+
+    private static NotificationPageResponse.Hardware hardware(NotificationRepository.HardwareDetails details) {
+        return details == null ? null
+                : new NotificationPageResponse.Hardware(details.productName(), details.dealTitle());
     }
 
     private static NotificationPageResponse.Event event(NotificationRepository.EventDetails details) {

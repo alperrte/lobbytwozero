@@ -2,6 +2,7 @@ package com.ltz.hardware.domain.entity;
 
 import com.ltz.hardware.domain.enums.DealReportReason;
 import com.ltz.hardware.domain.enums.DealReportStatus;
+import com.ltz.hardware.domain.exception.HardwareConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -35,6 +36,8 @@ public class HardwareDealReport {
     @Column(updatable = false, length = DETAILS_MAX_LENGTH) private String details;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16) private DealReportStatus status;
+    /** Gönderi raporunun yönetim kuyruğuna alındığı an; yorum raporlarında null. */
+    @Column(name = "queued_at", updatable = false) private Instant queuedAt;
     @Version private Long version;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
 
@@ -50,5 +53,19 @@ public class HardwareDealReport {
         this.details = details == null || details.isBlank() ? null : HardwareReviewText.clean(details, DETAILS_MAX_LENGTH);
         status = DealReportStatus.PENDING;
         createdAt = Instant.now();
+        // Gönderi raporu, ContentReported olayıyla aynı işlemde yazılır.
+        queuedAt = commentId == null ? createdAt : null;
+    }
+
+    /** İçerik kaldırıldığı için bekleyen raporu incelenmiş sayar. */
+    public void resolve() { close(DealReportStatus.REVIEWED); }
+
+    /** Bekleyen raporu reddeder; içerik değişmez. */
+    public void dismiss() { close(DealReportStatus.DISMISSED); }
+
+    /** Sonuçlanmış rapor yeniden değiştirilemez. */
+    private void close(DealReportStatus result) {
+        if (status != DealReportStatus.PENDING) throw new HardwareConflictException();
+        status = result;
     }
 }

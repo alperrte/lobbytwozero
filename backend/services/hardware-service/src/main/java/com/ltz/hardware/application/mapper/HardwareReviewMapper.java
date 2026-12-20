@@ -24,7 +24,13 @@ public class HardwareReviewMapper {
 
     /** Moderasyon yanıtları yazar kimliğini taşımaz: authorId her zaman null döner. */
     public HardwareReviewResponse toModerationResponse(HardwareReview review, UUID moderator) {
-        return build(review, moderator, null, null);
+        return toModerationResponse(review, moderator, null);
+    }
+
+    /** Moderasyon ayrıntısında ürün özetiyle birlikte. */
+    public HardwareReviewResponse toModerationResponse(HardwareReview review, UUID moderator,
+            ReviewProductSummary product) {
+        return build(review, moderator, null, product);
     }
 
     private HardwareReviewResponse build(HardwareReview review, UUID viewer, UUID authorId,
