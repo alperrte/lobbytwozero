@@ -115,6 +115,10 @@ public class CommunityAdminService {
 		return forumViews.assemble(saved, actorId);
 	}
 
+	/**
+	 * İçeriği (VISIBLE olmasa da) okur; en çok 100 rapor (gerekçe ve durum, raporlayan kimliği olmadan) ve en çok 50
+	 * moderasyon geçmişi kaydı ekler. İçerik yoksa 404.
+	 */
 	private AdminTargetResponse view(ReportTarget targetType, UUID targetId) {
 		Snapshot target = targetType == ReportTarget.POST
 				? Snapshot.of(postRepository.findById(targetId).orElseThrow(PostNotFoundException::new))
@@ -135,6 +139,7 @@ public class CommunityAdminService {
 				target.updatedAt(), reports, history);
 	}
 
+	/** Çağıran MODERATOR ya da ADMIN değilse 403 ({@link ModeratorRequiredException}). */
 	private void requireModerator() {
 		if (!currentUser.hasModeratorRole()) {
 			throw new ModeratorRequiredException();

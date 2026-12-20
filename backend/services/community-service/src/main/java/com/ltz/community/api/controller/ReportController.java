@@ -16,6 +16,7 @@ import com.ltz.community.application.service.ReportService;
 
 import jakarta.validation.Valid;
 
+/** Gönderi ve yorum raporlama uçları (COM-16); kimlik ister. Rapor kararları Admin'de verilir. */
 @RestController
 @RequestMapping("/api/v1/community")
 public class ReportController {
@@ -26,12 +27,14 @@ public class ReportController {
 		this.reportService = reportService;
 	}
 
+	/** Gönderiyi gerekçeyle raporlar; 201 döner. */
 	@PostMapping("/posts/{postId}/reports")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ReportResponse reportPost(@PathVariable UUID postId, @Valid @RequestBody CreateReportRequest request) {
 		return reportService.reportPost(postId, request);
 	}
 
+	/** Yorumu gerekçeyle raporlar; 201 döner. */
 	@PostMapping("/comments/{commentId}/reports")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ReportResponse reportComment(@PathVariable UUID commentId, @Valid @RequestBody CreateReportRequest request) {

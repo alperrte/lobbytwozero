@@ -1,5 +1,6 @@
 package com.ltz.community.application.service;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,11 +32,24 @@ import com.ltz.community.infrastructure.persistence.repository.ForumRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostImageRepository;
 import com.ltz.community.infrastructure.persistence.repository.PostRepository;
 
+/**
+ * Gönderi yazma akışı: oluşturma (sıradan gönderi, forum konusu, oyuna bağlı türlü içerik), düzenleme, oyun bağlantısı
+ * ekleme/kaldırma ve silme. Yalnız sahibi işlem yapabilir ({@link PostAccess}): başkasının görünür gönderisine
+ * dokunmak 403, görünmeyene dokunmak 404 olur. Oyun doğrulaması game-service kataloğundan ({@link GameCatalogPort})
+ * gelir; oyun kimliği taşıma engelinin denetlendiği yazımlar {@link GameLinkedWriter} üzerinden yapılır.
+ */
 @Service
 public class PostService {
 
 	/** Kullanıcı başına saatlik türlü içerik (GAME-11) oluşturma sınırı; silinen içerik de sayılır (sil-yeniden-oluştur ile aşılamaz). */
 	static final int MAX_GAME_CONTENT_PER_HOUR = 10;
+
+	/** Easter egg kaynak bağlantısının izin verilen en büyük uzunluğu (karakter). */
+	private static final int MAX_SOURCE_LINK_LENGTH = 500;
+
+	private static final String TITLE_NOT_ALLOWED = "A title is only allowed on game content or forum topics.";
+	private static final String FORUM_TOPIC_TITLE_REQUIRED = "A forum topic requires a title.";
+	private static final String GAME_CONTENT_TITLE_REQUIRED = "Game content requires a title.";
 
 	private final PostRepository postRepository;
 	private final PostImageRepository postImageRepository;
@@ -66,6 +80,11 @@ public class PostService {
 	/**
 	 * Dış servis çağrısı (gameId doğrulaması) bağlantı havuzunu (küçük) tutmasın diye bilinçli olarak
 	 * transaction dışındadır; yalnız {@code save} kendi kısa transaction'ında çalışır.
+	 *
+	 * <p>İstek türüne göre üç koldan birine gider: {@code contentType} varsa oyuna bağlı türlü içerik, {@code forumId}
+	 * varsa forum konusu, ikisi de yoksa sıradan gönderi. Sıradan gönderide başlık verilemez.
+	 *
+	 * @throws GameContentRuleException sıradan gönderiye başlık verildiyse (422)
 	 */
 	public PostResponse createPost(CreatePostRequest request) {
 		UUID authorId = currentUser.requireUserId();
@@ -75,9 +94,7 @@ public class PostService {
 		if (request.forumId() != null) {
 			return createForumTopic(authorId, request);
 		}
-		if (request.title() != null) {
-			throw new GameContentRuleException("A title is only allowed on game content or forum topics.");
-		}
+		requireTitleAllowed(request.title() == null);
 		UUID gameId = resolveGameId(null, request.gameId());
 		Post post = Post.publishInForum(authorId, null, request.body().strip(), gameId, request.category(),
 				Instant.now(clock));
@@ -86,9 +103,9 @@ public class PostService {
 
 	/** Forum konusu (COM-19): başlık zorunludur (V186); konu forumun oyununu miras alır. */
 	private PostResponse createForumTopic(UUID authorId, CreatePostRequest request) {
-		String title = request.title() == null ? "" : request.title().strip();
+		String title = normalizedTitle(request);
 		if (title.isEmpty()) {
-			throw new ForumTopicRuleException("A forum topic requires a title.");
+			throw new ForumTopicRuleException(FORUM_TOPIC_TITLE_REQUIRED);
 		}
 		Forum forum = requireVisibleForum(request.forumId());
 		UUID gameId = resolveGameId(forum, request.gameId());
@@ -108,9 +125,9 @@ public class PostService {
 		if (request.gameId() == null) {
 			throw new GameContentRuleException("Game content requires a gameId.");
 		}
-		String title = request.title() == null ? "" : request.title().strip();
+		String title = normalizedTitle(request);
 		if (title.isEmpty()) {
-			throw new GameContentRuleException("Game content requires a title.");
+			throw new GameContentRuleException(GAME_CONTENT_TITLE_REQUIRED);
 		}
 		validateSource(request.contentType(), request.body());
 		Instant now = Instant.now(clock);
@@ -125,6 +142,12 @@ public class PostService {
 				MAX_GAME_CONTENT_PER_HOUR));
 	}
 
+	/**
+	 * Gönderinin gövdesini düzenler; başlık ve kategori yalnız istekte verilmişse değişir. Yalnız sahibi ve yalnız
+	 * VISIBLE, repost olmayan gönderi düzenlenebilir. Türlü içerikte gövde kuralı ({@link #validateSource}) da uygulanır.
+	 *
+	 * @throws PostNotEditableException gönderi gizli ya da repost ise (409)
+	 */
 	@Transactional
 	public PostResponse updatePost(UUID postId, UpdatePostRequest request) {
 		Post post = postAccess.loadOwned(postId, currentUser.requireUserId());
@@ -141,19 +164,34 @@ public class PostService {
 		return postMapper.toResponse(postRepository.save(post));
 	}
 
+	/**
+	 * Easter egg içeriğinin kaynak satırını denetler. Gövdenin son satırı {@code Source:} ile başlıyorsa, bu satır
+	 * açıklamadan sonra gelmeli ve en çok {@value #MAX_SOURCE_LINK_LENGTH} karakterlik bir HTTPS bağlantısı olmalıdır;
+	 * aksi halde 422 döner. Başka türlerde ya da kaynak satırı yoksa hiçbir şey denetlenmez.
+	 */
 	private static void validateSource(GameContentType type, String body) {
-		if (type != GameContentType.EASTER_EGGS) return;
+		if (type != GameContentType.EASTER_EGGS) {
+			return;
+		}
 		String value = body.strip();
 		String last = value.substring(value.lastIndexOf('\n') + 1);
-		if (!last.startsWith("Source:")) return;
+		if (!last.startsWith("Source:")) {
+			return;
+		}
 		String link = last.substring("Source:".length()).strip();
-		if (value.lastIndexOf('\n') > 0 && link.length() <= 500 && isHttpsSource(link)) return;
+		if (value.lastIndexOf('\n') > 0 && link.length() <= MAX_SOURCE_LINK_LENGTH && isHttpsSource(link)) {
+			return;
+		}
 		throw new GameContentRuleException("Easter Egg source must be an HTTPS URL after the description.");
 	}
 
+	/**
+	 * Bağlantı geçerli bir HTTPS adresi mi: şema {@code https}, ana makine dolu ve kullanıcı bilgisi ({@code user:pass@})
+	 * yok. Ayrıştırılamayan metin geçersiz sayılır.
+	 */
 	private static boolean isHttpsSource(String link) {
 		try {
-			var uri = java.net.URI.create(link);
+			URI uri = URI.create(link);
 			return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getRawUserInfo() == null;
 		} catch (IllegalArgumentException _) {
 			return false;
@@ -162,17 +200,27 @@ public class PostService {
 
 	/** Türlü içerik ve forum konusu başlığı düzenlenebilir (başlıksız eski konuya başlık eklenebilir); boşaltılamaz. */
 	private static void editTitle(Post post, String rawTitle, Instant now) {
-		if (!post.acceptsTitle()) {
-			throw new GameContentRuleException("A title is only allowed on game content or forum topics.");
-		}
+		requireTitleAllowed(post.acceptsTitle());
 		String title = rawTitle.strip();
 		if (title.isEmpty()) {
 			if (post.isGameContent()) {
-				throw new GameContentRuleException("Game content requires a title.");
+				throw new GameContentRuleException(GAME_CONTENT_TITLE_REQUIRED);
 			}
-			throw new ForumTopicRuleException("A forum topic requires a title.");
+			throw new ForumTopicRuleException(FORUM_TOPIC_TITLE_REQUIRED);
 		}
 		post.editTitle(title, now);
+	}
+
+	/** Başlık yalnız oyun içeriğinde ya da forum konusunda kullanılabilir; {@code allowed} false ise 422 fırlatılır. */
+	private static void requireTitleAllowed(boolean allowed) {
+		if (!allowed) {
+			throw new GameContentRuleException(TITLE_NOT_ALLOWED);
+		}
+	}
+
+	/** İstekteki başlığı kırpar; başlık yoksa boş metin döner (çağıran boşluğu kural hatasına çevirir). */
+	private static String normalizedTitle(CreatePostRequest request) {
+		return request.title() == null ? "" : request.title().strip();
 	}
 
 	/** Oyun bağlantısını ekler/değiştirir. Dış çağrı transaction dışındadır; çakışma {@code @Version} ile yakalanır. */
@@ -188,6 +236,10 @@ public class PostService {
 		return postMapper.toResponse(gameLinkedWriter.savePost(post));
 	}
 
+	/**
+	 * Gönderinin oyun bağlantısını kaldırır. Türlü içerik oyunundan ayrılamaz, oyuna bağlı forumun konusu da kendi
+	 * forumunun oyunundan koparılamaz; ikisi de 422 döner.
+	 */
 	@Transactional
 	public void unlinkGame(UUID postId) {
 		Post post = postAccess.loadOwned(postId, currentUser.requireUserId());
@@ -216,6 +268,7 @@ public class PostService {
 		}
 	}
 
+	/** Forum VISIBLE değilse (yoksa ya da yönetimce gizlenmişse) konu açılamaz; varlığı sızdırmamak için 404 döner. */
 	private Forum requireVisibleForum(UUID forumId) {
 		return forumRepository.findById(forumId).filter(Forum::isVisible).orElseThrow(ForumNotFoundException::new);
 	}
@@ -250,6 +303,7 @@ public class PostService {
 				});
 	}
 
+	/** Oyunun katalogda yayında olduğunu doğrular; değilse 422 ({@link GameNotAvailableException}), katalog kesintisinde 503. */
 	private void requireAvailableGame(UUID gameId) {
 		if (!gameCatalog.isAvailable(gameId)) {
 			throw new GameNotAvailableException();

@@ -26,6 +26,10 @@ import com.ltz.community.application.service.PostService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Gönderi uçları: akış, detay, oluşturma, düzenleme, silme ve oyun bağlantısı. Okuma uçları misafire açıktır; yazma uçları
+ * kimlik ister ve sahiplik denetimi servis katmanındadır ({@link PostService}, {@link PostFeedService}).
+ */
 @RestController
 @RequestMapping("/api/v1/community/posts")
 public class PostController {
@@ -38,39 +42,46 @@ public class PostController {
 		this.postFeedService = postFeedService;
 	}
 
+	/** Herkese açık gönderi akışı; arama, filtre, çoklu sıralama ve keyset sayfalama destekler. */
 	@GetMapping
 	public PostPageResponse listPosts(@Valid PostFeedRequest request) {
 		return postFeedService.listPosts(request);
 	}
 
+	/** Gönderi detayı (sayaçlar, görseller, repost kaynağı ve çağıranın oyu ile). */
 	@GetMapping("/{postId}")
 	public PostViewResponse getPost(@PathVariable UUID postId) {
 		return postFeedService.getPost(postId);
 	}
 
+	/** Sıradan gönderi, forum konusu ya da oyuna bağlı türlü içerik oluşturur; 201 döner. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public PostResponse createPost(@Valid @RequestBody CreatePostRequest request) {
 		return postService.createPost(request);
 	}
 
+	/** Gönderiyi bir oyuna bağlar ya da bağlı oyunu değiştirir. */
 	@PutMapping("/{postId}/game")
 	public PostResponse linkGame(@PathVariable UUID postId, @Valid @RequestBody LinkGameRequest request) {
 		return postService.linkGame(postId, request);
 	}
 
+	/** Gönderinin oyun bağlantısını kaldırır; başarıda 204. */
 	@DeleteMapping("/{postId}/game")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void unlinkGame(@PathVariable UUID postId) {
 		postService.unlinkGame(postId);
 	}
 
+	/** Gönderiyi soft delete ile siler (görselleri de silinir); başarıda 204. */
 	@DeleteMapping("/{postId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deletePost(@PathVariable UUID postId) {
 		postService.deletePost(postId);
 	}
 
+	/** Gönderi gövdesini (ve isteğe bağlı kategori/başlığı) düzenler. */
 	@PatchMapping("/{postId}")
 	public PostResponse updatePost(@PathVariable UUID postId, @Valid @RequestBody UpdatePostRequest request) {
 		return postService.updatePost(postId, request);

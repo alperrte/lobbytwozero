@@ -86,6 +86,10 @@ public class PostLikeService {
 		return state(postId, null);
 	}
 
+	/**
+	 * Oyu uygular: gönderi etkileşime açık değilse 404; oy yoksa eklenir, ters yönde varsa çevrilir (ters sayaç düşer),
+	 * aynı yönde varsa hiçbir şey değişmez. Sayaç ve bildirim olayı yalnız gerçek değişimde üretilir.
+	 */
 	private void applyVote(UUID postId, UUID userId, PostVote vote) {
 		Post post = postAccess.loadInteractable(postId, userId);
 		boolean inserted = postLikeRepository.insertVoteIfAbsent(postId, userId, Instant.now(clock), vote.name()) == 1;
@@ -107,11 +111,13 @@ public class PostLikeService {
 		}
 	}
 
+	/** Yöne uygun sayacı atomik artırır; etkilenen satır sayısını (VISIBLE değilse 0) döndürür. */
 	private int increment(UUID postId, PostVote vote) {
 		return vote == PostVote.UP ? postRepository.incrementLikeCount(postId)
 				: postRepository.incrementDownvoteCount(postId);
 	}
 
+	/** Yöne uygun sayacı atomik düşürür. */
 	private void decrement(UUID postId, PostVote vote) {
 		if (vote == PostVote.UP) {
 			postRepository.decrementLikeCount(postId);
@@ -120,14 +126,17 @@ public class PostLikeService {
 		}
 	}
 
+	/** Ters yön: yön çevrilirken önceki yönün sayacı düşürülür. */
 	private static PostVote opposite(PostVote vote) {
 		return vote == PostVote.UP ? PostVote.DOWN : PostVote.UP;
 	}
 
+	/** Güncel yukarı oy sayısını okur; gönderi yoksa 404. */
 	private int upvoteCount(UUID postId) {
 		return postRepository.findLikeCountById(postId).orElseThrow(PostNotFoundException::new);
 	}
 
+	/** Çağıranın oyunu ({@code myVote}, oy yoksa null) ve güncel yukarı/aşağı oy sayılarını yanıta çevirir. */
 	private VoteStateResponse state(UUID postId, PostVote myVote) {
 		PostRepository.VoteCounts counts = postRepository.findVoteCountsById(postId)
 				.orElseThrow(PostNotFoundException::new);

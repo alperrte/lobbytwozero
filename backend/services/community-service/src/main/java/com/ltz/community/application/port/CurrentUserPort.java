@@ -3,6 +3,7 @@ package com.ltz.community.application.port;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Geçerli isteğin kimliği (kullanıcı kimliği ve rolü); hiçbir zaman istemcinin gönderdiği başlıklardan değil, doğrulanmış token'dan okunur. */
 public interface CurrentUserPort {
 
 	/**

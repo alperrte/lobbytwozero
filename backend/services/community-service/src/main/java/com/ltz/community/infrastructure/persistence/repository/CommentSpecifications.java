@@ -13,6 +13,7 @@ import com.ltz.community.domain.entity.Comment;
 import com.ltz.community.domain.enums.CommentStatus;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -31,31 +32,40 @@ public final class CommentSpecifications {
 	private CommentSpecifications() {
 	}
 
+	/**
+	 * Gönderinin üst düzey (yanıt olmayan) yorumları. {@code excludedAuthorIds} boş değilse o yazarların yorumları
+	 * çıkarılır; {@code afterCreatedAt}/{@code afterId} verilirse yalnız o konumdan sonraki yorumlar gelir (keyset).
+	 */
 	public static Specification<Comment> topLevelOf(UUID postId, Set<UUID> excludedAuthorIds, Instant afterCreatedAt,
 			UUID afterId) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
 			predicates.add(cb.equal(root.<UUID>get("postId"), postId));
 			predicates.add(cb.isNull(root.get(PARENT_COMMENT_ID)));
-			predicates.add(listed(root, query.subquery(Integer.class), cb));
-			addExcludedAuthors(predicates, root, cb, excludedAuthorIds);
-			addAfter(predicates, root, cb, afterCreatedAt, afterId);
-			return cb.and(predicates.toArray(Predicate[]::new));
+			return listedAfter(predicates, root, query, cb, excludedAuthorIds, afterCreatedAt, afterId);
 		};
 	}
 
+	/** Bir yorumun doğrudan yanıtları; süzgeç ve keyset koşulları {@link #topLevelOf} ile aynıdır. */
 	public static Specification<Comment> repliesOf(UUID parentCommentId, Set<UUID> excludedAuthorIds,
 			Instant afterCreatedAt, UUID afterId) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
 			predicates.add(cb.equal(root.<UUID>get(PARENT_COMMENT_ID), parentCommentId));
-			predicates.add(listed(root, query.subquery(Integer.class), cb));
-			addExcludedAuthors(predicates, root, cb, excludedAuthorIds);
-			addAfter(predicates, root, cb, afterCreatedAt, afterId);
-			return cb.and(predicates.toArray(Predicate[]::new));
+			return listedAfter(predicates, root, query, cb, excludedAuthorIds, afterCreatedAt, afterId);
 		};
 	}
 
+	/** İki listenin ortak kuyruğu: görünürlük koşulu, engelli yazar süzgeci ve keyset konumu eklenip hepsi AND ile birleştirilir. */
+	private static Predicate listedAfter(List<Predicate> predicates, Root<Comment> root, CriteriaQuery<?> query,
+			CriteriaBuilder cb, Set<UUID> excludedAuthorIds, Instant afterCreatedAt, UUID afterId) {
+		predicates.add(listed(root, query.subquery(Integer.class), cb));
+		addExcludedAuthors(predicates, root, cb, excludedAuthorIds);
+		addAfter(predicates, root, cb, afterCreatedAt, afterId);
+		return cb.and(predicates.toArray(Predicate[]::new));
+	}
+
+	/** Eskiden yeniye sıra; eşit zamanda kimlik kararlı sırayı sağlar (keyset ile aynı anahtarlar). */
 	public static Sort oldestFirst() {
 		return Sort.by(Sort.Order.asc(CREATED_AT), Sort.Order.asc(ID));
 	}
@@ -77,6 +87,7 @@ public final class CommentSpecifications {
 		}
 	}
 
+	/** Keyset koşulu: konumdan sonra gelen yorumlar ya da aynı zamanda olup kimliği büyük olanlar. */
 	private static void addAfter(List<Predicate> predicates, Root<Comment> root, CriteriaBuilder cb,
 			Instant afterCreatedAt, UUID afterId) {
 		if (afterCreatedAt == null) {

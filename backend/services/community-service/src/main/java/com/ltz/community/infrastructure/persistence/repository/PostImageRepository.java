@@ -12,8 +12,10 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.community.domain.entity.PostImage;
 
+/** Gönderi görselleri; listeleme sorguları bayt içeriğini yüklemez ({@link PostImageMeta}). */
 public interface PostImageRepository extends JpaRepository<PostImage, UUID> {
 
+	/** Görseli gönderisiyle birlikte arar; başka gönderiye ait kimlikle erişim boş döner (sahiplik karışıklığı olmaz). */
 	Optional<PostImage> findByIdAndPostId(UUID id, UUID postId);
 
 	/** Akış sayfasındaki tüm gönderilerin görsel bilgisini tek sorguda (içerik baytı olmadan) getirir. */
@@ -23,6 +25,7 @@ public interface PostImageRepository extends JpaRepository<PostImage, UUID> {
 	@Query("select i.sortOrder from PostImage i where i.postId = :postId")
 	List<Integer> findSortOrdersByPostId(@Param("postId") UUID postId);
 
+	/** Gönderinin tüm görsellerini siler; silinen satır sayısını döndürür. */
 	@Modifying
 	@Query("delete from PostImage i where i.postId = :postId")
 	int deleteByPostId(@Param("postId") UUID postId);

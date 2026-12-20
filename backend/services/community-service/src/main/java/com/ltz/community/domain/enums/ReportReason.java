@@ -13,6 +13,7 @@ public enum ReportReason {
 	MISINFORMATION,
 	OTHER;
 
+	/** JSON'dan yalnız tam adla okunur; bilinmeyen değer 400'dür (bkz. {@link StrictEnums}). */
 	@JsonCreator
 	public static ReportReason fromJson(String value) {
 		return StrictEnums.exact(ReportReason.class, value);

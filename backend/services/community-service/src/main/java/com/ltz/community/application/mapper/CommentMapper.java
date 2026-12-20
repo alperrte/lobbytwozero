@@ -6,6 +6,7 @@ import com.ltz.community.api.dto.response.CommentResponse;
 import com.ltz.community.domain.entity.Comment;
 import com.ltz.community.domain.enums.CommentStatus;
 
+/** Yorum varlığını yanıta çevirir; silinmiş yorumların içerik ve yazar bilgisini gizleme kuralı burada uygulanır. */
 @Component
 public class CommentMapper {
 

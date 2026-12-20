@@ -8,8 +8,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * {@code category} verilmezse mevcut kategori korunur. {@code title} yalnız türlü içerikte (GAME-11) verilebilir;
- * verilmezse mevcut başlık korunur.
+ * {@code category} verilmezse mevcut kategori korunur. {@code title} yalnız türlü içerikte (GAME-11) ve forum
+ * konusunda verilebilir; verilmezse mevcut başlık korunur.
  */
 public record UpdatePostRequest(
 		@NotBlank

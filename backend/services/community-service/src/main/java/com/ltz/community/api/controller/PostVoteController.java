@@ -26,11 +26,13 @@ public class PostVoteController {
 		this.postLikeService = postLikeService;
 	}
 
+	/** Yukarı ya da aşağı oy verir; ters oy varsa çevirir (idempotent). */
 	@PutMapping
 	public VoteStateResponse vote(@PathVariable UUID postId, @Valid @RequestBody VoteRequest request) {
 		return postLikeService.vote(postId, request.vote());
 	}
 
+	/** Çağıranın oyunu yönü ne olursa olsun kaldırır. */
 	@DeleteMapping
 	public VoteStateResponse removeVote(@PathVariable UUID postId) {
 		return postLikeService.removeVote(postId);

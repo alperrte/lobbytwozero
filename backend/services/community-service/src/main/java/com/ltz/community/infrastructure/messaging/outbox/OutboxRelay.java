@@ -12,8 +12,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import com.ltz.community.application.port.ServiceTokenPort;
 
 /**
- * Outbox relay'ini zamanlar. Alıcılar (notification-service ve admin-service {@code /internal/events}) hazır olduğundan
- * varsayılan olarak AÇIKTIR; kapatmak için {@code ltz.outbox.relay.enabled=false} verilir (ortam değişkeni karşılığı
+ * Outbox relay'ini zamanlar. Relay, {@code ltz.outbox.relay.enabled=true} olduğunda ({@code @ConditionalOnProperty},
+ * {@code matchIfMissing} yok) devreye girer; özellik yoksa ya da false ise hiç oluşturulmaz. Varsayılan açıklık
+ * {@code application.properties} içindeki {@code ltz.outbox.relay.enabled=true} değerinden gelir (ortam değişkeni karşılığı
  * {@code LTZ_OUTBOX_RELAY_ENABLED}). Kapalıyken olaylar outbox'ta PENDING bekler ve veri kaybolmaz. Açıkken de Auth
  * istemci gizli anahtarı tanımlı değilse hiçbir olay denenmez; token alınamayan çağrılar olayların deneme hakkını
  * boşuna tüketirdi.
@@ -34,6 +35,10 @@ public class OutboxRelay {
 		this.serviceTokens = serviceTokens;
 	}
 
+	/**
+	 * Zamanlanmış tur: Auth istemci gizli anahtarı yoksa olay denenmez (uyarı yalnız bir kez loglanır), varsa bir parti
+	 * teslim edilir. Parti hatası yutulup loglanır, zamanlayıcı durmaz.
+	 */
 	@Scheduled(fixedDelayString = "${ltz.outbox.relay.interval-ms:5000}")
 	public void relay() {
 		if (!serviceTokens.isConfigured()) {

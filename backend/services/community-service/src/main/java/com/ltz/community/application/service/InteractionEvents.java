@@ -63,22 +63,21 @@ public class InteractionEvents {
 		eventPublisher.publish(AGGREGATE_COMMENT, comment.getId(), EVENT_COMMENT_CREATED, payload);
 	}
 
+	/** Gönderi beğenildiğinde {@code PostLiked} olayını yazar; sahibi kendi gönderisini beğenirse olay üretilmez. */
 	public void postLiked(Post post, UUID actorId) {
-		if (post.isOwnedBy(actorId)) {
-			return;
-		}
-		Map<String, Object> payload = new LinkedHashMap<>();
-		payload.put(POST_ID, post.getId());
-		payload.put(ACTOR_ID, actorId);
-		payload.put(RECIPIENT_ID, post.getAuthorId());
-		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_LIKED, payload);
+		publishVote(post, actorId, EVENT_POST_LIKED);
 	}
 
 	/**
-	 * Aşağı oy bildirimi. Yük {@code PostLiked} ile aynıdır; oyu verenin kimliğinin alıcıya gösterilip gösterilmeyeceği
-	 * notification-service'in kararıdır (Community önerisi: anonim gösterim, bkz. notification-service talep REQ-02).
+	 * Aşağı oy olayını ({@code PostDownvoted}) yazar. Yük {@code PostLiked} ile aynıdır ve olay yine yayımlanır; ancak
+	 * notification-service bu olayı bildirim üretmeden tüketir, yani alıcıya bildirim gitmez.
 	 */
 	public void postDownvoted(Post post, UUID actorId) {
+		publishVote(post, actorId, EVENT_POST_DOWNVOTED);
+	}
+
+	/** Beğeni ve aşağı oy olaylarının ortak gövdesi: yalnız farklı sahibin oyunda, alıcı gönderinin yazarı olacak biçimde yayımlar. */
+	private void publishVote(Post post, UUID actorId, String eventType) {
 		if (post.isOwnedBy(actorId)) {
 			return;
 		}
@@ -86,9 +85,13 @@ public class InteractionEvents {
 		payload.put(POST_ID, post.getId());
 		payload.put(ACTOR_ID, actorId);
 		payload.put(RECIPIENT_ID, post.getAuthorId());
-		eventPublisher.publish(AGGREGATE_POST, post.getId(), EVENT_POST_DOWNVOTED, payload);
+		eventPublisher.publish(AGGREGATE_POST, post.getId(), eventType, payload);
 	}
 
+	/**
+	 * Gönderi yeniden paylaşıldığında {@code PostReposted} olayını yazar; alıcı özgün gönderinin yazarıdır. Kişi kendi
+	 * gönderisini paylaşırsa olay üretilmez.
+	 */
 	public void postReposted(Post original, Post repost) {
 		if (original.isOwnedBy(repost.getAuthorId())) {
 			return;
@@ -101,6 +104,7 @@ public class InteractionEvents {
 		eventPublisher.publish(AGGREGATE_POST, original.getId(), EVENT_POST_REPOSTED, payload);
 	}
 
+	/** Adayı alıcı listesine ekler; eylemi yapan kişi ve listede zaten bulunan kişi atlanır. */
 	private static void addRecipient(List<UUID> recipients, UUID candidate, UUID actorId) {
 		if (!candidate.equals(actorId) && !recipients.contains(candidate)) {
 			recipients.add(candidate);

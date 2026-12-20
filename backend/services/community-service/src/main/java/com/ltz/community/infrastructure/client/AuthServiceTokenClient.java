@@ -36,6 +36,7 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
 	record TokenResponse(String accessToken, String tokenType, long expiresIn, String scope) {
 	}
 
+	/** Auth'a gönderilen istek gövdesi; gizli anahtar loglanmaz ve toString ile yazdırılmamalıdır. */
 	record TokenRequest(String clientId, String clientSecret, String audience) {
 	}
 
@@ -61,11 +62,17 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
 		this.clientSecret = clientSecret;
 	}
 
+	/** İstemci gizli anahtarı tanımlı (boş değil) mi; değilse giden çağrılar hiç denenmez. */
 	@Override
 	public boolean isConfigured() {
 		return clientSecret != null && !clientSecret.isBlank();
 	}
 
+	/**
+	 * Hedef için servis token'ı döndürür: önbellekteki token yenileme payına kadar yeniden kullanılır, aksi halde Auth'tan
+	 * yenisi alınır. Gizli anahtar yoksa, Auth reddederse/ulaşılamazsa ya da boş token dönerse
+	 * {@link ServiceTokenUnavailableException} fırlatılır. Ömrü yenileme payından kısa token önbelleğe alınmaz.
+	 */
 	@Override
 	public String tokenFor(String audience) {
 		if (!isConfigured()) {
@@ -90,6 +97,7 @@ public class AuthServiceTokenClient implements ServiceTokenPort {
 		return response.accessToken();
 	}
 
+	/** Auth'a istemci kimlik bilgileriyle (client credentials) istek atar; ağ ya da yanıt hatasında yalnız istisna türünü taşıyan hata fırlatır. */
 	private TokenResponse request(String audience) {
 		try {
 			return restClient.post()

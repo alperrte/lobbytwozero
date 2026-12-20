@@ -18,6 +18,7 @@ public class GameIdentityDecisionWorker {
 
 	public GameIdentityDecisionWorker(GameIdentityDecisionResolver resolver) { this.resolver = resolver; }
 
+	/** Bir kurtarma turu; hata ya da ulaşılamama tur sonunda loglanır, zamanlayıcıyı durdurmaz. */
 	@Scheduled(fixedDelayString = "${ltz.community.game-identity.resolver.poll-interval:PT30S}",
 			initialDelayString = "${ltz.community.game-identity.resolver.initial-delay:PT45S}")
 	void run() {

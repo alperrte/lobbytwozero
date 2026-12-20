@@ -3,6 +3,7 @@ package com.ltz.community.domain.exception;
 /** Yüklenen görsel sunucu doğrulamasından geçemedi; mesajlar sabittir, kullanıcı girdisi içermez. */
 public class InvalidImageException extends RuntimeException {
 
+	/** Görselin reddedilme nedeni; HTTP karşılığı {@code GlobalExceptionHandler}'da belirlenir. */
 	public enum Reason {
 		EMPTY("No image file was provided."),
 		UNSUPPORTED_TYPE("Only JPEG and PNG images are supported."),
@@ -24,6 +25,7 @@ public class InvalidImageException extends RuntimeException {
 		this.reason = reason;
 	}
 
+	/** Reddedilme nedeni. */
 	public Reason getReason() {
 		return reason;
 	}

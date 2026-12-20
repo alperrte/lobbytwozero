@@ -32,6 +32,10 @@ public class PostAccess {
 		this.blockPolicy = blockPolicy;
 	}
 
+	/**
+	 * Gönderiyi sahibi için yükler. Silinmiş ya da başkasına ait ama görünmeyen gönderi 404, başkasının görünür gönderisi
+	 * 403 döner (IDOR denetimi).
+	 */
 	public Post loadOwned(UUID postId, UUID userId) {
 		return requireOwned(postRepository.findById(postId), userId);
 	}
@@ -86,6 +90,10 @@ public class PostAccess {
 		return loadPublished(postId, userId);
 	}
 
+	/**
+	 * Silinmiş gönderi için 404; sahibi ise gönderi; sahibi değilse gönderi VISIBLE değilse 404 (varlık sızdırılmaz),
+	 * VISIBLE ise 403.
+	 */
 	private Post requireOwned(Optional<Post> found, UUID userId) {
 		Post post = found
 				.filter(candidate -> candidate.getStatus() != PostStatus.DELETED)

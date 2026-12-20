@@ -15,6 +15,7 @@ final class GameIdentityCallerAuthorization {
 
 	private GameIdentityCallerAuthorization() { }
 
+	/** İstenen kapsamı taşıyan ve subject'i {@code svc:game-service} olan doğrulanmış JWT için izin veren yetkilendirme kuralı. */
 	static AuthorizationManager<RequestAuthorizationContext> scope(String scope) {
 		String authority = "SCOPE_" + scope;
 		return (authentication, context) -> {

@@ -19,6 +19,7 @@ public record FeedOrder(List<PostSort> keys) {
 	/** İstekte en çok bu kadar ölçüt (zaman yönü dahil) olabilir. */
 	public static final int MAX_CRITERIA = 4;
 
+	/** Varsayılan sıralama: yalnız en yeni önce. */
 	public static final FeedOrder NEWEST = new FeedOrder(List.of(PostSort.NEWEST));
 
 	public FeedOrder {

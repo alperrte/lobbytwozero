@@ -1,5 +1,7 @@
 package com.ltz.community.infrastructure.persistence.repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -27,35 +29,42 @@ public class GameIdentityOperationRepository {
 		jdbc.queryForObject("SELECT set_config('lock_timeout', '2000ms', true)", String.class);
 	}
 
+	/** Operasyona özel işlem kapsamlı advisory kilit alır; aynı operasyonun eşzamanlı çağrılarını sıraya sokar. */
 	public void lockOperation(UUID operationId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, "ltz.game-identity.operation:" + operationId);
 	}
 
+	/** Oyun kilidini özel alır (hazırlama); oyuna yeni ilişki yazan yolların paylaşımlı kilitlerini bekletir. */
 	public void lockGameExclusive(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
+	/** Oyun kilidini paylaşımlı alır (yeni ilişki yazan yollar); hazırlama sürerken bekler. */
 	public void lockGameShared(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
 	private static String gameKey(UUID gameId) { return "ltz.game-identity.game:" + gameId; }
 
+	/** Operasyon kaydını okur; yoksa boş. */
 	public Optional<Stored> find(UUID operationId) {
 		return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE operation_id = ?",
 				(rs, _) -> map(rs), operationId).stream().findFirst();
 	}
 
+	/** Operasyonun türü ve kaynak/hedef oyun çifti. */
 	public record Scope(String kind, UUID sourceGameId, UUID targetGameId) { }
 
-    public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
-            long sourceReferences, long targetReferences) {
+	/** Yeni operasyon kaydı ekler (hazırlama sonucu ya da gecikmiş hazırlamayı engelleyen iptal kaydı). */
+	public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
+			long sourceReferences, long targetReferences) {
 		jdbc.update("INSERT INTO game_identity_operations (operation_id, kind, source_game_id, target_game_id, state, reject_reason,"
 				+ " decision_version, source_references, target_references) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				operationId, scope.kind(), scope.sourceGameId(), scope.targetGameId(), state, rejectReason, decisionVersion,
-                sourceReferences, targetReferences);
+				sourceReferences, targetReferences);
 	}
 
+	/** Kaydı kesin karara bağlar (COMMITTED/ABORTED) ve karar sürümünü yazar; engel kalkar. */
 	public void decide(UUID operationId, String state, int decisionVersion) {
 		jdbc.update("UPDATE game_identity_operations SET state = ?, decision_version = ?, updated_at = clock_timestamp(),"
 				+ " version = version + 1 WHERE operation_id = ?", state, decisionVersion, operationId);
@@ -80,7 +89,8 @@ public class GameIdentityOperationRepository {
 				+ " ORDER BY updated_at, operation_id LIMIT ?", (rs, _) -> map(rs), Timestamp.from(threshold), limit);
 	}
 
-	private static Stored map(java.sql.ResultSet rs) throws java.sql.SQLException {
+	/** Sonuç satırını kayda çevirir; karar sürümü henüz verilmediyse null kalır. */
+	private static Stored map(ResultSet rs) throws SQLException {
 		int version = rs.getInt("decision_version");
 		Integer decisionVersion = rs.wasNull() ? null : version;
 		return new Stored(rs.getObject("operation_id", UUID.class), rs.getString("kind"), rs.getObject("source_game_id", UUID.class),
@@ -88,6 +98,7 @@ public class GameIdentityOperationRepository {
 				decisionVersion, rs.getLong("source_references"), rs.getLong("target_references"));
 	}
 
+	/** Kayıtlı operasyon: tür, oyun çifti, durum, ret nedeni, karar sürümü ve kaydedilen referans sayımları. */
 	public record Stored(UUID operationId, String kind, UUID sourceGameId, UUID targetGameId, String state, String rejectReason,
 			Integer decisionVersion, long sourceReferences, long targetReferences) { }
 }

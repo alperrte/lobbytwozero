@@ -29,6 +29,7 @@ import com.ltz.community.infrastructure.persistence.repository.ReportRepository;
  * admin-service'te denetim kaydıyla tutulur; burada yalnız içerik durumu değişir. Uygulama idempotenttir: durumu zaten
  * hedefteki içerik değişmez, silinmiş içerik geri getirilmez, bulunamayan içerik sessizce yok sayılır (olay yeniden
  * denenmesin). İlgili açık raporlar karara göre sonuçlandırılır: HIDE/REMOVE → RESOLVED, DISMISS → DISMISSED.
+ * REMOVE kararını Admin bugün göndermez; değer olay uyumluluğu için tutulur ve gelirse uygulanır.
  */
 @Service
 public class ModerationService {
@@ -50,7 +51,13 @@ public class ModerationService {
 		this.clock = clock;
 	}
 
-	/** Çağıranın transaction'ına katılır (olayın inbox kaydıyla birlikte işlenir). */
+	/**
+	 * Moderasyon kararını hedef içeriğe uygular ve ilgili açık raporları kapatır. Çağıranın transaction'ına katılır
+	 * (olayın inbox kaydıyla birlikte işlenir); transaction yoksa hata verir. Hedef bulunamazsa karar loglanıp
+	 * yok sayılır.
+	 *
+	 * @param reportId doluysa yalnız bu rapor kapatılır; null ise hedefin tüm açık raporları kapatılır
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void apply(ReportTarget targetType, UUID targetId, ModerationAction action, UUID reportId) {
 		Instant now = Instant.now(clock);
@@ -65,6 +72,7 @@ public class ModerationService {
 		closeReports(targetType, targetId, action, reportId, now);
 	}
 
+	/** Gönderiyi satır kilidiyle yükleyip eylemi uygular; gönderi yoksa false döner. */
 	private boolean applyToPost(UUID postId, ModerationAction action, Instant now) {
 		Post post = postRepository.findByIdForUpdate(postId).orElse(null);
 		if (post == null) {
@@ -82,6 +90,7 @@ public class ModerationService {
 		return true;
 	}
 
+	/** Gönderiyi soft delete eder ve görsellerini siler; zaten silinmişse dokunmaz. */
 	private void removePost(Post post, Instant now) {
 		if (post.getStatus() != PostStatus.DELETED) {
 			post.markDeleted(now);
@@ -89,6 +98,7 @@ public class ModerationService {
 		}
 	}
 
+	/** Yorumu yükleyip eylemi uygular; yorum yoksa false döner. */
 	private boolean applyToComment(UUID commentId, ModerationAction action, Instant now) {
 		Comment comment = commentRepository.findById(commentId).orElse(null);
 		if (comment == null) {
@@ -106,12 +116,14 @@ public class ModerationService {
 		return true;
 	}
 
+	/** Yorumu gizler; yalnız durum gerçekten değiştiyse gönderinin yorum sayacı düşürülür. */
 	private void hideComment(Comment comment, Instant now) {
 		if (comment.hide(now)) {
 			postRepository.decrementCommentCount(comment.getPostId());
 		}
 	}
 
+	/** Gizli yorumu yeniden açar; yalnız durum gerçekten değiştiyse gönderinin yorum sayacı artırılır. */
 	private void restoreComment(Comment comment, Instant now) {
 		if (comment.restore(now)) {
 			postRepository.restoreCommentCount(comment.getPostId());
@@ -130,6 +142,10 @@ public class ModerationService {
 		}
 	}
 
+	/**
+	 * Karara göre açık raporları kapatır: HIDE/REMOVE raporu RESOLVED, DISMISS raporu DISMISSED yapar. RESTORE rapor
+	 * durumunu değiştirmez.
+	 */
 	private void closeReports(ReportTarget targetType, UUID targetId, ModerationAction action, UUID reportId, Instant now) {
 		ReportStatus outcome = switch (action) {
 			case HIDE, REMOVE -> ReportStatus.RESOLVED;

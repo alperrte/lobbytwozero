@@ -15,6 +15,7 @@ import com.ltz.community.domain.entity.PostLike;
 import com.ltz.community.domain.entity.PostLikeId;
 import com.ltz.community.domain.enums.PostVote;
 
+/** Gönderi oyları (yukarı/aşağı). Ekleme, çevirme ve silme tek ifadeli koşullu sorgulardır; eşzamanlı isteklerde sayaçlar iki kez değişmez. */
 public interface PostLikeRepository extends JpaRepository<PostLike, PostLikeId> {
 
 	/**

@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import com.ltz.community.domain.entity.UserBlock;
 import com.ltz.community.domain.entity.UserBlockId;
 
+/** social-service'ten yansıtılan engellemeler. Yazma sorguları olayın yeniden teslimine dayanıklı (idempotent) tasarlanmıştır. */
 public interface UserBlockRepository extends JpaRepository<UserBlock, UserBlockId> {
 
 	/**
@@ -39,6 +40,7 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, UserBlockI
 	int insertIfAbsent(@Param("blockerId") UUID blockerId, @Param("blockedId") UUID blockedId,
 			@Param("createdAt") Instant createdAt);
 
+	/** Engellemeyi kaldırır; kayıt yoksa 0 döner. */
 	@Modifying
 	@Query("delete from UserBlock b where b.id.blockerId = :blockerId and b.id.blockedId = :blockedId")
 	int deleteBlock(@Param("blockerId") UUID blockerId, @Param("blockedId") UUID blockedId);
@@ -51,9 +53,11 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, UserBlockI
 			""")
 	boolean existsBetween(@Param("first") UUID first, @Param("second") UUID second);
 
+	/** Kullanıcının engellediği kullanıcılar. */
 	@Query("select b.id.blockedId from UserBlock b where b.id.blockerId = :userId")
 	List<UUID> findBlockedIds(@Param("userId") UUID userId);
 
+	/** Kullanıcıyı engelleyen kullanıcılar. */
 	@Query("select b.id.blockerId from UserBlock b where b.id.blockedId = :userId")
 	List<UUID> findBlockerIds(@Param("userId") UUID userId);
 }

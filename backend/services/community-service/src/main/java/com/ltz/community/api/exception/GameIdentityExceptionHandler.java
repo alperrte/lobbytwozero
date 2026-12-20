@@ -17,9 +17,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice(assignableTypes = GameIdentityController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GameIdentityExceptionHandler {
+	/** Sözleşme hatasını ({@code code} alanlı) kendi HTTP durumuyla döndürür. */
 	@ExceptionHandler(GameIdentityException.class)
 	public ProblemDetail identity(GameIdentityException error) { return problem(error); }
 
+	/** Okunamayan gövde ya da biçimsiz yol parametresi (örn. UUID olmayan operasyon kimliği) sözleşme kodlu 400'dür. */
 	@ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
 	public ProblemDetail invalid() {
 		return problem(new GameIdentityException(400, GameIdentityException.INVALID));

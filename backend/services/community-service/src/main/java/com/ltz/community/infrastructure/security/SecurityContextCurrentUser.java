@@ -20,22 +20,27 @@ import com.ltz.community.domain.exception.AuthenticationRequiredException;
 @Component
 public class SecurityContextCurrentUser implements CurrentUserPort {
 
+	/** Oturum yokken fırlatılan istisnanın metni; 401 yanıtında istemciye aynen döner. */
+	private static final String AUTHENTICATION_REQUIRED = "Authentication is required.";
+
 	private static final String ROLES_CLAIM = "roles";
 	private static final Set<String> MODERATOR_ROLES = Set.of("MODERATOR", "ADMIN");
 
+	/** {@code sub} claim'ini kullanıcı kimliği (UUID) olarak döndürür; JWT yoksa ya da {@code sub} UUID değilse 401. */
 	@Override
 	public UUID requireUserId() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication) || !authentication.isAuthenticated()) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException(AUTHENTICATION_REQUIRED);
 		}
 		try {
 			return UUID.fromString(jwtAuthentication.getToken().getSubject());
 		} catch (IllegalArgumentException | NullPointerException _) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException(AUTHENTICATION_REQUIRED);
 		}
 	}
 
+	/** Misafir okumalar için: doğrulanmış JWT varsa kullanıcı kimliği, yoksa boş. */
 	@Override
 	public Optional<UUID> findUserId() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -45,6 +50,7 @@ public class SecurityContextCurrentUser implements CurrentUserPort {
 		return Optional.of(requireUserId());
 	}
 
+	/** {@code roles} claim'inde MODERATOR ya da ADMIN varsa true; kimlik ya da claim yoksa false (fail-closed). */
 	@Override
 	public boolean hasModeratorRole() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

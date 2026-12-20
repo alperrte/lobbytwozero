@@ -33,6 +33,10 @@ public final class ForumSpecifications {
 	private ForumSpecifications() {
 	}
 
+	/**
+	 * Kriterlere uyan VISIBLE forumlar: oyun, başlık/oyun araması, takip durumu (EXISTS alt sorgusu) ve keyset konumu
+	 * koşulları yalnız verildiğinde eklenir.
+	 */
 	public static Specification<Forum> visible(ForumSearchCriteria criteria) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -73,6 +77,7 @@ public final class ForumSpecifications {
 		return byTitle != null ? byTitle : byGame;
 	}
 
+	/** Eskiden yeniye sıra; eşit zamanda kimlik kararlı sırayı sağlar (keyset ile aynı anahtarlar). */
 	public static Sort oldestFirst() {
 		return Sort.by(Sort.Order.asc(CREATED_AT), Sort.Order.asc(ID));
 	}
