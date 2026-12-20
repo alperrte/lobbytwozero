@@ -2,6 +2,8 @@
  * `features/community` açık export'u. Sayfalar (`src/app`) özelliğe yalnız buradan erişir; iç dosyalar doğrudan import edilmez.
  */
 export { FeedScreen } from "./components/feed-screen";
+/** Topluluk sekme çerçevesi: Haberler sekmesi (content özelliği) aynı başlık ve sekme satırıyla açılır. */
+export { CommunityFrame } from "./components/community-frame";
 export { AdminForumCreateForm as ForumCreateForm } from "./components/admin-forum-form";
 export { ForumsScreen } from "./components/forums-screen";
 export { ForumTopicFormScreen } from "./components/forum-topic-form-screen";

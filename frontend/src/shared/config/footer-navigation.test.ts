@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { footerGroups } from "./footer-navigation";
-import { forYouNavigation, primaryNavigation } from "./navigation";
+import { forYouNavigation, newsNavigation, primaryNavigation } from "./navigation";
 import { pages } from "./pages";
 
 describe("footerGroups", () => {
@@ -29,7 +29,7 @@ describe("footerGroups", () => {
     for (const group of footerGroups) {
       for (const entry of group.entries) {
         if (entry.source === "navigation") {
-          const item = [...primaryNavigation, forYouNavigation].find((candidate) => candidate.id === entry.id);
+          const item = [...primaryNavigation, forYouNavigation, newsNavigation].find((candidate) => candidate.id === entry.id);
           expect(item).toBeDefined();
           expect(entry.href).toBe(item?.href);
         }
@@ -45,7 +45,7 @@ describe("footerGroups", () => {
         else if (entry.id === "community") expect(entry.href).toBe("/community");
         else if (entry.id === "performance") expect(entry.href).toBe("/performance");
         else if (entry.id === "reviews") expect(entry.href).toBe("/reviews");
-        else if (entry.id === "news") expect(entry.href).toBe("/news");
+        else if (entry.id === "news") expect(entry.href).toBe("/community/news");
         else if (entry.id === "forYou") expect(entry.href).toBe("/for-you");
         else if (entry.id === "findTeam") expect(entry.href).toBe("/find-team");
         else if (entry.id === "events") expect(entry.href).toBe("/events");

@@ -47,7 +47,7 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ContentService.class, ContentImageService.class, ContentAccess.class, ContentMapper.class,
+@Import({ com.ltz.content.infrastructure.persistence.JdbcContentInteractions.class, PublishedContentGuard.class, ContentService.class, ContentImageService.class, ContentAccess.class, ContentMapper.class,
 		ContentFingerprint.class, ImageSanitizer.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentLifecycleIntegrationTest.JdbcClientConfig.class })
 class ContentLifecycleIntegrationTest extends PostgreSqlIntegrationTest {

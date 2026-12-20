@@ -21,33 +21,49 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CommunityModeration {
     public enum Action { HIDE, RESTORE, DISMISS }
-    public enum TargetType { POST, COMMENT }
+    /** Community: {@code POST}, {@code COMMENT}; Content (V164): {@code NEWS} haber, {@code NEWS_COMMENT} haber yorumu. */
+    public enum TargetType { POST, COMMENT, NEWS, NEWS_COMMENT }
 
-    /** {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); yorum vakasında {@code null}. */
+    public static final String COMMUNITY_SOURCE = "community-service";
+    public static final String CONTENT_SOURCE = "content-service";
+
+    /**
+     * {@code postId} yalnız gönderi vakasında doludur (geriye uyumluluk); yorum vakasında {@code null}. {@code sourceService}
+     * raporun geldiği servis; {@code contextId} haber yorumu vakasında yorumun ait olduğu haberdir, diğerlerinde {@code null}.
+     */
     public record Case(UUID id, TargetType targetType, UUID targetId, UUID postId, UUID authorId, int reportCount,
-                       String status, String pendingAction, String failedAction) { }
+                       String status, String pendingAction, String failedAction, String sourceService, UUID contextId) { }
     public record Decision(UUID id, String applyStatus) { }
 
     private final JdbcTemplate jdbc;
 
     public CommunityModeration(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** Community raporu (gönderi ya da yorum). */
     @Transactional
     public boolean report(UUID eventId, UUID reportId, TargetType targetType, UUID targetId, UUID authorId,
             Instant occurredAt) {
+        return report(eventId, reportId, COMMUNITY_SOURCE, targetType, targetId, authorId, null, occurredAt);
+    }
+
+    /** Rapor vakaya dönüşür; aynı hedefin yeni raporu sayacı artırır ve reddedilmiş vakayı yeniden açar. */
+    @Transactional
+    public boolean report(UUID eventId, UUID reportId, String sourceService, TargetType targetType, UUID targetId,
+            UUID authorId, UUID contextId, Instant occurredAt) {
         if (jdbc.update("""
                 insert into inbox_events(event_id,event_type,producer,report_id)
-                values (?,'ContentReported','community-service',?) on conflict do nothing
-                """, eventId, reportId) == 0) return false;
+                values (?,'ContentReported',?,?) on conflict do nothing
+                """, eventId, sourceService, reportId) == 0) return false;
         jdbc.update("""
-                insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,created_at,last_reported_at)
-                values (?,'community-service',?,?,?,?,?)
+                insert into moderation_cases(id,source_service,target_type,target_id,target_author_id,context_id,
+                                             created_at,last_reported_at)
+                values (?,?,?,?,?,?,?,?)
                 on conflict(source_service,target_type,target_id) do update
                 set report_count=moderation_cases.report_count+1,version=moderation_cases.version+1,
                     status=case when moderation_cases.status='DISMISSED' then 'OPEN' else moderation_cases.status end,
                     last_reported_at=greatest(moderation_cases.last_reported_at,excluded.last_reported_at)
-                """, UUID.randomUUID(), targetType.name(), targetId, authorId, Timestamp.from(occurredAt),
-                Timestamp.from(occurredAt));
+                """, UUID.randomUUID(), sourceService, targetType.name(), targetId, authorId, contextId,
+                Timestamp.from(occurredAt), Timestamp.from(occurredAt));
         return true;
     }
 
@@ -106,6 +122,7 @@ public class CommunityModeration {
         UUID targetId = row.getObject("target_id", UUID.class);
         return new Case(row.getObject("id", UUID.class), type, targetId, type == TargetType.POST ? targetId : null,
                 row.getObject("target_author_id", UUID.class), row.getInt("report_count"),
-                row.getString("status"), row.getString("pending_action"), row.getString("failed_action"));
+                row.getString("status"), row.getString("pending_action"), row.getString("failed_action"),
+                row.getString("source_service"), row.getObject("context_id", UUID.class));
     }
 }

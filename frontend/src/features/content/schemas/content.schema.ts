@@ -42,9 +42,13 @@ export function strippedLength(value: string): number {
 
 /**
  * Taslak doğrulaması: başlık zorunlu; özet ve gövde boş olabilir. `forPublish` ise sunucunun yayın kuralı da uygulanır
- * (başlık ≥ 5, gövde ≥ 30 karakter). `required` yalnız ana dil için: çeviri boş bırakılırsa hiç gönderilmez.
+ * (başlık ≥ 5; gövde ≥ 30 karakter, ama en az bir geçerli görsel varsa gövde alt sınırı yoktur — `ContentPublishRules`).
+ * `required` yalnız ana dil için: çeviri boş bırakılırsa hiç gönderilmez. Taslak kaydı (`forPublish: false`) bu kurala bağlı değildir.
  */
-export function validateText(text: LocaleText, { forPublish, required }: { forPublish: boolean; required: boolean }): TextIssues {
+export function validateText(
+  text: LocaleText,
+  { forPublish, required, hasImage = false }: { forPublish: boolean; required: boolean; hasImage?: boolean }
+): TextIssues {
   const issues: TextIssues = {};
   const empty = !text.title.trim() && !text.summary.trim() && !text.body.trim();
   if (!required && empty) return issues;
@@ -59,7 +63,7 @@ export function validateText(text: LocaleText, { forPublish, required }: { forPu
 
   if (text.body.length > LIMITS.body) issues.body = "tooLong";
   else if (TEXT_FORBIDDEN.test(text.body)) issues.body = "control";
-  else if (forPublish && strippedLength(text.body) < LIMITS.publishBodyMin) issues.body = "tooShortForPublish";
+  else if (forPublish && !hasImage && strippedLength(text.body) < LIMITS.publishBodyMin) issues.body = "tooShortForPublish";
 
   return issues;
 }
@@ -73,8 +77,13 @@ export function isBlankText(text: LocaleText): boolean {
   return !text.title.trim() && !text.summary.trim() && !text.body.trim();
 }
 
-export type SourceDraft = { key: string; title: string; url: string; date: string };
-export type SourceIssue = { title?: FieldIssue; url?: "required" | "tooLong" | "invalidUrl"; date?: "future" };
+export type SourceDraft = { key: string; title: string; url: string };
+export type SourceIssue = { title?: FieldIssue; url?: "tooLong" | "invalidUrl" };
+
+/** Hiç doldurulmamış kaynak satırı doğrulanmaz ve kaydedilmez. */
+export function isBlankSource(source: Pick<SourceDraft, "title" | "url">): boolean {
+  return !source.title.trim() && !source.url.trim();
+}
 
 /** Kaynak bağlantısı: yalnız `https://`, sunucu adı var, kullanıcı bilgisi ve boşluk yok (sunucudaki `requireSafeHttpsUrl`). */
 export function isSafeHttpsUrl(raw: string): boolean {
@@ -94,15 +103,19 @@ export function todayIso(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-export function validateSource(source: SourceDraft, today: string = todayIso()): SourceIssue {
+/**
+ * Kaynak adı ve bağlantısı ayrı ayrı isteğe bağlıdır; girilen bağlantı HTTPS olmalıdır.
+ * Yayın tarihi haber alanında ayrıca doğrulanır. Tamamen boş satır kaydedilmez.
+ */
+export function validateSource(source: SourceDraft): SourceIssue {
   const issue: SourceIssue = {};
-  if (!source.title.trim()) issue.title = "required";
-  else if (source.title.length > LIMITS.sourceTitle) issue.title = "tooLong";
+  if (isBlankSource(source)) return issue;
+  if (source.title.length > LIMITS.sourceTitle) issue.title = "tooLong";
   else if (TITLE_FORBIDDEN.test(source.title)) issue.title = "control";
-  if (!source.url.trim()) issue.url = "required";
-  else if (source.url.trim().length > LIMITS.sourceUrl) issue.url = "tooLong";
-  else if (!isSafeHttpsUrl(source.url)) issue.url = "invalidUrl";
-  if (source.date && source.date > today) issue.date = "future";
+  if (source.url.trim()) {
+    if (source.url.trim().length > LIMITS.sourceUrl) issue.url = "tooLong";
+    else if (!isSafeHttpsUrl(source.url)) issue.url = "invalidUrl";
+  }
   return issue;
 }
 

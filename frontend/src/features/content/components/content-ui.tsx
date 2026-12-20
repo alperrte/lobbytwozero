@@ -13,10 +13,15 @@ import type { Lookup } from "../hooks/use-directory";
 import type { AuthorCard, Campaign, ContentStatus, ContentType } from "../types/content.types";
 import "./content.css";
 
-/* Yalnız semantik tokenlar. Panel kesik köşesi `content.css` içindedir. */
-export const panel = "ltz-cut rounded-panel border border-border bg-surface";
+/* Yalnız semantik tokenlar. Paneller ovaldir (kesik/sivri köşe yok). */
+export const panel = "rounded-2xl border border-border bg-surface";
+/**
+ * Content ekranlarının kök kapsayıcısı: projenin ortak oval görünümü (`globals.css` `.ltz-rounded`). Köşe tokenlarını yalnız bu
+ * kapsayıcının altında büyütür; Topluluk sekme çerçevesi ve Community bileşenleri bu kapsamın dışında kalır.
+ */
+export const roundedScope = "ltz-rounded";
 export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-export const inputClass = `w-full min-w-0 rounded-control border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 aria-invalid:border-primary ${focusRing}`;
+export const inputClass = `w-full min-w-0 rounded-xl border border-control-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary disabled:opacity-60 aria-invalid:border-primary ${focusRing}`;
 export const labelClass = "mb-1.5 flex items-center gap-1 text-sm font-medium text-text-primary";
 
 /** Bölüm başlığı: ikon + başlık, sağda isteğe bağlı bağlantı. Görseldeki "Öne Çıkan Haber", "Son Haberler" satırları. */
@@ -323,8 +328,8 @@ export function ActionError({ error, operation, className }: { error: unknown; o
 
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-sm text-brand-text">
-      <Icon name="info" className="mt-0.5 size-4 shrink-0" />
+    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-brand-text">
+      <Icon name="info" className="mt-0.5 size-3.5 shrink-0" />
       <span>{children}</span>
     </p>
   );

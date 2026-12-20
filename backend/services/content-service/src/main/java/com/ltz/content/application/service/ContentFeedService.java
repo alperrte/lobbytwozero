@@ -2,6 +2,7 @@ package com.ltz.content.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,7 +21,11 @@ import com.ltz.content.application.port.ContentFeedPort.Cover;
 import com.ltz.content.application.port.ContentFeedPort.Criteria;
 import com.ltz.content.application.port.ContentFeedPort.Linked;
 import com.ltz.content.application.port.ContentFeedPort.Position;
+import com.ltz.content.application.port.ContentInteractionPort;
+import com.ltz.content.application.port.ContentInteractionPort.Counts;
+import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
+import com.ltz.content.domain.enums.VoteDirection;
 import com.ltz.content.domain.exception.InvalidContentQueryException;
 import com.ltz.content.infrastructure.persistence.repository.ContentCategoryRepository;
 
@@ -38,10 +43,14 @@ public class ContentFeedService {
 	private final ContentCategoryRepository categoryRepository;
 	private final ContentMapper contentMapper;
 	private final Clock clock;
+	private final ContentInteractionPort interactions;
+	private final CurrentUserPort currentUser;
 
 	public ContentFeedService(ContentFeedPort feed, ContentCategoryRepository categoryRepository,
-			ContentMapper contentMapper, Clock clock) {
+			ContentMapper contentMapper, Clock clock, ContentInteractionPort interactions, CurrentUserPort currentUser) {
 		this.clock = clock;
+		this.interactions = interactions;
+		this.currentUser = currentUser;
 		this.feed = feed;
 		this.categoryRepository = categoryRepository;
 		this.contentMapper = contentMapper;
@@ -55,9 +64,10 @@ public class ContentFeedService {
 		}
 		Position after = request.cursor() == null ? null : PublishedCursor.decode(request.cursor());
 		Instant now = Instant.now(clock);
-		Criteria criteria = new Criteria(searchPattern(request.q()), request.category(), request.gameId(), request.type(),
+		Criteria criteria = new Criteria(searchPattern(request.q()), categoryCodes(request), request.gameId(), request.type(),
 				request.featured(), request.from(), request.to(), request.locale() == null ? Content.DEFAULT_LOCALE
-						: request.locale(), after, limit + 1, new Linked(request.eventId(), request.campaignStatus(), now));
+						: request.locale(), after, limit + 1, new Linked(request.eventId(), request.campaignStatus(), now),
+				request.matchGameIds() == null ? List.of() : request.matchGameIds().stream().distinct().toList());
 
 		// limit + 1 satır okunur: fazla satır varsa sonraki sayfa vardır (ayrı COUNT sorgusu yok).
 		List<Card> rows = feed.find(criteria);
@@ -67,9 +77,12 @@ public class ContentFeedService {
 		List<UUID> ids = cards.stream().map(Card::id).toList();
 		Map<UUID, List<String>> categories = feed.categoryCodes(ids);
 		Map<UUID, Cover> covers = feed.covers(ids);
+		Map<UUID, Counts> counts = interactions.counts(ids);
+		Map<UUID, VoteDirection> myVotes = currentUser.findUserId().map(userId -> interactions.votesOf(userId, ids))
+				.orElse(Map.of());
 		List<ContentCardResponse> items = cards.stream()
 				.map(card -> contentMapper.toCard(card, categories.getOrDefault(card.id(), List.of()), covers.get(card.id()),
-						now))
+						now, ContentMapper.interaction(counts.get(card.id()), myVotes.get(card.id()))))
 				.toList();
 		String nextCursor = null;
 		if (hasMore) {
@@ -77,6 +90,18 @@ public class ContentFeedService {
 			nextCursor = PublishedCursor.encode(last.publishedAt(), last.id());
 		}
 		return new ContentPageResponse(items, nextCursor);
+	}
+
+	/** Tek kategori ({@code category}) ve çoklu kategori ({@code categories}) birleşimi; tekrarlar elenir. */
+	private static List<String> categoryCodes(ContentFeedRequest request) {
+		List<String> codes = new ArrayList<>();
+		if (request.category() != null && !request.category().isBlank()) {
+			codes.add(request.category());
+		}
+		if (request.categories() != null) {
+			codes.addAll(request.categories());
+		}
+		return codes.stream().distinct().toList();
 	}
 
 	@Transactional(readOnly = true)

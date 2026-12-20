@@ -11,7 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import com.ltz.content.api.dto.request.InboundEventRequest;
 import com.ltz.content.api.dto.response.InboundEventResult;
 import com.ltz.content.api.dto.response.InboundEventResult.Outcome;
+import com.ltz.content.application.port.ContentReportPort;
 import com.ltz.content.application.port.InboxPort;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.enums.ModeratorRole;
@@ -37,7 +40,10 @@ class InboundEventServiceTest {
 
 	private final InboxPort inbox = mock(InboxPort.class);
 	private final ContentModerationService moderation = mock(ContentModerationService.class);
-	private final InboundEventService service = new InboundEventService(inbox, moderation);
+	private final NewsCommentModerationService commentModeration = mock(NewsCommentModerationService.class);
+	private final ContentReportPort reports = mock(ContentReportPort.class);
+	private final InboundEventService service = new InboundEventService(inbox, moderation, commentModeration, reports,
+			Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"), ZoneOffset.UTC));
 
 	private static Map<String, Object> payload(String targetType, Object targetId, String action, Object moderatorId, String role,
 			String reason) {

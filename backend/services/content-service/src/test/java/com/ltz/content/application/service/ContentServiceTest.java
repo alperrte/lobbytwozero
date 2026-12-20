@@ -31,6 +31,7 @@ import com.ltz.content.api.dto.request.CreateContentRequest;
 import com.ltz.content.api.dto.request.UpdateContentRequest;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.application.mapper.ContentMapper;
+import com.ltz.content.application.port.ContentInteractionPort;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
@@ -48,6 +49,7 @@ import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
 import com.ltz.content.domain.exception.TooManyContentsException;
 import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.infrastructure.persistence.repository.ContentCategoryAssignmentRepository;
+import com.ltz.content.infrastructure.persistence.repository.ContentCommentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentSourceRepository;
@@ -71,7 +73,8 @@ class ContentServiceTest {
 			assignmentRepository, sourceRepository, new ContentMapper(Clock.systemUTC()));
 	private final ContentService service = new ContentService(contentRepository, translationRepository, imageRepository,
 			assignmentRepository, sourceRepository, new ContentAccess(contentRepository, currentUser), assembler,
-			new ContentFingerprint(), mock(ContentAuditRecorder.class), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+			new ContentFingerprint(), mock(ContentAuditRecorder.class), currentUser, Clock.fixed(NOW, ZoneOffset.UTC),
+			mock(ContentInteractionPort.class), mock(ContentCommentRepository.class));
 
 	/** Sahte depodaki çeviriler (içerik kimliğine göre); görünüm derleyicisi bunları okur. */
 	private final Map<UUID, List<ContentTranslation>> storedTranslations = new HashMap<>();

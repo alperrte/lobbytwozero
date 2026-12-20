@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
+import com.ltz.content.api.dto.request.PublicationDateRequest;
 import com.ltz.content.api.dto.request.SourceRequest;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.application.port.CurrentUserPort;
@@ -105,13 +106,24 @@ public class ContentMetadataService {
 		Content content = editableOwnedForUpdate(contentId);
 		List<ContentSource> sources = new ArrayList<>();
 		for (SourceRequest source : request.sources()) {
-			sources.add(ContentSource.of(contentId, source.title().strip(), requireSafeHttpsUrl(source.url()), source.date(),
-					sources.size()));
+			String title = source.title() == null || source.title().isBlank() ? null : source.title().strip();
+			String url = source.url() == null || source.url().isBlank() ? null : requireSafeHttpsUrl(source.url());
+			if (title != null || url != null) {
+				sources.add(ContentSource.of(contentId, title, url, source.date(), sources.size()));
+			}
 		}
 		sourceRepository.deleteByContentId(contentId);
 		sourceRepository.saveAll(sources);
 		touch(content);
 		audit.recordIfAudited(content, ContentAuditAction.SOURCES_REPLACE);
+		return viewAssembler.assemble(content, content.getDefaultLocale());
+	}
+
+	@Transactional
+	public ContentResponse replacePublicationDate(UUID contentId, PublicationDateRequest request) {
+		Content content = editableOwnedForUpdate(contentId);
+		content.setSourcePublicationDate(request.date());
+		touch(content);
 		return viewAssembler.assemble(content, content.getDefaultLocale());
 	}
 

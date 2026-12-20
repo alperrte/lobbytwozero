@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.content.api.dto.request.CreateContentRequest;
 import com.ltz.content.api.dto.request.UpdateContentRequest;
 import com.ltz.content.api.dto.response.ContentResponse;
+import com.ltz.content.application.port.ContentInteractionPort;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.entity.Content;
 import com.ltz.content.domain.entity.ContentTranslation;
@@ -29,6 +30,7 @@ import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
 import com.ltz.content.domain.exception.PublishRequirementsNotMetException;
 import com.ltz.content.domain.exception.TooManyContentsException;
 import com.ltz.content.infrastructure.persistence.repository.ContentCategoryAssignmentRepository;
+import com.ltz.content.infrastructure.persistence.repository.ContentCommentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentImageRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentSourceRepository;
@@ -72,11 +74,16 @@ public class ContentService {
 	private final ContentAuditRecorder audit;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
+	private final ContentInteractionPort interactions;
+	private final ContentCommentRepository commentRepository;
 
 	public ContentService(ContentRepository contentRepository, ContentTranslationRepository translationRepository,
 			ContentImageRepository imageRepository, ContentCategoryAssignmentRepository assignmentRepository,
 			ContentSourceRepository sourceRepository, ContentAccess contentAccess, ContentViewAssembler viewAssembler,
-			ContentFingerprint fingerprint, ContentAuditRecorder audit, CurrentUserPort currentUser, Clock clock) {
+			ContentFingerprint fingerprint, ContentAuditRecorder audit, CurrentUserPort currentUser, Clock clock,
+			ContentInteractionPort interactions, ContentCommentRepository commentRepository) {
+		this.interactions = interactions;
+		this.commentRepository = commentRepository;
 		this.audit = audit;
 		this.contentRepository = contentRepository;
 		this.translationRepository = translationRepository;
@@ -130,7 +137,7 @@ public class ContentService {
 		Text next = mergeText(translation, request);
 		if (!next.equals(Text.of(translation))) {
 			if (content.isPublished()) {
-				requirePublishable(content.getDefaultLocale(), next);
+				requirePublishable(content.getDefaultLocale(), next, viewAssembler.hasImage(content.getId()));
 			}
 			applyChange(content, translation, next);
 			audit.recordIfAudited(content, ContentAuditAction.UPDATE);
@@ -159,6 +166,9 @@ public class ContentService {
 		translationRepository.deleteByContentId(contentId);
 		assignmentRepository.deleteByContentId(contentId);
 		sourceRepository.deleteByContentId(contentId);
+		// Silinen haberin yorumları ve oyları da kalıcı olarak gider (silinmiş içerik hiçbir yoldan okunamaz).
+		commentRepository.deleteByContentId(contentId);
+		interactions.deleteForContent(contentId);
 	}
 
 	/**
@@ -200,8 +210,8 @@ public class ContentService {
 				request.body() == null ? current.getBody() : clean(request.body()));
 	}
 
-	private static void requirePublishable(String locale, Text text) {
-		var issues = ContentPublishRules.issuesFor(locale, text.title(), text.body());
+	private static void requirePublishable(String locale, Text text, boolean hasImage) {
+		var issues = ContentPublishRules.issuesFor(locale, text.title(), text.body(), hasImage);
 		if (!issues.isEmpty()) {
 			throw new PublishRequirementsNotMetException(issues);
 		}

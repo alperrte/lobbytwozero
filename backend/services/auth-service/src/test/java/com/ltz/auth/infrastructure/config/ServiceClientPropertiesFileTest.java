@@ -41,8 +41,16 @@ class ServiceClientPropertiesFileTest {
                 "content-service", "event-service", "lfp-service");
         assertThat(game.targets()).doesNotContainKey("performance-service");
         assertThat(properties.clients()).doesNotContainKey("performance-service");
+        // Content yalnız Game kararını okur, haber bildirimlerini Notification'a (2026-12-19) ve haber raporlarını Admin'e
+        // (2026-12-20) gönderir; başka hedefi yoktur. Admin, haber moderasyon kararını Content'e iletir.
         assertThat(properties.clients().get("content-service").targets())
-                .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));
+                .containsOnlyKeys("game-service", "notification-service", "admin-service")
+                .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"))
+                .containsEntry("notification-service", java.util.Set.of("events:ingest"))
+                .containsEntry("admin-service", java.util.Set.of("events:ingest"));
+        assertThat(properties.clients().get("admin-service").targets())
+                .containsOnlyKeys("community-service", "content-service")
+                .containsEntry("content-service", java.util.Set.of("events:ingest"));
         for (String participant : java.util.List.of("event-service", "lfp-service")) {
             assertThat(properties.clients().get(participant).targets())
                     .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));

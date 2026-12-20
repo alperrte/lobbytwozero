@@ -7,6 +7,7 @@ import { commentHref } from "@/features/community/services/comment-chain";
 import { communityAdminApi, type AdminTarget } from "@/features/community/services/community-admin-api";
 import { fetchPost } from "@/features/community/services/community-api";
 import { communitySend } from "@/features/community/services/community-http";
+import { fetchContentModerationTarget, type ContentModerationTarget } from "@/features/content";
 import type { PostView } from "@/features/community/types/community.types";
 import { apiRequest } from "@/shared/lib/api/client";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -14,7 +15,8 @@ import { Link } from "@/shared/lib/i18n/navigation";
 type Decision = "HIDE" | "RESTORE" | "DISMISS";
 type Case = {
   id: string;
-  targetType: "POST" | "COMMENT";
+  /** Community: POST, COMMENT; Content (haberler): NEWS, NEWS_COMMENT. */
+  targetType: "POST" | "COMMENT" | "NEWS" | "NEWS_COMMENT";
   targetId: string;
   /** Yalnız gönderi vakasında dolu. */
   postId: string | null;
@@ -23,6 +25,8 @@ type Case = {
   status: "OPEN" | "RESOLVED" | "DISMISSED";
   pendingAction: Decision | null;
   failedAction: Decision | null;
+  /** Haber yorumu vakasında yorumun ait olduğu haber; diğerlerinde null (eski yanıtta alan yoksa undefined). */
+  contextId?: string | null;
 };
 
 /** Gizleme ve rapor reddi açık vakada, geri açma gizlenmiş vakada verilir (sunucu aynı kuralı 409 ile uygular). */
@@ -39,20 +43,27 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
   const community = useTranslations("Community.post.contentType");
   const [post, setPost] = useState<PostView | null>(null);
   const [comment, setComment] = useState<AdminTarget | null>(null);
+  const [news, setNews] = useState<ContentModerationTarget | null>(null);
   const [preview, setPreview] = useState<"closed" | "loading" | "unavailable" | "open">("closed");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<"accepted" | "failed" | null>(null);
-  const isComment = item.targetType === "COMMENT";
+  const isNewsCase = item.targetType === "NEWS" || item.targetType === "NEWS_COMMENT";
+  const isComment = item.targetType === "COMMENT" || item.targetType === "NEWS_COMMENT";
   const postId = item.postId ?? item.targetId;
   const decisions = decisionsFor(item.status);
   const chosen = useRef<Decision | null>(null);
   const ownContent = item.authorId === accountId;
-  const label = (decision: Decision) => t(isComment && decision !== "DISMISS" ? `${decision}_COMMENT` : decision);
+  const label = (decision: Decision) => {
+    if (decision === "DISMISS") return t(decision);
+    if (item.targetType === "NEWS") return t(`${decision}_NEWS`);
+    return t(isComment ? `${decision}_COMMENT` : decision);
+  };
 
   async function reveal() {
     setPreview("loading");
     try {
-      if (isComment) setComment(await communityAdminApi.target("COMMENT", item.targetId));
+      if (item.targetType === "NEWS" || item.targetType === "NEWS_COMMENT") setNews(await fetchContentModerationTarget(item.targetType, item.targetId));
+      else if (isComment) setComment(await communityAdminApi.target("COMMENT", item.targetId));
       else setPost(await fetchPost(postId));
       setPreview("open");
     } catch {
@@ -73,6 +84,7 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
       setPreview("closed");
       setPost(null);
       setComment(null);
+      setNews(null);
       setFeedback("accepted");
       onSubmitted();
     } catch {
@@ -85,15 +97,29 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
   return <li className="space-y-3 rounded-control border border-border p-4">
     <p>{t("reports", { count: item.reportCount })} · {t(item.status)}</p>
     <p className="break-all text-sm text-text-secondary">{t("author", { id: item.authorId })}</p>
-    {isComment ? <p className="break-all text-sm">{t("comment", { id: item.targetId })}</p> :
+    {item.targetType === "NEWS" ? <Link className="break-all text-brand-text underline" href={{ pathname: "/community/news/[contentId]", params: { contentId: item.targetId } }}>
+        {t("news", { id: item.targetId })}
+      </Link> :
+      item.targetType === "NEWS_COMMENT" ? <p className="break-all text-sm">{t("newsComment", { id: item.targetId })}</p> :
+      isComment ? <p className="break-all text-sm">{t("comment", { id: item.targetId })}</p> :
       <Link className="break-all text-brand-text underline" href={{ pathname: "/community/posts/[postId]", params: { postId } }}>
         {t("post", { id: postId })}
       </Link>}
     {!item.pendingAction && item.status === "OPEN" && <div>
       <button className={button} disabled={preview === "loading"} onClick={preview === "open" ? () => setPreview("closed") : reveal}>
-        {t(preview === "open" ? "closePreview" : isComment ? "revealComment" : "reveal")}
+        {t(preview === "open" ? "closePreview" : isComment ? "revealComment" : isNewsCase ? "revealNews" : "reveal")}
       </button>
-      {preview === "unavailable" && <p role="status">{t(isComment ? "commentPreviewUnavailable" : "previewUnavailable")}</p>}
+      {preview === "unavailable" && <p role="status">{t(isComment ? "commentPreviewUnavailable" : isNewsCase ? "newsPreviewUnavailable" : "previewUnavailable")}</p>}
+      {preview === "open" && news && <div className="max-w-prose space-y-2">
+        {news.contentType === "ANNOUNCEMENT" && <p className="text-sm font-semibold">{t("officialNews")}</p>}
+        {news.title && <h2 className="font-semibold">{news.title}</h2>}
+        {news.body && <p className="line-clamp-[12] whitespace-pre-wrap break-words">{news.body}</p>}
+        <Link className="text-brand-text underline" href={news.targetType === "NEWS_COMMENT"
+          ? { pathname: "/community/news/[contentId]", params: { contentId: news.contentId }, query: { comment: news.targetId }, hash: `comment-${news.targetId}` }
+          : { pathname: "/community/news/[contentId]", params: { contentId: news.contentId } }}>
+          {t(news.targetType === "NEWS_COMMENT" ? "openNewsComment" : "openNews")}
+        </Link>
+      </div>}
       {preview === "open" && comment && <div className="max-w-prose space-y-2">
         <p className="whitespace-pre-wrap break-words">{comment.body}</p>
         <Link className="text-brand-text underline" href={commentHref(comment.postId, comment.targetId)}>{t("openComment")}</Link>
@@ -105,8 +131,8 @@ function CaseActions({ item, accountId, onSubmitted }: { item: Case; accountId: 
         <p className="whitespace-pre-wrap break-words">{post.body}</p>
       </div>}
     </div>}
-    {item.failedAction && !item.pendingAction && <p role="alert">{t("deliveryFailed")}</p>}
-    {item.pendingAction ? <p role="status">{t("queued")}</p> : ownContent ? <p role="status">{t(isComment ? "ownComment" : "ownContent")}</p> :
+    {item.failedAction && !item.pendingAction && <p role="alert">{t(isNewsCase ? "deliveryFailedNews" : "deliveryFailed")}</p>}
+    {item.pendingAction ? <p role="status">{t(isNewsCase ? "queuedNews" : "queued")}</p> : ownContent ? <p role="status">{t(isComment ? "ownComment" : "ownContent")}</p> :
       decisions.length > 0 && <form onSubmit={decide} className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">{t("reason")}
           <input name="reason" required maxLength={500} className="min-h-11 rounded-control border border-control-border bg-background px-2" />

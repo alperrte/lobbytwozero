@@ -42,10 +42,13 @@ public class ContentImageService {
 	private final TransactionOperations transactions;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
+	private final PublishedContentGuard publishedGuard;
 
 	public ContentImageService(ContentImageRepository imageRepository, ContentAccess contentAccess,
 			ImageSanitizer imageSanitizer, ContentMapper contentMapper, ContentAuditRecorder audit,
-			TransactionOperations transactions, CurrentUserPort currentUser, Clock clock) {
+			TransactionOperations transactions, CurrentUserPort currentUser, Clock clock,
+			PublishedContentGuard publishedGuard) {
+		this.publishedGuard = publishedGuard;
 		this.audit = audit;
 		this.transactions = transactions;
 		this.imageRepository = imageRepository;
@@ -93,6 +96,9 @@ public class ContentImageService {
 		ContentImage image = imageRepository.findByIdAndContentId(imageId, contentId)
 				.orElseThrow(ContentImageNotFoundException::new);
 		imageRepository.delete(image);
+		imageRepository.flush();
+		// Görselli kısa haberin son görseli silinirse görselsiz yayın kuralı (gövde ≥ 30) yeniden uygulanır; aksi halde geri alınır.
+		publishedGuard.requirePublishableAfterImageChange(content);
 		audit.recordIfAudited(content, ContentAuditAction.IMAGE_DELETE);
 	}
 

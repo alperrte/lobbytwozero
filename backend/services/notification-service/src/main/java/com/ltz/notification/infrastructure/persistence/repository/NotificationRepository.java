@@ -22,11 +22,12 @@ import org.springframework.stereotype.Repository;
 public class NotificationRepository {
 
     /**
-     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk bildirimlerinde doludur.
+     * Bir bildirim satırı; {@code event} yalnız etkinlik, {@code community} yalnız topluluk, {@code news} yalnız haber
+     * bildirimlerinde doludur.
      */
     public record Row(UUID id, String type, UUID subjectId, String conversationType, UUID actorId, int count,
                       boolean read, Instant createdAt, Instant updatedAt, EventDetails event,
-                      CommunityDetails community) {
+                      CommunityDetails community, NewsDetails news) {
     }
 
     private static final String RECIPIENT = "recipient";
@@ -65,8 +66,16 @@ public class NotificationRepository {
     public record CommunityDetails(UUID postId, UUID commentId, Boolean reply) {
     }
 
+    /**
+     * Haber bildiriminin hedefi (content-service): haber ve (yorum bildiriminde) yorum. {@code reply} alıcının kendi
+     * yorumuna yanıt geldiğini belirtir. İçerik metni saklanmaz.
+     */
+    public record NewsDetails(UUID contentId, UUID commentId, Boolean reply) {
+    }
+
     private static final String EVENT_PREFIX = "EVENT_";
     private static final String COMMUNITY_PREFIX = "POST_";
+    private static final String NEWS_PREFIX = "NEWS_";
 
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
             + "conversation_type, actor_id, (params ->> 'count')::int as item_count, read_at, created_at, updated_at, "
@@ -103,11 +112,11 @@ public class NotificationRepository {
 
     /**
      * Hedef bazlı birleştirme: aynı hedef ve türde okunmamış satır varsa yeni satır açılmaz
-     * ({@code ux_notifications_unread_target}). Yorum bildirimi (V155) bu kuralın dışındadır; koşul indeksin koşuluyla
-     * aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
+     * ({@code ux_notifications_unread_target}). Topluluk (V155) ve haber (V156) yorum bildirimleri bu kuralın dışındadır;
+     * koşul indeksin koşuluyla aynı olmalıdır ki PostgreSQL indeksi çakışma hedefi olarak bulsun.
      */
-    private static final String MERGE_UNREAD =
-            "on conflict (user_id, type, target_id) where read_at is null and type <> 'POST_COMMENTED' ";
+    private static final String MERGE_UNREAD = "on conflict (user_id, type, target_id) where read_at is null "
+            + "and type not in ('POST_COMMENTED', 'NEWS_COMMENTED') ";
 
     /** Okunmamış satırın sayacını artırır; mevcut parametreler korunur (mesaj, arkadaşlık). */
     private static final String COUNT_UP = MERGE_UNREAD + "do update set params = jsonb_set(notifications.params, "
@@ -238,6 +247,19 @@ public class NotificationRepository {
                 .update();
     }
 
+    /**
+     * Haber bildirimi; hedef haberdir (hedef türü {@code NEWS}). Kurallar topluluk bildirimiyle aynıdır: yukarı oy bildirimi
+     * haber başına okunmamış tek satırda birleşir ve son aktörün art arda tekrar eden oyu sayacı artırmaz; yorum/yanıt
+     * bildirimi birleşmez ve aynı olay ikinci kez gelirse yeni satır açılmaz. Silinmiş alıcı atlanır.
+     */
+    public void addNews(Origin origin, String type, String titleKey, UUID contentId, NewsDetails details) {
+        UUID commentId = details.commentId();
+        insert(commentId == null ? ADD_VOTE : ADD_COMMENT, origin, type, titleKey, "NEWS", contentId)
+                .param("comment", commentId == null ? null : commentId.toString(), Types.VARCHAR)
+                .param("reply", details.reply(), Types.BOOLEAN)
+                .update();
+    }
+
     /** Kabul edilen isteğin "istek geldi" bildirimi okunmuş sayılır. */
     public void markFriendRequestRead(UUID recipientId, UUID senderId, Instant now) {
         jdbc.sql("update notifications set read_at = :now where user_id = :recipient and type = 'FRIEND_REQUEST' "
@@ -323,7 +345,14 @@ public class NotificationRepository {
                 set.getObject("created_at", OffsetDateTime.class).toInstant(),
                 set.getObject("updated_at", OffsetDateTime.class).toInstant(),
                 type.startsWith(EVENT_PREFIX) ? event(set) : null,
-                type.startsWith(COMMUNITY_PREFIX) ? community(set) : null);
+                type.startsWith(COMMUNITY_PREFIX) ? community(set) : null,
+                type.startsWith(NEWS_PREFIX) ? news(set) : null);
+    }
+
+    private static NewsDetails news(ResultSet set) throws SQLException {
+        String comment = set.getString("community_comment_id");
+        return new NewsDetails(set.getObject("target_id", UUID.class),
+                comment == null ? null : UUID.fromString(comment), set.getObject("community_reply", Boolean.class));
     }
 
     private static CommunityDetails community(ResultSet set) throws SQLException {

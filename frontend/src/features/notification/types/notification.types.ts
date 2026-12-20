@@ -1,10 +1,16 @@
 /** notification-service yanıtı (`docs/api.md` → `## NOTIFICATION`). */
 export type NotificationRecord = {
   id: string;
-  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType | CommunityNotificationType;
+  type:
+    | "MESSAGE"
+    | "FRIEND_REQUEST"
+    | "FRIEND_REQUEST_ACCEPTED"
+    | EventNotificationType
+    | CommunityNotificationType
+    | NewsNotificationType;
   /**
    * `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın, etkinlik bildirimleri için etkinliğin, topluluk
-   * bildirimleri için gönderinin kimliği.
+   * bildirimleri için gönderinin, haber bildirimleri için haberin kimliği.
    */
   subjectId: string;
   /** Yalnız `MESSAGE` bildirimlerinde doludur. */
@@ -20,6 +26,19 @@ export type NotificationRecord = {
   event?: NotificationEventDetails;
   /** Yalnız topluluk bildirimlerinde doludur. */
   community?: NotificationCommunityDetails;
+  /** Yalnız haber bildirimlerinde doludur. */
+  news?: NotificationNewsDetails;
+};
+
+/** Haber bildirimleri (content-service): habere yukarı oy ve yorum. Aşağı oy bildirilmez. */
+export type NewsNotificationType = "NEWS_UPVOTED" | "NEWS_COMMENTED";
+
+/** Bildirimin hedefi; `commentId` ve `reply` yalnız yorum bildiriminde gelir. */
+export type NotificationNewsDetails = {
+  contentId: string;
+  commentId?: string;
+  /** Alıcının haberdeki kendi yorumuna yanıt geldi. */
+  reply?: boolean;
 };
 
 /** Topluluk bildirimleri (community-service, COM-18): gönderiye yukarı oy, aşağı oy ve yorum. */

@@ -1,4 +1,4 @@
-import { isBlankText, type SourceDraft } from "../schemas/content.schema";
+import { isBlankSource, isBlankText, type SourceDraft } from "../schemas/content.schema";
 import type { PendingImage } from "../schemas/image-validation";
 import {
   CAMPAIGN_CATEGORY,
@@ -17,6 +17,7 @@ export type EditorDraft = {
   texts: Record<ContentLocale, LocaleText>;
   categories: string[];
   sources: SourceDraft[];
+  sourcePublicationDate: string;
   gameId: string;
   eventId: string;
   pendingImages: PendingImage[];
@@ -27,7 +28,7 @@ export type EditorDraft = {
 /** Sunucudaki son hâl: detay + (varsa) ikinci dildeki metin. Karşılaştırma bu değerle yapılır. */
 export type EditorBaseline = { detail: ContentDetail; translation: LocaleText | null };
 
-export type SaveStep = "create" | "text" | "translation" | "categories" | "sources" | "game" | "images" | "event" | "campaign" | "publish" | "feature";
+export type SaveStep = "create" | "text" | "translation" | "categories" | "sources" | "publicationDate" | "game" | "images" | "event" | "campaign" | "publish" | "feature";
 
 const OPERATION: Record<SaveStep, ContentOperation> = {
   create: "create",
@@ -35,6 +36,7 @@ const OPERATION: Record<SaveStep, ContentOperation> = {
   translation: "save",
   categories: "save",
   sources: "save",
+  publicationDate: "save",
   game: "game",
   images: "image",
   event: "event",
@@ -90,14 +92,17 @@ export function textChange(before: LocaleText, after: LocaleText): Partial<Local
   return change;
 }
 
+/** Gönderilecek kaynaklar: tamamen boş satırlar atlanır; boş bağlantı `null` olur (bağlantı isteğe bağlı, V201). */
 function normalizedSources(sources: readonly SourceDraft[]) {
-  return sources.map((source) => ({ title: source.title.trim(), url: source.url.trim(), date: source.date || null }));
+  return sources
+    .filter((source) => !isBlankSource(source))
+    .map((source) => ({ title: source.title.trim() || null, url: source.url.trim() || null, date: null }));
 }
 
 function sourcesChanged(baseline: ContentDetail | null, sources: readonly SourceDraft[]): boolean {
   const next = normalizedSources(sources);
   const previous = baseline?.sources ?? [];
-  return JSON.stringify(next) !== JSON.stringify(previous.map((source) => ({ title: source.title, url: source.url, date: source.date })));
+  return JSON.stringify(next.map(({ title, url }) => ({ title, url }))) !== JSON.stringify(previous.map((source) => ({ title: source.title, url: source.url })));
 }
 
 function campaignChanged(baseline: ContentDetail | null, draft: EditorDraft): boolean {
@@ -118,6 +123,7 @@ export function isDirty(draft: EditorDraft, baseline: EditorBaseline | null): bo
     !sameText(baseline.translation ?? { title: "", summary: "", body: "" }, draft.texts[second]) ||
     !sameList(detail.categories.filter((code) => code !== CAMPAIGN_CATEGORY), draft.categories) ||
     sourcesChanged(detail, draft.sources) ||
+    (detail.sourcePublicationDate ?? "") !== draft.sourcePublicationDate ||
     (detail.gameId ?? "") !== draft.gameId ||
     (detail.eventId ?? "") !== draft.eventId ||
     draft.pendingImages.length > 0 ||
@@ -186,6 +192,10 @@ export async function saveContent(draft: EditorDraft, baseline: EditorBaseline |
     await step("sources", () => api.replaceSources(id, normalizedSources(draft.sources)));
   }
 
+  if ((detail?.sourcePublicationDate ?? "") !== draft.sourcePublicationDate) {
+    await step("publicationDate", () => api.replacePublicationDate(id, draft.sourcePublicationDate || null));
+  }
+
   if ((detail?.gameId ?? "") !== draft.gameId) {
     await step("game", () => (draft.gameId ? api.linkGame(id, draft.gameId) : api.unlinkGame(id)));
   }
@@ -220,7 +230,17 @@ export async function saveContent(draft: EditorDraft, baseline: EditorBaseline |
 
 /** Düzenleme için sunucu hâli: ana dil detayı ve (varsa) ikinci dildeki metin. */
 export async function loadBaseline(contentId: string, signal?: AbortSignal): Promise<EditorBaseline> {
-  const detail = await api.fetchContent(contentId, null, signal);
+  return baselineFrom(await api.fetchContent(contentId, null, signal), signal, false);
+}
+
+/**
+ * Elde olan ana dil detayından editör başlangıcı: yalnız çeviri varsa ikinci dil okunur (son taslak açılışında detay
+ * yeniden istenmez). Detay ana dilde değilse güvenli yol olarak yeniden okunur.
+ */
+export async function baselineFrom(detail: ContentDetail, signal?: AbortSignal, refetchIfTranslated = true): Promise<EditorBaseline> {
+  const primaryLocale = detail.availableLocales[0] ?? detail.locale;
+  if (refetchIfTranslated && detail.locale !== primaryLocale) return loadBaseline(detail.id, signal);
+  const contentId = detail.id;
   const primary = detail.availableLocales[0] ?? detail.locale;
   const second = detail.availableLocales.find((locale) => locale !== primary);
   if (!second) return { detail, translation: null };

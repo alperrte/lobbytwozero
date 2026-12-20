@@ -49,18 +49,50 @@ public class ModerationController {
 
     @PostMapping("/internal/events")
     public EventResult receive(@Valid @RequestBody ReportEvent event, @AuthenticationPrincipal Jwt service) {
-        if (!"svc:community-service".equals(service.getSubject()) || !"community-service".equals(event.producer())) {
+        String producer = event.producer();
+        boolean fromCommunity = "svc:community-service".equals(service.getSubject())
+                && CommunityModeration.COMMUNITY_SOURCE.equals(producer);
+        boolean fromContent = "svc:content-service".equals(service.getSubject())
+                && CommunityModeration.CONTENT_SOURCE.equals(producer);
+        if (!fromCommunity && !fromContent) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (!"ContentReported".equals(event.eventType()) || event.eventVersion() != 1) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         }
         var report = event.payload();
+        if (fromContent) {
+            return receiveContentReport(event, report);
+        }
         TargetType targetType = targetType(report.targetType());
         if (targetType == null) return new EventResult(event.eventId(), "IGNORED");
         boolean inserted = moderation.report(event.eventId(), report.reportId(), targetType, report.targetId(),
                 report.targetAuthorId(), event.occurredAt());
         return new EventResult(event.eventId(), inserted ? "PROCESSED" : "DUPLICATE");
+    }
+
+    /**
+     * Content'in haber ve haber yorumu raporları (V164). Haber yorumu vakası yorumun ait olduğu haberi ({@code contentId})
+     * taşır; eksikse olay 400 ile reddedilir. Bilinmeyen hedef türü yok sayılır.
+     */
+    private EventResult receiveContentReport(ReportEvent event, ReportPayload report) {
+        TargetType targetType = contentTargetType(report.targetType());
+        if (targetType == null) return new EventResult(event.eventId(), "IGNORED");
+        if (targetType == TargetType.NEWS_COMMENT && report.contentId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "contentId is required for NEWS_COMMENT");
+        }
+        UUID contextId = targetType == TargetType.NEWS_COMMENT ? report.contentId() : null;
+        boolean inserted = moderation.report(event.eventId(), report.reportId(), CommunityModeration.CONTENT_SOURCE,
+                targetType, report.targetId(), report.targetAuthorId(), contextId, event.occurredAt());
+        return new EventResult(event.eventId(), inserted ? "PROCESSED" : "DUPLICATE");
+    }
+
+    private static TargetType contentTargetType(String value) {
+        return switch (value) {
+            case "NEWS" -> TargetType.NEWS;
+            case "NEWS_COMMENT" -> TargetType.NEWS_COMMENT;
+            default -> null;
+        };
     }
 
     /** Community'nin gönderi ve yorum raporları vakaya dönüşür; bilinmeyen hedef türü yok sayılır. */
@@ -77,7 +109,8 @@ public class ModerationController {
     public record ReportEvent(@NotNull UUID eventId, @NotBlank String eventType, @Min(1) int eventVersion,
             @NotNull Instant occurredAt, @NotBlank String producer, @NotNull UUID aggregateId,
             @NotNull @Valid ReportPayload payload) { }
+    /** {@code contentId} yalnız Content kaynağında gelir (haber yorumu vakasında zorunlu); Community göndermez. */
     public record ReportPayload(@NotNull UUID reportId, @NotBlank String targetType, @NotNull UUID targetId,
             @NotNull UUID targetAuthorId, @NotNull UUID reporterId, @NotBlank String reason,
-            @Size(max = 500) String detail, @NotNull Instant reportedAt) { }
+            @Size(max = 500) String detail, @NotNull Instant reportedAt, UUID contentId) { }
 }

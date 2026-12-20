@@ -73,8 +73,31 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("event-service", EVENT_CLIENT_SECRET, "community-service").andExpect(status().isForbidden());
         tokenRequest("event-service", EVENT_CLIENT_SECRET, "auth-service").andExpect(status().isForbidden());
         tokenRequest("event-service", EVENT_CLIENT_SECRET, null).andExpect(status().isForbidden());
-        tokenRequest("content-service", CONTENT_CLIENT_SECRET, "notification-service").andExpect(status().isForbidden());
+        tokenRequest("lfp-service", LFP_CLIENT_SECRET, "notification-service").andExpect(status().isForbidden());
         tokenRequest("event-service", CONTENT_CLIENT_SECRET, "notification-service").andExpect(status().isUnauthorized());
+    }
+
+    /** Haber bildirimleri (2026-12-19): content-service Notification'a yalnız olay girişi kapsamıyla erişir; başka hedef açılmadı. */
+    @Test
+    void contentNotificationIcinYalnizOlayGirisiTokeniAlir() throws Exception {
+        String body = tokenRequest("content-service", CONTENT_CLIENT_SECRET, "notification-service")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope").value("events:ingest"))
+                .andReturn().getResponse().getContentAsString();
+
+        JWTClaimsSet claims = SignedJWT.parse(JsonPath.<String>read(body, "$.accessToken")).getJWTClaimsSet();
+        assertThat(claims.getAudience()).containsExactly("notification-service");
+        assertThat(claims.getSubject()).isEqualTo("svc:content-service");
+        assertThat(claims.getStringClaim("scope")).isEqualTo("events:ingest");
+        assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr", "account_id");
+
+        tokenRequest("content-service", CONTENT_CLIENT_SECRET, "community-service").andExpect(status().isForbidden());
+        // Haber raporları (2026-12-20): Admin'e yalnız olay girişi; Admin de Content'e yalnız olay girişiyle karar iletir.
+        tokenRequest("content-service", CONTENT_CLIENT_SECRET, "admin-service").andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("events:ingest"));
+        tokenRequest("admin-service", ADMIN_CLIENT_SECRET, "content-service").andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("events:ingest"));
+        tokenRequest("content-service", CONTENT_CLIENT_SECRET, "auth-service").andExpect(status().isForbidden());
+        tokenRequest("content-service", EVENT_CLIENT_SECRET, "notification-service").andExpect(status().isUnauthorized());
     }
 
     @Test

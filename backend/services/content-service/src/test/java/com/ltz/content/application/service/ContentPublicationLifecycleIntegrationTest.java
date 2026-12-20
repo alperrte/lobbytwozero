@@ -57,7 +57,7 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class, ContentTranslationService.class,
+@Import({ com.ltz.content.infrastructure.persistence.JdbcContentInteractions.class, PublishedContentGuard.class, ContentService.class, ContentImageService.class, ImageSanitizer.class, ContentPublishingService.class, ContentTranslationService.class,
 		ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentFeedService.class, JdbcContentFeed.class, ContentAccess.class,
 		ContentMapper.class, ContentFingerprint.class, ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class,
 		ContentPublicationLifecycleIntegrationTest.JdbcClientConfig.class })
@@ -127,7 +127,7 @@ class ContentPublicationLifecycleIntegrationTest extends PostgreSqlIntegrationTe
 	private ContentPageResponse feed(String q, String category) {
 		entityManager.flush();
 		entityManager.clear();
-		return feedService.list(new ContentFeedRequest(q, category, null, null, null, null, null, null, null, null, null, null));
+		return feedService.list(new ContentFeedRequest(q, category, null, null, null, null, null, null, null, null, null, null, null, null));
 	}
 
 	private int rows(String table, UUID contentId) {
@@ -193,13 +193,13 @@ class ContentPublicationLifecycleIntegrationTest extends PostgreSqlIntegrationTe
 		assertThat(publishingService.feature(id).featured()).isTrue();
 		asAnonymous();
 		entityManager.flush();
-		assertThat(feedService.list(new ContentFeedRequest(null, null, null, null, true, null, null, null, null, null, null, null)).items()).hasSize(1);
+		assertThat(feedService.list(new ContentFeedRequest(null, null, null, null, true, null, null, null, null, null, null, null, null, null)).items()).hasSize(1);
 
 		asUser(ADMIN, true);
 		assertThat(publishingService.unfeature(id).featured()).isFalse();
 		asAnonymous();
 		entityManager.flush();
-		assertThat(feedService.list(new ContentFeedRequest(null, null, null, null, true, null, null, null, null, null, null, null)).items()).isEmpty();
+		assertThat(feedService.list(new ContentFeedRequest(null, null, null, null, true, null, null, null, null, null, null, null, null, null)).items()).isEmpty();
 	}
 
 	@Test
@@ -213,7 +213,7 @@ class ContentPublicationLifecycleIntegrationTest extends PostgreSqlIntegrationTe
 		asAnonymous();
 		entityManager.flush();
 		entityManager.clear();
-		ContentPageResponse english = feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, "en", null, null, null, null));
+		ContentPageResponse english = feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, "en", null, null, null, null, null, null));
 		assertThat(english.items()).singleElement().satisfies(card -> assertThat(card.title()).isEqualTo("New update released"));
 		assertThat(feed("released", null).items()).hasSize(1);
 		assertThat(contentService.getContent(id, "en").title()).isEqualTo("New update released");

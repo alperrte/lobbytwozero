@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -369,12 +370,23 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 
 	// ---- Kurtarma ----
 
+	/**
+	 * Açık operasyonları bekleme süresinden eski yapar. `updated_at` veritabanı saatiyle yazılır, çözücü eşiği uygulama saatiyle
+	 * hesaplar; Docker/WSL saati birkaç ms ileride olabildiği için "grace=PT0S" tek başına "eski" ön koşulunu garanti etmez.
+	 */
+	private void ageOpenOperations() {
+		jdbc.update("update game_identity_operations set updated_at = updated_at - interval '1 minute' where state = 'PREPARED'");
+	}
+
 	@Test
 	void recoveryNeverReleasesTheBlockWithoutAConfirmedMatchingDecision() throws Exception {
 		UUID operation = UUID.randomUUID();
 		prepare(operation, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
+		ageOpenOperations();
 		// PENDING / 404 / erişilemez: port boş döner.
 		assertEquals(0, resolver.resolveOpenOperations());
+		// Sonuç 0 "henüz eski değil" yüzünden değil, kararın gerçekten sorgulanıp onaylanmamasından gelir.
+		verify(game).decision(operation);
 		assertTrue(blocked(SOURCE) && blocked(TARGET));
 		// Gövde uyuşmazlığı, bu servisi içermeyen katılımcı listesi ve başka operasyon kimliği engeli kaldırmaz.
 		when(game.decision(operation)).thenReturn(Optional.of(new GameDecision(operation, "SPLIT", SOURCE, TARGET,
@@ -397,6 +409,7 @@ class GameIdentityParticipantTest extends PostgreSqlIntegrationTest {
 		UUID otherTarget = UUID.randomUUID();
 		prepare(aborted, "REASSIGN", SOURCE, TARGET).andExpect(status().isOk());
 		prepare(committed, "SPLIT", otherSource, otherTarget).andExpect(status().isOk());
+		ageOpenOperations();
 		when(game.decision(aborted)).thenReturn(Optional.of(new GameDecision(aborted, "REASSIGN", SOURCE, TARGET,
 				List.of("content-service", "library-service"), "ABORTED", 2)));
 		when(game.decision(committed)).thenReturn(Optional.of(new GameDecision(committed, "SPLIT", otherSource, otherTarget,

@@ -5,8 +5,11 @@ import { useRouter } from "@/shared/lib/i18n/navigation";
 import { filtersToSearch, parseFilters } from "../services/content-query";
 import type { FeedFilters } from "../types/content.types";
 
-/** Akış filtreleri URL'den okunur ve URL'ye yazılır (paylaşılabilir; geri/ileri çalışır, sayfa en üste kaymaz). */
-export function useFeedFilters(pathname: "/news" | "/news/announcements") {
+/**
+ * Topluluk → Haberler akış filtreleri URL'den okunur ve URL'ye yazılır (paylaşılabilir; geri/ileri çalışır, sayfa en üste
+ * kaymaz). Aynı filtreye yeniden yazmak adresi değiştirmez; böylece gereksiz yeniden yükleme ve API isteği olmaz.
+ */
+export function useFeedFilters() {
   const params = useSearchParams();
   const router = useRouter();
   const filters = parseFilters(params);
@@ -14,7 +17,7 @@ export function useFeedFilters(pathname: "/news" | "/news/announcements") {
   function setFilters(next: FeedFilters) {
     const query = filtersToSearch(next);
     if (new URLSearchParams(query).toString() === key) return;
-    router.replace({ pathname, query }, { scroll: false });
+    router.replace({ pathname: "/community/news", query }, { scroll: false });
   }
   return { filters, key, setFilters };
 }

@@ -73,6 +73,8 @@ export function usePagedList<T extends { id: string }>(key: string | null, fetch
     loadMore,
     reload: () => setRevision((value) => value + 1),
     update: (id: string, change: (item: T) => T) => mutate((items) => items.map((item) => (item.id === id ? change(item) : item))),
+    /** Sunucunun kabul ettiği yeni öğeyi listenin sonuna ekler (zaten varsa eklemez). */
+    append: (item: T) => mutate((items) => (items.some((existing) => existing.id === item.id) ? items : [...items, item])),
     remove: (id: string) => mutate((items) => items.filter((item) => item.id !== id))
   };
 }

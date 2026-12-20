@@ -954,11 +954,17 @@ erDiagram
   contents ||--o{ content_images : has
   contents ||--o{ content_sources : cites
   contents ||--o{ content_moderation_actions : "moderated by"
+  contents ||--o{ content_votes : "voted (V200)"
+  contents ||--o{ content_upvote_notices : "upvote notified (V200)"
+  contents ||--o{ content_comments : "commented (V200)"
+  contents ||--o{ content_reports : "reported (V200)"
+  content_comments ||--o{ content_comment_moderation_actions : "moderated (V200)"
+  content_comments ||--o{ content_comments : "replied (tek seviye)"
 
   content_categories {
     uuid id PK
-    varchar code UK "sabit liste, 15 kayıt (V103, V108 CAMPAIGN)"
-    varchar kind "PLATFORM|TOPIC"
+    varchar code UK "sabit liste, 32 kayıt (V103, V108 CAMPAIGN, V200 GENRE)"
+    varchar kind "PLATFORM|TOPIC|GENRE"
     varchar name_tr
     varchar name_en
     int sort_order
@@ -973,6 +979,7 @@ erDiagram
     varchar type "NEWS|ANNOUNCEMENT|USER_CONTENT"
     uuid game_id "REF game-service (V104)"
     timestamptz published_at "V104"
+    date source_publication_date "V202, kaynak yayım tarihi, isteğe bağlı"
     varchar slug UK "uygulanmadı"
     uuid event_id "REF event-service, yalnız ANNOUNCEMENT (V108)"
     timestamptz campaign_starts_at "V108, isteğe bağlı"
@@ -987,11 +994,63 @@ erDiagram
     timestamptz removed_at "V106, yalnız REMOVED"
     uuid removed_by "REF, moderatör (V106)"
     varchar removed_reason "V106"
+    int upvote_count "V200"
+    int downvote_count "V200"
+    int comment_count "V200"
+  }
+  content_votes {
+    uuid content_id PK,FK "V200"
+    uuid user_id PK "REF, kişi başına tek oy"
+    varchar direction "UP|DOWN"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_upvote_notices {
+    uuid content_id PK,FK "V200"
+    uuid user_id PK "REF, ilk yukarı oy bildirimi"
+    timestamptz notified_at
+  }
+  content_comments {
+    uuid id PK "V200"
+    uuid content_id FK
+    uuid parent_id FK "kök yorum, null"
+    uuid author_id "REF; hesap silmede nil"
+    varchar body "1-2000, DELETED iken null"
+    varchar status "VISIBLE|DELETED|REMOVED"
+    timestamptz created_at
+    bigint version
+  }
+  content_reports {
+    uuid id PK "V200 eki 2026-12-20"
+    varchar target_type "NEWS|NEWS_COMMENT"
+    uuid target_id "haber ya da yorum"
+    uuid content_id FK
+    uuid reporter_id "REF"
+    uuid target_author_id "REF"
+    varchar reason
+    varchar status "OPEN|RESOLVED|DISMISSED"
+    bigint version
+  }
+  content_comment_moderation_actions {
+    uuid id PK "V200 eki 2026-12-20"
+    uuid comment_id FK
+    uuid content_id FK
+    varchar action "REMOVE|RESTORE"
+    uuid actor_id "REF"
+    varchar actor_role "MODERATOR|ADMIN"
+  }
+  outbox_events {
+    uuid id PK "V200, NewsUpvoted|NewsCommented|ContentReported"
+    varchar event_type
+    jsonb payload
+    varchar status "PENDING|SENT|FAILED"
+    int attempts
+    timestamptz next_attempt_at
   }
   content_translations {
     uuid content_id PK,FK
     varchar locale PK
-    varchar title
+    varchar title "null olabilir (V202)"
     varchar summary
     text body
   }
@@ -1008,8 +1067,8 @@ erDiagram
     uuid id PK
     uuid content_id FK
     varchar title
-    varchar url "yalnız https (V103)"
-    date source_date
+    varchar url "null olabilir (V201); doluysa yalnız https (V103)"
+    date source_date "V202 öncesi veriler korunur"
     int sort_order "0-2, UQ (content_id, sort_order)"
   }
   content_moderation_actions {
@@ -1662,9 +1721,10 @@ erDiagram
 
   moderation_cases {
     uuid id PK
-    varchar source_service
-    varchar target_type
+    varchar source_service "community-service|content-service (V164)"
+    varchar target_type "POST|COMMENT|NEWS|NEWS_COMMENT"
     uuid target_id "REF"
+    uuid context_id "REF, haber yorumu vakasında haber (V164)"
     varchar status
     uuid assigned_to "REF"
   }
