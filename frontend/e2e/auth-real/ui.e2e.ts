@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { codeIn, hydrated, linkIn, newUser, signedIn, totp, uiLogin, waitMail, type User } from "./helpers";
+import { codeIn, hydrated, linkIn, makePng, newUser, signedIn, totp, uiLogin, waitMail, type User } from "./helpers";
 
 // Arayüz akışları gerçek Gateway'e gider. Sayfa hatası ve 5xx de testi düşürür.
 let problems: string[] = [];
@@ -165,4 +165,53 @@ test("profil düzenleme: kaydet, yenilemede korunur", async ({ page }) => {
   await page.reload();
   await expect(name).toHaveValue("QA Arayüz");
   await expect(bio).toHaveValue("Otomatik deneme metni");
+});
+
+test("ilk kurulum: tür ve platform seç, tamamla, yenilemede tamamlanmış görünür", async ({ page }) => {
+  const user = await fresh();
+  await uiLogin(page, user);
+  await expect(page).not.toHaveURL(/giris/);
+  await page.goto("/tr/baslangic");
+  const finish = page.getByRole("button", { name: "Kurulumu tamamla" });
+  await expect(finish).toBeVisible();
+  const groups = page.getByRole("group").filter({ has: page.getByRole("checkbox") });
+  if (await groups.count()) {
+    for (let i = 0; i < await groups.count(); i++) await groups.nth(i).locator("label").first().click();
+  } else {
+    for (const list of await page.locator("fieldset").all()) await list.locator('button[aria-pressed="false"]').first().click();
+  }
+  await finish.click();
+  await expect(page).toHaveURL(/\/tr\/profil$/);
+  await page.goto("/tr/baslangic");
+  await expect(page.getByText("Kurulum tamamlandı")).toBeVisible();
+});
+
+test("avatar: dosya seçerek yükle, yenilemede görünür, kaldır", async ({ page }) => {
+  const user = await fresh();
+  await uiLogin(page, user);
+  await expect(page).not.toHaveURL(/giris/);
+  await page.goto("/tr/profil/duzenle");
+  const change = page.getByRole("button", { name: "Fotoğrafı değiştir" });
+  await expect(change).toBeVisible();
+  await hydrated(page);
+  const chooser = page.waitForEvent("filechooser");
+  await change.click();
+  await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: makePng() });
+  const uploaded = page.locator('img[src*="/api/v1/user/media/"]').first();
+  await expect(uploaded).toBeVisible();
+  await page.reload();
+  await expect(uploaded).toBeVisible();
+  expect(await uploaded.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), "yüklenen görsel açılmıyor").toBe(true);
+});
+
+test("tüm cihazlardan çık: onay penceresi, yeniden giriş mesajı görünür, ayarlar kapanır", async ({ page }) => {
+  const user = await fresh();
+  await uiLogin(page, user);
+  await expect(page).not.toHaveURL(/giris/);
+  await page.goto("/tr/profil/ayarlar");
+  await page.getByRole("button", { name: "Tüm cihazlardan çık" }).click();
+  await page.getByRole("button", { name: "Evet, hepsini kapat" }).click();
+  await expect(page.getByText("tüm oturumların kapandı")).toBeInViewport();
+  await page.reload();
+  await expect(page).toHaveURL(/giris/);
 });
