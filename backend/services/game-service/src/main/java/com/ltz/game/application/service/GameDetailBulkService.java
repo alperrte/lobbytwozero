@@ -2,14 +2,9 @@ package com.ltz.game.application.service;
 
 import com.ltz.game.application.port.GameProvider;
 import com.ltz.game.domain.entity.Game;
-import com.ltz.game.domain.enums.GameOrigin;
-import com.ltz.game.domain.enums.GameStatus;
-import com.ltz.game.domain.enums.GameType;
 import com.ltz.game.domain.exception.ProviderException;
 import com.ltz.game.infrastructure.config.GameRefreshProperties;
 import com.ltz.game.infrastructure.persistence.repository.GameExternalReferenceRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameProviderSyncStateRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,14 +26,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class GameDetailBulkService {
     static final int BATCH = 100;
     static final Duration IDLE_INTERVAL = Duration.ofMinutes(10);
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
     private static final String PROVIDER_CODE = "STEAM";
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GameDetailBulkService.class);
 
     private final GameProvider provider;
-    private final GameRepository games;
+    private final CatalogGameLocker locker;
     private final GameExternalReferenceRepository references;
-    private final GameProviderSyncStateRepository states;
     private final GameDetailRefreshService refresh;
     private final ProviderRetryPolicy retries;
     private final GameRefreshProperties properties;
@@ -61,13 +52,12 @@ public class GameDetailBulkService {
         @Override public UUID getGameId() { return gameId; }
     }
 
-    public GameDetailBulkService(GameProvider provider, GameRepository games, GameExternalReferenceRepository references,
-            GameProviderSyncStateRepository states, GameDetailRefreshService refresh, ProviderRetryPolicy retries,
+    public GameDetailBulkService(GameProvider provider, CatalogGameLocker locker, GameExternalReferenceRepository references,
+            GameDetailRefreshService refresh, ProviderRetryPolicy retries,
             GameRefreshProperties properties, PlatformTransactionManager transactions, Clock clock) {
         this.provider = provider;
-        this.games = games;
+        this.locker = locker;
         this.references = references;
-        this.states = states;
         this.refresh = refresh;
         this.retries = retries;
         this.properties = properties;
@@ -137,7 +127,7 @@ public class GameDetailBulkService {
             found = provider.bulkDetails(rows.stream().map(row -> row.getExternalId()).toList());
         } catch (ProviderException error) {
             refreshFailures = Math.min(refreshFailures + 1, 6);
-            refreshPausedUntil = now.plus(pauseFor(error, refreshFailures));
+            refreshPausedUntil = now.plus(retries.scanPause(error, refreshFailures));
             LOG.warn("Toplu detay yenilemesi duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), refreshFailures, refreshPausedUntil);
             return -1;
         }
@@ -146,17 +136,13 @@ public class GameDetailBulkService {
     }
 
     private int applyRefresh(List<GameExternalReferenceRepository.ClassificationRow> rows, Map<String, GameProvider.Details> found) {
-        states.lockProvider(PROVIDER_CODE).orElseThrow();
-        games.lockCatalogGames(PROVIDER_CODE, rows.stream().map(row -> row.getExternalId()).toList());
-        Map<UUID, Game> loaded = games.findAllById(rows.stream().map(row -> row.getGameId()).toList()).stream()
-                .collect(Collectors.toMap(Game::getId, Function.identity()));
+        Map<UUID, Game> loaded = locker.lockAndLoad(PROVIDER_CODE, rows);
         Duration ttl = properties.details().other();
         int processed = 0;
         for (var row : rows) {
             Game game = loaded.get(row.getGameId());
             // Yalnız detayı hatasız alınmış oyun yenilenir; ilk alım ve hata yeniden denemeleri kendi yollarında kalır.
-            if (game == null || game.getStatus() != GameStatus.ACTIVE || game.getOrigin() != GameOrigin.EXTERNAL
-                    || game.getGameType() != GameType.MAIN_GAME || game.getDetailsFetchedAt() == null
+            if (!CatalogGameLocker.isActiveExternalMainGame(game) || game.getDetailsFetchedAt() == null
                     || game.getDetailsFailureCount() != 0 || game.getDetailsLastErrorCode() != null) continue;
             GameProvider.Details details = found.get(row.getExternalId());
             if (details == null) {
@@ -175,15 +161,6 @@ public class GameDetailBulkService {
     private static boolean steamClassified(Game game) {
         var marker = game.getMetadataProvenance().get("GAME_TYPE");
         return marker != null && PROVIDER_CODE.equals(marker.getSource());
-    }
-
-    private Duration pauseFor(ProviderException error, int failures) {
-        Duration delay = retries.delay(error, Math.min(failures, 5));
-        long factor = failures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(factor);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        return pause;
     }
 
     /**
@@ -215,16 +192,12 @@ public class GameDetailBulkService {
     }
 
     private int apply(List<GameExternalReferenceRepository.ClassificationRow> rows, Map<String, GameProvider.Details> found) {
-        states.lockProvider(PROVIDER_CODE).orElseThrow();
-        games.lockCatalogGames(PROVIDER_CODE, rows.stream().map(row -> row.getExternalId()).toList());
-        Map<UUID, Game> loaded = games.findAllById(rows.stream().map(row -> row.getGameId()).toList()).stream()
-                .collect(Collectors.toMap(Game::getId, Function.identity()));
+        Map<UUID, Game> loaded = locker.lockAndLoad(PROVIDER_CODE, rows);
         int processed = 0;
         for (var row : rows) {
             Game game = loaded.get(row.getGameId());
             // Aday seçimi ile kilit arasında başka bir yol (tek kayıt yenilemesi) denemiş olabilir: yeniden işlenmez.
-            if (game == null || game.getStatus() != GameStatus.ACTIVE || game.getOrigin() != GameOrigin.EXTERNAL
-                    || game.getGameType() != GameType.MAIN_GAME || game.getDetailsFetchedAt() != null
+            if (!CatalogGameLocker.isActiveExternalMainGame(game) || game.getDetailsFetchedAt() != null
                     || game.getDetailsFailureCount() != 0 || game.getDetailsLastErrorCode() != null) continue;
             GameProvider.Details details = found.get(row.getExternalId());
             if (details == null && steamClassified(game)) {
@@ -245,12 +218,7 @@ public class GameDetailBulkService {
 
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long multiplier = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(multiplier);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("Toplu detay işlemi duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

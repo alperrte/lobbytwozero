@@ -14,14 +14,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class RuleBasedRecommendationEngine implements RecommendationAlgorithm {
     /** Algoritma sürümü; geçmişe ve analitiğe yazıldığı için ağırlık değişince yeni sürüm açılmalıdır. */
-    public static final String VERSION = "rules-v1";
+    public static final String ALGORITHM_VERSION = "rules-v1";
     private static final Map<Signal, Integer> WEIGHTS = Map.of(
             Signal.FAVORITE_AFFINITY, 40, Signal.RATING_AFFINITY, 30,
             Signal.GENRE_AFFINITY, 20, Signal.COMPLETED_AFFINITY, 10, Signal.CATALOG_POSITION, 100);
 
     @Override
     public String version() {
-        return VERSION;
+        return ALGORITHM_VERSION;
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.ltz.hardware.infrastructure.client;
 
 import java.net.URI;
+import java.util.UUID;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Mevcut servis adresleri ve Hardware client credential'ı; gerçek ENV dosyası okunmaz. */
@@ -28,6 +29,21 @@ public record HardwareClientProperties(URI userServiceUrl, URI performanceServic
                 || !(uri.getPath().isEmpty() || "/".equals(uri.getPath()))) {
             throw new IllegalArgumentException("Servis adresi bir HTTP(S) kökeni olmalı");
         }
+    }
+
+    /** User servisinin toplu gizlilik kararı ucu. */
+    URI privacyDecisions() { return userServiceUrl.resolve("/internal/v1/privacy/decisions"); }
+
+    /** Performance servisinin hesaba ait cihaz doğrulama ucu. */
+    URI accountDevice(UUID accountId, UUID deviceId) { return account(accountId, "/devices/" + deviceId); }
+
+    /** Performance servisinin donanım profili özeti ucu. */
+    URI performanceSummary(UUID accountId, UUID hardwareProfileId) {
+        return account(accountId, "/performance-summary?hardwareProfileId=" + hardwareProfileId);
+    }
+
+    private URI account(UUID accountId, String resource) {
+        return performanceServiceUrl.resolve("/internal/v1/accounts/" + accountId + resource);
     }
 
     /** Sır tanımlı değilse servisler arası çağrılar hiç denenmez (fail closed). */

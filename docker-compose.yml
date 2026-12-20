@@ -40,10 +40,54 @@ x-ltz-db-env: &ltz-db-env
   DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-3}
   DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-1}
 
+# ==========================================
+# JVM ve konteyner kaynak sınıfları
+# ==========================================
+# `docker compose up` bu ayarlarla başlar; ek dosya veya parametre gerekmez. Ölçüm ve gerekçe:
+# docs/decisions/0005-jvm-ve-docker-kaynak-ayarlari.md. 8 GB'lık sunucu için isteğe bağlı ek katman: docker-compose.small-server.yml
+#
+#   UseSerialGC                  Tek GC iş parçacığı; küçük heap'te G1'in ek veri yapıları ve iş parçacıkları gerekmez.
+#   ActiveProcessorCount=2       GC, JIT ve ForkJoin havuzları makinenin çekirdek sayısına göre değil 2 CPU'ya göre kurulur.
+#   TrimNativeHeapInterval=30000 glibc'nin tuttuğu boş belleği 30 sn'de bir işletim sistemine geri verir.
+# Xmx yalnız tavandır, boştaki belleği artırmaz. mem_limit = Xmx + sınıf/kod/iş parçacığı belleği (~250 MB) + pay.
+# postgres ve api-gateway'de CPU sınırı yoktur: her istek bunlardan geçer, 2 CPU sınırı tam yükte hızı yarıya indirdi.
+# Liste birleştirmesi YAML'da olmadığından her sınıf kendi tam komutunu taşır.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Bütün Java uygulamalarının ortak ayarları.
+x-java: &java
+  restart: unless-stopped
+  logging: *logging
+  networks:
+    - ltz_network
+
+# Veritabanı işleyen standart servisler.
+x-java-standard: &java-standard
+  <<: *java
+  entrypoint: [java, -XX:+UseSerialGC, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx192m, -jar, /app/app.jar]
+  mem_limit: 512m
+  cpus: 2
+
+# Görsel yükleyen servisler: 12 MP görselin açılması, aynı anda 2-3 yüklemede ~450 MB heap ister.
+# Daha küçük heap'te ImageIO bellek hatasını gizler ve geçerli görsel "geçersiz" diye reddedilir.
+x-java-image: &java-image
+  <<: *java
+  entrypoint: [java, -XX:+UseSerialGC, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx512m, -Djava.awt.headless=true, -jar, /app/app.jar]
+  mem_limit: 896m
+  cpus: 2
+
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    # Kullanımın çoğu disk önbelleğidir; sınırda sorgular bozulmaz, yalnız önbellek küçülür.
+    mem_limit: 1g
+    logging: *logging
 
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER required}
@@ -74,6 +118,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.31.0
     restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
     profiles: ["dev-mail"]
     environment:
       MP_MAX_MESSAGES: 500
@@ -84,7 +130,11 @@ services:
       - ltz_network
 
   auth-service:
-    restart: unless-stopped
+    # Argon2 parola özeti istek başına 19 MiB ayırır, en çok 4 eşzamanlı.
+    <<: *java
+    entrypoint: [java, -XX:+UseSerialGC, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms64m, -Xmx256m, -jar, /app/app.jar]
+    mem_limit: 640m
+    cpus: 2
     build:
       context: .
       dockerfile: backend/services/auth-service/Dockerfile
@@ -171,11 +221,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${AUTH_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   user-service:
-    restart: unless-stopped
+    <<: *java-image
     build:
       context: .
       dockerfile: backend/services/user-service/Dockerfile
@@ -194,11 +242,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${USER_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   mail-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/mail-service/Dockerfile
@@ -224,11 +270,13 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${MAIL_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   game-service:
-    restart: unless-stopped
+    # Katalog ve fiyat sağlayıcılarının yanıtları tek seferde 8-16 MiB olabilir.
+    <<: *java
+    entrypoint: [java, -XX:+UseSerialGC, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms96m, -Xmx512m, -jar, /app/app.jar]
+    mem_limit: 1g
+    cpus: 2
     build:
       context: .
       dockerfile: backend/services/game-service/Dockerfile
@@ -254,11 +302,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${GAME_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   library-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/library-service/Dockerfile
@@ -274,11 +320,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${LIBRARY_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   review-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/review-service/Dockerfile
@@ -294,11 +338,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${REVIEW_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   social-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/social-service/Dockerfile
@@ -319,11 +361,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${SOCIAL_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   messaging-service:
-    restart: unless-stopped
+    <<: *java-image
     build:
       context: .
       dockerfile: backend/services/messaging-service/Dockerfile
@@ -343,11 +383,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${MESSAGING_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   lfp-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/lfp-service/Dockerfile
@@ -366,11 +404,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${LFP_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   community-service:
-    restart: unless-stopped
+    <<: *java-image
     build:
       context: .
       dockerfile: backend/services/community-service/Dockerfile
@@ -387,11 +423,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${COMMUNITY_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   content-service:
-    restart: unless-stopped
+    <<: *java-image
     build:
       context: .
       dockerfile: backend/services/content-service/Dockerfile
@@ -409,11 +443,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${CONTENT_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   event-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/event-service/Dockerfile
@@ -431,11 +463,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${EVENT_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   hardware-service:
-    restart: unless-stopped
+    <<: *java-image
     build:
       context: .
       dockerfile: backend/services/hardware-service/Dockerfile
@@ -451,11 +481,11 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${HARDWARE_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   recommendation-service:
-    restart: unless-stopped
+    <<: *java-standard
+    # Fazladan pay, kısa ömürlü Python yardımcı süreçleri içindir.
+    mem_limit: 640m
     build:
       context: .
       dockerfile: backend/services/recommendation-service/Dockerfile
@@ -471,11 +501,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${RECOMMENDATION_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   performance-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/performance-service/Dockerfile
@@ -490,11 +518,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${PERFORMANCE_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   admin-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/admin-service/Dockerfile
@@ -512,11 +538,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${ADMIN_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   notification-service:
-    restart: unless-stopped
+    <<: *java-standard
     build:
       context: .
       dockerfile: backend/services/notification-service/Dockerfile
@@ -531,11 +555,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${NOTIFICATION_SERVICE_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
   api-gateway:
-    restart: unless-stopped
+    # Veritabanı ve görsel işleme yoktur; istek ve yanıt gövdelerini akış olarak geçirir.
+    <<: *java
+    entrypoint: [java, -XX:+UseSerialGC, -XX:ActiveProcessorCount=2, -XX:TrimNativeHeapInterval=30000, -Xms32m, -Xmx128m, -jar, /app/app.jar]
+    mem_limit: 448m
     build:
       context: .
       dockerfile: backend/services/api-gateway/Dockerfile
@@ -548,8 +573,6 @@ services:
       GATEWAY_AUTH_RATE_LIMIT_PER_MINUTE: ${GATEWAY_AUTH_RATE_LIMIT_PER_MINUTE:-120}
     ports:
       - "127.0.0.1:${API_GATEWAY_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
-    networks:
-      - ltz_network
 
 volumes:
   postgres_data:

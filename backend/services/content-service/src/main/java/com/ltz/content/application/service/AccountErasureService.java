@@ -1,5 +1,7 @@
 package com.ltz.content.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -7,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.content.application.port.ContentAuditPort;
+import com.ltz.content.application.port.ContentInteractionPort;
+import com.ltz.content.application.port.ContentReportPort;
 import com.ltz.content.infrastructure.persistence.repository.ContentModerationActionRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
 
@@ -27,6 +31,9 @@ import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
  * sahibinin teyidi gelmeden <b>açılmaz</b> (docs/service-docs/docs-content/auth-service/talep/req-03.md). Varsayılan
  * değer false'tur ve mevcut politika uygulanır.
  *
+ * <p>Haber etkileşimleri (V200): kişinin oyları silinir ve sayaçlardan düşülür, yukarı oy bildirim kayıtları silinir;
+ * yorumları metni temizlenmiş, yazarı {@link #ERASED_ACCOUNT} olan yer tutucuya dönüşür (başkalarının yanıtları korunur).
+ *
  * <p>İdempotenttir: silinecek ya da anonimleştirilecek kayıt yoksa hiçbir şey yapmaz. Başka servise çağrı yapmaz.
  */
 @Service
@@ -40,10 +47,17 @@ public class AccountErasureService {
 
 	private final ContentAuditPort auditPort;
 	private final boolean retainOfficialAnnouncements;
+	private final ContentInteractionPort interactions;
+	private final ContentReportPort reports;
+	private final Clock clock;
 
 	public AccountErasureService(ContentRepository contentRepository, ContentModerationActionRepository actionRepository,
 			ContentAuditPort auditPort,
-			@Value("${ltz.content.erasure.retain-official-announcements:false}") boolean retainOfficialAnnouncements) {
+			@Value("${ltz.content.erasure.retain-official-announcements:false}") boolean retainOfficialAnnouncements,
+			ContentInteractionPort interactions, ContentReportPort reports, Clock clock) {
+		this.interactions = interactions;
+		this.reports = reports;
+		this.clock = clock;
 		this.contentRepository = contentRepository;
 		this.actionRepository = actionRepository;
 		this.auditPort = auditPort;
@@ -52,6 +66,10 @@ public class AccountErasureService {
 
 	@Transactional
 	public void erase(UUID accountId) {
+		// Başkasının haberlerindeki oyları (sayaçlar düşer) ve yorumları (anonim yer tutucu) önce temizlenir.
+		interactions.eraseAccount(accountId, ERASED_ACCOUNT, Instant.now(clock));
+		// Kişinin raporları silinir; hedef yazarı ya da yorum kararı veren olduğu kayıtlarda kimliği anonimleşir.
+		reports.eraseAccount(accountId, ERASED_ACCOUNT);
 		if (retainOfficialAnnouncements) {
 			contentRepository.anonymizeOfficialAnnouncements(accountId, ERASED_ACCOUNT);
 		}

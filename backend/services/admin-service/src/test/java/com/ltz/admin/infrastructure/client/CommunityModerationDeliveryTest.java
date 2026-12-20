@@ -8,6 +8,7 @@ import com.ltz.admin.infrastructure.persistence.ModerationDeliveryStore;
 import com.ltz.admin.infrastructure.persistence.ModerationDeliveryStore.Pending;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -25,11 +26,22 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class CommunityModerationDeliveryTest {
     private static final String AUTH = "http://auth.test";
     private static final String COMMUNITY = "http://community.test";
+    private static final String CONTENT = "http://content.test";
+
+    private static Pending contentDecision(String targetType, String action) {
+        return new Pending(UUID.randomUUID(), UUID.randomUUID(), targetType, UUID.randomUUID(), action, Instant.EPOCH, 1,
+                "content-service", UUID.randomUUID(), "MODERATOR", "Reviewed the report");
+    }
+
+    private static CommunityModerationDelivery contentDelivery(ModerationDeliveryStore store, RestClient.Builder builder) {
+        return new CommunityModerationDelivery(store, builder, AUTH, COMMUNITY, CONTENT, "fixture-client", new MockEnvironment());
+    }
 
     @Test
     void retryUsesTheSameEventAndAcceptsDuplicateAcknowledgment() {
@@ -91,6 +103,105 @@ class CommunityModerationDeliveryTest {
         delivery.deliverNext();
 
         verify(store).applied(pending);
+        server.verify();
+    }
+
+    @Test
+    void aContentNewsRemovalGoesToContentWithItsOwnAudienceContractAndActor() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var pending = contentDecision("NEWS", "HIDE");
+        when(store.claim()).thenReturn(Optional.of(pending));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andExpect(jsonPath("$.clientId").value("admin-service"))
+                .andExpect(jsonPath("$.audience").value("content-service"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer content-token"))
+                .andExpect(jsonPath("$.eventType").value("ModerationActionTaken"))
+                .andExpect(jsonPath("$.payload.targetType").value("CONTENT"))
+                .andExpect(jsonPath("$.payload.action").value("REMOVE"))
+                .andExpect(jsonPath("$.payload.moderatorId").value(pending.actorId().toString()))
+                .andExpect(jsonPath("$.payload.moderatorRole").value("MODERATOR"))
+                .andExpect(jsonPath("$.payload.reason").value("Reviewed the report"))
+                .andRespond(withSuccess("{\"eventId\":\"" + pending.id() + "\",\"outcome\":\"PROCESSED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        contentDelivery(store, builder).deliverNext();
+
+        verify(store).applied(pending);
+        server.verify();
+    }
+
+    @Test
+    void aCommentDecisionKeepsItsTargetTypeAndAPermanentContentRejectionFailsTheDecision() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var pending = contentDecision("NEWS_COMMENT", "DISMISS");
+        when(store.claim()).thenReturn(Optional.of(pending));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andExpect(jsonPath("$.payload.targetType").value("NEWS_COMMENT"))
+                .andExpect(jsonPath("$.payload.action").value("DISMISS"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT));
+
+        contentDelivery(store, builder).deliverNext();
+
+        verify(store).reject(pending);
+        verify(store, never()).defer(pending);
+        server.verify();
+    }
+
+    @Test
+    void contentRateLimitsAndUnauthorizedResponsesAreRetriedLater() {
+        for (HttpStatus status : new HttpStatus[] { HttpStatus.TOO_MANY_REQUESTS, HttpStatus.UNAUTHORIZED }) {
+            var store = mock(ModerationDeliveryStore.class);
+            var builder = RestClient.builder();
+            var server = MockRestServiceServer.bindTo(builder).build();
+            var pending = contentDecision("NEWS", "RESTORE");
+            when(store.claim()).thenReturn(Optional.of(pending));
+            server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                    .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+            server.expect(requestTo(CONTENT + "/internal/events")).andRespond(withStatus(status));
+
+            contentDelivery(store, builder).deliverNext();
+
+            verify(store).defer(pending);
+            verify(store, never()).reject(pending);
+            server.verify();
+        }
+    }
+
+    @Test
+    void aMissingServiceTokenOrAWrongAcknowledgementDefersTheDecision() {
+        var store = mock(ModerationDeliveryStore.class);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var noToken = contentDecision("NEWS", "HIDE");
+        var wrongAck = contentDecision("NEWS", "HIDE");
+        when(store.claim()).thenReturn(Optional.of(noToken)).thenReturn(Optional.of(wrongAck));
+
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\" \"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(AUTH + "/internal/v1/service-tokens"))
+                .andRespond(withSuccess("{\"accessToken\":\"content-token\"}", MediaType.APPLICATION_JSON));
+        // Alıcı başka bir olayı onaylarsa karar uygulanmış sayılmaz.
+        server.expect(requestTo(CONTENT + "/internal/events"))
+                .andRespond(withSuccess("{\"eventId\":\"" + UUID.randomUUID() + "\",\"outcome\":\"PROCESSED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        var delivery = contentDelivery(store, builder);
+        delivery.deliverNext();
+        delivery.deliverNext();
+
+        verify(store).defer(noToken);
+        verify(store).defer(wrongAck);
+        verify(store, never()).applied(wrongAck);
         server.verify();
     }
 

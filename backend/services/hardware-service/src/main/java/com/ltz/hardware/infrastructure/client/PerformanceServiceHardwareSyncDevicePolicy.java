@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PerformanceServiceHardwareSyncDevicePolicy implements HardwareSyncDevicePolicy {
-    private static final String ACCOUNTS_PATH = "/internal/v1/accounts/";
     private final HardwareClientProperties properties;
     private final HardwareServiceTokenClient tokens;
     private final HardwareHttpClient http;
@@ -28,8 +27,8 @@ public class PerformanceServiceHardwareSyncDevicePolicy implements HardwareSyncD
     public boolean isActiveOwnedDevice(UUID userId, UUID deviceId) {
         if (userId == null || deviceId == null) return false;
         try {
-            return http.activeDevice(properties.performanceServiceUrl().resolve(
-                    ACCOUNTS_PATH + userId + "/devices/" + deviceId), tokens.deviceVerificationToken(userId));
+            return http.activeDevice(properties.accountDevice(userId, deviceId),
+                    tokens.deviceVerificationToken(userId));
         } catch (RuntimeException _) {
             return false;
         }

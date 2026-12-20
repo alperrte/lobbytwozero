@@ -34,7 +34,18 @@
     "openComment": "Yorumu gönderide aç",
     "pagination": "Rapor sayfaları",
     "previous": "Önceki",
-    "next": "Sonraki"
+    "next": "Sonraki",
+    "news": "Haber {id}",
+    "newsComment": "Haber yorumu {id}",
+    "HIDE_NEWS": "Haberi kaldır",
+    "RESTORE_NEWS": "Haberi geri aç",
+    "revealNews": "Haber önizlemesini aç",
+    "newsPreviewUnavailable": "Haber önizlemesi kullanılamıyor.",
+    "officialNews": "Resmî duyuru (yalnız yönetici karar verebilir)",
+    "openNews": "Haberi aç",
+    "openNewsComment": "Yorumu haberde aç",
+    "queuedNews": "Haberler servisinin kararı uygulaması bekleniyor.",
+    "deliveryFailedNews": "Son karar Haberler servisine iletilemedi ya da reddedildi (resmî duyuruda yalnız yönetici karar verebilir). Yeniden karar verebilirsiniz."
   },
   "Library": {
     "cover": "{title} oyun kapağı",
@@ -718,12 +729,8 @@
       "description": "Son 30 günde oluşturduğun oyun önerileri."
     },
     "news": {
-      "title": "Haberler ve Duyurular",
-      "description": "Oyun haberleri, topluluk içerikleri ve LTZ ekibinin resmî duyuruları."
-    },
-    "newsAnnouncements": {
-      "title": "Resmî Duyurular",
-      "description": "LTZ ekibinin platform, etkinlik ve kampanya duyuruları."
+      "title": "Haberler",
+      "description": "Topluluğun ve LTZ ekibinin oyun haberleri ile resmî duyuruları."
     },
     "events": {
       "title": "Etkinlikler",
@@ -842,8 +849,8 @@
       "list": "Editörün seçtiği oyunlar"
     },
     "news": {
-      "title": "Haberler ve duyurular",
-      "lead": "Oyun dünyasından ve LTZ ekibinden son gelişmeler.",
+      "title": "Haberler",
+      "lead": "Topluluktan ve LTZ ekibinden son haberler.",
       "all": "Tüm haberler",
       "loading": "Haberler yükleniyor"
     },
@@ -2640,7 +2647,8 @@
       "hardware": "Donanım",
       "hardwareReviews": "Donanım Değerlendirmelerim",
       "performanceReviews": "Performans Değerlendirmelerim",
-      "friends": "Arkadaşlar"
+      "friends": "Arkadaşlar",
+      "news": "Haberlerim"
     },
     "stats": {
       "label": "Profil sayıları",
@@ -3355,7 +3363,8 @@
       "label": "Topluluk bölümleri",
       "newPost": "Gönderi oluştur",
       "all": "Tümü",
-      "following": "Takip ettiklerim"
+      "following": "Takip ettiklerim",
+      "news": "Haberler"
     },
     "meta": {
       "feed": {
@@ -3905,25 +3914,8 @@
       "unavailable": "Hizmet şu an kullanılamıyor. Birazdan tekrar dene.",
       "server": "Beklenmeyen bir sunucu hatası oluştu. Birazdan tekrar dene.",
       "retryAfterMinutes": "{minutes} dakika sonra tekrar deneyebilirsin.",
-      "retryAfterSeconds": "{seconds} saniye sonra tekrar deneyebilirsin."
-    },
-    "nav": {
-      "label": "Haberler bölümü",
-      "news": "Haberler",
-      "announcements": "Resmî duyurular",
-      "mine": "İçeriklerim",
-      "drafts": "Taslaklarım"
-    },
-    "actions": {
-      "newAnnouncement": "Resmî duyuru oluştur",
-      "create": "Haber yaz"
-    },
-    "hero": {
-      "title": "Haberler ve Duyurular",
-      "description": "Oyun dünyasından haberler, topluluğun yazdıkları ve LTZ ekibinin resmî duyuruları tek yerde."
-    },
-    "card": {
-      "event": "Etkinlik"
+      "retryAfterSeconds": "{seconds} saniye sonra tekrar deneyebilirsin.",
+      "notInteractive": "Bu içerik oylamaya ve yoruma açık değil."
     },
     "game": {
       "loading": "Oyun yükleniyor…",
@@ -3938,15 +3930,14 @@
     "filters": {
       "label": "Haberlerde ara ve filtrele",
       "search": "Haberlerde ara",
-      "searchPlaceholder": "Başlık ya da metinde ara",
+      "searchPlaceholder": "Haber, oyun adı ya da kategori ara",
       "searchIssue": {
         "tooShort": "Arama en az {min} karakter olmalı.",
         "tooLong": "Arama en çok {max} karakter olabilir.",
         "control": "Aramada geçersiz karakter var."
       },
       "type": "Tür",
-      "allTypes": "Tüm türler",
-      "category": "Kategori",
+      "category": "Kategoriler",
       "allCategories": "Tüm kategoriler",
       "campaign": {
         "label": "Kampanya durumu",
@@ -3958,35 +3949,26 @@
       "game": "Oyuna göre filtrele",
       "period": {
         "label": "Tarih",
-        "all": "Her zaman",
+        "all": "Tüm Zamanlar",
         "day": "Son 24 saat",
         "week": "Son 7 gün",
         "month": "Son 30 gün",
         "year": "Son 1 yıl"
       },
       "eventFilter": "Bir etkinliğin duyuruları",
-      "clearEvent": "Etkinlik filtresini kaldır",
-      "clear": "Filtreleri temizle",
-      "groupPlatforms": "Platformlar",
-      "groupTopics": "Konular"
-    },
-    "home": {
-      "results": "Sonuçlar",
-      "featured": "Öne çıkan haber",
-      "latest": "Son haberler",
-      "allNews": "Tüm haberler",
-      "emptyTitle": "Henüz yayımlanmış haber yok",
-      "emptyDescription": "İlk haberi sen yazabilirsin. Taslağını kaydet, hazır olduğunda yayımla.",
-      "noResultsTitle": "Sonuç bulunamadı",
-      "noResultsDescription": "Arama metnini ya da filtreleri değiştirmeyi dene."
-    },
-    "announcements": {
-      "title": "Resmî duyurular",
-      "description": "LTZ ekibinin platform, etkinlik ve kampanya duyuruları.",
-      "listLabel": "Resmî duyuru listesi",
-      "noResults": "Filtrelerle eşleşen duyuru yok.",
-      "emptyTitle": "Henüz resmî duyuru yok",
-      "emptyDescription": "LTZ ekibi bir duyuru yayımladığında burada görünecek."
+      "clear": "Tümünü temizle",
+      "group": {
+        "PLATFORM": "Platformlar",
+        "TOPIC": "Konular",
+        "GENRE": "Oyun türleri"
+      },
+      "chip": {
+        "search": "Arama: {q}",
+        "game": "Oyun: {game}",
+        "gameUnknown": "Seçili oyun"
+      },
+      "activeFilters": "Etkin filtreler",
+      "removeFilter": "{filter} filtresini kaldır"
     },
     "gallery": {
       "roleDescription": "görsel galerisi",
@@ -4000,7 +3982,6 @@
       "notFoundTitle": "İçerik bulunamadı",
       "notFoundDescription": "Bu içerik kaldırılmış, henüz yayımlanmamış ya da hiç var olmamış olabilir.",
       "backToNews": "Haberlere dön",
-      "backToAnnouncements": "Duyurulara dön",
       "breadcrumb": "Konum",
       "featured": "Öne çıkan",
       "updated": "Güncellendi:",
@@ -4018,7 +3999,8 @@
       "categories": "Kategoriler",
       "related": "İlgili oyun ve kategoriler",
       "sourcesLabel": "{count, plural, one {Kaynak:} other {Kaynaklar:}}",
-      "newTab": "(yeni sekmede açılır)"
+      "newTab": "(yeni sekmede açılır)",
+      "commentCount": "{count, plural, one {# yorum} other {# yorum}}"
     },
     "event": {
       "label": "Bağlı etkinlik",
@@ -4046,7 +4028,9 @@
       "deleting": "Siliniyor…",
       "cancel": "Vazgeç",
       "campaignLocked": "Kampanya içeriğini yalnız yöneticiler düzenleyebilir; sen silebilirsin.",
-      "actions": "İçerik işlemleri"
+      "actions": "İçerik işlemleri",
+      "report": "Raporla",
+      "reportTitle": "Haberi raporla"
     },
     "moderation": {
       "title": "Moderasyon geçmişi",
@@ -4062,44 +4046,6 @@
         "MODERATOR": "Moderatör",
         "ADMIN": "Yönetici"
       }
-    },
-    "mine": {
-      "title": "İçeriklerim",
-      "description": "Yazdığın haber ve içerikler: taslaklar, yayındakiler ve kaldırılanlar.",
-      "draftsTitle": "Taslaklarım",
-      "draftsDescription": "Henüz yayımlanmamış içeriklerin. Düzenleyip hazır olduğunda yayımla.",
-      "filters": "Liste filtreleri",
-      "scope": {
-        "label": "Kapsam",
-        "OWN": "Benim içeriklerim",
-        "OFFICIAL": "Resmî duyurular"
-      },
-      "statusFilter": "Durum",
-      "allStatuses": "Tüm durumlar",
-      "typeFilter": "Tür",
-      "allTypes": "Tüm türler",
-      "status": {
-        "DRAFT": "Taslak",
-        "PUBLISHED": "Yayında",
-        "REMOVED": "Kaldırılan",
-        "ARCHIVED": "Arşivlenen"
-      },
-      "type": {
-        "NEWS": "Haber",
-        "ANNOUNCEMENT": "Resmî duyuru",
-        "USER_CONTENT": "Kullanıcı içeriği"
-      },
-      "empty": "Henüz içeriğin yok",
-      "draftsEmpty": "Taslağın yok",
-      "emptyDescription": "Yeni bir haber yaz; taslak olarak kaydedip istediğin zaman yayımlayabilirsin.",
-      "noResults": "Bu filtrelerle eşleşen içerik yok.",
-      "featured": "Öne çıkan",
-      "publishedAt": "Yayın:",
-      "updatedAt": "Son düzenleme:",
-      "removalReason": "Kaldırma gerekçesi:",
-      "noReason": "Gerekçe belirtilmedi.",
-      "signInTitle": "İçeriklerini görmek için giriş yap",
-      "signInDescription": "Taslakların ve yayımladığın içerikler hesabına bağlıdır."
     },
     "eventPicker": {
       "label": "Bağlı etkinlik",
@@ -4117,17 +4063,8 @@
       "rights": "Yalnız kullanım hakkına sahip olduğun görselleri yükle. Başkasına ait görsel kullanıyorsan kaynağını belirt; hak ihlali bildirilen içerik kaldırılabilir.",
       "listLabel": "İçerik görselleri",
       "cover": "Kapak",
-      "pending": "Kaydedilince yüklenecek",
       "pendingAlt": "Yüklenecek {index}. görselin önizlemesi",
-      "noAlt": "alternatif metin yok",
-      "altFixed": "Alternatif metin sonradan değişmez; değiştirmek için görseli silip yeniden yükle.",
       "remove": "{index}. görseli kaldır",
-      "altTr": "{index}. görsel için alternatif metin (Türkçe)",
-      "altEn": "{index}. görsel için alternatif metin (İngilizce)",
-      "altIssue": {
-        "tooLong": "Alternatif metin en çok {max} karakter olabilir.",
-        "control": "Alternatif metinde geçersiz karakter var."
-      },
       "rules": "En çok {count} görsel · JPG ya da PNG · dosya başına en çok {size} MB · kenar en çok {side} px",
       "used": "{count} / {max} görsel",
       "choose": "Görsel seç",
@@ -4152,19 +4089,19 @@
       "region": "İçerik önizlemesi",
       "empty": "Yazmaya başladığında içerik burada görünecek.",
       "untitled": "Başlıksız içerik",
-      "officialBy": "LTZ Ekibi · resmî duyuru",
-      "images": "{count} görsel"
+      "images": "{count} görsel",
+      "help": "Yayımlandığında Haberler akışında bu şekilde görünecek.",
+      "now": "şimdi",
+      "officialName": "LTZ Ekibi",
+      "gallery": "Önizleme görselleri ({count})"
     },
     "editor": {
       "counter": "{count} / {max}",
       "loading": "Düzenleyici hazırlanıyor…",
       "optional": "isteğe bağlı",
-      "titleNews": "Haber yaz",
+      "titleNews": "Haber Paylaş",
       "titleAnnouncement": "Resmî duyuru oluştur",
       "titleEdit": "İçeriği düzenle",
-      "descriptionNews": "Önce taslak olarak kaydet; hazır olduğunda yayımla. Önizleme yazdıkça güncellenir.",
-      "descriptionAnnouncement": "LTZ adına resmî duyuru hazırla. Duyurular kullanıcı içeriklerinden ayrı gösterilir.",
-      "descriptionEdit": "Değişiklikler kaydedildiğinde yayındaki içerik de güncellenir; yayın kuralları yeniden uygulanır.",
       "signInTitle": "İçerik yazmak için giriş yap",
       "signInDescription": "Taslakların hesabına kaydedilir ve yalnız sen görebilirsin.",
       "adminOnlyTitle": "Bu sayfa yalnız yöneticilere açık",
@@ -4186,12 +4123,11 @@
         }
       },
       "viewContent": "İçeriği görüntüle",
-      "toMine": "İçeriklerime git",
       "sections": {
         "basics": "Temel bilgiler",
         "basicsNew": "Tür ve içerik dili kaydedildikten sonra değiştirilemez.",
         "basicsEdit": "Tür ve içerik dili sabittir.",
-        "text": "Metin",
+        "text": "Haber içeriği",
         "textDescription": "Önce içerik dilindeki alanları doldur; başlık zorunludur. Diğer dil sekmesi isteğe bağlı manuel çeviridir; doldurursan o dilde de aynı yayın kuralları geçerlidir.",
         "images": "Görseller",
         "imagesDescription": "İlk görsel kapak olarak kullanılır. Görseller kaydettiğinde yüklenir.",
@@ -4199,7 +4135,8 @@
         "sources": "Kaynaklar",
         "sourcesDescription": "Haberin dayandığı kaynakları ekle (en çok {max}). Bağlantılar yalnız https olabilir.",
         "admin": "Yönetici ayarları",
-        "adminDescription": "Bu ayarlar yalnız yöneticilere görünür ve sunucuda da yönetici yetkisi ister."
+        "adminDescription": "Bu ayarlar yalnız yöneticilere görünür ve sunucuda da yönetici yetkisi ister.",
+        "imagesHint": "İlk görsel kapak olarak kullanılır. Görseller kaydettiğinde yüklenir."
       },
       "type": {
         "label": "İçerik türü",
@@ -4209,38 +4146,16 @@
         "USER_CONTENTHint": "Kendi yazın, rehberin ya da görüşün.",
         "fixed": "Tür kaydedildikten sonra değiştirilemez."
       },
-      "defaultLocale": "İçerik dili",
-      "defaultLocaleHint": "Başlığı ve metni seçtiğin dilde kendin yazarsın; otomatik çeviri yapılmaz. Diğer dil isteğe bağlıdır.",
-      "defaultLocaleFixed": "İçerik dili: {locale}",
-      "localeOption": {
-        "tr": "Başlığı ve metni Türkçe yazarsın.",
-        "en": "Başlığı ve metni İngilizce yazarsın."
-      },
-      "localeTabs": "Metin dilleri",
-      "primaryTag": "içerik dili",
-      "translationTag": "isteğe bağlı çeviri",
-      "tabHasIssues": "(düzeltilmesi gereken alan var)",
-      "translationHint": "İsteğe bağlı manuel çeviri. Doldurursan bu dili seçen okuyucular senin çevirini görür. Boş bırakırsan içerik yalnız içerik dilinde yayımlanır.",
-      "clearTranslation": "Çeviriyi temizle",
       "fields": {
         "title": "Başlık",
         "summary": "Özet",
-        "body": "Gövde metni"
+        "body": "Haber metni",
+        "announcementBody": "Duyuru metni"
       },
       "titleHint": "Yayın için en az {min}, en çok {max} karakter.",
-      "summaryHint": "Listelerde ve paylaşım önizlemesinde görünür.",
       "bodyHint": "Düz metin: boş satır yeni paragraf başlatır; HTML ve Markdown işlenmez. Yayın için en az {min} karakter.",
       "body": {
-        "toolbar": "Metin araçları",
-        "bullet": "Madde listesi",
-        "numbered": "Numaralı liste",
-        "quote": "Alıntı (tırnak içine al)",
-        "quoteOpen": "“",
-        "quoteClose": "”",
-        "fullscreen": "Tam ekran",
-        "exitFullscreen": "Tam ekrandan çık",
-        "placeholder": "Haberini yaz…",
-        "hint": "Düz metin: boş satır yeni paragraf başlatır."
+        "placeholder": "Haberini yaz…"
       },
       "issues": {
         "required": "Bu alan zorunlu.",
@@ -4248,21 +4163,15 @@
         "control": "Geçersiz karakter var (başlıkta satır sonu kullanılamaz).",
         "tooShortForPublish": "Yayın için en az {min} karakter gerekli."
       },
-      "issueSummary": "{count, plural, one {Kaydetmeden önce # alanı düzelt:} other {Kaydetmeden önce # alanı düzelt:}}",
       "categories": "Kategoriler",
-      "categoryTopic": "Konu",
-      "categoryTopicPlaceholder": "Konu seç",
-      "categoryPlatform": "Platform",
-      "categoryPlatformPlaceholder": "Platform seç",
-      "categoriesHint": "{count} / {max} kategori seçildi (konu ve platform birlikte sayılır).",
+      "categoriesHint": "{count} / {max} kategori seçildi (platform, konu ve oyun türü birlikte sayılır).",
       "categoriesTooMany": "En çok {max} kategori seçebilirsin (kampanya bir kategori sayılır).",
       "game": "İlgili oyun",
       "sourceLegend": "{index}. kaynak",
       "sourceTitle": "Kaynak adı",
       "sourceUrl": "Bağlantı",
-      "sourceUrlHint": "Yalnız https:// ile başlayan bağlantılar.",
+      "sourceUrlHint": "İsteğe bağlı. Bağlantı eklersen https:// ile başlamalı.",
       "sourceUrlIssue": {
-        "required": "Bağlantı zorunlu.",
         "tooLong": "Bağlantı en çok {max} karakter olabilir.",
         "invalidUrl": "Geçerli bir https bağlantısı gir."
       },
@@ -4270,11 +4179,7 @@
       "sourceDateFuture": "Kaynak tarihi gelecekte olamaz.",
       "removeSource": "{index}. kaynağı kaldır",
       "addSource": "Kaynak ekle",
-      "sourcesEmpty": "Henüz kaynak eklenmedi.",
       "sourcesFull": "En çok {max} kaynak eklenebilir.",
-      "sourceInvalid": "Bir kaynakta eksik ya da hatalı alan var.",
-      "altInvalid": "Bir görselin alternatif metni geçersiz.",
-      "campaignInvalid": "Kampanya tarihlerini kontrol et.",
       "imagesRemoved": "{count, plural, one {# görsel kaydedince silinecek.} other {# görsel kaydedince silinecek.}}",
       "undoRemove": "Geri al",
       "campaign": {
@@ -4286,9 +4191,6 @@
         "past": "Bitiş tarihi gelecekte olmalı.",
         "afterEnd": "Başlangıç bitişten önce olmalı."
       },
-      "featureAfterPublish": "Yayımlayınca öne çıkar",
-      "featureAfterPublishHint": "Ana sayfadaki öne çıkan haber alanında gösterilir.",
-      "featureOnDetail": "Öne çıkarma ayarı içerik sayfasındaki yönetim panelindedir.",
       "datePicker": {
         "placeholder": "gg.aa.yyyy",
         "open": "Takvimi aç",
@@ -4309,6 +4211,7 @@
         "translation": "Çeviri kaydediliyor…",
         "categories": "Kategoriler kaydediliyor…",
         "sources": "Kaynaklar kaydediliyor…",
+        "publicationDate": "Yayın tarihi kaydediliyor…",
         "game": "Oyun bağlanıyor…",
         "images": "Görseller yükleniyor…",
         "event": "Etkinlik bağlanıyor…",
@@ -4316,43 +4219,143 @@
         "publish": "Yayımlanıyor…",
         "feature": "Öne çıkarılıyor…"
       },
-      "saved": "Taslak kaydedildi.",
       "unsaved": "Kaydedilmemiş değişiklikler var.",
       "notSavedYet": "Henüz kaydedilmedi.",
       "upToDate": "Tüm değişiklikler kaydedildi.",
       "partialSaved": "Taslak oluşturuldu ama bazı adımlar tamamlanamadı. Tekrar kaydettiğinde yalnız kalan adımlar gönderilir.",
       "cancel": "Vazgeç",
-      "saveDraft": "Taslağı kaydet",
       "saveChanges": "Değişiklikleri kaydet",
       "publish": "Yayımla",
       "publishAnnouncement": "Duyuruyu yayımla",
+      "confirmPublishTitle": "Haberi paylaşmak istiyor musun?",
+      "confirmAnnouncementTitle": "Resmi duyuruyu paylaşmak istiyor musun?",
+      "confirmPublishDescription": "Onaylarsan haber paylaşılır.",
+      "confirmPublishAction": "Paylaş",
+      "publishingOverlay": "Haberin paylaşılıyor...",
+      "publishingAnnouncementOverlay": "Resmi duyurun paylaşılıyor...",
+      "publishingNews": "Haber oluşturuluyor...",
       "previewAside": "Önizleme",
-      "previewNote": "Önizleme yalnız bu cihazda görünür; kaydetmeden kimse göremez."
+      "backToNews": "Haberlere dön",
+      "draftRestored": "Kaydettiğin son taslak yüklendi. Kaydetmediğin değişiklikler saklanmaz.",
+      "draftSaved": "Taslak kaydedildi.",
+      "draftUpToDate": "Taslak güncel.",
+      "bodyHintWithImage": "Geçerli bir görsel eklediğin için metin zorunlu değil.",
+      "categoriesPlaceholder": "Kategori seç",
+      "createDraft": "Taslak oluştur",
+      "deleteDraft": "Taslağı sil",
+      "deleteDraftTitle": "Taslak silinsin mi?",
+      "deleteDraftDescription": "Kayıtlı taslak ve görselleri kalıcı olarak silinir. Bu işlem geri alınamaz.",
+      "deletingDraft": "Siliniyor…",
+      "deleteDraftConfirm": "Taslağı sil",
+      "draftUnavailable": "Son taslağın yüklenemedi; boş formla devam edebilirsin.",
+      "backNav": "Haberlere dönüş"
     },
     "meta": {
-      "mine": {
-        "title": "İçeriklerim",
-        "description": "Yazdığın haber ve içerikleri yönet."
-      },
-      "drafts": {
-        "title": "Taslaklarım",
-        "description": "Yayımlanmamış içeriklerin."
-      },
       "newNews": {
-        "title": "Haber yaz",
-        "description": "Yeni haber ya da içerik taslağı oluştur."
-      },
-      "newAnnouncement": {
-        "title": "Resmî duyuru oluştur",
-        "description": "LTZ adına resmî duyuru hazırla."
+        "title": "Haber Paylaş",
+        "description": "Topluluğa haber paylaş ya da kayıtlı taslağına devam et."
       },
       "edit": {
-        "title": "İçeriği düzenle",
-        "description": "Haber ya da duyuruyu düzenle."
+        "title": "Haberi düzenle",
+        "description": "Haberini ya da duyuruyu düzenle."
       },
       "detail": {
         "title": "Haber"
       }
+    },
+    "vote": {
+      "up": "Yukarı oy ver, şu an {count} yukarı oy",
+      "upRemove": "Yukarı oyu geri al, şu an {count} yukarı oy",
+      "down": "Aşağı oy ver, şu an {count} aşağı oy",
+      "downRemove": "Aşağı oyu geri al, şu an {count} aşağı oy",
+      "groupSplit": "Haber oyu: {up} yukarı oy, {down} aşağı oy",
+      "liveSplit": "{up} yukarı oy, {down} aşağı oy"
+    },
+    "feed": {
+      "title": "Haberler",
+      "label": "Haber akışı",
+      "share": "Haber Paylaş",
+      "emptyTitle": "Henüz haber yok",
+      "emptyDescription": "Yayımlanan haberler burada en yeniden eskiye listelenir.",
+      "noResultsTitle": "Sonuç bulunamadı",
+      "noResultsDescription": "Aramayı ya da filtreleri değiştirip tekrar dene."
+    },
+    "officialPanel": {
+      "title": "Resmî Duyurular",
+      "create": "Resmî duyuru oluştur",
+      "expand": "Resmî duyuruları aç",
+      "collapse": "Resmî duyuruları kapat",
+      "loading": "Duyurular yükleniyor…",
+      "empty": "Henüz resmî duyuru yok.",
+      "error": "Resmî duyurular şu an yüklenemiyor.",
+      "retry": "Tekrar dene"
+    },
+    "newsCard": {
+      "commentsAria": "{count, plural, =0 {Yorum yok, yorumları aç} one {# yorum, yorumları aç} other {# yorum, yorumları aç}}"
+    },
+    "profile": {
+      "title": "Haberlerim",
+      "share": "Haber Paylaş",
+      "emptyTitle": "Henüz yayımlanmış haberin yok",
+      "emptyDescription": "Paylaştığın haberler burada görünür; buradan düzenleyip silebilirsin."
+    },
+    "comments": {
+      "title": "Yorumlar",
+      "signIn": "Giriş yap",
+      "signInHint": "Yorum yazmak için giriş yapmalısın.",
+      "closed": "Bu içerik yoruma açık değil.",
+      "loading": "Yorumlar yükleniyor…",
+      "empty": "Henüz yorum yok. İlk yorumu sen yaz.",
+      "reply": "Yanıtla",
+      "delete": "Sil",
+      "moderatorRemove": "Kaldır",
+      "removedAuthor": "Kaldırılan yorum",
+      "deletedAuthor": "Silinen yorum",
+      "removed": "Bu yorum moderasyon nedeniyle kaldırıldı.",
+      "deleted": "Bu yorum silindi.",
+      "deleteTitle": "Yorum silinsin mi?",
+      "deleteDescription": "Yorum metni kaldırılır; yanıtlar yerinde kalır. Bu işlem geri alınamaz.",
+      "deleting": "Siliniyor…",
+      "deleteConfirm": "Sil",
+      "cancel": "Vazgeç",
+      "label": "Yorumun",
+      "replyLabel": "Yanıtın",
+      "placeholder": "Yorumunu yaz",
+      "replyPlaceholder": "Yanıtını yaz",
+      "issue": {
+        "required": "Yorum boş olamaz.",
+        "tooLong": "Yorum en çok {max} karakter olabilir.",
+        "control": "Yorumda geçersiz karakter var."
+      },
+      "sending": "Gönderiliyor…",
+      "send": "Yorum yap",
+      "sendReply": "Yanıtla",
+      "report": "Raporla",
+      "reportTitle": "Yorumu raporla"
+    },
+    "report": {
+      "reason": "Rapor nedeni",
+      "reasonRequired": "Bir rapor nedeni seç.",
+      "reasons": {
+        "SPAM": "Spam",
+        "HARASSMENT": "Taciz",
+        "HATE_SPEECH": "Nefret söylemi",
+        "SEXUAL_CONTENT": "Cinsel içerik",
+        "VIOLENCE": "Şiddet",
+        "ILLEGAL_CONTENT": "Yasa dışı içerik",
+        "MISINFORMATION": "Yanlış bilgi",
+        "OTHER": "Diğer"
+      },
+      "detail": "Ek açıklama",
+      "optional": "isteğe bağlı",
+      "detailTooLong": "Açıklama en çok {max} karakter olabilir.",
+      "submit": "Raporu gönder",
+      "sending": "Gönderiliyor…",
+      "cancel": "Vazgeç",
+      "close": "Kapat",
+      "done": "Raporun alındı. Moderasyon ekibi içeriği inceleyecek.",
+      "already": "Bunu zaten raporladın.",
+      "own": "Kendi içeriğini raporlayamazsın."
     }
   },
   "Social": {
@@ -6376,6 +6379,9 @@
     "postUpvoted": "{others, plural, =0 {{name} gönderini beğendi.} other {{name} ve # kişi daha gönderini beğendi.}}",
     "postDownvoted": "{count, plural, one {Bir kullanıcı gönderini beğenmedi.} other {# kullanıcı gönderini beğenmedi.}}",
     "postCommented": "{count, plural, one {{name} gönderine yorum yaptı.} other {Gönderinde # yeni yorum var, sonuncusu {name}.}}",
-    "commentReplied": "{count, plural, one {{name} yorumuna yanıt verdi.} other {Yorumlarına # yeni yanıt var, sonuncusu {name}.}}"
+    "commentReplied": "{count, plural, one {{name} yorumuna yanıt verdi.} other {Yorumlarına # yeni yanıt var, sonuncusu {name}.}}",
+    "newsUpvoted": "{others, plural, =0 {{name} haberine yukarı oy verdi.} other {{name} ve # kişi daha haberine yukarı oy verdi.}}",
+    "newsCommented": "{name} haberine yorum yaptı.",
+    "newsCommentReplied": "{name} haberdeki yorumuna yanıt verdi."
   }
 }

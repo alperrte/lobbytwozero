@@ -56,9 +56,10 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ AccountErasureService.class, ContentService.class, ContentImageService.class, ImageSanitizer.class,
+@Import({ com.ltz.content.infrastructure.persistence.JdbcContentInteractions.class, PublishedContentGuard.class, AccountErasureService.class, ContentService.class, ContentImageService.class, ImageSanitizer.class,
 		ContentPublishingService.class, ContentMetadataService.class, GameIdentityGuard.class, GameIdentityOperationRepository.class, ContentTranslationService.class,
-		ContentModerationService.class, InboundEventService.class, InboxEventStore.class, ContentFeedService.class,
+		ContentModerationService.class, InboundEventService.class, NewsCommentModerationService.class,
+		com.ltz.content.infrastructure.persistence.JdbcContentReports.class, InboxEventStore.class, ContentFeedService.class,
 		JdbcContentFeed.class, ContentAccess.class, ContentMapper.class, ContentFingerprint.class,
 		ContentViewAssembler.class, ClockConfig.class, ContentAuditRecorder.class, JdbcContentAuditLog.class, AccountErasureIntegrationTest.JdbcClientConfig.class })
 class AccountErasureIntegrationTest extends PostgreSqlIntegrationTest {
@@ -186,7 +187,7 @@ class AccountErasureIntegrationTest extends PostgreSqlIntegrationTest {
 	}
 
 	private List<UUID> feedIds() {
-		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null)).items()
+		return feedService.list(new ContentFeedRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null)).items()
 				.stream().map(item -> item.id()).toList();
 	}
 

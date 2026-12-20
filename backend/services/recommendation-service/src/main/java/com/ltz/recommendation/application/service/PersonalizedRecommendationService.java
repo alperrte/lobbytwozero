@@ -72,7 +72,7 @@ public class PersonalizedRecommendationService {
             return transactions.execute(status -> {
             history.lockAccount(actor.accountId());
             source.requireConsent(actor);
-            var result = executions.execute(new Input(RuleBasedRecommendationEngine.VERSION, matches.stream()
+            var result = executions.execute(new Input(RuleBasedRecommendationEngine.ALGORITHM_VERSION, matches.stream()
                     .map(match -> candidate(match, genreRatings, taste)).toList(), filters.size()));
             List<StoredItem> items = result.items().stream().map(item -> new StoredItem(UUID.randomUUID(), item.targetId(),
                     item.score(), item.rank(), byId.get(item.targetId()).matchedGenres())).toList();

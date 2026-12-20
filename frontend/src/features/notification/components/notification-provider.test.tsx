@@ -183,6 +183,36 @@ describe("NotificationProvider", () => {
     expect(push.mock.calls[0]?.[0]).toBe("/tr/topluluk/gonderi/p-1?comment=k-2");
   });
 
+  const CONTENT = "33333333-3333-4333-8333-333333333333";
+  const news = (over: Record<string, unknown>) =>
+    record({ subjectId: CONTENT, conversationType: undefined, count: 1, news: { contentId: CONTENT }, ...over });
+
+  it("haber yukarı oy bildirimi okunmamış sayısına girer; tıklayınca okundu yapıp Topluluk → Haberler detayını açar", async () => {
+    api.list.mockResolvedValue({ items: [news({ id: "h1", type: "NEWS_UPVOTED", count: 2 })] });
+    renderBell();
+    fireEvent.click(await screen.findByRole("button", { name: "Bildirimler, 1 okunmamış" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Deniz ve 1 kişi daha haberine yukarı oy verdi\./ }));
+
+    expect(api.markRead).toHaveBeenCalledWith("h1");
+    expect(push.mock.calls[0]?.[0]).toBe(`/tr/topluluk/haberler/${CONTENT}`);
+  });
+
+  it("haber yorum bildirimi hedef yoruma götürür; yanıt kendi metniyle gösterilir", async () => {
+    api.list.mockResolvedValue({ items: [news({ id: "h2", type: "NEWS_COMMENTED", news: { contentId: CONTENT, commentId: "k-1", reply: false } })] });
+    const view = renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /^Deniz haberine yorum yaptı\./ }));
+    expect(api.markRead).toHaveBeenCalledWith("h2");
+    expect(push.mock.calls[0]?.[0]).toBe(`/tr/topluluk/haberler/${CONTENT}?comment=k-1`);
+    view.unmount();
+
+    api.list.mockResolvedValue({ items: [news({ id: "h3", type: "NEWS_COMMENTED", news: { contentId: CONTENT, commentId: "k-2", reply: true } })] });
+    renderBell();
+    await openBell();
+    fireEvent.click(await screen.findByRole("button", { name: /^Deniz haberdeki yorumuna yanıt verdi\./ }));
+    expect(push.mock.calls[1]?.[0]).toBe(`/tr/topluluk/haberler/${CONTENT}?comment=k-2`);
+  });
+
   it("grup bildirimi ve tekil mesaj ayrı metinle gösterilir; tümü okundu yapılır", async () => {
     api.list.mockResolvedValue({ items: [record({ conversationType: "GROUP", count: 1 })] });
     renderBell();

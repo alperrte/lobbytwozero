@@ -8,11 +8,23 @@ import { focusFirstMenuItem, onMenuKeyDown, usePopover } from "@/shared/hooks/us
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 
-type EditHref = { pathname: "/news/edit/[contentId]"; params: { contentId: string } };
+type EditHref = { pathname: "/community/news/edit/[contentId]"; params: { contentId: string } };
+
+/** Ortak ikon setine ek olarak Content'e özel `flag` (raporla); ortak `icons.tsx` değiştirilmez. */
+export type ContentActionIcon = IconName | "flag";
 
 export type ContentAction =
-  | { id: string; label: string; icon: IconName; href: EditHref; danger?: false }
-  | { id: string; label: string; icon: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean };
+  | { id: string; label: string; icon: ContentActionIcon; href: EditHref; danger?: false }
+  | { id: string; label: string; icon: ContentActionIcon; onSelect: () => void; danger?: boolean; disabled?: boolean };
+
+/** Raporla bayrağı (ortak ikonlarla aynı çizgi kalınlığı ve ölçü). */
+export function FlagIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="square" strokeLinejoin="miter" className={className}>
+      <path d="M5 21V4m0 0h11l-2 4 2 4H5" />
+    </svg>
+  );
+}
 
 /** 44 px dokunma alanı; Community gönderi menüsünün tetikleyicisiyle aynı görünüm. */
 const TRIGGER_CLASS =
@@ -68,7 +80,7 @@ export function ContentActionsMenu({ actions }: { actions: readonly ContentActio
           {actions.map((action) => {
             const content = (
               <>
-                <Icon name={action.icon} className="size-[18px] shrink-0" />
+                {action.icon === "flag" ? <FlagIcon className="size-[18px] shrink-0" /> : <Icon name={action.icon} className="size-[18px] shrink-0" />}
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
               </>
             );

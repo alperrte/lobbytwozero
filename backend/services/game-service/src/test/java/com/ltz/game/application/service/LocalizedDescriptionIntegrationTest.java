@@ -135,4 +135,25 @@ class LocalizedDescriptionIntegrationTest extends PostgresTestSupport {
         assertEquals(1, service.nextBatch());
         assertEquals(1, rows(game).size());
     }
+
+    @Test void anEmptyTurnWaitsForTheIdleIntervalAndThenPicksUpNewGames() {
+        assertEquals(-1, service.nextBatch());
+        game("1", "MAIN_GAME", null);
+        provider.texts.put("en", Map.of("1", "English."));
+        provider.texts.put("tr", Map.of("1", TURKISH));
+
+        clock.advance(LocalizedDescriptionService.IDLE_INTERVAL.minusSeconds(1));
+        assertEquals(-1, service.nextBatch(), "boşta bekleme süresi dolmadan aday aranmaz");
+        assertEquals(List.of(), provider.languageCalls);
+
+        clock.advance(Duration.ofSeconds(1));
+        assertEquals(1, service.nextBatch(), "süre dolunca yeni oyun işlenir");
+    }
+
+    @Test void aProcessedBatchDoesNotDelayTheNextOne() {
+        game("1", "MAIN_GAME", null);
+        assertEquals(1, service.nextBatch());
+        game("2", "MAIN_GAME", null);
+        assertEquals(1, service.nextBatch(), "iş varken boşta bekleme uygulanmaz");
+    }
 }

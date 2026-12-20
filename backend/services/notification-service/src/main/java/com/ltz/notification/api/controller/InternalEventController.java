@@ -16,6 +16,7 @@ import com.ltz.notification.application.service.CommunityNotificationHandler;
 import com.ltz.notification.application.service.EventNotificationHandler;
 import com.ltz.notification.application.service.FriendEventHandler;
 import com.ltz.notification.application.service.MessageSentEventHandler;
+import com.ltz.notification.application.service.NewsNotificationHandler;
 import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
 import com.ltz.notification.infrastructure.security.TokenClaims;
@@ -42,6 +43,7 @@ public class InternalEventController {
     private final FriendEventHandler friendEvents;
     private final EventNotificationHandler eventNotifications;
     private final CommunityNotificationHandler communityNotifications;
+    private final NewsNotificationHandler newsNotifications;
 
     @PostMapping("/internal/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -69,6 +71,10 @@ public class InternalEventController {
             case CommunityNotificationHandler.PRODUCER -> {
                 require(CommunityNotificationHandler.EVENT_TYPES.contains(type));
                 communityNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
+            }
+            case NewsNotificationHandler.PRODUCER -> {
+                require(NewsNotificationHandler.EVENT_TYPES.contains(type));
+                newsNotifications.handle(event.eventId(), type, event.aggregateId(), event.payload());
             }
             default -> throw unsupported();
         }

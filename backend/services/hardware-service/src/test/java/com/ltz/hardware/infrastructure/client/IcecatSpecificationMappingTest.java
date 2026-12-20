@@ -17,23 +17,14 @@ class IcecatSpecificationMappingTest {
         "CPU,processor cache,512,KB,cacheMb,0.512",
         "RAM,memory clock speed,6000,MT/s,transferRateMt,6000",
         "STORAGE,ssd capacity,2,TB,capacityGb,2000",
-        "STORAGE,ssd capacity,512,MB,capacityGb,0.512"
-    })
-    void convertsOnlyRecognizedUnitsWithoutRounding(ComponentCategory category, String feature,
-            String raw, String unit, String key, String expected) {
-        var output = new HashMap<String, Value>();
-        IcecatSpecificationMapping.map(output, category, feature, raw, unit, "test-feature");
-        assertThat(output.get(key).number()).isEqualByComparingTo(expected);
-    }
-
-    @ParameterizedTest
-    @CsvSource({
+        "STORAGE,ssd capacity,512,MB,capacityGb,0.512",
+        // Altı ondalığı aşan dönüşümler hata vermez, yarım yukarı yuvarlanır.
         "STORAGE,ssd capacity,1.123456,MB,capacityGb,0.001123",
         "STORAGE,ssd capacity,1.123457,MB,capacityGb,0.001123",
         "STORAGE,ssd capacity,1.123500,MB,capacityGb,0.001124",
         "CPU,processor cache,1.999999,KB,cacheMb,0.002"
     })
-    void roundsSubKilobyteConversionsHalfUpToSixDecimalsInsteadOfThrowing(ComponentCategory category, String feature,
+    void convertsOnlyRecognizedUnitsRoundingHalfUpToSixDecimals(ComponentCategory category, String feature,
             String raw, String unit, String key, String expected) {
         var output = new HashMap<String, Value>();
         IcecatSpecificationMapping.map(output, category, feature, raw, unit, "test-feature");

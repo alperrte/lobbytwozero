@@ -1,7 +1,7 @@
 # Auth Talebi 01 — `admin-service → content-service` için `events:ingest` çifti
 
 > Tarih: 2026-11-25 · Gönderen: Nisa (content-service) → `auth-service` (Kerem)
-> Durum: **TALEP — Auth'ta uygulanmadı.** Aşağıdaki çift bugün Auth yapılandırmasında yoktur.
+> Durum: **UYGULANDI (2026-12-20, Nisa; kullanıcının açık izniyle).** `admin-service → content-service: events:ingest` Auth yapılandırmasına eklendi (ayrıca `content-service → admin-service: events:ingest`). Aşağıdaki metin talebin özgün halidir.
 > **Aşama (2026-11-29): ortak servis aşamasında yapılacak.** Admin Service'e bağlıdır; admin-service yazılırken birlikte ele alınacaktır, şimdi Kerem'den bir işlem beklenmiyor. Talep geçerlidir; ilgili iş tamamlanmış sayılmaz.
 > Gereksinim: **CONT-10** (moderatör tarafından yayından kaldırma), **CONT-19** (servis sınırları).
 > Doğrulama tabanı: `main` `e5dc7b17` (2026-11-29) alınmış `feature/content-service`.

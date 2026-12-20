@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -31,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.ltz.content.api.dto.request.PublicationDateRequest;
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
 import com.ltz.content.api.dto.request.TranslationRequest;
@@ -227,6 +229,29 @@ class ContentWorkflowControllerTest {
 	}
 
 	@Test
+	void replaceSourcesAcceptsMissingOrEmptyOptionalUrl() throws Exception {
+		when(metadataService.replaceSources(eq(CONTENT_ID), any())).thenReturn(response());
+		putJson("/sources", "{\"sources\":[{\"title\":\"IGN\"}]}").andExpect(status().isOk());
+		putJson("/sources", "{\"sources\":[{\"title\":\"IGN\",\"url\":\"\"}]}").andExpect(status().isOk());
+		ArgumentCaptor<ReplaceSourcesRequest> sent = ArgumentCaptor.forClass(ReplaceSourcesRequest.class);
+		verify(metadataService, times(2)).replaceSources(eq(CONTENT_ID), sent.capture());
+		assertThat(sent.getAllValues()).extracting(request -> request.sources().get(0).url())
+				.containsExactly(null, "");
+	}
+
+	/** V202: kaynak adı isteğe bağlıdır; yalnız bağlantı içeren kaynak kabul edilir (bağlantı yine yalnız https). */
+	@Test
+	void replaceSourcesAcceptsLinkOnlySourceWithoutTitle() throws Exception {
+		when(metadataService.replaceSources(eq(CONTENT_ID), any())).thenReturn(response());
+		putJson("/sources", "{\"sources\":[{\"title\":\"\",\"url\":\"https://www.ign.com/a\"}]}").andExpect(status().isOk());
+		putJson("/sources", "{\"sources\":[{\"url\":\"https://www.ign.com/b\"}]}").andExpect(status().isOk());
+		ArgumentCaptor<ReplaceSourcesRequest> sent = ArgumentCaptor.forClass(ReplaceSourcesRequest.class);
+		verify(metadataService, times(2)).replaceSources(eq(CONTENT_ID), sent.capture());
+		assertThat(sent.getAllValues()).extracting(request -> request.sources().get(0).url())
+				.containsExactly("https://www.ign.com/a", "https://www.ign.com/b");
+	}
+
+	@Test
 	void unsafeOrInvalidSourcesAreRejected() throws Exception {
 		String[] invalid = {
 				"{}", "{\"sources\":null}", "{\"sources\":[null]}",
@@ -234,9 +259,7 @@ class ContentWorkflowControllerTest {
 				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"javascript:alert(1)\"}]}",
 				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"data:text/html,x\"}]}",
 				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"https://a b.com\"}]}",
-				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"\"}]}",
-				"{\"sources\":[{\"title\":\"\",\"url\":\"https://www.ign.com/a\"}]}",
-				"{\"sources\":[{\"title\":\"IGN\"}]}",
+				"{\"sources\":[{\"title\":\"IGN\\u0007\",\"url\":\"https://www.ign.com/a\"}]}",
 				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"https://" + "a".repeat(500) + ".com\"}]}",
 				"{\"sources\":[{\"title\":\"" + "a".repeat(151) + "\",\"url\":\"https://www.ign.com/a\"}]}",
 				"{\"sources\":[{\"title\":\"IGN\",\"url\":\"https://www.ign.com/a\",\"date\":\"2999-01-01\"}]}",
@@ -247,6 +270,29 @@ class ContentWorkflowControllerTest {
 		for (String json : invalid) {
 			putJson("/sources", json).andExpect(status().isBadRequest());
 		}
+		verifyNoInteractions(metadataService);
+	}
+
+	@Test
+	void thePublicationDateIsSetOrClearedOnceForTheWholeNews() throws Exception {
+		when(metadataService.replacePublicationDate(eq(CONTENT_ID), any())).thenReturn(response());
+		putJson("/publication-date", "{\"date\":\"2026-11-01\"}").andExpect(status().isOk());
+		putJson("/publication-date", "{\"date\":null}").andExpect(status().isOk());
+		ArgumentCaptor<PublicationDateRequest> sent = ArgumentCaptor.forClass(PublicationDateRequest.class);
+		verify(metadataService, times(2)).replacePublicationDate(eq(CONTENT_ID), sent.capture());
+		assertThat(sent.getAllValues()).extracting(PublicationDateRequest::date)
+				.containsExactly(LocalDate.of(2026, 11, 1), null);
+	}
+
+	@Test
+	void anInvalidOrFuturePublicationDateIsRejectedAndAGuestIsUnauthorized() throws Exception {
+		String future = LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2).toString();
+		for (String json : new String[] { "{\"date\":\"" + future + "\"}", "{\"date\":\"dün\"}",
+				"{\"date\":\"2026-11-01\",\"extra\":1}" }) {
+			putJson("/publication-date", json).andExpect(status().isBadRequest());
+		}
+		mockMvc.perform(put(BASE + "/publication-date").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"date\":\"2026-11-01\"}")).andExpect(status().isUnauthorized());
 		verifyNoInteractions(metadataService);
 	}
 

@@ -48,6 +48,22 @@ export function communityTarget(item: NotificationRecord) {
     : ({ pathname: "/community/posts/[postId]", params: { postId } } as const);
 }
 
+export function isNewsNotification(item: Pick<NotificationRecord, "type">): boolean {
+  return item.type === "NEWS_UPVOTED" || item.type === "NEWS_COMMENTED";
+}
+
+/**
+ * Haber bildiriminin açacağı yer: Topluluk → Haberler → haber detayı; yorum bildirimi hedef yorumu (`?comment=`) da
+ * açar. Bağlantıyı sunucu üretmez; erişim kararı haber açılırken content-service'tedir.
+ */
+export function newsTarget(item: NotificationRecord) {
+  const contentId = item.news?.contentId ?? item.subjectId;
+  const commentId = item.type === "NEWS_COMMENTED" ? item.news?.commentId : undefined;
+  return commentId
+    ? ({ pathname: "/community/news/[contentId]", params: { contentId }, query: { comment: commentId } } as const)
+    : ({ pathname: "/community/news/[contentId]", params: { contentId } } as const);
+}
+
 export function isEventNotification(item: Pick<NotificationRecord, "type">): boolean {
   return item.type === "EVENT_REMINDER" || item.type === "EVENT_CANCELLED" || item.type === "EVENT_UPDATED";
 }

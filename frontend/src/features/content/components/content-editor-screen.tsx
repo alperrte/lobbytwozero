@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Checkbox } from "@/shared/components/ui/checkbox";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { DatePicker, type DatePickerLabels } from "@/shared/components/ui/date-picker";
 import { DateTimePicker } from "@/shared/components/ui/date-time-picker";
-import { Icon, type IconName } from "@/shared/components/ui/icons";
+import { Icon } from "@/shared/components/ui/icons";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
-import { OptionGroup } from "@/shared/components/ui/option-group";
 import { Link, useRouter } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
+import { useAction } from "../hooks/use-action";
 import { categoryLabel, useCategories } from "../hooks/use-card-context";
 import { useAuthors, useGames } from "../hooks/use-directory";
 import { useResource } from "../hooks/use-resource";
@@ -19,7 +19,7 @@ import { useViewer, type Viewer } from "../hooks/use-viewer";
 import {
   LIMITS,
   hasIssues,
-  isBlankText,
+  isBlankSource,
   todayIso,
   validateAltText,
   validateCampaign,
@@ -31,9 +31,12 @@ import {
   type TextIssues
 } from "../schemas/content.schema";
 import { releasePendingImage } from "../schemas/image-validation";
+import { deleteContent, fetchLatestDraft } from "../services/content-api";
 import { statusOf } from "../services/content-errors";
+import { permissionsFor } from "../services/content-permissions";
 import {
   SaveFailure,
+  baselineFrom,
   isDirty,
   isoToLocal,
   loadBaseline,
@@ -43,21 +46,27 @@ import {
   type EditorDraft,
   type SaveStep
 } from "../services/content-save";
-import { CAMPAIGN_CATEGORY, CONTENT_LOCALES, type CategoryKind, type ContentLocale, type ContentType, type LocaleText } from "../types/content.types";
-import { permissionsFor } from "./content-detail-screen";
-import { ContentHeading } from "./content-frame";
+import { CAMPAIGN_CATEGORY, CATEGORY_KINDS, type ContentLocale, type ContentType, type LocaleText } from "../types/content.types";
 import { ContentPreview } from "./content-preview";
-import { ActionError, EmptyState, ErrorState, FieldError, SignInRequired, StatusBadge, TypeBadge, panel, useAuthorLabel, useImageAlt } from "./content-ui";
-import { BodyEditor, TextAreaField, TextField, useIssueText } from "./editor-fields";
+import { ActionError, EmptyState, ErrorState, FieldError, SignInRequired, StatusBadge, TypeBadge, roundedScope, useAuthorLabel, useImageAlt } from "./content-ui";
+import { NewsBodyField, TextAreaField, TextField, useIssueText } from "./editor-fields";
 import { EventPicker } from "./event-picker";
 import { GamePicker } from "./game-picker";
 import { ImageManager } from "./image-manager";
+import { NewsPublishOverlay } from "./news-publish-overlay";
 
 type Mode = "news" | "announcement" | "edit";
+type StartState = { baseline: EditorBaseline | null; draftUnavailable: boolean };
 const EMPTY_TEXT: LocaleText = { title: "", summary: "", body: "" };
 
 let sourceSequence = 0;
 const sourceKey = () => `source-${(sourceSequence += 1)}`;
+const blankSource = (): SourceDraft => ({ key: sourceKey(), title: "", url: "" });
+/** Kaynak alanları her zaman görünür: kayıtlı kaynak yoksa bir boş satır açılır (boş satır doğrulanmaz ve kaydedilmez). */
+const withVisibleSource = (sources: SourceDraft[]): SourceDraft[] => (sources.length > 0 ? sources : [blankSource()]);
+
+/** Oval eylem düğmeleri (Topluluk gönderi formuyla aynı yükseklik). */
+const pill = (variant: "primary" | "secondary" | "ghost") => cn(buttonClass(variant, "md"), "h-11 rounded-full px-5");
 
 function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: ContentLocale): EditorDraft {
   if (!baseline) {
@@ -66,7 +75,8 @@ function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: C
       defaultLocale: locale,
       texts: { tr: { ...EMPTY_TEXT }, en: { ...EMPTY_TEXT } },
       categories: [],
-      sources: [],
+      sources: [blankSource()],
+      sourcePublicationDate: "",
       gameId: "",
       eventId: "",
       pendingImages: [],
@@ -85,7 +95,8 @@ function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: C
       [otherLocale(primary)]: baseline.translation ?? { ...EMPTY_TEXT }
     } as Record<ContentLocale, LocaleText>,
     categories: detail.categories.filter((code) => code !== CAMPAIGN_CATEGORY),
-    sources: detail.sources.map((source) => ({ key: sourceKey(), title: source.title, url: source.url, date: source.date ?? "" })),
+    sources: withVisibleSource(detail.sources.map((source) => ({ key: sourceKey(), title: source.title ?? "", url: source.url ?? "" }))),
+    sourcePublicationDate: detail.sourcePublicationDate ?? detail.sources.find((source) => source.date)?.date ?? "",
     gameId: detail.gameId ?? "",
     eventId: detail.eventId ?? "",
     pendingImages: [],
@@ -99,27 +110,36 @@ function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: C
 type Issues = {
   texts: Record<ContentLocale, TextIssues>;
   sources: Record<string, SourceIssue>;
+  sourcePublicationDate: boolean;
   campaign: CampaignIssue;
   categories: boolean;
   altText: boolean;
 };
 
-function collectIssues(draft: EditorDraft, forPublish: boolean, isAdmin: boolean): Issues {
+/**
+ * Yayın/taslak doğrulaması (sunucu kurallarıyla aynı; asıl karar `ContentPublishRules`). Taslak kaydında yalnız başlık
+ * zorunludur. Yayında başlık ≥ 5; gövde ≥ 30 karakter — ama en az bir görsel varsa (yüklü ya da yüklenecek) gövde alt sınırı
+ * yoktur. Silinmek üzere işaretlenmiş görsel sayılmaz (sunucu da silinmiş görseli saymaz).
+ *
+ * Editörde çeviri bölümü yoktur (2026-12-20): ikinci dilin metni yalnız mevcut kaydı korumak için taslakta taşınır, formda
+ * düzenlenmez ve kaydetmede değişmediği için gönderilmez; bu yüzden burada doğrulanmaz.
+ */
+export function collectIssues(draft: EditorDraft, forPublish: boolean, isAdmin: boolean, hasImage: boolean): Issues {
   const second = otherLocale(draft.defaultLocale);
-  const translationPresent = !isBlankText(draft.texts[second]);
   const texts = {
-    [draft.defaultLocale]: validateText(draft.texts[draft.defaultLocale], { forPublish, required: true }),
-    [second]: validateText(draft.texts[second], { forPublish: forPublish && translationPresent, required: false })
+    [draft.defaultLocale]: validateText(draft.texts[draft.defaultLocale], { forPublish, required: true, hasImage }),
+    [second]: {}
   } as Record<ContentLocale, TextIssues>;
   const today = todayIso();
   const sources = Object.fromEntries(
-    draft.sources.map((source) => [source.key, validateSource(source, today)] as const).filter(([, issue]) => hasIssues(issue))
+    draft.sources.map((source) => [source.key, validateSource(source)] as const).filter(([, issue]) => hasIssues(issue))
   );
-  const campaign = isAdmin && draft.campaign.enabled ? validateCampaign(draft.campaign.startsAt, draft.campaign.endsAt) : {};
+  const campaign = isAdmin && draft.type === "ANNOUNCEMENT" && draft.campaign.enabled ? validateCampaign(draft.campaign.startsAt, draft.campaign.endsAt) : {};
   const categoryLimit = LIMITS.categories - (draft.campaign.enabled ? 1 : 0);
   return {
     texts,
     sources,
+    sourcePublicationDate: Boolean(draft.sourcePublicationDate && draft.sourcePublicationDate > today),
     campaign,
     categories: draft.categories.length > categoryLimit,
     altText: draft.pendingImages.some((image) => validateAltText(image.altTr) || validateAltText(image.altEn))
@@ -127,26 +147,59 @@ function collectIssues(draft: EditorDraft, forPublish: boolean, isAdmin: boolean
 }
 
 const anyIssue = (issues: Issues) =>
-  CONTENT_LOCALES.some((locale) => hasIssues(issues.texts[locale])) ||
-  hasIssues(issues.sources) ||
-  hasIssues(issues.campaign) ||
-  issues.categories ||
-  issues.altText;
+  Object.values(issues.texts).some(hasIssues) || hasIssues(issues.sources) || issues.sourcePublicationDate || hasIssues(issues.campaign) || issues.categories || issues.altText;
 
 /**
- * Haber ve resmî duyuru oluşturma / düzenleme (CONT-13/14/16/17/18/20). Oturum ister; resmî duyuru yalnız yöneticiye açıktır.
- * Kaldırılmış içerik ve (yönetici olmayan için) kampanya içeriği düzenlenemez. Yetki kararı yine de sunucudadır.
+ * "Haber Paylaş" (ve yönetim panelindeki resmî duyuru) editörü. Topluluk gönderi formuyla aynı yapı: tek kart içinde başlıklı
+ * bölümler, oval alanlar ve düğmeler, sağda canlı önizleme.
+ *
+ * Taslak davranışı: otomatik kayıt YOKTUR. "Taslak oluştur" taslağı sunucuya kaydeder; Haber Paylaş yeniden açıldığında
+ * kullanıcının en son kaydettiği kendi taslağı (`GET /me/contents/latest-draft`) otomatik yüklenir. Kaydedilmeden sayfadan
+ * çıkılırsa o değişiklikler tutulmaz. Paylaşınca taslak yayımlanmış habere dönüşür (aktif taslak kalmaz). Taslak yalnız
+ * kullanıcının onayıyla silinir. Başkasının taslağına hiçbir yoldan erişilmez (sunucu yalnız kendi taslağını döndürür).
+ *
+ * Performans: oyun listesi açılışta istenmez (yalnız oyun aramasında, gecikmeli ve iptal edilebilir); kategori kataloğu
+ * sayfa başına tek istektir; önizleme ertelenmiş değerle çizilir, yazarken giriş alanları önceliklidir.
  */
-export function ContentEditorScreen({ mode, contentId }: { mode: Mode; contentId?: string }) {
+export function ContentEditorScreen({
+  mode,
+  contentId,
+  embedded = false,
+  simpleAnnouncement = false,
+  onPublished
+}: {
+  mode: Mode;
+  contentId?: string;
+  embedded?: boolean;
+  simpleAnnouncement?: boolean;
+  /** Yayımlanınca sayfadan ayrılmak yerine çağrılır (yönetim paneli: panelde kalınır). */
+  onPublished?: (contentId: string) => void;
+}) {
   const t = useTranslations("Content.editor");
   const viewer = useViewer();
   const signedIn = viewer.status === "authenticated";
-  const baseline = useResource(mode === "edit" && contentId && signedIn ? `baseline:${contentId}` : null, (signal) => loadBaseline(contentId!, signal));
+  const type: ContentType = mode === "announcement" ? "ANNOUNCEMENT" : "NEWS";
+  const allowed = signedIn && (mode !== "announcement" || viewer.isAdmin);
+  const start = useResource<StartState>(
+    !allowed ? null : mode === "edit" ? `baseline:${contentId}` : simpleAnnouncement ? `new-announcement:${viewer.accountId}` : `latest-draft:${type}:${viewer.accountId}`,
+    async (signal) => {
+      if (mode === "edit") return { baseline: await loadBaseline(contentId!, signal), draftUnavailable: false };
+      if (simpleAnnouncement) return { baseline: null, draftUnavailable: false };
+      // Son taslak yalnız bir kolaylıktır: okunamazsa (ağ/sunucu hatası) form yine açılır ve kullanıcıya bildirilir; yeni
+      // içerik oluşturmak engellenmez. İptal (sayfadan ayrılma) yeniden fırlatılır.
+      try {
+        const latest = await fetchLatestDraft(type === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "NEWS", signal);
+        return { baseline: latest ? await baselineFrom(latest, signal) : null, draftUnavailable: false };
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return { baseline: null, draftUnavailable: true };
+      }
+    }
+  );
   const heading = mode === "announcement" ? t("titleAnnouncement") : mode === "news" ? t("titleNews") : t("titleEdit");
-  const description = mode === "announcement" ? t("descriptionAnnouncement") : mode === "news" ? t("descriptionNews") : t("descriptionEdit");
 
   let body: ReactNode;
-  if (viewer.status === "loading" || baseline.loading) {
+  if (viewer.status === "loading" || start.loading) {
     body = (
       <p role="status" className="text-sm text-text-secondary">
         {t("loading")}
@@ -156,27 +209,59 @@ export function ContentEditorScreen({ mode, contentId }: { mode: Mode; contentId
     body = <SignInRequired title={t("signInTitle")} description={t("signInDescription")} />;
   } else if (mode === "announcement" && !viewer.isAdmin) {
     body = <Locked title={t("adminOnlyTitle")} description={t("adminOnlyDescription")} />;
-  } else if (mode === "edit") {
-    const status = baseline.error ? statusOf(baseline.error) : 0;
-    if (status === 404 || status === 403) body = <Locked title={t("notFoundTitle")} description={t("notFoundDescription")} />;
-    else if (baseline.error) body = <ErrorState error={baseline.error} retry={baseline.reload} />;
-    else if (baseline.data) {
-      const detail = baseline.data.detail;
-      const can = permissionsFor(detail, viewer);
-      if (!can.edit) {
-        const reason = detail.status === "REMOVED" ? "removed" : detail.campaign && !viewer.isAdmin && can.remove ? "campaign" : "forbidden";
-        body = <Locked title={t(`locked.${reason}.title`)} description={t(`locked.${reason}.description`)} contentId={detail.id} />;
-      } else {
-        body = <Editor initialBaseline={baseline.data} initialType={detail.type} viewer={viewer} />;
-      }
+  } else if (start.error) {
+    const status = statusOf(start.error);
+    body =
+      status === 404 || status === 403 ? (
+        <Locked title={t("notFoundTitle")} description={t("notFoundDescription")} />
+      ) : (
+        <ErrorState error={start.error} retry={start.reload} />
+      );
+  } else if (start.data !== undefined) {
+    const { baseline, draftUnavailable } = start.data;
+    const can = baseline ? permissionsFor(baseline.detail, viewer) : null;
+    if (baseline && can && !can.edit) {
+      const detail = baseline.detail;
+      const reason = detail.status === "REMOVED" ? "removed" : detail.campaign && !viewer.isAdmin && can.remove ? "campaign" : "forbidden";
+      body = <Locked title={t(`locked.${reason}.title`)} description={t(`locked.${reason}.description`)} contentId={detail.id} />;
+    } else {
+      body = (
+        <Editor
+          key={baseline?.detail.id ?? "new"}
+          initialBaseline={baseline}
+          initialType={baseline?.detail.type ?? type}
+          viewer={viewer}
+          mode={mode}
+          embedded={embedded}
+          simpleAnnouncement={simpleAnnouncement}
+          onDraftDeleted={start.reload}
+          onPublished={onPublished}
+          draftUnavailable={draftUnavailable}
+        />
+      );
     }
-  } else {
-    body = <Editor initialBaseline={null} initialType={mode === "announcement" ? "ANNOUNCEMENT" : "NEWS"} viewer={viewer} />;
   }
 
+  // Sayfada büyük başlık gösterilmez (ekran okuyucu için kalır); geri bağlantısı diğer ekranlardaki gibi sol üsttedir
+  // (Topluluk `BackToFeedLink`, haber detayı). Yönetim panelinde bölüm başlığı görünür kalır.
   return (
-    <div>
-      <ContentHeading title={heading} description={description} />
+    <div className={roundedScope}>
+      {embedded ? (
+        <h1 className="mb-4 font-display text-xl font-bold text-text-primary">{heading}</h1>
+      ) : (
+        <>
+          <h1 className="sr-only">{heading}</h1>
+          <nav aria-label={t("backNav")} className="mb-4">
+            <Link
+              href="/community/news"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Icon name="arrowLeft" className="size-4 shrink-0" />
+              {t("backToNews")}
+            </Link>
+          </nav>
+        </>
+      )}
       {body}
     </div>
   );
@@ -187,12 +272,12 @@ function Locked({ title, description, contentId }: { title: string; description:
   return (
     <EmptyState icon="ban" title={title} description={description}>
       {contentId ? (
-        <Link href={{ pathname: "/news/[contentId]", params: { contentId } }} className={buttonClass("secondary")}>
+        <Link href={{ pathname: "/community/news/[contentId]", params: { contentId } }} className={pill("secondary")}>
           {t("viewContent")}
         </Link>
       ) : null}
-      <Link href="/news/mine" className={buttonClass("primary")}>
-        {t("toMine")}
+      <Link href="/community/news" className={pill("primary")}>
+        {t("backToNews")}
       </Link>
     </EmptyState>
   );
@@ -216,56 +301,86 @@ function useDateLabels(): DatePickerLabels & { hour: string; minute: string } {
   };
 }
 
-function Section({ id, icon, title, description, children }: { id: string; icon: IconName; title: string; description?: string; children: ReactNode }) {
+/** Topluluk formundaki bölüm başlığıyla aynı: kırmızı çizgi + başlık, altında kısa ipucu. */
+function FormSection({ id, title, hint, children }: { id?: string; title: string; hint?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-title`} className={cn(panel, "p-4 sm:p-6")}>
-      <h2 id={`${id}-title`} className="flex items-center gap-2.5 font-display text-lg font-semibold text-text-primary">
-        <Icon name={icon} className="size-5 text-brand-text" />
-        {title}
-      </h2>
-      {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
-      <div className="mt-5 space-y-5">{children}</div>
+    <section aria-labelledby={id ? `${id}-title` : undefined} className="space-y-3">
+      <div>
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="h-3.5 w-1 rounded-full bg-primary" />
+          <h2 id={id ? `${id}-title` : undefined} className="font-display text-sm font-semibold text-text-primary">
+            {title}
+          </h2>
+        </div>
+        {hint ? <p className="mt-1 ps-3 text-xs leading-5 text-text-secondary">{hint}</p> : null}
+      </div>
+      {children}
     </section>
   );
 }
 
-function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: EditorBaseline | null; initialType: ContentType; viewer: Viewer }) {
+function Editor({
+  initialBaseline,
+  initialType,
+  viewer,
+  mode,
+  embedded,
+  simpleAnnouncement,
+  onDraftDeleted,
+  onPublished,
+  draftUnavailable = false
+}: {
+  initialBaseline: EditorBaseline | null;
+  initialType: ContentType;
+  viewer: Viewer;
+  mode: Mode;
+  embedded: boolean;
+  simpleAnnouncement: boolean;
+  onDraftDeleted: () => void;
+  onPublished?: (contentId: string) => void;
+  /** Son taslak okunamadı: boş form açılır, durum satırında bildirilir. */
+  draftUnavailable?: boolean;
+}) {
   const t = useTranslations("Content.editor");
-  const tLocale = useTranslations("Content.locale");
+  const tFilters = useTranslations("Content.filters");
   const uiLocale = useLocale() as ContentLocale;
   const router = useRouter();
-  const params = useSearchParams();
   const issueText = useIssueText();
   const imageAlt = useImageAlt();
   const authorLabel = useAuthorLabel();
   const dateLabels = useDateLabels();
-  const tabsId = useId();
-  const summaryRef = useRef<HTMLDivElement>(null);
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const { categories } = useCategories();
 
   const [baseline, setBaseline] = useState<EditorBaseline | null>(initialBaseline);
   const [draft, setDraft] = useState<EditorDraft>(() => draftFrom(initialBaseline, initialType, uiLocale));
-  const [activeLocale, setActiveLocale] = useState<ContentLocale>(draft.defaultLocale);
   const [showIssues, setShowIssues] = useState(false);
   const [publishIntent, setPublishIntent] = useState(false);
   const [step, setStep] = useState<SaveStep | null>(null);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
-  const [notice, setNotice] = useState<string | null>(params.get("saved") === "1" ? t("saved") : null);
-  const [featureAfterPublish, setFeatureAfterPublish] = useState(false);
+  const [notice, setNotice] = useState<string | null>(
+    initialBaseline && initialBaseline.detail.status === "DRAFT" && mode !== "edit" ? t("draftRestored") : null
+  );
+  // Son taslak okunamadıysa bir kez gösterilen uyarı (başarı bildirimi gibi görünmez); ilk kayıtla kalkar.
+  const [draftWarning, setDraftWarning] = useState(draftUnavailable);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const removeDraft = useAction(deleteContent);
   const leaving = useRef(false);
+  const savingRef = useRef(false);
 
   const detail = baseline?.detail ?? null;
   const published = detail?.status === "PUBLISHED";
-  const isNew = detail === null;
+  const savedDraft = detail?.status === "DRAFT";
   const saving = step !== null;
   const dirty = isDirty(draft, baseline);
-  const second = otherLocale(draft.defaultLocale);
   const isAdmin = viewer.isAdmin;
 
   const games = useGames([draft.gameId || null]);
   const authors = useAuthors([viewer.accountId]);
 
-  // Kaydedilmemiş değişiklik varken sekme kapatma / yenileme uyarısı.
+  // Kaydedilmemiş değişiklik varken sekme kapatma / yenileme uyarısı (değişiklikler otomatik kaydedilmez).
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -283,8 +398,10 @@ function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: Edi
   });
   useEffect(() => () => pendingRef.current.forEach(releasePendingImage), []);
 
-  function update(change: Partial<EditorDraft>) {
-    setDraft((previous) => ({ ...previous, ...change }));
+  // Bütün güncellemeler önceki duruma göre yapılır: geri çağrılar taslak metnine bağlı değildir, bu yüzden yazarken görsel,
+  // kategori ve oyun alanları yeniden çizilmez (React Compiler bileşen ve geri çağrıları önbelleğe alır).
+  function update(change: Partial<EditorDraft> | ((previous: EditorDraft) => Partial<EditorDraft>)) {
+    setDraft((previous) => ({ ...previous, ...(typeof change === "function" ? change(previous) : change) }));
     setNotice(null);
   }
 
@@ -294,29 +411,48 @@ function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: Edi
   }
 
   function updateSource(key: string, change: Partial<SourceDraft>) {
-    update({ sources: draft.sources.map((source) => (source.key === key ? { ...source, ...change } : source)) });
+    update((previous) => ({ sources: previous.sources.map((source) => (source.key === key ? { ...source, ...change } : source)) }));
   }
 
-  // Hatalar ilk gönderim denemesinden sonra canlı gösterilir; yayın kuralı yalnız yayın niyetinde (ya da yayındaki içerikte) uygulanır.
-  const issues = showIssues ? collectIssues(draft, publishIntent || published, isAdmin) : null;
+  const visibleRemote = (detail?.images ?? []).filter((image) => !draft.removedImageIds.includes(image.id));
+  const hasImage = visibleRemote.length + draft.pendingImages.length > 0;
+
+  // Hatalar ilk gönderim denemesinden sonra canlı gösterilir; yayın kuralı yalnız yayın niyetinde (ya da yayındaki içerikte).
+  const issues = showIssues ? collectIssues(draft, publishIntent || published, isAdmin, hasImage) : null;
+
+  function requestPublish() {
+    if (savingRef.current || leaving.current) return;
+    const checked = collectIssues(draft, true, isAdmin, hasImage);
+    setShowIssues(true);
+    setPublishIntent(true);
+    setFailure(null);
+    if (anyIssue(checked)) {
+      requestAnimationFrame(() => requestAnimationFrame(focusFirstInvalid));
+      return;
+    }
+    setConfirmPublish(true);
+  }
 
   async function submit(publish: boolean) {
-    if (saving) return;
-    const checked = collectIssues(draft, publish || published, isAdmin);
+    if (savingRef.current || leaving.current) return;
+    const checked = collectIssues(draft, publish || published, isAdmin, hasImage);
     setShowIssues(true);
     setPublishIntent(publish);
     setFailure(null);
     setNotice(null);
+    setDraftWarning(false);
     if (anyIssue(checked)) {
-      requestAnimationFrame(() => summaryRef.current?.focus());
+      // Genel hata kutusu yoktur: ilk hatalı alana kaydırılır ve odaklanılır (hata metni alanın altındadır).
+      requestAnimationFrame(() => requestAnimationFrame(focusFirstInvalid));
       return;
     }
+    savingRef.current = true;
     setStep("create");
     try {
       const id = await saveContent(draft, baseline, {
         isAdmin,
         publish,
-        featureAfterPublish,
+        featureAfterPublish: false,
         onStep: setStep,
         onImageDone: ({ uploadedKey, deletedId }) =>
           setDraft((previous) => {
@@ -330,23 +466,25 @@ function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: Edi
           })
       });
       leaving.current = true;
-      if (publish) {
-        router.push({ pathname: "/news/[contentId]", params: { contentId: id } });
+      if (publish || published) {
+        if (onPublished) {
+          onPublished(id);
+          return;
+        }
+        router.push(publish && (draft.type === "NEWS" || simpleAnnouncement) ? "/community/news" : { pathname: "/community/news/[contentId]", params: { contentId: id } });
         return;
       }
-      if (isNew) {
-        router.replace({ pathname: "/news/edit/[contentId]", params: { contentId: id }, query: { saved: "1" } });
-        return;
-      }
+      // "Taslak oluştur": aynı sayfada kalınır; sunucu hâli yeniden okunur ve sonraki kayıt aynı taslağı günceller.
       const next = await loadBaseline(id);
       leaving.current = false;
       setBaseline(next);
       setDraft(draftFrom(next, next.detail.type, uiLocale));
       setShowIssues(false);
       setPublishIntent(false);
-      setNotice(t("saved"));
+      setNotice(t("draftSaved"));
     } catch (error) {
       leaving.current = false;
+      setStep(null);
       const failed = error instanceof SaveFailure ? error : new SaveFailure("text", error, baseline?.detail.id ?? null);
       setFailure(failed);
       // Kısmen yazılmış içerik: sunucu hâli yeniden okunur ki tekrar denemede yalnız kalan adımlar gönderilsin (yeniden oluşturulmaz).
@@ -358,447 +496,327 @@ function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: Edi
         }
       }
     } finally {
+      savingRef.current = false;
       setStep(null);
     }
   }
 
-  const visibleRemote = (detail?.images ?? []).filter((image) => !draft.removedImageIds.includes(image.id));
+  async function onDeleteDraft() {
+    if (!detail) return;
+    const result = await removeDraft.run(detail.id);
+    if (result.ok) {
+      leaving.current = true;
+      setConfirmDelete(false);
+      onDraftDeleted();
+    }
+  }
+
   const categoryLimit = LIMITS.categories - (draft.campaign.enabled ? 1 : 0);
-  // Konu ve platform aynı kategori listesinden gelir (tek sınır, tek doğrulama); yalnız seçim iki ayrı alanda yapılır.
-  const kindOf = (code: string) => categories.find((category) => category.code === code)?.kind;
-  const categoryOptions = (kind: CategoryKind) =>
+  const known = new Set(categories.map((category) => category.code));
+  const categoryOptions = CATEGORY_KINDS.flatMap((kind) =>
     categories
       .filter((category) => category.kind === kind && category.code !== CAMPAIGN_CATEGORY)
       .map((category) => ({
         value: category.code,
         label: categoryLabel(category, uiLocale),
+        group: tFilters(`group.${kind}`),
         disabled: !draft.categories.includes(category.code) && draft.categories.length >= categoryLimit
-      }));
-  const selectedOfKind = (kind: CategoryKind) => draft.categories.filter((code) => kindOf(code) === kind);
-  // Kartlarda ilk kategori rozet olarak görünür; konu önce gelsin diye sıra konu → platform → (bilinmeyen kod) korunur.
-  const setCategories = (kind: CategoryKind, value: string[]) => {
-    const topics = kind === "TOPIC" ? value : selectedOfKind("TOPIC");
-    const platforms = kind === "PLATFORM" ? value : selectedOfKind("PLATFORM");
-    const other = draft.categories.filter((code) => kindOf(code) === undefined);
-    update({ categories: [...topics, ...platforms, ...other] });
-  };
+      }))
+  );
   const categoryNames = draft.categories.flatMap((code) => {
     const category = categories.find((item) => item.code === code);
     return category ? [categoryLabel(category, uiLocale)] : [];
   });
-  const firstRemote = visibleRemote[0];
-  const firstPending = draft.pendingImages[0];
   const game = games(draft.gameId || null);
-  const previewText = draft.texts[activeLocale];
+  const author = authors(viewer.accountId);
+  // Önizleme ertelenmiş metinle çizilir: hızlı yazarken giriş alanı önce güncellenir, önizleme boşta yetişir.
+  const previewText = useDeferredValue(draft.texts[draft.defaultLocale]);
 
-  function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") return;
-    event.preventDefault();
-    // Sekme sırası [ana dil, çeviri]: Home ilk, End son sekmeye gider; iki sekmede oklar diğerine geçer.
-    const target = event.key === "Home" ? draft.defaultLocale : event.key === "End" ? second : otherLocale(activeLocale);
-    setActiveLocale(target);
-    requestAnimationFrame(() => document.getElementById(`${tabsId}-tab-${target}`)?.focus());
+  /** Formdaki ilk hatalı alan (DOM sırası): görünür alana kaydırılır ve odaklanılır. */
+  function focusFirstInvalid() {
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]');
+    if (!target) return;
+    const focusable = target.matches("input, textarea, button") ? target : target.querySelector<HTMLElement>("input, textarea, button");
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    (focusable ?? target).focus({ preventScroll: true });
   }
 
-  function focusField(locale: ContentLocale | null, fieldId: string) {
-    if (locale) setActiveLocale(locale);
-    requestAnimationFrame(() => document.getElementById(fieldId)?.focus());
-  }
+  const issueMin = (field: keyof LocaleText) => (field === "title" ? LIMITS.publishTitleMin : LIMITS.publishBodyMin);
+  const textIssue = (locale: ContentLocale, field: keyof LocaleText) => issueText(issues?.texts[locale][field], { max: LIMITS[field], min: issueMin(field) });
 
-  const summaryItems: Array<{ key: string; text: string; locale: ContentLocale | null; field: string }> = [];
-  if (issues) {
-    for (const locale of [draft.defaultLocale, second]) {
-      for (const field of ["title", "summary", "body"] as const) {
-        const issue = issues.texts[locale][field];
-        if (issue) {
-          summaryItems.push({
-            key: `${locale}-${field}`,
-            locale,
-            field: `${field}-${locale}`,
-            text: `${tLocale(locale)} · ${t(`fields.${field}`)}: ${issueText(issue, { max: LIMITS[field], min: field === "title" ? LIMITS.publishTitleMin : LIMITS.publishBodyMin })}`
-          });
-        }
-      }
-    }
-    if (issues.categories) summaryItems.push({ key: "categories", locale: null, field: "content-categories", text: t("categoriesTooMany", { max: categoryLimit }) });
-    if (issues.altText) summaryItems.push({ key: "alt", locale: null, field: "images-title", text: t("altInvalid") });
-    for (const source of draft.sources) {
-      if (issues.sources[source.key]) summaryItems.push({ key: source.key, locale: null, field: `${source.key}-title`, text: t("sourceInvalid") });
-    }
-    if (hasIssues(issues.campaign)) summaryItems.push({ key: "campaign", locale: null, field: "campaign-ends", text: t("campaignInvalid") });
-  }
+  const locale = draft.defaultLocale;
+  const text = draft.texts[locale];
 
-  const textIssue = (locale: ContentLocale, field: keyof LocaleText) => {
-    const issue = issues?.texts[locale][field];
-    return issueText(issue, { max: LIMITS[field], min: field === "title" ? LIMITS.publishTitleMin : LIMITS.publishBodyMin });
-  };
+  const cancelHref = embedded || simpleAnnouncement ? null : "/community/news";
+  const statusLine = saving ? null : notice ? null : dirty ? t("unsaved") : savedDraft ? t("draftUpToDate") : published ? t("upToDate") : t("notSavedYet");
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
       <form
+        ref={formRef}
         noValidate
-        className="min-w-0 space-y-6"
+        className="ltz-content-form min-w-0 overflow-hidden rounded-2xl border border-border bg-surface"
         aria-busy={saving}
         onSubmit={(event) => {
           event.preventDefault();
           void submit(false);
         }}
       >
-        {summaryItems.length > 0 ? (
-          <div ref={summaryRef} tabIndex={-1} role="alert" aria-labelledby="issue-summary-title" className={cn(panel, "border-s-2 border-s-primary p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus")}>
-            <h2 id="issue-summary-title" className="font-display font-semibold text-text-primary">
-              {t("issueSummary", { count: summaryItems.length })}
-            </h2>
-            <ul className="mt-2 space-y-1 text-sm">
-              {summaryItems.map((item) => (
-                <li key={item.key}>
-                  <a
-                    href={`#${item.field}`}
-                    className="text-brand-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      focusField(item.locale, item.field);
-                    }}
-                  >
-                    {item.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        <Section id="basics" icon="fileText" title={t("sections.basics")} description={isNew ? t("sections.basicsNew") : t("sections.basicsEdit")}>
-          {isNew && draft.type !== "ANNOUNCEMENT" ? (
-            <OptionGroup<ContentType>
-              legend={t("type.label")}
-              name="content-type"
-              value={draft.type}
-              onChange={(type) => update({ type })}
-              disabled={saving}
-              options={[
-                { value: "NEWS", label: t("type.NEWS"), hint: t("type.NEWSHint"), leading: <Icon name="newspaper" className="size-5" /> },
-                { value: "USER_CONTENT", label: t("type.USER_CONTENT"), hint: t("type.USER_CONTENTHint"), leading: <Icon name="pencil" className="size-5" /> }
-              ]}
-            />
-          ) : (
+        <div aria-hidden="true" className="h-1 bg-primary" />
+        <div className="space-y-6 p-4 sm:p-6">
+          {!simpleAnnouncement && (draft.type === "ANNOUNCEMENT" || detail) ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              <TypeBadge type={draft.type} />
+              {draft.type === "ANNOUNCEMENT" ? <TypeBadge type={draft.type} /> : null}
               {detail ? <StatusBadge status={detail.status} /> : null}
-              {!isNew ? <span>{t("type.fixed")}</span> : null}
             </div>
-          )}
-          {isNew ? (
-            <OptionGroup<ContentLocale>
-              legend={t("defaultLocale")}
-              name="content-default-locale"
-              value={draft.defaultLocale}
-              disabled={saving}
-              note={t("defaultLocaleHint")}
-              onChange={(locale) => {
-                update({ defaultLocale: locale });
-                setActiveLocale(locale);
-              }}
-              options={CONTENT_LOCALES.map((locale) => ({
-                value: locale,
-                label: tLocale(locale),
-                hint: t(`localeOption.${locale}`),
-                leading: <span className="font-display text-sm font-bold uppercase">{locale}</span>
-              }))}
-            />
-          ) : (
-            <p className="text-sm text-text-secondary">{t("defaultLocaleFixed", { locale: tLocale(draft.defaultLocale) })}</p>
-          )}
-        </Section>
+          ) : null}
 
-        <Section id="text" icon="pencil" title={t("sections.text")} description={t("sections.textDescription")}>
-          <div role="tablist" aria-label={t("localeTabs")} className="flex gap-1 border-b border-border">
-            {[draft.defaultLocale, second].map((locale) => {
-              const selected = activeLocale === locale;
-              const hasError = issues ? hasIssues(issues.texts[locale]) : false;
-              return (
-                <button
-                  key={locale}
-                  id={`${tabsId}-tab-${locale}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls={`${tabsId}-panel-${locale}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setActiveLocale(locale)}
-                  onKeyDown={onTabKey}
-                  className={cn(
-                    "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-                    selected ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"
-                  )}
-                >
-                  {tLocale(locale)}
-                  <span className="text-xs font-normal text-text-secondary">{locale === draft.defaultLocale ? t("primaryTag") : t("translationTag")}</span>
-                  {hasError ? (
-                    <>
-                      <Icon name="info" className="size-4 text-brand-text" />
-                      <span className="sr-only">{t("tabHasIssues")}</span>
-                    </>
-                  ) : null}
+          {!simpleAnnouncement ? <FormSection id="classification" title={t("sections.classification")}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="min-w-0">
+                <label id={`${formId}-categories-label`} className="mb-1.5 block text-sm font-medium text-text-primary">
+                  {t("categories")}
+                </label>
+                <div data-invalid={issues?.categories ? "true" : undefined} className={cn("rounded-xl", issues?.categories && "ring-1 ring-primary")}>
+                <MultiSelect
+                  id={`${formId}-categories`}
+                  aria-labelledby={`${formId}-categories-label`}
+                  options={categoryOptions}
+                  value={draft.categories.filter((code) => known.has(code))}
+                  disabled={saving}
+                  placeholder={t("categoriesPlaceholder")}
+                  aria-describedby={issues?.categories ? `${formId}-categories-error` : undefined}
+                  onChange={(value) => update((previous) => ({ categories: [...value, ...previous.categories.filter((code) => !known.has(code))] }))}
+                />
+                </div>
+                {issues?.categories ? <FieldError id={`${formId}-categories-error`}>{t("categoriesTooMany", { max: categoryLimit })}</FieldError> : null}
+              </div>
+              <div className="min-w-0">
+                <GamePicker label={t("game")} value={draft.gameId} onChange={(gameId) => update({ gameId })} disabled={saving} />
+              </div>
+            </div>
+          </FormSection> : null}
+
+          <FormSection id="text" title={t("sections.text")}>
+            <div lang={locale} className="space-y-4">
+              <TextField
+                id={`title-${locale}`}
+                lang={locale}
+                label={t("fields.title")}
+                value={text.title}
+                max={LIMITS.title}
+                required
+                disabled={saving}
+                error={textIssue(locale, "title")}
+                onChange={(next) => updateText(locale, "title", next)}
+              />
+              {!simpleAnnouncement ? <TextAreaField
+                id={`summary-${locale}`}
+                lang={locale}
+                label={t("fields.summary")}
+                value={text.summary}
+                max={LIMITS.summary}
+                optional
+                disabled={saving}
+                error={textIssue(locale, "summary")}
+                onChange={(next) => updateText(locale, "summary", next)}
+              /> : null}
+              <NewsBodyField
+                id={`body-${locale}`}
+                lang={locale}
+                label={simpleAnnouncement ? t("fields.announcementBody") : t("fields.body")}
+                value={text.body}
+                max={LIMITS.body}
+                required={!hasImage}
+                disabled={saving}
+                placeholder={t("body.placeholder")}
+                error={textIssue(locale, "body")}
+                onChange={(next) => updateText(locale, "body", next)}
+              />
+            </div>
+          </FormSection>
+
+          <FormSection id="images" title={t("sections.images")}>
+            <ImageManager
+              title={text.title}
+              hideRights={simpleAnnouncement}
+              remote={visibleRemote}
+              pending={draft.pendingImages}
+              disabled={saving}
+              onAdd={(added) => update((previous) => ({ pendingImages: [...previous.pendingImages, ...added] }))}
+              onRemoveRemote={(imageId) => update((previous) => ({ removedImageIds: [...previous.removedImageIds, imageId] }))}
+              onRemovePending={(key) =>
+                update((previous) => {
+                  const image = previous.pendingImages.find((item) => item.key === key);
+                  if (image) releasePendingImage(image);
+                  return { pendingImages: previous.pendingImages.filter((item) => item.key !== key) };
+                })
+              }
+            />
+            {draft.removedImageIds.length > 0 ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+                {t("imagesRemoved", { count: draft.removedImageIds.length })}
+                <button type="button" className={cn(buttonClass("ghost", "sm"), "rounded-full")} disabled={saving} onClick={() => update({ removedImageIds: [] })}>
+                  {t("undoRemove")}
                 </button>
-              );
-            })}
-          </div>
-          {[draft.defaultLocale, second].map((locale) => {
-            const primary = locale === draft.defaultLocale;
-            const value = draft.texts[locale];
-            return (
-              <div key={locale} id={`${tabsId}-panel-${locale}`} role="tabpanel" aria-labelledby={`${tabsId}-tab-${locale}`} hidden={activeLocale !== locale} className="space-y-5">
-                {!primary ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface-elevated px-3 py-2 text-sm text-text-secondary">
-                    <p>{t("translationHint")}</p>
-                    {!isBlankText(value) ? (
-                      <button type="button" className={buttonClass("ghost", "sm")} disabled={saving} onClick={() => update({ texts: { ...draft.texts, [locale]: { ...EMPTY_TEXT } } })}>
-                        <Icon name="trash" className="size-4" />
-                        {t("clearTranslation")}
-                      </button>
-                    ) : null}
+              </p>
+            ) : null}
+          </FormSection>
+
+          {!simpleAnnouncement ? <FormSection id="sources" title={t("sections.sources")}>
+            <div className="max-w-sm">
+              <label htmlFor="source-publication-date" className="mb-1.5 block text-sm font-medium text-text-primary">
+                {t("sourceDate")} <span className="text-xs font-normal text-text-secondary">({t("optional")})</span>
+              </label>
+              <DatePicker
+                id="source-publication-date"
+                labels={dateLabels}
+                value={draft.sourcePublicationDate}
+                max={todayIso()}
+                disabled={saving}
+                invalid={issues?.sourcePublicationDate || undefined}
+                describedBy={issues?.sourcePublicationDate ? "source-publication-date-error" : undefined}
+                className="rounded-xl bg-background"
+                onValueChange={(sourcePublicationDate) => update({ sourcePublicationDate })}
+              />
+              {issues?.sourcePublicationDate ? <FieldError id="source-publication-date-error">{t("sourceDateFuture")}</FieldError> : null}
+            </div>
+            {/* Kaynak alanları her zaman açık ve görünür; boş bırakılan satır yayımı engellemez (kaydedilmez). */}
+            {draft.sources.length > 0 ? (
+              <ul className="space-y-3">
+                {draft.sources.map((source, index) => {
+                  const issue = issues?.sources[source.key];
+                  // Tek ve boş satırda "kaldır" gösterilmez; son dolu satır kaldırılınca alanlar boş bir satırla görünür kalır.
+                  const removable = draft.sources.length > 1 || !isBlankSource(source);
+                  return (
+                    <li key={source.key}>
+                      <div className="space-y-2">
+                        <div className="flex min-h-9 items-center justify-between gap-3">
+                          <p aria-hidden="true" className="text-xs font-semibold text-text-secondary">
+                            {t("sourceLegend", { index: index + 1 })}
+                          </p>
+                          {removable ? (
+                            <button
+                              type="button"
+                              className={cn(buttonClass("ghost", "sm"), "min-h-9 rounded-full text-xs")}
+                              disabled={saving}
+                              onClick={() =>
+                                update((previous) => {
+                                  const rest = previous.sources.filter((item) => item.key !== source.key);
+                                  return { sources: withVisibleSource(rest) };
+                                })
+                              }
+                            >
+                              <Icon name="trash" className="size-4" />
+                              {t("removeSource", { index: index + 1 })}
+                            </button>
+                          ) : null}
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <TextField
+                            id={`${source.key}-title`}
+                            label={t("sourceTitle")}
+                            value={source.title}
+                            max={LIMITS.sourceTitle}
+                            optional
+                            disabled={saving}
+                            error={issue?.title ? issueText(issue.title, { max: LIMITS.sourceTitle }) : null}
+                            onChange={(title) => updateSource(source.key, { title })}
+                          />
+                          <TextField
+                            id={`${source.key}-url`}
+                            label={t("sourceUrl")}
+                            type="url"
+                            value={source.url}
+                            max={LIMITS.sourceUrl}
+                            optional
+                            disabled={saving}
+                            placeholder="https://"
+                            error={issue?.url ? t(`sourceUrlIssue.${issue.url}`, { max: LIMITS.sourceUrl }) : null}
+                            onChange={(url) => updateSource(source.key, { url })}
+                          />
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {draft.sources.length < LIMITS.sources ? (
+              <button type="button" className={cn(buttonClass("secondary", "sm"), "min-h-10 rounded-full px-4")} disabled={saving} onClick={() => update((previous) => ({ sources: [...previous.sources, blankSource()] }))}>
+                <Icon name="plus" className="size-4" />
+                {t("addSource")}
+              </button>
+            ) : null}
+          </FormSection> : null}
+
+          {isAdmin && draft.type === "ANNOUNCEMENT" && !simpleAnnouncement ? (
+            <FormSection id="admin" title={t("sections.admin")} hint={t("sections.adminDescription")}>
+              {draft.type === "ANNOUNCEMENT" ? <EventPicker value={draft.eventId} onChange={(eventId) => update({ eventId })} disabled={saving} /> : null}
+              <div className="space-y-4 rounded-2xl border border-border p-4">
+                <Checkbox
+                  label={t("campaign.enable")}
+                  hint={t("campaign.hint")}
+                  checked={draft.campaign.enabled}
+                  disabled={saving}
+                  onChange={(event) => update((previous) => ({ campaign: { ...previous.campaign, enabled: event.target.checked } }))}
+                />
+                {draft.campaign.enabled ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="campaign-starts" className="mb-1.5 block text-sm font-medium text-text-primary">
+                        {t("campaign.startsAt")} <span className="text-xs font-normal text-text-secondary">({t("optional")})</span>
+                      </label>
+                      <DateTimePicker
+                        id="campaign-starts"
+                        labels={dateLabels}
+                        defaultValue={draft.campaign.startsAt}
+                        defaultTime="00:00"
+                        disabled={saving}
+                        invalid={issues?.campaign.startsAt ? true : undefined}
+                        describedBy={issues?.campaign.startsAt ? "campaign-starts-error" : undefined}
+                        onValueChange={(startsAt) => update((previous) => ({ campaign: { ...previous.campaign, startsAt } }))}
+                      />
+                      {issues?.campaign.startsAt ? <FieldError id="campaign-starts-error">{t("campaign.afterEnd")}</FieldError> : null}
+                    </div>
+                    <div>
+                      <label htmlFor="campaign-ends" className="mb-1.5 block text-sm font-medium text-text-primary">
+                        {t("campaign.endsAt")}
+                        <span aria-hidden="true" className="text-brand-text">
+                          {" "}*
+                        </span>
+                      </label>
+                      <DateTimePicker
+                        id="campaign-ends"
+                        labels={dateLabels}
+                        defaultValue={draft.campaign.endsAt}
+                        min={todayIso()}
+                        disabled={saving}
+                        invalid={issues?.campaign.endsAt ? true : undefined}
+                        describedBy={issues?.campaign.endsAt ? "campaign-ends-error" : undefined}
+                        onValueChange={(endsAt) => update((previous) => ({ campaign: { ...previous.campaign, endsAt } }))}
+                      />
+                      {issues?.campaign.endsAt ? <FieldError id="campaign-ends-error">{t(`campaign.${issues.campaign.endsAt}`)}</FieldError> : null}
+                    </div>
                   </div>
                 ) : null}
-                <TextField
-                  id={`title-${locale}`}
-                  lang={locale}
-                  label={t("fields.title")}
-                  value={value.title}
-                  max={LIMITS.title}
-                  required={primary}
-                  optional={!primary}
-                  disabled={saving}
-                  error={textIssue(locale, "title")}
-                  hint={t("titleHint", { min: LIMITS.publishTitleMin, max: LIMITS.title })}
-                  onChange={(next) => updateText(locale, "title", next)}
-                />
-                <TextAreaField
-                  id={`summary-${locale}`}
-                  lang={locale}
-                  label={t("fields.summary")}
-                  value={value.summary}
-                  max={LIMITS.summary}
-                  optional
-                  disabled={saving}
-                  error={textIssue(locale, "summary")}
-                  hint={t("summaryHint")}
-                  onChange={(next) => updateText(locale, "summary", next)}
-                />
-                <BodyEditor
-                  id={`body-${locale}`}
-                  lang={locale}
-                  label={t("fields.body")}
-                  value={value.body}
-                  max={LIMITS.body}
-                  disabled={saving}
-                  error={textIssue(locale, "body")}
-                  hint={t("bodyHint", { min: LIMITS.publishBodyMin })}
-                  onChange={(next) => updateText(locale, "body", next)}
-                />
               </div>
-            );
-          })}
-        </Section>
-
-        <Section id="images" icon="image" title={t("sections.images")} description={t("sections.imagesDescription")}>
-          <ImageManager
-            title={draft.texts[draft.defaultLocale].title}
-            remote={visibleRemote}
-            pending={draft.pendingImages}
-            disabled={saving}
-            onAdd={(added) => update({ pendingImages: [...draft.pendingImages, ...added] })}
-            onRemoveRemote={(imageId) => update({ removedImageIds: [...draft.removedImageIds, imageId] })}
-            onRemovePending={(key) => {
-              const image = draft.pendingImages.find((item) => item.key === key);
-              if (image) releasePendingImage(image);
-              update({ pendingImages: draft.pendingImages.filter((item) => item.key !== key) });
-            }}
-            onAlt={(key, locale, value) =>
-              update({
-                pendingImages: draft.pendingImages.map((image) => (image.key === key ? { ...image, [locale === "tr" ? "altTr" : "altEn"]: value } : image))
-              })
-            }
-          />
-          {draft.removedImageIds.length > 0 ? (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              {t("imagesRemoved", { count: draft.removedImageIds.length })}
-              <button type="button" className={buttonClass("ghost", "sm")} disabled={saving} onClick={() => update({ removedImageIds: [] })}>
-                {t("undoRemove")}
-              </button>
-            </p>
+            </FormSection>
           ) : null}
-        </Section>
+        </div>
 
-        <Section id="classification" icon="tag" title={t("sections.classification")}>
-          <fieldset className="min-w-0" aria-describedby="content-categories-hint">
-            <legend className="mb-2 text-sm font-medium text-text-primary">{t("categories")}</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  { kind: "TOPIC", id: "content-categories", label: t("categoryTopic"), placeholder: t("categoryTopicPlaceholder") },
-                  { kind: "PLATFORM", id: "content-platforms", label: t("categoryPlatform"), placeholder: t("categoryPlatformPlaceholder") }
-                ] as const
-              ).map((field) => (
-                <div key={field.kind} className="min-w-0">
-                  <label id={`${field.id}-label`} className="mb-1.5 block text-xs font-semibold text-text-secondary">
-                    {field.label}
-                  </label>
-                  <MultiSelect
-                    id={field.id}
-                    aria-labelledby={`${field.id}-label`}
-                    aria-describedby="content-categories-hint"
-                    options={categoryOptions(field.kind)}
-                    value={selectedOfKind(field.kind)}
-                    disabled={saving}
-                    placeholder={field.placeholder}
-                    onChange={(value) => setCategories(field.kind, value)}
-                  />
-                </div>
-              ))}
-            </div>
-            <p id="content-categories-hint" className="mt-1.5 text-xs text-text-secondary">
-              {t("categoriesHint", { count: draft.categories.length, max: categoryLimit })}
-            </p>
-            {issues?.categories ? <FieldError id="content-categories-error">{t("categoriesTooMany", { max: categoryLimit })}</FieldError> : null}
-          </fieldset>
-          <GamePicker label={t("game")} value={draft.gameId} onChange={(gameId) => update({ gameId })} disabled={saving} />
-        </Section>
-
-        <Section id="sources" icon="share" title={t("sections.sources")} description={t("sections.sourcesDescription", { max: LIMITS.sources })}>
-          {draft.sources.length === 0 ? <p className="text-sm text-text-secondary">{t("sourcesEmpty")}</p> : null}
-          {draft.sources.map((source, index) => {
-            const issue = issues?.sources[source.key];
-            return (
-              <fieldset key={source.key} className="space-y-3 rounded-panel border border-border p-4">
-                <legend className="px-1 text-sm font-semibold text-text-primary">{t("sourceLegend", { index: index + 1 })}</legend>
-                <TextField
-                  id={`${source.key}-title`}
-                  label={t("sourceTitle")}
-                  value={source.title}
-                  max={LIMITS.sourceTitle}
-                  required
-                  disabled={saving}
-                  error={issue?.title ? issueText(issue.title, { max: LIMITS.sourceTitle }) : null}
-                  onChange={(title) => updateSource(source.key, { title })}
-                />
-                <TextField
-                  id={`${source.key}-url`}
-                  label={t("sourceUrl")}
-                  type="url"
-                  value={source.url}
-                  max={LIMITS.sourceUrl}
-                  required
-                  disabled={saving}
-                  placeholder="https://"
-                  hint={t("sourceUrlHint")}
-                  error={issue?.url ? t(`sourceUrlIssue.${issue.url}`, { max: LIMITS.sourceUrl }) : null}
-                  onChange={(url) => updateSource(source.key, { url })}
-                />
-                <div className="max-w-xs">
-                  <label htmlFor={`${source.key}-date`} className="mb-1.5 block text-sm font-medium text-text-primary">
-                    {t("sourceDate")} <span className="text-xs font-normal text-text-secondary">({t("optional")})</span>
-                  </label>
-                  <DatePicker
-                    id={`${source.key}-date`}
-                    labels={dateLabels}
-                    value={source.date}
-                    max={todayIso()}
-                    disabled={saving}
-                    invalid={issue?.date ? true : undefined}
-                    describedBy={issue?.date ? `${source.key}-date-error` : undefined}
-                    onValueChange={(date) => updateSource(source.key, { date })}
-                  />
-                  {issue?.date ? <FieldError id={`${source.key}-date-error`}>{t("sourceDateFuture")}</FieldError> : null}
-                </div>
-                <button type="button" className={buttonClass("ghost", "sm")} disabled={saving} onClick={() => update({ sources: draft.sources.filter((item) => item.key !== source.key) })}>
-                  <Icon name="trash" className="size-4" />
-                  {t("removeSource", { index: index + 1 })}
-                </button>
-              </fieldset>
-            );
-          })}
-          {draft.sources.length < LIMITS.sources ? (
-            <button type="button" className={buttonClass("secondary", "sm")} disabled={saving} onClick={() => update({ sources: [...draft.sources, { key: sourceKey(), title: "", url: "", date: "" }] })}>
-              <Icon name="plus" className="size-4" />
-              {t("addSource")}
-            </button>
-          ) : (
-            <p className="text-xs text-text-secondary">{t("sourcesFull", { max: LIMITS.sources })}</p>
-          )}
-        </Section>
-
-        {isAdmin ? (
-          <Section id="admin" icon="shield" title={t("sections.admin")} description={t("sections.adminDescription")}>
-            {draft.type === "ANNOUNCEMENT" ? <EventPicker value={draft.eventId} onChange={(eventId) => update({ eventId })} disabled={saving} /> : null}
-            <div className="space-y-4 rounded-panel border border-border p-4">
-              <Checkbox
-                label={t("campaign.enable")}
-                hint={t("campaign.hint")}
-                checked={draft.campaign.enabled}
-                disabled={saving}
-                onChange={(event) => update({ campaign: { ...draft.campaign, enabled: event.target.checked } })}
-              />
-              {draft.campaign.enabled ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="campaign-starts" className="mb-1.5 block text-sm font-medium text-text-primary">
-                      {t("campaign.startsAt")} <span className="text-xs font-normal text-text-secondary">({t("optional")})</span>
-                    </label>
-                    <DateTimePicker
-                      id="campaign-starts"
-                      labels={dateLabels}
-                      defaultValue={draft.campaign.startsAt}
-                      defaultTime="00:00"
-                      disabled={saving}
-                      invalid={issues?.campaign.startsAt ? true : undefined}
-                      describedBy={issues?.campaign.startsAt ? "campaign-starts-error" : undefined}
-                      onValueChange={(startsAt) => update({ campaign: { ...draft.campaign, startsAt } })}
-                    />
-                    {issues?.campaign.startsAt ? <FieldError id="campaign-starts-error">{t("campaign.afterEnd")}</FieldError> : null}
-                  </div>
-                  <div>
-                    <label htmlFor="campaign-ends" className="mb-1.5 block text-sm font-medium text-text-primary">
-                      {t("campaign.endsAt")}
-                      <span aria-hidden="true" className="text-brand-text">
-                        {" "}*
-                      </span>
-                    </label>
-                    <DateTimePicker
-                      id="campaign-ends"
-                      labels={dateLabels}
-                      defaultValue={draft.campaign.endsAt}
-                      min={todayIso()}
-                      disabled={saving}
-                      invalid={issues?.campaign.endsAt ? true : undefined}
-                      describedBy={issues?.campaign.endsAt ? "campaign-ends-error" : undefined}
-                      onValueChange={(endsAt) => update({ campaign: { ...draft.campaign, endsAt } })}
-                    />
-                    {issues?.campaign.endsAt ? <FieldError id="campaign-ends-error">{t(`campaign.${issues.campaign.endsAt}`)}</FieldError> : null}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            {!published ? (
-              <Checkbox
-                label={t("featureAfterPublish")}
-                hint={t("featureAfterPublishHint")}
-                checked={featureAfterPublish}
-                disabled={saving}
-                onChange={(event) => setFeatureAfterPublish(event.target.checked)}
-              />
-            ) : (
-              <p className="text-sm text-text-secondary">{t("featureOnDetail")}</p>
-            )}
-          </Section>
-        ) : null}
-
-        <div className={cn(panel, "sticky bottom-3 z-20 flex flex-col gap-3 p-4 shadow-float sm:flex-row sm:items-center sm:justify-between")}>
-          <div className="min-w-0 text-sm" aria-live="polite">
+        <div className="space-y-3 border-t border-border bg-surface-elevated/40 p-4 sm:px-6 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:bg-surface">
+          {!simpleAnnouncement ? <div className="min-w-0 text-xs" aria-live="polite">
             {saving ? (
               <p role="status" className="flex items-center gap-2 font-semibold text-text-primary">
                 <Icon name="refresh" className="size-4 motion-safe:animate-spin" />
                 {t(`steps.${step}`)}
+              </p>
+            ) : draftWarning ? (
+              <p role="status" className="flex items-center gap-2 font-semibold text-warning">
+                <Icon name="info" className="size-4" />
+                {t("draftUnavailable")}
               </p>
             ) : notice ? (
               <p role="status" className="flex items-center gap-2 font-semibold text-success">
@@ -806,56 +824,95 @@ function Editor({ initialBaseline, initialType, viewer }: { initialBaseline: Edi
                 {notice}
               </p>
             ) : (
-              <p className="text-text-secondary">{dirty ? t("unsaved") : isNew ? t("notSavedYet") : t("upToDate")}</p>
+              <p className="text-text-secondary">{statusLine}</p>
             )}
             {failure ? <ActionError error={failure.cause} operation={failure.operation} className="mt-2" /> : null}
             {failure?.contentId && initialBaseline === null ? <p className="mt-1 text-xs text-text-secondary">{t("partialSaved")}</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={detail ? { pathname: "/news/[contentId]", params: { contentId: detail.id } } : "/news/mine"}
-              className={buttonClass("ghost", "md")}
-            >
-              {t("cancel")}
-            </Link>
-            {!published ? (
-              <button type="submit" className={buttonClass("secondary", "md")} disabled={saving} aria-busy={saving}>
+          </div> : failure ? <ActionError error={failure.cause} operation={failure.operation} className="text-xs" /> : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {savedDraft && mode !== "edit" && !simpleAnnouncement ? (
+              <button type="button" className={cn(pill("ghost"), "me-auto text-text-secondary")} disabled={saving} onClick={() => setConfirmDelete(true)}>
+                <Icon name="trash" className="size-4" />
+                {t("deleteDraft")}
+              </button>
+            ) : null}
+            {cancelHref ? (
+              <Link href={detail && published ? { pathname: "/community/news/[contentId]", params: { contentId: detail.id } } : cancelHref} className={pill("ghost")}>
+                {t("cancel")}
+              </Link>
+            ) : null}
+            {!published && !simpleAnnouncement ? (
+              <button type="submit" className={pill("secondary")} disabled={saving} aria-busy={saving}>
                 <Icon name="fileText" className="size-4" />
-                {t("saveDraft")}
+                {t("createDraft")}
               </button>
             ) : null}
             <button
               type="button"
-              className={buttonClass("primary", "md")}
+              className={pill("primary")}
               disabled={saving || (published && !dirty)}
               aria-busy={saving}
-              onClick={() => void (published ? submit(false) : submit(true))}
+              onClick={() => { if ((draft.type === "NEWS" || simpleAnnouncement) && !published) requestPublish(); else void submit(!published); }}
             >
               <Icon name={published ? "check" : "send"} className="size-4" />
-              {published ? t("saveChanges") : draft.type === "ANNOUNCEMENT" ? t("publishAnnouncement") : t("publish")}
+              {published ? t("saveChanges") : simpleAnnouncement ? t("confirmPublishAction") : draft.type === "ANNOUNCEMENT" ? t("publishAnnouncement") : t("publish")}
             </button>
           </div>
         </div>
       </form>
 
       <aside aria-label={t("previewAside")} className="min-w-0 xl:sticky xl:top-24 xl:self-start">
-        <ContentPreview
+        <ContentPreview compact={simpleAnnouncement}
           model={{
             type: draft.type,
-            locale: activeLocale,
+            locale: draft.defaultLocale,
             text: previewText,
             categories: categoryNames,
-            coverSrc: firstRemote?.src ?? firstPending?.url ?? null,
-            coverAlt: firstRemote
-              ? imageAlt(firstRemote, previewText.title)
-              : imageAlt(firstPending ? { altTr: firstPending.altTr, altEn: firstPending.altEn } : null, previewText.title),
-            imageCount: visibleRemote.length + draft.pendingImages.length,
+            images: [
+              ...visibleRemote.map((image) => ({ key: image.id, src: image.src, alt: imageAlt(image, previewText.title) })),
+              ...draft.pendingImages.map((image) => ({
+                key: image.key,
+                src: image.url,
+                alt: imageAlt({ altTr: image.altTr, altEn: image.altEn }, previewText.title)
+              }))
+            ],
             gameTitle: game.state === "found" ? game.value.title : null,
-            authorName: authorLabel(authors(viewer.accountId))
+            authorId: viewer.accountId ?? "",
+            authorName: authorLabel(author),
+            avatarUrl: author.state === "found" ? author.value.avatarUrl : null
           }}
         />
-        <p className="mt-3 text-xs leading-5 text-text-secondary">{t("previewNote")}</p>
       </aside>
+
+      {confirmPublish ? (
+        <ConfirmDialog
+          title={t(simpleAnnouncement ? "confirmAnnouncementTitle" : "confirmPublishTitle")}
+          description={simpleAnnouncement ? undefined : t("confirmPublishDescription")}
+          confirmLabel={t("confirmPublishAction")}
+          cancelLabel={t("cancel")}
+          onConfirm={() => { setConfirmPublish(false); void submit(true); }}
+          onCancel={() => setConfirmPublish(false)}
+        />
+      ) : null}
+      {saving && publishIntent && (draft.type === "NEWS" || simpleAnnouncement) ? <NewsPublishOverlay announcement={simpleAnnouncement} /> : null}
+
+      {confirmDelete ? (
+        <ConfirmDialog
+          title={t("deleteDraftTitle")}
+          description={t("deleteDraftDescription")}
+          confirmLabel={removeDraft.pending ? t("deletingDraft") : t("deleteDraftConfirm")}
+          cancelLabel={t("cancel")}
+          tone="danger"
+          busy={removeDraft.pending}
+          onConfirm={onDeleteDraft}
+          onCancel={() => {
+            removeDraft.clearError();
+            setConfirmDelete(false);
+          }}
+        >
+          <ActionError error={removeDraft.error} operation="delete" className="mt-3" />
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

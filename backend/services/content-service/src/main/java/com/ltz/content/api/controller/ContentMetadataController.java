@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ltz.content.api.dto.request.LinkGameRequest;
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
+import com.ltz.content.api.dto.request.PublicationDateRequest;
 import com.ltz.content.api.dto.response.ContentResponse;
 import com.ltz.content.application.service.ContentMetadataService;
 
@@ -37,6 +38,12 @@ public class ContentMetadataController {
 	@PutMapping("/sources")
 	public ContentResponse replaceSources(@PathVariable UUID contentId, @Valid @RequestBody ReplaceSourcesRequest request) {
 		return metadataService.replaceSources(contentId, request);
+	}
+
+	@PutMapping("/publication-date")
+	public ContentResponse replacePublicationDate(@PathVariable UUID contentId,
+			@Valid @RequestBody PublicationDateRequest request) {
+		return metadataService.replacePublicationDate(contentId, request);
 	}
 
 	@PutMapping("/game")

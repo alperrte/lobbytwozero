@@ -1,0 +1,46 @@
+# Yalnız yerel geliştirme: sistemin bir bölümünü başlatmak için isteğe bağlı profiller (opt-in).
+# docker-compose.yml tek başına kullanıldığında hiçbir şey değişmez; pre-push sağlık kontrolü de yalnız ana dosyayı okur.
+#
+#   docker compose -p ltz-dev --env-file .env.dev \
+#     -f docker-compose.yml -f docker-compose.profiles.yml --profile dev-mail --profile catalog up -d
+#
+# Her profil kendi başına yeterlidir: çekirdeği (auth, user, mail, gateway) ve servislerin eşzamanlı çağırdığı eşleri içerir.
+# Kapsam dışı kalan çağrılar ertelenebilir: Game'in kimlik birleştirme ve puan eşitlemesi, Social'ın Community'ye engel olayları.
+# Recommendation dokuz servise eşzamanlı gider; bu yüzden performance içinde değil, kendi profilindedir.
+services:
+  auth-service:
+    profiles: [core, catalog, performance, recommendation, social, community]
+  user-service:
+    profiles: [core, catalog, performance, recommendation, social, community]
+  mail-service:
+    profiles: [core, catalog, performance, recommendation, social, community]
+  api-gateway:
+    profiles: [core, catalog, performance, recommendation, social, community]
+  game-service:
+    profiles: [catalog, performance, recommendation, social, community]
+  library-service:
+    profiles: [catalog, recommendation]
+  review-service:
+    profiles: [catalog, recommendation]
+  hardware-service:
+    profiles: [performance, recommendation]
+  performance-service:
+    profiles: [performance, recommendation]
+  recommendation-service:
+    profiles: [recommendation]
+  notification-service:
+    profiles: [recommendation, social, community]
+  social-service:
+    profiles: [recommendation, social]
+  messaging-service:
+    profiles: [social]
+  lfp-service:
+    profiles: [social]
+  event-service:
+    profiles: [recommendation, community]
+  community-service:
+    profiles: [community]
+  content-service:
+    profiles: [community]
+  admin-service:
+    profiles: [community]

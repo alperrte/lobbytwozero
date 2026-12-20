@@ -173,7 +173,7 @@ class HardwareChunkedUploadIntegrationTest extends PostgresIntegrationSupport {
         int status;
         try {
             status = client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
-        } catch (IOException closedWhileUploading) {
+        } catch (IOException _) {
             // Sunucu sınırı aşınca bağlantıyı keser; istemci 413 yerine kopma görebilir.
             status = CONNECTION_CLOSED;
         }

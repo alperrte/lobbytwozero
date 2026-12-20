@@ -123,12 +123,13 @@ class ContentProductDecisionsHttpIntegrationTest extends PostgreSqlIntegrationTe
 		assertThat(card).isNotNull();
 		assertThat(card.get("authorId").asString()).isEqualTo(author.toString());
 		assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "authorId", "type", "locale", "title", "summary",
-				"gameId", "categories", "coverImageUrl", "featured", "publishedAt", "eventId", "campaign", "coverImageAlt");
+				"gameId", "categories", "coverImageUrl", "featured", "publishedAt", "eventId", "campaign", "coverImageAlt", "interaction");
 		assertThat(detail.status()).isEqualTo(200);
 		assertThat(detail.body().get("authorId").asString()).isEqualTo(author.toString());
 		assertThat(detail.body().propertyNames()).containsExactlyInAnyOrder("id", "authorId", "type", "status", "locale",
 				"title", "summary", "body", "images", "createdAt", "updatedAt", "gameId", "categories", "sources",
-				"featured", "publishedAt", "availableLocales", "removedAt", "removalReason", "eventId", "campaign");
+				"featured", "publishedAt", "availableLocales", "removedAt", "removalReason", "eventId", "campaign",
+				"interaction", "sourcePublicationDate");
 		// Akış sayfası User Service toplu kart ucunun 50 kimlik sınırını aşamaz.
 		assertThat(call("GET", CONTENTS + "?limit=51", null, null).status()).isEqualTo(400);
 	}

@@ -84,6 +84,12 @@ export const pathnames = {
   "/community/forums/[forumId]/new": { tr: "/topluluk/forumlar/[forumId]/yeni-konu", en: "/community/forums/[forumId]/new" },
   "/community/posts/[postId]": { tr: "/topluluk/gonderi/[postId]", en: "/community/posts/[postId]" },
   "/community/users/[userId]": { tr: "/topluluk/oyuncu/[userId]", en: "/community/users/[userId]" },
+  // Haberler Topluluk'un sekmesidir (2026-12-19). Eski /news adresleri buralara kalıcı yönlenir.
+  "/community/news": { tr: "/topluluk/haberler", en: "/community/news" },
+  "/community/news/new": { tr: "/topluluk/haberler/paylas", en: "/community/news/new" },
+  "/community/news/announcements/new": { tr: "/topluluk/haberler/duyuru/paylas", en: "/community/news/announcements/new" },
+  "/community/news/edit/[contentId]": { tr: "/topluluk/haberler/duzenle/[contentId]", en: "/community/news/edit/[contentId]" },
+  "/community/news/[contentId]": { tr: "/topluluk/haberler/[contentId]", en: "/community/news/[contentId]" },
   "/events": { tr: "/etkinlikler", en: "/events" },
   "/events/calendar": { tr: "/etkinlikler/takvim", en: "/events/calendar" },
   "/events/mine": { tr: "/etkinlikler/katilimlarim", en: "/events/mine" },

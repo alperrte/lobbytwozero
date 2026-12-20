@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionOperations;
 import com.ltz.content.api.dto.request.ReplaceCategoriesRequest;
 import com.ltz.content.api.dto.request.ReplaceSourcesRequest;
 import com.ltz.content.api.dto.request.SourceRequest;
+import com.ltz.content.api.dto.request.PublicationDateRequest;
 import com.ltz.content.application.mapper.ContentMapper;
 import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.application.port.GameCatalogPort;
@@ -156,6 +157,47 @@ class ContentMetadataServiceTest {
 		assertThat(saved.getValue()).extracting(ContentSource::getSortOrder).containsExactly(0, 1);
 		assertThat(saved.getValue().get(0).getSourceDate()).isEqualTo(LocalDate.of(2026, 11, 1));
 		assertThat(saved.getValue().get(1).getSourceDate()).isNull();
+	}
+
+	@Test
+	void missingSourceLinksAreStoredAsNull() {
+		content(USER, ContentStatus.DRAFT);
+		service.replaceSources(CONTENT_ID, new ReplaceSourcesRequest(List.of(
+				source("Bağlantısız kaynak", null, null), source("Boş bağlantı", "", null))));
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<ContentSource>> saved = ArgumentCaptor.forClass(List.class);
+		verify(sourceRepository).saveAll(saved.capture());
+		assertThat(saved.getValue()).extracting(ContentSource::getUrl).containsExactly(null, null);
+	}
+
+	@Test
+	void linkOnlySourcesAreStoredAndEmptyRowsAreSkipped() {
+		content(USER, ContentStatus.DRAFT);
+		service.replaceSources(CONTENT_ID, new ReplaceSourcesRequest(List.of(
+				source(null, "https://example.org/news", null), source("  ", "  ", null))));
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<ContentSource>> saved = ArgumentCaptor.forClass(List.class);
+		verify(sourceRepository).saveAll(saved.capture());
+		assertThat(saved.getValue()).hasSize(1);
+		assertThat(saved.getValue().get(0).getTitle()).isNull();
+		assertThat(saved.getValue().get(0).getUrl()).isEqualTo("https://example.org/news");
+	}
+
+	@Test
+	void publicationDateBelongsToContent() {
+		Content content = content(USER, ContentStatus.DRAFT);
+		LocalDate date = LocalDate.of(2026, 12, 1);
+		service.replacePublicationDate(CONTENT_ID, new PublicationDateRequest(date));
+		assertThat(content.getSourcePublicationDate()).isEqualTo(date);
+		verify(contentRepository).save(content);
+	}
+
+	@Test
+	void aPublicationDateCanBeCleared() {
+		Content content = content(USER, ContentStatus.DRAFT);
+		content.setSourcePublicationDate(LocalDate.of(2026, 12, 1));
+		service.replacePublicationDate(CONTENT_ID, new PublicationDateRequest(null));
+		assertThat(content.getSourcePublicationDate()).isNull();
 	}
 
 	@Test

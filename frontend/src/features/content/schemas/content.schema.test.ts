@@ -60,11 +60,12 @@ describe("kaynak doğrulaması", () => {
     }
   });
 
-  it("ad, bağlantı ve gelecekteki tarihi denetler", () => {
-    const today = "2026-12-11";
-    expect(validateSource({ key: "k", title: "", url: "", date: "" }, today)).toEqual({ title: "required", url: "required" });
-    expect(validateSource({ key: "k", title: "Kaynak", url: "http://x.com", date: "2026-12-12" }, today)).toEqual({ url: "invalidUrl", date: "future" });
-    expect(validateSource({ key: "k", title: "Kaynak", url: "https://x.com", date: today }, today)).toEqual({});
+  it("boş kaynağı ve bağlantısız kaynağı kabul eder; girilen bağlantıyı ve tarihi denetler", () => {
+    expect(validateSource({ key: "k", title: "", url: "" })).toEqual({});
+    expect(validateSource({ key: "k", title: "Kaynak", url: "" })).toEqual({});
+    expect(validateSource({ key: "k", title: "", url: "https://x.com" })).toEqual({});
+    expect(validateSource({ key: "k", title: "Kaynak", url: "http://x.com" })).toEqual({ url: "invalidUrl" });
+    expect(validateSource({ key: "k", title: "Kaynak", url: "https://x.com" })).toEqual({});
   });
 
   it("todayIso yerel günü yyyy-mm-dd yazar", () => {

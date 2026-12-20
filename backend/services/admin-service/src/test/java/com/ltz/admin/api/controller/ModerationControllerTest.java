@@ -144,6 +144,56 @@ class ModerationControllerTest {
         verifyNoInteractions(moderation);
     }
 
+    @Test
+    void contentNewsReportBecomesANewsCaseFromTheContentSourceOnce() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        when(moderation.report(report.eventId(), report.reportId(), CommunityModeration.CONTENT_SOURCE, TargetType.NEWS,
+                report.postId(), report.authorId(), null, REPORTED_AT)).thenReturn(true, false);
+
+        mvc.perform(eventRequest("svc:content-service", report.contentBody("NEWS", null)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        mvc.perform(eventRequest("svc:content-service", report.contentBody("NEWS", null)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("DUPLICATE"));
+    }
+
+    @Test
+    void contentCommentReportCarriesItsNewsAsContext() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        UUID newsId = UUID.randomUUID();
+        when(moderation.report(report.eventId(), report.reportId(), CommunityModeration.CONTENT_SOURCE, TargetType.NEWS_COMMENT,
+                report.postId(), report.authorId(), newsId, REPORTED_AT)).thenReturn(true);
+
+        mvc.perform(eventRequest("svc:content-service", report.contentBody("NEWS_COMMENT", newsId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        verify(moderation).report(report.eventId(), report.reportId(), CommunityModeration.CONTENT_SOURCE, TargetType.NEWS_COMMENT,
+                report.postId(), report.authorId(), newsId, REPORTED_AT);
+    }
+
+    @Test
+    void contentCommentReportWithoutItsNewsIsRejectedAndUnknownContentTargetsAreIgnored() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+        mvc.perform(eventRequest("svc:content-service", report.contentBody("NEWS_COMMENT", null)))
+                .andExpect(status().isBadRequest());
+        // Community hedef türleri Content kaynağında geçerli değildir.
+        mvc.perform(eventRequest("svc:content-service", report.contentBody("POST", null)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("IGNORED"));
+        verifyNoInteractions(moderation);
+    }
+
+    @Test
+    void producerMustMatchTheCallingServiceIdentity() throws Exception {
+        var report = new ReportFixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+        // Community kimliği Content üreticisi gibi davranamaz; Content kimliği Community üreticisi gibi davranamaz.
+        mvc.perform(eventRequest("svc:community-service", report.contentBody("NEWS", null))).andExpect(status().isForbidden());
+        mvc.perform(eventRequest("svc:content-service", report.body("community-service", "ContentReported", "POST")))
+                .andExpect(status().isForbidden());
+        mvc.perform(eventRequest("svc:content-service", report.body("content-service", "NewsUpvoted", "NEWS")))
+                .andExpect(status().isUnprocessableContent());
+        verifyNoInteractions(moderation);
+    }
+
     private static MockHttpServletRequestBuilder eventRequest(String subject, String body) {
         return post(EVENTS).with(csrf()).with(jwt().jwt(token -> token.subject(subject))
                         .authorities(new SimpleGrantedAuthority("SCOPE_events:ingest")))
@@ -158,6 +208,17 @@ class ModerationControllerTest {
                     "targetId":"%s","targetAuthorId":"%s","reporterId":"%s","reason":"OTHER","reportedAt":"%s"}}
                     """.formatted(eventId, type, REPORTED_AT, producer, postId, reportId, targetType, postId,
                     authorId, UUID.randomUUID(), REPORTED_AT);
+        }
+
+        /** Content'in ContentReported v1 zarfı: hedef türü NEWS ya da NEWS_COMMENT; yorum raporunda haberin kimliği. */
+        String contentBody(String targetType, UUID contentId) {
+            String context = contentId == null ? "" : ",\"contentId\":\"%s\"".formatted(contentId);
+            return """
+                    {"eventId":"%s","eventType":"ContentReported","eventVersion":1,"occurredAt":"%s",
+                    "producer":"content-service","aggregateId":"%s","payload":{"reportId":"%s","targetType":"%s",
+                    "targetId":"%s","targetAuthorId":"%s","reporterId":"%s","reason":"SPAM","reportedAt":"%s"%s}}
+                    """.formatted(eventId, REPORTED_AT, reportId, reportId, targetType, postId, authorId, UUID.randomUUID(),
+                    REPORTED_AT, context);
         }
     }
 }

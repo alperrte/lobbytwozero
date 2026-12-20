@@ -6,7 +6,9 @@ export type ContentType = "NEWS" | "ANNOUNCEMENT" | "USER_CONTENT";
 export type ContentStatus = "DRAFT" | "PUBLISHED" | "REMOVED" | "ARCHIVED";
 export type CampaignStatus = "UPCOMING" | "ACTIVE" | "EXPIRED";
 export type ContentLocale = "tr" | "en";
-export type CategoryKind = "PLATFORM" | "TOPIC";
+export type CategoryKind = "PLATFORM" | "TOPIC" | "GENRE";
+export const CATEGORY_KINDS: readonly CategoryKind[] = ["PLATFORM", "TOPIC", "GENRE"];
+export type VoteDirection = "UP" | "DOWN";
 
 export const CONTENT_TYPES: readonly ContentType[] = ["NEWS", "ANNOUNCEMENT", "USER_CONTENT"];
 export const CONTENT_LOCALES: readonly ContentLocale[] = ["tr", "en"];
@@ -31,7 +33,31 @@ export type ContentImage = {
   altEn: string | null;
 };
 
-export type ContentSource = { title: string; url: string; date: string | null };
+/** Ad ve bağlantı ayrı ayrı isteğe bağlıdır (V202); en az biri doludur. Eski tarih alanı okunabilir kalır. */
+export type ContentSource = { title: string | null; url: string | null; date: string | null };
+
+/**
+ * Oylar ve yorum sayısı (V200). `myVote` yalnız oturumlu kullanıcıya dolu gelir; skor = yukarı − aşağı. Sayaçlar sunucunun
+ * atomik sayaçlarıdır; arayüz iyimser güncelleme yapmaz.
+ */
+export type Interaction = { upvoteCount: number; downvoteCount: number; score: number; commentCount: number; myVote: VoteDirection | null };
+export const NO_INTERACTION: Interaction = { upvoteCount: 0, downvoteCount: 0, score: 0, commentCount: 0, myVote: null };
+
+/** Oy ucunun yanıtı (`PUT/DELETE /contents/{id}/vote`). */
+export type VoteState = { contentId: string; myVote: VoteDirection | null; upvoteCount: number; downvoteCount: number; score: number };
+
+/** Haber yorumu (tek seviye yanıt). Silinmiş/kaldırılmış yorumda metin ve yazar gelmez (yanıtları varsa yer tutucu kalır). */
+export type NewsComment = {
+  id: string;
+  contentId: string;
+  parentId: string | null;
+  authorId: string | null;
+  body: string | null;
+  status: "VISIBLE" | "DELETED" | "REMOVED";
+  createdAt: string;
+};
+
+export type CommentPage = { items: NewsComment[]; nextCursor: string | null; commentCount: number };
 
 /** Akış kartı (`GET /contents`): gövde taşımaz; kapak ilk görseldir. */
 export type ContentCard = {
@@ -49,6 +75,7 @@ export type ContentCard = {
   publishedAt: string | null;
   eventId: string | null;
   campaign: Campaign | null;
+  interaction: Interaction;
 };
 
 /** Yönetim listesi kartı (`GET /me/contents`): her durumda; kaldırma gerekçesi yazarına görünür. */
@@ -76,6 +103,7 @@ export type ContentDetail = {
   gameId: string | null;
   categories: string[];
   sources: ContentSource[];
+  sourcePublicationDate: string | null;
   featured: boolean;
   publishedAt: string | null;
   availableLocales: ContentLocale[];
@@ -83,6 +111,7 @@ export type ContentDetail = {
   removalReason: string | null;
   eventId: string | null;
   campaign: Campaign | null;
+  interaction: Interaction;
 };
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
@@ -112,15 +141,17 @@ export type EventSummary = {
   status: "PLANNED" | "ACTIVE" | "COMPLETED" | "CANCELLED";
 };
 
-/** Herkese açık akış filtreleri (URL query'sinde taşınır). */
+/**
+ * Topluluk → Haberler akış filtreleri (URL query'sinde taşınır). Tek arama kutusu (`q`) haber metninde ve oyun adında arar;
+ * kategoriler çoklu seçilir (herhangi biri eşleşir), dönem "Tüm Zamanlar" ya da son gün/hafta/ay/yıl. `gameId` ve `eventId`
+ * yalnız detaydaki bağlantılardan gelir (oyunun haberleri, etkinliğin duyuruları) ve kaldırılabilir filtre olarak görünür.
+ */
 export type FeedFilters = {
   q: string;
-  type: ContentType | "";
-  category: string;
+  categories: string[];
   gameId: string;
   period: DatePeriod;
   eventId: string;
-  campaignStatus: CampaignStatus | "";
 };
 
 export type DatePeriod = "" | "day" | "week" | "month" | "year";

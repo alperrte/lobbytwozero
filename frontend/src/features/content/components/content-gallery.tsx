@@ -18,8 +18,8 @@ const arrow =
 /**
  * İçerik görselleri (Community medya carousel'iyle aynı ilkeler): aynı anda yalnız etkin görsel; küçük önizleme şeridi yoktur.
  * Görsel kırpılmaz ve esnetilmez (`object-contain`, sabit 16:9 çerçeve; fotoğraf değişince sayfa zıplamaz). Birden çok görsel
- * varsa sağ/sol oklar, sade "1/3" sayacı, ←/→/Home/End tuşları (çerçeve odaklanabilir) ve dokunmatik kaydırma; tek görselde
- * ok ve sayaç çizilmez. Otomatik geçiş yoktur. Konum ekran okuyucuya duyurulur.
+ * varsa sağ/sol oklar, sade "1/3" sayacı, altında etkin görsel noktaları, ←/→/Home/End tuşları (çerçeve odaklanabilir) ve
+ * dokunmatik kaydırma; tek görselde ok, sayaç ve nokta çizilmez. Otomatik geçiş yoktur. Konum ekran okuyucuya duyurulur.
  *
  * Görselin yazarın girdiği metni varsa görselin hemen altında gösterilir ve görsel değişince onunla değişir; metin yoksa açıklama
  * alanı çizilmez. Aynı metin `alt` olduğu için görünür açıklama ekran okuyucudan gizlenir (iki kez okunmaz).
@@ -96,6 +96,16 @@ export function ContentGallery({ images, label }: { images: readonly GalleryImag
           </>
         ) : null}
       </div>
+      {multiple ? (
+        <div aria-hidden="true" data-testid="gallery-dots" className="mt-2.5 flex items-center justify-center gap-1.5">
+          {images.map((image, position) => (
+            <span
+              key={image.key}
+              className={cn("h-1.5 rounded-full transition-all motion-reduce:transition-none", position === active ? "w-4 bg-primary" : "w-1.5 bg-border")}
+            />
+          ))}
+        </div>
+      ) : null}
       {current.caption ? (
         <p aria-hidden="true" lang={current.caption.lang} className="mt-2 text-sm leading-6 text-text-secondary wrap-break-word">
           {current.caption.text}

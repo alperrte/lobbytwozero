@@ -189,4 +189,38 @@ class ModerationPersistenceTest {
         assertThat(retry.applyStatus()).isEqualTo("PENDING_APPLY");
         assertThat(moderation.cases(0).getFirst().failedAction()).isNull();
     }
+
+    @Test
+    void aContentCommentCaseKeepsItsNewsAndARejectedDecisionFailsAtOnceAndFreesTheCase() {
+        UUID admin = UUID.randomUUID();
+        UUID comment = UUID.randomUUID();
+        UUID news = UUID.randomUUID();
+        moderation.report(UUID.randomUUID(), UUID.randomUUID(), CommunityModeration.CONTENT_SOURCE, TargetType.NEWS_COMMENT,
+                comment, UUID.randomUUID(), news, Instant.now());
+        var shown = moderation.cases(0).getFirst();
+        assertThat(shown.sourceService()).isEqualTo(CommunityModeration.CONTENT_SOURCE);
+        assertThat(shown.targetType()).isEqualTo(TargetType.NEWS_COMMENT);
+        assertThat(shown.contextId()).isEqualTo(news);
+
+        var decision = moderation.decide(shown.id(), admin, "ADMIN", Action.HIDE, "Harassment confirmed");
+        var pending = deliveries.claim().orElseThrow();
+        // Content teslimi karar vereni, rolünü ve gerekçeyi taşır.
+        assertThat(pending.sourceService()).isEqualTo(CommunityModeration.CONTENT_SOURCE);
+        assertThat(pending.actorId()).isEqualTo(admin);
+        assertThat(pending.actorRole()).isEqualTo("ADMIN");
+        assertThat(pending.reason()).isEqualTo("Harassment confirmed");
+
+        // Eski sürümle gelen ret etkisizdir; güncel sürümle karar kalıcı olarak FAILED olur ve yeniden denenmez.
+        deliveries.reject(new ModerationDeliveryStore.Pending(pending.id(), pending.caseId(), pending.targetType(),
+                pending.targetId(), pending.action(), pending.createdAt(), pending.version() + 1));
+        assertThat(jdbc.queryForObject("select apply_status from moderation_actions where id=?", String.class, decision.id()))
+                .isEqualTo("PENDING_APPLY");
+        deliveries.reject(pending);
+        assertThat(jdbc.queryForObject("select apply_status from moderation_actions where id=?", String.class, decision.id()))
+                .isEqualTo("FAILED");
+        assertThat(deliveries.hasDue()).isFalse();
+        assertThat(moderation.cases(0).getFirst().failedAction()).isEqualTo("HIDE");
+        assertThat(moderation.decide(shown.id(), admin, "ADMIN", Action.DISMISS, "Second review").applyStatus())
+                .isEqualTo("PENDING_APPLY");
+    }
 }

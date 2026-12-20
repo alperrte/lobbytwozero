@@ -29,6 +29,6 @@ public class CatalogSearchService {
         var result = games.searchIndex(pattern, GameStatus.ACTIVE, GameType.MAIN_GAME, GameType.UNKNOWN, includeUnclassified,
                 PageRequest.of(page,size,Sort.by("normalizedTitle").ascending().and(Sort.by("id"))));
         return new CatalogSearchResponse(result.stream().map(mapper::card).toList(), page, size,
-                result.getTotalElements(), imports.status().lastSuccessfulAt(), null);
+                result.getTotalElements(), imports.lastSuccessfulAt(), null);
     }
 }

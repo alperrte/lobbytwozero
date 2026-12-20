@@ -66,7 +66,7 @@ public class ContentPublishingService {
 			throw new OfficialAnnouncementForbiddenException();
 		}
 		ContentAccess.requireEditRights(content, currentUser.hasAdminRole());
-		requirePublishable(translationRepository.findByIdContentId(contentId));
+		requirePublishable(translationRepository.findByIdContentId(contentId), viewAssembler.hasImage(contentId));
 		content.publish(Instant.now(clock));
 		contentRepository.save(content);
 		audit.recordIfAudited(content, ContentAuditAction.PUBLISH);
@@ -107,11 +107,11 @@ public class ContentPublishingService {
 		return userId;
 	}
 
-	private static void requirePublishable(List<ContentTranslation> translations) {
+	private static void requirePublishable(List<ContentTranslation> translations, boolean hasImage) {
 		List<String> issues = new ArrayList<>();
 		for (ContentTranslation translation : translations) {
 			issues.addAll(ContentPublishRules.issuesFor(translation.getId().locale(), translation.getTitle(),
-					translation.getBody()));
+					translation.getBody(), hasImage));
 		}
 		if (!issues.isEmpty()) {
 			throw new PublishRequirementsNotMetException(issues);

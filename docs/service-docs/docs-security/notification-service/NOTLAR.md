@@ -31,3 +31,10 @@
 
 - main'deki `NotificationRepository` düzenlemesi (`Draft`, sabit SQL) esas alındı; Community eklemeleri (`CommunityDetails`, `MERGE_UNREAD`, ayrı yorum bildirimi) üzerine yeniden uygulandı.
 - Tüm ekleme cümleleri derleme zamanı sabitlerinden (`ADD_MESSAGE`, `ADD_FRIEND`, `ADD_EVENT`, `ADD_VOTE`, `ADD_COMMENT`) gelir; çalışma anında SQL birleştirilmez (S2077). `addEvent`/`addCommunity` alıcı, aktör, kaynak olay ve zamanı `Origin` kaydıyla alır (S107); bağlama adları sabittir (S1192). Üretilen SQL ve davranış değişmedi; aşağı oy bildirimi kapalı kalır.
+
+## 19 Aralık 2026 — Haber bildirimleri (Nisa, kullanıcının açık izniyle)
+
+- `NewsNotificationHandler` content-service'in `NewsUpvoted` ve `NewsCommented` (v1) olaylarını işler. V156: tür `NEWS_UPVOTED`, `NEWS_COMMENTED`; hedef `NEWS`; `NEWS_COMMENTED` okunmamış birleştirme indeksinin dışında (her yorum ayrı satır, V155 ile aynı). Yukarı oy haber başına birleşir. Aşağı oy olayı yoktur.
+- Liste yanıtına yalnız haber türlerinde `news {contentId, commentId, reply}` eklendi; diğer türlerin gövdesi değişmedi. `InternalEventController` üretici `switch`'ine `content-service` dalı eklendi; mesaj, arkadaşlık, etkinlik ve topluluk akışı aynı (mevcut testler değişmeden geçti).
+- Güvenlik: `sub == "svc:content-service"` zorunlu; yük inbox kaydından önce doğrulanır (`aggregateId` uyuşmazlığı ya da bozuk alan 400, yan etki yok); işlemi yapan alıcılardan çıkarılır; silinmiş hesabın olayı bildirim üretmez. Metin saklanmaz.
+- Doğrulama: `NewsNotificationTest` (10) dahil modül `verify` PASS (2026-12-19). 2026-12-20: V156 DEV `notification_db`'ye uygulandı; gerçek content olaylarıyla haber bildirimleri, okundu ve sayaç DEV'de doğrulandı (yeni kod değişikliği yok).

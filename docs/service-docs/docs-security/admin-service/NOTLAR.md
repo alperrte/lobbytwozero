@@ -26,3 +26,10 @@
 - V163 yalnız CHECK kısıtlarını genişletir (veri ve tablo değişmez). V163 tahsisi `origin/main` ve tüm uzak dallarda kontrol edildi.
 - Testler: `ModerationPersistenceTest` (yorum vakası, aynı kimlikli gönderi/yorum, DISMISS ve yeniden açılma, yanlış durumda 409), `ModerationControllerTest` (yorum raporu, DISMISS kararı, bilinmeyen hedef `IGNORED`), `CommunityModerationDeliveryTest` (yorum reddinin yükü).
 - Ortak yönetim konsolundaki Community → Raporlar bölümü bu kuyruğu (`ModerationQueue`) gösterir; ekran yorum önizlemesini Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ucundan okur.
+
+## 20 Aralık 2026 — Content haber ve haber yorumu vakaları (Nisa, kullanıcının açık izniyle)
+
+- **V164:** `source_service` `community-service | content-service`, `target_type` + `NEWS | NEWS_COMMENT`, kaynak–hedef uyum CHECK'i, `context_id` kolonu. Community davranışı değişmedi; eski imzalar (`report(...)` 6 argüman, `Pending` 7 argüman, `CommunityModerationDelivery` 6 argüman) korundu.
+- **Alım:** `/internal/events` artık `svc:content-service` + `producer=content-service` kabul eder (yalnız NEWS/NEWS_COMMENT; `NEWS_COMMENT` için `contentId` zorunlu). Token `sub` ile `producer` eşleşmezse 403.
+- **Teslim:** Content vakası `ltz.admin.content.url` (varsayılan `CONTENT_SERVICE_URL`) adresine aud `content-service` token'ıyla gider; yük `{targetType: CONTENT|NEWS_COMMENT, targetId, action: REMOVE|RESTORE|DISMISS, moderatorId, moderatorRole (audit_logs), reason}`. Content 4xx (401/429 hariç) `reject` ile hemen FAILED olur (resmî duyuruda MODERATOR kararı gibi).
+- **Testler:** yeni yol için otomatik test YAZILMADI; mevcut testler derleniyor, çalıştırılmadı (kullanıcı kararı). DEV: V164 uygulandı, Content raporları vaka olarak düştü; karar teslimi NOT VERIFIED (yönetici oturumu kullanılamadı).

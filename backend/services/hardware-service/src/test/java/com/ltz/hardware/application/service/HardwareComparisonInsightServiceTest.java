@@ -66,6 +66,10 @@ class HardwareComparisonInsightServiceTest extends PostgresIntegrationSupport {
         return new CompareProductInsightsRequest(List.of(ids));
     }
 
+    private void assertRejected(CompareProductInsightsRequest request, Class<? extends RuntimeException> expected) {
+        assertThatThrownBy(() -> service.catalogProducts(request)).isInstanceOf(expected);
+    }
+
     @Test
     void evaluatesVerifiedSourcesInRequestOrderAndIgnoresOtherQuality() {
         var strong = product("CPU", "ACTIVE");
@@ -102,16 +106,15 @@ class HardwareComparisonInsightServiceTest extends PostgresIntegrationSupport {
     void rejectsMixedCategories() {
         var cpu = product("CPU", "ACTIVE");
         var gpu = product("GPU", "ACTIVE");
-        assertThatThrownBy(() -> service.catalogProducts(request(cpu, gpu))).isInstanceOf(IllegalArgumentException.class);
+        assertRejected(request(cpu, gpu), IllegalArgumentException.class);
     }
 
     @Test
     void rejectsInactiveAndUnknownProducts() {
         var active = product("CPU", "ACTIVE");
         var archived = product("CPU", "ARCHIVED");
-        assertThatThrownBy(() -> service.catalogProducts(request(active, archived))).isInstanceOf(HardwareNotFoundException.class);
-        assertThatThrownBy(() -> service.catalogProducts(request(active, UUID.randomUUID())))
-                .isInstanceOf(HardwareNotFoundException.class);
+        assertRejected(request(active, archived), HardwareNotFoundException.class);
+        assertRejected(request(active, UUID.randomUUID()), HardwareNotFoundException.class);
     }
 
     @Test
@@ -119,14 +122,11 @@ class HardwareComparisonInsightServiceTest extends PostgresIntegrationSupport {
         var one = product("CPU", "ACTIVE");
         var ids = new ArrayList<UUID>();
         for (int i = 0; i < CompareProductInsightsRequest.MAX_COMPARED_PRODUCTS + 1; i++) ids.add(product("CPU", "ACTIVE"));
-        assertThatThrownBy(() -> service.catalogProducts(request(one))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.catalogProducts(new CompareProductInsightsRequest(ids)))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.catalogProducts(request(one, one))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.catalogProducts(new CompareProductInsightsRequest(null)))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.catalogProducts(new CompareProductInsightsRequest(Collections.singletonList(null))))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertRejected(request(one), IllegalArgumentException.class);
+        assertRejected(new CompareProductInsightsRequest(ids), IllegalArgumentException.class);
+        assertRejected(request(one, one), IllegalArgumentException.class);
+        assertRejected(new CompareProductInsightsRequest(null), IllegalArgumentException.class);
+        assertRejected(new CompareProductInsightsRequest(Collections.singletonList(null)), IllegalArgumentException.class);
         assertThat(service.catalogProducts(new CompareProductInsightsRequest(ids.subList(0, 4))).productIds()).hasSize(4);
     }
 
@@ -135,7 +135,7 @@ class HardwareComparisonInsightServiceTest extends PostgresIntegrationSupport {
         SecurityContextHolder.clearContext();
         var a = product("CPU", "ACTIVE");
         var b = product("CPU", "ACTIVE");
-        assertThatThrownBy(() -> service.catalogProducts(request(a, b))).isInstanceOf(InsufficientAuthenticationException.class);
+        assertRejected(request(a, b), InsufficientAuthenticationException.class);
     }
 
     @Test

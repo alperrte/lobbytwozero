@@ -13,7 +13,7 @@ import java.util.UUID;
 public record HardwareReviewEvent<T>(UUID eventId, String eventType, int eventVersion,
         Instant occurredAt, String producer, UUID aggregateId, T payload) {
     /** Olayı üreten servisin adı; tüketici tarafında kaynak ayrımı için zarfa yazılır. */
-    private static final String PRODUCER = "hardware-service";
+    private static final String SERVICE_NAME = "hardware-service";
     /** Zarf şema sürümü; payload alanları uyumsuz değiştiğinde artırılır. */
     private static final int EVENT_VERSION = 1;
 
@@ -25,13 +25,13 @@ public record HardwareReviewEvent<T>(UUID eventId, String eventType, int eventVe
 
     /** Yorum şikâyet edildiğinde üretilir (olay tipi {@code ContentReported}). */
     public static HardwareReviewEvent<Reported> reported(HardwareReview review, UUID reportId, HardwareReviewReportReason reason) {
-        return new HardwareReviewEvent<>(UUID.randomUUID(), "ContentReported", EVENT_VERSION, Instant.now(), PRODUCER,
+        return new HardwareReviewEvent<>(UUID.randomUUID(), "ContentReported", EVENT_VERSION, Instant.now(), SERVICE_NAME,
                 review.getId(),
                 new Reported(reportId, review.getId(), review.getProductId(), reason));
     }
     /** Yorumun görünürlüğü moderatörce değiştiğinde üretilir (olay tipi {@code HardwareReviewModerated}). */
     public static HardwareReviewEvent<Moderated> moderated(HardwareReview review) {
-        return new HardwareReviewEvent<>(UUID.randomUUID(), "HardwareReviewModerated", EVENT_VERSION, Instant.now(), PRODUCER,
+        return new HardwareReviewEvent<>(UUID.randomUUID(), "HardwareReviewModerated", EVENT_VERSION, Instant.now(), SERVICE_NAME,
                 review.getId(),
                 new Moderated(review.getUserId(), review.getId(), review.getStatus()));
     }

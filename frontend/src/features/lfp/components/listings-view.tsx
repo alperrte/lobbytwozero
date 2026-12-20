@@ -40,14 +40,15 @@ function ListingsScreen({ meId }: Readonly<{ meId: string }>) {
   const view: ViewMode = params.get("view") === "list" ? "list" : "grid";
   const search = useListingSearch(filters, page);
   // Görünüm de adres çubuğunda tutulur; süzgeç ve sayfa değişiminde korunur.
-  const query = useCallback(
-    (next: ListingFilters, nextPage: number, nextView: ViewMode) => ({
+  // Boş sorgu verilmez: next-intl boş nesneye de "?" ekler ve adres "/takim-bul?" olur.
+  const query = useCallback((next: ListingFilters, nextPage: number, nextView: ViewMode) => {
+    const values = {
       ...filtersToQuery(next),
       ...(nextPage > 1 ? { page: String(nextPage) } : {}),
       ...(nextView === "list" ? { view: nextView } : {})
-    }),
-    []
-  );
+    };
+    return Object.keys(values).length > 0 ? values : undefined;
+  }, []);
   const pageCount = Math.max(1, Math.ceil(search.total / SEARCH_PAGE_SIZE));
   // Süzgeç değişince sayfa numarası adrese yazılmaz, yani ilk sayfaya dönülür.
   const goToPage = useCallback(

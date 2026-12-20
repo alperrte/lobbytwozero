@@ -16,3 +16,14 @@
 - Performance iptal edildi: `performance-service` istemcisi ve `game-service → performance-service` hedefi kaldırıldı (`AUTH_PERFORMANCE_SERVICE_CLIENT_SECRET` artık kullanılmaz).
 - Bu değişiklikler Kerem'in servisinde, kullanıcının açık GAME-26 yetkisiyle Hamza tarafından yapıldı; Kerem'in insan incelemesi BEKLİYOR.
 - Doğrulama: `-Pci verify` (698 test) PASS; yeni `gameAltiKatilimciyaKimlikKapsamlariylaTokenAlirKatilimcilarYalnizKararOkur` altı yönlü iki doğrultuyu ve olumsuz eşleşmeleri sınar; gerçek Auth çok servisli koşuda 12 yön doğrulandı.
+
+## 19 Aralık 2026 — content-service → notification-service (Nisa, kullanıcının açık izniyle)
+
+- Yalnız tek satır eklendi: `ltz.auth.service-clients.clients.content-service.targets.notification-service=events:ingest` (haber oy/yorum bildirimleri). Hesaba bağlı değil; yeni istemci ya da yeni ENV yok (mevcut `AUTH_CONTENT_SERVICE_CLIENT_SECRET`). Diğer istemcilerin hedef/kapsamları değişmedi.
+- Testler: `ServiceAudienceTokenTest#contentNotificationIcinYalnizOlayGirisiTokeniAlir` (token yalnız `aud=notification-service`, `scope=events:ingest`, rol/hesap claim'i yok; community/admin/auth hedefleri 403; yanlış anahtar 401) ve `ServiceClientPropertiesFileTest` (content'in yalnız game ve notification hedefi var). Eski "content → notification yasak" olumsuz örneği "lfp → notification yasak" ile değiştirildi (olumsuz denetim korunur).
+- Doğrulama: modül `verify` PASS (716 test, kapsam politikası PASS; 2026-12-19). DEV auth-service yeniden derlenmedi. Kerem'in insan incelemesi BEKLİYOR.
+
+## 20 Aralık 2026 — content-service ↔ admin-service (Nisa, kullanıcının açık izniyle)
+
+- `application.properties`: `admin-service.targets.content-service=events:ingest` (haber moderasyon kararı) ve `content-service.targets.admin-service=events:ingest` (haber raporu). Başka kapsam yok, hesaba bağlı değil.
+- `ServiceClientPropertiesFileTest` ve `ServiceAudienceTokenTest` beklentileri güncellendi (önceden `content → admin` 403 bekleniyordu); çalıştırılmadı. DEV'de Auth yeniden derlendi; content → admin token'ı gerçek teslimde kullanıldı.

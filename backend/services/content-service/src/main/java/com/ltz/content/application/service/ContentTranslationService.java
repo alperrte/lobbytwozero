@@ -63,7 +63,7 @@ public class ContentTranslationService {
 		String summary = ContentService.clean(request.summary());
 		String body = ContentService.clean(request.body());
 		if (content.isPublished()) {
-			var issues = ContentPublishRules.issuesFor(locale, title, body);
+			var issues = ContentPublishRules.issuesFor(locale, title, body, viewAssembler.hasImage(contentId));
 			if (!issues.isEmpty()) {
 				throw new PublishRequirementsNotMetException(issues);
 			}

@@ -1,5 +1,5 @@
 import type { AppPathname } from "@/shared/lib/i18n/routing";
-import { forYouNavigation, primaryNavigation, type NavLabelKey } from "./navigation";
+import { forYouNavigation, newsNavigation, primaryNavigation, type NavLabelKey } from "./navigation";
 import { findPageById, type PageId } from "./pages";
 
 /**
@@ -25,7 +25,7 @@ export type FooterGroup = {
 };
 
 function fromNavigation(id: NavLabelKey): FooterEntry {
-  const item = [...primaryNavigation, forYouNavigation].find((candidate) => candidate.id === id);
+  const item = [...primaryNavigation, forYouNavigation, newsNavigation].find((candidate) => candidate.id === id);
   if (!item) {
     throw new Error(`Footer için bilinmeyen gezinme öğesi: ${id}`);
   }

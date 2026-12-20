@@ -22,6 +22,8 @@ import com.ltz.content.application.mapper.ContentMapper;
 import com.ltz.content.application.port.ContentFeedPort;
 import com.ltz.content.application.port.ContentFeedPort.Card;
 import com.ltz.content.application.port.ContentFeedPort.Criteria;
+import com.ltz.content.application.port.ContentInteractionPort;
+import com.ltz.content.application.port.CurrentUserPort;
 import com.ltz.content.domain.enums.ContentType;
 import com.ltz.content.domain.exception.InvalidContentQueryException;
 import com.ltz.content.infrastructure.persistence.repository.ContentCategoryRepository;
@@ -33,11 +35,12 @@ class ContentFeedServiceTest {
 
 	private final ContentFeedPort feed = mock(ContentFeedPort.class);
 	private final ContentFeedService service = new ContentFeedService(feed, mock(ContentCategoryRepository.class),
-			new ContentMapper(Clock.systemUTC()), Clock.systemUTC());
+			new ContentMapper(Clock.systemUTC()), Clock.systemUTC(), mock(ContentInteractionPort.class),
+			mock(CurrentUserPort.class));
 
 	private static ContentFeedRequest request(String q, String category, UUID gameId, ContentType type, Boolean featured,
 			Instant from, Instant to, String locale, Integer limit, String cursor) {
-		return new ContentFeedRequest(q, category, gameId, type, featured, from, to, locale, limit, cursor, null, null);
+		return new ContentFeedRequest(q, category, gameId, type, featured, from, to, locale, limit, cursor, null, null, null, null);
 	}
 
 	private static ContentFeedRequest empty() {
@@ -80,7 +83,7 @@ class ContentFeedServiceTest {
 		service.list(request(null, "PC", game, ContentType.ANNOUNCEMENT, true, from, PUBLISHED, "en", 5, null));
 
 		Criteria criteria = capturedCriteria();
-		assertThat(criteria.categoryCode()).isEqualTo("PC");
+		assertThat(criteria.categoryCodes()).containsExactly("PC");
 		assertThat(criteria.gameId()).isEqualTo(game);
 		assertThat(criteria.type()).isEqualTo(ContentType.ANNOUNCEMENT);
 		assertThat(criteria.featured()).isTrue();

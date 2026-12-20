@@ -25,12 +25,15 @@ lobbytwozero/
 ├─ postgres/init/             # 01-create-databases.sql (17 DB oluşturma)
 ├─ ops/                       # env.cmd / env.ps1 / env.sh (dev/prod profil geçişi), ops.md
 │                             # dev.mjs / dev.test.mjs (tek araç: kurulum, keys, accounts, mail, site-url, e2e), hardware-catalog-import.mjs / .test.mjs
+│                             # jvm-bench/ (izole JVM ölçümü: compose.yml, bench.mjs, metrics.mjs, peers.mjs, load.js, tohum SQL'leri)
 ├─ pre-push/                  # Push öncesi kalite kapısı (pre-push.cmd / .sh)
 ├─ sonarqube/                 # Yerel SonarQube çalıştırma betikleri
 ├─ lib/                       # profile-env.mjs, quality-tools.mjs (ortak Node yardımcıları)
 ├─ logs/                      # Yerel çalışma logları (commit edilmez)
 ├─ test-results/              # Yerel test çıktıları (commit edilmez)
 ├─ docker-compose.yml         # Postgres + gateway + 17 servis (frontend compose'da değil)
+├─ docker-compose.small-server.yml # 8 GB'lık sunucu katmanı; isteğe bağlı, ana dosyanın üstüne eklenir
+├─ docker-compose.profiles.yml # İsteğe bağlı profiller: sistemin bir bölümünü başlatmak için
 ├─ docker-compose.sonar.yml   # SonarQube
 ├─ .env.example               # Değişken şablonu (gerçek değer içermez)
 ├─ .env, .env.dev             # GERÇEK değerler — okunmaz, kopyalanmaz (SECURITY.md §1)

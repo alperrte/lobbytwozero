@@ -19,6 +19,7 @@
 ```sh
 node ops/dev.mjs                      # tek komutla kurulum: ön koşullar → anahtarlar → e-posta → servisler → hesaplar → frontend (5001)
 node ops/dev.mjs stop | reset | status
+node ops/dev.mjs rebuild <servis…> | --changed [git başvurusu] [--dry-run]   # yalnız ilgili servisleri derler ve yeniler
 node ops/dev.mjs mail on|off|status [--file <yol>]
 
 node ops/dev.mjs keys [dosya…] [--rotate-totp] [--rotate-hmac] [--force]   # ENV anahtarlarını üretir/tamamlar
@@ -30,19 +31,37 @@ node ops/dev.mjs help
 
 Başlatma bayrakları: `--no-frontend --no-mail --no-build --no-services --no-catalog --skip-keys --dry-run --with=a,b --all --force`.
 
+**Derleme:** imajlar en çok dörder dörder derlenir, sonra `up -d --no-build` çalışır. Amaç hız değil bellek güvenliğidir: 8 servis sınırsız derlenince Docker VM'inde ek ~6,2 GiB, dörderli derlenince ~3,4 GiB tepe bellek ölçüldü. Compose v5 `--parallel` sınırını derlemede uygulamadığı için gruplama `dev.mjs` içindedir.
+
+**`rebuild --changed`:** çalışma alanını `HEAD` ile (ya da verilen başvuruyla, ör. `git pull` sonrası `ORIG_HEAD`) karşılaştırır. Servis klasörü, Dockerfile ve pom değişikliği yalnız o servisi; `backend/pom.xml`, `backend/config/**` ve `.dockerignore` bütün Java servislerini etkiler. Test, belge ve frontend değişikliği derleme başlatmaz. Yalnız konteyneri kurulu servisler yenilenir. `docker-compose.yml` veya ENV değişikliği imajı değil konteyneri etkiler; onlar için `accounts up` kullan.
+
+**Compose profilleri:** `docker-compose.profiles.yml` sistemin bir bölümünü başlatmak için isteğe bağlıdır (`core`, `catalog`, `performance`, `recommendation`, `social`, `community`). Ana dosya ve varsayılan başlatma değişmez.
+
 **Hardware kataloğu:** `--all` veya `--with=hardware-service` ile Hardware seçiliyse akış şöyledir: önce diğer servisler (Postgres dahil) kalkar → `hardware-catalog-import.mjs import <geçici-klasör> --standalone` çalışır → en son Hardware servisi başlar. Veri seti `%TEMP%/ltz-pc-part-dataset` klasörüne (yoksa) SHA-256 doğrulamalı indirilir. Katalog hatası kurulumu durdurmaz, uyarı yazılır. Atlamak için `--no-catalog`.
 **Game kataloğu:** `--all` veya `--with=game-service` ile Game seçiliyse aynı sırayla `game-catalog-import.mjs import <geçici-klasör>` Game servisi başlamadan önce çalışır (depo kökündeki `game-catalog-dump/` klasörü; döküm yoksa manifestteki adresten indirilir). `game_db` zaten doluysa dokunulmaz; hata kurulumu durdurmaz. Atlamak için `--no-catalog`.
 Başlatma akışı Node 24.7+ ve Docker ister. `dev.mjs` içindeki bölümler `// #region` işaretleriyle ayrılır; testler bölüm bazlı çalışır.
 
 ### e2e (gerçek-HTTP kabul testleri)
 
-Yalnız geçici kaynaklar (geçici PostgreSQL, sahte JWKS) kullanılır; gerçek ENV okunmaz.
+Yalnız geçici kaynaklar (geçici PostgreSQL, sahte JWKS) kullanılır; gerçek ENV okunmaz. İstisna: `library` çalışan `ltz-dev` yığınını kullanır; orada geçici hesap ve oyun açıp siler, Game'i kısa süre durdurur ve Auth hesapları 14 günlük silme süresinde kalır.
 
 ```sh
 node ops/dev.mjs e2e hardware [--with-user]
 node ops/dev.mjs e2e performance | auth | game-auth | game-community | game-review | library
 node ops/dev.mjs e2e game-provider-pilot --allow-env-files [--itad]   # YALNIZ bu komut .env/.env.dev okur
 ```
+
+### JVM ölçümü
+
+`jvm-bench/` bir servisi geçici bir Docker ağında farklı JVM ayarlarıyla çalıştırır ve bellek (PSS/RSS), açılış, CPU, GC, API süresi ile azami throughput'u karşılaştırır. CI'daki PostgreSQL tanımı ve sahte komşu servisler kullanılır; `ltz-dev` yığınına, gerçek ENV'e ve gerçek veriye dokunmaz. Ağ, parola, Flyway, readiness ve 200/401 ön koşullarından biri düşerse ölçüm başlamaz. Docker ve `k6` ister.
+
+```sh
+docker build -f backend/services/performance-service/Dockerfile --build-arg SERVICE_NAME=performance-service -t ltz-bench/performance .
+node ops/jvm-bench/bench.mjs performance-service --image ltz-bench/performance --repeats 3 \
+  --variant "serial=-XX:+UseSerialGC -Xmx192m" --variant "sinirli=-XX:+UseSerialGC -Xmx192m --memory=448m --cpus=1"
+```
+
+Her varyant JVM bayrakları ile Docker `--memory` / `--cpus` / `--env` bayraklarını birlikte alabilir. Ayarsız temel ölçüm otomatik eklenir ve sonda tekrarlanır; baştaki ölçümden %10'dan fazla saparsa seri geçersizdir. Bir varyant yaklaşık 3 dakika sürer. Desteklenenler: `performance-service`, `hardware-service`, `recommendation-service`, `api-gateway`. Test: `node --test ops/jvm-bench/bench.test.mjs`.
 
 ### Eski betiklerin yeni karşılıkları
 
@@ -159,6 +178,15 @@ Aktif profili seçtikten sonra Compose yığınını başlatmak için:
 ```powershell
 docker compose up -d
 ```
+
+JVM bayrakları ve konteyner bellek sınırları `docker-compose.yml` içindedir (YAML anchor'ları `x-java*`); düz
+`docker compose up --build -d`, `up -d`, `restart` ve tek servis için `up -d --build <servis>` bu ayarlarla açılır, ek
+dosya, parametre veya ENV gerekmez. Düz komut imajları sınırsız eşzamanlı derler; Compose bunu dosyadan sınırlamaz.
+Derleme sırasında bellek dar ise `node ops/dev.mjs accounts up` en çok 4 imajı birlikte derler.
+
+8 GB'lık sunucuda isteğe bağlı ek katman: `docker compose -f docker-compose.yml -f docker-compose.small-server.yml up -d`.
+Ölçümler ve gerekçe:
+[ADR 0005](../docs/decisions/0005-jvm-ve-docker-kaynak-ayarlari.md).
 
 Compose PostgreSQL, API Gateway ve uygulama servislerinin tamamını içerir; yalnız ihtiyacınız olanı da
 başlatabilirsiniz (örn. `docker compose up -d postgres auth-service api-gateway`).
