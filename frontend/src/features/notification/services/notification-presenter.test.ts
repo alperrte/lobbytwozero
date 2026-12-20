@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { NotificationRecord } from "../types/notification.types";
 import {
   communityTarget,
+  hardwareTarget,
   isCommunityNotification,
   isEventNotification,
+  isHardwareNotification,
   presentEventNotification,
+  presentHardwareNotification,
   remainingText,
   type EventNotificationTexts
 } from "./notification-presenter";
@@ -99,5 +102,33 @@ describe("presentEventNotification", () => {
     expect(presentEventNotification(item("EVENT_CANCELLED"), texts)).toBeNull();
     expect(isEventNotification(item("EVENT_UPDATED"))).toBe(true);
     expect(isEventNotification(item("FRIEND_REQUEST"))).toBe(false);
+  });
+});
+
+describe("donanım kaldırma bildirimleri", () => {
+  const hardwareTexts = {
+    reviewRemovedTitle: () => "Donanım incelemeniz kaldırıldı",
+    reviewRemovedBody: (productName: string) => `${productName} incelemesi kaldırıldı.`,
+    dealRemovedTitle: () => "Kampanyanız kaldırıldı",
+    dealRemovedBody: (dealTitle: string) => `“${dealTitle}” kampanyası kaldırıldı.`
+  };
+  const review = { ...item("HARDWARE_REVIEW_REMOVED"), subjectId: "p-1", actorId: null, hardware: { productName: "Ekran kartı" } };
+  const deal = { ...item("DEAL_POST_REMOVED"), subjectId: "d-1", actorId: null, hardware: { dealTitle: "SSD indirimi" } };
+
+  it("ürün adını ve kampanya başlığını metne yerleştirir; adı olmayan kaydı çevirmez", () => {
+    expect(presentHardwareNotification(review, hardwareTexts)).toEqual({
+      title: "Donanım incelemeniz kaldırıldı",
+      body: "Ekran kartı incelemesi kaldırıldı."
+    });
+    expect(presentHardwareNotification(deal, hardwareTexts)?.body).toBe("“SSD indirimi” kampanyası kaldırıldı.");
+    expect(presentHardwareNotification(item("DEAL_POST_REMOVED"), hardwareTexts)).toBeNull();
+    expect(presentHardwareNotification(item("MESSAGE"), hardwareTexts)).toBeNull();
+  });
+
+  it("incelemede ürün sayfasını, kampanyada kaldırılan gönderiyi değil listeyi açar", () => {
+    expect(hardwareTarget(review)).toEqual({ pathname: "/hardware/[productId]", params: { productId: "p-1" } });
+    expect(hardwareTarget(deal)).toBe("/hardware/campaigns");
+    expect(isHardwareNotification(review)).toBe(true);
+    expect(isHardwareNotification(item("POST_UPVOTED"))).toBe(false);
   });
 });

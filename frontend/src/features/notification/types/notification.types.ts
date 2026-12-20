@@ -1,10 +1,10 @@
 /** notification-service yanıtı (`docs/api.md` → `## NOTIFICATION`). */
 export type NotificationRecord = {
   id: string;
-  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType | CommunityNotificationType;
+  type: "MESSAGE" | "FRIEND_REQUEST" | "FRIEND_REQUEST_ACCEPTED" | EventNotificationType | CommunityNotificationType | HardwareNotificationType;
   /**
    * `MESSAGE` için sohbet, arkadaşlık bildirimleri için karşı hesabın, etkinlik bildirimleri için etkinliğin, topluluk
-   * bildirimleri için gönderinin kimliği.
+   * bildirimleri için gönderinin, donanım bildirimleri için ürünün (inceleme) ya da kampanya gönderisinin kimliği.
    */
   subjectId: string;
   /** Yalnız `MESSAGE` bildirimlerinde doludur. */
@@ -20,7 +20,15 @@ export type NotificationRecord = {
   event?: NotificationEventDetails;
   /** Yalnız topluluk bildirimlerinde doludur. */
   community?: NotificationCommunityDetails;
+  /** Yalnız donanım moderasyon bildirimlerinde doludur. */
+  hardware?: NotificationHardwareDetails;
 };
+
+/** Donanım moderasyon bildirimleri (hardware-service, HW-13/HW-14): içerik yönetici kararıyla kaldırıldı. */
+export type HardwareNotificationType = "HARDWARE_REVIEW_REMOVED" | "DEAL_POST_REMOVED";
+
+/** Alan yalnız ilgili türde gelir; raporlayan ya da karar veren kimliği taşınmaz. */
+export type NotificationHardwareDetails = { productName?: string; dealTitle?: string };
 
 /** Topluluk bildirimleri (community-service, COM-18): gönderiye yukarı oy, aşağı oy ve yorum. */
 export type CommunityNotificationType = "POST_UPVOTED" | "POST_DOWNVOTED" | "POST_COMMENTED";

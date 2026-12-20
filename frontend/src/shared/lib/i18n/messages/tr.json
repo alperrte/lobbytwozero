@@ -1,6 +1,6 @@
 {
   "AdminModeration": {
-    "title": "Topluluk moderasyonu",
+    "title": "İçerik Moderasyonu",
     "reports": "{count} rapor",
     "author": "Yazar kimliği {id}",
     "post": "Topluluk gönderisi {id}",
@@ -34,7 +34,60 @@
     "openComment": "Yorumu gönderide aç",
     "pagination": "Rapor sayfaları",
     "previous": "Önceki",
-    "next": "Sonraki"
+    "next": "Sonraki",
+    "hardware": {
+      "type": {
+        "HARDWARE_REVIEW": "Donanım incelemesi",
+        "DEAL_POST": "Kampanya gönderisi"
+      },
+      "status": {
+        "OPEN": "Açık",
+        "RESOLVED": "Kaldırıldı",
+        "DISMISSED": "Rapor reddedildi"
+      },
+      "actions": {
+        "HIDE": "Kaldır",
+        "DISMISS": "Reddet",
+        "RESTORE": "Geri yükle"
+      },
+      "confirm": {
+        "title": {
+          "HARDWARE_REVIEW": "İnceleme kaldırılsın mı?",
+          "DEAL_POST": "Kampanya kaldırılsın mı?"
+        },
+        "description": "İçerik yayından kaldırılır ve sahibine bildirim gönderilir.",
+        "accept": "Evet, kaldır",
+        "cancel": "Vazgeç"
+      },
+      "queued": "Karar uygulanıyor…",
+      "deliveryFailed": "Son karar donanım servisine iletilemedi ve iptal edildi. Yeniden karar verebilirsiniz.",
+      "productInactive": "Ürün pasif olduğu için inceleme geri yüklenemedi. Karar iptal edildi; ürün yeniden yayına alınmadan geri yükleme yapılamaz.",
+      "targetRejected": "Donanım servisi bu kararı kalıcı olarak reddetti ve karar iptal edildi. İçeriğin güncel durumunu kontrol edip yeniden karar verebilirsiniz.",
+      "ownContent": "Kendi içeriğiniz için karar veremezsiniz.",
+      "target": "İçerik kimliği {id}",
+      "detailLoading": "İçerik yükleniyor…",
+      "contentStatus": "İçerik durumu: {status}",
+      "content": {
+        "VISIBLE": "Yayında",
+        "HIDDEN": "Gizli",
+        "DELETED": "Silinmiş"
+      },
+      "rating": "Puan: {rating} / 5",
+      "unrated": "Puan verilmedi",
+      "source": "Kaynak: {name}",
+      "oldPrice": "Eski fiyat: {price}",
+      "newPrice": "Yeni fiyat: {price}",
+      "hasImage": "Görsel var (moderasyon görünümünde gösterilmez)",
+      "noImage": "Görsel yok",
+      "reportList": "Raporlar ({count})",
+      "reportStatus": {
+        "PENDING": "Bekliyor",
+        "RESOLVED": "Sonuçlandı",
+        "REVIEWED": "İncelendi",
+        "DISMISSED": "Reddedildi"
+      },
+      "reporter": "Raporlayan kimliği {id}"
+    }
   },
   "Library": {
     "cover": "{title} oyun kapağı",
@@ -2121,7 +2174,11 @@
       "ratedBy": "{count, number} kişi tarafından değerlendirildi",
       "editMine": "Değerlendirmeni düzenle",
       "duplicateTitle": "Bu değerlendirme kaydedilemedi",
-      "duplicateDescription": "Bu ürün için zaten bir değerlendirmen var ya da aynı metni başka bir değerlendirmende kullandın. Mevcut değerlendirmeni düzenleyebilir veya farklı bir metin yazabilirsin."
+      "duplicateDescription": "Bu ürün için zaten bir değerlendirmen var ya da aynı metni başka bir değerlendirmende kullandın. Mevcut değerlendirmeni düzenleyebilir veya farklı bir metin yazabilirsin.",
+      "ownReportTitle": "Raporlanamadı",
+      "ownReportDescription": "Kendi incelemeni raporlayamazsın.",
+      "duplicateReportTitle": "Zaten raporladın",
+      "duplicateReportDescription": "Bu incelemeyi daha önce raporladın."
     },
     "author": {
       "unavailable": "Silinmiş veya erişilemeyen kullanıcı"
@@ -6365,6 +6422,14 @@
     "duration": {
       "hours": "{count} saat",
       "minutes": "{count} dakika"
+    },
+    "hardwareReviewRemoved": {
+      "title": "Donanım incelemeniz kaldırıldı",
+      "body": "{productName} için paylaştığınız inceleme raporlandı ve yönetici tarafından yapılan değerlendirme sonucunda kaldırıldı."
+    },
+    "dealPostRemoved": {
+      "title": "Kampanyanız kaldırıldı",
+      "body": "Paylaştığınız “{dealTitle}” kampanyası raporlandı ve yönetici tarafından yapılan değerlendirme sonucunda kaldırıldı."
     }
   },
   "Notifications": {

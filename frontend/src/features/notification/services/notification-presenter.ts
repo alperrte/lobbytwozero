@@ -77,3 +77,43 @@ export function presentEventNotification(
       return null;
   }
 }
+
+export function isHardwareNotification(item: Pick<NotificationRecord, "type">): boolean {
+  return item.type === "HARDWARE_REVIEW_REMOVED" || item.type === "DEAL_POST_REMOVED";
+}
+
+export type HardwareNotificationTexts = {
+  reviewRemovedTitle: () => string;
+  reviewRemovedBody: (productName: string) => string;
+  dealRemovedTitle: () => string;
+  dealRemovedBody: (dealTitle: string) => string;
+};
+
+/**
+ * Kaldırma bildirimini menü metnine çevirir. Ürün adı ve kampanya başlığı yalnız düz metin olarak yerleştirilir.
+ * Donanım bildirimi değilse ya da adı yoksa `null` döner.
+ */
+export function presentHardwareNotification(
+  item: NotificationRecord,
+  texts: HardwareNotificationTexts
+): { title: string; body: string } | null {
+  if (item.type === "HARDWARE_REVIEW_REMOVED") {
+    const productName = item.hardware?.productName;
+    return productName ? { title: texts.reviewRemovedTitle(), body: texts.reviewRemovedBody(productName) } : null;
+  }
+  if (item.type === "DEAL_POST_REMOVED") {
+    const dealTitle = item.hardware?.dealTitle;
+    return dealTitle ? { title: texts.dealRemovedTitle(), body: texts.dealRemovedBody(dealTitle) } : null;
+  }
+  return null;
+}
+
+/**
+ * İnceleme bildirimi ürün sayfasını açar. Kaldırılan kampanyanın ayrıntı sayfası artık bulunmadığı için kampanya
+ * bildirimi listeye gider.
+ */
+export function hardwareTarget(item: NotificationRecord) {
+  return item.type === "HARDWARE_REVIEW_REMOVED"
+    ? ({ pathname: "/hardware/[productId]", params: { productId: item.subjectId } } as const)
+    : ("/hardware/campaigns" as const);
+}

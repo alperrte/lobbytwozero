@@ -11,10 +11,14 @@ import { askPermission, claimAlert, playChime, showBrowserNotification } from ".
 import { notificationApi } from "../services/notification-api";
 import {
   communityTarget,
+  hardwareTarget,
   isCommunityNotification,
   isEventNotification,
+  isHardwareNotification,
   presentEventNotification,
-  type EventNotificationTexts
+  presentHardwareNotification,
+  type EventNotificationTexts,
+  type HardwareNotificationTexts
 } from "../services/notification-presenter";
 import type { NotificationRecord } from "../types/notification.types";
 
@@ -123,10 +127,27 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     [tEvent, locale]
   );
 
+  const hardwareTexts = useMemo<HardwareNotificationTexts>(
+    () => ({
+      reviewRemovedTitle: () => tEvent("hardwareReviewRemoved.title"),
+      reviewRemovedBody: (productName) => tEvent("hardwareReviewRemoved.body", { productName }),
+      dealRemovedTitle: () => tEvent("dealPostRemoved.title"),
+      dealRemovedBody: (dealTitle) => tEvent("dealPostRemoved.body", { dealTitle })
+    }),
+    [tEvent]
+  );
+
+  /** Metni kişi adından değil kaydın kendi alanlarından kurulan bildirim (etkinlik, donanım). */
+  const detailOf = useCallback(
+    (item: NotificationRecord) =>
+      presentEventNotification(item, eventTexts) ?? presentHardwareNotification(item, hardwareTexts),
+    [eventTexts, hardwareTexts]
+  );
+
   const titleOf = useCallback(
     (item: NotificationRecord) => {
-      const event = presentEventNotification(item, eventTexts);
-      if (event) return event.title;
+      const detail = detailOf(item);
+      if (detail) return detail.title;
       const values = { name: (item.actorId && names.get(item.actorId)) || t("someone"), count: item.count };
       if (item.type === "POST_UPVOTED") return t("postUpvoted", { ...values, others: Math.max(0, item.count - 1) });
       if (item.type === "POST_DOWNVOTED") return t("postDownvoted", { count: item.count });
@@ -135,7 +156,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
       if (item.type === "FRIEND_REQUEST_ACCEPTED") return t("friendRequestAccepted", values);
       return t(item.conversationType === "GROUP" ? "groupMessage" : "directMessage", values);
     },
-    [names, t, eventTexts]
+    [names, t, detailOf]
   );
 
   /** Bildirimin ait olduğu sayfayı açar. */
@@ -143,6 +164,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     (item: NotificationRecord) => {
       if (isEventNotification(item)) router.push({ pathname: "/events/[eventId]", params: { eventId: item.subjectId } });
       else if (isCommunityNotification(item)) router.push(communityTarget(item));
+      else if (isHardwareNotification(item)) router.push(hardwareTarget(item));
       else if (item.type === "FRIEND_REQUEST") router.push("/friends/requests");
       else if (item.type === "FRIEND_REQUEST_ACCEPTED") router.push("/friends");
       else router.push({ pathname: "/messages", query: { c: item.subjectId } });
@@ -176,10 +198,12 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
     return {
       items: items.flatMap((item) => {
         const time = format.relativeTime(new Date(item.updatedAt), now);
-        if (!isEventNotification(item)) return [{ id: item.id, title: titleOf(item), body: time, read: item.read }];
-        // Etkinlik bildiriminde metin etkinliği anlatır; zaman ayrı satırda gösterilir.
-        const event = presentEventNotification(item, eventTexts);
-        return event ? [{ id: item.id, title: event.title, body: event.body, time, read: item.read }] : [];
+        if (!isEventNotification(item) && !isHardwareNotification(item)) {
+          return [{ id: item.id, title: titleOf(item), body: time, read: item.read }];
+        }
+        // Etkinlik ve donanım bildiriminde metin içeriği anlatır; zaman ayrı satırda gösterilir.
+        const detail = detailOf(item);
+        return detail ? [{ id: item.id, title: detail.title, body: detail.body, time, read: item.read }] : [];
       }),
       select: (id) => {
         const chosen = items.find((item) => item.id === id);
@@ -196,7 +220,7 @@ export function NotificationProvider({ children }: Readonly<{ children: ReactNod
         notificationApi.markAllRead().catch(ignore);
       }
     };
-  }, [items, titleOf, openTarget, format, markLocally, eventTexts]);
+  }, [items, titleOf, openTarget, format, markLocally, detailOf]);
 
   return <ShellNotificationsContext.Provider value={value}>{children}</ShellNotificationsContext.Provider>;
 }

@@ -1,6 +1,6 @@
 {
   "AdminModeration": {
-    "title": "Community moderation",
+    "title": "Content Moderation",
     "reports": "{count, plural, one {# report} other {# reports}}",
     "author": "Author ID {id}",
     "post": "Community post {id}",
@@ -34,7 +34,60 @@
     "openComment": "Open the comment in its post",
     "pagination": "Case pages",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "hardware": {
+      "type": {
+        "HARDWARE_REVIEW": "Hardware review",
+        "DEAL_POST": "Deal post"
+      },
+      "status": {
+        "OPEN": "Open",
+        "RESOLVED": "Removed",
+        "DISMISSED": "Report dismissed"
+      },
+      "actions": {
+        "HIDE": "Remove",
+        "DISMISS": "Dismiss",
+        "RESTORE": "Restore"
+      },
+      "confirm": {
+        "title": {
+          "HARDWARE_REVIEW": "Remove this review?",
+          "DEAL_POST": "Remove this deal?"
+        },
+        "description": "The content is taken down and its owner is notified.",
+        "accept": "Yes, remove",
+        "cancel": "Cancel"
+      },
+      "queued": "Applying the decision…",
+      "deliveryFailed": "The last decision could not be delivered to the hardware service and was cancelled. You can decide again.",
+      "productInactive": "The review could not be restored because the product is inactive. The decision was cancelled; it cannot be restored until the product is published again.",
+      "targetRejected": "The hardware service permanently rejected this decision and it was cancelled. Check the current state of the content and decide again.",
+      "ownContent": "You cannot decide on your own content.",
+      "target": "Content ID {id}",
+      "detailLoading": "Loading content…",
+      "contentStatus": "Content status: {status}",
+      "content": {
+        "VISIBLE": "Visible",
+        "HIDDEN": "Hidden",
+        "DELETED": "Deleted"
+      },
+      "rating": "Rating: {rating} / 5",
+      "unrated": "Not rated",
+      "source": "Source: {name}",
+      "oldPrice": "Old price: {price}",
+      "newPrice": "New price: {price}",
+      "hasImage": "Has an image (not shown in the moderation view)",
+      "noImage": "No image",
+      "reportList": "Reports ({count})",
+      "reportStatus": {
+        "PENDING": "Pending",
+        "RESOLVED": "Resolved",
+        "REVIEWED": "Reviewed",
+        "DISMISSED": "Dismissed"
+      },
+      "reporter": "Reporter ID {id}"
+    }
   },
   "Library": {
     "cover": "Game cover for {title}",
@@ -2121,7 +2174,11 @@
       "ratedBy": "Rated by {count, plural, one {# person} other {# people}}",
       "editMine": "Edit your review",
       "duplicateTitle": "This review could not be saved",
-      "duplicateDescription": "You already have a review for this product, or you used the same text in another review. Edit your existing review or write a different text."
+      "duplicateDescription": "You already have a review for this product, or you used the same text in another review. Edit your existing review or write a different text.",
+      "ownReportTitle": "Could not report",
+      "ownReportDescription": "You cannot report your own review.",
+      "duplicateReportTitle": "Already reported",
+      "duplicateReportDescription": "You have already reported this review."
     },
     "author": {
       "unavailable": "Deleted or unavailable user"
@@ -6365,6 +6422,14 @@
     "duration": {
       "hours": "{count, plural, one {# hour} other {# hours}}",
       "minutes": "{count, plural, one {# minute} other {# minutes}}"
+    },
+    "hardwareReviewRemoved": {
+      "title": "Your hardware review was removed",
+      "body": "Your review for {productName} was reported and removed following an administrator review."
+    },
+    "dealPostRemoved": {
+      "title": "Your deal was removed",
+      "body": "Your deal “{dealTitle}” was reported and removed following an administrator review."
     }
   },
   "Notifications": {
