@@ -52,9 +52,15 @@ class ServiceClientPropertiesFileTest {
                 .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"))
                 .containsEntry("notification-service", java.util.Set.of("events:ingest"))
                 .containsEntry("admin-service", java.util.Set.of("events:ingest"));
+        // Admin, donanım inceleme ve kampanya moderasyon kararlarını da Hardware'e iletir (HW-13/HW-14, 2026-12-20).
         assertThat(properties.clients().get("admin-service").targets())
-                .containsOnlyKeys("community-service", "content-service")
-                .containsEntry("content-service", java.util.Set.of("events:ingest"));
+                .containsOnlyKeys("community-service", "content-service", "hardware-service")
+                .containsEntry("content-service", java.util.Set.of("events:ingest"))
+                .containsEntry("hardware-service", java.util.Set.of("events:ingest"));
+        // Hardware, raporları Admin'e ve kaldırma bildirimlerini Notification'a olay olarak gönderir.
+        assertThat(properties.clients().get("hardware-service").targets())
+                .containsEntry("admin-service", java.util.Set.of("events:ingest"))
+                .containsEntry("notification-service", java.util.Set.of("events:ingest"));
         for (String participant : java.util.List.of("event-service", "lfp-service")) {
             assertThat(properties.clients().get(participant).targets())
                     .containsEntry("game-service", java.util.Set.of("game-identity:decision:read"));

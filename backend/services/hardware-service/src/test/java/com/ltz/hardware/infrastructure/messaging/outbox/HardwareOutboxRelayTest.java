@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,42 @@ class HardwareOutboxRelayTest {
         claimed(2, ENVELOPE);
         relay.dispatch();
         verify(store).markFailed(id);
+    }
+
+    @Test
+    void rejectedEventsFailWithoutRetry() {
+        claimed(0, ENVELOPE);
+        when(client.deliver(any(), any())).thenReturn(HardwareDeliveryResult.REJECTED);
+        relay.dispatch();
+        verify(store).markFailed(id);
+        verify(store, never()).retry(eq(id), any());
+    }
+
+    @Test
+    void deferredEventsWaitForTheBackoff() {
+        claimed(0, ENVELOPE);
+        when(client.deliver(any(), any())).thenReturn(HardwareDeliveryResult.DEFERRED);
+        relay.dispatch();
+        verify(store).defer(eq(id), any());
+    }
+
+    @Test
+    void transportErrorsRetryAndThenFail() {
+        claimed(0, ENVELOPE);
+        when(client.deliver(any(), any())).thenThrow(new IllegalStateException("down"));
+        relay.dispatch();
+        verify(store).retry(eq(id), any());
+        claimed(2, ENVELOPE);
+        relay.dispatch();
+        verify(store).markFailed(id);
+    }
+
+    @Test
+    void missingCredentialsWarnOnceWhileEventsWait() {
+        when(store.hasDue()).thenReturn(true);
+        relay.dispatch();
+        relay.dispatch();
+        verify(store, times(1)).hasDue();
     }
 
     @Test
