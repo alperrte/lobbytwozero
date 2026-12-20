@@ -13,6 +13,7 @@ import jakarta.persistence.LockModeType;
 /** Google ile girişte, kullanıcı adı seçilene kadar bekleyen kayıtlar. */
 public interface GoogleRegistrationRepository extends JpaRepository<GoogleRegistration, String> {
 
+    /** Bekleyen kaydı token hash'iyle kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from GoogleRegistration r where r.tokenHash = :tokenHash")
     Optional<GoogleRegistration> findByTokenHashForUpdate(String tokenHash);

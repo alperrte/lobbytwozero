@@ -8,7 +8,7 @@ import type { DealPost } from "../types/hardware";
 import { DealImage } from "./deal-image";
 import { DealVoteControl, useDealVote } from "./deal-vote";
 import { CatalogIcon } from "./catalog-icons";
-import { hardwareButtonClass, type HardwareButtonSize } from "./hardware-button";
+import { ovalButtonClass, type OvalButtonSize } from "@/shared/components/ui/button-styles";
 import { HardwareError } from "./hardware-ui";
 
 export type DealView = "grid" | "list";
@@ -26,16 +26,16 @@ type Props = {
 };
 
 const chip = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold";
-const action = hardwareButtonClass({ variant: "quiet", size: "compact", iconOnly: true, className: "relative z-10" });
+const action = ovalButtonClass({ variant: "quiet", size: "compact", iconOnly: true, className: "relative z-10" });
 
 /**
  * Mağaza bağlantısı: alan adını taşıyan tek dış bağlantı ("{alan adı} sitesine git"), dış bağlantı ikonu ve yeni sekme duyurusu.
  * `url` yalnız `safeExternalUrl` ile doğrulanmış https adresi olabilir; kullanıcı içeriği olduğu için `rel` değeri korunur.
  */
-export function DealSourceLink({ url, variant = "outline", size = "compact", className = "" }: { url: string; variant?: "outline" | "primary"; size?: HardwareButtonSize; className?: string }) {
+export function DealSourceLink({ url, variant = "outline", size = "compact", className = "" }: { url: string; variant?: "outline" | "primary"; size?: OvalButtonSize; className?: string }) {
   const t = useTranslations("Hardware.deals");
   const domain = new URL(url).hostname.replace(/^www\./, "");
-  return <a className={hardwareButtonClass({ variant, size, className: `max-w-full ${className}` })} href={url} rel="nofollow ugc noopener noreferrer" target="_blank">
+  return <a className={ovalButtonClass({ variant, size, className: `max-w-full ${className}` })} href={url} rel="nofollow ugc noopener noreferrer" target="_blank">
     <span className="min-w-0 truncate">{t("visitStore", { domain })}</span>
     <CatalogIcon name="external" className="size-4 shrink-0" />
     <span className="sr-only"> ({t("opensNewTab")})</span>
@@ -99,7 +99,7 @@ export function DealCard({ post, view = "grid", preview = false, previewSrc, onE
 /** Kart biçimli iskelet: yüklenirken yerleşim kaymaz. */
 export function DealCardSkeleton({ view = "grid" }: { view?: DealView }) {
   const list = view === "list";
-  return <div aria-hidden="true" className={`flex animate-pulse overflow-hidden rounded-float border border-border bg-surface ${list ? "flex-col @2xl:flex-row" : "flex-col"}`}>
+  return <div aria-hidden="true" className={`flex motion-safe:animate-pulse overflow-hidden rounded-float border border-border bg-surface ${list ? "flex-col @2xl:flex-row" : "flex-col"}`}>
     <div className={`aspect-[16/10] bg-surface-elevated ${list ? "@2xl:w-64" : "w-full"}`} />
     <div className="flex-1 space-y-3 p-4">
       <div className="h-3 w-20 rounded bg-surface-elevated" />

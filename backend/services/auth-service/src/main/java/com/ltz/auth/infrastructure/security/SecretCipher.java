@@ -41,6 +41,7 @@ public class SecretCipher {
     private final short currentVersion;
     private final SecureRandom random = new SecureRandom();
 
+    /** Güncel ve varsa eski şifreleme anahtarlarını yükler. */
     public SecretCipher(TwoFactorProperties properties) {
         this.currentVersion = (short) properties.encryptionKeyVersion();
         keys.put(currentVersion, new SecretKeySpec(decodeKey(properties.encryptionKey(), invalidCurrentKeyMessage()),
@@ -59,6 +60,7 @@ public class SecretCipher {
     }
 
     // Her şifrelemede yeni nonce üretilir; GCM'de aynı anahtarla nonce tekrarı güvenliği bozar.
+    /** Veriyi güncel anahtarla, hesaba bağlayarak şifreler. */
     public EncryptedSecret encrypt(byte[] plaintext, UUID accountId) {
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
@@ -72,6 +74,7 @@ public class SecretCipher {
         }
     }
 
+    /** Satırın anahtar sürümüyle çözer; hesap ya da anahtar uymazsa hata. */
     public byte[] decrypt(EncryptedSecret secret, UUID accountId) {
         SecretKeySpec key = keys.get(secret.keyVersion());
         if (key == null) {
@@ -87,6 +90,7 @@ public class SecretCipher {
         }
     }
 
+    /** Eski anahtar listesini sürümleriyle birlikte okur. */
     private void parsePreviousKeys(String previousKeys) {
         if (previousKeys == null || previousKeys.isBlank()) {
             return;
@@ -110,6 +114,7 @@ public class SecretCipher {
         }
     }
 
+    /** Anahtar sürümünü sayıya çevirip aralığını denetler. */
     private static short parseVersion(String text) {
         try {
             int version = Integer.parseInt(text);
@@ -122,6 +127,7 @@ public class SecretCipher {
         }
     }
 
+    /** Hesap kimliğini ek doğrulanmış veriye çevirir. */
     private static byte[] aad(UUID accountId) {
         return ByteBuffer.allocate(UUID_BYTES)
                 .putLong(accountId.getMostSignificantBits())
@@ -130,6 +136,7 @@ public class SecretCipher {
     }
 
     // Hata mesajları ve cause zinciri anahtarın herhangi bir parçasını içermez.
+    /** Base64 anahtarı çözüp uzunluğunu denetler. */
     private static byte[] decodeKey(String encodedKey, String errorMessage) {
         byte[] decoded;
         try {
@@ -143,19 +150,23 @@ public class SecretCipher {
         return decoded;
     }
 
+    /** Güncel anahtar hata mesajı. */
     private static String invalidCurrentKeyMessage() {
         return "ltz.auth.two-factor.encryption-key (AUTH_TOTP_ENCRYPTION_KEY) must be a Base64 value of exactly "
                 + KEY_BYTES + " bytes";
     }
 
+    /** Eski anahtar listesi hata mesajı. */
     private static String invalidPreviousKeysMessage() {
         return "ltz.auth.two-factor.previous-encryption-keys (AUTH_TOTP_ENCRYPTION_PREVIOUS_KEYS) must be "
                 + "'version=Base64,...' with distinct versions different from the current one and " + KEY_BYTES
                 + "-byte keys";
     }
 
+    /** Şifreli değer, nonce ve anahtar sürümü. */
     public record EncryptedSecret(byte[] ciphertext, byte[] nonce, short keyVersion) {
 
+        /** Dizileri içerikleriyle karşılaştırır. */
         @Override
         public boolean equals(Object other) {
             return other instanceof EncryptedSecret(byte[] otherCiphertext, byte[] otherNonce, short otherVersion)
@@ -163,11 +174,13 @@ public class SecretCipher {
                     && Arrays.equals(nonce, otherNonce);
         }
 
+        /** İçeriğe dayalı hash kodu. */
         @Override
         public int hashCode() {
             return 31 * (31 * Short.hashCode(keyVersion) + Arrays.hashCode(ciphertext)) + Arrays.hashCode(nonce);
         }
 
+        /** Şifreli içerik log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "EncryptedSecret[ciphertext=***, nonce=***, keyVersion=" + keyVersion + "]";

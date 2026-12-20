@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { usePerformanceQuery } from "../hooks/use-performance-query";
@@ -17,7 +17,7 @@ function toDraft(item: MyExperience): ExperienceDraft {
 }
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const secondary = hardwareButtonClass({ variant: "secondary" });
+const secondary = ovalButtonClass({ variant: "secondary" });
 
 function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void }) {
   const t = useTranslations("Performance.experiences");
@@ -58,7 +58,7 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
     {editing ? <>
       <ExperienceValueFields draft={draft} onChange={setDraft} invalid={invalid} idPrefix={`edit-${item.id}`} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={hardwareButtonClass({ variant: "primary" })} disabled={pending} onClick={save}>{t("save")}</button>
+        <button type="button" className={ovalButtonClass({ variant: "primary" })} disabled={pending} onClick={save}>{t("save")}</button>
         <button type="button" className={secondary} disabled={pending} onClick={() => { setEditing(false); setDraft(toDraft(item)); setInvalid(undefined); }}>{t("cancel")}</button>
       </div>
     </> : <>
@@ -73,7 +73,7 @@ function Row({ item, onChanged }: { item: MyExperience; onChanged: () => void })
         {published
           ? <button type="button" className={secondary} disabled={pending} onClick={() => void run(() => performanceApi.unpublishExperience(item.id, signal()))}>{t("unpublish")}</button>
           : <button type="button" className={secondary} disabled={pending} onClick={() => setConfirmRepublish(true)}>{t("republish")}</button>}
-        <button type="button" className={hardwareButtonClass({ variant: "destructive" })} disabled={pending} onClick={() => setConfirmDelete(true)}>{t("delete")}</button>
+        <button type="button" className={ovalButtonClass({ variant: "destructive" })} disabled={pending} onClick={() => setConfirmDelete(true)}>{t("delete")}</button>
       </div>
     </>}
     {error && !confirmRepublish ? <PerformanceError error={error} /> : null}

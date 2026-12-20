@@ -30,6 +30,7 @@ public final class ErasureTargetStub implements AutoCloseable {
     /** Hedefin gördüğü istek: yöntem, ham yol, Authorization başlığı ve gövde (yoksa boş metin). */
     public record Received(String method, String path, String authorization, String body) {
 
+        /** Test çıktısına Authorization ve gövde sızmasın diye maskeli yazar. */
         @Override
         public String toString() {
             return "Received[method=" + method + ", path=" + path + ", authorization=***, body=***]";
@@ -52,6 +53,7 @@ public final class ErasureTargetStub implements AutoCloseable {
         server.setExecutor(executor);
     }
 
+    /** Taklit sunucuyu loopback adresinde rastgele portta başlatır. */
     public static ErasureTargetStub start() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -63,14 +65,17 @@ public final class ErasureTargetStub implements AutoCloseable {
         }
     }
 
+    /** Taklit sunucunun temel adresi. */
     public String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
+    /** Sonraki isteklerin hepsine verilen durum koduyla yanıt verir. */
     public void respondWith(int status) {
         responder = request -> status;
     }
 
+    /** Yanıt kodunu gelen isteğe göre belirler. */
     public void respondWith(ToIntFunction<Received> statusForRequest) {
         responder = statusForRequest;
     }
@@ -81,10 +86,12 @@ public final class ErasureTargetStub implements AutoCloseable {
         responder = request -> 200;
     }
 
+    /** Yanıtları verilen süre kadar geciktirir. */
     public void delay(Duration responseDelay) {
         delay = responseDelay;
     }
 
+    /** O ana kadar gelen isteklerin kopyası. */
     public List<Received> received() {
         return List.copyOf(received);
     }
@@ -97,6 +104,7 @@ public final class ErasureTargetStub implements AutoCloseable {
         received.clear();
     }
 
+    /** İsteği kaydeder ve ayarlanan durum kodu, yönlendirme veya JSON gövdesiyle yanıtlar. */
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             Received request = new Received(exchange.getRequestMethod(), exchange.getRequestURI().getRawPath(),
@@ -136,6 +144,7 @@ public final class ErasureTargetStub implements AutoCloseable {
         }
     }
 
+    /** Bekleyen gecikmeleri sonlandırıp sunucuyu ve yürütücüyü kapatır. */
     @Override
     public void close() {
         closed.countDown();

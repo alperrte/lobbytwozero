@@ -47,7 +47,7 @@ export function RemoteBody<T>({ remote, children }: { remote: Remote<T>; childre
 
   if (state.status === "idle" || state.status === "loading") {
     return (
-      <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3">
+      <div role="status" aria-live="polite" className="flex motion-safe:animate-pulse flex-col gap-3">
         <span className="sr-only">{t("loading")}</span>
         <div className="h-4 w-1/3 rounded-control bg-surface-elevated" />
         <div className="h-4 w-2/3 rounded-control bg-surface-elevated" />

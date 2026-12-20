@@ -18,11 +18,13 @@ public record BindDeviceRequest(
         @Pattern(regexp = SecondFactor.TOTP_PATTERN) String code,
         @Size(max = SecondFactor.RECOVERY_CODE_MAX_LENGTH) String recoveryCode) {
 
+    /** TOTP kodu ile kurtarma kodu birlikte gönderilemez. */
     @AssertTrue
     public boolean isAtMostOneSecondFactor() {
         return code == null || recoveryCode == null || recoveryCode.isBlank();
     }
 
+    /** Parola ve kodlar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "BindDeviceRequest[label=" + label + ", password=***, code=***, recoveryCode=***]";

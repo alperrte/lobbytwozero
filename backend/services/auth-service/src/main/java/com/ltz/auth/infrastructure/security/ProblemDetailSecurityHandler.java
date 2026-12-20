@@ -17,16 +17,19 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
 
     private final HandlerExceptionResolver exceptionResolver;
 
+    /** Hata çözümleyiciyi alır. */
     public ProblemDetailSecurityHandler(HandlerExceptionResolver exceptionResolver) {
         this.exceptionResolver = exceptionResolver;
     }
 
+    /** 401 durumunu ortak hata işleyicisine devreder. */
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) {
         exceptionResolver.resolveException(request, response, null, authException);
     }
 
+    /** 403 durumunu ortak hata işleyicisine devreder. */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) {

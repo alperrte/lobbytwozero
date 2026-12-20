@@ -30,11 +30,13 @@ public class LinkedAccountController {
 
     private final LinkedAccountService linkedAccounts;
 
+    /** Bağlı hesaplarımı (Google, Steam vb.) döner. */
     @GetMapping(UserApiPaths.ME_LINKED_ACCOUNTS)
     public ResponseEntity<LinkedAccountsResponse> list(@AuthenticationPrincipal Jwt token) {
         return noStore(new LinkedAccountsResponse(linkedAccounts.list(userId(token))));
     }
 
+    /** Bir bağlı hesabın açık profilde gösterilip gösterilmeyeceğini değiştirir. */
     @PatchMapping(UserApiPaths.ME_LINKED_ACCOUNT)
     public ResponseEntity<LinkedAccountView> updateVisibility(@AuthenticationPrincipal Jwt token,
                                                               @PathVariable String provider,
@@ -43,10 +45,12 @@ public class LinkedAccountController {
                 request.version()));
     }
 
+    /** Token'ın {@code sub} değerinden kullanıcı kimliğini çıkarır. */
     private static UUID userId(Jwt token) {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Yanıtı {@code Cache-Control: no-store} ile sarar (kişisel veri önbelleğe alınmaz). */
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

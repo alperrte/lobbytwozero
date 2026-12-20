@@ -24,6 +24,7 @@ public class PrivacyService {
     private final ProfileProvisioner provisioner;
     private final Clock clock;
 
+    /** Gizlilik ayarlarını döner; hiç kaydedilmediyse varsayılanlar. */
     @Transactional(readOnly = true)
     public PrivacySettingsView get(UUID userId) {
         return PrivacySettingsView.of(settings.findById(userId).orElseGet(() -> PrivacySettings.defaults(userId)));
@@ -59,6 +60,7 @@ public class PrivacyService {
         return PrivacySettingsView.of(current);
     }
 
+    /** Komuttaki değerleri kayda uygular; bir şey değiştiyse {@code true}. */
     private static boolean apply(PrivacySettings target, UpdatePrivacyCommand command, Instant now) {
         return target.apply(command.friendsList(), command.library(), command.hardware(), command.performance(),
                 command.guestProfileAccess(), now);

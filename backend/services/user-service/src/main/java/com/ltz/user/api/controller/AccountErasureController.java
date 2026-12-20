@@ -28,6 +28,7 @@ public class AccountErasureController {
 
     private final AccountErasureService erasure;
 
+    /** Hesabın tüm User verisini siler; çağıran Auth olmalı ve token yoldaki hesaba bağlı olmalıdır. */
     @DeleteMapping(InternalApiPaths.ACCOUNT_ERASURE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void erase(@PathVariable UUID accountId, @AuthenticationPrincipal Jwt token) {

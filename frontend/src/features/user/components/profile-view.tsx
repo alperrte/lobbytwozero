@@ -181,7 +181,7 @@ function ProfileSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="flex flex-col gap-6">
       <span className="sr-only">{label}</span>
-      <div className="animate-pulse rounded-float border border-border bg-surface">
+      <div className="motion-safe:animate-pulse rounded-float border border-border bg-surface">
         <div className="h-40 rounded-t-float bg-surface-elevated sm:h-56" />
         <div className="flex flex-col gap-3 px-5 py-6 sm:px-6">
           <div className="h-6 w-48 rounded-control bg-surface-elevated" />

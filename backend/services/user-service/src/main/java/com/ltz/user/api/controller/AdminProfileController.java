@@ -22,6 +22,7 @@ public class AdminProfileController {
 
     private final AdminProfileSearchService search;
 
+    /** Kullanıcı adı ya da görünen ad önekiyle profil arar; arayan yöneticinin kimliği token'dan alınır. */
     @GetMapping(UserApiPaths.ADMIN_PROFILES_SEARCH)
     public ResponseEntity<AdminProfileSearchResponse> search(@AuthenticationPrincipal Jwt token,
                                                              @RequestParam String q) {

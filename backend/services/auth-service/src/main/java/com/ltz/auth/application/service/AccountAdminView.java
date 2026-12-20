@@ -14,6 +14,7 @@ import com.ltz.auth.domain.enums.AccountStatus;
 public record AccountAdminView(UUID id, String username, AccountStatus status, List<String> roles,
                                boolean twoFactorEnabled, Instant createdAt, Instant suspendedUntil) {
 
+    /** Rol listesini değiştirilemez kopyayla saklar. */
     public AccountAdminView {
         roles = List.copyOf(roles);
     }

@@ -37,6 +37,7 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
     private static final int CONFIRMED = 204;
     private static final int REJECTED = 401;
 
+    /** Hedefler sözleşmeye uygun token'ı onaylayınca hesap tamamen silinir. */
     @Test
     void hedeflerSozlesmeyeUygunTokeniOnaylayincaHesapSilinir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -59,6 +60,7 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
                 email)).isZero();
     }
 
+    /** Bir hedef 202 dönerse silme tamamlanmaz, yalnız o hedef bekler. */
     @Test
     void birHedef202DonerseSilmeTamamlanmazYalnizOHedefYenidenDenenir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -79,6 +81,7 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
                 .isEqualTo("deleted-" + accountId + "@deleted.invalid").isNotEqualToIgnoringCase(email);
     }
 
+    /** Servis token'ı kullanıcı token'ı yerine geçemez. */
     @Test
     void servisTokeniKullaniciTokeniYerineGecemez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -91,6 +94,7 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Hesap için hedeflere giden istekleri döner. */
     private static List<Received> callsFor(UUID accountId) {
         return ERASURE_TARGETS.received().stream()
                 .filter(request -> request.path().equals(PATH_PREFIX + accountId))
@@ -100,9 +104,11 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
     /** Hedef servisin yapması gereken: token'ı sözleşmeyle doğrula, yol kimliğiyle eşleştir; aksi halde 401. */
     private static final class ServiceTokenEnforcement {
 
+        /** Yalnız statik yardımcılar içerir; örneği oluşturulmaz. */
         private ServiceTokenEnforcement() {
         }
 
+        /** İsteğin token'ını doğrular; geçerse 204, geçmezse 401 döner. */
         static int status(Received request) {
             String audience = audience(request);
             if (!TARGET_AUDIENCES.contains(audience) || !request.path().startsWith(PATH_PREFIX)) {
@@ -118,6 +124,7 @@ class AccountDeletionServiceErasureTest extends AccountDeletionTestSupport {
             }
         }
 
+        /** Token'ın tek hedefini (audience) döner; okunamazsa boş döner. */
         static String audience(Received request) {
             try {
                 List<String> audience = SignedJWT.parse(ServiceTokenContract.bearerToken(request.authorization()))

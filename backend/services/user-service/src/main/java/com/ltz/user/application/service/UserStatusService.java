@@ -30,6 +30,7 @@ public class UserStatusService {
     /** Tek hesabın sonucu. */
     public record Status(UUID userId, boolean active) {
 
+        /** Sonucun yanıttaki metin karşılığı. */
         public String value() {
             return active ? ACTIVE : UNAVAILABLE;
         }

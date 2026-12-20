@@ -37,6 +37,7 @@ class MeControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ USER-01: profil
 
+    /** İlk {@code /me} isteği boş varsayılan profil oluşturur. */
     @Test
     void ilkIstekteVarsayilanProfilOlusur() throws Exception {
         UUID user = newUser();
@@ -53,6 +54,7 @@ class MeControllerTest extends IntegrationTestSupport {
         assertThat(profileCount(user)).isEqualTo(1);
     }
 
+    /** Tekrarlanan istek ikinci satır açmaz. */
     @Test
     void ikinciIstekAyniProfiliDonerTekSatir() throws Exception {
         UUID user = newUser();
@@ -63,6 +65,7 @@ class MeControllerTest extends IntegrationTestSupport {
         assertThat(profileCount(user)).isEqualTo(1);
     }
 
+    /** Eşzamanlı ilk isteklerde tek profil oluşur ve hepsi {@code 200} alır. */
     @Test
     void eszamanliIlkIsteklerTekProfilOlusurHepsi200() throws Exception {
         UUID user = newUser();
@@ -76,6 +79,7 @@ class MeControllerTest extends IntegrationTestSupport {
         assertThat(profileCount(user)).isEqualTo(1);
     }
 
+    /** Her kullanıcı yalnız kendi profilini görür. */
     @Test
     void herKullaniciYalnizKendiProfiliniGorur() throws Exception {
         UUID first = newUser();
@@ -88,6 +92,7 @@ class MeControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ USER-02: düzenleme
 
+    /** Güncelleme alanları normalize eder ve sürümü artırır. */
     @Test
     void profilGuncellenirSurumArtar() throws Exception {
         UUID user = newUser();
@@ -109,6 +114,7 @@ class MeControllerTest extends IntegrationTestSupport {
         me(user).andExpect(jsonPath("$.displayName").value("Gölge Avcı"));
     }
 
+    /** Gönderilmeyen alan korunur, boş değer alanı temizler. */
     @Test
     void gonderilmeyenAlanlarDegismezBosDegerTemizler() throws Exception {
         UUID user = newUser();
@@ -125,6 +131,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.displayName").value("Yeni Ad"));
     }
 
+    /** Değer değişmiyorsa sürüm artmaz. */
     @Test
     void degisiklikYoksaSurumArtmaz() throws Exception {
         UUID user = newUser();
@@ -135,6 +142,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.version").value(1));
     }
 
+    /** Eski sürümle güncelleme {@code 409} alır ve veriyi değiştirmez. */
     @Test
     void eskiSurumle409VeriDegismez() throws Exception {
         UUID user = newUser();
@@ -147,6 +155,7 @@ class MeControllerTest extends IntegrationTestSupport {
         me(user).andExpect(jsonPath("$.displayName").value("Ilk"));
     }
 
+    /** Aynı sürümle eşzamanlı iki güncellemeden yalnız biri başarılı olur. */
     @Test
     void eszamanliGuncellemelerYalnizBiriBasarili() throws Exception {
         UUID user = newUser();
@@ -162,6 +171,7 @@ class MeControllerTest extends IntegrationTestSupport {
         }
     }
 
+    /** Eksik ya da negatif sürüm {@code 400} döner. */
     @Test
     void surumZorunluEksikseVeyaNegatifse400() throws Exception {
         UUID user = newUser();
@@ -171,6 +181,7 @@ class MeControllerTest extends IntegrationTestSupport {
         patch(user, "{\"version\":-1,\"displayName\":\"Negatif\"}").andExpect(status().isBadRequest());
     }
 
+    /** Geçersiz alan değerleri kendi hata kodlarıyla reddedilir. */
     @Test
     void gecersizAlanlar400() throws Exception {
         UUID user = newUser();
@@ -199,6 +210,7 @@ class MeControllerTest extends IntegrationTestSupport {
         me(user).andExpect(jsonPath("$.version").value(0));
     }
 
+    /** Beş oyuncu türü birlikte kaydedilebilir. */
     @Test
     void besOyuncuTuruKaydedilir() throws Exception {
         UUID user = newUser();
@@ -208,6 +220,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.playerTypes.length()").value(5));
     }
 
+    /** Küfürlü yeni biyografi reddedilir; kayıtlı biyografi başka güncellemeyi engellemez. */
     @Test
     void yeniBiyografiKufurIcermezAmaKayitliOlanKilitlemez() throws Exception {
         UUID user = newUser();
@@ -222,6 +235,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isOk());
     }
 
+    /** Yeni görünen ad en çok 15 karakter ve küfürsüz olmalıdır. */
     @Test
     void yeniGorunenAdEnCok15KarakterVeKufursuzOlur() throws Exception {
         UUID user = newUser();
@@ -236,6 +250,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isOk());
     }
 
+    /** Eski kuraldan kalan uzun ad değişmeden gönderilirse korunur. */
     @Test
     void eskiKuralliUzunAdDegismedenGonderilirseKorunur() throws Exception {
         UUID user = newUser();
@@ -252,6 +267,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
     }
 
+    /** Gövdede kimlik alanı reddedilir; başkasının profili değişmez. */
     @Test
     void govdedeKimlikAlaniYoksayilmazReddedilirBaskasininProfiliDegismez() throws Exception {
         UUID attacker = newUser();
@@ -264,17 +280,20 @@ class MeControllerTest extends IntegrationTestSupport {
         me(victim).andExpect(jsonPath("$.displayName").value("Kurban"));
     }
 
+    /** Tanımsız alan {@code 400} döner. */
     @Test
     void tanimsizAlan400() throws Exception {
         patch(newUser(), "{\"version\":0,\"accountStatus\":\"BANNED\"}").andExpect(status().isBadRequest());
     }
 
+    /** Bozuk JSON {@code 400} döner. */
     @Test
     void bozukJson400() throws Exception {
         patch(newUser(), "{\"version\":").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
 
+    /** Boyut sınırını aşan gövde {@code 413} döner. */
     @Test
     void asiriBuyukGovde413() throws Exception {
         patch(newUser(), "{\"version\":0,\"bio\":\"%s\"}".formatted("x".repeat(20_000)))
@@ -283,6 +302,7 @@ class MeControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kullanıcı token'ı kuralları
 
+    /** Token'sız okuma ve yazma {@code 401} alır. */
     @Test
     void tokensiz401() throws Exception {
         mockMvc.perform(get(UserApiPaths.ME)).andExpect(status().isUnauthorized())
@@ -291,6 +311,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .content("{\"version\":0}")).andExpect(status().isUnauthorized());
     }
 
+    /** Yanlış audience, issuer ya da token türü {@code 401} alır. */
     @Test
     void yanlisAudienceIssuerVeTur401() throws Exception {
         UUID user = newUser();
@@ -301,6 +322,7 @@ class MeControllerTest extends IntegrationTestSupport {
         mePath(sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, validClaims(user).build())).andExpect(status().isUnauthorized());
     }
 
+    /** {@code sub} UUID değilse {@code 401} döner. */
     @Test
     void subUuidDegilse401() throws Exception {
         mePath(accessToken(UUID.randomUUID(), claims -> claims.subject("not-a-uuid"))).andExpect(status().isUnauthorized());
@@ -308,6 +330,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Süresi dolmuş, henüz geçerli olmayan ya da zaman claim'i eksik token reddedilir. */
     @Test
     void sureKurallari401() throws Exception {
         UUID user = newUser();
@@ -322,6 +345,7 @@ class MeControllerTest extends IntegrationTestSupport {
         mePath(accessToken(user, claims -> claims.issueTime(null))).andExpect(status().isUnauthorized());
     }
 
+    /** Yabancı anahtar, imzasız, HS256 ve bozuk imzalı token reddedilir. */
     @Test
     void imzaSaldirilari401() throws Exception {
         UUID user = newUser();
@@ -339,6 +363,7 @@ class MeControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Tanımsız yollar kapalıdır; sağlık ucu açıktır. */
     @Test
     void tanimsizYollarKapali() throws Exception {
         mockMvc.perform(get("/api/v1/user/me/unknown").header(HttpHeaders.AUTHORIZATION, bearer(newUser())))
@@ -350,14 +375,17 @@ class MeControllerTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Kullanıcının {@code /me} isteğini yapar. */
     private ResultActions me(UUID user) throws Exception {
         return mockMvc.perform(get(UserApiPaths.ME).header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
+    /** Verilen ham token'la {@code /me} ister. */
     private ResultActions mePath(String token) throws Exception {
         return mockMvc.perform(get(UserApiPaths.ME).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
+    /** Profil güncelleme isteği gönderir. */
     private ResultActions patch(UUID user, String body) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.patch(UserApiPaths.ME_PROFILE)
                 .header(HttpHeaders.AUTHORIZATION, bearer(user))

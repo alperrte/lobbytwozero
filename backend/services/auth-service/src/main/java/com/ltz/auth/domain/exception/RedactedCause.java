@@ -8,10 +8,12 @@ package com.ltz.auth.domain.exception;
  */
 public final class RedactedCause extends RuntimeException {
 
+    /** Mesaj yerine yalnız özgün hata türünü taşır. */
     private RedactedCause(String originalType) {
         super(originalType, null, false, true);
     }
 
+    /** Hatanın türünü ve yığın izini kopyalayan temiz neden üretir. */
     public static RedactedCause of(Throwable original) {
         RedactedCause cause = new RedactedCause(original.getClass().getName());
         cause.setStackTrace(original.getStackTrace());

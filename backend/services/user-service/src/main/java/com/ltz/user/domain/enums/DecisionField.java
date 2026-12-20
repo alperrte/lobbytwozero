@@ -18,6 +18,7 @@ public enum DecisionField {
 
     private final PrivacyField profileField;
 
+    /** Karar alanını, varsa bağlı olduğu profil ayarıyla eşler. */
     DecisionField(PrivacyField profileField) {
         this.profileField = profileField;
     }

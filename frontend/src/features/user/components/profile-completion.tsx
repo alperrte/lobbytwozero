@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
@@ -72,7 +73,7 @@ export function ProfileCompletion({
   const percent = Math.round((count / total) * 100);
 
   return (
-    <section className="rounded-panel border border-border bg-surface p-5 sm:p-6">
+    <section className={`${panelSurfaceClass} p-5 sm:p-6`}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-display text-base font-semibold">{t("title")}</h2>
         {stepsDone ? null : <span className="font-display text-lg font-semibold">{percent}%</span>}

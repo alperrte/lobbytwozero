@@ -45,6 +45,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    /** Başarısız bildirim kaybolmaz, yeniden denenip teslim edilir. */
     @Test
     void gonderimBasarisizOlursaBildirimKaybolmazYenidenDenenir() throws Exception {
         UUID account = newActive();
@@ -61,6 +62,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         });
     }
 
+    /** Bekleyen satırda alıcı adresi açık yazılmaz. */
     @Test
     void bekleyenSatirdaAliciAdresiAcikYazilmaz() throws Exception {
         UUID account = newActive();
@@ -75,6 +77,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
                 bytes -> assertThat(new String(bytes, StandardCharsets.ISO_8859_1)).doesNotContain(email));
     }
 
+    /** Geri alınan işlem bildirim yazmaz. */
     @Test
     void geriAlinanIslemBildirimYazmaz() throws Exception {
         UUID account = newActive();
@@ -89,6 +92,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         assertThat(mailPort.notificationsTo(email)).isEmpty();
     }
 
+    /** Süresi dolan teslim edilmemiş bildirim silinir. */
     @Test
     void suresiDolanTeslimEdilmemisBildirimSilinir() throws Exception {
         UUID account = newActive();
@@ -102,6 +106,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         assertThat(pending(account)).isZero();
     }
 
+    /** Kimlik silinince bekleyen bildirim de silinir. */
     @Test
     void kimlikSilininceBekleyenBildirimDeSilinir() throws Exception {
         UUID account = newActive();
@@ -113,6 +118,7 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         assertThat(pending(account)).isZero();
     }
 
+    /** Kirası dolan eski denemenin hatası yeni kirayı ezmez. */
     @Test
     void kirasiDolanEskiDenemeninHatasiYeniKirayiEzmez() throws Exception {
         UUID account = newActive();
@@ -131,24 +137,29 @@ class SecurityNotificationRetryTest extends IntegrationTestSupport {
         assertThat(lastError(account)).isEqualTo("NEWER");
     }
 
+    /** Bekleyen bildirimin son hatasını okur. */
     private String lastError(UUID account) {
         return jdbc.queryForObject("select last_error from auth_notification_outbox where account_id = ?", String.class,
                 account);
     }
 
+    /** Hesabı askıya alır. */
     private void suspend(UUID account) throws Exception {
         administration.changeStatus(newActive(), account, AccountStatus.SUSPENDED, "test");
     }
 
+    /** Hesabın bekleyen bildirim sayısını döner. */
     private int pending(UUID account) {
         return jdbc.queryForObject("select count(*) from auth_notification_outbox where account_id = ?", Integer.class,
                 account);
     }
 
+    /** Hesabın e-posta adresini okur. */
     private String emailOf(UUID account) {
         return jdbc.queryForObject("select email from accounts where id = ?", String.class, account);
     }
 
+    /** Aktif bir test hesabı oluşturur. */
     private UUID newActive() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }

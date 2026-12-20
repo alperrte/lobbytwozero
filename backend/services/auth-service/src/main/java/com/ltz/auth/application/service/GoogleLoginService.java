@@ -72,6 +72,7 @@ public class GoogleLoginService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** Google girişini başlatır: yeni state ve yetkilendirme adresi. */
     public StartedFlow start() {
         requireConfigured();
         String state = flowService.start(ExternalProvider.GOOGLE);
@@ -141,6 +142,7 @@ public class GoogleLoginService {
         return loginService.loginVerifiedIdentity(accountId, AuthMethod.EXTERNAL);
     }
 
+    /** E-postanın Google'da doğrulanmış ve sistemde kayıtsız olduğunu denetler. */
     private void requireRegistrable(GoogleIdentity identity) {
         if (!identity.emailVerified() || identity.email() == null || identity.email().isBlank()) {
             securityEventRecorder.recordEvent(SecurityEventType.EXTERNAL_LOGIN_FAILED, null);
@@ -153,6 +155,7 @@ public class GoogleLoginService {
         }
     }
 
+    /** Kimliği ve e-postayı saklayıp tek kullanımlık kayıt token'ı üretir. */
     private String issueRegistrationToken(GoogleIdentity identity) {
         String token = secureTokens.newOpaqueToken();
         transactionTemplate.executeWithoutResult(status -> {
@@ -164,6 +167,7 @@ public class GoogleLoginService {
         return token;
     }
 
+    /** Token'ı tüketip hesabı açar ve Google kimliğini bağlar; yarış durumlarını ayırır. */
     private UUID createAccountFromRegistration(String registrationToken, String username) {
         String tokenHash = secureTokens.sha256Hex(registrationToken);
         try {
@@ -210,17 +214,20 @@ public class GoogleLoginService {
         }
     }
 
+    /** Güvenlik olayı yazıp genel harici doğrulama hatasını döner. */
     private AuthException failed() {
         securityEventRecorder.recordEvent(SecurityEventType.EXTERNAL_LOGIN_FAILED, null);
         return new AuthException(AuthErrorCode.EXTERNAL_AUTH_FAILED);
     }
 
+    /** Google yapılandırılmamışsa {@code PROVIDER_NOT_CONFIGURED}. */
     private void requireConfigured() {
         if (!properties.google().isConfigured()) {
             throw new AuthException(AuthErrorCode.PROVIDER_NOT_CONFIGURED);
         }
     }
 
+    /** Google giriş dönüş adresi. */
     private String redirectUri() {
         return urls.publicUrl(AuthApiPaths.GOOGLE_CALLBACK);
     }

@@ -21,12 +21,14 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 
 import jakarta.servlet.http.Cookie;
 
+/** Hesap silmenin yeniden doğrulama ve e-posta onayı adımlarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class AccountDeletionTest extends AccountDeletionTestSupport {
 
     // ---- Yeniden doğrulama (istek adımı) ----
 
+    /** Kimliksiz istek 401, çerezli ama CSRF'siz istek 403 alır. */
     @Test
     void kimliksiz401CookieIleCsrfOlmadan403() throws Exception {
         mockMvc.perform(post(AuthApiPaths.ACCOUNT_DELETION_REQUEST).with(xsrf()).contentType(MediaType.APPLICATION_JSON)
@@ -39,6 +41,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
     }
 
+    /** Yanlış parola reddedilir; doğru parola yalnız e-posta token'ı üretir. */
     @Test
     void yanlisParolaReddedilirDogruParolaEpostaTokenUretirHesapHenuzSilinmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -63,6 +66,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
                 Integer.class, accountId)).isZero();
     }
 
+    /** İki faktörlü hesap kendi başına silemez, destek talebi gerekir. */
     @Test
     void totpEtkinHesapBTurudurKendiBasinaSilmeBaslatamazYoneticiTalebiGerekir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -76,6 +80,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
         assertThat(accountStatus(email)).isEqualTo("ACTIVE");
     }
 
+    /** Token alındıktan sonra 2FA açılırsa onay reddedilir. */
     @Test
     void silmeTokeniAlindiktanSonraHesapBTuruOlursaOnayReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -91,6 +96,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
         assertThat(accountStatus(email)).isEqualTo("ACTIVE");
     }
 
+    /** Parolasız hesap yalnız yeni açılmış bir oturumla silme isteyebilir. */
     @Test
     void parolasizSosyalHesapYalnizYakinZamanliGirisleSilmeIsteyebilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -108,6 +114,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
         mailPort.awaitLatestDeletionToken(email, 1);
     }
 
+    /** Yönetici hesabı silinemez. */
     @Test
     void yoneticiHesabiSilinemez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -120,6 +127,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("ADMIN_DELETION_FORBIDDEN"));
     }
 
+    /** Bekleme süresinde ikinci istek mail üretmez; sonrasında eski token geçersizleşir. */
     @Test
     void bekleSuresindeIkinciIstekEpostaUretmezSonrasindaEskiTokenGecersizlesir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -143,6 +151,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
 
     // ---- Onay adımı ----
 
+    /** Yanlış kullanıcı adı token'ı harcamaz; doğru onay hesabı kapatır ve oturumları iptal eder. */
     @Test
     void yanlisKullaniciAdiTokeniTuketmezDogruOnayHesabiKapatirOturumlariIptalEder() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -170,6 +179,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
         assertThat(securityEventCount(accountId, "ACCOUNT_DELETION_CONFIRMED")).isEqualTo(1);
     }
 
+    /** Token yalnız talep eden hesapta geçerlidir; sahte veya süresi dolmuş token reddedilir. */
     @Test
     void tokenYalnizIstekYapanHesapIcinGecerliSuresiDolanVeSahteTokenReddedilir() throws Exception {
         String victimEmail = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -191,6 +201,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
         assertThat(accountStatus(victimEmail)).isEqualTo("ACTIVE");
     }
 
+    /** Eşzamanlı onaylardan yalnız biri başarılı olur. */
     @Test
     void eszamanliIkiOnaydanYalnizBiriBasariliTekTalepOlusur() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -210,6 +221,7 @@ class AccountDeletionTest extends AccountDeletionTestSupport {
                 Integer.class, accountId)).isEqualTo(2);
     }
 
+    /** Token, parola ve e-posta loglara yazılmaz. */
     @Test
     void tokenVeParolaLoglaraYazilmaz(CapturedOutput output) throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());

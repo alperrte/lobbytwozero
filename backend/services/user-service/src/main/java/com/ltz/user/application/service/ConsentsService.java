@@ -28,6 +28,7 @@ public class ConsentsService {
     private final ProfileProvisioner provisioner;
     private final Clock clock;
 
+    /** Kullanıcının rızalarını döner; hiç kaydedilmediyse varsayılanı (rıza yok). */
     @Transactional(readOnly = true)
     public ConsentsView get(UUID userId) {
         return ConsentsView.of(consents.findById(userId).orElseGet(() -> UserConsents.defaults(userId)));

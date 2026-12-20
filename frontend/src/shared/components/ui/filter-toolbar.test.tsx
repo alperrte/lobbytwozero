@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { HardwareToolbar } from "./hardware-toolbar";
+import { FilterToolbar } from "@/shared/components/ui/filter-toolbar";
 
-const setup = (open: boolean, extra: Partial<Parameters<typeof HardwareToolbar>[0]> = {}) => {
+const setup = (open: boolean, extra: Partial<Parameters<typeof FilterToolbar>[0]> = {}) => {
   const onToggle = vi.fn();
-  render(<HardwareToolbar
+  render(<FilterToolbar
     filter={{ open, onToggle, panelId: "panel-1", label: "Filtreler", count: 0 }}
     search={<input aria-label="Ara" />}
     views={<div role="group" aria-label="Görünüm" />}
@@ -14,13 +14,13 @@ const setup = (open: boolean, extra: Partial<Parameters<typeof HardwareToolbar>[
   return onToggle;
 };
 
-describe("HardwareToolbar", () => {
+describe("FilterToolbar", () => {
   it("solda Filtreler düğmesi ve arama, sağda görünüm seçici; düğme paneli aria ile bağlar", () => {
     setup(false);
     const button = screen.getByRole("button", { name: "Filtreler" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveAttribute("aria-controls", "panel-1");
-    const bar = screen.getByTestId("hardware-toolbar");
+    const bar = screen.getByTestId("filter-toolbar");
     expect(bar.querySelector("#panel-1")).not.toBeNull();
     const order = [button, screen.getByLabelText("Ara"), screen.getByRole("group", { name: "Görünüm" })];
     for (let index = 1; index < order.length; index++) expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -79,8 +79,8 @@ describe("HardwareToolbar", () => {
     expect(screen.getByRole("button", { name: /Filtreler/ })).toHaveTextContent("3");
   });
   it("görünüm ve eylem slotu yoksa sağ grup çizilmez; panel verilmezse panel kabı da yoktur", () => {
-    render(<HardwareToolbar filter={{ open: false, onToggle: vi.fn(), panelId: "x", label: "Filtreler" }} search={<input aria-label="Ara" />} />);
+    render(<FilterToolbar filter={{ open: false, onToggle: vi.fn(), panelId: "x", label: "Filtreler" }} search={<input aria-label="Ara" />} />);
     expect(document.getElementById("x")).toBeNull();
-    expect(screen.getByTestId("hardware-toolbar").querySelector(".ms-auto")).toBeNull();
+    expect(screen.getByTestId("filter-toolbar").querySelector(".ms-auto")).toBeNull();
   });
 });

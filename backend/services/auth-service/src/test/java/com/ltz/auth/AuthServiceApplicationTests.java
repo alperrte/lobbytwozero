@@ -10,21 +10,25 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import com.ltz.auth.application.port.VerificationCodeMailPort;
 import com.ltz.auth.infrastructure.client.MailServiceUnavailableAdapter;
 
+/** Uygulama bağlamının ayağa kalktığını ve güvenlik açısından beklenen bean'leri kurduğunu doğrular. */
 class AuthServiceApplicationTests extends IntegrationTestSupport {
 
     @Autowired
     private ApplicationContext applicationContext;
 
+    /** Spring bağlamı hatasız yüklenir. */
     @Test
     void contextLoads() {
         assertThat(applicationContext).isNotNull();
     }
 
+    /** Spring'in varsayılan bellek içi kullanıcısı ve üretilmiş parolası oluşturulmaz. */
     @Test
     void varsayilanBellekIciKullaniciVeUretilmisParolaOlusturulmaz() {
         assertThat(applicationContext.getBeanNamesForType(UserDetailsService.class)).isEmpty();
     }
 
+    /** Üretim mail adaptörü teslimi açıkça reddeden (fail-closed) adaptördür. */
     @Test
     void uretimMailAdaptoruTeslimiAcikcaReddeder() {
         assertThat(applicationContext.getBean(VerificationCodeMailPort.class))

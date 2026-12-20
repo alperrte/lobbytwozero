@@ -3,16 +3,17 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { StarRating } from "@/shared/components/ui/star-rating";
-import { useAuthorProfiles } from "../hooks/use-author-profiles";
+import { useAuthorProfiles } from "@/features/user/hooks/use-author-profiles";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import { hardwareApi } from "../services/hardware-api";
 import type { Review } from "../types/hardware";
-import { AuthorByline } from "./author-byline";
-import { hardwareButtonClass } from "./hardware-button";
+import { AuthorByline } from "@/shared/components/ui/author-byline";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { ovalPanel, HardwareEmpty, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
 import { ReportReviewForm, ReviewForm } from "./review-form";
 
 export function ProductReviews({ productId }: { productId: string }) {
+  const authorText = useTranslations("Hardware.author");
   const t = useTranslations("Hardware");
   const format = useFormatter();
   const [page, setPage] = useState(0);
@@ -30,7 +31,7 @@ export function ProductReviews({ productId }: { productId: string }) {
     return <article key={review.id} className={`${ovalPanel} p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
-          <AuthorByline profile={review.authorId ? authors.profiles.get(review.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={review.ownedByActor} />
+          <AuthorByline unavailableLabel={authorText("unavailable")} profile={review.authorId ? authors.profiles.get(review.authorId.toLowerCase()) : undefined} resolved={authors.resolved} own={review.ownedByActor} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
             {review.ownedByActor ? <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-semibold text-brand-text">{t("reviews.yours")}</span> : null}
             <time dateTime={review.createdAt}>{format.dateTime(new Date(review.createdAt), { dateStyle: "medium" })}</time>
@@ -40,9 +41,9 @@ export function ProductReviews({ productId }: { productId: string }) {
       </div>
       <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7">{review.body}</p>
       <div className="mt-4 flex flex-wrap gap-2">{review.ownedByActor ? <>
-        {review.status === "VISIBLE" ? <button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setEditor(review)}>{t("common.edit")}</button> : <span className="text-sm text-warning">{t("reviews.hidden")}</span>}
-        <button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setDeleting(review)}>{t("common.delete")}</button>
-      </> : <button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setReporting(review.id)}>{t("reviews.report")}</button>}</div>
+        {review.status === "VISIBLE" ? <button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setEditor(review)}>{t("common.edit")}</button> : <span className="text-sm text-warning">{t("reviews.hidden")}</span>}
+        <button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setDeleting(review)}>{t("common.delete")}</button>
+      </> : <button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setReporting(review.id)}>{t("reviews.report")}</button>}</div>
     </article>;
   }
   return <section id="reviews" className="mt-8 space-y-5 border-t border-border pt-7">
@@ -58,7 +59,7 @@ export function ProductReviews({ productId }: { productId: string }) {
           </div>) : null}
       </div>
       {reviews.data ? <div className="flex flex-wrap gap-2">
-        <button type="button" className={hardwareButtonClass({ variant: "primary" })} onClick={() => setEditor(ownReview ?? "new")}>{t(ownReview ? "reviews.editMine" : "reviews.write")}</button>
+        <button type="button" className={ovalButtonClass({ variant: "primary" })} onClick={() => setEditor(ownReview ?? "new")}>{t(ownReview ? "reviews.editMine" : "reviews.write")}</button>
       </div> : null}
     </div>
     {reviews.loading ? <HardwareLoading /> : null}

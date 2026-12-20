@@ -21,6 +21,7 @@ class ImageIoInspectorTest {
 
     private final ImageIoInspector inspector = new ImageIoInspector(MediaTestProperties.withRoot(Path.of("unused")));
 
+    /** Gerçek biçim ilk baytlardan belirlenir. */
     @Test
     void gercekBicimIlkBaytlardanBelirlenir() {
         assertThat(ImageIoInspector.detect(TestImages.png(8, 8))).isEqualTo("image/png");
@@ -30,6 +31,7 @@ class ImageIoInspectorTest {
         assertThat(ImageIoInspector.detect(new byte[0])).isNull();
     }
 
+    /** Bildirilen türdeki parametre ve büyük harf yok sayılır. */
     @Test
     void bildirilenTurParametreVeBuyukHarfeDuyarsiz() {
         ProcessedImage image = inspector.process(MediaKind.AVATAR, TestImages.png(64, 64), " IMAGE/PNG ; charset=binary");
@@ -39,6 +41,7 @@ class ImageIoInspectorTest {
         assertThat(image.frameCount()).isEqualTo(1);
     }
 
+    /** Yeniden kodlanan çıktıda EXIF kalmaz. */
     @Test
     void yenidenKodlamaMetaVeriyiTemizlerJpegIcinExifYoktur() {
         ProcessedImage image = inspector.process(MediaKind.COVER, TestImages.jpegWithOrientation(400, 200, 3),
@@ -50,6 +53,7 @@ class ImageIoInspectorTest {
         assertThat(image.height()).isEqualTo(200);
     }
 
+    /** Avatar kare olur; kapak oranını korur. */
     @Test
     void ciktiAvatardaKareKapaktaOranKorunur() {
         ProcessedImage avatar = inspector.process(MediaKind.AVATAR, TestImages.png(1200, 300), "image/png");
@@ -62,6 +66,7 @@ class ImageIoInspectorTest {
         assertThat(TestImages.read(cover.small()).getWidth()).isEqualTo(800);
     }
 
+    /** Dikey uzun görsel kapak sınırına sığdırılır. */
     @Test
     void tumEkseniEnBuyukKenariAsanGorselKapaktaSigdirilir() {
         ProcessedImage cover = inspector.process(MediaKind.COVER, TestImages.png(1000, 4000), "image/png");
@@ -70,6 +75,7 @@ class ImageIoInspectorTest {
         assertThat(cover.width()).isEqualTo(400);
     }
 
+    /** İşlem sırası doluysa {@code MEDIA_BUSY} döner. */
     @Test
     void sunumSirasiDolarsaMediaBusy() {
         ImageIoInspector busy = new ImageIoInspector(MediaTestProperties.with(Path.of("unused"), 1,
@@ -82,6 +88,7 @@ class ImageIoInspectorTest {
                         exception -> assertThat(exception.errorCode()).isEqualTo(UserErrorCode.MEDIA_BUSY));
     }
 
+    /** Hatalı görseller sıra hakkını sızdırmaz. */
     @Test
     void hataSonrasiSiraBosaltilir() {
         for (int i = 0; i < 5; i++) {
@@ -93,6 +100,7 @@ class ImageIoInspectorTest {
         assertThat(inspector.process(MediaKind.AVATAR, TestImages.png(64, 64), "image/png")).isNotNull();
     }
 
+    /** İşlenmiş görsel kaydı içeriğe göre karşılaştırılır ve baytları yazdırmaz. */
     @Test
     void processedImageComparesByContentNotByArrayIdentity() {
         ProcessedImage first = new ProcessedImage("png", "image/png", new byte[] {1, 2}, new byte[] {3}, 4, 5, 1);

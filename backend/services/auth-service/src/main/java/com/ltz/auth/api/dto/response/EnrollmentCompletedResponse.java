@@ -7,10 +7,12 @@ import java.util.List;
 public record EnrollmentCompletedResponse(SessionStatusResponse.Status status, Instant accessTokenExpiresAt,
                                           List<String> recoveryCodes) {
 
+    /** Kurtarma kodu listesini değiştirilemez kopyayla saklar. */
     public EnrollmentCompletedResponse {
         recoveryCodes = List.copyOf(recoveryCodes);
     }
 
+    /** Kurtarma kodları log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "EnrollmentCompletedResponse[status=" + status + ", accessTokenExpiresAt=" + accessTokenExpiresAt

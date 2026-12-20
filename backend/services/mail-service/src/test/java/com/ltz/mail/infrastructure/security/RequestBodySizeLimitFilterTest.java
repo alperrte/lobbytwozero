@@ -21,11 +21,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+/** Gövde boyutu filtresinin birim testleri (sınır 8 bayt). */
 class RequestBodySizeLimitFilterTest {
 
     private final HandlerExceptionResolver resolver = mock(HandlerExceptionResolver.class);
     private final RequestBodySizeLimitFilter filter = new RequestBodySizeLimitFilter(8, resolver);
 
+    /** Bildirilen uzunluk sınırı aşarsa istek zincire girmez. */
     @Test
     void bildirilenUzunlukSiniriAsarsaZincireGirmez() throws ServletException, IOException {
         MockHttpServletRequest request = request("123456789");
@@ -38,12 +40,14 @@ class RequestBodySizeLimitFilterTest {
         verify(resolver).resolveException(eq(request), eq(response), eq(null), any(ErrorResponseException.class));
     }
 
+    /** Sınır içindeki gövde akış ve okuyucudan okunur. */
     @Test
     void sinirIcindekiGovdeOkunur() throws ServletException, IOException {
         assertThat(filtered("12345678").getInputStream().readAllBytes()).hasSize(8);
         assertThat(filtered("abc").getReader().readLine()).isEqualTo("abc");
     }
 
+    /** Uzunluk bildirmeyen gövde sınır aşılınca okuma sırasında kesilir. */
     @Test
     void uzunlukBildirmeyenGovdeButceTukenincedurur() throws ServletException, IOException {
         HttpServletRequest chunked = filtered(new MockHttpServletRequest() {
@@ -51,6 +55,7 @@ class RequestBodySizeLimitFilterTest {
                 setContent("123456789".getBytes(StandardCharsets.UTF_8));
             }
 
+            /** Uzunluk bildirmeyen (chunked) isteği taklit eder. */
             @Override
             public long getContentLengthLong() {
                 return -1;
@@ -66,16 +71,19 @@ class RequestBodySizeLimitFilterTest {
         }
     }
 
+    /** Verilen gövdeli sahte istek kurar. */
     private static MockHttpServletRequest request(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
         return request;
     }
 
+    /** Metin gövdeli isteği filtreden geçirip zincire ulaşan hâlini döner. */
     private HttpServletRequest filtered(String body) throws ServletException, IOException {
         return filtered(request(body));
     }
 
+    /** İsteği filtreden geçirip zincire ulaşan hâlini döner. */
     private HttpServletRequest filtered(MockHttpServletRequest request) throws ServletException, IOException {
         MockFilterChain chain = new MockFilterChain();
         filter.doFilter(request, new MockHttpServletResponse(), chain);

@@ -16,6 +16,7 @@ public class MailRetentionWorker {
 
     private final MailRetentionService retention;
 
+    /** Belirli aralıkla süresi dolan eski kayıtları sildirir; hata yakalanıp loglanır, zamanlama durmaz. */
     @Scheduled(fixedDelayString = "${ltz.mail.worker.retention-interval:PT1H}",
             initialDelayString = "${ltz.mail.worker.retention-interval:PT1H}")
     void run() {

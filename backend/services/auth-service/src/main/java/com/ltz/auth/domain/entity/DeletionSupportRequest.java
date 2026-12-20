@@ -52,6 +52,7 @@ public class DeletionSupportRequest {
     @Column(name = "decision_note", length = TEXT_MAX_LENGTH)
     private String decisionNote;
 
+    /** Yeni PENDING silme talebi oluşturur. */
     public static DeletionSupportRequest open(UUID accountId, String message, Instant now) {
         DeletionSupportRequest request = new DeletionSupportRequest();
         request.accountId = accountId;
@@ -61,18 +62,22 @@ public class DeletionSupportRequest {
         return request;
     }
 
+    /** Talep karar bekliyor mu. */
     public boolean isPending() {
         return status == DeletionSupportStatus.PENDING;
     }
 
+    /** Talebi onaylar. */
     public void approve(UUID adminId, String note, Instant now) {
         decide(DeletionSupportStatus.APPROVED, adminId, note, now);
     }
 
+    /** Talebi reddeder. */
     public void reject(UUID adminId, String note, Instant now) {
         decide(DeletionSupportStatus.REJECTED, adminId, note, now);
     }
 
+    /** Bekleyen talebe kararı, yöneticiyi ve notu yazar. */
     private void decide(DeletionSupportStatus target, UUID adminId, String note, Instant now) {
         if (!isPending()) {
             throw new IllegalStateException("Only a pending request can be decided");

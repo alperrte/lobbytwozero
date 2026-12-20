@@ -18,11 +18,13 @@ import com.ltz.user.IntegrationTestSupport;
  */
 class RecommendationCandidateFailClosedTest extends IntegrationTestSupport {
 
+    /** Önceki testlerden kalan rızaları siler. */
     @BeforeEach
     void clearConsents() {
         jdbc.update("delete from user_consents");
     }
 
+    /** Engel yansıması güvenilir değilken uygun aday bile dönmez. */
     @Test
     void yansimaGuvenilmezkenUygunAdayBileDonmez() throws Exception {
         UUID viewer = eligible();
@@ -37,6 +39,7 @@ class RecommendationCandidateFailClosedTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.nextCursor").doesNotExist());
     }
 
+    /** Adlandırılmış, kurulumu bitmiş ve rıza vermiş bir kullanıcı üretir. */
     private UUID eligible() {
         UUID id = newUser();
         insertNamedProfile(id, "f" + PublicProfileControllerTest.suffix(), "Ad", "ACTIVE");

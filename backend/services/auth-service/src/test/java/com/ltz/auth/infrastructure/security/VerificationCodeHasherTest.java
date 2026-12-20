@@ -13,11 +13,13 @@ import org.junit.jupiter.api.Test;
 import com.ltz.auth.domain.enums.VerificationPurpose;
 import com.ltz.auth.infrastructure.config.VerificationProperties;
 
+/** Doğrulama kodlarının anahtarlı özetlenmesini ve anahtar rotasyonunu sınar. */
 class VerificationCodeHasherTest {
 
     private static final UUID ACCOUNT = UUID.randomUUID();
     private static final VerificationPurpose PURPOSE = VerificationPurpose.EMAIL_VERIFICATION;
 
+    /** Aynı girdinin aynı hex özeti verdiğini ve özetin açık kodu içermediğini doğrular. */
     @Test
     void ayniGirdiAyniOzetiUretirOzetHexVeAcikKoduIcermez() {
         VerificationCodeHasher hasher = hasherWithKeyBytes(32);
@@ -28,6 +30,7 @@ class VerificationCodeHasherTest {
                 .isEqualTo(hasher.hash(ACCOUNT, PURPOSE, "012345"));
     }
 
+    /** Kod, hesap ya da anahtar değişince özetin de değiştiğini doğrular. */
     @Test
     void ozetKodaHesabaVeAnahtaraBaglidir() {
         VerificationCodeHasher hasher = hasherWithKeyBytes(32);
@@ -38,6 +41,7 @@ class VerificationCodeHasherTest {
         assertThat(hasherWithKeyBytes(32).hash(ACCOUNT, PURPOSE, "012345")).isNotEqualTo(hash);
     }
 
+    /** Kısa anahtarın reddedildiğini ve hata mesajına anahtarın yazılmadığını doğrular. */
     @Test
     void kisaAnahtarReddedilirMesajAnahtariIcermez() {
         String shortKey = Base64.getEncoder().encodeToString(new byte[16]);
@@ -49,6 +53,7 @@ class VerificationCodeHasherTest {
                 .hasNoCause();
     }
 
+    /** Base64 olmayan anahtarın reddedildiğini ve hata mesajına yazılmadığını doğrular. */
     @Test
     void base64OlmayanAnahtarReddedilirMesajAnahtariIcermez() {
         String invalidKey = "not base64 $$$ value";
@@ -60,6 +65,7 @@ class VerificationCodeHasherTest {
                 .hasNoCause();
     }
 
+    /** Ayar nesnesi metne çevrilince anahtarın maskelendiğini doğrular. */
     @Test
     void ayarNesnesininMetinGosterimiAnahtariMaskeler() {
         String key = randomKey(32);
@@ -67,6 +73,10 @@ class VerificationCodeHasherTest {
         assertThat(properties(key).toString()).doesNotContain(key).contains("hmacKey=***");
     }
 
+    /**
+     * Rotasyonda karşılaştırmanın eski anahtarı da kapsadığını, yeni özetlerin güncel anahtarla üretildiğini
+     * doğrular.
+     */
     @Test
     void rotasyondaKarsilastirmaOzetleriGuncelVeOncekiAnahtariKapsarYeniOzetGuncelleUretilir() {
         String oldKey = randomKey(32);
@@ -86,6 +96,7 @@ class VerificationCodeHasherTest {
         assertThat(rotated.hash("RECOVERY_CODE", "x:ABCDE")).isNotEqualTo(legacyValue);
     }
 
+    /** Önceki anahtar yoksa tek özet döndüğünü, zayıf önceki anahtarın reddedildiğini doğrular. */
     @Test
     void oncekiAnahtarYoksaYalnizGuncelOzetDonerGecersizOncekiAnahtarReddedilir() {
         VerificationCodeHasher single = new VerificationCodeHasher(properties(randomKey(32)));
@@ -100,16 +111,19 @@ class VerificationCodeHasherTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageNotContaining(shortKey).hasNoCause();
     }
 
+    /** Verilen uzunlukta rastgele anahtarlı özetleyici kurar. */
     private static VerificationCodeHasher hasherWithKeyBytes(int bytes) {
         return new VerificationCodeHasher(properties(randomKey(bytes)));
     }
 
+    /** Verilen uzunlukta rastgele anahtarı base64 olarak üretir. */
     private static String randomKey(int bytes) {
         byte[] key = new byte[bytes];
         new SecureRandom().nextBytes(key);
         return Base64.getEncoder().encodeToString(key);
     }
 
+    /** Verilen anahtarla, önceki anahtarı olmayan doğrulama ayarı kurar. */
     private static VerificationProperties properties(String key) {
         return new VerificationProperties(Duration.ofMinutes(10), 5, Duration.ofSeconds(60), 5, key, null);
     }

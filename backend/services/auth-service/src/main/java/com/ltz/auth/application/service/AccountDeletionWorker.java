@@ -21,6 +21,7 @@ public class AccountDeletionWorker {
 
     private final AccountDeletionCoordinator coordinator;
 
+    /** Vadesi gelen silme görevlerini işler; hata döngüyü durdurmaz. */
     @Scheduled(fixedDelayString = "${ltz.auth.deletion.poll-interval}")
     void run() {
         try {

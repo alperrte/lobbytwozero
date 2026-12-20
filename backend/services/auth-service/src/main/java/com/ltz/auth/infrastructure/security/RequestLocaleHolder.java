@@ -12,6 +12,7 @@ public class RequestLocaleHolder implements RequestLocaleContext {
 
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
 
+    /** Dili bu iş parçacığına yazar; null ise siler. */
     void set(String locale) {
         if (locale == null) {
             CURRENT.remove();
@@ -20,10 +21,12 @@ public class RequestLocaleHolder implements RequestLocaleContext {
         }
     }
 
+    /** İstek bitince değeri siler. */
     void clear() {
         CURRENT.remove();
     }
 
+    /** Bu isteğin arayüz dili. */
     @Override
     public Optional<String> locale() {
         return Optional.ofNullable(CURRENT.get());

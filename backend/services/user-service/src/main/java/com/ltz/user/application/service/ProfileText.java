@@ -33,6 +33,7 @@ final class ProfileText {
     private static final Pattern SPACE_RUN = Pattern.compile(" {2,}");
     private static final Set<String> COUNTRIES = Set.of(Locale.getISOCountries());
 
+    /** Yalnız statik doğrulayıcılar içerir; nesnesi oluşturulmaz. */
     private ProfileText() {
     }
 
@@ -122,10 +123,12 @@ final class ProfileText {
         return new ArrayList<>(types);
     }
 
+    /** Favori tür kodlarını doğrular. */
     static List<String> favoriteGenres(List<String> raw) {
         return codes(raw, UserErrorCode.INVALID_FAVORITE_GENRES);
     }
 
+    /** Favori platform kodlarını doğrular. */
     static List<String> favoritePlatforms(List<String> raw) {
         return codes(raw, UserErrorCode.INVALID_FAVORITE_PLATFORMS);
     }
@@ -190,6 +193,7 @@ final class ProfileText {
         return text;
     }
 
+    /** Karakter metinde yasak mı (denetim, biçim, görünmez ya da normal boşluk dışındaki boşluklar). */
     private static boolean forbidden(int codePoint, boolean allowNewline) {
         if (codePoint == '\n') {
             return !allowNewline;

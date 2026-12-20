@@ -29,7 +29,7 @@ export function PlayerProfile({ userKey }: { userKey: string }) {
 
   if (state.status === "idle" || state.status === "loading") {
     return (
-      <div role="status" aria-live="polite" className="animate-pulse rounded-float border border-border bg-surface">
+      <div role="status" aria-live="polite" className="motion-safe:animate-pulse rounded-float border border-border bg-surface">
         <span className="sr-only">{t("loading")}</span>
         <div className="h-40 rounded-t-float bg-surface-elevated sm:h-56" />
         <div className="flex flex-col gap-3 px-5 py-6 sm:px-6">

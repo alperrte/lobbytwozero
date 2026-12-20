@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
+import { ScrollRegion } from "@/shared/components/ui/scroll-region";
 import { formatSpec, productName, productSubtitle, readSpec, specProfiles, specSignature } from "../schemas/spec-profile";
 import type { Product } from "../types/hardware";
 import { HardwareProductVisual } from "./hardware-product-visual";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 
 type RowState = "similar" | "different" | "missing";
 /**
@@ -52,7 +53,7 @@ export function ComparisonView({ products, onRemove }: { products: Product[]; on
   return <div className="space-y-4" data-testid="comparison-view">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p role="status" className="text-sm text-text-secondary">{t("comparison.summary", { different: count("different"), same: count("similar"), missing: count("missing") })}</p>
-      <button type="button" className={hardwareButtonClass({ size: "compact" })} aria-pressed={onlyDifferences} onClick={() => setOnlyDifferences(!onlyDifferences)}>
+      <button type="button" className={ovalButtonClass({ size: "compact" })} aria-pressed={onlyDifferences} onClick={() => setOnlyDifferences(!onlyDifferences)}>
         {t(onlyDifferences ? "comparison.showAll" : "comparison.onlyDifferences")}
       </button>
     </div>
@@ -62,7 +63,7 @@ export function ComparisonView({ products, onRemove }: { products: Product[]; on
         {t(`comparison.${state}`)}
       </li>)}
     </ul>
-    <div className="overflow-x-auto rounded-panel border border-border">
+    <ScrollRegion label={t("comparison.title")} className="rounded-panel border border-border">
       <table className="w-full table-fixed border-collapse text-start text-sm" style={{ minWidth: `${9 + products.length * 13}rem` }}>
         <caption className="sr-only">{t("comparison.title")}</caption>
         <thead>
@@ -75,7 +76,7 @@ export function ComparisonView({ products, onRemove }: { products: Product[]; on
                   <Link href={{ pathname: "/hardware/[productId]", params: { productId: item.id } }} className="block break-words font-display text-sm font-semibold leading-5 hover:text-brand-text">{productName(item)}</Link>
                   <p className="mt-0.5 break-words text-xs font-normal text-text-secondary">{productSubtitle(item) ?? t(`categories.${item.category}`)}</p>
                 </div>
-                {onRemove ? <button type="button" className={hardwareButtonClass({ size: "compact", className: "w-fit" })} onClick={() => onRemove(item)} aria-label={t("visual.removeProduct", { model: productName(item) })}>{t("visual.removeShort")}</button> : null}
+                {onRemove ? <button type="button" className={ovalButtonClass({ size: "compact", className: "w-fit" })} onClick={() => onRemove(item)} aria-label={t("visual.removeProduct", { model: productName(item) })}>{t("visual.removeShort")}</button> : null}
               </div>
             </th>)}
           </tr>
@@ -91,7 +92,7 @@ export function ComparisonView({ products, onRemove }: { products: Product[]; on
           {visible.length === 0 ? <tr className="border-t border-border"><td colSpan={products.length + 1} className="p-4 text-sm text-text-secondary">{t(rows.length ? "comparison.noDifferences" : "visual.noSpecs")}</td></tr> : null}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
     <p className="text-xs text-text-secondary">{t("productVisual.representative")}</p>
   </div>;
 }

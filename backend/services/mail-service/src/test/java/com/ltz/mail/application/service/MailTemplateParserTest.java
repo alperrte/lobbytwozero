@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import com.ltz.mail.application.service.MailTemplateDefinition.BlockType;
 
+/** Şablon dosyası ayrıştırıcısının birim testleri. */
 class MailTemplateParserTest {
 
     private static final String HEADER = """
@@ -16,6 +17,7 @@ class MailTemplateParserTest {
             title: Başlık
             """;
 
+    /** Başlık alanları okunur ve bloklar dosyadaki sırayı korur. */
     @Test
     void parsesHeadersAndKeepsBlockOrder() {
         MailTemplateDefinition template = MailTemplateParser.parse("A.tr.mail", HEADER + """
@@ -36,6 +38,7 @@ class MailTemplateParserTest {
         assertThat(template.blocks().get(2).value()).isEqualTo("Tarih:");
     }
 
+    /** {@code note-kind} ile uyarı rengi değiştirilebilir. */
     @Test
     void noteKindCanBeOverridden() {
         MailTemplateDefinition template = MailTemplateParser.parse("A.tr.mail", HEADER + "note-kind: danger\ntext: x\n");
@@ -43,6 +46,7 @@ class MailTemplateParserTest {
         assertThat(template.noteKind()).isEqualTo("danger");
     }
 
+    /** Bilinmeyen anahtar, bilinmeyen değişken ve bozuk satır dosya adını söyleyerek reddedilir. */
     @Test
     void rejectsBrokenTemplatesWithTheFileNameInTheMessage() {
         assertThatThrownBy(() -> MailTemplateParser.parse("B.en.mail", HEADER + "bogus: x\n"))
@@ -58,6 +62,7 @@ class MailTemplateParserTest {
                 .hasMessageContaining("feature needs");
     }
 
+    /** Eksik zorunlu alan, geçersiz renk ve boş içerik reddedilir. */
     @Test
     void rejectsMissingRequiredPartsAndBadColors() {
         assertThatThrownBy(() -> MailTemplateParser.parse("C.tr.mail", "kind: accent\nlabel: L\ntitle: T\ntext: x\n"))

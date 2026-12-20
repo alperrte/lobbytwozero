@@ -12,7 +12,7 @@ import { MAX_COMPARISON, useComparison } from "./comparison-provider";
 import { ComparisonInsights } from "./comparison-insights";
 import { ComparisonView } from "./comparison-view";
 import { CatalogIcon } from "./catalog-icons";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { HardwareEmpty, HardwareError, HardwareLoading } from "./hardware-ui";
 
 /** `?ids=a,b,c` değerinden geçerli, tekrarsız ve en çok dört kimliği çıkarır. */
@@ -44,7 +44,7 @@ export function ComparisonScreen() {
   return <>
     <h1 className="sr-only">{t("comparison.title")}</h1>
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <Link href="/hardware" className={hardwareButtonClass({ variant: "ghost", size: "compact", className: "-ms-2" })}><CatalogIcon name="back" className="size-4 rtl:rotate-180" />{t("detail.backToCatalog")}</Link>
+      <Link href="/hardware" className={ovalButtonClass({ variant: "ghost", size: "compact", className: "-ms-2" })}><CatalogIcon name="back" className="size-4 rtl:rotate-180" />{t("detail.backToCatalog")}</Link>
     </div>
     {!enabled ? <HardwareEmpty title={t("comparison.needTwoTitle")} description={t("comparison.needTwo")} /> : null}
     {enabled && result.loading ? <HardwareLoading /> : null}

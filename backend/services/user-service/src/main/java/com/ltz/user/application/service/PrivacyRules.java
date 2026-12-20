@@ -19,6 +19,7 @@ import com.ltz.user.domain.enums.ViewerRelation;
  */
 public final class PrivacyRules {
 
+    /** Yalnız statik kurallar içerir; nesnesi oluşturulmaz. */
     private PrivacyRules() {
     }
 

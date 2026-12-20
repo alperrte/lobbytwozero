@@ -21,6 +21,7 @@ public class DeletionConfig {
     private static final String HTTPS = "https";
     private static final Set<String> SERVICE_URL_SCHEMES = Set.of("http", HTTPS);
 
+    /** Geri çekilme sınırlarını, onay bağlantısını ve hedef adresleri açılışta denetler. */
     DeletionConfig(DeletionProperties properties, Environment environment) {
         if (properties.maxBackoff().compareTo(properties.initialBackoff()) < 0) {
             throw new IllegalStateException("ltz.auth.deletion.max-backoff must not be shorter than initial-backoff");
@@ -51,6 +52,7 @@ public class DeletionConfig {
         }
     }
 
+    /** Adres yalnız şema, host ve porttan mı oluşuyor. */
     private static boolean isOrigin(URI url) {
         if (url.getScheme() == null || !SERVICE_URL_SCHEMES.contains(url.getScheme().toLowerCase(Locale.ROOT))) {
             return false;

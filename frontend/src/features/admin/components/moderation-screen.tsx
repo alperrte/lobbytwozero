@@ -9,6 +9,7 @@ import { fetchPost } from "@/features/community/services/community-api";
 import { communitySend } from "@/features/community/services/community-http";
 import { fetchContentModerationTarget, type ContentModerationTarget } from "@/features/content";
 import type { PostView } from "@/features/community/types/community.types";
+import { PageNavigation } from "@/shared/components/ui/page-navigation";
 import { apiRequest } from "@/shared/lib/api/client";
 import { Link } from "@/shared/lib/i18n/navigation";
 
@@ -163,12 +164,10 @@ function Queue({ accountId }: { accountId: string }) {
     {failed ? <p role="alert">{t("loadFailed")}</p> : !items ? <p role="status">{t("loading")}</p> :
       items.length === 0 ? <p>{t("empty")}</p> :
         <ul className="space-y-3">{items.map(item => <CaseActions key={`${item.id}:${item.status}`} item={item} accountId={accountId} onSubmitted={refresh} />)}</ul>}
-    <nav aria-label={t("pagination")} className="flex gap-2">
-      <button className={button} disabled={request.page === 0}
-        onClick={() => setRequest(value => ({ ...value, page: value.page - 1 }))}>{t("previous")}</button>
-      <button className={button} disabled={items?.length !== 20 || request.page >= 10000}
-        onClick={() => setRequest(value => ({ ...value, page: value.page + 1 }))}>{t("next")}</button>
-    </nav>
+    <PageNavigation label={t("pagination")} previous={t("previous")} next={t("next")} className="flex gap-2"
+      buttonClassName={button} hasPrevious={request.page > 0} hasNext={items?.length === 20 && request.page < 10000}
+      onPrevious={() => setRequest(value => ({ ...value, page: value.page - 1 }))}
+      onNext={() => setRequest(value => ({ ...value, page: value.page + 1 }))} />
   </div>;
 }
 

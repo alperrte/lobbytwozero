@@ -1,6 +1,6 @@
 # Auth migration yazım kuralları
 
-Auth migration aralığı **V61–V70**. Şu an kullanılan: **V61–V64** (donuk) ve **V65** (hesap türleri: `registration_method`, silme destek talepleri). **V66** yaş doğrulaması (`account_age_verifications`), **V67** onun yönetici geri alma alanları için kullanıldı; **V68–V70 boş** (3 numara).
+Auth migration aralığı **V61–V70**. Şu an kullanılan: **V61–V64** (donuk) ve **V65** (hesap türleri: `registration_method`, silme destek talepleri). **V66** yaş doğrulaması (`account_age_verifications`), **V67** onun yönetici geri alma alanları için kullanıldı; **V68** tanınan cihazlar, **V69** `status_changed_at`, **V70** bildirim kuyruğu için kullanıldı; aralıkta boş numara yok (tablo açıklamaları: [`migrations.md`](migrations.md)).
 
 ## Mevcut dosyalar (konuya göre)
 

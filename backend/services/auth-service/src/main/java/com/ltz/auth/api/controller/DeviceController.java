@@ -46,6 +46,7 @@ public class DeviceController {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(body);
     }
 
+    /** Hesaba bağlı cihazları listeler. */
     @GetMapping(AuthApiPaths.DEVICES)
     public ResponseEntity<List<DeviceResponse>> list(@AuthenticationPrincipal Jwt jwt) {
         List<DeviceResponse> body = deviceService.list(UUID.fromString(jwt.getSubject())).stream()
@@ -53,12 +54,14 @@ public class DeviceController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
+    /** Bir cihazın bağlantısını iptal eder. */
     @DeleteMapping(AuthApiPaths.DEVICE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID deviceId) {
         deviceService.revoke(UUID.fromString(jwt.getSubject()), deviceId);
     }
 
+    /** Cihaz anahtarı karşılığında, istenen hedef servis için kısa ömürlü cihaz token'ı verir. */
     @PostMapping(AuthApiPaths.DEVICES_TOKEN)
     public ResponseEntity<DeviceTokenResponse> token(@Valid @RequestBody DeviceTokenRequest request) {
         DeviceTokenResponse body = DeviceTokenResponse.from(

@@ -12,6 +12,7 @@ final class Placeholders {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([a-zA-Z]+)}}");
 
+    /** Yalnız statik yardımcıdır; nesnesi oluşturulmaz. */
     private Placeholders() {
     }
 
@@ -34,6 +35,7 @@ final class Placeholders {
         return result.toString();
     }
 
+    /** HTML'de özel anlamı olan beş karakteri kaçışlar. */
     static String escape(String value) {
         StringBuilder escaped = new StringBuilder(value.length() + 16);
         for (int index = 0; index < value.length(); index++) {

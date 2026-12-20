@@ -74,7 +74,7 @@ export function ForumTopicsScreen({ forumId }: { forumId: string }) {
       ) : forum.error ? (
         <ErrorBlock error={forum.error} retry={forum.reload} />
       ) : (
-        <div role="status" className={cn(panel, "mb-5 h-40 animate-pulse")}>
+        <div role="status" className={cn(panel, "mb-5 h-40 motion-safe:animate-pulse")}>
           <span className="sr-only">{t("state.loading")}</span>
         </div>
       )}

@@ -13,6 +13,7 @@ class DevMailTextsTest {
     private static final String LINK = "https://ltz.example/x";
     private static final Pattern LINK_PATTERN = Pattern.compile(Pattern.quote(LINK));
 
+    /** Doğrulama kodu metni Türkçe harfleri ve satır sonlarını korur. */
     @Test
     void dogrulamaKoduMetniTurkceHarfleriVeSatirSonlariniKorur() {
         assertThat(DevMailTexts.get("verification.subject"))
@@ -26,6 +27,7 @@ class DevMailTextsTest {
                 """);
     }
 
+    /** Bağlantılı metinler bağlantıyı iki dilde de taşır. */
     @Test
     void baglantiliMetinlerBaglantiyiIkiDildeDeTasir() {
         for (String key : new String[] {"password-reset.body", "account-deletion.body"}) {
@@ -36,6 +38,7 @@ class DevMailTextsTest {
         }
     }
 
+    /** Eksik metin anahtarı boş e-posta yerine hata verir. */
     @Test
     void eksikAnahtarBosEpostaYerineHataVerir() {
         assertThatThrownBy(() -> DevMailTexts.get("yok.boyle.anahtar"))

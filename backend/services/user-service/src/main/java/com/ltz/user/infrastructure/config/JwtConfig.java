@@ -45,11 +45,13 @@ public class JwtConfig {
     /** Küçük saat sapması toleransı (rehber: en fazla 60 sn). */
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
+    /** Kullanıcı access token'larını doğrulayan çözücüyü kurar. */
     @Bean
     JwtDecoder userTokenDecoder(AuthProperties properties, Clock clock) {
         return decoder(properties.jwksUri(), accessTokenValidator(properties.issuer(), properties.audience(), clock));
     }
 
+    /** Servis token'larını doğrulayan çözücüyü kurar. */
     @Bean
     JwtDecoder serviceTokenDecoder(AuthProperties properties, Clock clock) {
         return decoder(properties.jwksUri(),
@@ -67,6 +69,7 @@ public class JwtConfig {
         }
     };
 
+    /** RS256 imza, zorunlu {@code iat} ve verilen kurallarla çözücü oluşturur. */
     private static JwtDecoder decoder(String jwksUri, OAuth2TokenValidator<Jwt> validator) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri)
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -101,6 +104,7 @@ public class JwtConfig {
         return new DelegatingOAuth2TokenValidator<>(rules);
     }
 
+    /** İki token türünde ortak kurallar: süre, issuer, tür, audience ve zorunlu claim'ler. */
     private static List<OAuth2TokenValidator<Jwt>> commonRules(String issuer, String audience, Clock clock,
                                                               String tokenType) {
         JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
@@ -136,6 +140,7 @@ public class JwtConfig {
         };
     }
 
+    /** Değer standart yazımda bir UUID mi. */
     private static boolean isUuid(String value) {
         if (value == null) {
             return false;

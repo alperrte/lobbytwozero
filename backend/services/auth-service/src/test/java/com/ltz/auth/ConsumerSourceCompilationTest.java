@@ -32,6 +32,7 @@ class ConsumerSourceCompilationTest {
             "infrastructure/security/AccessTokenIssuer", "infrastructure/security/ServiceTokenIssuer",
             "infrastructure/security/DeviceTokenIssuer", "api/controller/JwksController", "api/controller/AuthApiPaths");
 
+    /** Hardware'in derlediği Auth kaynak kümesi, küme dışı bir Auth tipine ihtiyaç duymadan derlenir. */
     @Test
     void hardwareninDerledigiAuthKaynaklariKumeDisiTipeBagimliOlmadanDerlenir(@TempDir Path output) throws Exception {
         Path sourceRoot = Path.of("src/main/java/com/ltz/auth").toAbsolutePath();

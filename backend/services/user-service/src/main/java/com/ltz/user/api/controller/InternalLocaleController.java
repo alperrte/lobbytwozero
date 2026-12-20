@@ -33,6 +33,7 @@ public class InternalLocaleController {
 
     private final PreferencesService preferences;
 
+    /** Auth'a kullanıcının kayıtlı dilini döner; kayıt yoksa {@code 404}. */
     @GetMapping(InternalApiPaths.USER_LOCALE)
     public ResponseEntity<LocaleResponse> locale(@PathVariable UUID userId, @AuthenticationPrincipal Jwt token) {
         // userId UUID olarak çözülüp küçük harfli yazılır; Auth claim'i de küçük harf yollar.

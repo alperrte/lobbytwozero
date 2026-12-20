@@ -60,6 +60,7 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
 
     protected static final FakeProviders PROVIDERS = new FakeProviders();
 
+    /** Google ve Steam ayarlarını sahte sağlayıcı sunucusuna yönlendirir. */
     @DynamicPropertySource
     static void providerProperties(DynamicPropertyRegistry registry) {
         registry.add("ltz.auth.oauth.google.client-id", () -> GOOGLE_CLIENT_ID);
@@ -69,9 +70,11 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
         registry.add("ltz.auth.oauth.steam.open-id-endpoint", () -> PROVIDERS.url("/steam/openid"));
     }
 
+    /** Başlatılan dış giriş akışı: state değeri, yönlendirme adresi ve state çerezi. */
     protected record Started(String state, URI location, Cookie stateCookie) {
     }
 
+    /** Dış giriş akışını başlatır ve yönlendirme ile state çerezini döner. */
     protected Started start(String path) throws Exception {
         MvcResult result = mockMvc.perform(get(path)).andReturn();
         URI location = URI.create(result.getResponse().getHeader("Location"));
@@ -79,6 +82,7 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
         return new Started(state, location, result.getResponse().getCookie(OAUTH_STATE_COOKIE));
     }
 
+    /** Adresin sorgu parametrelerini çözülmüş değerleriyle döner. */
     protected static Map<String, String> query(URI uri) {
         return UriComponentsBuilder.fromUri(uri).build().getQueryParams().toSingleValueMap().entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
@@ -102,15 +106,18 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
                 .content("{\"registrationToken\":\"%s\",\"username\":\"%s\"}".formatted(token, username)));
     }
 
+    /** Kullanıcı adından hesap kimliğini bulur. */
     protected UUID accountIdByUsername(String username) {
         return jdbc.queryForObject("select id from accounts where username_normalized = lower(?)", UUID.class, username);
     }
 
+    /** Sahte Google anahtarıyla imzalı, beş dakika geçerli bir id_token üretir. */
     protected static String googleIdToken(String subject, String email, boolean emailVerified, String nonce) throws Exception {
         return googleIdToken(PROVIDERS.googleKey, subject, email, emailVerified, nonce, GOOGLE_ISSUER,
                 GOOGLE_CLIENT_ID, 300);
     }
 
+    /** İmzalayan anahtar, issuer, audience ve süre seçilebilen id_token üretir (geçersiz token senaryoları). */
     protected static String googleIdToken(KeyPair signer, String subject, String email, boolean emailVerified,
                                           String nonce, String issuer, String audience, long validForSeconds)
             throws Exception {
@@ -125,16 +132,19 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
         return jwt.serialize();
     }
 
+    /** İmzasız (alg=none) id_token üretir; reddedilmesi beklenir. */
     protected static String unsignedIdToken(String subject, String nonce) {
         return new PlainJWT(new JWTClaimsSet.Builder().issuer(GOOGLE_ISSUER).audience(GOOGLE_CLIENT_ID)
                 .subject(subject).claim("nonce", nonce).expirationTime(new Date(System.currentTimeMillis() + 300_000))
                 .build()).serialize();
     }
 
+    /** Sahte sağlayıcının imza anahtarı. */
     protected static KeyPair signingKey() {
         return PROVIDERS.googleKey;
     }
 
+    /** Yeni bir RSA anahtar çifti üretir (yabancı imza senaryoları). */
     protected static KeyPair newKeyPair() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(GOOGLE_KEY_BITS);
@@ -153,6 +163,7 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
         public volatile boolean steamValid = true;
         public volatile boolean tokenEndpointFails;
 
+        /** Anahtarı üretir ve token, JWKS ve Steam doğrulama uçlarını açar. */
         FakeProviders() {
             try {
                 googleKey = newKeyPair();
@@ -166,10 +177,12 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
             server.start();
         }
 
+        /** Sahte sağlayıcıdaki bir yolun tam adresi. */
         public String url(String path) {
             return "http://127.0.0.1:" + server.getAddress().getPort() + path;
         }
 
+        /** Kod eşlemelerini, kayıtlı istekleri ve hata bayraklarını sıfırlar. */
         public void reset() {
             idTokensByCode.clear();
             tokenRequestsByCode.clear();
@@ -178,6 +191,7 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
             tokenEndpointFails = false;
         }
 
+        /** Token ucu: koda karşılık gelen id_token'ı döner; tanımsız kodda veya hata modunda 400 verir. */
         private void googleToken(HttpExchange exchange) throws IOException {
             Map<String, String> form = form(exchange);
             tokenRequestsByCode.put(form.getOrDefault("code", ""), form);
@@ -189,17 +203,20 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
             respond(exchange, 200, "{\"access_token\":\"opaque\",\"token_type\":\"Bearer\",\"id_token\":\"" + idToken + "\"}");
         }
 
+        /** JWKS ucu: sahte Google açık anahtarını yayınlar. */
         private void googleJwks(HttpExchange exchange) throws IOException {
             RSAKey jwk = new RSAKey.Builder((RSAPublicKey) googleKey.getPublic()).keyID(GOOGLE_KEY_ID)
                     .algorithm(JWSAlgorithm.RS256).build();
             respond(exchange, 200, new JWKSet(jwk).toString());
         }
 
+        /** Steam OpenID doğrulama ucu: isteği kaydeder ve is_valid yanıtı döner. */
         private void steamVerify(HttpExchange exchange) throws IOException {
             steamVerifications.add(form(exchange));
             respond(exchange, 200, "ns:" + "http://specs.openid.net/auth/2.0\nis_valid:" + steamValid + "\n");
         }
 
+        /** Form kodlu istek gövdesini anahtar-değer eşlemesine çevirir. */
         private static Map<String, String> form(HttpExchange exchange) throws IOException {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             return Stream.of(body.split("&")).filter(pair -> pair.contains("=")).collect(Collectors.toMap(
@@ -208,6 +225,7 @@ public abstract class ExternalProviderTestSupport extends IntegrationTestSupport
                     (first, second) -> second));
         }
 
+        /** JSON yanıtı yazar. */
         private static void respond(HttpExchange exchange, int status, String body) throws IOException {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");

@@ -37,6 +37,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ silme davranışı (1-4, 16)
 
+    /** Geçerli servis token'ıyla hesabın tüm verisi silinir ve {@code 204} döner. */
     @Test
     void servisTokeniyleHesabinTumVerisiSilinir204() throws Exception {
         UUID account = newUser();
@@ -47,6 +48,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).as("silinen hesabın hiçbir verisi kalmamalı").isZero();
     }
 
+    /** Aynı silme ikinci kez çağrılınca yine {@code 204} döner. */
     @Test
     void silmeIdempotentIkinciCagri204() throws Exception {
         UUID account = newUser();
@@ -58,6 +60,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isZero();
     }
 
+    /** Hiç verisi olmayan hesap için de {@code 204} döner. */
     @Test
     void hicVerisiOlmayanHesap204() throws Exception {
         UUID unknown = UUID.randomUUID();
@@ -65,6 +68,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         erase(unknown, serviceTokenValue(unknown)).andExpect(status().isNoContent());
     }
 
+    /** Silme başka hesapların satırlarına dokunmaz. */
     @Test
     void silmeBaskaHesaplarinVerisineDokunmaz() throws Exception {
         UUID account = newUser();
@@ -79,6 +83,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(other)).isEqualTo(before).isPositive();
     }
 
+    /** Yoldaki kimlik UUID değilse {@code 400} döner. */
     @Test
     void gecersizHesapKimligi400() throws Exception {
         mockMvc.perform(delete("/internal/v1/accounts/not-a-uuid")
@@ -89,6 +94,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ kimlik ve yetki (5-9)
 
+    /** Token olmadan {@code 401} döner ve veri silinmez. */
     @Test
     void tokensizCagri401VeriSilinmez() throws Exception {
         UUID account = newUser();
@@ -102,6 +108,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isEqualTo(before);
     }
 
+    /** Kullanıcı token'ı, ADMIN rolü taşısa da iç uçta {@code 401} alır. */
     @Test
     void kullaniciTokeniIcUcuAcamazADMINRoluDahil401() throws Exception {
         UUID account = newUser();
@@ -115,6 +122,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isEqualTo(before);
     }
 
+    /** Yanlış audience, issuer ya da token türü {@code 401} alır. */
     @Test
     void yanlisAudienceIssuerVeTur401() throws Exception {
         UUID account = newUser();
@@ -131,6 +139,7 @@ class AccountErasureTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Silme kapsamı olmayan token {@code 403} alır ve veri silinmez. */
     @Test
     void kapsamEksikVeyaFarkliysa403VeriSilinmez() throws Exception {
         UUID account = newUser();
@@ -150,6 +159,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isEqualTo(before);
     }
 
+    /** Auth dışındaki servislerin token'ı {@code 403} alır. */
     @Test
     void baskaServisinTokeniHesapSilemez403VeriSilinmez() throws Exception {
         UUID account = newUser();
@@ -168,6 +178,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ hesap bağı (10-11)
 
+    /** {@code account_id} eksikse ya da başka hesabı gösteriyorsa {@code 403} döner. */
     @Test
     void tokenBaskaHesabaBagliysa403VeriSilinmez() throws Exception {
         UUID account = newUser();
@@ -186,6 +197,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isEqualTo(before);
     }
 
+    /** Yoldaki UUID büyük harfle yazılsa da claim ile eşleşir. */
     @Test
     void yolVeClaimdeAyniUuidFarkliHarfBuyuklugunde204() throws Exception {
         UUID account = newUser();
@@ -199,6 +211,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isZero();
     }
 
+    /** Birden çok kapsam taşıyan token'da silme kapsamının bulunması yeterlidir. */
     @Test
     void fazlaKapsamliTokendeDeErasekapsamiYeterli() throws Exception {
         UUID account = newUser();
@@ -209,6 +222,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ token sözleşmesi (12-13)
 
+    /** Ömür, süre, özne, {@code jti} ve {@code iat} kuralları ihlal edilince {@code 401} döner. */
     @Test
     void servisTokeniSozlesmeKurallariOmurSubJtiSuresi() throws Exception {
         UUID account = newUser();
@@ -233,6 +247,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         erase(account, serviceToken(account, claims -> claims.issueTime(null))).andExpect(status().isUnauthorized());
     }
 
+    /** Yabancı anahtar, imzasız, HS256, bozuk imza ve bilinmeyen {@code kid} reddedilir. */
     @Test
     void imzaSaldirilari401BaskaAnahtarNoneHs256BozukImzaBilinmeyenKid() throws Exception {
         UUID account = newUser();
@@ -258,6 +273,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ uç ayrımı (14-15)
 
+    /** Servis token'ı kullanıcı uçlarında {@code 401} alır. */
     @Test
     void servisTokeniKullaniciUclarindaGecmez401() throws Exception {
         String serviceToken = serviceTokenValue(newUser());
@@ -266,6 +282,7 @@ class AccountErasureTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Diğer iç yollar ve yöntemler servis token'ına da kapalıdır. */
     @Test
     void digerIcYollarVeYontemlerKapaliServisTokeniyleDe() throws Exception {
         UUID account = newUser();
@@ -281,6 +298,7 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ uyumluluk (17)
 
+    /** Auth'un gerçekte ürettiği biçimdeki token kabul edilir. */
     @Test
     void authinGercekIsleyicisininUrettigiBicimdeTokenKabulEdilir() throws Exception {
         UUID account = newUser();
@@ -306,10 +324,12 @@ class AccountErasureTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** Hesap için değiştirilmemiş geçerli silme token'ı. */
     private static String serviceTokenValue(UUID account) {
         return serviceToken(account, UnaryOperator.identity());
     }
 
+    /** Verilen token'la silme ucunu çağırır. */
     private ResultActions erase(UUID account, String token) throws Exception {
         return mockMvc.perform(delete(InternalApiPaths.ACCOUNT_ERASURE, account)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
@@ -335,6 +355,7 @@ class AccountErasureTest extends IntegrationTestSupport {
         assertThat(rowsOf(account)).isPositive();
     }
 
+    /** Hesaba verilen türde güncel görsel satırı ekler. */
     private void insertMedia(UUID account, String kind) {
         jdbc.update("""
                 insert into user_media (id, user_id, kind, storage_key, content_type, byte_size, width, height, status,

@@ -9,9 +9,14 @@ final class TestDatabaseSettings {
 
     private static final Pattern URL = Pattern.compile("jdbc:postgresql://127\\.0\\.0\\.1:(\\d{1,5})/auth-service");
 
+    /** Yalnız statik yardımcı; örneklenmez. */
     private TestDatabaseSettings() {
     }
 
+    /**
+     * Harici test veritabanı istenmişse yalnız izole CI sözleşmesine uyanı kabul eder; istenmemişse {@code false}
+     * döner.
+     */
     static boolean useExternal(Properties properties) {
         String enabled = properties.getProperty("ltz.test.external-postgres", "false");
         if ("false".equals(enabled)) {

@@ -11,9 +11,11 @@ public final class SecurityProfiles {
     private static final String RELAXED = "dev | test";
     private static final String PROD = "prod";
 
+    /** Nesnesi oluşturulmaz. */
     private SecurityProfiles() {
     }
 
+    /** Gevşek güvenlik ayarlarına izin var mı (dev/test ve prod değil). */
     public static boolean relaxedSecurityAllowed(Environment environment) {
         return environment.matchesProfiles(RELAXED) && !environment.matchesProfiles(PROD);
     }

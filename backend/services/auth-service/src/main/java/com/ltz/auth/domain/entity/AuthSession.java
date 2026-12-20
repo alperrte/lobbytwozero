@@ -57,6 +57,7 @@ public class AuthSession {
     @Column(name = "revoke_reason", length = 32)
     private SessionRevokeReason revokeReason;
 
+    /** Kullanılan doğrulama yöntemleriyle yeni oturum açar. */
     public static AuthSession open(UUID accountId, long tokenVersion, List<AuthMethod> methods,
                                    Instant now, Instant expiresAt) {
         AuthSession session = new AuthSession();
@@ -68,14 +69,17 @@ public class AuthSession {
         return session;
     }
 
+    /** Oturumda kullanılan doğrulama yöntemleri (access token {@code amr}). */
     public List<AuthMethod> authMethods() {
         return Arrays.stream(authMethods.split(METHOD_SEPARATOR)).map(AuthMethod::valueOf).toList();
     }
 
+    /** Oturum iptal edilmemiş ve süresi dolmamış mı. */
     public boolean isActiveAt(Instant now) {
         return revokedAt == null && now.isBefore(expiresAt);
     }
 
+    /** Oturumu iptal eder; zaten iptalse ilk neden korunur. */
     public void revoke(SessionRevokeReason reason, Instant now) {
         if (revokedAt == null) {
             revokedAt = now;

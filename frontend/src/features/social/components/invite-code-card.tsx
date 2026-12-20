@@ -54,7 +54,7 @@ export function InviteCodeCard() {
 
   let body;
   if (invite.loading) {
-    body = <div aria-hidden="true" className="h-14 animate-pulse rounded-control bg-surface-elevated motion-reduce:animate-none" />;
+    body = <div aria-hidden="true" className="h-14 motion-safe:animate-pulse rounded-control bg-surface-elevated" />;
   } else if (invite.data) {
     body = <ActiveInviteCode code={invite.data} busy={mutations.busy} onRegenerate={askRegenerate} />;
   } else {

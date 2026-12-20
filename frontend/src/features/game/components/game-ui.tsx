@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Pager } from "@/shared/components/ui/pager";
 import { cn } from "@/shared/utils/cn";
@@ -16,7 +17,7 @@ export const checkboxClass = "grid size-5 shrink-0 cursor-pointer appearance-non
 /** Oval seçenek düğmesi (sekme/seçici): ortak oval kontrol dili (`rounded-xl`, yüzey zemini, hover kenarlığı); seçili hâl marka kenarlığı. */
 export const ovalChoiceClass = "inline-flex min-h-10 items-center rounded-xl border border-transparent bg-surface-elevated px-4 text-sm font-semibold text-text-primary transition-colors "
   + "hover:border-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-primary aria-pressed:text-brand-text";
-export const panelClass = "rounded-panel border border-border bg-surface p-5";
+export const panelClass = `${panelSurfaceClass} p-5`;
 
 /**
  * Game sayfalarının kök sınıfı: tıklanabilir her öğede (düğme, sekme, onay kutusu, özet) tıklanabilir imleç; devre dışı

@@ -27,11 +27,15 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
     private final long limit;
     private final HandlerExceptionResolver resolver;
 
+    /** Bayt sınırını ve hata yanıtını üretecek çözücüyü alır. */
     public RequestBodySizeLimitFilter(long limit, HandlerExceptionResolver resolver) {
         this.limit = limit;
         this.resolver = resolver;
     }
 
+    /**
+     * Bildirilen boyut sınırı aşıyorsa {@code 413} döner, aşmıyorsa gövde okumasını sayan sarmalayıcıyla devam eder.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -43,20 +47,24 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
         chain.doFilter(new LimitedRequest(request, limit), response);
     }
 
+    /** Gövde okuma akışını bayt sınırıyla sarmalayan istek. */
     private static final class LimitedRequest extends HttpServletRequestWrapper {
 
         private final long limit;
 
+        /** Sarmalanacak isteği ve sınırı alır. */
         LimitedRequest(HttpServletRequest request, long limit) {
             super(request);
             this.limit = limit;
         }
 
+        /** Okunan baytları sayan akışı döner. */
         @Override
         public ServletInputStream getInputStream() throws IOException {
             return new LimitedStream(super.getInputStream(), limit);
         }
 
+        /** Karakter okuması da aynı sayaçtan geçsin diye sınırlı akışın üstüne okuyucu kurar. */
         @Override
         public BufferedReader getReader() throws IOException {
             String declared = getCharacterEncoding();
@@ -65,16 +73,19 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Sınır aşılınca okumayı durduran giriş akışı. */
     private static final class LimitedStream extends ServletInputStream {
 
         private final ServletInputStream source;
         private long budget;
 
+        /** Asıl akışı ve kalan bayt bütçesini alır. */
         LimitedStream(ServletInputStream source, long budget) {
             this.source = source;
             this.budget = budget;
         }
 
+        /** Tek bayt okur ve bütçeden düşer. */
         @Override
         public int read() throws IOException {
             int next = source.read();
@@ -84,6 +95,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
             return next;
         }
 
+        /** Blok okur ve okunan bayt kadarını bütçeden düşer. */
         @Override
         public int read(byte[] target, int from, int length) throws IOException {
             int count = source.read(target, from, length);
@@ -93,21 +105,25 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
             return count;
         }
 
+        /** Asıl akış bitti mi. */
         @Override
         public boolean isFinished() {
             return source.isFinished();
         }
 
+        /** Asıl akıştan beklemeden okunabilir mi. */
         @Override
         public boolean isReady() {
             return source.isReady();
         }
 
+        /** Dinleyiciyi asıl akışa iletir. */
         @Override
         public void setReadListener(ReadListener listener) {
             source.setReadListener(listener);
         }
 
+        /** Bütçeyi azaltır; aşılırsa {@code ContentTooLargeException} fırlatır. */
         private void spend(long bytes) {
             budget -= bytes;
             if (budget < 0) {

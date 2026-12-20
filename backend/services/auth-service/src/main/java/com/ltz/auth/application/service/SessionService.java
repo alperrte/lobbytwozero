@@ -102,6 +102,7 @@ public class SessionService {
     }
 
     // İki satır da kilitlenir: aynı token ile gelen eşzamanlı istekler sırayla işlenir.
+    /** Refresh token'ı kilitleyip döndürür; tekrar kullanımda oturumu duruma göre korur ya da iptal eder. */
     private RefreshOutcome rotate(String rawRefreshToken) {
         Instant now = clock.instant();
         RefreshToken token = refreshTokenRepository.findByTokenHashForUpdate(secureTokens.sha256Hex(rawRefreshToken))
@@ -137,12 +138,14 @@ public class SessionService {
         return new Rotated(issued);
     }
 
+    /** Reddedilen yenilemeyi güvenlik olayı olarak yazar. */
     private Rejected reject(AuthSession session) {
         securityEventRecorder.recordEvent(SecurityEventType.SESSION_REJECTED, session.getAccountId());
         return new Rejected();
     }
 
     // Refresh token rastgele bir değerdir; veritabanına yalnız SHA-256 özeti yazılır. Ömrü oturumu aşamaz.
+    /** Yeni refresh token kaydedip access token üretir. */
     private IssuedSession issueTokens(Account account, AuthSession session, Instant now) {
         String rawRefreshToken = secureTokens.newOpaqueToken();
         Instant refreshExpiresAt = earliest(now.plus(properties.refreshTokenTtl()), session.getExpiresAt());
@@ -156,20 +159,25 @@ public class SessionService {
         return new IssuedSession(accessToken.value(), accessToken.expiresAt(), rawRefreshToken, refreshExpiresAt);
     }
 
+    /** İki zamandan erken olanı döner. */
     private static Instant earliest(Instant first, Instant second) {
         return first.isBefore(second) ? first : second;
     }
 
     // İşlem içinden sonucu taşımak için: üç durumun hepsi switch içinde ele alınmak zorundadır.
+    /** Yenileme işleminin işlem dışına taşınan sonucu. */
     private sealed interface RefreshOutcome permits Rotated, Conflict, Rejected {
     }
 
+    /** Token döndürüldü, yeni oturum token'ları hazır. */
     private record Rotated(IssuedSession session) implements RefreshOutcome {
     }
 
+    /** Aynı token kısa sürede ikinci kez geldi. */
     private record Conflict() implements RefreshOutcome {
     }
 
+    /** Yenileme reddedildi. */
     private record Rejected() implements RefreshOutcome {
     }
 }

@@ -10,5 +10,6 @@ import com.ltz.mail.domain.entity.MailDeliveryAttempt;
 /** Gönderim denemesi geçmişi. */
 public interface MailDeliveryAttemptRepository extends JpaRepository<MailDeliveryAttempt, UUID> {
 
+    /** Bir kaydın denemelerini sırayla döner. */
     List<MailDeliveryAttempt> findByMessageIdOrderByAttemptNoAsc(UUID messageId);
 }

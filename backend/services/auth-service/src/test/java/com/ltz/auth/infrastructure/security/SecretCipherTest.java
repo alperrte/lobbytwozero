@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import com.ltz.auth.infrastructure.config.TwoFactorProperties;
 import com.ltz.auth.infrastructure.security.SecretCipher.EncryptedSecret;
 
+/** TOTP gizli anahtarını şifreleyen sınıfı sınar: hesaba bağlama, bozulma denetimi ve anahtar rotasyonu. */
 class SecretCipherTest {
 
     private static final byte[] SECRET = "totp-secret-bytes!!!".getBytes();
 
     private final SecretCipher cipher = new SecretCipher(properties(key(SecretCipher.KEY_BYTES)));
 
+    /** Şifrelenen değerin geri çözüldüğünü ve her şifrelemede farklı nonce kullanıldığını doğrular. */
     @Test
     void sifrelemeGeriCozulurHerSeferindeFarkliNonceKullanilir() {
         UUID accountId = UUID.randomUUID();
@@ -31,6 +33,7 @@ class SecretCipherTest {
         assertThat(first.ciphertext()).isNotEqualTo(SECRET);
     }
 
+    /** Başka hesaba taşınan, değiştirilen ya da başka anahtarla açılan şifreli değerin çözülmediğini doğrular. */
     @Test
     void baskaHesabaKopyalananVeyaBozulanSifreliDegerCozulmez() {
         UUID accountId = UUID.randomUUID();
@@ -48,6 +51,7 @@ class SecretCipherTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    /** Yanlış uzunlukta ya da base64 olmayan anahtarın reddedildiğini ve mesaja sızmadığını doğrular. */
     @Test
     void yanlisUzunluktakiAnahtarReddedilirMesajAnahtariIcermez() {
         String shortKey = key(16);
@@ -60,6 +64,7 @@ class SecretCipherTest {
                 .isInstanceOf(IllegalStateException.class).hasNoCause();
     }
 
+    /** Rotasyondan sonra eski sürümün çözülebildiğini, yeni şifrelemelerin güncel sürümle yapıldığını doğrular. */
     @Test
     void rotasyonEskiSurumuCozerYeniSifrelemeleriGuncelSurumleYapar() {
         String oldKey = key(SecretCipher.KEY_BYTES);
@@ -82,6 +87,7 @@ class SecretCipherTest {
         assertThatThrownBy(() -> before.decrypt(fresh, accountId)).isInstanceOf(IllegalStateException.class);
     }
 
+    /** Birden çok eski sürümün kabul edildiğini, listede olmayan sürümün reddedildiğini doğrular. */
     @Test
     void birdenCokEskiSurumVeBosluklarKabulEdilirBilinmeyenSurumReddedilir() {
         String key1 = key(SecretCipher.KEY_BYTES);
@@ -99,6 +105,7 @@ class SecretCipherTest {
                 .hasMessageContaining("Unsupported secret key version");
     }
 
+    /** Hatalı önceki anahtar listesinin açılışı durdurduğunu ve hata mesajına anahtar yazılmadığını doğrular. */
     @Test
     void gecersizOncekiAnahtarListesiAcilistaReddedilirMesajAnahtariIcermez() {
         String current = key(SecretCipher.KEY_BYTES);
@@ -116,16 +123,19 @@ class SecretCipherTest {
         assertThat(new SecretCipher(properties(current, 2, "  ")).currentKeyVersion()).isEqualTo((short) 2);
     }
 
+    /** Verilen uzunlukta rastgele anahtarı base64 olarak üretir. */
     private static String key(int bytes) {
         byte[] key = new byte[bytes];
         new SecureRandom().nextBytes(key);
         return Base64.getEncoder().encodeToString(key);
     }
 
+    /** Sürümü 1 olan, önceki anahtarı bulunmayan ayar kurar. */
     private static TwoFactorProperties properties(String key) {
         return properties(key, 1, null);
     }
 
+    /** Verilen güncel anahtar, sürüm ve önceki anahtar listesiyle iki adımlı doğrulama ayarı kurar. */
     private static TwoFactorProperties properties(String key, int version, String previousKeys) {
         return new TwoFactorProperties("LTZ", key, Duration.ofMinutes(5), 5, 10, 1, Set.of(), version,
                 previousKeys);

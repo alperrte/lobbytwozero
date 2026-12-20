@@ -29,6 +29,10 @@ public class NoticeController {
     private final NoticeEnqueueService notices;
     private final PlatformProperties platform;
 
+    /**
+     * {@code POST /internal/v1/mail/notices}: çağıranın izin tablosunda olduğunu doğrular, bilgilendirme mailini hız
+     * sınırlarıyla kuyruğa alır ve {@code 202} döner.
+     */
     @PostMapping(InternalApiPaths.NOTICES)
     public ResponseEntity<Void> notice(@Valid @RequestBody NoticeMailRequest request,
                                        @AuthenticationPrincipal Jwt token) {

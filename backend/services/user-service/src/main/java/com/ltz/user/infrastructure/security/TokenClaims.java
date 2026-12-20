@@ -29,13 +29,14 @@ public final class TokenClaims {
     public static final String STATUS_READ_SCOPE = "users:status:read";
     /** Kullanılabilirlik sorgusunu yalnız bu servisler yapabilir (kimlik doğrulama sorgusu değil, varlık sızdırır). */
     public static final Set<String> STATUS_READ_SUBJECTS = Set.of("svc:messaging-service", "svc:social-service");
-    /** Hesap silmeyi yalnız Auth başlatır: silme token'ının {@code sub} değeri tam bu olmalıdır. */
+    /** Hesap silme ve dil okuma yalnız Auth'a açıktır: token'ın {@code sub} değeri tam bu olmalıdır. */
     public static final String AUTH_SERVICE_SUBJECT = "svc:auth-service";
-    /** Silme/olay token'ının bağlı olduğu hesap. */
+    /** Servis token'ının bağlı olduğu hesap (silme, olay, dil okuma ve aday sorgusu). */
     public static final String ACCOUNT_ID = "account_id";
     /** Rol listesi, öneksiz ad ({@code PLAYER}, {@code ADMIN} ...). */
     public static final String ROLES = "roles";
 
+    /** Yalnız sabit tutar; nesnesi oluşturulmaz. */
     private TokenClaims() {
     }
 }

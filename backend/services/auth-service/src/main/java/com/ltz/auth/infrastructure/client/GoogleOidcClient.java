@@ -46,6 +46,7 @@ public class GoogleOidcClient implements GoogleOidcPort {
     private final RestClient restClient;
     private final NimbusJwtDecoder decoder;
 
+    /** Token isteği istemcisini ve id_token doğrulayıcısını kurar. */
     public GoogleOidcClient(OAuthProperties.Google google, ClientHttpRequestFactory requestFactory, Clock clock) {
         this.google = google;
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
@@ -67,6 +68,7 @@ public class GoogleOidcClient implements GoogleOidcPort {
         this.decoder = nimbus;
     }
 
+    /** Kodu id_token ile değiştirip doğrulanmış Google kimliğini döner. */
     @Override
     public GoogleIdentity authenticate(String code, String codeVerifier, String redirectUri, String expectedNonce) {
         String idToken = exchangeCode(code, codeVerifier, redirectUri);
@@ -75,6 +77,7 @@ public class GoogleOidcClient implements GoogleOidcPort {
         return new GoogleIdentity(subject, jwt.getClaimAsString(EMAIL_CLAIM), isTrue(jwt.getClaim(EMAIL_VERIFIED_CLAIM)));
     }
 
+    /** Yetkilendirme kodunu Google token uç noktasında id_token ile değiştirir. */
     private String exchangeCode(String code, String codeVerifier, String redirectUri) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "authorization_code");
@@ -101,6 +104,7 @@ public class GoogleOidcClient implements GoogleOidcPort {
         }
     }
 
+    /** id_token'ı doğrular ve nonce'u karşılaştırır. */
     private Jwt decode(String idToken, String expectedNonce) {
         Jwt jwt;
         try {
@@ -118,6 +122,7 @@ public class GoogleOidcClient implements GoogleOidcPort {
         return jwt;
     }
 
+    /** Claim değeri boolean ya da metin olarak true mu. */
     private static boolean isTrue(Object value) {
         return Boolean.TRUE.equals(value) || "true".equals(value);
     }

@@ -30,6 +30,7 @@ public interface AccountDeletionTaskRepository extends JpaRepository<AccountDele
             """)
     List<AccountDeletionTask> findDue(DeletionTaskStatus status, Instant now, Pageable page);
 
+    /** Talebin verilen durumdaki görev sayısı. */
     long countByRequestIdAndStatus(UUID requestId, DeletionTaskStatus status);
 
     /** Bekleme süresinde iptal: hiç denenmemiş görevler silinir (yeniden silme isteğinde yeniden açılır). */

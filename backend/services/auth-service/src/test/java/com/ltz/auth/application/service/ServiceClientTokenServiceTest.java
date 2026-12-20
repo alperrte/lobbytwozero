@@ -26,6 +26,7 @@ import com.ltz.auth.infrastructure.persistence.repository.AccountRepository;
 import com.ltz.auth.infrastructure.security.SecureTokens;
 import com.ltz.auth.infrastructure.security.ServiceClientTokenIssuer;
 
+/** Servis istemcilerine hangi hedef ve kapsamla token verildiğini doğrular. */
 class ServiceClientTokenServiceTest {
 
     private static final String SECRET = "s".repeat(40);
@@ -42,6 +43,7 @@ class ServiceClientTokenServiceTest {
                     "off", new ServiceClientProperties.Client("", Set.of("account:read")))),
             issuer, new SecureTokens(), accounts);
 
+    /** İzinli hedef için hedefli ve kapsamlı token verilir. */
     @Test
     void izinliHedefIcinHedefAudienceVeKapsamlaTokenVerilir() {
         when(issuer.issue(eq("social"), eq("community-service"), anySet(), isNull())).thenReturn("community-token");
@@ -52,6 +54,7 @@ class ServiceClientTokenServiceTest {
         assertThat(issued.scope()).isEqualTo("events:ingest");
     }
 
+    /** İzinsiz hedef ve kapsamsız auth hedefi reddedilir, token üretilmez. */
     @Test
     void izinListesindeOlmayanHedefVeKapsamsizAuthHedefiReddedilirTokenUretilmez() {
         for (String[] attempt : new String[][] {{"social", "notification-service"}, {"social", "auth-service"},
@@ -63,6 +66,7 @@ class ServiceClientTokenServiceTest {
         verify(issuer, never()).issue(any(), any(), any(), any());
     }
 
+    /** Yanlış anahtarda hedef bilgisi sızmaz, hep aynı hata döner. */
     @Test
     void yanlisAnahtardaHedefIzinliOlsaBileHedefBilgisiSizmazAyniHataDoner() {
         assertThatThrownBy(() -> service.issue("social", "yanlis", "community-service"))
@@ -73,6 +77,7 @@ class ServiceClientTokenServiceTest {
                         exception -> assertThat(exception.errorCode()).isEqualTo(AuthErrorCode.INVALID_CLIENT));
     }
 
+    /** Doğru anahtarla kayıtlı kapsamları taşıyan token verilir. */
     @Test
     void dogruAnahtarlaKayitliKapsamlarlaTokenVerilir() {
         when(issuer.issue(eq("admin"), eq("auth-service"), anySet(), isNull())).thenReturn("signed-token");
@@ -85,6 +90,7 @@ class ServiceClientTokenServiceTest {
         assertThat(issued.toString()).doesNotContain("signed-token");
     }
 
+    /** Yanlış, bilinmeyen ve devre dışı istemci aynı hatayı alır. */
     @Test
     void yanlisBilinmeyenVeDevreDisiIstemciAyniHatayiAlirTokenUretilmez() {
         for (String[] attempt : new String[][] {{"admin", "yanlis"}, {"admin", null}, {"admin", ""}, {"nobody", SECRET},
@@ -96,6 +102,7 @@ class ServiceClientTokenServiceTest {
         verify(issuer, never()).issue(any(), any(), any(), any());
     }
 
+    /** Hesaba bağlı kapsam aktif tek hesap için token alır. */
     @Test
     void hesabaBagliKapsamAktifHesapIcinTekHesabaBagliTokenAlir() {
         UUID account = UUID.randomUUID();
@@ -111,6 +118,7 @@ class ServiceClientTokenServiceTest {
         assertThat(issued.scope()).isEqualTo("signals:read");
     }
 
+    /** Hesap bağı eksik veya fazlaysa ya da hesap aktif değilse token üretilmez. */
     @Test
     void hesapBagiEksikFazlaVeyaHesapAktifDegilseTokenUretilmez() {
         UUID account = UUID.randomUUID();

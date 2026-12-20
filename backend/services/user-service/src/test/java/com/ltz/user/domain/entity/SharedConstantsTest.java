@@ -12,6 +12,7 @@ import com.ltz.user.domain.enums.MediaKind;
 /** Birden çok yerde kullanılan sabitlerin sözleşmedeki değerlerini korur (veritabanı gerektirmez). */
 class SharedConstantsTest {
 
+    /** Kullanıcı adı deseni Auth'un kuralıyla aynıdır. */
     @Test
     void kullaniciAdiBicimiAuthKuraliylaAynidir() {
         assertThat(UserProfile.USERNAME_FORMAT.matcher("abc").matches()).isTrue();
@@ -21,6 +22,7 @@ class SharedConstantsTest {
         assertThat(UserProfile.USERNAME_FORMAT.matcher("çağrı").matches()).isFalse();
     }
 
+    /** Dosya uzantısı içerik türünden seçilir; GIF'in küçük dosyası yoktur. */
     @Test
     void gorselUzantisiIcerikTurundenSecilir() {
         assertThat(media("image/png").largeFileName()).isEqualTo("anahtar.png");
@@ -29,6 +31,7 @@ class SharedConstantsTest {
         assertThat(media("image/gif").smallFileName()).isNull();
     }
 
+    /** Verilen içerik türünde görsel kaydı. */
     private static UserMedia media(String contentType) {
         return UserMedia.create(UUID.randomUUID(), MediaKind.AVATAR,
                 new UserMedia.Upload("anahtar", contentType, 1, 1, 1, 1), Instant.EPOCH);

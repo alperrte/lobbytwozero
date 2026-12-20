@@ -22,6 +22,7 @@ import com.ltz.mail.application.port.OutgoingMail;
 import com.ltz.mail.domain.enums.MailLocale;
 import com.ltz.mail.domain.enums.MailType;
 
+/** Kuyruk işleyicisinin gerçek veritabanıyla testleri: gönderim, yeniden deneme, kiralama, süre ve eşzamanlılık. */
 class MailDispatchServiceTest extends IntegrationTestSupport {
 
     private static final String EMAIL = "kerem@example.com";
@@ -32,6 +33,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
     @Autowired
     private MailDispatchService dispatch;
 
+    /** Kuyruğa verilen dilde bir doğrulama kodu maili ekler ve idempotency anahtarını döner. */
     private UUID enqueueCode(UUID account, MailLocale locale) {
         UUID key = UUID.randomUUID();
         enqueue.enqueue(new MailCommand(key, account, MailType.EMAIL_VERIFICATION, EMAIL, locale,
@@ -39,6 +41,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         return key;
     }
 
+    /** Kuyruğa bir "parola değişti" bildirimi ekler. */
     private UUID enqueueNotification(UUID account) {
         UUID key = UUID.randomUUID();
         enqueue.enqueue(new MailCommand(key, account, MailType.PASSWORD_CHANGED, EMAIL, MailLocale.TR,
@@ -46,12 +49,14 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         return key;
     }
 
+    /** Bir kaydın deneme satırı sayısı. */
     private int attemptCount(UUID messageId) {
         Integer count = jdbc.queryForObject("select count(*) from mail_delivery_attempts where message_id = ?",
                 Integer.class, messageId);
         return count == null ? 0 : count;
     }
 
+    /** Dil verilmemişse iki dilli mail gider; gönderimden sonra adres ve yük silinir. */
     @Test
     void sendsBilingualMailAndClearsSensitiveData() {
         UUID key = enqueueCode(newAccount(), null);
@@ -78,6 +83,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
                 .isEqualTo("SENT");
     }
 
+    /** Tek dil seçiliyse diğer dilin metni eklenmez. */
     @Test
     void singleLanguageMailUsesOnlyThatLanguage() {
         enqueueCode(newAccount(), MailLocale.TR);
@@ -89,6 +95,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(mail.html()).doesNotContain("Verify your email address");
     }
 
+    /** Geçici hatada kayıt beklemeye döner, vadesi gelince gönderilir. */
     @Test
     void transientFailureIsRetriedLaterWithBackoff() {
         UUID key = enqueueCode(newAccount(), MailLocale.EN);
@@ -109,6 +116,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(attemptCount((UUID) row.get("id"))).isEqualTo(2);
     }
 
+    /** Kalıcı hatada hemen {@code FAILED} olur ve hassas veri silinir. */
     @Test
     void permanentFailureStopsImmediatelyAndClearsData() {
         UUID key = enqueueCode(newAccount(), MailLocale.TR);
@@ -124,6 +132,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
                 Integer.class, row.get("id"))).isEqualTo(550);
     }
 
+    /** 8 denemeden sonra {@code RETRIES_EXHAUSTED} ile bırakılır. */
     @Test
     void failsAfterTheAttemptLimit() {
         UUID key = enqueueNotification(newAccount());
@@ -141,6 +150,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(mailSender.sent()).isEmpty();
     }
 
+    /** Süresi geçmiş kayıt hiç gönderilmez, {@code EXPIRED} olur. */
     @Test
     void expiredMailIsNeverSent() {
         UUID key = enqueueCode(newAccount(), MailLocale.TR);
@@ -155,6 +165,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
                 row.get("id"))).isEqualTo("EXPIRED");
     }
 
+    /** Kirası dolmuş {@code PROCESSING} kayıt yeniden alınıp gönderilir. */
     @Test
     void abandonedProcessingMailIsReclaimed() {
         UUID key = enqueueCode(newAccount(), MailLocale.TR);
@@ -167,6 +178,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(messageByKey(key)).containsEntry("status", "SENT").containsEntry("attempts", 2);
     }
 
+    /** Kirası süren kayda dokunulmaz. */
     @Test
     void mailWithActiveLeaseIsLeftAlone() {
         UUID key = enqueueCode(newAccount(), MailLocale.TR);
@@ -178,6 +190,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(mailSender.sent()).isEmpty();
     }
 
+    /** Çözülemeyen yük kalıcı hata verir. */
     @Test
     void unreadablePayloadFailsPermanently() {
         UUID key = enqueueCode(newAccount(), MailLocale.TR);
@@ -191,6 +204,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(mailSender.sent()).isEmpty();
     }
 
+    /** Başka kayda kopyalanan şifreli yük çözülemez. */
     @Test
     void payloadMovedToAnotherRecordCannotBeDecrypted() {
         UUID first = enqueueCode(newAccount(), MailLocale.TR);
@@ -207,6 +221,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         assertThat(messageByKey(first)).containsEntry("status", "SENT");
     }
 
+    /** Aynı anda çalışan 3 işleyici hiçbir maili iki kez göndermez. */
     @Test
     void concurrentWorkersNeverSendTheSameMailTwice() throws Exception {
         List<UUID> keys = new ArrayList<>();
@@ -228,6 +243,7 @@ class MailDispatchServiceTest extends IntegrationTestSupport {
         }
     }
 
+    /** Kuyruk boşsa sıfır döner. */
     @Test
     void doesNothingWhenQueueIsEmpty() {
         assertThat(dispatch.dispatchDue()).isZero();

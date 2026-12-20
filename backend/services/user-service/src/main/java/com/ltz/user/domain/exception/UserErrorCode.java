@@ -31,15 +31,18 @@ public enum UserErrorCode {
     private final int httpStatus;
     private final String detail;
 
+    /** Kodu HTTP durumu ve güvenli açıklamayla bağlar. */
     UserErrorCode(int httpStatus, String detail) {
         this.httpStatus = httpStatus;
         this.detail = detail;
     }
 
+    /** Dönülecek HTTP durumu. */
     public int httpStatus() {
         return httpStatus;
     }
 
+    /** İstemciye gösterilen açıklama. */
     public String detail() {
         return detail;
     }

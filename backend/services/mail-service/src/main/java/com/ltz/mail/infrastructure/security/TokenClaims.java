@@ -9,7 +9,7 @@ public final class TokenClaims {
     public static final String SERVICE_TOKEN_TYPE = "svc+jwt";
     /** Servis token'ının {@code sub} değeri {@code svc:<çağıran>} biçimindedir. */
     public static final String SERVICE_SUBJECT_PREFIX = "svc:";
-    /** Mail Service'e yalnız Auth istek atar: token'ın {@code sub} değeri tam bu olmalıdır. */
+    /** Gönderim ve hesap silme uçlarını yalnız Auth çağırır: token'ın {@code sub} değeri tam bu olmalıdır. */
     public static final String AUTH_SERVICE_SUBJECT = SERVICE_SUBJECT_PREFIX + "auth-service";
     /** Servis token'ı en fazla bu kadar yaşar (D4 sözleşmesi: exp ≤ 60 sn). */
     public static final Duration SERVICE_TOKEN_MAX_LIFETIME = Duration.ofSeconds(60);
@@ -24,6 +24,7 @@ public final class TokenClaims {
     public static final String ACCOUNT_ID = "account_id";
     public static final String SCOPE = "scope";
 
+    /** Yalnız sabit tutan sınıftır; nesnesi oluşturulmaz. */
     private TokenClaims() {
     }
 }

@@ -46,6 +46,7 @@ public class AdminAccountController {
     private final DeletionSupportService deletionSupportService;
     private final AdultVerificationService adultVerificationService;
 
+    /** Atanabilir rol kodlarını listeler. */
     @GetMapping(AuthApiPaths.ADMIN_ROLES)
     public List<String> roles() {
         return Arrays.stream(RoleCode.values()).map(Enum::name).toList();
@@ -75,6 +76,7 @@ public class AdminAccountController {
                 deletionSupportService.approve(actorId(jwt), requestId, request == null ? null : request.message()));
     }
 
+    /** Bekleyen silme talebini reddeder; hesap olduğu gibi kalır. */
     @PostMapping(AuthApiPaths.ADMIN_DELETION_REQUEST_REJECT)
     public AdminDeletionSupportResponse rejectDeletionRequest(@AuthenticationPrincipal Jwt jwt,
                                                               @PathVariable UUID requestId,
@@ -83,11 +85,13 @@ public class AdminAccountController {
                 deletionSupportService.reject(actorId(jwt), requestId, request == null ? null : request.message()));
     }
 
+    /** Bir hesabın yönetici görünümünü döner. */
     @GetMapping(AuthApiPaths.ADMIN_ACCOUNT)
     public AdminAccountResponse account(@PathVariable UUID accountId) {
         return AdminAccountResponse.from(administrationService.get(accountId));
     }
 
+    /** Hesabın durumunu (askı, yasak, etkin) gerekçeyle değiştirir. */
     @PostMapping(AuthApiPaths.ADMIN_ACCOUNT_STATUS)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId,
@@ -96,6 +100,7 @@ public class AdminAccountController {
                 request.suspendedUntil());
     }
 
+    /** Hesaba gerekçeyle rol verir. */
     @PostMapping(AuthApiPaths.ADMIN_ACCOUNT_ROLES_GRANT)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void grantRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId,
@@ -103,6 +108,7 @@ public class AdminAccountController {
         administrationService.grantRole(actorId(jwt), accountId, request.role(), request.reason());
     }
 
+    /** Hesaptan gerekçeyle rol alır. */
     @PostMapping(AuthApiPaths.ADMIN_ACCOUNT_ROLES_REVOKE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId,
@@ -125,6 +131,7 @@ public class AdminAccountController {
         adultVerificationService.liftAdminBlock(actorId(jwt), accountId);
     }
 
+    /** İşlemi yapan yöneticinin kimliğini token'ın {@code sub} değerinden çıkarır. */
     private static UUID actorId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
     }

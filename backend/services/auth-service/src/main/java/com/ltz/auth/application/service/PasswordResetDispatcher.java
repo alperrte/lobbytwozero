@@ -35,6 +35,7 @@ public class PasswordResetDispatcher {
     private final Clock clock;
     private final RequestLocaleContext requestLocale;
 
+    /** Mail portunu, arka plan yürütücüsünü ve token kayıtlarını bağlar. */
     public PasswordResetDispatcher(PasswordResetMailPort mailPort,
                                    @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
                                    TransactionTemplate transactionTemplate,
@@ -50,6 +51,7 @@ public class PasswordResetDispatcher {
         this.requestLocale = requestLocale;
     }
 
+    /** Sıfırlama e-postasını arka planda göndermeye verir; kuyruk doluysa token'ı geçersiz kılar. */
     public void dispatch(PasswordResetMail mail) {
         // Arayüz dili istek iş parçacığında yakalanır; teslim ayrı iş parçacığında çalışır.
         PasswordResetMail localized = mail.withRequestLocale(requestLocale.locale().orElse(null));
@@ -61,6 +63,7 @@ public class PasswordResetDispatcher {
         }
     }
 
+    /** E-postayı Mail portuna teslim eder; hata olursa token'ı geçersiz kılar. */
     private void deliver(PasswordResetMail mail) {
         try {
             mailPort.sendPasswordReset(mail);
@@ -72,6 +75,7 @@ public class PasswordResetDispatcher {
         }
     }
 
+    /** Teslim edilemeyen sıfırlama token'ını geçersiz kılar ve olay yazar. */
     private void markDeliveryFailed(PasswordResetMail mail) {
         transactionTemplate.executeWithoutResult(status -> tokenRepository
                 .findByIdForUpdate(mail.idempotencyKey())

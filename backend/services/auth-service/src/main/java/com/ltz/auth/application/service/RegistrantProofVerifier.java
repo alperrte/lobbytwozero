@@ -39,6 +39,7 @@ public class RegistrantProofVerifier {
     /** Hesap yokken veya kanıt Steam token'ıyken de aynı maliyetli doğrulamayı yapmak için açılışta üretilen hash. */
     private final String dummyPasswordHash;
 
+    /** Bağımlılıkları alır ve sahte parola özetini üretir. */
     public RegistrantProofVerifier(PasswordEncoder passwordEncoder, ExternalIdentityRepository identityRepository,
                                    SteamRegistrationRepository steamRegistrationRepository,
                                    SecureTokens secureTokens, Clock clock) {
@@ -88,6 +89,7 @@ public class RegistrantProofVerifier {
         return proof.isPresent();
     }
 
+    /** Token geçerli mi ve beklenen SteamID'ye mi ait (tüketmeden bakar). */
     private boolean steamProofMatches(String steamProof, String steamSubject) {
         Instant now = clock.instant();
         return steamRegistrationRepository.findById(secureTokens.sha256Hex(steamProof))
@@ -96,8 +98,10 @@ public class RegistrantProofVerifier {
                 .isPresent();
     }
 
+    /** Bekleyen hesabın istediği kanıt: parola özeti ya da SteamID. */
     public record Requirement(String passwordHash, String steamSubject) {
 
+        /** Özet ve SteamID log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "Requirement[passwordHash=***, steamSubject=***]";

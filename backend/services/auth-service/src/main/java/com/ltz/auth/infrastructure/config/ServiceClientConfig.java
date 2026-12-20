@@ -44,10 +44,12 @@ public class ServiceClientConfig {
     private static final Pattern CLIENT_ID = Pattern.compile("^[a-z0-9-]{1,32}$");
     private static final Pattern TARGET_AUDIENCE = Pattern.compile("^[a-z0-9-]{1,24}" + TokenClaims.SERVICE_AUDIENCE_SUFFIX + "$");
 
+    /** Tüm servis istemcisi tanımlarını açılışta denetler. */
     ServiceClientConfig(ServiceClientProperties properties) {
         properties.clients().forEach(ServiceClientConfig::validate);
     }
 
+    /** Tek istemcinin kimliğini, gizli anahtarını ve kapsamlarını denetler. */
     private static void validate(String clientId, ServiceClientProperties.Client client) {
         String property = "ltz.auth.service-clients.clients." + clientId;
         if (!CLIENT_ID.matcher(clientId).matches()) {
@@ -68,6 +70,7 @@ public class ServiceClientConfig {
         client.targets().forEach((audience, granted) -> validateTarget(property, audience, granted));
     }
 
+    /** Hedef adını ve hedefe verilen kapsamları denetler. */
     private static void validateTarget(String property, String audience, Set<String> granted) {
         if (!TARGET_AUDIENCE.matcher(audience).matches() || TokenClaims.AUTH_SERVICE_AUDIENCE.equals(audience)) {
             throw new IllegalStateException(property + ".targets key must be another service audience like community-service");

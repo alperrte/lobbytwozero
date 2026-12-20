@@ -23,12 +23,14 @@ import com.ltz.auth.domain.enums.AuthEventType;
 import com.ltz.auth.infrastructure.config.EventProperties;
 import com.ltz.auth.infrastructure.persistence.repository.AuthEventRepository;
 
+/** Olay yayınlayıcının hedef başına satır yazımını doğrular. */
 class AuthEventPublisherTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-29T10:00:00Z"), ZoneOffset.UTC);
 
     private final AuthEventRepository repository = mock(AuthEventRepository.class);
 
+    /** Verilen hedeflerle bir yayınlayıcı oluşturur. */
     private AuthEventPublisher publisher(Set<String> targets) {
         EventProperties properties = new EventProperties(targets, false, Duration.ofSeconds(5), 20,
                 Duration.ofMinutes(2), Duration.ofSeconds(10), Duration.ofHours(1), 20, Duration.ofDays(7),
@@ -36,6 +38,7 @@ class AuthEventPublisherTest {
         return new AuthEventPublisher(repository, properties, CLOCK);
     }
 
+    /** Hedef tanımlı değilse hiç satır yazılmaz. */
     @Test
     void hedefYoksaHicSatirYazilmaz() {
         publisher(Set.of()).publish(AuthEventType.ACCOUNT_STATUS_CHANGED, UUID.randomUUID(), "BANNED");
@@ -43,6 +46,7 @@ class AuthEventPublisherTest {
         verify(repository, never()).save(any());
     }
 
+    /** Her hedef için ortak eventId'li bir satır yazılır. */
     @Test
     void herHedefIcinOrtakEventIdliSatirYazilir() {
         UUID account = UUID.randomUUID();

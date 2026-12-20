@@ -21,6 +21,7 @@ public class EmailVerificationController {
 
     private final EmailVerificationService emailVerificationService;
 
+    /** E-postaya gelen kodu doğrulayıp hesabı kullanılabilir hale getirir. */
     @PostMapping(AuthApiPaths.EMAIL_VERIFICATION_CONFIRM)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirm(@Valid @RequestBody ConfirmEmailVerificationRequest request) {
@@ -28,6 +29,7 @@ public class EmailVerificationController {
     }
 
     // Hesap olsun olmasın aynı 202 yanıtı döner: bu uçtan hangi e-postaların kayıtlı olduğu öğrenilemez.
+    /** Doğrulama kodunu yeniden gönderir; hesap olsun olmasın aynı yanıt döner. */
     @PostMapping(AuthApiPaths.EMAIL_VERIFICATION_RESEND)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public VerificationPendingResponse resend(@Valid @RequestBody ResendEmailVerificationRequest request) {

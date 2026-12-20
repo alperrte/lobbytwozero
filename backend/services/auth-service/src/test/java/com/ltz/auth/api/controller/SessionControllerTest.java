@@ -20,9 +20,11 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 
 import jakarta.servlet.http.Cookie;
 
+/** Oturum yenileme, çıkış ve oturum doğrulama uçlarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 class SessionControllerTest extends IntegrationTestSupport {
 
+    /** Yenileme refresh token'ı döndürür ve yeni çerezleri yazar. */
     @Test
     void refreshTokeniDondururVeYeniCookieYazar() throws Exception {
         SessionCookiePair session = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -38,6 +40,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         refresh(rotated.refresh()).andExpect(status().isOk());
     }
 
+    /** Döndürülmüş token kısa süre içinde tekrar gelirse 409 döner, oturum korunur. */
     @Test
     void donmusTokenKisaSureIcindeTekrarGelirse409DonerOturumKorunur() throws Exception {
         SessionCookiePair session = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -49,6 +52,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         refresh(rotated.refresh()).andExpect(status().isOk());
     }
 
+    /** Süre geçtikten sonra tekrar kullanım tüm oturum ailesini iptal eder. */
     @Test
     void sureSonrasiTekrarKullanimTumOturumAilesiniIptalEder() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -67,6 +71,7 @@ class SessionControllerTest extends IntegrationTestSupport {
                 accountId)).isEqualTo("REFRESH_REUSE");
     }
 
+    /** Eşzamanlı iki yenilemeden yalnız biri token döndürür. */
     @Test
     void eszamanliIkiRefreshtenYalnizBiriDondurur() throws Exception {
         SessionCookiePair session = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -77,6 +82,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         assertThat(statuses).containsExactlyInAnyOrder(200, 409);
     }
 
+    /** Çıkıştan sonra yenileme reddedilir, çerezler silinir; tekrar çağrı güvenlidir. */
     @Test
     void logoutSonrasiRefreshReddedilirCookielerTemizlenirTekrarCagriGuvenlidir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -95,6 +101,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "LOGOUT")).isEqualTo(1);
     }
 
+    /** me ucu kimlik ve rolleri döner, hassas alan döndürmez. */
     @Test
     void meGirisliKullanicininKimliginiVeRolleriniDonerHassasAlanDonmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -112,6 +119,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         assertThat(body).doesNotContain(email).doesNotContain("sid").doesNotContain("ver");
     }
 
+    /** Oturum ipucu çerezi girişte yazılır, yenilemede sürer, çıkışta silinir. */
     @Test
     void oturumIpucuCerezigiristeYazilirYenilemedeSurerCikistaSilinir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -133,12 +141,14 @@ class SessionControllerTest extends IntegrationTestSupport {
         assertThat(hintCookie(loggedOut)).contains("Max-Age=0");
     }
 
+    /** Yanıttaki oturum ipucu çerezi başlığını döner. */
     private static String hintCookie(MvcResult result) {
         return result.getResponse().getHeaders("Set-Cookie").stream()
                 .filter(header -> header.contains("ltz_session="))
                 .findFirst().orElseThrow(() -> new AssertionError("oturum ipucu çerezi yazılmadı"));
     }
 
+    /** me ucu misafire ve geçersiz oturuma 401 döner. */
     @Test
     void meMisafireVeGecersizOturumaUnauthorizedDoner() throws Exception {
         mockMvc.perform(get(AuthApiPaths.ME)).andExpect(status().isUnauthorized())
@@ -152,6 +162,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         mockMvc.perform(get(AuthApiPaths.ME).cookie(session.access())).andExpect(status().isUnauthorized());
     }
 
+    /** Tüm cihazlardan çıkış bütün oturumları ve eski access token'ları geçersiz kılar. */
     @Test
     void tumCihazlardanCikisTumOturumlariVeEskiAccessTokenlariGecersizKilar() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -169,6 +180,7 @@ class SessionControllerTest extends IntegrationTestSupport {
                 accountId(email))).isEqualTo(1L);
     }
 
+    /** Hesap askıya alınınca refresh ve access token hemen reddedilir. */
     @Test
     void hesapAskiyaAlinincaRefreshVeAccessTokenAnindaReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -182,6 +194,7 @@ class SessionControllerTest extends IntegrationTestSupport {
                 accountId(email))).isEqualTo("ACCOUNT_INACTIVE");
     }
 
+    /** Süresi dolmuş refresh token reddedilir. */
     @Test
     void suresiDolmusRefreshTokenReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -193,6 +206,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         refresh(session.refresh()).andExpect(status().isUnauthorized());
     }
 
+    /** Yenileme CSRF token'ı ister; refresh çerezi yoksa veya sahteyse 401 döner. */
     @Test
     void refreshCsrfTokenIsterCookieYoksa401() throws Exception {
         SessionCookiePair session = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -204,6 +218,7 @@ class SessionControllerTest extends IntegrationTestSupport {
         refresh(new Cookie(REFRESH_COOKIE, "forged-" + uniqueSuffix())).andExpect(status().isUnauthorized());
     }
 
+    /** Access çereziyle korumalı uç CSRF token'ı olmadan reddedilir. */
     @Test
     void korumaliUcAccessCookieIleCsrfOlmadanReddedilir() throws Exception {
         SessionCookiePair session = loginSession(registerActiveAccount(uniqueEmail(), uniqueUsername()));

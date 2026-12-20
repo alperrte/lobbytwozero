@@ -12,9 +12,11 @@ import java.util.function.IntFunction;
 /** Aynı anda başlatılan istekler; yarış koşulu testleri için ortak başlangıç kapısı kullanır. */
 public final class ConcurrentRequests {
 
+    /** Yalnız statik yardımcı; örneklenmez. */
     private ConcurrentRequests() {
     }
 
+    /** İstenen sayıda isteği aynı anda başlatır ve HTTP durum kodlarını döner. */
     public static List<Integer> run(int count, IntFunction<Callable<Integer>> requestFactory) throws Exception {
         CountDownLatch startGate = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newFixedThreadPool(count)) {

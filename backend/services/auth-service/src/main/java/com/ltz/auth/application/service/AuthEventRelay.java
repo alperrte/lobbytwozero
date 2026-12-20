@@ -62,6 +62,7 @@ public class AuthEventRelay {
         return delivered;
     }
 
+    /** Vadesi gelen olayları kiralar ve işlem dışı kopyalarını döner. */
     private List<ClaimedEvent> claimDue() {
         Instant now = clock.instant();
         List<AuthEvent> due = repository.findDue(now, PageRequest.of(0, properties.batchSize()));
@@ -69,12 +70,14 @@ public class AuthEventRelay {
         return due.stream().map(ClaimedEvent::from).toList();
     }
 
+    /** Olayı teslim edildi olarak işaretler. */
     private void recordDelivered(ClaimedEvent claimed) {
         transactionTemplate.executeWithoutResult(status -> repository.findById(claimed.id())
                 .filter(AuthEvent::isPending)
                 .ifPresent(event -> event.deliver(clock.instant())));
     }
 
+    /** Başarısız teslimi geri çekilme süresiyle kaydeder; takılma eşiğinde uyarı yazar. */
     private void recordFailure(ClaimedEvent claimed, String errorCode) {
         transactionTemplate.executeWithoutResult(status -> repository.findById(claimed.id())
                 .filter(AuthEvent::isPending)
@@ -95,6 +98,7 @@ public class AuthEventRelay {
                 "providerSubject", value.substring(separator + 1));
     }
 
+    /** Olay türüne göre yükü kurup gönderilecek zarfı oluşturur. */
     private static AuthEventEnvelope envelope(ClaimedEvent event) {
         Map<String, Object> payload = switch (event.type()) {
             case ACCOUNT_STATUS_CHANGED -> Map.of(ACCOUNT_ID, event.accountId().toString(), "status", event.value());
@@ -111,6 +115,7 @@ public class AuthEventRelay {
     private record ClaimedEvent(UUID id, UUID eventId, UUID accountId, AuthEventType type, String value, String target,
                                 Instant occurredAt) {
 
+        /** Olay kaydından kopya oluşturur. */
         static ClaimedEvent from(AuthEvent event) {
             return new ClaimedEvent(event.getId(), event.getEventId(), event.getAccountId(), event.getType(),
                     event.getValue(), event.getTarget(), event.getOccurredAt());

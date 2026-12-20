@@ -10,9 +10,11 @@ final class SecondFactor {
     static final int OPAQUE_TOKEN_MAX_LENGTH = 64;
     static final int RECOVERY_CODE_MAX_LENGTH = 16;
 
+    /** Yalnız kuralları tutar; nesnesi oluşturulmaz. */
     private SecondFactor() {
     }
 
+    /** TOTP kodu ile kurtarma kodundan tam olarak biri verilmiş mi. */
     static boolean exactlyOne(String code, String recoveryCode) {
         return (code == null) != (recoveryCode == null || recoveryCode.isBlank());
     }

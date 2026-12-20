@@ -47,6 +47,7 @@ public class LoginService {
     /** Bilinmeyen hesapta da aynı maliyetli doğrulamayı yapmak için açılışta üretilen rastgele hash. */
     private final String dummyPasswordHash;
 
+    /** Bağımlılıkları alır ve sahte parola özetini üretir. */
     public LoginService(AccountRepository accountRepository, PasswordEncoder passwordEncoder,
                         AttemptThrottleService attemptThrottle, SessionService sessionService,
                         TwoFactorService twoFactorService, SecurityEventRecorder securityEventRecorder,
@@ -100,6 +101,7 @@ public class LoginService {
     }
 
     // Hesap durumu yalnız parola doğrulandıktan sonra söylenir; yanlış parolayla "askıda" gibi bilgi öğrenilemez.
+    /** Parola ya da sağlayıcı doğrulandıktan sonraki ortak adım: durum, 2FA ve zorunlu rol denetimi. */
     private LoginResult complete(Candidate candidate, AuthMethod firstFactor) {
         if (candidate.status() != AccountStatus.ACTIVE) {
             securityEventRecorder.recordEvent(SecurityEventType.LOGIN_REJECTED_ACCOUNT_STATUS, candidate.accountId());
@@ -115,6 +117,7 @@ public class LoginService {
         return LoginResult.authenticated(sessionService.start(candidate.accountId(), List.of(firstFactor)));
     }
 
+    /** Kimliği e-posta ya da kullanıcı adı olarak arar. */
     private Candidate findCandidate(String normalizedIdentifier) {
         return (normalizedIdentifier.indexOf(EMAIL_MARKER) >= 0
                 ? accountRepository.findWithRolesByEmailNormalized(normalizedIdentifier)
@@ -123,17 +126,20 @@ public class LoginService {
                 .orElse(null);
     }
 
+    /** Hesabı işlem dışında kullanılacak görüntüye çevirir. */
     private static Candidate toCandidate(Account account) {
         return new Candidate(account.getId(), account.getStatus(), account.passwordHash().orElse(null),
                 account.roleCodes());
     }
 
+    /** E-posta ya da kullanıcı adını biçimine göre normalleştirir. */
     private static String normalize(String identifier) {
         return identifier.indexOf(EMAIL_MARKER) >= 0
                 ? Account.normalizeEmail(identifier)
                 : Account.normalizeUsername(identifier);
     }
 
+    /** Aktif olmayan hesap durumunu giriş hata koduna çevirir. */
     private static AuthErrorCode statusError(AccountStatus status) {
         return switch (status) {
             case PENDING_VERIFICATION -> AuthErrorCode.EMAIL_NOT_VERIFIED;
@@ -147,6 +153,7 @@ public class LoginService {
     /** İşlem dışına taşınan, lazy yükleme gerektirmeyen hesap görüntüsü. Parola hash'i loglanmaz. */
     private record Candidate(UUID accountId, AccountStatus status, String passwordHash, Set<RoleCode> roles) {
 
+        /** Parola özeti log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "Candidate[accountId=" + accountId + ", status=" + status + ", passwordHash=***, roles=" + roles + "]";

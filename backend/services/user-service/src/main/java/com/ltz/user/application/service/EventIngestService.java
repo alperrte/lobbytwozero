@@ -40,6 +40,7 @@ public class EventIngestService {
     private final LinkedAccountEventHandler linkedAccounts;
     private final Clock clock;
 
+    /** Olayı doğrular, ilk kez geliyorsa türüne göre uygular ve sonucu döner. */
     @Transactional
     public EventOutcome ingest(IncomingEvent event) {
         Optional<EventType> type = EventType.find(event.eventType());
@@ -62,6 +63,7 @@ public class EventIngestService {
         return EventOutcome.PROCESSED;
     }
 
+    /** Olayı türüne göre ilgili işleyiciye yönlendirir. */
     private void apply(EventType type, IncomingEvent event, Instant now) {
         switch (type) {
             case USER_REGISTERED -> applyUserRegistered(event, now);
@@ -123,6 +125,7 @@ public class EventIngestService {
         return accountId;
     }
 
+    /** Yükteki zorunlu metin alanını okur. */
     private static String text(Map<String, Object> payload, String field) {
         return EventPayload.text(payload, field);
     }

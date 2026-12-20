@@ -77,15 +77,18 @@ public enum AuthErrorCode {
     private final int httpStatus;
     private final String detail;
 
+    /** HTTP durumunu ve istemciye dönen açıklamayı tanımlar. */
     AuthErrorCode(int httpStatus, String detail) {
         this.httpStatus = httpStatus;
         this.detail = detail;
     }
 
+    /** Hatanın HTTP durum kodu. */
     public int httpStatus() {
         return httpStatus;
     }
 
+    /** İstemciye gösterilen güvenli açıklama. */
     public String detail() {
         return detail;
     }

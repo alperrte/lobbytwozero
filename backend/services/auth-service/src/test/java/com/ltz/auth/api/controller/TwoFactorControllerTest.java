@@ -35,6 +35,7 @@ import com.nimbusds.jwt.SignedJWT;
 
 import jakarta.servlet.http.Cookie;
 
+/** TOTP kurulumu, ikinci adımlı giriş, kurtarma kodları ve kapatma kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class TwoFactorControllerTest extends IntegrationTestSupport {
@@ -51,6 +52,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
     @Autowired
     private RecordingMailPortConfiguration.RecordingMailPort mailPort;
 
+    /** Kurulum kimlik ister; doğru kodla etkinleşince kurtarma kodları döner ve tek bildirim gider. */
     @Test
     void kurulumKimlikIsterEtkinlestirmeDogruKodlaKurtarmaKodlariDondurur() throws Exception {
         mockMvc.perform(post(AuthApiPaths.TOTP_SETUP).with(xsrf())).andExpect(status().isUnauthorized());
@@ -76,6 +78,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .extracting(SecurityNotificationMail::type).containsExactly(SecurityNotificationType.TWO_FACTOR_ENABLED);
     }
 
+    /** TOTP etkinse parola tek başına oturum açmaz; aynı kod ikinci kez kabul edilmez. */
     @Test
     void totpEtkinseParolaTokenVermezIkinciAdimlaOturumAcilirReplayReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -93,6 +96,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("MFA_FAILED"));
     }
 
+    /** Kurtarma kodu yalnız bir kez kullanılır ve bir bildirim üretir. */
     @Test
     void kurtarmaKoduBirKezKullanilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -108,6 +112,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .as("tek kullanımlık kod yalnız bir kez bildirim üretir").hasSize(1);
     }
 
+    /** Challenge deneme sınırı ve süresi aşılamaz. */
     @Test
     void challengeDenemeSiniriVeSuresiAsilamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -128,6 +133,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         twoFactorStep(expired, codeAfterLastUse(accountId), null).andExpect(status().isUnauthorized());
     }
 
+    /** İkinci faktör atlanamaz; eksik veya çift faktörlü istek reddedilir. */
     @Test
     void ikinciFaktorAtlanamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -143,6 +149,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Kapatma parola ve kod ister; sonrasında giriş yeniden tek adımlı olur. */
     @Test
     void kapatmaParolaVeKodIsterSonrasindaTekAdimliGirisDoner() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -162,6 +169,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .as("yanlış parolayla kapatma denemesi bildirim üretmez").hasSize(1);
     }
 
+    /** Zorunlu rolde 2FA yoksa oturum verilmez, varsa kapatılamaz. */
     @Test
     void zorunluRolde2faYoksaOturumVerilmezVarsaKapatilamaz() throws Exception {
         String withoutTotp = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -181,6 +189,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         login(moderator, VALID_PASSWORD).andExpect(jsonPath("$.status").value("MFA_REQUIRED"));
     }
 
+    /** Sır ve kurtarma kodları loglara ve veritabanına açık yazılmaz. */
     @Test
     void secretVeKodlarLoglaraVeVeritabaninaAcikYazilmaz(CapturedOutput output) throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -196,17 +205,20 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
                 .doesNotContain(secret);
     }
 
+    /** TOTP'yi kurup etkinleştirir, kurtarma kodlarını döner. */
     private List<String> activate(UUID accountId, Cookie access) throws Exception {
         authenticated(AuthApiPaths.TOTP_SETUP, access, null).andExpect(status().isOk());
         return activateWithExistingSetup(accountId, access);
     }
 
+    /** Kurulmuş TOTP'yi etkinleştirir, kurtarma kodlarını döner. */
     private List<String> activateWithExistingSetup(UUID accountId, Cookie access) throws Exception {
         String body = authenticated(AuthApiPaths.TOTP_ACTIVATE, access, codeJson(currentCode(accountId)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.recoveryCodes");
     }
 
+    /** Parola adımını geçer ve challenge kimliğini döner. */
     private String passwordStep(String email) throws Exception {
         String body = login(email, VALID_PASSWORD).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
@@ -214,12 +226,14 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         return JsonPath.read(body, "$.challengeId");
     }
 
+    /** İkinci adımı kodla veya kurtarma koduyla gönderir. */
     private ResultActions twoFactorStep(String challengeId, String code, String recoveryCode) throws Exception {
         String factor = code != null ? "\"code\":\"" + code + "\"" : "\"recoveryCode\":\"" + recoveryCode + "\"";
         return mockMvc.perform(post(AuthApiPaths.LOGIN_TWO_FACTOR).with(xsrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"challengeId\":\"" + challengeId + "\"," + factor + "}"));
     }
 
+    /** Access çerezi ve CSRF ile POST isteği gönderir. */
     private ResultActions authenticated(String path, Cookie access, String json) throws Exception {
         var request = post(path).with(xsrf()).cookie(access);
         if (json != null) {
@@ -228,14 +242,17 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
+    /** Yalnız kod içeren istek gövdesi üretir. */
     private static String codeJson(String code) {
         return "{\"code\":\"" + code + "\"}";
     }
 
+    /** TOTP kapatma isteği gövdesi üretir. */
     private static String disableJson(String password, String code) {
         return "{\"password\":\"" + password + "\",\"code\":\"" + code + "\"}";
     }
 
+    /** Hesabın şu anki TOTP kodunu üretir. */
     private String currentCode(UUID accountId) {
         return totpCodes.codeAt(secret(accountId), totpCodes.stepAt(Instant.now()));
     }
@@ -247,6 +264,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         return totpCodes.codeAt(secret(accountId), lastUsed + 1);
     }
 
+    /** Kabul penceresindeki hiçbir koda uymayan yanlış bir kod döner. */
     private String wrongCode(UUID accountId) {
         byte[] secret = secret(accountId);
         long step = totpCodes.stepAt(Instant.now());
@@ -255,6 +273,7 @@ class TwoFactorControllerTest extends IntegrationTestSupport {
         return valid.contains("000000") ? "999999" : "000000";
     }
 
+    /** Hesabın TOTP sırrını veritabanından çözerek okur. */
     private byte[] secret(UUID accountId) {
         Map<String, Object> row = jdbc.queryForMap(
                 "select secret_ciphertext, secret_nonce, key_version from totp_credentials where account_id = ?", accountId);

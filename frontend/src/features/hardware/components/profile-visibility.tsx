@@ -6,7 +6,7 @@ import { Select } from "@/shared/components/ui/select";
 import { hardwareApi } from "../services/hardware-api";
 import { useHardwareMutation, useHardwareQuery } from "../hooks/use-hardware-query";
 import type { Visibility } from "../types/hardware";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { HardwareError } from "./hardware-ui";
 
 const visibilities: readonly Visibility[] = ["PRIVATE", "FRIENDS", "PUBLIC"];
@@ -38,7 +38,7 @@ export function ProfileVisibility({ profileId, profileVersion, onSaved }: { prof
     <label htmlFor={id} className="text-sm font-medium text-text-secondary">{t("privacy.profileVisibility")}</label>
     <div className="w-36"><Select id={id} value={value} disabled={!result.data} onChange={(next) => setChoice(next as Visibility)}
       options={visibilities.map((item) => ({ value: item, label: t(`visibility.${item}`) }))} /></div>
-    <button className={hardwareButtonClass({ variant: "primary", size: "compact" })} aria-busy={mutation.pending}
+    <button className={ovalButtonClass({ variant: "primary", size: "compact" })} aria-busy={mutation.pending}
       disabled={!fresh || mutation.pending || mutation.requiresReview || value === current}>{t(mutation.pending ? "common.saving" : "common.save")}</button>
     {mutation.success && choice === undefined ? <p role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
       <Icon name="check" className="size-4" />{t("common.saved")}

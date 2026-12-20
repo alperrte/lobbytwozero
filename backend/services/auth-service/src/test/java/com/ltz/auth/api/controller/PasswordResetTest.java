@@ -25,6 +25,7 @@ import com.ltz.auth.RecordingMailPortConfiguration;
 import com.ltz.auth.RecordingMailPortConfiguration.RecordingMailPort;
 import com.ltz.auth.infrastructure.config.PasswordResetProperties;
 
+/** Parolamı unuttum ve parola sıfırlama akışının güvenlik kurallarını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class PasswordResetTest extends IntegrationTestSupport {
@@ -39,6 +40,7 @@ class PasswordResetTest extends IntegrationTestSupport {
     @Autowired
     private PasswordResetProperties passwordResetProperties;
 
+    /** Bilinen ve bilinmeyen adres aynı yanıtı alır; e-posta yalnız bilinen hesaba gider. */
     @Test
     void bilinenVeBilinmeyenHesapAyniYanitiAlirYalnizBilinenHesabaEpostaGider() throws Exception {
         String known = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -54,6 +56,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         assertThat(mailPort.resetsTo(unknown)).isEmpty();
     }
 
+    /** Yanıt süresi en az yapılandırılan asgari süre kadardır (zamanlama sızıntısı olmaz). */
     @Test
     void bilinenVeBilinmeyenHesapYanitiEnAzAyniSureSonraAlir() throws Exception {
         String known = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -68,6 +71,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         }
     }
 
+    /** Token yüksek entropilidir, yalnız özeti saklanır ve bağlantının fragment'inde taşınır. */
     @Test
     void tokenYuksekEntropiliVeYalnizOzetOlarakSaklanirBaglantiFragmentTasir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -83,6 +87,7 @@ class PasswordResetTest extends IntegrationTestSupport {
                 String.class, accountId(email))).startsWith("00:30:00");
     }
 
+    /** Doğrulanmamış, askıdaki ve parolasız hesaplara sıfırlama maili gitmez. */
     @Test
     void uygunOlmayanHesaplaraEpostaGitmez() throws Exception {
         String pending = uniqueEmail();
@@ -101,6 +106,7 @@ class PasswordResetTest extends IntegrationTestSupport {
                 passwordless)).isZero();
     }
 
+    /** Bekleme süresinde yeni mail üretilmez; sonrasında yeni token eskisini geçersiz kılar. */
     @Test
     void beklemeSuresindeIkinciIstekEpostaUretmezSonrasindaEskiTokenGecersizlesir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -123,6 +129,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         reset(second, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** İstek sayısı hesap var olsun olmasın aynı şekilde sınırlanır. */
     @Test
     void istekSayisiHesapVarligindanBagimsizSinirlanir() throws Exception {
         String unknown = uniqueEmail();
@@ -139,6 +146,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         forgot(known).andExpect(status().isTooManyRequests());
     }
 
+    /** Zayıf yeni parola token'ı harcamaz; güçlü parolayla tamamlanır. */
     @Test
     void zayifYeniParolaReddedilirTokenTuketilmezVeGucluParolayaIzinVerir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -155,6 +163,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         reset(token, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Sıfırlama parolayı değiştirir, oturumları iptal eder ve otomatik giriş yapmaz. */
     @Test
     void sifirlamaParolayiDegistirirOturumlariIptalEderOtomatikGirisYapmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -178,6 +187,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId, "PASSWORD_RESET_COMPLETED")).isEqualTo(1);
     }
 
+    /** Sıfırlama 2FA'yı kapatmaz. */
     @Test
     void sifirlama2faYiKapatmaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -192,6 +202,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         login(email, NEW_PASSWORD).andExpect(jsonPath("$.status").value("MFA_REQUIRED"));
     }
 
+    /** Token tek kullanımlıktır; sahte veya süresi dolmuş token reddedilir. */
     @Test
     void tokenTekKullanimlikSuresiDolanVeSahteTokenReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -211,6 +222,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         login(expired, VALID_PASSWORD).andExpect(status().isOk());
     }
 
+    /** Geçersiz yeni parola token'ı tüketmez. */
     @Test
     void gecersizYeniParolaTokeniTuketmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -225,6 +237,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         reset(token, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
     }
 
+    /** Eşzamanlı sıfırlamalardan yalnız biri başarılı olur. */
     @Test
     void eszamanliIkiSifirlamadanYalnizBiriBasarili() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -239,6 +252,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         assertThat(statuses.stream().filter(code -> code == 400)).hasSize(3);
     }
 
+    /** Sıfırlamadan önce hesap yasaklanırsa token kullanılamaz. */
     @Test
     void hesapSifirlamadanOnceAskiyaAlinirsaTokenKullanilamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -249,6 +263,7 @@ class PasswordResetTest extends IntegrationTestSupport {
         reset(token, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isBadRequest());
     }
 
+    /** Token, parola ve e-posta loglara yazılmaz. */
     @Test
     void tokenVeParolalarLoglaraYazilmaz(CapturedOutput output) throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -260,15 +275,18 @@ class PasswordResetTest extends IntegrationTestSupport {
                 .doesNotContainIgnoringCase(email);
     }
 
+    /** Parolamı unuttum isteği gönderir. */
     private ResultActions forgot(String email) throws Exception {
         return postJson(AuthApiPaths.PASSWORD_FORGOT, "{\"email\":\"%s\"}".formatted(email));
     }
 
+    /** Token ile parola sıfırlama isteği gönderir. */
     private ResultActions reset(String token, String password, String confirmation) throws Exception {
         return postJson(AuthApiPaths.PASSWORD_RESET, "{\"token\":\"%s\",\"newPassword\":\"%s\",\"newPasswordConfirmation\":\"%s\"}"
                 .formatted(token, password, confirmation));
     }
 
+    /** Hesabın sıfırlama token'larının zamanını geriye kaydırır. */
     private void shiftTokensBack(UUID accountId, String interval) {
         jdbc.update("update password_reset_tokens set created_at = created_at - cast(? as interval), "
                 + "expires_at = expires_at - cast(? as interval) where account_id = ?", interval, interval, accountId);

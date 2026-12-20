@@ -185,12 +185,14 @@ public class AccountDeletionService {
         notifier.notifyAfterCommit(accountId, account.getEmail(), SecurityNotificationType.ACCOUNT_DELETION_CANCELLED);
     }
 
+    /** Açılışta sahte parola özetini üretir. */
     @PostConstruct
     void initDummyPasswordHash() {
         // Bilinmeyen hesapta da aynı maliyetli doğrulamayı yapmak için (yanıt süresi hesap varlığını belli etmez).
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    /** Silme isteği için hesabı okur; A türü değilse ya da e-postası yoksa reddeder. */
     private ReauthContext loadContext(UUID accountId, UUID sessionId) {
         Account account = accountRepository.findWithRolesById(accountId).filter(Account::isActive)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.SESSION_INVALID));
@@ -206,6 +208,7 @@ public class AccountDeletionService {
         return context;
     }
 
+    /** Yeniden doğrulamada gereken bilgileri toplar; oturum bu hesaba ait olmalıdır. */
     private ReauthContext reauthContext(Account account, UUID sessionId) {
         Instant sessionStartedAt = sessionRepository.findById(sessionId)
                 .filter(session -> session.getAccountId().equals(account.getId()))
@@ -214,6 +217,7 @@ public class AccountDeletionService {
                 sessionStartedAt);
     }
 
+    /** Parolayı (parolasızsa yakın zamanlı girişi) ve TOTP etkinse ikinci faktörü denetler; ADMIN silinemez. */
     private void verifyReauthentication(UUID accountId, ReauthContext context, String password, String code,
                                         String recoveryCode) {
         // Son ADMIN'in kendini silip yönetimi kilitlemesi önlenir; önce rol kaldırılmalıdır.
@@ -236,10 +240,12 @@ public class AccountDeletionService {
         }
     }
 
+    /** Başarısız yeniden doğrulamayı güvenlik olayı olarak yazar. */
     private void rejectReauthentication(UUID accountId) {
         securityEventRecorder.recordEvent(SecurityEventType.ACCOUNT_DELETION_REJECTED, accountId);
     }
 
+    /** Bekleme süresi dolduysa yeni onay token'ı üretir ve gönderilecek e-postayı döner. */
     private Optional<AccountDeletionMail> issueToken(UUID accountId, String email) {
         Instant now = clock.instant();
         boolean coolingDown = tokenRepository.findFirstByAccountIdOrderByCreatedAtDesc(accountId)
@@ -308,6 +314,7 @@ public class AccountDeletionService {
         authDataEraser.purgeEphemeral(accountId);
     }
 
+    /** Silme talebini ve servis görevlerini açar. */
     private void openRequest(UUID accountId, Instant now, Instant scheduledFor) {
         AccountDeletionRequest request = requestRepository.save(AccountDeletionRequest.open(accountId, now, scheduledFor));
         createTasks(request.getId(), accountId, now, scheduledFor);
@@ -320,8 +327,10 @@ public class AccountDeletionService {
         }
     }
 
+    /** Yeniden doğrulama için işlemden dışarı taşınan hesap bilgisi. */
     private record ReauthContext(String email, String passwordHash, Set<RoleCode> roles, Instant sessionStartedAt) {
 
+        /** E-posta ve parola özeti log'a düşmesin diye gizlenir. */
         @Override
         public String toString() {
             return "ReauthContext[email=***, passwordHash=***, roles=" + roles + ", sessionStartedAt="

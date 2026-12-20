@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { useCatalogTerms, useGameCards, useGameMetadata } from "../../hooks/use-enrichment";
 import { useItemFeedback } from "../../hooks/use-item-feedback";
@@ -57,7 +57,7 @@ export function GameRunView({ run, fresh = false }: { run: RecommendationRun; fr
 
   if (run.status === "EMPTY" || run.items.length === 0) {
     return <RecommendationEmpty icon="gamepad" title={t("emptyRunTitle")} description={t("emptyRunDescription")}>
-      <Link href="/profile/edit" className={hardwareButtonClass({ variant: "secondary" })}>{t("editProfile")}</Link>
+      <Link href="/profile/edit" className={ovalButtonClass({ variant: "secondary" })}>{t("editProfile")}</Link>
     </RecommendationEmpty>;
   }
 
@@ -76,7 +76,7 @@ export function GameRunView({ run, fresh = false }: { run: RecommendationRun; fr
       })}
     </ul>
     {visible < run.items.length
-      ? <div className="flex justify-center"><button type="button" className={hardwareButtonClass({ variant: "secondary" })} onClick={() => setVisible((count) => count + PAGE)}>{t("showMore", { count: Math.min(PAGE, run.items.length - visible) })}</button></div>
+      ? <div className="flex justify-center"><button type="button" className={ovalButtonClass({ variant: "secondary" })} onClick={() => setVisible((count) => count + PAGE)}>{t("showMore", { count: Math.min(PAGE, run.items.length - visible) })}</button></div>
       : null}
   </div>;
 }

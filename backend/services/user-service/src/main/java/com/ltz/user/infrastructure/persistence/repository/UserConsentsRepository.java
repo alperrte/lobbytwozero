@@ -11,5 +11,6 @@ import com.ltz.user.domain.entity.UserConsents;
 /** Açık rızalar; satırı olmayan kullanıcıda rıza yoktur. */
 public interface UserConsentsRepository extends JpaRepository<UserConsents, UUID> {
 
+    /** Birden çok kullanıcının rıza satırlarını tek sorguda okur. */
     List<UserConsents> findByUserIdIn(Collection<UUID> userIds);
 }

@@ -27,6 +27,10 @@ public class AccountErasureService {
     private final ErasedAccountRepository erased;
     private final Clock clock;
 
+    /**
+     * Hesabı "silindi" olarak işaretler ve bütün mail kayıtlarını siler. İkisi tek işlemdedir; tekrar çağrılması
+     * zararsızdır.
+     */
     @Transactional
     public void erase(UUID accountId) {
         // Sıra önemli: kilitle, silindi olarak işaretle, sonra kayıtları sil. Geç gelen istek yeniden yazamaz.

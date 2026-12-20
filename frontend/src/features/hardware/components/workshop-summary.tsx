@@ -10,7 +10,7 @@ import { productVisual } from "../schemas/product-visual";
 import { builderSlots, slotComponents, type WorkshopDraft, type WorkshopSlot } from "../schemas/workshop";
 import type { Component, Profile } from "../types/hardware";
 import { HardwareProductVisual } from "./hardware-product-visual";
-import { hardwareButtonClass } from "./hardware-button";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { button, panel, HardwareError } from "./hardware-ui";
 import { ProfileVisibility } from "./profile-visibility";
 import { productSpecs } from "./workshop-part-picker";
@@ -32,7 +32,7 @@ export type WorkshopSummaryProps = {
 };
 
 // Başlıktaki görünürlük seçicisi (`Select` md, 40px) ile aynı yükseklik.
-const action = hardwareButtonClass({ size: "compact" });
+const action = ovalButtonClass({ size: "compact" });
 
 /**
  * "Bilgisayar Bilgilerim": kayıtlı parçalar, kategori bilgisi ve parça başına değiştir/kaldır eylemleri. Başlıkta
@@ -60,7 +60,7 @@ export function WorkshopSummary({ profile, components, saved, totalComponents, c
         <div className="flex flex-wrap gap-2">
           <button type="button" className={action} onClick={onEdit}>{t("common.edit")}</button>
           <button type="button" className={action} onClick={onReplay} disabled={!complete}>{t("workshop.stage.replay")}</button>
-          <button type="button" className={hardwareButtonClass({ variant: "destructive", size: "compact" })} onClick={() => setDeleting(true)}>{t("workshop.summary.deleteComputer")}</button>
+          <button type="button" className={ovalButtonClass({ variant: "destructive", size: "compact" })} onClick={() => setDeleting(true)}>{t("workshop.summary.deleteComputer")}</button>
         </div>
       </div>
     </div>

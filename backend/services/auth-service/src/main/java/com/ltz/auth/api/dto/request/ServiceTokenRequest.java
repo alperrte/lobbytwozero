@@ -17,10 +17,12 @@ public record ServiceTokenRequest(
         @Pattern(regexp = "^[a-z0-9-]{1,32}$") String audience,
         UUID accountId) {
 
+    /** Hedef ve hesap belirtmeden (varsayılan hedefle) istek kurar. */
     public ServiceTokenRequest(String clientId, String clientSecret) {
         this(clientId, clientSecret, null, null);
     }
 
+    /** İstemcinin gizli anahtarı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ServiceTokenRequest[clientId=" + clientId + ", clientSecret=***, audience=" + audience

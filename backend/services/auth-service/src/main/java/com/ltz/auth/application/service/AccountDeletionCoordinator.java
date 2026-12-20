@@ -95,6 +95,7 @@ public class AccountDeletionCoordinator {
                 .toList();
     }
 
+    /** Silme bekleyen hesabın kimlik verisini siler ve hesabı anonimleştirir (bir kez). */
     private void anonymizeIdentity(UUID accountId, Instant now) {
         accountRepository.findByIdForUpdate(accountId)
                 .filter(account -> account.getStatus() == AccountStatus.DELETION_REQUESTED
@@ -106,6 +107,7 @@ public class AccountDeletionCoordinator {
                 });
     }
 
+    /** Başarısız denemeyi geri çekilme süresiyle kaydeder; ilk hatada ve takılma eşiğinde olay yazar. */
     private void recordFailure(ClaimedTask claimed, String errorCode) {
         transactionTemplate.executeWithoutResult(status -> taskRepository.findById(claimed.taskId())
                 .filter(AccountDeletionTask::isPending)
@@ -122,6 +124,7 @@ public class AccountDeletionCoordinator {
                 }));
     }
 
+    /** Görevi onaylar; son görevse silmeyi aynı işlemde tamamlar. */
     private void recordConfirmation(ClaimedTask claimed) {
         transactionTemplate.executeWithoutResult(status -> {
             // Talep satırı kilidi: görevler eşzamanlı onaylansa da yalnız son onaylayan tamamlamayı yapar.
@@ -159,6 +162,7 @@ public class AccountDeletionCoordinator {
         log.info("Account deletion completed; Auth records purged");
     }
 
+    /** İşlem dışında çağrı yapılabilsin diye kiralanan görevin kopyası. */
     private record ClaimedTask(UUID taskId, UUID requestId, UUID accountId, String service) {
     }
 }

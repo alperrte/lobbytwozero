@@ -93,6 +93,7 @@ public abstract class IntegrationTestSupport {
 
     protected MockMvc mockMvc;
 
+    /** Testcontainers veritabanını, yerel JWKS adresini ve test ayarlarını bağlama verir. */
     @DynamicPropertySource
     static void testProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -120,6 +121,7 @@ public abstract class IntegrationTestSupport {
                 .build();
     }
 
+    /** Henüz verisi olmayan rastgele bir kullanıcı kimliği. */
     protected static UUID newUser() {
         return UUID.randomUUID();
     }
@@ -129,10 +131,12 @@ public abstract class IntegrationTestSupport {
         return "Bearer " + accessToken(userId, UnaryOperator.identity());
     }
 
+    /** Claim'leri teste göre değiştirilebilen, imzalı access token üretir. */
     protected static String accessToken(UUID userId, UnaryOperator<JWTClaimsSet.Builder> claimsChange) {
         return sign(SIGNING_KEY, ACCESS_TOKEN_TYPE, claimsChange.apply(validClaims(userId)).build());
     }
 
+    /** Geçerli bir access token'ın claim'leri; testler tek tek bozar. */
     protected static JWTClaimsSet.Builder validClaims(UUID userId) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
@@ -154,6 +158,7 @@ public abstract class IntegrationTestSupport {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, claimsChange.apply(validServiceClaims(accountId)).build());
     }
 
+    /** Hesap silme için geçerli servis token claim'leri. */
     protected static JWTClaimsSet.Builder validServiceClaims(UUID accountId) {
         return serviceClaims(AUTH_SUBJECT, ERASE_SCOPE).claim("account_id", accountId.toString());
     }
@@ -164,6 +169,7 @@ public abstract class IntegrationTestSupport {
         return sign(SIGNING_KEY, SERVICE_TOKEN_TYPE, claimsChange.apply(claims).build());
     }
 
+    /** Verilen özne ve kapsamla geçerli servis token claim'leri. */
     protected static JWTClaimsSet.Builder serviceClaims(String subject, String scope) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
@@ -177,6 +183,7 @@ public abstract class IntegrationTestSupport {
                 .claim("scope", scope);
     }
 
+    /** Claim'leri verilen anahtar ve tür başlığıyla RS256 imzalar. */
     protected static String sign(RSAKey key, JOSEObjectType type, JWTClaimsSet claims) {
         try {
             JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).type(type).build();
@@ -188,10 +195,12 @@ public abstract class IntegrationTestSupport {
         }
     }
 
+    /** Kullanıcıya ait profil satırı sayısı. */
     protected int profileCount(UUID userId) {
         return jdbc.queryForObject("select count(*) from user_profiles where user_id = ?", Integer.class, userId);
     }
 
+    /** Kullanıcı adı olmayan, etkin bir profil ekler. */
     protected void insertProfile(UUID userId) {
         jdbc.update("""
                 insert into user_profiles (user_id, display_name, bio, account_status, created_at, updated_at, version)
@@ -208,6 +217,7 @@ public abstract class IntegrationTestSupport {
                 userId, username, username, displayName, displayName, status);
     }
 
+    /** Görünürlük ayarlarını doğrudan veritabanına yazar. */
     protected void insertPrivacy(UUID userId, String friends, String library, String hardware, String performance,
                                  String guest) {
         jdbc.update("""
@@ -222,11 +232,13 @@ public abstract class IntegrationTestSupport {
                 first, second);
     }
 
+    /** Social yansımasına etkin engel yazar. */
     protected void block(UUID blocker, UUID blocked) {
         jdbc.update("insert into social_blocks (blocker_id, blocked_id, active, changed_at) values (?, ?, true, now())",
                 blocker, blocked);
     }
 
+    /** Test çalıştırması için geçici görsel klasörü açar. */
     private static Path createMediaRoot() {
         try {
             Path root = Files.createTempDirectory("ltz-user-media-test-");
@@ -237,6 +249,7 @@ public abstract class IntegrationTestSupport {
         }
     }
 
+    /** Test imza anahtarını üretir. */
     private static RSAKey generateKey() {
         try {
             return new RSAKeyGenerator(TEST_RSA_BITS).keyID(KEY_ID).generate();
@@ -245,6 +258,7 @@ public abstract class IntegrationTestSupport {
         }
     }
 
+    /** Yayımlanan açık anahtarları sunan yerel HTTP sunucusunu başlatır. */
     private static HttpServer startJwksServer() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

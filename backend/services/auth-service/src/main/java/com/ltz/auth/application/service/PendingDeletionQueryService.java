@@ -23,6 +23,7 @@ public class PendingDeletionQueryService {
     private final AccountDeletionTaskRepository taskRepository;
     private final DeletionProperties properties;
 
+    /** Bekleyen görevleri, takılma eşiğini aşanları işaretleyerek listeler. */
     @Transactional(readOnly = true)
     public List<PendingDeletionTask> pending(int limit) {
         return taskRepository.findByStatusOrdered(DeletionTaskStatus.PENDING, PageRequest.of(0, limit)).stream()

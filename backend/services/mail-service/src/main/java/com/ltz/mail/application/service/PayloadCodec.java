@@ -22,9 +22,11 @@ final class PayloadCodec {
     private static final int ABSENT_NUMBER = -1;
     private static final long ABSENT_TIME = Long.MIN_VALUE;
 
+    /** Yalnız statik dönüştürücüdür; nesnesi oluşturulmaz. */
     private PayloadCodec() {
     }
 
+    /** Yükü güncel biçimde (sürüm 2) bayt dizisine çevirir. */
     static byte[] encode(MailPayload payload) {
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(bytes)) {
@@ -74,6 +76,7 @@ final class PayloadCodec {
         }
     }
 
+    /** Sürüm 2 yükündeki bildirim alanlarını okur; boş düğme alanları {@code null} olur. */
     private static NoticeContent readNotice(DataInputStream in) throws IOException {
         NoticeKind kind = NoticeKind.valueOf(in.readUTF());
         String title = in.readUTF();

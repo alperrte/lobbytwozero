@@ -26,6 +26,10 @@ class ServiceClientPropertiesFileTest {
         "RECOMMENDATION", "CONTENT", "EVENT"
     };
 
+    /**
+     * Tüm sırlar sahte değerle doldurulunca gerçek dosyadaki istemci, hedef ve kapsam kayıtlarının doğru bağlandığını
+     * doğrular.
+     */
     @Test
     void gercekDosyaGameKimlikDuzeltmeKayitlariyleAcilir() throws IOException {
         Map<String, Object> secrets = new java.util.HashMap<>();
@@ -65,6 +69,7 @@ class ServiceClientPropertiesFileTest {
                 .containsEntry("notification-service", java.util.Set.of("events:ingest"));
     }
 
+    /** Sırlar boş bırakılınca kayıtların devre dışı kaldığını ve açılışın bozulmadığını doğrular. */
     @Test
     void gizliAnahtarBosKenKayitDevreDisiKalirVeAcilisiBozmaz() throws IOException {
         ServiceClientProperties properties = bind(Map.of());
@@ -74,6 +79,7 @@ class ServiceClientPropertiesFileTest {
         assertThat(properties.clients().get("event-service").enabled()).isFalse();
     }
 
+    /** Verilen sırlarla application.properties dosyasını yükleyip servis istemcisi ayarlarını bağlar. */
     private static ServiceClientProperties bind(Map<String, Object> secrets) throws IOException {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("test-secrets", secrets));

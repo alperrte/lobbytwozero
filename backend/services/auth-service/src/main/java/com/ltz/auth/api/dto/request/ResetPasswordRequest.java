@@ -14,11 +14,13 @@ public record ResetPasswordRequest(
         @NotNull @Size(max = Account.PASSWORD_MAX_LENGTH) String newPasswordConfirmation) {
 
     // Boş parola @NotNull ile ayrıca raporlanır; burada yalnız iki alanın eşitliği denetlenir.
+    /** Yeni parola ile tekrarı aynı olmalıdır. */
     @AssertTrue
     public boolean isNewPasswordConfirmed() {
         return newPassword == null || newPassword.equals(newPasswordConfirmation);
     }
 
+    /** Token ve parolalar log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ResetPasswordRequest[token=***, newPassword=***, newPasswordConfirmation=***]";

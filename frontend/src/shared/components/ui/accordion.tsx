@@ -37,14 +37,14 @@ function AccordionRow({ entry, Heading }: AccordionRowProps) {
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="flex w-full items-center justify-between gap-4 rounded-control px-4 py-4 text-left text-[0.9375rem] font-medium text-text-primary transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5"
+          className="flex w-full items-center justify-between gap-4 rounded-control px-4 py-4 text-left text-[0.9375rem] font-medium text-text-primary transition-colors duration-(--ltz-motion-control) hover:bg-surface-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5"
         >
           <span className="min-w-0">{entry.title}</span>
           <Icon
             name="chevron"
             aria-hidden="true"
             className={cn(
-              "size-4 shrink-0 text-text-secondary transition-transform duration-200 motion-reduce:transition-none",
+              "size-4 shrink-0 text-text-secondary transition-transform duration-(--ltz-motion-panel) motion-reduce:transition-none",
               open && "rotate-180 text-brand-text"
             )}
           />
@@ -55,7 +55,7 @@ function AccordionRow({ entry, Heading }: AccordionRowProps) {
         id={panelId}
         inert={!open}
         className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+          "grid transition-[grid-template-rows] duration-(--ltz-motion-panel) ease-out motion-reduce:transition-none",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         )}
       >

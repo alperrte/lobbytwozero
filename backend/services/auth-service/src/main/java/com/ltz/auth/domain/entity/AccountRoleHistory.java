@@ -49,6 +49,7 @@ public class AccountRoleHistory {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Rol değişikliği için denetim kaydı oluşturur. */
     public static AccountRoleHistory of(UUID accountId, RoleCode role, RoleAction action, String reason, UUID actorId,
                                         Instant now) {
         AccountRoleHistory entry = new AccountRoleHistory();

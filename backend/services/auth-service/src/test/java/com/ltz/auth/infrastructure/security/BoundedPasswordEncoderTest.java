@@ -12,10 +12,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.ltz.auth.domain.exception.PasswordHashingCapacityExceededException;
 
+/** Eşzamanlı parola özetleme sayısını sınırlayan sarmalayıcıyı sınar. */
 class BoundedPasswordEncoderTest {
 
     private static final Duration SHORT_TIMEOUT = Duration.ofMillis(50);
 
+    /** Kapasite doluyken ikinci isteğin süre sonunda reddedildiğini, yer açılınca yenisinin çalıştığını doğrular. */
     @Test
     void kapasiteDoluysaIstekBeklemeSuresiSonundaReddedilir() throws Exception {
         CountDownLatch hashing = new CountDownLatch(1);
@@ -33,6 +35,7 @@ class BoundedPasswordEncoderTest {
         assertThat(encoder.encode("third")).isEqualTo("encoded");
     }
 
+    /** Beklerken kesilen isteğin reddedildiğini ve iş parçacığının kesinti bayrağının korunduğunu doğrular. */
     @Test
     void kesintiyeUgrayanBeklemeReddedilirKesintiBayragiKorunur() {
         BoundedPasswordEncoder encoder = new BoundedPasswordEncoder(new BlockingEncoder(null, null), 1, SHORT_TIMEOUT);
@@ -46,6 +49,7 @@ class BoundedPasswordEncoderTest {
         }
     }
 
+    /** Eşleştirme ve yeniden özetleme kararının sarılan kodlayıcıya bırakıldığını doğrular. */
     @Test
     void eslesmeVeYukseltmeKarariAsilEncoderaDevredilir() {
         BoundedPasswordEncoder encoder = new BoundedPasswordEncoder(new BlockingEncoder(null, null), 1, SHORT_TIMEOUT);
@@ -55,8 +59,10 @@ class BoundedPasswordEncoderTest {
         assertThat(encoder.upgradeEncoding("legacy")).isTrue();
     }
 
+    /** "first" parolasını bilerek bekleterek kapasiteyi dolu tutan sahte kodlayıcı. */
     private record BlockingEncoder(CountDownLatch hashing, CountDownLatch release) implements PasswordEncoder {
 
+        /** "first" için serbest bırakılana kadar bekler, sabit bir özet döndürür. */
         @Override
         public String encode(CharSequence rawPassword) {
             if (hashing != null && "first".contentEquals(rawPassword)) {
@@ -70,11 +76,13 @@ class BoundedPasswordEncoderTest {
             return "encoded";
         }
 
+        /** Yalnız "encoded" özetini eşleşmiş sayar. */
         @Override
         public boolean matches(CharSequence rawPassword, String encodedPassword) {
             return "encoded".equals(encodedPassword);
         }
 
+        /** Yalnız "legacy" özetinin yenilenmesi gerektiğini bildirir. */
         @Override
         public boolean upgradeEncoding(String encodedPassword) {
             return "legacy".equals(encodedPassword);

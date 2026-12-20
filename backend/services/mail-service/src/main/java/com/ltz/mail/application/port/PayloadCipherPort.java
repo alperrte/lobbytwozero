@@ -14,6 +14,9 @@ public interface PayloadCipherPort {
     /** Kaydın kimliğine bağlı (AAD) şifreleme; başka kayda taşınan şifreli içerik çözülemez. */
     byte[] encrypt(UUID messageId, byte[] plain);
 
+    /**
+     * Şifreli yükü çözer; kayıt kimliği, anahtar sürümü veya veri uyuşmazsa {@code PayloadCipherException} fırlatır.
+     */
     byte[] decrypt(UUID messageId, short keyVersion, byte[] encrypted);
 
     /**
@@ -25,10 +28,12 @@ public interface PayloadCipherPort {
     /** Şifre çözme/doğrulama hatası; mesaj içerik veya anahtar bilgisi taşımaz. */
     class PayloadCipherException extends RuntimeException {
 
+        /** Alt neden taşımayan hata. */
         public PayloadCipherException(String message) {
             super(message);
         }
 
+        /** Alt nedeni olan hata (ör. kriptografi kütüphanesi hatası). */
         public PayloadCipherException(String message, Throwable cause) {
             super(message, cause);
         }

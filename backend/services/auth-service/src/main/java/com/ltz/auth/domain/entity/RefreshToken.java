@@ -41,6 +41,7 @@ public class RefreshToken {
     @Column(name = "rotated_at")
     private Instant rotatedAt;
 
+    /** Oturuma bağlı yeni refresh token kaydı oluşturur. */
     public static RefreshToken issue(UUID sessionId, String tokenHash, Instant now, Instant expiresAt) {
         RefreshToken token = new RefreshToken();
         token.sessionId = sessionId;
@@ -50,6 +51,7 @@ public class RefreshToken {
         return token;
     }
 
+    /** Token daha önce döndürülmüş mü. */
     public boolean isRotated() {
         return rotatedAt != null;
     }
@@ -59,10 +61,12 @@ public class RefreshToken {
         return isRotated() && now.isBefore(rotatedAt.plus(grace));
     }
 
+    /** Süresi dolmuş mu. */
     public boolean isExpiredAt(Instant now) {
         return !now.isBefore(expiresAt);
     }
 
+    /** Token'ı döndürüldü işaretler; ikinci döndürmede hata. */
     public void rotate(Instant now) {
         if (isRotated()) {
             throw new IllegalStateException("Refresh token is already rotated");

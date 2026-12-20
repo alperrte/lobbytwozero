@@ -104,6 +104,10 @@ public abstract class IntegrationTestSupport {
 
     protected MockMvc mockMvc;
 
+    /**
+     * Veritabanı bağlantısını, test anahtarlarını, servis istemcisi sırlarını ve elle tetiklenen işlerin ayarlarını
+     * tanımlar.
+     */
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         if (POSTGRES != null) {
@@ -173,6 +177,7 @@ public abstract class IntegrationTestSupport {
         return email;
     }
 
+    /** Rol yoksa oluşturur ve hesaba atar. */
     protected void grantRole(UUID accountId, String roleCode) {
         jdbc.update("insert into roles (id, code) values (gen_random_uuid(), ?) on conflict (code) do nothing", roleCode);
         jdbc.update("insert into account_roles (account_id, role_id) select ?, id from roles where code = ?",
@@ -217,6 +222,7 @@ public abstract class IntegrationTestSupport {
         return "Bearer " + sessionService.start(accountId, List.of(AuthMethod.PWD)).accessToken();
     }
 
+    /** CSRF ile giriş isteği gönderir. */
     protected ResultActions login(String identifier, String password) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.LOGIN).with(xsrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -230,18 +236,22 @@ public abstract class IntegrationTestSupport {
         return SessionCookiePair.from(result);
     }
 
+    /** Refresh çereziyle oturum yenileme isteği gönderir. */
     protected ResultActions refresh(Cookie refreshCookie) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.SESSION_REFRESH).cookie(refreshCookie).with(xsrf()));
     }
 
+    /** Girişte dönen erişim ve yenileme çerezleri. */
     public record SessionCookiePair(Cookie access, Cookie refresh) {
 
+        /** Yanıttaki iki oturum çerezini alır. */
         public static SessionCookiePair from(MvcResult result) {
             return new SessionCookiePair(result.getResponse().getCookie(ACCESS_COOKIE),
                     result.getResponse().getCookie(REFRESH_COOKIE));
         }
     }
 
+    /** Testin JWT imza anahtar çiftini üretir. */
     private static KeyPair rsaKeyPair() {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -252,22 +262,27 @@ public abstract class IntegrationTestSupport {
         }
     }
 
+    /** Test verisini benzersiz yapan 12 karakterlik ek. */
     protected static String uniqueSuffix() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     }
 
+    /** Benzersiz test e-posta adresi. */
     protected static String uniqueEmail() {
         return "player." + uniqueSuffix() + "@example.test";
     }
 
+    /** Benzersiz test kullanıcı adı. */
     protected static String uniqueUsername() {
         return "p_" + uniqueSuffix();
     }
 
+    /** Verilen yola JSON gövdeli POST gönderir. */
     protected ResultActions postJson(String path, String json) throws Exception {
         return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Kayıt isteği gönderir. */
     protected ResultActions register(String email, String username, String password) throws Exception {
         return postJson(AuthApiPaths.REGISTER, """
                 {"email":"%s","username":"%s","password":"%s"}
@@ -279,44 +294,52 @@ public abstract class IntegrationTestSupport {
         return confirmWithPassword(email, code, VALID_PASSWORD);
     }
 
+    /** E-posta doğrulama kodunu verilen parolayla onaylar. */
     protected ResultActions confirmWithPassword(String email, String code, String password) throws Exception {
         return postJson(AuthApiPaths.EMAIL_VERIFICATION_CONFIRM, """
                 {"email":"%s","code":"%s","password":"%s"}
                 """.formatted(email, code, password));
     }
 
+    /** E-posta doğrulama kodunu parola yerine doğrulama kanıtıyla onaylar. */
     protected ResultActions confirmWithProof(String email, String code, String proof) throws Exception {
         return postJson(AuthApiPaths.EMAIL_VERIFICATION_CONFIRM, """
                 {"email":"%s","code":"%s","verificationProof":"%s"}
                 """.formatted(email, code, proof));
     }
 
+    /** Parola veya kanıt göndermeden onay dener. */
     protected ResultActions confirmWithoutProof(String email, String code) throws Exception {
         return postJson(AuthApiPaths.EMAIL_VERIFICATION_CONFIRM, """
                 {"email":"%s","code":"%s"}
                 """.formatted(email, code));
     }
 
+    /** Doğrulama kodunun yeniden gönderilmesini ister. */
     protected ResultActions resend(String email) throws Exception {
         return postJson(AuthApiPaths.EMAIL_VERIFICATION_RESEND, """
                 {"email":"%s"}
                 """.formatted(email));
     }
 
+    /** E-posta adresinden hesap kimliğini bulur. */
     protected UUID accountId(String email) {
         return jdbc.queryForObject("select id from accounts where email_normalized = lower(?)", UUID.class, email);
     }
 
+    /** Bu e-posta ile kayıtlı hesap sayısı. */
     protected int accountCount(String email) {
         return jdbc.queryForObject("select count(*) from accounts where email_normalized = lower(?)",
                 Integer.class, email);
     }
 
+    /** Hesabın durumu. */
     protected String accountStatus(String email) {
         return jdbc.queryForObject("select status from accounts where email_normalized = lower(?)",
                 String.class, email);
     }
 
+    /** Hesap için belirtilen türde güvenlik olayı sayısı. */
     protected int securityEventCount(UUID accountId, String type) {
         return jdbc.queryForObject("select count(*) from security_events where account_id = ? and type = ?",
                 Integer.class, accountId, type);
@@ -328,6 +351,7 @@ public abstract class IntegrationTestSupport {
                 + "expires_at = expires_at - cast(? as interval) where account_id = ?", interval, interval, accountId);
     }
 
+    /** Rastgele 32 baytlık Base64 anahtar üretir. */
     private static String randomKey() {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);

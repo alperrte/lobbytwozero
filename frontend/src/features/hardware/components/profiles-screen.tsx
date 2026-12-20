@@ -12,14 +12,14 @@ import { WorkshopBuilder } from "./workshop-builder";
 import { WorkshopPartPicker } from "./workshop-part-picker";
 import { WorkshopStage } from "./workshop-stage";
 import { WorkshopSummary } from "./workshop-summary";
-import { hardwareButtonClass, hardwareButtonFrame } from "./hardware-button";
+import { ovalButtonClass, ovalButtonFrame } from "@/shared/components/ui/button-styles";
 import { panel, primaryButton, HardwareError, HardwareLoading, HardwarePagination } from "./hardware-ui";
 
 const NEW = "new";
 type Snapshot = { id: string; detail: ProfileDetail; products?: Record<string, Product | undefined> };
 const emptyDraft: WorkshopDraft = { name: "", caseColor: "BLACK", slots: {} };
-const profileTab = hardwareButtonClass({ className: "max-w-full truncate aria-pressed:border-primary aria-pressed:bg-primary/5" });
-const newTab = `${hardwareButtonFrame()} border-dashed border-control-border text-text-secondary hover:bg-surface-elevated aria-pressed:border-primary`;
+const profileTab = ovalButtonClass({ className: "max-w-full truncate aria-pressed:border-primary aria-pressed:bg-primary/5" });
+const newTab = `${ovalButtonFrame()} border-dashed border-control-border text-text-secondary hover:bg-surface-elevated aria-pressed:border-primary`;
 
 async function readWorkshopProfile(profileId: string, signal: AbortSignal): Promise<ProfileDetail> {
   const first = await hardwareApi.profile(profileId, 0, signal);

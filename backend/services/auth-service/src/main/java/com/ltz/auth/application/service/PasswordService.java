@@ -120,6 +120,7 @@ public class PasswordService {
         }
     }
 
+    /** Kilitli işlemde token'ı tüketir, parolayı değiştirir ve oturum ile cihazları kapatır. */
     private boolean applyReset(String tokenHash, String newHash) {
         Instant now = clock.instant();
         PasswordResetToken token = resetTokenRepository.findByTokenHashForUpdate(tokenHash)
@@ -145,6 +146,7 @@ public class PasswordService {
     }
 
     // Hesap varsa iş daha uzun sürer; yanıt en az bu süre bekletilerek fark gizlenir.
+    /** Yanıt süresini en az ayarlanan değere tamamlar. */
     private void awaitMinimumResponseTime(long startedAt) {
         Duration remaining = properties.minResponseTime().minusNanos(System.nanoTime() - startedAt);
         try {
@@ -154,6 +156,7 @@ public class PasswordService {
         }
     }
 
+    /** Uygun hesaba, bekleme süresi dolmuşsa yeni sıfırlama token'ı üretir. */
     private Optional<PasswordResetMail> issueToken(String normalizedEmail) {
         Optional<Account> eligible = accountRepository.findByEmailNormalizedForUpdate(normalizedEmail)
                 .filter(Account::isActive)
@@ -180,6 +183,7 @@ public class PasswordService {
                 properties.linkBaseUrl() + MailLinks.TOKEN_FRAGMENT + rawToken, properties.tokenTtl()));
     }
 
+    /** Güvenlik olayı yazıp geçersiz token hatasını döner. */
     private AuthException invalidToken() {
         securityEventRecorder.recordEvent(SecurityEventType.PASSWORD_RESET_FAILED, null);
         return new AuthException(AuthErrorCode.PASSWORD_RESET_TOKEN_INVALID);

@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { hardwareButtonClass } from "@/features/hardware";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import type { AppPathname } from "@/shared/lib/i18n/routing";
@@ -32,7 +32,7 @@ export function OverviewScreen() {
   return <div className="space-y-10">
     <section aria-labelledby={`${id}-games`} aria-busy={latest.loading}>
       <SectionHeading id={`${id}-games`} title={t("gamesTitle")}
-        action={<Link href="/for-you/games" className={hardwareButtonClass({ variant: "ghost", size: "compact" })}>{t("openGames")}<Icon name="chevron" className="size-4 -rotate-90" /></Link>} />
+        action={<Link href="/for-you/games" className={ovalButtonClass({ variant: "ghost", size: "compact" })}>{t("openGames")}<Icon name="chevron" className="size-4 -rotate-90" /></Link>} />
       {latest.data
         ? <LatestPreview run={latest.data} />
         : latest.loading
@@ -40,7 +40,7 @@ export function OverviewScreen() {
           : latest.error
             ? <RecommendationError error={latest.error} retry={latest.reload} compact />
             : <RecommendationEmpty icon="sparkles" title={t("noRunTitle")} description={t("noRunDescription")}>
-              <Link href="/for-you/games" className={hardwareButtonClass({ variant: "primary" })}><Icon name="sparkles" className="size-4" />{t("createFirst")}</Link>
+              <Link href="/for-you/games" className={ovalButtonClass({ variant: "primary" })}><Icon name="sparkles" className="size-4" />{t("createFirst")}</Link>
             </RecommendationEmpty>}
     </section>
 
@@ -76,7 +76,7 @@ function LatestPreview({ run }: { run: RecommendationRun }) {
 
 function PreviewSection({ id, title, href, linkLabel, children }: { id: string; title: string; href: AppPathname; linkLabel: string; children: ReactNode }) {
   return <section aria-labelledby={id} className="min-w-0">
-    <SectionHeading id={id} title={title} action={<Link href={href} className={hardwareButtonClass({ variant: "ghost", size: "compact" })}>{linkLabel}<Icon name="chevron" className="size-4 -rotate-90" /></Link>} />
+    <SectionHeading id={id} title={title} action={<Link href={href} className={ovalButtonClass({ variant: "ghost", size: "compact" })}>{linkLabel}<Icon name="chevron" className="size-4 -rotate-90" /></Link>} />
     {children}
   </section>;
 }

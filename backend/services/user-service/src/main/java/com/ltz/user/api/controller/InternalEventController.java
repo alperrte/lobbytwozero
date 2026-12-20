@@ -32,6 +32,7 @@ public class InternalEventController {
 
     private final EventIngestService events;
 
+    /** Başka servisin gönderdiği olayı yetki denetiminden sonra işler ve sonucunu döner. */
     @PostMapping(InternalApiPaths.EVENTS)
     public EventAckResponse ingest(@Valid @RequestBody EventEnvelopeRequest request, @AuthenticationPrincipal Jwt token) {
         authorize(request, token);
@@ -41,6 +42,7 @@ public class InternalEventController {
         return new EventAckResponse(request.eventId(), outcome);
     }
 
+    /** Gönderen servisin zarftaki üretici olduğunu, Auth olaylarında ayrıca hesabın eşleştiğini denetler. */
     private static void authorize(EventEnvelopeRequest request, Jwt token) {
         // Token'daki çağıran, zarfta yazan üreticiyle aynı olmalıdır.
         boolean callerMatchesProducer =

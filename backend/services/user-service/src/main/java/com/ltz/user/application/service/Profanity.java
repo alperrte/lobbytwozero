@@ -34,15 +34,18 @@ final class Profanity {
     private static final Pattern STRETCHED = Pattern.compile("(.)\\1{2,}");
     private static final Pattern HAS_LETTER = Pattern.compile("\\p{L}");
 
+    /** Yalnız statik denetim içerir; nesnesi oluşturulmaz. */
     private Profanity() {
     }
 
+    /** Metinde Türkçe ya da İngilizce küfür geçiyor mu. */
     static boolean containedIn(String text) {
         // İngilizce sözcükler kök yerelle ("SHIT" → "shit"), Türkçeler Türkçe yerelle ("SIK" → "sık") küçültülür.
         return matches(text.toLowerCase(TURKISH), TURKISH_WORDS, TURKISH_STEMS)
                 || matches(text.toLowerCase(Locale.ROOT), ENGLISH_WORDS, ENGLISH_STEMS);
     }
 
+    /** Kelimelerden biri tam listedeyse ya da bir kökle başlıyorsa {@code true}. */
     private static boolean matches(String lowered, Set<String> exact, List<String> stems) {
         return words(lowered).stream().anyMatch(word -> exact.contains(word) || stems.stream().anyMatch(word::startsWith));
     }
@@ -63,6 +66,7 @@ final class Profanity {
         return words;
     }
 
+    /** Biriken tek harfleri bir kelime olarak listeye ekler. */
     private static void flush(StringBuilder spelled, List<String> words) {
         if (!spelled.isEmpty()) {
             words.add(plain(spelled.toString()));
@@ -70,6 +74,7 @@ final class Profanity {
         }
     }
 
+    /** Harf yerine yazılan rakam/simgeleri ve uzatılmış harfleri düzeltir. */
     private static String plain(String token) {
         String word = token;
         // Yalnız harf içeren kelimede rakamlar harf yerine geçmiş sayılır ("21" gibi sayılara dokunulmaz).

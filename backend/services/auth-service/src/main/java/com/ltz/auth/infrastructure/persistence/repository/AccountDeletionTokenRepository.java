@@ -17,14 +17,17 @@ import jakarta.persistence.LockModeType;
 /** Silme onayı e-postasındaki tek kullanımlık token'lar; veritabanında yalnız hash'i tutulur. */
 public interface AccountDeletionTokenRepository extends JpaRepository<AccountDeletionToken, UUID> {
 
+    /** Token'ı hash'iyle kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AccountDeletionToken t where t.tokenHash = :tokenHash")
     Optional<AccountDeletionToken> findByTokenHashForUpdate(String tokenHash);
 
+    /** Token'ı kimliğiyle kilitleyerek bulur. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AccountDeletionToken t where t.id = :id")
     Optional<AccountDeletionToken> findByIdForUpdate(UUID id);
 
+    /** Hesabın en son üretilen silme token'ı (yeniden gönderme sınırı için). */
     Optional<AccountDeletionToken> findFirstByAccountIdOrderByCreatedAtDesc(UUID accountId);
 
     /** Hesabın bekleyen token'larını tek sorguda geçersiz kılar; yeni e-posta eskisini kapatır. */

@@ -6,8 +6,8 @@ import { Checkbox } from "@/shared/components/ui/checkbox";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
 import type { SelectOption } from "@/shared/components/ui/select";
 import { Field } from "./hardware-ui";
-import { hardwareButtonClass } from "./hardware-button";
-import { CatalogIcon } from "./catalog-icons";
+import { ovalButtonClass } from "@/shared/components/ui/button-styles";
+import { Icon } from "@/shared/components/ui/icons";
 import styles from "./catalog-styles";
 
 const maxValues: Record<string, number> = { ClockMhz: 20000, PowerWatts: 10000 };
@@ -61,8 +61,8 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
     onApply(values);
   }}>
     <div className={styles.filterHeader}>
-      <h2><CatalogIcon name="filter" />{t("catalog.filters")}</h2>
-      <button type="button" className={hardwareButtonClass({ variant: "ghost", size: "compact", className: "underline underline-offset-4" })} onClick={() => onApply({ ...clearValues, page: "0" })}>{t("visual.clearFilters")}</button>
+      <h2><Icon name="filter" />{t("catalog.filters")}</h2>
+      <button type="button" className={ovalButtonClass({ variant: "ghost", size: "compact", className: "underline underline-offset-4" })} onClick={() => onApply({ ...clearValues, page: "0" })}>{t("visual.clearFilters")}</button>
     </div>
     <Field label={t("catalog.brand")}>
       <MultiSelect key={filterOptions.loading ? "loading" : "ready"} name="brandId" defaultValue={search.getAll("brandId")} disabled={filterOptions.loading} placeholder={t("catalog.anyValue")}
@@ -88,8 +88,8 @@ export function CatalogFilters({ category, search, filterOptions, onApply }: { c
           options={selectOptions(name, options[name] ?? [], current, locale, category)} />
       </Field>;
     })}
-    <div className={styles.submitRow}><button type="submit" className={hardwareButtonClass({ variant: "primary", size: "compact", className: "w-full sm:w-auto" })}>{t("catalog.apply")}</button></div>
-    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" className={hardwareButtonClass({ variant: "outline", size: "compact", className: "ms-2" })} onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
+    <div className={styles.submitRow}><button type="submit" className={ovalButtonClass({ variant: "primary", size: "compact", className: "w-full sm:w-auto" })}>{t("catalog.apply")}</button></div>
+    {unavailable ? <p className={styles.brandNotice}>{t("catalog.optionsUnavailable")} <button type="button" className={ovalButtonClass({ variant: "outline", size: "compact", className: "ms-2" })} onClick={filterOptions.reload}>{t("common.reload")}</button></p> : null}
     {category ? null : <p className={styles.filterHint}>{t("visual.chooseCategory")}</p>}
   </form>;
 }

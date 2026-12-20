@@ -10,6 +10,7 @@ public record ConfirmAccountDeletionRequest(
         @NotBlank @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String token,
         @NotBlank @Size(max = Account.USERNAME_MAX_LENGTH) String username) {
 
+    /** Token ve kullanıcı adı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ConfirmAccountDeletionRequest[token=***, username=***]";

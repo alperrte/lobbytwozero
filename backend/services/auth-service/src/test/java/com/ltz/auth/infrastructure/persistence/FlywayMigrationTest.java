@@ -11,10 +11,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import com.ltz.auth.IntegrationTestSupport;
 
+/** Auth migration'larının gerçek PostgreSQL üzerinde uygulandığını ve veritabanı kısıtlarının çalıştığını sınar. */
 class FlywayMigrationTest extends IntegrationTestSupport {
 
     private static final String HASH = "a".repeat(64);
 
+    /** V61'den V70'e tüm migration'ların sırayla başarıyla uygulandığını doğrular. */
     @Test
     void authMigrationlariKendiAraligindaBasariylaUygulanir() {
         List<String> versions = jdbc.queryForList(
@@ -22,6 +24,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
         assertThat(versions).containsExactly("61", "62", "63", "64", "65", "66", "67", "68", "69", "70");
     }
 
+    /** Yaş doğrulama tablosunun yöntem ve geri alma kısıtlarını, hesap silinince kaydın da silindiğini doğrular. */
     @Test
     void yasDogrulamaTablosuKisitlariniVeSilmedeCascadeiUygular() throws Exception {
         // Doğrudan SQL hesabı: kayıt akışı güvenlik olayını arka planda yazar ve silmeyle yarışırdı.
@@ -43,12 +46,14 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 Integer.class, accountId)).isZero();
     }
 
+    /** Migration'ın beş kanonik rolü eklediğini doğrular. */
     @Test
     void migrationBesKanonikRoluSeedEder() {
         assertThat(jdbc.queryForList("select code from roles", String.class))
                 .containsExactlyInAnyOrder("PLAYER", "CONTENT_CREATOR", "GAME_DEVELOPER", "MODERATOR", "ADMIN");
     }
 
+    /** Tanımsız rol kodunun veritabanında reddedildiğini doğrular. */
     @Test
     void tanimsizRolKoduReddedilir() {
         UUID roleId = UUID.randomUUID();
@@ -57,6 +62,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Tanımsız hesap durumunun reddedildiğini doğrular. */
     @Test
     void tanimsizHesapDurumuReddedilir() {
         UUID accountId = UUID.randomUUID();
@@ -65,6 +71,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Küçük harfe çevrilmemiş normalize e-postanın reddedildiğini doğrular. */
     @Test
     void normalizeEdilmemisEPostaReddedilir() {
         String suffix = uniqueSuffix();
@@ -78,6 +85,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Bir hesapta aynı amaç için ikinci bir aktif kod oluşturulamadığını doğrular. */
     @Test
     void hesapBasinaYalnizBirAktifKodOlabilir() {
         UUID accountId = UUID.randomUUID();
@@ -88,6 +96,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Özet sütununa açık kod biçiminde değer yazılamadığını doğrular. */
     @Test
     void acikKodBicimindekiDegerOzetSutunundaReddedilir() {
         UUID accountId = UUID.randomUUID();
@@ -97,6 +106,9 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /**
+     * E-postasız aktif hesapların kabul edildiğini ve boş e-postaların benzersizlik çakışması yaratmadığını doğrular.
+     */
     @Test
     void epostasizAktifHesapKabulEdilirVeBirdenFazlaBosEpostaCakismaz() {
         String first = "s" + uniqueSuffix();
@@ -109,6 +121,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 Integer.class, first, second)).isEqualTo(2);
     }
 
+    /** E-posta ile normalize e-postanın birlikte dolu ya da birlikte boş olmak zorunda olduğunu doğrular. */
     @Test
     void epostaIleNormalizeEdilmisEpostaBirlikteDoluYaDaBirlikteBosOlmali() {
         String suffix = uniqueSuffix();
@@ -123,6 +136,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** E-postasız hesabın doğrulama bekleyen ya da e-postası doğrulanmış durumda olamayacağını doğrular. */
     @Test
     void epostasizHesapDogrulamaBeklemezVeDogrulanmisSayilmaz() {
         UUID pendingId = UUID.randomUUID();
@@ -136,6 +150,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** Google kayıt tokenı yerine ham değer ya da geçmiş son kullanma zamanı yazılamadığını doğrular. */
     @Test
     void googleKayitTokeniYalnizOzetOlarakSaklanirSuresiGecerlidir() {
         assertThatThrownBy(() -> jdbc.update("""
@@ -148,6 +163,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 """, HASH)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** E-postasız hesabı doğrudan SQL ile ekler. */
     private void insertAccountWithoutEmail(UUID id, String username, String status, boolean verified) {
         jdbc.update("""
                 insert into accounts (id, email, email_normalized, username, username_normalized, status,
@@ -156,6 +172,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 """, id, username, username, status, verified ? java.sql.Timestamp.from(java.time.Instant.now()) : null);
     }
 
+    /** E-postalı hesabı verilen durumda doğrudan SQL ile ekler. */
     private void insertAccount(UUID id, String status) {
         String suffix = uniqueSuffix();
         jdbc.update("""
@@ -165,6 +182,7 @@ class FlywayMigrationTest extends IntegrationTestSupport {
                 """, id, suffix + "@example.test", suffix + "@example.test", "u" + suffix, "u" + suffix, status);
     }
 
+    /** Hesaba verilen özetle e-posta doğrulama kodu ekler. */
     private void insertCode(UUID accountId, String hash) {
         jdbc.update("""
                 insert into email_verification_codes (id, account_id, purpose, code_hash, created_at, expires_at)

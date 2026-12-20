@@ -76,6 +76,7 @@ public class LoginController {
     }
 
     // Token'lar yanıt gövdesine değil HttpOnly çerezlere yazılır; JavaScript okuyamaz.
+    /** Kurulan oturumun çerezlerini yazıp oturum durumunu döner. */
     private SessionStatusResponse establish(IssuedSession session, HttpServletResponse response) {
         sessionCookies.write(response, session, clock.instant());
         return SessionStatusResponse.authenticated(session.accessTokenExpiresAt());

@@ -48,11 +48,13 @@ public class ImageIoInspector implements ImageInspectorPort {
     private final MediaProperties properties;
     private final Semaphore slots;
 
+    /** Ayarlarla kurar; eşzamanlı işlem sayısını adil bir semaforla sınırlar. */
     public ImageIoInspector(MediaProperties properties) {
         this.properties = properties;
         this.slots = new Semaphore(properties.concurrency(), true);
     }
 
+    /** Gerçek biçimi bildirilen türle karşılaştırır ve sıra alarak görseli işler. */
     @Override
     public ProcessedImage process(MediaKind kind, byte[] content, String declaredContentType) {
         String detected = detect(content);
@@ -70,6 +72,7 @@ public class ImageIoInspector implements ImageInspectorPort {
 
     // ------------------------------------------------------------ GIF
 
+    /** GIF'i temizler ve türün en büyük kenar sınırını uygular. */
     private ProcessedImage gif(MediaKind kind, byte[] content) {
         GifSanitizer.Result result;
         try {
@@ -86,6 +89,7 @@ public class ImageIoInspector implements ImageInspectorPort {
 
     // ------------------------------------------------------------ JPEG / PNG
 
+    /** JPEG/PNG'yi boyut ve yön denetiminden geçirip yeniden kodlar. */
     private ProcessedImage raster(MediaKind kind, byte[] content, String contentType) {
         ImageReader reader = readerFor(contentType);
         try (ImageInputStream stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(content))) {
@@ -106,6 +110,7 @@ public class ImageIoInspector implements ImageInspectorPort {
         }
     }
 
+    /** Kenar ve toplam piksel sınırlarını denetler. */
     private void checkDimensions(int width, int height) {
         boolean tooBig = width > properties.maxDimension() || height > properties.maxDimension()
                 || (long) width * height > properties.maxPixels();
@@ -124,6 +129,7 @@ public class ImageIoInspector implements ImageInspectorPort {
         return reader.read(0, param);
     }
 
+    /** Büyük ve küçük çıktıyı üretir; avatar önce kare kırpılır, saydamlık varsa PNG seçilir. */
     private ProcessedImage encode(MediaKind kind, BufferedImage oriented) throws IOException {
         BufferedImage large;
         BufferedImage small;
@@ -143,6 +149,7 @@ public class ImageIoInspector implements ImageInspectorPort {
 
     // ------------------------------------------------------------ yardımcılar
 
+    /** İçerik türü için JDK görsel okuyucusunu bulur. */
     private static ImageReader readerFor(String contentType) {
         Iterator<ImageReader> readers = ImageIO.getImageReadersByMIMEType(contentType);
         if (!readers.hasNext()) {
@@ -151,6 +158,7 @@ public class ImageIoInspector implements ImageInspectorPort {
         return readers.next();
     }
 
+    /** İşlem sırası alır; bekleme süresi dolarsa {@code MEDIA_BUSY}. */
     private void acquire() {
         try {
             if (!slots.tryAcquire(properties.busyWait().toMillis(), TimeUnit.MILLISECONDS)) {
@@ -173,10 +181,12 @@ public class ImageIoInspector implements ImageInspectorPort {
         return GifSanitizer.hasGifSignature(data) ? GIF : null;
     }
 
+    /** Veri verilen imza baytlarıyla mı başlıyor. */
     private static boolean startsWith(byte[] data, byte[] signature) {
         return data.length >= signature.length && Arrays.equals(data, 0, signature.length, signature, 0, signature.length);
     }
 
+    /** İçerik türünü parametrelerden arındırıp küçük harfe çevirir. */
     private static String normalize(String contentType) {
         if (contentType == null) {
             return "";

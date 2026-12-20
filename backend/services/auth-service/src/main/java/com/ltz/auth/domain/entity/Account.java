@@ -172,6 +172,7 @@ public class Account {
         return account;
     }
 
+    /** Hesabın e-postası var mı. */
     public boolean hasEmail() {
         return email != null;
     }
@@ -201,6 +202,7 @@ public class Account {
         invalidateAllTokens(now);
     }
 
+    /** Kişisel kimlik alanları anonimleştirilmiş mi. */
     public boolean isIdentityAnonymized() {
         return email != null && email.endsWith(DELETED_EMAIL_DOMAIN);
     }
@@ -220,14 +222,17 @@ public class Account {
         invalidateAllTokens(now);
     }
 
+    /** E-postayı karşılaştırma biçimine getirir (kırpılmış, küçük harf). */
     public static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
+    /** Kullanıcı adını karşılaştırma biçimine getirir (kırpılmış, küçük harf). */
     public static String normalizeUsername(String username) {
         return username.strip().toLowerCase(Locale.ROOT);
     }
 
+    /** Hesap e-posta doğrulaması bekliyor mu. */
     public boolean isPendingVerification() {
         return status == AccountStatus.PENDING_VERIFICATION;
     }
@@ -262,11 +267,13 @@ public class Account {
         invalidateAllTokens(now);
     }
 
+    /** Rolü hesaptan alır; eski token'lar geçersiz olur. */
     public void revokeRole(RoleCode code, Instant now) {
         roles.removeIf(role -> role.getCode() == code);
         invalidateAllTokens(now);
     }
 
+    /** Hesap ACTIVE mi. */
     public boolean isActive() {
         return status == AccountStatus.ACTIVE;
     }
@@ -276,6 +283,7 @@ public class Account {
         return Optional.ofNullable(passwordHash);
     }
 
+    /** Hesabın rol kodları. */
     public Set<RoleCode> roleCodes() {
         return roles.stream().map(Role::getCode).collect(Collectors.toUnmodifiableSet());
     }
@@ -294,11 +302,13 @@ public class Account {
         invalidateAllTokens(now);
     }
 
+    /** Token sürümünü artırır; önceki oturum ve token'lar geçersiz olur. */
     public void invalidateAllTokens(Instant now) {
         tokenVersion++;
         updatedAt = now;
     }
 
+    /** Bekleyen hesabı ACTIVE yapar ve e-posta doğrulama anını yazar. */
     public void markEmailVerified(Instant now) {
         if (!isPendingVerification()) {
             throw new IllegalStateException("Only pending accounts can be verified");

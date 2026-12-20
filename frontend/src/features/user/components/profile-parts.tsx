@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/lib/i18n/navigation";
@@ -11,7 +12,7 @@ const chipClass =
 /** Profil sayfalarındaki bölüm kartı: başlık ve içerik. */
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-panel border border-border bg-surface p-5 sm:p-6">
+    <section className={`${panelSurfaceClass} p-5 sm:p-6`}>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="font-display text-base font-semibold">{title}</h2>
       </div>

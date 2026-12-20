@@ -28,12 +28,14 @@ public class ErasedAccountRepository {
                 new MapSqlParameterSource("id", userId.toString()), ignore);
     }
 
+    /** Hesap daha önce silinmiş mi. */
     public boolean isErased(UUID userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM erased_accounts WHERE user_id = :id)",
                 new MapSqlParameterSource("id", userId), Boolean.class));
     }
 
+    /** Silme izini yazar; iz zaten varsa değişmez. */
     public void markErased(UUID userId, Instant erasedAt) {
         jdbc.update("""
                 INSERT INTO erased_accounts (user_id, erased_at) VALUES (:id, :erasedAt)

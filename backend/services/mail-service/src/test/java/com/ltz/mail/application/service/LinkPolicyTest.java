@@ -18,25 +18,30 @@ import com.ltz.mail.infrastructure.config.LinkProperties;
 /** E-posta bağlantı politikası: açık yönlendirme / kimlik avı yüzeyi (C012). Saf birim testi, Spring gerekmez. */
 class LinkPolicyTest {
 
+    /** Verilen izinli hostlarla bağlantı politikası kurar. */
     private static LinkPolicy policy(String... allowedHosts) {
         return new LinkPolicy(new LinkProperties(List.of(allowedHosts)));
     }
 
+    /** Bağlantının reddedildiğini doğrular. */
     private static void assertRejected(LinkPolicy policy, String link) {
         assertThatThrownBy(() -> policy.requireAllowed(link)).isInstanceOf(MailException.class);
     }
 
+    /** İzinli host'a {@code https} bağlantı kabul edilir. */
     @Test
     void izinliHostHttpsIleKabulEdilir() {
         assertThatCode(() -> policy("ltz.example").requireAllowed("https://ltz.example/verify?token=abc"))
                 .doesNotThrowAnyException();
     }
 
+    /** Host karşılaştırması büyük/küçük harfe bakmaz. */
     @Test
     void hostKarsilastirmasiBuyukKucukHarfeDuyarsizdir() {
         assertThatCode(() -> policy("LTZ.example").requireAllowed("https://Ltz.EXAMPLE/x")).doesNotThrowAnyException();
     }
 
+    /** İzinsiz host, yanlış şema, kimlik bilgisi ve bozuk biçim reddedilir. */
     @ParameterizedTest
     @ValueSource(strings = {
             "https://evil.example/verify",
@@ -57,6 +62,7 @@ class LinkPolicyTest {
         assertRejected(policy("ltz.example"), link);
     }
 
+    /** Boş veya {@code null} bağlantı reddedilir. */
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   "})
@@ -64,6 +70,7 @@ class LinkPolicyTest {
         assertRejected(policy("ltz.example"), link);
     }
 
+    /** 512 karakter kabul, 513 karakter ret. */
     @Test
     void enFazla512KarakterKabulEdilir() {
         String base = "https://ltz.example/?q=";
@@ -72,6 +79,7 @@ class LinkPolicyTest {
         assertRejected(policy("ltz.example"), atLimit + "a");
     }
 
+    /** İzinli liste boşken yalnız yerel adresler kabul edilir. */
     @Test
     void izinliListeBossaYalnizYerelAdresKabulEdilir() {
         LinkPolicy local = policy();
@@ -81,11 +89,13 @@ class LinkPolicyTest {
         assertRejected(local, "https://ltz.example/verify");
     }
 
+    /** İzinli liste doluyken yerel adres kabul edilmez. */
     @Test
     void izinliListeVarkenYerelAdresKabulEdilmez() {
         assertRejected(policy("ltz.example"), "http://localhost:5001/verify");
     }
 
+    /** Ret hatası {@code INVALID_LINK} kodunu taşır. */
     @Test
     void reddedilenBaglantiInvalidLinkKoduIleDoner() {
         assertThatThrownBy(() -> policy("ltz.example").requireAllowed("https://evil.example"))

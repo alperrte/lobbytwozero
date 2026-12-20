@@ -35,6 +35,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- Tür hesaplama (/me ve token) ----
 
+    /** Sıradan kayıt A türüdür ve /me kısıtlı alanları döner. */
     @Test
     void normalKayitliVeGuvencesizHesapATurudurKisitliAlanlarDoner() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -46,6 +47,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.registrationMethod").value("PASSWORD"));
     }
 
+    /** İki faktör açılan hesap B türü ve güvenceli olur. */
     @Test
     void ikiFaktorAcikHesapBTurudur() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -55,6 +57,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.trusted").value(true)).andExpect(jsonPath("$.totpEnabled").value(true));
     }
 
+    /** Sonradan sağlayıcı bağlamak hesabı B yapar, kayıt yöntemi değişmez. */
     @Test
     void sonradanSaglayiciBaglayanHesapBTurudurKayitYontemiDegismez() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -65,6 +68,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.registrationMethod").value("PASSWORD"));
     }
 
+    /** Google veya Steam ile açılan hesap parola belirlese de C türü kalır. */
     @Test
     void dogrudanGoogleVeyaSteamIleKayitOlanCTurudurParolaBelirlenseDeCKalir() throws Exception {
         UUID google = newPasswordAccount();
@@ -80,6 +84,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.registrationMethod").value("STEAM"));
     }
 
+    /** Erişim token'ı tür ve güvence claim'lerini taşır. */
     @Test
     void erisimTokeniTurVeGuvenceClaimlerineSahiptir() throws Exception {
         UUID plain = newPasswordAccount();
@@ -90,6 +95,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(claims(bearerFor(secured))).contains("\"tier\":\"B\"").contains("\"trusted\":true");
     }
 
+    /** Kimliksiz /me isteği 401 döner. */
     @Test
     void meKimliksizIstekte401() throws Exception {
         mockMvc.perform(get(AuthApiPaths.ME)).andExpect(status().isUnauthorized());
@@ -97,6 +103,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- Silme: B ve C kendi başına silemez, yöneticiye talep açar ----
 
+    /** Sağlayıcı bağlı hesap kendi başına silme başlatamaz. */
     @Test
     void saglayiciBagliHesapKendiBasinaSilmeBaslatamaz() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -108,6 +115,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(mailPort.deletionsTo(email)).isEmpty();
     }
 
+    /** C türü parolasız hesap doğrudan destek talebine yönlendirilir. */
     @Test
     void cTuruParolasizHesapSilmeIstegindeEnBastaDestekTalebiYonlendirmesiAlir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -117,6 +125,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("DELETION_REQUIRES_SUPPORT"));
     }
 
+    /** B türü destek talebi açar; ikinci istek mevcut talebi döner. */
     @Test
     void bTuruDestekTalebiAcarAyniAnaIkinciIstekMevcutTalebiDoner() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -136,6 +145,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.message").doesNotExist()).andExpect(jsonPath("$.decisionNote").doesNotExist());
     }
 
+    /** A türü destek talebi açamaz, kendisi siler. */
     @Test
     void aTuruDestekTalebiAcmazDogrudanKendiSiler() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -145,6 +155,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(supportCount(accountId)).isZero();
     }
 
+    /** Yönetici destek talebi açamaz, kimliksiz istek 401 alır. */
     @Test
     void yoneticiDestekTalebiAcamazVeKimliksizIstek401() throws Exception {
         UUID admin = newAdmin();
@@ -154,6 +165,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         mockMvc.perform(get(AuthApiPaths.ACCOUNT_DELETION_SUPPORT_REQUEST)).andExpect(status().isUnauthorized());
     }
 
+    /** Yönetici onayı silme sürecini başlatır, oturumlar kapanır ve karar bir kez verilir. */
     @Test
     void yoneticiOnayiStandartSilmeSurecini60BaslatirOturumlarKapanir() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -181,6 +193,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         decide(adminBearer, requestId, "reject", "{}").andExpect(status().isConflict());
     }
 
+    /** Red hesabı değiştirmez; bekleme dolunca yeni talep açılabilir. */
     @Test
     void yoneticiRedHesabiDegistirmezKullaniciYenidenTalepAcabilir() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -205,6 +218,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(again).isNotEqualTo(requestId);
     }
 
+    /** Aktif olmayan hesabın talebi onaylanamaz ve beklemede kalır. */
     @Test
     void artikAktifOlmayanHesabinTalebiOnaylanmazTalepBekleyenKalir() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -217,6 +231,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 String.class, requestId)).isEqualTo("PENDING");
     }
 
+    /** Bilinmeyen talep 404, yetkisiz kullanıcı 403 alır. */
     @Test
     void bilinmeyenTalepVeYetkisizCagri() throws Exception {
         String adminBearer = bearerFor(newAdmin());
@@ -231,6 +246,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- E-posta: Google ile açılan hesabın adresi sağlayıcıya bağlıdır ----
 
+    /** Google ile açılan hesap parolası olsa da e-posta değiştiremez. */
     @Test
     void googleIleKayitOlanHesapEpostaDegistiremezParolaBelirlemisOlsaBile() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -242,6 +258,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(securityEventCount(accountId, "EMAIL_CHANGE_REJECTED")).isEqualTo(1);
     }
 
+    /** E-postasız Steam hesabı TOTP koduyla ilk adresini ekleyebilir. */
     @Test
     void steamIleKayitOlanEpostasizHesapIlkAdresiEkleyebilir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -257,6 +274,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- 2FA kapatma ----
 
+    /** 2FA kapatılınca başka güvencesi olmayan hesap A türüne düşer. */
     @Test
     void ikiFaktorKapatilincaGuvencesiKalmayanHesapATurunedusar() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -273,6 +291,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         requestDeletion(bearer, passwordJson()).andExpect(status().isAccepted());
     }
 
+    /** Sağlayıcı bağlı hesap 2FA kapatsa da B kalır. */
     @Test
     void ikiFaktorKapatinceSaglayiciBagliHesapBKalir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -286,6 +305,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         me(bearer).andExpect(jsonPath("$.accountTier").value("B"));
     }
 
+    /** 2FA kapatma yanlış veya eksik parolayla reddedilir. */
     @Test
     void ikiFaktorKapatmakIcinYanlisParolaReddedilir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -298,6 +318,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Parolasız hesap 2FA'yı yalnız TOTP koduyla kapatır, C türü kalır. */
     @Test
     void parolasizHesapIkiFaktoruYalnizTotpKoduylaKapatirCTuruKalir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -311,6 +332,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         me(bearer).andExpect(jsonPath("$.accountTier").value("C")).andExpect(jsonPath("$.totpEnabled").value(false));
     }
 
+    /** Rolü 2FA zorunlu olan hesap 2FA kapatamaz. */
     @Test
     void zorunluRolHesabiIkiFaktoruKapatamaz() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -322,6 +344,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("TWO_FACTOR_REQUIRED_FOR_ROLE"));
     }
 
+    /** Steam ile açılan hesap 2FA kurmadan oturum alabilir. */
     @Test
     void steamHesabiArtikIkiFaktorKurulumuZorunluOlmadanOturumAlir() {
         UUID accountId = newPasswordAccountUnchecked();
@@ -336,6 +359,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- Talep açarken yeniden doğrulama ve geri alınabilirlik ----
 
+    /** Destek talebi yeniden doğrulama olmadan açılamaz. */
     @Test
     void destekTalebiYenidenDogrulamaOlmadanAcilmaz() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -352,6 +376,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         assertThat(supportCount(accountId)).isEqualTo(1);
     }
 
+    /** Parolasız ve TOTP'siz hesap destek talebi açamaz. */
     @Test
     void parolasizHesapTotpOlmadanDestekTalebiAcamaz() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -361,6 +386,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("DELETION_REQUIRES_SECOND_FACTOR"));
     }
 
+    /** Parolasız hesap TOTP koduyla talep açar ve yine kodla vazgeçer. */
     @Test
     void parolasizHesapTotpKoduylaTalepAcarVeOnaydanSonraYineKoduylaVazgecer() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -382,6 +408,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .isEqualTo("ACTIVE");
     }
 
+    /** Parolasız hesabın kodsuz vazgeçme isteği reddedilir. */
     @Test
     void parolasizHesapVazgecmeyiKodsuzDenerseReddedilir() throws Exception {
         UUID accountId = newPasswordAccount();
@@ -391,6 +418,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
 
+    /** Talepten sonra güvence kalkarsa onay reddedilir, talep beklemede kalır. */
     @Test
     void talepSonrasiGuvenceKalkarsaOnayReddedilirTalepBekler() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -405,6 +433,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
                 String.class, requestId)).isEqualTo("PENDING");
     }
 
+    /** Gövdesiz istek kabul edilir; yönetici karar notu isteğe bağlıdır. */
     @Test
     void govdesizIstekKabulEdilirYoneticiKararNotuIsteBaglidir() throws Exception {
         UUID accountId = newSecuredAccount();
@@ -416,10 +445,12 @@ class AccountTierTest extends AccountDeletionTestSupport {
 
     // ---- Yardımcılar ----
 
+    /** Parola ile kayıtlı, aktif yeni hesap. */
     private UUID newPasswordAccount() throws Exception {
         return accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
     }
 
+    /** Yeni hesap açar; checked exception fırlatamayan testler için. */
     private UUID newPasswordAccountUnchecked() {
         try {
             return newPasswordAccount();
@@ -435,6 +466,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         return accountId;
     }
 
+    /** Güvenceli, ADMIN rollü yeni hesap. */
     private UUID newAdmin() throws Exception {
         UUID admin = newPasswordAccount();
         enableTotp(admin);
@@ -442,20 +474,24 @@ class AccountTierTest extends AccountDeletionTestSupport {
         return admin;
     }
 
+    /** Hesaba sahte bir dış sağlayıcı bağlar. */
     private void linkProvider(UUID accountId, String provider) {
         jdbc.update("insert into external_identities (id, account_id, provider, provider_subject, linked_at) "
                 + "values (gen_random_uuid(), ?, ?, ?, now())", accountId, provider, "sub-" + uniqueSuffix());
     }
 
+    /** Hesabın destek talebi sayısı. */
     private int supportCount(UUID accountId) {
         return jdbc.queryForObject("select count(*) from account_deletion_support_requests where account_id = ?",
                 Integer.class, accountId);
     }
 
+    /** /me yanıtını ister. */
     private ResultActions me(String bearer) throws Exception {
         return mockMvc.perform(get(AuthApiPaths.ME).header(HttpHeaders.AUTHORIZATION, bearer));
     }
 
+    /** Destek talebi ucuna ham gövde gönderir. */
     private ResultActions supportRequest(String bearer, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.ACCOUNT_DELETION_SUPPORT_REQUEST)
                 .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(json));
@@ -490,28 +526,33 @@ class AccountTierTest extends AccountDeletionTestSupport {
         return currentTotpCode(accountId);
     }
 
+    /** Silmeden vazgeçme isteğini verilen ek alanlarla gönderir. */
     private ResultActions cancelDeletion(String identifier, String partialJson) throws Exception {
         String extra = partialJson.length() > 2 ? "," + partialJson.substring(1) : "}";
         return mockMvc.perform(post(AuthApiPaths.ACCOUNT_DELETION_CANCEL).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"identifier\":\"" + identifier + "\"" + extra));
     }
 
+    /** Kendi destek talebinin durumunu ister. */
     private ResultActions supportStatus(String bearer) throws Exception {
         return mockMvc.perform(get(AuthApiPaths.ACCOUNT_DELETION_SUPPORT_REQUEST)
                 .header(HttpHeaders.AUTHORIZATION, bearer));
     }
 
+    /** Yöneticinin onay veya red kararını gönderir. */
     private ResultActions decide(String adminBearer, String requestId, String decision, String json) throws Exception {
         var builder = post(AuthApiPaths.ADMIN_DELETION_REQUESTS + "/" + requestId + "/" + decision)
                 .header(HttpHeaders.AUTHORIZATION, adminBearer);
         return mockMvc.perform(json == null ? builder : builder.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** E-posta değiştirme isteği gönderir. */
     private ResultActions changeEmail(String bearer, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.EMAIL_CHANGE).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** 2FA kapatma isteği gönderir. */
     private ResultActions disableTwoFactor(String bearer, String json) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.TOTP_DISABLE).header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
@@ -523,6 +564,7 @@ class AccountTierTest extends AccountDeletionTestSupport {
         return new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
     }
 
+    /** Yanıt JSON'undan talep kimliğini çıkarır. */
     private static String idOf(String json) {
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"id\":\"([0-9a-f-]{36})\"").matcher(json);
         assertThat(matcher.find()).as(json).isTrue();

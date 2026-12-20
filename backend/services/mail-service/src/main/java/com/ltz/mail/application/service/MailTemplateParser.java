@@ -17,12 +17,16 @@ import com.ltz.mail.application.service.MailTemplateDefinition.BlockType;
  */
 final class MailTemplateParser {
 
-    /** Mail Service'in çözebildiği değişkenler ({@link MailPayload} alanlarından üretilir). */
+    /**
+     * Mail Service'in çözebildiği değişkenler ({@link MailPayload} alanlarından gelir; {@code validityMinutes}
+     * süreden hesaplanır).
+     */
     static final Set<String> ALLOWED_VARIABLES = Set.of("code", "link", "validityMinutes", "occurredAt");
 
     private static final Pattern VARIABLE = Pattern.compile("\\{\\{([a-zA-Z]+)}}");
     private static final String DEFAULT_NOTE_KIND = "warn";
 
+    /** Yalnız statik ayrıştırıcıdır; nesnesi oluşturulmaz. */
     private MailTemplateParser() {
     }
 
@@ -36,6 +40,9 @@ final class MailTemplateParser {
         return draft.build(name);
     }
 
+    /**
+     * Tek satırı ayrıştırır: yorum ve boş satırı atlar, başlık alanıysa taslağa yazar, değilse içerik bloğu ekler.
+     */
     private static void readLine(String name, int index, String line, Draft draft) {
         if (line.isEmpty() || line.startsWith("#")) {
             return;
@@ -57,6 +64,7 @@ final class MailTemplateParser {
         }
     }
 
+    /** İçerik bloğu oluşturur; bilinmeyen anahtarı ve hatalı {@code feature} biçimini reddeder. */
     private static Block block(String name, int index, String key, String value) {
         BlockType type = BlockType.fromKey(key);
         if (type == null) {
@@ -68,6 +76,7 @@ final class MailTemplateParser {
         return new Block(type, value);
     }
 
+    /** Değerdeki bütün yer tutucuların izinli değişken listesinde olduğunu denetler. */
     private static void requireKnownVariables(String name, int index, String value) {
         Matcher matcher = VARIABLE.matcher(value);
         while (matcher.find()) {
@@ -77,6 +86,7 @@ final class MailTemplateParser {
         }
     }
 
+    /** Dosya adı ve satır numarası içeren ayrıştırma hatası oluşturur. */
     private static IllegalStateException failure(String name, int index, String message) {
         return new IllegalStateException("Mail template " + name + " line " + (index + 1) + ": " + message);
     }
@@ -106,6 +116,7 @@ final class MailTemplateParser {
             return true;
         }
 
+        /** Zorunlu alanları ve renk türlerini denetleyip değiştirilemez şablon tanımını kurar. */
         MailTemplateDefinition build(String name) {
             requireKind(name, "kind", kind);
             requireKind(name, "note-kind", noteKind);
@@ -113,6 +124,7 @@ final class MailTemplateParser {
             return new MailTemplateDefinition(subject, kind, label, title, noteKind, blocks);
         }
 
+        /** {@code subject}, {@code label}, {@code title} dolu ve en az bir içerik bloğu var mı diye bakar. */
         private void requirePresent(String name) {
             if (subject == null || label == null || title == null) {
                 throw new IllegalStateException("Mail template " + name + " needs subject, kind, label and title");
@@ -122,6 +134,7 @@ final class MailTemplateParser {
             }
         }
 
+        /** Renk türünün {@code accent}, {@code warn}, {@code danger} veya {@code success} olduğunu denetler. */
         private static void requireKind(String name, String field, String value) {
             if (value == null || !MailBlocks.isKind(value)) {
                 throw new IllegalStateException(

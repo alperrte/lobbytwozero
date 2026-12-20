@@ -12,8 +12,10 @@ import org.junit.jupiter.api.Test;
 
 import com.ltz.mail.domain.enums.NoticeKind;
 
+/** Yük serileştirmesinin birim testleri. */
 class PayloadCodecTest {
 
+    /** Kod, bağlantı, süre ve zaman alanları aynen geri okunur. */
     @Test
     void roundTripsTheClassicFields() {
         MailPayload payload = new MailPayload("123456", "https://a.test/x", 600, Instant.parse("2026-11-09T12:00:00Z"));
@@ -21,6 +23,7 @@ class PayloadCodecTest {
         assertThat(PayloadCodec.decode(PayloadCodec.encode(payload))).isEqualTo(payload);
     }
 
+    /** Düğmeli ve düğmesiz bildirim içeriği aynen geri okunur. */
     @Test
     void roundTripsANoticeWithAndWithoutTheButton() {
         NoticeContent withButton = new NoticeContent(NoticeKind.WARNING, "Başlık", "Birinci\n\nİkinci", "Aç", "https://a.test/x");
@@ -53,12 +56,14 @@ class PayloadCodecTest {
         assertThat(payload.notice()).isNull();
     }
 
+    /** Bilinmeyen sürüm ve bozuk veri reddedilir. */
     @Test
     void rejectsUnknownVersionAndCorruptedBytes() {
         assertThatThrownBy(() -> PayloadCodec.decode(new byte[] {9, 0, 0})).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> PayloadCodec.decode(new byte[] {2})).isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** {@code toString} içeriği yazmaz. */
     @Test
     void toStringNeverPrintsTheContent() {
         MailPayload payload = new MailPayload(null, null, null, null,

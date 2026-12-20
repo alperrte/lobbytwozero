@@ -42,8 +42,8 @@ export function MessagingScreen() {
     return (
       <div role="status" aria-live="polite" className="ltz-rounded grid h-[calc(100dvh-8rem)] min-h-[30rem] gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <span className="sr-only">{t("loading")}</span>
-        <div aria-hidden="true" className="animate-pulse rounded-panel border border-border bg-surface motion-reduce:animate-none" />
-        <div aria-hidden="true" className="hidden animate-pulse rounded-panel border border-border bg-surface motion-reduce:animate-none lg:block" />
+        <div aria-hidden="true" className="motion-safe:animate-pulse rounded-panel border border-border bg-surface" />
+        <div aria-hidden="true" className="hidden motion-safe:animate-pulse rounded-panel border border-border bg-surface lg:block" />
       </div>
     );
   }

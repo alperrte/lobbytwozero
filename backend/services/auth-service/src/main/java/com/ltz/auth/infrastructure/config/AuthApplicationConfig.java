@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Configuration;
 public class AuthApplicationConfig {
 
     // Saat enjekte edilir; testler süre dolumlarını beklemeden deneyebilir.
+    /** Uygulamanın UTC saati. */
     @Bean
     Clock clock() {
         return Clock.systemUTC();

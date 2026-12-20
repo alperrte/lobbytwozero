@@ -1,5 +1,6 @@
 "use client";
 
+import { panelSurfaceClass } from "@/shared/components/ui/styles";
 import { useTranslations } from "next-intl";
 import { useLibrary } from "@/features/library/hooks/use-library";
 import type { LibraryStatistics } from "@/features/library/types/library";
@@ -56,7 +57,7 @@ export function HomeWelcome() {
   const libraryHint = library ? t("libraryHint", { favorites: library.favoriteGames, completed: library.completedGames }) : t("libraryLabel");
 
   return (
-    <section aria-labelledby="home-welcome-title" className="rounded-panel border border-border bg-surface p-6 sm:p-8">
+    <section aria-labelledby="home-welcome-title" className={`${panelSurfaceClass} p-6 sm:p-8`}>
       <h1 id="home-welcome-title" className="font-display text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
         {named ? t("greeting", { name: user.displayName }) : t("title")}
       </h1>

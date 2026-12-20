@@ -140,6 +140,7 @@ public class SecurityConfig {
     private static final RequestMatcher BEARER_HEADER = request -> request.getHeader(HttpHeaders.AUTHORIZATION) != null;
 
     // Sıra: CSRF, çerezden Bearer'a çeviri, token doğrulama, yetki kuralları. Listede olmayan istek reddedilir.
+    /** CSRF, çerezden token okuma, token doğrulama ve yetki kurallarını kuran güvenlik zinciri. */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             ProblemDetailSecurityHandler problemDetailSecurityHandler,
@@ -192,6 +193,7 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** 401/403 yanıtlarını ProblemDetail biçiminde yazan işleyici. */
     @Bean
     ProblemDetailSecurityHandler problemDetailSecurityHandler(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
@@ -199,6 +201,7 @@ public class SecurityConfig {
     }
 
     // Bu filtreler güvenlik zincirinden önce çalışır; DEFAULT_FILTER_ORDER'dan çıkarılan sayı büyüdükçe daha önce.
+    /** Her isteğe korelasyon kimliği veren filtre. */
     @Bean
     FilterRegistrationBean<RequestIdFilter> requestIdFilter() {
         FilterRegistrationBean<RequestIdFilter> registration = new FilterRegistrationBean<>(new RequestIdFilter());
@@ -226,6 +229,7 @@ public class SecurityConfig {
         return registration;
     }
 
+    /** Gövde boyutunu sınırlayan filtre. */
     @Bean
     FilterRegistrationBean<RequestBodySizeLimitFilter> requestBodySizeLimitFilter(
             RequestLimitProperties properties,
@@ -243,6 +247,7 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
+    /** {@code roles} claim'ini {@code ROLE_} yetkilerine çeviren dönüştürücü. */
     private static JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName(TokenClaims.ROLES);

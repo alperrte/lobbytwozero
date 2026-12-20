@@ -9,6 +9,7 @@ import com.ltz.user.application.service.MediaView;
  */
 public record MediaResponse(String small, String large, boolean animated) {
 
+    /** Dosya adlarını herkese açık adreslere çevirir; görsel yoksa {@code null}. */
     public static MediaResponse from(MediaView view) {
         if (view == null) {
             return null;

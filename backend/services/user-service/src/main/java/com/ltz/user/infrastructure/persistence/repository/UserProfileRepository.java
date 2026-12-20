@@ -29,6 +29,7 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> 
     int insertIfAbsent(@Param("userId") UUID userId, @Param("status") String status,
             @Param("statusChangedAt") Instant statusChangedAt, @Param("now") Instant now);
 
+    /** Küçük harfli kullanıcı adına göre profil. */
     Optional<UserProfile> findByUsernameNormalized(String usernameNormalized);
 
     /** Verilen kimliklerden hesabı {@code ACTIVE} olan profillerin kimlikleri (yalnız kimlik okunur, profil verisi değil). */

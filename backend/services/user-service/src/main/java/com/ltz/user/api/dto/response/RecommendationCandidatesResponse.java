@@ -17,6 +17,7 @@ public record RecommendationCandidatesResponse(List<Candidate> candidates, UUID 
                             List<String> favoritePlatforms) {
     }
 
+    /** Aday sayfasını yalnız tercih sinyallerini taşıyan yanıta çevirir. */
     public static RecommendationCandidatesResponse from(CandidatePage page) {
         return new RecommendationCandidatesResponse(
                 page.candidates().stream()

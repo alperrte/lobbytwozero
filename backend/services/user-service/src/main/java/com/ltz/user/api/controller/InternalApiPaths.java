@@ -14,6 +14,7 @@ public final class InternalApiPaths {
     public static final String RECOMMENDATION_CANDIDATES = BASE + "/v1/accounts/{accountId}/recommendation-candidates";
     public static final String USER_STATUS = BASE + "/v1/users/status";
 
+    /** Yalnız yol sabitlerini tutar; nesnesi oluşturulmaz. */
     private InternalApiPaths() {
     }
 }

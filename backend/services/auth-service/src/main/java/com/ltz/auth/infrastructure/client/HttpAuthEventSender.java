@@ -48,6 +48,7 @@ public class HttpAuthEventSender implements AuthEventSenderPort {
     private final ServiceTokenIssuer serviceTokens;
     private final Map<String, URI> serviceUrls;
 
+    /** Yönlendirme izlemeyen HTTP istemcisini ve hedef adresleri hazırlar. */
     public HttpAuthEventSender(EventProperties properties, DeletionProperties deletion, ServiceTokenIssuer serviceTokens) {
         this.httpClient = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -66,6 +67,7 @@ public class HttpAuthEventSender implements AuthEventSenderPort {
         httpClient.close();
     }
 
+    /** Olayı hedef servise gönderir; 2xx dışı her sonuç hatadır. */
     @Override
     public void send(String target, AuthEventEnvelope envelope) {
         URI baseUrl = serviceUrls.get(target);
@@ -117,6 +119,7 @@ public class HttpAuthEventSender implements AuthEventSenderPort {
                 .toUri();
     }
 
+    /** Teslim edilemeyen olayı loglayıp hata kodlu istisna üretir. */
     private static AuthEventDeliveryException failure(String target, String code) {
         log.debug("Auth event not delivered target={} code={}", target, code);
         return new AuthEventDeliveryException(code);

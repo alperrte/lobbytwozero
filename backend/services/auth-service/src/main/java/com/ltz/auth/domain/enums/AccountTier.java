@@ -17,6 +17,7 @@ public enum AccountTier {
     B,
     C;
 
+    /** Kayıt yöntemi, 2FA ve bağlı sağlayıcıdan hesap türünü hesaplar. */
     public static AccountTier of(Account.RegistrationMethod method, boolean totpEnabled, boolean hasLinkedProvider) {
         if (method.isExternal()) {
             return C;

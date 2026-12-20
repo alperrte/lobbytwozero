@@ -18,6 +18,7 @@ public record MailPayload(String code, String link, Integer validitySeconds, Ins
         this(code, link, validitySeconds, occurredAt, null);
     }
 
+    /** Kod, bağlantı ve bildirim içeriğini gizleyerek yazar. */
     @Override
     public String toString() {
         return "MailPayload[code=***, link=***, validitySeconds=" + validitySeconds + ", occurredAt=" + occurredAt

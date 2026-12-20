@@ -10,10 +10,12 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+/** JWT imza anahtarının yüklenmesini, güç denetimini ve JWKS çıktısını sınar. */
 class JwtSigningKeyTest {
 
     private static final int WEAK_KEY_BITS = 2048;
 
+    /** Zayıf ya da bozuk anahtarın reddedildiğini ve hatanın anahtar içeriğini sızdırmadığını doğrular. */
     @Test
     void zayifVeyaBozukAnahtarReddedilirMesajAnahtariIcermez() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -28,6 +30,7 @@ class JwtSigningKeyTest {
                 .isInstanceOf(IllegalStateException.class).hasNoCause();
     }
 
+    /** Geçerli anahtarın kimlik ürettiğini ve JWKS'te yalnız açık alanların bulunduğunu doğrular. */
     @Test
     void gecerliAnahtarKidVeYalnizAcikAlanlarlaJwksUretir() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -43,6 +46,7 @@ class JwtSigningKeyTest {
                 .containsKeys("kty", "n", "e", "kid").doesNotContainKeys("d", "p", "q", "dp", "dq", "qi"));
     }
 
+    /** Ek açık anahtarların imza anahtarından sonra, tekrarsız ve özel alan olmadan yayınlandığını doğrular. */
     @Test
     void ekAcikAnahtarlarJwksteImzaAnahtarindanSonraYayinlanirOzelAlanSizmaz() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -65,6 +69,7 @@ class JwtSigningKeyTest {
                 .containsKeys("kty", "n", "e", "kid").doesNotContainKeys("d", "p", "q", "dp", "dq", "qi"));
     }
 
+    /** Zayıf, bozuk ya da özel anahtar biçimindeki ek anahtarın reddedildiğini doğrular. */
     @Test
     void zayifVeyaBozukEkAnahtarReddedilirMesajAnahtariIcermez() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

@@ -53,6 +53,7 @@ class MediaServiceTest {
     private final MediaService service = new MediaService(inspector, storage, media, mock(ProfileProvisioner.class),
             profiles, transactions, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), properties);
 
+    /** Yüklemenin başarılı olacağı varsayılan taklit davranışlarını kurar. */
     @BeforeEach
     void allowUpload() {
         when(properties.uploadLimitPerHour()).thenReturn(10);
@@ -60,6 +61,7 @@ class MediaServiceTest {
                 .thenReturn(new ProcessedImage("png", "image/png", new byte[] {1}, new byte[] {2}, 10, 10, 1));
     }
 
+    /** İkinci dosya yazılamazsa ilki silinir ve depo hatası döner. */
     @Test
     void ikinciDosyaYazilamazsaIlkiSilinirVe503() {
         doNothing().doThrow(DISK).when(storage).write(anyString(), any());
@@ -69,6 +71,7 @@ class MediaServiceTest {
         verify(storage, times(1)).delete(anyString());
     }
 
+    /** Eşzamanlı yükleme çakışmasında yazılan dosyalar silinir ve {@code 409} döner. */
     @Test
     void esZamanliYuklemeCakismasiDosyalariSilerVe409() {
         when(transactions.execute(any())).thenThrow(new DataIntegrityViolationException("unique"));
@@ -78,6 +81,7 @@ class MediaServiceTest {
         verify(storage, times(2)).delete(anyString());
     }
 
+    /** Veritabanı hatası, dosya temizliği başarısız olsa da aynen yükselir. */
     @Test
     void veritabaniHatasiAynenYukselirDosyaSilinemeseBile() {
         IllegalStateException failure = new IllegalStateException("db");
@@ -89,6 +93,7 @@ class MediaServiceTest {
         verify(storage, times(2)).delete(anyString());
     }
 
+    /** Eski dosya silinemese de yükleme ve kaldırma başarılıdır. */
     @Test
     void eskiDosyaSilinemezseIstekYineBasariliTemizleyiciyeKalir() {
         UserMedia old = UserMedia.create(USER, MediaKind.AVATAR,
@@ -100,6 +105,7 @@ class MediaServiceTest {
         assertThatCode(() -> service.remove(USER, MediaKind.AVATAR)).doesNotThrowAnyException();
     }
 
+    /** Saatlik sınır aşıldıysa görsel hiç işlenmez. */
     @Test
     void saatlikSinirAsilincaDosyaIslenmez() {
         when(media.countUploadsSince(any(), any())).thenReturn(10L);
@@ -110,10 +116,12 @@ class MediaServiceTest {
         verify(inspector, never()).process(any(), any(), anyString());
     }
 
+    /** Testlerde kullanılan avatar yüklemesi. */
     private void upload() {
         service.replace(USER, MediaKind.AVATAR, new byte[] {1}, "image/png");
     }
 
+    /** Yüklemenin verilen hata koduyla başarısız olduğunu doğrular. */
     private void assertFails(UserErrorCode code) {
         assertThatThrownBy(this::upload).isInstanceOfSatisfying(UserException.class,
                 exception -> assertThat(exception.errorCode()).isEqualTo(code));

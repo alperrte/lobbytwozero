@@ -29,11 +29,13 @@ public class MeController {
 
     private final ProfileService profiles;
 
+    /** Kendi profilimi döner; henüz yoksa oluşturur. */
     @GetMapping(UserApiPaths.ME)
     public ResponseEntity<ProfileResponse> me(@AuthenticationPrincipal Jwt token) {
         return noStore(ProfileResponse.from(profiles.getOrProvision(userId(token))));
     }
 
+    /** Profil alanlarımı (ad, biyografi, ülke, tercih listeleri) günceller. */
     @PatchMapping(UserApiPaths.ME_PROFILE)
     public ResponseEntity<ProfileResponse> updateProfile(@AuthenticationPrincipal Jwt token,
                                                          @Valid @RequestBody UpdateProfileRequest request) {
@@ -48,6 +50,7 @@ public class MeController {
         return UUID.fromString(token.getSubject());
     }
 
+    /** Profil yanıtını {@code Cache-Control: no-store} ile sarar. */
     private static ResponseEntity<ProfileResponse> noStore(ProfileResponse body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

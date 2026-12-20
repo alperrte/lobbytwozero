@@ -18,6 +18,7 @@ import com.ltz.auth.IntegrationTestSupport;
 import com.ltz.auth.RecordingMailPortConfiguration;
 import com.ltz.auth.RecordingMailPortConfiguration.RecordingMailPort;
 
+/** E-posta değiştirme ve yeni adresi kodla onaylama akışını doğrular. */
 @Import(RecordingMailPortConfiguration.class)
 class EmailChangeTest extends IntegrationTestSupport {
 
@@ -26,6 +27,7 @@ class EmailChangeTest extends IntegrationTestSupport {
     @Autowired
     private RecordingMailPort mailPort;
 
+    /** Kod yeni adrese gider; onayla adres değişir ve oturumlar kapanır. */
     @Test
     void kodYeniAdreseGiderAdresOnaylaninceDegisirOturumlarKapanir() throws Exception {
         String oldEmail = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -53,6 +55,7 @@ class EmailChangeTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("EMAIL_CHANGE_INVALID"));
     }
 
+    /** Yanlış parolayla kod gönderilmez. */
     @Test
     void yanlisParolaReddedilirKodGonderilmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -65,6 +68,7 @@ class EmailChangeTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "EMAIL_CHANGE_REJECTED")).isEqualTo(1);
     }
 
+    /** Başka hesabın adresi için yanıt aynıdır ama kod gönderilmez. */
     @Test
     void baskaHesabinAdresiIcinYanitAyniKalirKodGonderilmez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -81,6 +85,7 @@ class EmailChangeTest extends IntegrationTestSupport {
         assertThat(securityEventCount(accountId(email), "EMAIL_CHANGE_CONFLICT")).isEqualTo(1);
     }
 
+    /** Kod deneme hakkı bitince doğru kod da reddedilir. */
     @Test
     void yanlisKodDenemeleriSinirlidirHakBitinceDogruKodDaReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -99,6 +104,7 @@ class EmailChangeTest extends IntegrationTestSupport {
         assertThat(emailOf(accountId)).isEqualToIgnoringCase(email);
     }
 
+    /** Onaydan önce adres başkasına geçtiyse değişiklik reddedilir. */
     @Test
     void adresOnayaKadarBaskasinaGectiyseDegisimReddedilir() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -114,6 +120,7 @@ class EmailChangeTest extends IntegrationTestSupport {
         assertThat(emailOf(accountId)).isEqualToIgnoringCase(email);
     }
 
+    /** İkinci faktörü de olmayan parolasız hesap bu yolla adres değiştiremez. */
     @Test
     void parolasizHesapAdresDegistiremez() throws Exception {
         String email = registerActiveAccount(uniqueEmail(), uniqueUsername());
@@ -124,6 +131,7 @@ class EmailChangeTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("PASSWORD_REQUIRED"));
     }
 
+    /** Kimliksiz istekler 401 döner. */
     @Test
     void kimliksizIstekler401() throws Exception {
         mockMvc.perform(post(AuthApiPaths.EMAIL_CHANGE).with(xsrf()).contentType(MediaType.APPLICATION_JSON)
@@ -133,18 +141,21 @@ class EmailChangeTest extends IntegrationTestSupport {
                 .content("{\"code\":\"123456\"}")).andExpect(status().isUnauthorized());
     }
 
+    /** E-posta değiştirme isteği gönderir. */
     private ResultActions change(UUID accountId, String newEmail, String password) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.EMAIL_CHANGE).header(HttpHeaders.AUTHORIZATION, bearerFor(accountId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"newEmail\":\"%s\",\"password\":\"%s\"}".formatted(newEmail, password)));
     }
 
+    /** Yeni adres onay kodunu gönderir. */
     private ResultActions confirm(UUID accountId, String code) throws Exception {
         return mockMvc.perform(post(AuthApiPaths.EMAIL_CHANGE_CONFIRM)
                 .header(HttpHeaders.AUTHORIZATION, bearerFor(accountId))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"%s\"}".formatted(code)));
     }
 
+    /** Hesabın güncel e-posta adresi. */
     private String emailOf(UUID accountId) {
         return jdbc.queryForObject("select email from accounts where id = ?", String.class, accountId);
     }

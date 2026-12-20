@@ -28,6 +28,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
     @Autowired
     private JwtSigningKey signingKey;
 
+    /** Social, community için yalnız olay girişi kapsamlı, hedefe bağlı kısa ömürlü token alır. */
     @Test
     void socialCommunityIcinOlayGirisiTokeniAlirKapsamHedefeBaglidir() throws Exception {
         String body = tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "community-service")
@@ -45,6 +46,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr", "account_id");
     }
 
+    /** Community, admin ve notification için; admin de community için token alır. */
     @Test
     void communityAdminVeNotificationIcinAdminCommunityIcinTokenAlir() throws Exception {
         assertThat(audienceOf(tokenRequest("community-service", COMMUNITY_CLIENT_SECRET, "admin-service")))
@@ -55,6 +57,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .containsExactly("community-service");
     }
 
+    /** Event yalnız notification için olay girişi token'ı alır. */
     @Test
     void eventNotificationIcinYalnizOlayGirisiTokeniAlir() throws Exception {
         String body = tokenRequest("event-service", EVENT_CLIENT_SECRET, "notification-service")
@@ -100,6 +103,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("content-service", EVENT_CLIENT_SECRET, "notification-service").andExpect(status().isUnauthorized());
     }
 
+    /** Messaging ve LFP yalnız social için engel sorgusu token'ı alır. */
     @Test
     void messagingVeLfpYalnizSocialIcinEngelSorgusuTokeniAlir() throws Exception {
         String body = tokenRequest("messaging-service", MESSAGING_CLIENT_SECRET, "social-service")
@@ -122,6 +126,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("lfp-service", MESSAGING_CLIENT_SECRET, "social-service").andExpect(status().isUnauthorized());
     }
 
+    /** user-service'e hangi istemcinin hangi kapsamla gidebileceğini doğrular. */
     @Test
     void userServiceIcinGizlilikKarariVeOzetOlayiTokenleriIzinListesinedir() throws Exception {
         // REQ-04: hangi istemci user-service'e hangi kapsamla gidebilir. Kullanıcı bağı (account_id) hiçbirinde yok.
@@ -162,6 +167,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("messaging-service", MESSAGING_CLIENT_SECRET, "community-service").andExpect(status().isForbidden());
     }
 
+    /** Mail yalnız auth için iletişim bilgisi okuma token'ı alır; diğer hedefler yasaktır. */
     @Test
     void mailServiceYalnizAuthIcinIletisimOkumaTokeniAlirDigerHedeflerYasak() throws Exception {
         String body = tokenRequest("mail-service", MAIL_CLIENT_SECRET, null).andExpect(status().isOk())
@@ -177,6 +183,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andReturn().getResponse().getContentAsString(), "$.scope")).doesNotContain("contact");
     }
 
+    /** mail:notify kapsamı yalnız tanımlı istemcilere verilir; tanımsız istemci 403 alır. */
     @Test
     void mailNotifyHedefiTanimliIstemciAudMailServiceTokeniAlirTanimsizIstemci403() throws Exception {
         String body = tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "mail-service").andExpect(status().isOk())
@@ -189,6 +196,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("SERVICE_AUDIENCE_FORBIDDEN"));
     }
 
+    /** Game, review için yalnız tanımlı okuma ve kimlik kapsamlarını alır; token kullanıcı bağı taşımaz. */
     @Test
     void gameYalnizReviewIcinPuanOzetiOkumaTokeniAlirKullaniciBagiTasimaz() throws Exception {
         String body = tokenRequest("game-service", GAME_CLIENT_SECRET, "review-service")
@@ -207,6 +215,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("review-service", REVIEW_CLIENT_SECRET, "review-service").andExpect(status().isForbidden());
     }
 
+    /** Game, library için token alır; diğer istemcilerin yetkisi genişlemez. */
     @Test
     void gameLibraryIcinYalnizReferansKontroluTokeniAlirDigerIstemcilerAlamaz() throws Exception {
         String body = tokenRequest("game-service", GAME_CLIENT_SECRET, "library-service")
@@ -222,6 +231,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("recommendation-service", RECOMMENDATION_CLIENT_SECRET, "review-service").andExpect(status().isForbidden());
     }
 
+    /** Game altı katılımcıya kimlik kapsamlı token alır; katılımcılar Game'den yalnız karar okur. */
     @Test
     void gameAltiKatilimciyaKimlikKapsamlariylaTokenAlirKatilimcilarYalnizKararOkur() throws Exception {
         for (String participant : new String[] {"library-service", "review-service", "community-service", "content-service",
@@ -255,6 +265,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("performance-service", GAME_CLIENT_SECRET, "game-service").andExpect(status().isUnauthorized());
     }
 
+    /** Hardware, performance cihaz doğrulama token'ını yalnız aktif tek hesaba bağlı alır. */
     @Test
     void hardwarePerformanceIcinCihazDogrulamaTokeniniYalnizAktifTekHesabaBagliAlir() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -285,6 +296,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         tokenRequest("game-service", GAME_CLIENT_SECRET, "performance-service").andExpect(status().isForbidden());
     }
 
+    /** Recommendation sinyal token'ını yalnız aktif tek hesaba bağlı alır. */
     @Test
     void recommendationYalnizAktifTekHesabaBagliSinyalTokeniAlir() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -314,6 +326,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
     }
 
 
+    /** Recommendation aday keşfi token'ını tek hesaba bağlı alır. */
     @Test
     void recommendationAdayKesfiTokeniniTekHesabaBagliAlir() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -339,6 +352,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SERVICE_ACCOUNT_BINDING_INVALID"));
     }
 
+    /** Recommendation performans referansını tek hesaba bağlı token'la okur. */
     @Test
     void recommendationPerformanceReferansiniTekHesabaBagliOkur() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -359,6 +373,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         assertThat(claims.getClaims()).doesNotContainKeys("roles", "sid", "ver", "amr");
     }
 
+    /** Performans okumasında eksik veya geçersiz hesap ve pasif hesap reddedilir. */
     @Test
     void performanceOkumaKapsamlariEksikGecersizVePasifHesabiReddeder() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -377,6 +392,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         }
     }
 
+    /** Performans okuma izni başka istemciye veya yanlış anahtara verilmez. */
     @Test
     void performanceOkumaIzinleriBaskaIstemciyeVeyaYanlisAnahtaraVerilmez() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -391,6 +407,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Askıdaki hesap için sinyal token'ı verilmez. */
     @Test
     void askidakiHesapIcinSinyalTokeniVerilmez() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -400,6 +417,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SERVICE_TARGET_ACCOUNT_UNAVAILABLE"));
     }
 
+    /** İzin listesinde olmayan hedef reddedilir; auth kapsamları sızmaz. */
     @Test
     void izinListesindeOlmayanHedefReddedilirAuthKapsamiSizmaz() throws Exception {
         // social'ın olay yazabildiği hedefler arasında notification vardır (SOC-13); listede olmayan hedef reddedilir.
@@ -417,6 +435,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CLIENT"));
     }
 
+    /** Hedef verilmezse admin eskisi gibi auth için token alır. */
     @Test
     void audienceVerilmezseAdminAuthIcinTokenAlmayaDevamEder() throws Exception {
         assertThat(audienceOf(tokenRequest("admin-service", ADMIN_CLIENT_SECRET, null))).containsExactly("auth-service");
@@ -424,12 +443,14 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.scope").value("account:read account:role:write account:status:write"));
     }
 
+    /** Geçersiz hedef adı biçimi reddedilir. */
     @Test
     void gecersizAudienceBicimiReddedilir() throws Exception {
         tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "Community;DROP").andExpect(status().isBadRequest());
         tokenRequest("social-service", SOCIAL_CLIENT_SECRET, "a".repeat(33)).andExpect(status().isBadRequest());
     }
 
+    /** Başka hedefe bağlı token auth'un iç uçlarında geçmez. */
     @Test
     void hedefServiseBagliTokenAuthIcUclarindaGecmez() throws Exception {
         String body = tokenRequest("admin-service", ADMIN_CLIENT_SECRET, "community-service")
@@ -441,6 +462,7 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Servis token'larında yaş doğrulama iddiası bulunmaz. */
     @Test
     void servisTokenlarindaYasIddiasiYoktur() throws Exception {
         UUID account = accountId(registerActiveAccount(uniqueEmail(), uniqueUsername()));
@@ -458,23 +480,27 @@ class ServiceAudienceTokenTest extends IntegrationTestSupport {
         }
     }
 
+    /** Yanıttaki token'ın hedef (audience) listesini döner. */
     private List<String> audienceOf(ResultActions result) throws Exception {
         String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return SignedJWT.parse(JsonPath.<String>read(body, "$.accessToken")).getJWTClaimsSet().getAudience();
     }
 
+    /** Recommendation'ın library hedefli, hesaba bağlı token isteğini yapar. */
     private ResultActions boundTokenRequest(String accountId) throws Exception {
         return postJson("/internal/v1/service-tokens",
                 "{\"clientId\":\"recommendation-service\",\"clientSecret\":\"%s\",\"audience\":\"library-service\",\"accountId\":\"%s\"}"
                         .formatted(RECOMMENDATION_CLIENT_SECRET, accountId));
     }
 
+    /** Performance hedefli, hesaba bağlı token isteği yapar. */
     private ResultActions performanceTokenRequest(String clientId, String secret, String accountId) throws Exception {
         return postJson("/internal/v1/service-tokens",
                 "{\"clientId\":\"%s\",\"clientSecret\":\"%s\",\"audience\":\"performance-service\",\"accountId\":\"%s\"}"
                         .formatted(clientId, secret, accountId));
     }
 
+    /** İsteğe bağlı hedefle servis token'ı ister. */
     private ResultActions tokenRequest(String clientId, String secret, String audience) throws Exception {
         String audienceField = audience == null ? "" : ",\"audience\":\"%s\"".formatted(audience);
         return postJson("/internal/v1/service-tokens",

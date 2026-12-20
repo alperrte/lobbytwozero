@@ -15,6 +15,7 @@ public record ExternalRegistrationRequest(
         @NotBlank @Size(max = SecondFactor.OPAQUE_TOKEN_MAX_LENGTH) String registrationToken,
         @NotNull @Pattern(regexp = Account.USERNAME_PATTERN) String username) {
 
+    /** Kayıt token'ı log'a düşmesin diye gizlenir. */
     @Override
     public String toString() {
         return "ExternalRegistrationRequest[registrationToken=***, username=" + username + "]";

@@ -5,11 +5,13 @@ public class UserException extends RuntimeException {
 
     private final UserErrorCode errorCode;
 
+    /** Verilen koda ait hatayı oluşturur. */
     public UserException(UserErrorCode errorCode) {
         super(errorCode.name());
         this.errorCode = errorCode;
     }
 
+    /** Hatanın kodu. */
     public UserErrorCode errorCode() {
         return errorCode;
     }
