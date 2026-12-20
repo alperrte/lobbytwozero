@@ -27,11 +27,6 @@ public record FriendshipChangedEvent(UUID userLowId, UUID userHighId, Change cha
     }
 
     @Override
-    public int eventVersion() {
-        return 1;
-    }
-
-    @Override
     public String aggregateType() {
         return "Friendship";
     }

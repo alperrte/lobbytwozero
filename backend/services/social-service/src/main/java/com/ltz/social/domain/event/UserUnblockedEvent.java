@@ -12,11 +12,6 @@ public record UserUnblockedEvent(UUID blockerId, UUID blockedId) implements Soci
     }
 
     @Override
-    public int eventVersion() {
-        return 1;
-    }
-
-    @Override
     public String aggregateType() {
         return "UserBlock";
     }
