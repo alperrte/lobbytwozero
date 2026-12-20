@@ -1,6 +1,6 @@
 package com.ltz.content.domain.exception;
 
-/** Bu hedefi zaten raporladın (409). */
+/** Aynı kullanıcı aynı hedefi (haber ya da yorum) ikinci kez raporlamaya çalıştı; {@code GlobalExceptionHandler} 409 döner. */
 public class AlreadyReportedException extends RuntimeException {
 
 	public AlreadyReportedException() {

@@ -6,13 +6,14 @@ import { cn } from "@/shared/utils/cn";
 import type { FieldIssue } from "../schemas/content.schema";
 import { Counter, FieldError, focusRing, inputClass, labelClass } from "./content-ui";
 
-/** Alan hatası metni (sunucu sınırlarıyla aynı sayılar). */
+/** Alan hatası metni (`Content.editor.issues.*`); `max`/`min` sayıları sunucu sınırlarıyla aynıdır ve mesaja yerleştirilir. */
 export function useIssueText() {
   const t = useTranslations("Content.editor.issues");
   return (issue: FieldIssue | undefined, values: { max?: number; min?: number } = {}) =>
     issue ? t(issue, { max: values.max ?? 0, min: values.min ?? 0 }) : null;
 }
 
+// Üç alan türünün ortak özellikleri; `max` yalnız sayaç içindir (yazımı engellemez, hata `error` ile gelir).
 type FieldProps = {
   id: string;
   label: string;
@@ -30,10 +31,12 @@ type FieldProps = {
   type?: "text" | "url";
 };
 
+/** Alanın `aria-describedby` listesi: ipucu, hata ve sayaç; hangi öğeler çiziliyorsa yalnız onlara bağlanır. */
 function describedBy(id: string, hint: boolean, error: boolean) {
   return [hint ? `${id}-hint` : null, error ? `${id}-error` : null, `${id}-count`].filter(Boolean).join(" ");
 }
 
+/** Etiket: zorunlu alanda görsel yıldız (ekran okuyucuya `aria-required` ile söylenir), isteğe bağlıda "(isteğe bağlı)" notu. */
 function Label({ id, label, required, optional }: { id: string; label: string; required?: boolean; optional?: boolean }) {
   const t = useTranslations("Content.editor");
   return (
@@ -49,7 +52,7 @@ function Label({ id, label, required, optional }: { id: string; label: string; r
   );
 }
 
-/** Tek satır metin (başlık, kaynak adı). Sayaç sınırın %90'ında duyurulur; sınır aşılırsa yazım engellenmez, hata gösterilir. */
+/** Tek satır metin (başlık, kaynak adı, bağlantı). Sayaç sınırın %90'ında duyurulur; sınır aşılırsa yazım engellenmez, hata gösterilir. */
 export function TextField({ id, label, value, onChange, max, required, optional, hint, error, disabled, placeholder, lang, type = "text" }: FieldProps) {
   return (
     <div>
@@ -123,6 +126,9 @@ const bodyAreaClass = `min-h-44 w-full min-w-0 resize-y rounded-2xl border borde
  * (HTML/Markdown yorumlanmaz); bu yüzden biçimlendirme araç çubuğu yoktur. İpucu yayın kuralını anlatır (görsel varsa alt
  * sınır yok, yoksa en az `publishBodyMin`).
  */
+/** Doluluk çubuğu ve sayaç bu orandan (yüzde) sonra uyarı rengine geçer. */
+const NEAR_LIMIT_PERCENT = 90;
+
 export function NewsBodyField({
   id,
   label,
@@ -137,8 +143,9 @@ export function NewsBodyField({
   placeholder
 }: FieldProps) {
   const length = value.length;
+  // Çubuk sınırı aşınca %100'de durur; aşım sayaçta ve hata metninde görünür.
   const percent = Math.min(100, Math.round((length / max) * 100));
-  const nearLimit = percent >= 90;
+  const nearLimit = percent >= NEAR_LIMIT_PERCENT;
   return (
     <div>
       <Label id={id} label={label} required={required} />

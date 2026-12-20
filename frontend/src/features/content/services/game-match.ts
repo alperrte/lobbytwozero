@@ -36,6 +36,10 @@ function lookup(q: string): Promise<string[]> {
   return request;
 }
 
+/**
+ * Arama metnine uyan oyun kimlikleri (akış sorgusundaki `matchGameIds`). İki karakterden kısa metin oyun araması yapmaz
+ * (boş döner). `signal` yalnız bu çağıranın bekleyişini iptal eder.
+ */
 export function matchGames(q: string, signal?: AbortSignal): Promise<string[]> {
   if (keyOf(q).length < 2) return Promise.resolve([]);
   const shared = lookup(q);

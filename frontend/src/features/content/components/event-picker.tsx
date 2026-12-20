@@ -1,52 +1,34 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/shared/components/ui/button-styles";
 import { Icon } from "@/shared/components/ui/icons";
 import { SearchField } from "@/shared/components/ui/search-field";
-import { cn } from "@/shared/utils/cn";
+import { useDebouncedSearch } from "../hooks/use-debounced-search";
 import { useResource } from "../hooks/use-resource";
+import { LIMITS } from "../schemas/content.schema";
 import { fetchEvent, searchEvents } from "../services/content-api";
-import { isAbort } from "../services/content-errors";
-import type { EventSummary } from "../types/content.types";
 import { DateText } from "./content-ui";
-
-type SearchResult = { q: string; items: EventSummary[]; failed: boolean };
 
 /**
  * Etkinlik seçici (yalnız yönetici, yalnız resmî duyuru): Event listesi yalnız açık etkinlikleri döner (oturum ister).
  * Seçili etkinlik Event detayından adıyla gösterilir; okunamazsa kimlik saklı kalır ve nötr metin çıkar. Bağlantının asıl
- * doğrulaması content-service'tedir (etkinlik yok, iptal ya da bitmişse 422).
+ * doğrulaması content-service'tedir (etkinlik yok, iptal ya da bitmişse 422). Arama gecikmeli ve iptal edilebilirdir
+ * (`useDebouncedSearch`); sonuç listesi alan odaklanınca açılır, dışarı tıklayınca ya da Escape ile kapanır.
  */
 export function EventPicker({ value, onChange, disabled = false }: { value: string; onChange: (eventId: string) => void; disabled?: boolean }) {
   const t = useTranslations("Content.eventPicker");
   const id = useId();
+  // Seçili etkinliğin adı Event'ten okunur (kimlik değişince yeniden istenir); okunamazsa kimlik saklı kalır.
   const selected = useResource(value ? `event:${value}` : null, (signal) => fetchEvent(value, signal));
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResult>();
   const [open, setOpen] = useState(false);
   const trimmed = query.trim();
+  // Liste açıkken boş metinle de aranır (açık etkinlikler listelenir); `undefined` hâlâ aranıyor demektir.
+  const shown = useDebouncedSearch(trimmed, open, searchEvents);
 
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchEvents(trimmed, controller.signal).then(
-        (items) => setResult({ q: trimmed, items, failed: false }),
-        (error: unknown) => {
-          if (!isAbort(error)) setResult({ q: trimmed, items: [], failed: true });
-        }
-      );
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [trimmed, open]);
-
-  const shown = result && result.q === trimmed ? result : undefined;
-
+  // Seçili durum: etkinlik adı ve tarihleri, kaldırma düğmesiyle.
   if (value) {
     const event = selected.data;
     return (
@@ -75,6 +57,7 @@ export function EventPicker({ value, onChange, disabled = false }: { value: stri
     );
   }
 
+  // Seçim yok: arama kutusu ve sonuç listesi.
   return (
     <div
       className="relative"
@@ -94,7 +77,7 @@ export function EventPicker({ value, onChange, disabled = false }: { value: stri
         showLabel
         value={query}
         disabled={disabled}
-        maxLength={100}
+        maxLength={LIMITS.searchMax}
         placeholder={t("placeholder")}
         aria-controls={open ? `${id}-results` : undefined}
         aria-expanded={open}
@@ -118,9 +101,7 @@ export function EventPicker({ value, onChange, disabled = false }: { value: stri
                 <li key={event.id} className="border-b border-border last:border-b-0">
                   <button
                     type="button"
-                    className={cn(
-                      "flex min-h-11 w-full flex-col items-start px-3 py-2 text-start text-sm hover:bg-surface-elevated focus-visible:bg-surface-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-                    )}
+                    className="flex min-h-11 w-full flex-col items-start px-3 py-2 text-start text-sm hover:bg-surface-elevated focus-visible:bg-surface-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                     onClick={() => {
                       onChange(event.id);
                       setQuery("");

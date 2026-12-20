@@ -31,6 +31,13 @@ public class OutboxStore {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Teslim zamanı gelmiş en eski PENDING olayları kiralar ve döndürür. İç sorgu {@code next_attempt_at <= now} olan satırları
+	 * oluşma sırasıyla seçer; {@code for update skip locked} başka relay örneğinin kilitlediği satırları atlar, böylece iki
+	 * örnek aynı olayı almaz. Dış {@code update} satırların {@code next_attempt_at} değerini {@code leaseUntil}'e iter: teslim
+	 * çökerse olay kira bitince yeniden görünür. {@code REQUIRES_NEW}: kira, çağıranın transaction'ından bağımsız hemen
+	 * commit edilir; yoksa teslim süresince satır kilitli kalır ve diğer örnekler beklerdi.
+	 */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public List<OutboxRecord> claimDue(Instant now, int batchSize, Instant leaseUntil) {
 		return jdbc.sql("""
@@ -62,6 +69,7 @@ public class OutboxStore {
 				.toList();
 	}
 
+	/** Olayı SENT yapar ve bir daha denenmesin diye {@code next_attempt_at} değerini temizler. */
 	public void markSent(UUID id, Instant now) {
 		jdbc.sql("update outbox_events set status = 'SENT', sent_at = :now, next_attempt_at = null where id = :id")
 				.param("now", now.atOffset(ZoneOffset.UTC))

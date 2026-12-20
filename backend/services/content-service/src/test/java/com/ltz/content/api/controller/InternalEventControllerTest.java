@@ -29,8 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.ltz.content.AuthTestSupport;
 import com.ltz.content.api.dto.response.InboundEventResult;
-import com.ltz.content.api.dto.response.InboundEventResult.Outcome;
 import com.ltz.content.application.service.InboundEventService;
+import com.ltz.content.domain.enums.InboundEventOutcome;
 import com.ltz.content.domain.exception.InsufficientModerationAuthorityException;
 import com.ltz.content.domain.exception.InvalidInboundEventException;
 import com.ltz.content.infrastructure.security.ProblemDetailSecurityHandler;
@@ -100,7 +100,7 @@ class InternalEventControllerTest {
 
 	@Test
 	void aValidServiceTokenDeliversTheEvent() throws Exception {
-		when(inboundEventService.handle(any())).thenReturn(new InboundEventResult(EVENT_ID, Outcome.PROCESSED));
+		when(inboundEventService.handle(any())).thenReturn(new InboundEventResult(EVENT_ID, InboundEventOutcome.PROCESSED));
 
 		send(adminToken(), envelope("admin-service")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.eventId").value(EVENT_ID.toString()))

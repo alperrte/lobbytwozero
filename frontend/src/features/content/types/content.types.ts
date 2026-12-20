@@ -2,14 +2,19 @@
  * Content Service sözleşmesi (docs/api.md → CONTENT; kaynak: content-service DTO'ları). Alan adları backend ile birebir
  * aynıdır; yanıtlar `content-api.ts` içinde güvenle ayrıştırılır, bilinmeyen değerler arayüze taşınmaz.
  */
+/** İçerik türü: kullanıcı haberi, yalnız yöneticinin yayımladığı resmî duyuru ve kullanıcı içeriği. */
 export type ContentType = "NEWS" | "ANNOUNCEMENT" | "USER_CONTENT";
+/** Yaşam döngüsü: yalnız `PUBLISHED` herkese açıktır; taslak ve kaldırılmış içerik yalnız yetkilisine görünür. */
 export type ContentStatus = "DRAFT" | "PUBLISHED" | "REMOVED" | "ARCHIVED";
-export type CampaignStatus = "UPCOMING" | "ACTIVE" | "EXPIRED";
+/** Kampanya penceresinin yanıt anındaki durumu (sunucu hesaplar; arayüz saatten türetmez). */
+type CampaignStatus = "UPCOMING" | "ACTIVE" | "EXPIRED";
 export type ContentLocale = "tr" | "en";
-export type CategoryKind = "PLATFORM" | "TOPIC" | "GENRE";
+/** Kategori grubu: kategori seçicide ve filtre çubuğunda gruplar bu sırayla listelenir. */
+type CategoryKind = "PLATFORM" | "TOPIC" | "GENRE";
 export const CATEGORY_KINDS: readonly CategoryKind[] = ["PLATFORM", "TOPIC", "GENRE"];
 export type VoteDirection = "UP" | "DOWN";
 
+/** Sunucudan gelen `type` ve `locale` değerlerini doğrulamak için izin verilen kümeler (bilinmeyen değer ayrıştırmada elenir). */
 export const CONTENT_TYPES: readonly ContentType[] = ["NEWS", "ANNOUNCEMENT", "USER_CONTENT"];
 export const CONTENT_LOCALES: readonly ContentLocale[] = ["tr", "en"];
 /** Hesabı kalıcı silinmiş yazar/karar veren kimliği: User Service'e gönderilmez, "Silinmiş hesap" gösterilir. */
@@ -17,10 +22,13 @@ export const DELETED_ACCOUNT_ID = "00000000-0000-0000-0000-000000000000";
 /** Kampanya kategorisi kampanya ucundan yönetilir; kategori seçicide gösterilmez ama 5 kategori sınırına sayılır. */
 export const CAMPAIGN_CATEGORY = "CAMPAIGN";
 
+/** Sabit kategori kataloğu girdisi (`GET /categories`): kod sunucudan, adlar iki dilde gelir. */
 export type Category = { code: string; kind: CategoryKind; nameTr: string; nameEn: string };
 
+/** Duyuru kampanyası: başlangıç isteğe bağlıdır, bitiş zorunludur (ISO-8601 anı). */
 export type Campaign = { startsAt: string | null; endsAt: string; status: CampaignStatus };
 
+/** Sunucudaki içerik görseli; `src`, yalnız content-service'in kendi görsel yolundan üretilmiş adrestir (bkz. `imageSrc`). */
 export type ContentImage = {
   id: string;
   contentId: string;
@@ -33,7 +41,10 @@ export type ContentImage = {
   altEn: string | null;
 };
 
-/** Ad ve bağlantı ayrı ayrı isteğe bağlıdır (V202); en az biri doludur. Eski tarih alanı okunabilir kalır. */
+/**
+ * Kaynak bağlantısı (V201) ve kaynak adı (V202) ayrı ayrı isteğe bağlıdır; en az biri doludur. Yayın tarihi kaynak başına değil
+ * haber başınadır (`ContentDetail.sourcePublicationDate`, V202); `date` eski kayıtların alanıdır ve okunabilir kalır.
+ */
 export type ContentSource = { title: string | null; url: string | null; date: string | null };
 
 /**
@@ -57,6 +68,7 @@ export type NewsComment = {
   createdAt: string;
 };
 
+/** Yorum listesinin bir sayfası: imleç opaktır; `commentCount` içeriğin toplam görünür yorum sayısıdır. */
 export type CommentPage = { items: NewsComment[]; nextCursor: string | null; commentCount: number };
 
 /** Akış kartı (`GET /contents`): gövde taşımaz; kapak ilk görseldir. */
@@ -114,17 +126,8 @@ export type ContentDetail = {
   interaction: Interaction;
 };
 
+/** İmleçli (keyset) sayfa: `nextCursor` boşsa liste biter. */
 export type Page<T> = { items: T[]; nextCursor: string | null };
-
-export type ModerationAction = {
-  id: string;
-  action: "REMOVE" | "RESTORE";
-  resultingStatus: ContentStatus;
-  actorId: string | null;
-  actorRole: "MODERATOR" | "ADMIN" | null;
-  reason: string | null;
-  createdAt: string;
-};
 
 /** User Service toplu kartından yalnız ad ve avatar. */
 export type AuthorCard = { userId: string; username: string | null; displayName: string | null; avatarUrl: string | null };
@@ -154,7 +157,21 @@ export type FeedFilters = {
   eventId: string;
 };
 
+/** Akış dönemi süzgeci: boş değer "Tüm Zamanlar"dır, diğerleri şimdiden geriye son gün/hafta/ay/yıldır. */
 export type DatePeriod = "" | "day" | "week" | "month" | "year";
 
 /** Bir dildeki düzenlenebilir metin. */
 export type LocaleText = { title: string; summary: string; body: string };
+
+/** Kimlik çözümleme sonucu: `loading` (henüz bilinmiyor), `missing` (yanıtta yok ya da okunamadı), `deleted` (silinmiş hesap). */
+export type Lookup<T> = { state: "loading" } | { state: "missing" } | { state: "deleted" } | { state: "found"; value: T };
+
+/**
+ * Ekrandaki kartların ortak bağlamı: yazar ve oyun kartları sayfa başına toplu okunur (kart başına istek yok), kategori adı
+ * arayüz dilindedir. Kartın kendisi (`news-post-card.tsx`) ad aramak için istek atmaz, adları bu bağlamdan okur.
+ */
+export type CardContext = {
+  author: (id: string) => Lookup<AuthorCard>;
+  game: (id: string | null) => Lookup<GameCard>;
+  categoryName: (code: string) => string | null;
+};

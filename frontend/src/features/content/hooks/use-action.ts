@@ -2,19 +2,22 @@
 
 import { useRef, useState } from "react";
 
-export type ActionResult<R> = { ok: true; value: R } | { ok: false; skipped?: boolean };
+/** Eylem sonucu: başarıda değer, başarısızlıkta (ya da zaten sürüyorsa) yalnız `ok: false`; hata `error` durumunda tutulur. */
+export type ActionResult<R> = { ok: true; value: R } | { ok: false };
 
 /**
  * Tek uçuşlu eylem: istek sürerken aynı eylem yeniden tetiklenmez (çift tıklama, Enter tekrarı). Başarısız sonuç `error`
  * olarak kalır; çağıran yalnız `ok: true` iken başarı gösterir.
  */
 export function useAction<A extends unknown[], R>(action: (...args: A) => Promise<R>) {
+  // `inFlight` eşzamanlı çağrıyı senkron engeller; `pending` yalnız arayüzün yükleme durumu içindir.
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
 
   async function run(...args: A): Promise<ActionResult<R>> {
-    if (inFlight.current) return { ok: false, skipped: true };
+    // Bir önceki çağrı sürüyorsa yenisi hiç başlamaz (ref ile denetlenir; state güncellemesi gecikebileceği için yeterli değildir).
+    if (inFlight.current) return { ok: false };
     inFlight.current = true;
     setPending(true);
     setError(undefined);
@@ -29,5 +32,6 @@ export function useAction<A extends unknown[], R>(action: (...args: A) => Promis
     }
   }
 
+  // `pending` düğmeleri kilitler, `error` ekranda gösterilir; `clearError` diyalog kapanırken eski hatayı temizler.
   return { run, pending, error, clearError: () => setError(undefined) };
 }

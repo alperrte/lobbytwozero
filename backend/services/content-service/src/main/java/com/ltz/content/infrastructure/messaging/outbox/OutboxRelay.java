@@ -12,10 +12,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import com.ltz.content.application.port.EventDeliveryPort;
 
 /**
- * Outbox relay'ini zamanlar (haber bildirimleri → notification-service). Varsayılan olarak AÇIKTIR; kapatmak için
- * {@code ltz.content.outbox.relay.enabled=false} (ortam değişkeni {@code LTZ_CONTENT_OUTBOX_RELAY_ENABLED}). Kapalıyken olaylar
- * PENDING bekler ve kaybolmaz. Açıkken de Auth istemci gizli anahtarı tanımlı değilse hiçbir olay denenmez; token alınamayan
- * çağrılar olayların deneme hakkını boşuna tüketirdi.
+ * Outbox relay'ini zamanlar: bekleyen olayları (haber bildirimleri → notification-service, raporlar → admin-service) periyodik
+ * olarak {@link OutboxDispatcher}'a verir. Bean yalnız {@code ltz.content.outbox.relay.enabled=true} iken oluşur; özellik hiç
+ * tanımlı değilse relay KAPALIDIR. Servisin {@code application.properties} dosyası özelliği varsayılan olarak açar
+ * ({@code true}); kapatmak için {@code ltz.content.outbox.relay.enabled=false} (ortam değişkeni
+ * {@code LTZ_CONTENT_OUTBOX_RELAY_ENABLED}). Kapalıyken olaylar PENDING bekler ve kaybolmaz. Açıkken de Auth istemci gizli
+ * anahtarı tanımlı değilse hiçbir olay denenmez; token alınamayan çağrılar olayların deneme hakkını boşuna tüketirdi.
  */
 @Configuration
 @EnableScheduling
@@ -26,6 +28,7 @@ public class OutboxRelay {
 
 	private final OutboxDispatcher dispatcher;
 	private final EventDeliveryPort delivery;
+	/** "Yapılandırılmamış" uyarısı her turda tekrarlanmasın diye bir kez yazılır; yapılandırma düzelince sıfırlanır. */
 	private final AtomicBoolean warnedNotConfigured = new AtomicBoolean();
 
 	public OutboxRelay(OutboxDispatcher dispatcher, EventDeliveryPort delivery) {
@@ -33,6 +36,11 @@ public class OutboxRelay {
 		this.delivery = delivery;
 	}
 
+	/**
+	 * Bir relay turu: önceki tur bittikten {@code interval-ms} (varsayılan 5 sn) sonra çalışır. Teslim hedefi
+	 * yapılandırılmamışsa tur boş geçer (olaylar PENDING kalır); aksi halde bir parti teslim edilir. Parti hatası
+	 * zamanlayıcıyı durdurmaz.
+	 */
 	@Scheduled(fixedDelayString = "${ltz.content.outbox.relay.interval-ms:5000}")
 	public void relay() {
 		if (!delivery.isConfigured()) {

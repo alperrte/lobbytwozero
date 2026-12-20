@@ -4,6 +4,9 @@ import com.ltz.content.domain.enums.VoteDirection;
 
 import jakarta.validation.constraints.NotNull;
 
-/** Oy verme/değiştirme isteği: {@code {"vote":"UP"}} veya {@code {"vote":"DOWN"}} (Community oy sözleşmesiyle aynı). */
+/**
+ * {@code PUT /contents/{id}/vote} gövdesi: {@code {"vote":"UP"}} veya {@code {"vote":"DOWN"}} (Community oy sözleşmesiyle
+ * aynı).
+ */
 public record VoteRequest(@NotNull VoteDirection vote) {
 }

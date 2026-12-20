@@ -33,6 +33,7 @@ import {
   ErrorState,
   StatusBadge,
   TypeBadge,
+  loginHref,
   panel,
   roundedScope,
   useImageAlt
@@ -40,19 +41,26 @@ import {
 import { BodyText } from "./body-text";
 import { permissionsFor } from "../services/content-permissions";
 
-export { BodyText } from "./body-text";
-export { permissionsFor } from "../services/content-permissions";
+/** Güncelleme notu yalnız yayından bu süreden (ms) sonra yapılan düzenlemelerde gösterilir (yayın anındaki kayıtlar not sayılmaz). */
+const UPDATE_NOTICE_MIN_MS = 60_000;
 
 /**
  * Haber / duyuru detayı (CONT-12). Yayımlanmış içerik sunucuda okunur ve ilk boyamaya gelir (SEO); taslak ve kaldırılmış içerik
  * yalnız yetkilisine istemcide okunur. Arayüz dilinde çeviri yoksa ana dil gösterilir ve bu açıkça yazılır; diğer dil varsa
- * okuyucu seçebilir. Yönetim işlemleri sağ üstteki üç nokta menüsündedir ve yalnız yetkili kullanıcıya görünür; her eylem sunucu
- * yanıtıyla sonuçlanır. Kaynaklar (CONT-16) gövdenin altında tek satırlık sade alanda gösterilir.
+ * okuyucu seçebilir. Yönetim işlemleri sağ üstteki üç nokta menüsündedir ve yalnız yetkili kullanıcıya görünür (arayüz denetimi
+ * yalnız ipucudur, yetki content-service'tedir); her eylem sunucu yanıtıyla sonuçlanır. Kaynaklar (CONT-16) gövdenin altında
+ * tek satırlık sade alanda gösterilir.
+ *
+ * Veri: `initial` sunucuda okunmuş yayımlanmış detaydır (arayüz diliyle okunuyorsa ikinci istek atılmaz); okuma dili değişince,
+ * ya da `initial` yoksa (taslak/kaldırılmış) `GET /contents/{id}` ile istemcide okunur. 404/403 aynı "bulunamadı" ekranını verir;
+ * diğer hatalarda "tekrar dene" sunulur.
  */
 export function ContentDetailScreen({ contentId, initial }: { contentId: string; initial: ContentDetail | null }) {
   const t = useTranslations("Content.detail");
   const uiLocale = useLocale() as ContentLocale;
+  // Bildirimden gelen `?comment=<id>` yorumları kendiliğinden açar ve ilgili yoruma kaydırır.
   const commentId = useSearchParams().get("comment");
+  // Okuyucunun seçtiği dil; varsayılan arayüz dilidir. Anahtarda yer aldığı için dil değişince eski metin görünmez.
   const [readLocale, setReadLocale] = useState<ContentLocale>(uiLocale);
   const resource = useResource(
     `content:${contentId}:${readLocale}`,
@@ -86,6 +94,7 @@ export function ContentDetailScreen({ contentId, initial }: { contentId: string;
   const detail = resource.data;
   if (!detail) return null;
 
+  // `key` yorum bağlantısı değişince Article'ı sıfırlar (yorum paneli yeni bağlantıya göre açılır).
   return (
     <Article
       key={`${detail.id}:${commentId ?? ""}`}
@@ -93,11 +102,17 @@ export function ContentDetailScreen({ contentId, initial }: { contentId: string;
       uiLocale={uiLocale}
       initialCommentsOpen={Boolean(commentId)}
       onReadLocale={setReadLocale}
+      // Sunucudan dönen detay aynı dildeyse doğrudan yerine konur; dil farklıysa güncel metin için yeniden okunur.
       onChanged={(next) => (next.locale === detail.locale ? resource.set(next) : resource.reload())}
     />
   );
 }
 
+/**
+ * Detayın gövdesi: yazar satırı + yönetim menüsü, rozetler, başlık, galeri, (duyuruda) etkinlik bandı, özet, metin, kaynaklar,
+ * oy/yorum çubuğu ve yan panel. Yetkiler `permissionsFor` ile yalnız menüde hangi eylemlerin görüneceğini belirler; oy ve yorum
+ * yalnız yayımlanmış içerikte vardır. Oy ve yorum sayacı `onChanged` ile üst bileşendeki detaya yazılır (sunucu yanıtıyla).
+ */
 function Article({
   detail,
   uiLocale,
@@ -125,12 +140,16 @@ function Article({
   const commentsId = useId();
   const [commentsOpen, setCommentsOpen] = useState(initialCommentsOpen);
   const published = detail.status === "PUBLISHED";
+  // Oy ve yorum sayacı değişimi detaya yazılır; sayılar yalnız sunucu yanıtından gelir.
   const setInteraction = (change: (current: Interaction) => Interaction) => onChanged({ ...detail, interaction: change(detail.interaction) });
+  // Galeri öğeleri: yazarın girdiği metin hem alt metin hem görünür açıklama olur; yoksa başlığa dayalı alt metin kullanılır.
   const images = detail.images.map((image) => {
     const caption = imageCaption(image, detail.locale);
     return { key: image.id, src: image.src, alt: caption?.text ?? imageAlt(image, detail.title), caption };
   });
+  // Arayüz dilinde çeviri yoksa sunucu ana dili döner; okuyucuya bu açıkça söylenir.
   const fallbackShown = detail.locale !== uiLocale;
+  // Yan panel (oyun + kategoriler) yalnız gösterilecek bir şey varsa açılır; yoksa ana kart tam genişlikte kalır.
   const hasAside = Boolean(detail.gameId) || categories.length > 0;
 
   return (
@@ -153,7 +172,8 @@ function Article({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                 <Byline authorId={detail.authorId} author={authors(detail.authorId)} date={detail.publishedAt ?? detail.createdAt} official={official} />
-                {detail.publishedAt && detail.updatedAt && new Date(detail.updatedAt).getTime() - new Date(detail.publishedAt).getTime() > 60_000 ? (
+                {/* "Güncellendi" notu yalnız yayından sonra yapılan gerçek düzenlemede görünür. */}
+                {detail.publishedAt && detail.updatedAt && new Date(detail.updatedAt).getTime() - new Date(detail.publishedAt).getTime() > UPDATE_NOTICE_MIN_MS ? (
                   <p className="text-xs text-text-secondary">
                     {t("updated")} <DateText value={detail.updatedAt} />
                   </p>
@@ -185,6 +205,7 @@ function Article({
             </div>
           ) : null}
 
+          {/* Etkinliğe bağlı resmî duyuruda güncel etkinlik durumu bandı. */}
           {detail.type === "ANNOUNCEMENT" && detail.eventId ? <EventBand eventId={detail.eventId} viewer={viewer} /> : null}
 
           {detail.summary ? <p className="mb-5 max-w-prose text-lg leading-relaxed text-text-secondary text-pretty">{detail.summary}</p> : null}
@@ -193,13 +214,14 @@ function Article({
 
           <SourceLine sources={detail.sources} publicationDate={detail.sourcePublicationDate} />
 
+          {/* Oy ve yorum yalnız yayımlanmış içerikte vardır; taslak ve kaldırılmış içerikte etkileşim çubuğu çizilmez. */}
           {published ? (
             <footer className="mt-6 flex flex-wrap items-center gap-1 border-t border-border pt-3">
               <NewsVote
                 contentId={detail.id}
                 interaction={detail.interaction}
                 guest={viewer.status !== "authenticated"}
-                onLogin={() => router.push({ pathname: "/login", query: { next: pathname } })}
+                onLogin={() => router.push(loginHref(pathname))}
                 onChange={(interaction) => setInteraction(() => interaction)}
               />
               <button type="button" className={footerAction} aria-expanded={commentsOpen} aria-controls={`${commentsId}-comments`} onClick={() => setCommentsOpen((open) => !open)} aria-label={t("commentCount", { count: detail.interaction.commentCount })}>
@@ -231,7 +253,7 @@ function Article({
   );
 }
 
-/** Taslak ve kaldırılmış içerik herkese açık değildir; okuyucu bunu sayfanın başında görür. */
+/** Taslak ve kaldırılmış içerik herkese açık değildir; okuyucu bunu sayfanın başında görür (kaldırmada gerekçe de yazılır). */
 function StatusNotice({ detail }: { detail: ContentDetail }) {
   const t = useTranslations("Content.detail");
   if (detail.status === "PUBLISHED") return null;
@@ -252,6 +274,10 @@ function StatusNotice({ detail }: { detail: ContentDetail }) {
   );
 }
 
+/**
+ * Dil çubuğu: içerik iki dilde varsa okuma dili seçici, arayüz dilinde çeviri yokken de "ana dil gösteriliyor" notu çıkar.
+ * Seçim `onReadLocale` ile üst bileşene gider ve detay o dilde yeniden okunur. Seçecek dil ve not yoksa hiçbir şey çizilmez.
+ */
 function LanguageBar({
   detail,
   fallbackShown,
@@ -300,15 +326,16 @@ function LanguageBar({
 }
 
 /**
- * Etkinlik duyurusu bandı (CONT-19 §6): güncel durum yalnız oturumlu kullanıcıya Event'ten okunur. İptal ya da bitmişse uyarı;
- * 404/hata durumunda bant gösterilmez. Misafire giriş notu gösterilir. Aynı etkinliğin diğer duyurularına bağlantı herkese açıktır.
+ * Etkinlik duyurusu bandı (CONT-19 §6): güncel durum yalnız oturumlu kullanıcıya Event'ten okunur (`GET /events/{id}`). İptal
+ * ya da bitmişse uyarı satırı eklenir. Etkinlik okunamazsa (404/hata) bant yine çizilir, yalnız nötr "etkinliğe bağlı" metniyle;
+ * oturumsuz ziyaretçiye giriş notu gösterilir. Aynı etkinliğin diğer duyurularına bağlantı herkese açıktır.
  */
 function EventBand({ eventId, viewer }: { eventId: string; viewer: Viewer }) {
   const t = useTranslations("Content.event");
   const pathname = usePathname();
   const signedIn = viewer.status === "authenticated";
   const event = useResource(signedIn ? `event:${eventId}` : null, (signal) => fetchEvent(eventId, signal));
-  // Bitiş karşılaştırması sayfanın açıldığı ana göredir (her yeniden çizimde değişmez).
+  // Bitiş karşılaştırması sayfanın açıldığı ana göredir (her yeniden çizimde değişmez; render sırasında saat okunmaz).
   const [openedAt] = useState(() => Date.now());
   const value = event.data ?? null;
   const ended = value && (value.status === "COMPLETED" || new Date(value.endsAt).getTime() < openedAt);
@@ -333,7 +360,7 @@ function EventBand({ eventId, viewer }: { eventId: string; viewer: Viewer }) {
             <>
               <p className="font-semibold text-text-primary">{t("linked")}</p>
               <p className="mt-0.5 text-text-secondary">
-                <Link href={{ pathname: "/login", query: { next: pathname } }} className="font-semibold text-brand-text underline-offset-4 hover:underline">
+                <Link href={loginHref(pathname)} className="font-semibold text-brand-text underline-offset-4 hover:underline">
                   {t("signIn")}
                 </Link>{" "}
                 {t("signInHint")}
@@ -392,7 +419,7 @@ function SourceLine({ sources, publicationDate }: { sources: ContentDetail["sour
  * alanı yoktur; bu metin hem `alt` niteliği hem de görselin altındaki görünür açıklama olarak kullanılır. Okunan dilin metni
  * öncelikli, yoksa diğer dilin metni (o zaman `lang` ona göre verilir). Metin girilmemişse açıklama yoktur.
  */
-export function imageCaption(image: { altTr: string | null; altEn: string | null }, locale: ContentLocale): { text: string; lang: ContentLocale } | null {
+function imageCaption(image: { altTr: string | null; altEn: string | null }, locale: ContentLocale): { text: string; lang: ContentLocale } | null {
   const order: ContentLocale[] = locale === "en" ? ["en", "tr"] : ["tr", "en"];
   for (const lang of order) {
     const text = (lang === "en" ? image.altEn : image.altTr)?.trim();
@@ -483,6 +510,7 @@ function useContentManage(detail: ContentDetail, can: ReturnType<typeof permissi
   const [confirming, setConfirming] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Her eylem tek uçuşludur (`useAction`); `busy` menüdeki bütün eylemleri bir arada kilitler.
   const publish = useAction(publishContent);
   const feature = useAction((id: string, on: boolean) => (on ? featureContent(id) : unfeatureContent(id)));
   const remove = useAction(deleteContent);
@@ -514,6 +542,7 @@ function useContentManage(detail: ContentDetail, can: ReturnType<typeof permissi
     }
   }
 
+  // Menü yalnız yetkili olunan eylemleri içerir (yetki arayüz ipucudur; sunucu yine 403/404 verir).
   const actions: ContentAction[] = [];
   if (can.edit) actions.push({ id: "edit", label: t("edit"), icon: "pencil", href: { pathname: "/community/news/edit/[contentId]", params: { contentId: detail.id } } });
   if (can.publish) actions.push({ id: "publish", label: publish.pending ? t("publishing") : t("publish"), icon: "send", onSelect: onPublish, disabled: busy });
@@ -524,6 +553,7 @@ function useContentManage(detail: ContentDetail, can: ReturnType<typeof permissi
     actions.push({ id: "report", label: t("report"), icon: "flag", onSelect: () => setReporting(true) });
   }
 
+  // Menü dışındaki geri bildirim: kampanya kilidi notu, eylem hataları ve ekran okuyucuya duyurulan başarı mesajı.
   const feedback = (
     <>
       {detail.campaign && !can.edit && can.remove ? <p className="mt-3 text-xs leading-5 text-text-secondary">{t("campaignLocked")}</p> : null}

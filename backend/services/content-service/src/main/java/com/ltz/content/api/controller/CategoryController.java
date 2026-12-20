@@ -20,6 +20,7 @@ public class CategoryController {
 		this.feedService = feedService;
 	}
 
+	/** Kategorileri gösterim sırasıyla listeler. */
 	@GetMapping
 	public List<CategoryResponse> listCategories() {
 		return feedService.listCategories();

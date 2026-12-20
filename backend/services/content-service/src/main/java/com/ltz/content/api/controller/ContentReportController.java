@@ -27,12 +27,14 @@ public class ContentReportController {
 		this.reportService = reportService;
 	}
 
+	/** Haberi raporlar (201). Oturum ister; yalnız yayımlanmış ve başkasına ait haber, kişi başına bir kez. */
 	@PostMapping("/reports")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ReportResponse reportContent(@PathVariable UUID contentId, @Valid @RequestBody CreateReportRequest request) {
 		return reportService.reportContent(contentId, request);
 	}
 
+	/** Görünür bir yorumu raporlar (201). Oturum ister; kendi yorumu raporlanamaz, aynı yorum ikinci kez raporlanamaz. */
 	@PostMapping("/comments/{commentId}/reports")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ReportResponse reportComment(@PathVariable UUID contentId, @PathVariable UUID commentId,

@@ -31,17 +31,20 @@ public class ContentCommentController {
 		this.commentService = commentService;
 	}
 
+	/** Yorumları eskiden yeniye sayfalar. Herkese açık; yalnız yayımlanmış (ya da çağıranın görebildiği) içerikte. */
 	@GetMapping
 	public CommentPageResponse list(@PathVariable UUID contentId, @Valid CommentPageRequest request) {
 		return commentService.list(contentId, request);
 	}
 
+	/** Yorum ya da yanıt yazar (201). Oturum ister; yalnız yayımlanmış içerikte, yazar token'dan alınır. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public CommentResponse create(@PathVariable UUID contentId, @Valid @RequestBody CreateCommentRequest request) {
 		return commentService.create(contentId, request);
 	}
 
+	/** Yorumu siler (204): yazarı siler, moderatör ve yönetici kaldırır; başkası için 403. */
 	@DeleteMapping("/{commentId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@PathVariable UUID contentId, @PathVariable UUID commentId) {

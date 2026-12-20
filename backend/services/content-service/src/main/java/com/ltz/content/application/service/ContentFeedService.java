@@ -56,6 +56,12 @@ public class ContentFeedService {
 		this.contentMapper = contentMapper;
 	}
 
+	/**
+	 * Herkese açık akışın bir sayfasını döndürür (yayınlanma zamanına göre yeniden eskiye, keyset sayfalama). Misafir de
+	 * çağırabilir; oturum varsa kartlara çağıranın oyu eklenir.
+	 *
+	 * @throws InvalidContentQueryException tarih aralığı ters ise, arama metni çok kısaysa ya da imleç bozuksa (400)
+	 */
 	@Transactional(readOnly = true)
 	public ContentPageResponse list(ContentFeedRequest request) {
 		int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
@@ -64,6 +70,7 @@ public class ContentFeedService {
 		}
 		Position after = request.cursor() == null ? null : PublishedCursor.decode(request.cursor());
 		Instant now = Instant.now(clock);
+		// Sorgu kriteri tek nesnede toplanır; limit + 1 istenir (aşağıdaki sayfa sonu denetimi için).
 		Criteria criteria = new Criteria(searchPattern(request.q()), categoryCodes(request), request.gameId(), request.type(),
 				request.featured(), request.from(), request.to(), request.locale() == null ? Content.DEFAULT_LOCALE
 						: request.locale(), after, limit + 1, new Linked(request.eventId(), request.campaignStatus(), now),
@@ -74,6 +81,7 @@ public class ContentFeedService {
 		boolean hasMore = rows.size() > limit;
 		List<Card> cards = hasMore ? rows.subList(0, limit) : rows;
 
+		// Kategori, kapak, sayaç ve oylar kart başına değil, sayfa için toplu okunur (N+1 sorgu olmaz).
 		List<UUID> ids = cards.stream().map(Card::id).toList();
 		Map<UUID, List<String>> categories = feed.categoryCodes(ids);
 		Map<UUID, Cover> covers = feed.covers(ids);
@@ -84,6 +92,7 @@ public class ContentFeedService {
 				.map(card -> contentMapper.toCard(card, categories.getOrDefault(card.id(), List.of()), covers.get(card.id()),
 						now, ContentMapper.interaction(counts.get(card.id()), myVotes.get(card.id()))))
 				.toList();
+		// Sonraki sayfa imleci, bu sayfanın son kartından (fazla okunan satır hariç) üretilir.
 		String nextCursor = null;
 		if (hasMore) {
 			Card last = cards.getLast();
@@ -104,6 +113,7 @@ public class ContentFeedService {
 		return codes.stream().distinct().toList();
 	}
 
+	/** Kategori listesini görüntüleme sırasına ({@code sort_order}) göre döndürür; herkese açıktır. */
 	@Transactional(readOnly = true)
 	public List<CategoryResponse> listCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream().map(contentMapper::toResponse).toList();
@@ -125,6 +135,7 @@ public class ContentFeedService {
 		if (text.length() < MIN_SEARCH_LENGTH) {
 			throw new InvalidContentQueryException("The search text must be at least " + MIN_SEARCH_LENGTH + " characters long.");
 		}
+		// Kaçış karakteri ('!') önce kaçırılmalıdır; sonradan eklenen kaçışların yeniden kaçırılması önlenir.
 		String escaped = text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
 		return "%" + escaped + "%";
 	}

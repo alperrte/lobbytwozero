@@ -31,6 +31,7 @@ public class InternalEventController {
 		this.inboundEventService = inboundEventService;
 	}
 
+	/** Olayı işler. Kapsam ({@code events:ingest}) güvenlik zincirinde, üretici-token eşleşmesi burada denetlenir (aksi 403). */
 	@PostMapping
 	public InboundEventResult receive(@Valid @RequestBody InboundEventRequest event, @AuthenticationPrincipal Jwt token) {
 		if (!(TokenClaims.SERVICE_SUBJECT_PREFIX + event.producer()).equals(token.getSubject())) {

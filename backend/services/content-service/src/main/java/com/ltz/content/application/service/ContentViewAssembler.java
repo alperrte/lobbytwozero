@@ -57,7 +57,10 @@ public class ContentViewAssembler {
 		this.contentMapper = contentMapper;
 	}
 
-	/** {@code preferredLocale} null ise ya da o dilde çeviri yoksa içeriğin ilk dilindeki çeviri sunulur. */
+	/**
+	 * İçeriğin tam yanıtını kurar. {@code preferredLocale} null ise ya da o dilde çeviri yoksa içeriğin ilk dilindeki
+	 * çeviri sunulur. Çeviri, görsel, kategori ve kaynaklar ayrı sorgularla okunur (içerik başına sabit sorgu sayısı).
+	 */
 	public ContentResponse assemble(Content content, String preferredLocale) {
 		List<ContentTranslation> translations = translationRepository.findByIdContentId(content.getId());
 		ContentTranslation shown = pick(content, translations, preferredLocale);
@@ -95,6 +98,7 @@ public class ContentViewAssembler {
 				.orElseThrow(() -> new IllegalStateException("Content has no translation: " + content.getId()));
 	}
 
+	/** İstenen dildeki çeviriyi seçer; istek yoksa ya da o dilde çeviri yoksa ilk dildeki çeviriye döner. */
 	private ContentTranslation pick(Content content, List<ContentTranslation> translations, String preferredLocale) {
 		if (preferredLocale != null) {
 			for (ContentTranslation translation : translations) {
@@ -106,6 +110,7 @@ public class ContentViewAssembler {
 		return defaultTranslation(content, translations);
 	}
 
+	/** Çevirisi bulunan dillerin listesi: ilk dil başta, kalanlar alfabetik. */
 	private static List<String> availableLocales(Content content, List<ContentTranslation> translations) {
 		List<String> locales = new ArrayList<>(translations.stream().map(translation -> translation.getId().locale())
 				.sorted(Comparator.naturalOrder()).toList());

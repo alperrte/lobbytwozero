@@ -4,6 +4,10 @@ import type { LocaleText } from "../types/content.types";
  * Content Service sınırları (content-service sabitleriyle birebir: `ContentTranslation`, `ContentSource`, `ContentImage`,
  * `ContentCategoryAssignment`, `ContentPublishRules`, `ContentFeedService`). İstemci doğrulaması yalnız UX içindir; asıl karar
  * sunucudadır ve sunucu yanıtı her zaman gösterilir.
+ *
+ * `pageSize`'tan sonraki alanlar sunucu doğrulama sınırı değil, bu özelliğin istek ve çizim ölçüleridir: toplu kart
+ * okumasında kimlik sayısı (User ve Game toplu uçları), liste sayfa boyutları, seçici arama boyutları ve kartta gösterilen
+ * kategori sayısı.
  */
 export const LIMITS = {
   title: 150,
@@ -22,21 +26,33 @@ export const LIMITS = {
   altText: 300,
   searchMin: 2,
   searchMax: 100,
-  pageSize: 12
+  pageSize: 12,
+  managedPageSize: 20,
+  announcementPageSize: 5,
+  commentPageSize: 50,
+  batchIds: 50,
+  gameSearchSize: 8,
+  eventSearchSize: 10,
+  cardCategories: 3
 } as const;
+
+/** Kampanya kategorisi içeriğe kendiliğinden eklenir ve içerik başına kategori sınırına sayılır; kampanyalıda seçilebilir sayı bir azalır. */
+export function categoryLimit(campaignEnabled: boolean): number {
+  return LIMITS.categories - (campaignEnabled ? 1 : 0);
+}
 
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png"] as const;
 
 /** Başlık ve kaynak adı: hiçbir kontrol karakteri (satır sonu dahil) yok. */
 const TITLE_FORBIDDEN = /[\u0000-\u001f\u007f]/;
-/** Özet ve gövde: satır sonu ve sekme serbest, diğer kontrol karakterleri yok. */
-const TEXT_FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+/** Özet, gövde ve yorum: satır sonu ve sekme serbest, diğer kontrol karakterleri yok. */
+export const TEXT_FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 export type FieldIssue = "required" | "tooLong" | "control" | "tooShortForPublish";
 export type TextIssues = Partial<Record<keyof LocaleText, FieldIssue>>;
 
 /** Sunucunun kırptığı gibi kırpılmış uzunluk (Java `strip()` ile aynı: baş/son boşluk sayılmaz). */
-export function strippedLength(value: string): number {
+function strippedLength(value: string): number {
   return value.trim().length;
 }
 
@@ -50,8 +66,7 @@ export function validateText(
   { forPublish, required, hasImage = false }: { forPublish: boolean; required: boolean; hasImage?: boolean }
 ): TextIssues {
   const issues: TextIssues = {};
-  const empty = !text.title.trim() && !text.summary.trim() && !text.body.trim();
-  if (!required && empty) return issues;
+  if (!required && isBlankText(text)) return issues;
 
   if (!text.title.trim()) issues.title = "required";
   else if (text.title.length > LIMITS.title) issues.title = "tooLong";
@@ -68,6 +83,7 @@ export function validateText(
   return issues;
 }
 
+/** Doğrulama sonucunda en az bir alan hatalıysa `true` (sonuç nesneleri yalnız hatalı alanları taşır). */
 export function hasIssues(issues: object): boolean {
   return Object.keys(issues).length > 0;
 }
@@ -132,6 +148,7 @@ export function validateCampaign(startsAt: string, endsAt: string, now: Date = n
   return issue;
 }
 
+/** Görsel alternatif metni: en çok `altText` karakter, kontrol karakteri yok (isteğe bağlı olduğu için boş geçerlidir). */
 export function validateAltText(value: string): "tooLong" | "control" | undefined {
   if (value.length > LIMITS.altText) return "tooLong";
   if (TITLE_FORBIDDEN.test(value)) return "control";

@@ -1,4 +1,5 @@
 import { apiRequest, apiUrl } from "@/shared/lib/api/client";
+import { LIMITS } from "../schemas/content.schema";
 import { contentGet, contentSend, contentUpload, type ContentPath } from "./content-http";
 import {
   CONTENT_LOCALES,
@@ -20,7 +21,6 @@ import {
   type Interaction,
   type LocaleText,
   type ManagedCard,
-  type ModerationAction,
   type NewsComment,
   type Page,
   type VoteDirection,
@@ -29,15 +29,22 @@ import {
   NO_INTERACTION
 } from "../types/content.types";
 
+/*
+ * Content Service ve diğer servislerle bütün istemci iletişimi bu dosyadadır (uç kataloğu: docs/api.md → CONTENT). Sunucu
+ * yanıtları `unknown` kabul edilir; her alan burada doğrulanıp türlenir ve beklenmeyen biçim arayüze taşınmaz.
+ */
+
 /* ------------------------------ Güvenli ayrıştırma ------------------------------ */
 
 type Raw = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Değer biçim olarak UUID mi (yol ve sorgu parametresine konmadan önce kimlikleri doğrulamak için). */
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
+// Ayrıştırma yardımcıları: beklenmeyen tür hata fırlatmaz, güvenli boş değere düşer (kayıt/alan elenir, ekran çökmez).
 const record = (value: unknown): Raw => (typeof value === "object" && value !== null ? (value as Raw) : {});
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const uuidOrNull = (value: unknown): string | null => (isUuid(value) ? value : null);
@@ -54,6 +61,7 @@ export function imageSrc(path: unknown): string | null {
   return typeof path === "string" && IMAGE_PATH.test(path) ? apiUrl(path as `/${string}`) : null;
 }
 
+/** Kampanya nesnesi; bitiş ya da durum eksik/geçersizse kampanya yok sayılır. */
 function toCampaign(value: unknown): Campaign | null {
   const raw = record(value);
   const endsAt = text(raw.endsAt);
@@ -61,6 +69,7 @@ function toCampaign(value: unknown): Campaign | null {
   return endsAt && status ? { startsAt: text(raw.startsAt), endsAt, status } : null;
 }
 
+/** Görsel kaydı; kimlikler UUID değilse ya da adres content-service görsel yolu değilse kayıt elenir (boş dizi döner). */
 function toImage(value: unknown): ContentImage[] {
   const raw = record(value);
   const src = imageSrc(raw.contentUrl);
@@ -79,6 +88,7 @@ function toImage(value: unknown): ContentImage[] {
   ];
 }
 
+/** Kaynak kaydı; ad da güvenli bağlantı da yoksa kayıt elenir. `date` eski kayıtların tarih alanıdır, okunabilir kalır. */
 function toSource(value: unknown): ContentSource[] {
   const raw = record(value);
   const title = text(raw.title);
@@ -108,6 +118,7 @@ export function toInteraction(value: unknown): Interaction {
   };
 }
 
+/** Akış kartı; kimlik, tür ya da başlık geçersizse kart elenir. Yazarı olmayan kayıt "silinmiş hesap" sayılır. */
 function toCard(value: unknown): ContentCard | null {
   const raw = record(value);
   const type = oneOf(raw.type, CONTENT_TYPES);
@@ -132,6 +143,7 @@ function toCard(value: unknown): ContentCard | null {
   };
 }
 
+/** Yönetim listesi kartı: akış kartına durum ve zaman damgaları eklenir. */
 function toManaged(value: unknown): ManagedCard | null {
   const card = toCard(value);
   const raw = record(value);
@@ -147,6 +159,10 @@ function toManaged(value: unknown): ManagedCard | null {
   };
 }
 
+/**
+ * İçerik detayı. Kimlik, tür, başlık ya da durum geçersizse `CONTENT_RESPONSE_INVALID` fırlatılır (ekran hata durumunu
+ * gösterir). `availableLocales` boş gelirse yalnız içeriğin kendi dili sayılır; görseller sıra numarasına göre dizilir.
+ */
 export function toDetail(value: unknown): ContentDetail {
   const raw = record(value);
   const card = toCard(value);
@@ -182,6 +198,7 @@ export function toDetail(value: unknown): ContentDetail {
   };
 }
 
+/** İmleçli liste yanıtı; `map` `null` döndüren öğe listeden düşer. */
 function toPage<T>(value: unknown, map: (item: unknown) => T | null): Page<T> {
   const raw = record(value);
   return {
@@ -195,8 +212,10 @@ function toPage<T>(value: unknown, map: (item: unknown) => T | null): Page<T> {
 
 /* ---------------------------------- Okuma ---------------------------------- */
 
+/** Gateway üzerinden content-service kökü (`/api/v1/content/**`). */
 const base = "/api/v1/content";
 
+/** Kategori kataloğu yanıtı; kod, grup ve iki dildeki adı eksik olan girdi elenir. */
 function toCategories(response: unknown): Category[] {
   return list(response).flatMap((item) => {
     const raw = record(item);
@@ -239,15 +258,17 @@ export async function fetchFeed(query: URLSearchParams, signal?: AbortSignal): P
   return toPage(await contentGet<unknown>(`${base}/contents?${query}`, signal), toCard);
 }
 
+/** Tek içerik detayı. `locale` verilirse o dildeki metin istenir; `null` ise parametre gönderilmez (düzenleme için ana dil). */
 export async function fetchContent(contentId: string, locale: ContentLocale | null, signal?: AbortSignal): Promise<ContentDetail> {
   const query = locale ? `?locale=${locale}` : "";
   return toDetail(await contentGet<unknown>(`${base}/contents/${contentId}${query}`, signal));
 }
 
-export type ManagedQuery = { scope: "OWN" | "OFFICIAL"; status: ContentStatus | ""; type: ContentType | ""; locale: ContentLocale };
+type ManagedQuery = { scope: "OWN" | "OFFICIAL"; status: ContentStatus | ""; type: ContentType | ""; locale: ContentLocale };
 
+/** Yönetim listesi (`GET /me/contents`): kapsam kendi içeriği ya da resmî duyurular; boş durum/tür süzgeci gönderilmez. */
 export async function fetchManaged(query: ManagedQuery, cursor: string | null, signal?: AbortSignal): Promise<Page<ManagedCard>> {
-  const params = new URLSearchParams({ scope: query.scope, locale: query.locale, limit: "20" });
+  const params = new URLSearchParams({ scope: query.scope, locale: query.locale, limit: String(LIMITS.managedPageSize) });
   if (query.status) params.set("status", query.status);
   if (query.type) params.set("type", query.type);
   if (cursor) params.set("cursor", cursor);
@@ -274,6 +295,7 @@ export type ModerationTarget = {
   status: string | null;
 };
 
+/** Admin moderasyon kuyruğu için hedefin metin önizlemesi; içerik kimliği geçersizse hata fırlatır. */
 export async function fetchModerationTarget(targetType: "NEWS" | "NEWS_COMMENT", targetId: string, signal?: AbortSignal): Promise<ModerationTarget> {
   const raw = record(await contentGet<unknown>(`${base}/moderation/targets/${targetType}/${targetId}`, signal));
   const contentId = raw.contentId;
@@ -289,30 +311,12 @@ export async function fetchModerationTarget(targetType: "NEWS" | "NEWS_COMMENT",
   };
 }
 
-export async function fetchModerationHistory(contentId: string, signal?: AbortSignal): Promise<ModerationAction[]> {
-  const response = await contentGet<unknown>(`${base}/moderation/contents/${contentId}/actions`, signal);
-  return list(response).flatMap((item) => {
-    const raw = record(item);
-    const action = oneOf(raw.action, ["REMOVE", "RESTORE"] as const);
-    const resultingStatus = oneOf(raw.resultingStatus, STATUSES);
-    const createdAt = text(raw.createdAt);
-    if (!isUuid(raw.id) || !action || !resultingStatus || !createdAt) return [];
-    return [
-      {
-        id: raw.id,
-        action,
-        resultingStatus,
-        actorId: uuidOrNull(raw.actorId),
-        actorRole: oneOf(raw.actorRole, ["MODERATOR", "ADMIN"] as const),
-        reason: text(raw.reason),
-        createdAt
-      }
-    ];
-  });
-}
-
 /* ---------------------------------- Yazma ---------------------------------- */
 
+/*
+ * Bütün yazma uçları `contentSend` / `contentUpload` üzerinden gider (CSRF başlığı orada eklenir). Yetki ve sahiplik kararı
+ * sunucudadır; yanıtlar `toDetail` ile doğrulanıp içerik detayı olarak döner, ekran sunucunun güncel hâlini gösterir.
+ */
 const contentPath = (contentId: string): ContentPath => `${base}/contents/${contentId}`;
 const send = async (path: ContentPath, method: "POST" | "PUT" | "PATCH" | "DELETE", payload?: unknown) =>
   toDetail(await contentSend<unknown>(path, method, payload));
@@ -330,18 +334,22 @@ export function updateText(contentId: string, change: Partial<LocaleText>) {
   return send(contentPath(contentId), "PATCH", change);
 }
 
+/** Taslağı ya da içeriği siler (sunucu kuralları: yalnız sahibi/yetkili; yanıt gövdesi yoktur). */
 export const deleteContent = (contentId: string) => contentSend<void>(contentPath(contentId), "DELETE");
 export const publishContent = (contentId: string) => send(`${contentPath(contentId)}/publish`, "POST");
 export const featureContent = (contentId: string) => send(`${contentPath(contentId)}/featured`, "PUT");
 export const unfeatureContent = (contentId: string) => send(`${contentPath(contentId)}/featured`, "DELETE");
 
+/** İkinci dildeki metni yazar (başlık kırpılır; özet ve gövde olduğu gibi gider). */
 export const putTranslation = (contentId: string, locale: ContentLocale, value: LocaleText) =>
   send(`${contentPath(contentId)}/translations/${locale}`, "PUT", { title: value.title.trim(), summary: value.summary, body: value.body });
 export const deleteTranslation = (contentId: string, locale: ContentLocale) =>
   send(`${contentPath(contentId)}/translations/${locale}`, "DELETE");
 
+/** Kategori listesini bütünüyle değiştirir (kampanya kategorisi kampanya ucundan yönetilir, burada gönderilmez). */
 export const replaceCategories = (contentId: string, categories: readonly string[]) =>
   send(`${contentPath(contentId)}/categories`, "PUT", { categories });
+/** Kaynak listesini bütünüyle değiştirir: ad kırpılır; bağlantı ve tarih yalnız doluysa gönderilir. */
 export const replaceSources = (contentId: string, sources: readonly ContentSource[]) =>
   send(`${contentPath(contentId)}/sources`, "PUT", {
     sources: sources.map((source) => ({
@@ -351,11 +359,14 @@ export const replaceSources = (contentId: string, sources: readonly ContentSourc
     }))
   });
 
+/** Kaynağın orijinal yayın tarihi (haber başına tek tarih, V202); `null` tarihi temizler. */
 export const replacePublicationDate = (contentId: string, date: string | null) =>
   send(`${contentPath(contentId)}/publication-date`, "PUT", { date });
 
+/** Haberi bir oyuna bağlar / bağı kaldırır (oyunun varlığını content-service Game Service'te doğrular, yoksa 422). */
 export const linkGame = (contentId: string, gameId: string) => send(`${contentPath(contentId)}/game`, "PUT", { gameId });
 export const unlinkGame = (contentId: string) => send(`${contentPath(contentId)}/game`, "DELETE");
+/** Resmî duyuruyu bir etkinliğe bağlar / bağı kaldırır (yalnız yönetici; etkinlik doğrulaması sunucuda). */
 export const linkEvent = (contentId: string, eventId: string) => send(`${contentPath(contentId)}/event`, "PUT", { eventId });
 export const unlinkEvent = (contentId: string) => send(`${contentPath(contentId)}/event`, "DELETE");
 
@@ -364,6 +375,7 @@ export const scheduleCampaign = (contentId: string, startsAt: string | null, end
   send(`${contentPath(contentId)}/campaign`, "PUT", startsAt ? { startsAt, endsAt } : { endsAt });
 export const removeCampaign = (contentId: string) => send(`${contentPath(contentId)}/campaign`, "DELETE");
 
+/** Görsel yükler (`multipart/form-data`); sunucu görseli yeniden kodlar ve geçerli kaydı döner, geçersiz yanıt hata sayılır. */
 export async function uploadImage(contentId: string, file: File, alt: { altTr?: string; altEn?: string }): Promise<ContentImage> {
   const [image] = toImage(await contentUpload<unknown>(`${contentPath(contentId)}/images`, file, alt));
   if (!image) throw new Error("CONTENT_RESPONSE_INVALID");
@@ -375,6 +387,7 @@ export const deleteImage = (contentId: string, imageId: string) =>
 
 /* --------------------------------- Oy ve yorum --------------------------------- */
 
+/** Oy ucunun yanıtı; içerik kimliği geçersizse hata fırlatılır, skor yoksa yukarı − aşağı olarak hesaplanır. */
 function toVoteState(value: unknown): VoteState {
   const raw = record(value);
   if (!isUuid(raw.contentId)) throw new Error("CONTENT_RESPONSE_INVALID");
@@ -401,6 +414,9 @@ export async function clearContentVote(contentId: string): Promise<VoteState> {
 
 const COMMENT_STATUSES = ["VISIBLE", "DELETED", "REMOVED"] as const;
 
+/**
+ * Yorum kaydı. Silinmiş ya da kaldırılmış yorumun metni ve yazarı arayüze taşınmaz (yanıtı varsa yer tutucu olarak kalır).
+ */
 function toComment(value: unknown): NewsComment | null {
   const raw = record(value);
   const status = oneOf(raw.status, COMMENT_STATUSES);
@@ -417,20 +433,23 @@ function toComment(value: unknown): NewsComment | null {
   };
 }
 
+/** Yorum sayfası (en eskiden yeniye); sayfa yanıtıyla birlikte içeriğin güncel yorum sayısı da gelir. */
 export async function fetchComments(contentId: string, cursor: string | null, signal?: AbortSignal): Promise<CommentPage> {
-  const params = new URLSearchParams({ limit: "50" });
+  const params = new URLSearchParams({ limit: String(LIMITS.commentPageSize) });
   if (cursor) params.set("cursor", cursor);
   const response = await contentGet<unknown>(`${contentPath(contentId)}/comments?${params}`, signal);
   const page = toPage(response, toComment);
   return { ...page, commentCount: count(record(response).commentCount) };
 }
 
+/** Yorum ya da (`parentId` ile) yanıt ekler; sunucu yanıtı doğrulanır, geçersizse hata sayılır. */
 export async function createComment(contentId: string, body: string, parentId: string | null): Promise<NewsComment> {
   const comment = toComment(await contentSend<unknown>(`${contentPath(contentId)}/comments`, "POST", parentId ? { body, parentId } : { body }));
   if (!comment) throw new Error("CONTENT_RESPONSE_INVALID");
   return comment;
 }
 
+/** Yorumu siler (yazarı kendisi ya da moderatör/yönetici; karar sunucuda). */
 export const deleteComment = (contentId: string, commentId: string) =>
   contentSend<void>(`${contentPath(contentId)}/comments/${commentId}`, "DELETE");
 
@@ -444,6 +463,7 @@ export const reportNewsComment = (contentId: string, commentId: string, reason: 
 
 /* ----------------------- Diğer servisler (yalnız okuma) ----------------------- */
 
+// Kullanıcı medya yolu: 32 karakterlik onaltılık ad, isteğe bağlı `-s` (küçük boy) ve izinli uzantı.
 const MEDIA_PATH = /^\/api\/v1\/user\/media\/[0-9a-f]{32}(-s)?\.(jpg|png|gif)$/;
 
 /** Avatar yalnız Gateway'in kullanıcı medya yolu ya da https olabilir; başka biçim gösterilmez. */
@@ -462,7 +482,7 @@ export function safeAvatarUrl(value: unknown): string | null {
  * Benzersiz kimlikler tek istekte gider (en çok 50); silinmiş hesap kimliği gönderilmez. Yanıtta olmayan yazar anonimdir.
  */
 export async function fetchAuthorCards(userIds: readonly string[], signal?: AbortSignal): Promise<AuthorCard[]> {
-  const ids = [...new Set(userIds)].filter((id) => isUuid(id) && id !== DELETED_ACCOUNT_ID).slice(0, 50);
+  const ids = [...new Set(userIds)].filter((id) => isUuid(id) && id !== DELETED_ACCOUNT_ID).slice(0, LIMITS.batchIds);
   if (ids.length === 0) return [];
   const response = record(await contentSend<unknown>("/api/v1/user/profiles/batch", "POST", { userIds: ids }, signal));
   return list(response.items).flatMap((item) => {
@@ -479,6 +499,7 @@ export async function fetchAuthorCards(userIds: readonly string[], signal?: Abor
   });
 }
 
+/** Oyun kartı; yalnız https kapak adresi kabul edilir. Kimlik ya da ad yoksa kayıt elenir. */
 function toGameCard(value: unknown): GameCard[] {
   const raw = record(value);
   const title = text(raw.title);
@@ -495,7 +516,7 @@ function toGameCard(value: unknown): GameCard[] {
 
 /** Oyun kartları: Game Service toplu ucu (anonim, CSRF muaf). `unavailable` oyunlar listeden düşer. */
 export async function fetchGameCards(gameIds: readonly string[], signal?: AbortSignal): Promise<GameCard[]> {
-  const ids = [...new Set(gameIds)].filter(isUuid).slice(0, 50);
+  const ids = [...new Set(gameIds)].filter(isUuid).slice(0, LIMITS.batchIds);
   if (ids.length === 0) return [];
   const response = record(
     await apiRequest<unknown>("/api/v1/game/games/batch", {
@@ -513,13 +534,14 @@ export async function fetchGameCards(gameIds: readonly string[], signal?: AbortS
 
 /** Oyun seçici araması (Game yerel katalog, anonim). */
 export async function searchGames(q: string, signal?: AbortSignal): Promise<GameCard[]> {
-  const query = new URLSearchParams({ q: q.trim(), size: "8" });
+  const query = new URLSearchParams({ q: q.trim(), size: String(LIMITS.gameSearchSize) });
   const response = record(
     await apiRequest<unknown>(`/api/v1/game/games/search?${query}`, { signal, cache: "no-store", headers: { Accept: "application/json" } })
   );
   return list(response.items).flatMap((item) => toGameCard(record(item).game));
 }
 
+/** Etkinlik özeti; kimlik, ad, tarihler ya da durum eksikse kayıt elenir. */
 function toEvent(value: unknown): EventSummary | null {
   const raw = record(value);
   const title = text(raw.title);
@@ -531,7 +553,7 @@ function toEvent(value: unknown): EventSummary | null {
 
 /** Etkinlik arama (Event, oturum ister): yalnız açık (bitmemiş, iptal edilmemiş) etkinlikler döner. */
 export async function searchEvents(q: string, signal?: AbortSignal): Promise<EventSummary[]> {
-  const query = new URLSearchParams({ size: "10" });
+  const query = new URLSearchParams({ size: String(LIMITS.eventSearchSize) });
   if (q.trim()) query.set("q", q.trim());
   const response = record(
     await apiRequest<unknown>(`/api/v1/event/events?${query}`, { signal, cache: "no-store", headers: { Accept: "application/json" } })

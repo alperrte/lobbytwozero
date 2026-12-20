@@ -25,6 +25,12 @@ import com.ltz.content.domain.enums.ContentType;
  * Akış sorgusu parametrik SQL ile yazılır (filtreler isteğe bağlı olduğundan WHERE koşulları dinamik eklenir; hiçbir kullanıcı
  * girdisi SQL metnine birleştirilmez, hepsi bağlı parametredir). Gösterilecek çeviri, istenen dil varsa o, yoksa içeriğin ilk
  * dilidir. Arama (ILIKE benzeri "içerir"), içeriğin herhangi bir dilindeki başlık, özet ve gövdede yapılır.
+ *
+ * <p>İki liste vardır: herkese açık akış ({@link #find}, yalnız yayımlanmış içerik, {@code published_at} sırası) ve yönetim
+ * listesi ({@link #findManaged}, silinmemiş her durum, {@code created_at} sırası). İkisi de keyset sayfalama kullanır:
+ * {@code (sıralama_zamanı, id) < (imleç_zamanı, imleç_id)} satır karşılaştırması, aynı zamanlı kayıtlarda bile kayıt atlamadan
+ * ve tekrarlamadan sonraki sayfayı verir; OFFSET ve COUNT yoktur. Yönetim listesinde imleçteki {@code publishedAt} alanı
+ * yayınlanma değil oluşturulma zamanını taşır ({@code ManagedCriteria.after}).
  */
 @Repository
 public class JdbcContentFeed implements ContentFeedPort {
@@ -45,6 +51,7 @@ public class JdbcContentFeed implements ContentFeedPort {
 			    c.default_locale)
 			""";
 
+	/** Kart için okunan sütunlar: içerik alanları ve gösterilecek çevirinin dili, başlığı, özeti ({@code t} takma adı). */
 	private static final String CARD_COLUMNS = "c.id, c.author_id, c.type, c.game_id, c.featured, c.published_at, "
 			+ "c.event_id, c.campaign_starts_at, c.campaign_ends_at, t.locale, t.title, t.summary";
 
@@ -57,6 +64,11 @@ public class JdbcContentFeed implements ContentFeedPort {
 		this.jdbc = jdbc;
 	}
 
+	/**
+	 * Herkese açık akış: yalnız YAYIMLANMIŞ ve soft-delete edilmemiş içerik. Taslak, kaldırılmış ve silinmiş içerik hiçbir
+	 * filtreyle bu listeye giremez. İsteğe bağlı filtreler (tür, oyun, öne çıkan, tarih aralığı, kategori, arama, etkinlik/kampanya)
+	 * yalnız doluysa WHERE'e eklenir; hepsi bağlı parametredir. Sıra yeniden eskiye ({@code published_at desc, id desc}).
+	 */
 	@Override
 	public List<Card> find(Criteria criteria) {
 		StringBuilder sql = new StringBuilder("select " + CARD_COLUMNS + " from contents c " + SHOWN_TRANSLATION
@@ -101,6 +113,7 @@ public class JdbcContentFeed implements ContentFeedPort {
 			params.put("q", criteria.searchPattern());
 		}
 		appendLinkedFilters(sql, params, criteria.linked());
+		// Keyset: imleçten DAHA ESKİ kayıtlar; (zaman, id) çifti eşit zamanlı kayıtlarda sırayı belirsiz bırakmaz.
 		if (criteria.after() != null) {
 			sql.append(" and (c.published_at, c.id) < (:afterAt, :afterId)");
 			params.put("afterAt", utc(criteria.after().publishedAt()));
@@ -112,6 +125,11 @@ public class JdbcContentFeed implements ContentFeedPort {
 		return statement(sql, params).query(JdbcContentFeed::toCard).list();
 	}
 
+	/**
+	 * Yönetim listesi (yazarın kendi içeriği ya da moderatör görünümü): soft-delete edilmemiş her durumdaki içerik; durum, tür
+	 * ve yazar filtreleri isteğe bağlıdır. Sıra {@code created_at desc, id desc}; keyset koşulu da oluşturulma zamanına göredir
+	 * (taslakta {@code published_at} boş olabileceği için yayınlanma zamanına göre sıralanamaz).
+	 */
 	@Override
 	public List<ManagedCard> findManaged(ManagedCriteria criteria) {
 		StringBuilder sql = new StringBuilder("select " + CARD_COLUMNS
@@ -133,6 +151,7 @@ public class JdbcContentFeed implements ContentFeedPort {
 		}
 		if (criteria.after() != null) {
 			sql.append(" and (c.created_at, c.id) < (:afterAt, :afterId)");
+			// Bu listede imleçteki "publishedAt" alanı oluşturulma zamanını taşır.
 			params.put("afterAt", utc(criteria.after().publishedAt()));
 			params.put("afterId", criteria.after().id());
 		}
@@ -160,6 +179,7 @@ public class JdbcContentFeed implements ContentFeedPort {
 		params.put("now", utc(linked.now()));
 	}
 
+	/** Dinamik SQL'e tüm bağlı parametreleri isimleriyle ekler. */
 	private StatementSpec statement(StringBuilder sql, Map<String, Object> params) {
 		StatementSpec statement = jdbc.sql(sql.toString());
 		for (Map.Entry<String, Object> param : params.entrySet()) {
@@ -168,6 +188,7 @@ public class JdbcContentFeed implements ContentFeedPort {
 		return statement;
 	}
 
+	/** Listedeki içeriklerin kategori kodları tek sorguda (N+1 yok), kategorinin {@code sort_order} sırasıyla. */
 	@Override
 	public Map<UUID, List<String>> categoryCodes(Collection<UUID> contentIds) {
 		if (contentIds.isEmpty()) {
@@ -188,6 +209,10 @@ public class JdbcContentFeed implements ContentFeedPort {
 		return codes;
 	}
 
+	/**
+	 * Her içeriğin kapağı: {@code sort_order} en küçük görsel. {@code distinct on (content_id)} ile içerik başına tek satır alınır;
+	 * görsel baytları okunmaz, yalnız kimlik ve alternatif metinler gelir.
+	 */
 	@Override
 	public Map<UUID, Cover> covers(Collection<UUID> contentIds) {
 		if (contentIds.isEmpty()) {
@@ -223,16 +248,19 @@ public class JdbcContentFeed implements ContentFeedPort {
 				instant(rs, "campaign_ends_at"));
 	}
 
+	/** Yönetim kartı: akış kartı sütunlarına durum, zamanlar ve (varsa) kaldırma bilgisi eklenir. */
 	private static ManagedCard toManagedCard(ResultSet rs, int row) throws SQLException {
 		return new ManagedCard(toCard(rs, row), ContentStatus.valueOf(rs.getString("status")), instant(rs, "created_at"),
 				instant(rs, "updated_at"), instant(rs, "removed_at"), rs.getString("removed_reason"));
 	}
 
+	/** {@code timestamptz} sütununu {@code Instant}'a çevirir; NULL ise null döner. */
 	private static java.time.Instant instant(ResultSet rs, String column) throws SQLException {
 		OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
 		return value == null ? null : value.toInstant();
 	}
 
+	/** Sorgu parametresi için UTC zaman damgası (sütunlar {@code timestamptz}). */
 	private static OffsetDateTime utc(java.time.Instant instant) {
 		return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
 	}

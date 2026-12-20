@@ -25,8 +25,17 @@ public class ContentInteractionGuard {
 		this.contentRepository = contentRepository;
 	}
 
+	/**
+	 * İçeriği satır kilidiyle yükler ve yayımlanmış olduğunu doğrular; çağıranın transaction'ı içinde kullanılır, kilit o
+	 * transaction bitince kalkar.
+	 *
+	 * @throws ContentNotFoundException içerik yoksa ya da çağıran için görünür değilse (404)
+	 * @throws InteractionNotAllowedException içerik görünür ama yayımlanmamışsa (sahibin kendi taslağı; 409)
+	 */
 	public Content lockPublished(UUID contentId, UUID userId) {
+		// Önce kilitsiz görünürlük denetimi: başkasının taslağı kilit alınmadan 404 olur, kilit yalnız görebilenlere uygulanır.
 		contentAccess.loadViewable(contentId, userId);
+		// Kilit alındıktan sonra durum yeniden okunur: bu arada kaldırılan ya da silinen içerik etkileşim kabul etmez.
 		Content content = contentRepository.findActiveByIdForUpdate(contentId).orElseThrow(ContentNotFoundException::new);
 		if (!content.isPublished()) {
 			throw new InteractionNotAllowedException();

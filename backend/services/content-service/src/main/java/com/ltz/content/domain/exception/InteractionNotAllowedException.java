@@ -1,6 +1,6 @@
 package com.ltz.content.domain.exception;
 
-/** Oy ve yorum yalnız yayımlanmış içerik için geçerlidir (409). */
+/** Oy, yorum ve rapor yalnız yayımlanmış içerik için geçerlidir; {@code GlobalExceptionHandler} 409 döner. */
 public class InteractionNotAllowedException extends RuntimeException {
 
 	public InteractionNotAllowedException() {

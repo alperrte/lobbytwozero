@@ -11,6 +11,7 @@ import com.ltz.content.domain.enums.ContentStatus;
 import com.ltz.content.domain.enums.ContentType;
 import com.ltz.content.domain.exception.CampaignAdministratorRequiredException;
 import com.ltz.content.domain.exception.ContentAccessDeniedException;
+import com.ltz.content.domain.exception.ContentNotEditableException;
 import com.ltz.content.domain.exception.ContentNotFoundException;
 import com.ltz.content.domain.exception.OfficialAnnouncementForbiddenException;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
@@ -20,6 +21,9 @@ import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
  * her {@code ADMIN} görür ve yönetir (kurumsal içerik). Başkasının haber ya da kullanıcı içeriğinde yönetici rolü hiçbir ek
  * hak vermez. Yetkisiz kullanıcıya (misafir dahil) yayımlanmamış içeriğin varlığı sızdırılmaz (404); yayımlanmış içerikte
  * başkasının içeriğini değiştirme girişimi 403'tür. Her zaman sunucu tarafında, doğrulanmış kimlikle denetlenir (IDOR).
+ *
+ * <p>Bütün servisler içeriği önce buradan yükler; böylece "kim bu içeriği görebilir/değiştirebilir" kararı tek yerde
+ * verilir. {@code ...ForUpdate} yükleyicileri satır kilidi alır ve yalnız çağıranın transaction'ı içinde anlamlıdır.
  */
 @Component
 public class ContentAccess {
@@ -32,11 +36,20 @@ public class ContentAccess {
 		this.currentUser = currentUser;
 	}
 
+	/**
+	 * Silinmemiş içeriği kilitsiz yükler ve çağıranın yönetebildiğini doğrular (okuma + dış servis çağrısı öncesi ön denetim).
+	 *
+	 * @throws ContentNotFoundException içerik yoksa ya da yönetemeyen kullanıcı için yayımlanmamışsa (varlık sızdırılmaz)
+	 * @throws ContentAccessDeniedException yayımlanmış içeriği yönetemeyen kullanıcı için
+	 */
 	public Content loadManageable(UUID contentId, UUID userId) {
 		return requireManageable(contentRepository.findByIdAndDeletedAtIsNull(contentId), userId);
 	}
 
-	/** Eşzamanlı işlemleri sıraya sokmak için satır kilidiyle yükler. */
+	/**
+	 * {@link #loadManageable} ile aynı yetki denetimi; fark, satır kilidiyle ({@code PESSIMISTIC_WRITE}) yüklenmesidir:
+	 * aynı içeriğe eşzamanlı yazan işlemler sıraya girer. Yalnız çağıranın transaction'ında kullanılır.
+	 */
 	public Content loadManageableForUpdate(UUID contentId, UUID userId) {
 		return requireManageable(contentRepository.findActiveByIdForUpdate(contentId), userId);
 	}
@@ -44,6 +57,8 @@ public class ContentAccess {
 	/**
 	 * Yayımlanmış içeriği herkes (misafir dahil), diğer durumları yalnız yönetebilen görür. {@code viewerId} misafirde
 	 * null'dır.
+	 *
+	 * @throws ContentNotFoundException içerik yoksa ya da görüntüleyen için görünür değilse (404; taslak sızdırılmaz)
 	 */
 	public Content loadViewable(UUID contentId, UUID viewerId) {
 		Content content = contentRepository.findByIdAndDeletedAtIsNull(contentId)
@@ -56,7 +71,10 @@ public class ContentAccess {
 		return content;
 	}
 
-	/** Silinmemiş içeriği sahiplik aramadan yükler (yönetici işlemleri için); yoksa 404. */
+	/**
+	 * Silinmemiş içeriği sahiplik aramadan, satır kilidiyle yükler (yönetici işlemleri için); yoksa 404. Yetki denetimi
+	 * çağıranın işidir (ör. öne çıkarma yalnız {@code ADMIN} olduğundan rol denetimi serviste yapılır).
+	 */
 	public Content loadActiveForUpdate(UUID contentId) {
 		return contentRepository.findActiveByIdForUpdate(contentId).orElseThrow(ContentNotFoundException::new);
 	}
@@ -83,11 +101,29 @@ public class ContentAccess {
 		}
 	}
 
+	/**
+	 * Düzenleme için iki denetimin birleşimi: önce rol hakkı ({@link #requireEditRights}), sonra içeriğin durumu. Sıra
+	 * sabittir: rol hakkı yoksa durum denetimine geçilmeden 403 döner. Yalnız taslak ve yayımlanmış içerik düzenlenir; kaldırılmış (REMOVED) ve arşivlenmiş içerik düzenlenemez.
+	 *
+	 * @throws ContentNotEditableException içerik düzenlenebilir durumda değilse (409)
+	 */
+	public static void requireEditable(Content content, boolean admin) {
+		requireEditRights(content, admin);
+		if (!content.isEditableByOwner()) {
+			throw new ContentNotEditableException();
+		}
+	}
+
+	/** İçerik sahibi ya da (yalnız resmî duyuruda) {@code ADMIN} rolündeki kullanıcı içeriği yönetebilir. */
 	private boolean canManage(Content content, UUID userId) {
 		return content.isOwnedBy(userId)
 				|| content.getType() == ContentType.ANNOUNCEMENT && currentUser.hasAdminRole();
 	}
 
+	/**
+	 * Yönetemeyen kullanıcıya hata türü içeriğin durumuna göre seçilir: yayımlanmamış içerik 404 (varlığı gizlenir),
+	 * yayımlanmış içerik herkesçe görülebildiği için 403.
+	 */
 	private Content requireManageable(Optional<Content> found, UUID userId) {
 		Content content = found.orElseThrow(ContentNotFoundException::new);
 		if (canManage(content, userId)) {

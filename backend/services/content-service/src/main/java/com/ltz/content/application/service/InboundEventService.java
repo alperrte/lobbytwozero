@@ -10,10 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ltz.content.api.dto.request.InboundEventRequest;
 import com.ltz.content.api.dto.response.InboundEventResult;
-import com.ltz.content.api.dto.response.InboundEventResult.Outcome;
 import com.ltz.content.application.port.ContentReportPort;
 import com.ltz.content.application.port.InboxPort;
 import com.ltz.content.domain.entity.ContentModerationAction;
+import com.ltz.content.domain.enums.InboundEventOutcome;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.enums.ModeratorRole;
 import com.ltz.content.domain.enums.ReportStatus;
@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  * diye.
  *
  * <p>Yük sözleşmesi (admin-service ile ortak, bkz. docs/api.md → CONTENT → İç olay girişi): {@code targetType} haber için
- * {@code CONTENT}, haber yorumu için {@code NEWS_COMMENT} (2026-12-20),
+ * {@code CONTENT}, haber yorumu için {@code NEWS_COMMENT},
  * {@code targetId}, {@code action} ({@code REMOVE} | {@code RESTORE} | {@code DISMISS}); {@code REMOVE}/{@code RESTORE} için
  * ayrıca {@code moderatorId}, {@code moderatorRole} (kararı veren kullanıcının admin-service tarafından doğrulanmış
  * rolü: {@code MODERATOR} | {@code ADMIN}) ve {@code reason} zorunludur, {@code reportId} isteğe bağlıdır. Rol eksik ya da
@@ -47,6 +47,10 @@ public class InboundEventService {
 	static final String CONTENT_TARGET = "CONTENT";
 	static final String COMMENT_TARGET = "NEWS_COMMENT";
 	static final String DISMISS = "DISMISS";
+
+	/** Gerekçe uzunluğu hatası; üst sınır {@link ContentModerationAction#REASON_MAX_LENGTH}'ten kurulur (500). */
+	private static final String MODERATOR_AND_REASON_REQUIRED = "moderatorId and a reason of 1-"
+			+ ContentModerationAction.REASON_MAX_LENGTH + " characters are required.";
 
 	private final InboxPort inbox;
 	private final ContentModerationService moderationService;
@@ -64,20 +68,31 @@ public class InboundEventService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Olayı işler. Sonuç {@code IGNORED} (tanınmayan olay türü), {@code DUPLICATE} (olay daha önce işlenmiş) ya da
+	 * {@code PROCESSED}'tir. Inbox kaydı, karar ve rapor kapatma tek transaction'dadır: karar reddedilirse (ör. yetersiz
+	 * yetki) transaction geri alınır ve olay "işlendi" diye kaydedilmez.
+	 *
+	 * @throws InvalidInboundEventException üretici yetkisiz ya da yük geçersizse (400)
+	 * @throws com.ltz.content.domain.exception.InsufficientModerationAuthorityException karar veren rolü içerik için
+	 *         yetersizse (403)
+	 */
 	@Transactional
 	public InboundEventResult handle(InboundEventRequest event) {
 		if (!MODERATION_ACTION_TAKEN.equals(event.eventType())) {
-			return new InboundEventResult(event.eventId(), Outcome.IGNORED);
+			return new InboundEventResult(event.eventId(), InboundEventOutcome.IGNORED);
 		}
 		if (!ADMIN_PRODUCER.equals(event.producer())) {
 			throw new InvalidInboundEventException("The producer is not allowed to publish this event type.");
 		}
 		// Yük ayrıştırması inbox kaydından önce yapılır: geçersiz olay "işlendi" diye kaydedilmez.
 		ModerationPayload payload = parse(event.payload());
+		// Inbox kaydı etkiyle aynı transaction'dadır; yeniden teslim edilen olay burada elenir ve etki ikinci kez uygulanmaz.
 		if (!inbox.markProcessed(event.eventId(), event.eventType(), event.producer())) {
-			return new InboundEventResult(event.eventId(), Outcome.DUPLICATE);
+			return new InboundEventResult(event.eventId(), InboundEventOutcome.DUPLICATE);
 		}
 		boolean comment = COMMENT_TARGET.equals(payload.targetType());
+		// DISMISS içeriği değiştirmez; yalnız raporları kapatır. REMOVE/RESTORE hedef türüne göre ilgili servise gider.
 		if (!DISMISS.equals(payload.action())) {
 			ModerationActionType action = ModerationActionType.valueOf(payload.action());
 			ModeratorRole role = ModeratorRole.valueOf(payload.moderatorRole());
@@ -90,7 +105,7 @@ public class InboundEventService {
 			}
 		}
 		closeReports(comment ? ReportTargetType.NEWS_COMMENT : ReportTargetType.NEWS, payload);
-		return new InboundEventResult(event.eventId(), Outcome.PROCESSED);
+		return new InboundEventResult(event.eventId(), InboundEventOutcome.PROCESSED);
 	}
 
 	/**
@@ -105,6 +120,7 @@ public class InboundEventService {
 		}
 	}
 
+	/** Yükü ayrıştırır ve doğrular; DISMISS dışındaki kararlar için moderatör ve gerekçe de zorunludur. */
 	private ModerationPayload parse(Map<String, Object> raw) {
 		ModerationPayload payload = convert(raw);
 		requireTarget(payload);
@@ -114,6 +130,7 @@ public class InboundEventService {
 		return payload;
 	}
 
+	/** Ham haritayı tipli yüke çevirir; çevrilemeyen yük (ör. geçersiz UUID) 400 olur ve ayrıntı sızdırılmaz. */
 	private ModerationPayload convert(Map<String, Object> raw) {
 		try {
 			return jsonMapper.convertValue(raw, ModerationPayload.class);
@@ -122,6 +139,7 @@ public class InboundEventService {
 		}
 	}
 
+	/** Hedef türü tanınmalı; hedef kimliği ve eylem bulunmalıdır. */
 	private static void requireTarget(ModerationPayload payload) {
 		boolean knownTarget = CONTENT_TARGET.equals(payload.targetType()) || COMMENT_TARGET.equals(payload.targetType());
 		if (!knownTarget || payload.targetId() == null || payload.action() == null) {
@@ -132,13 +150,13 @@ public class InboundEventService {
 
 	/** REMOVE/RESTORE: eylem tanınmalı, karar veren moderatör ve 1-500 karakterlik gerekçe bulunmalı. */
 	private static void requireDecision(ModerationPayload payload) {
-		if (!isDecisionAction(payload.action())) {
+		if (!isNameOf(ModerationActionType.values(), payload.action())) {
 			throw new InvalidInboundEventException("action must be one of REMOVE, RESTORE, DISMISS.");
 		}
 		if (payload.moderatorId() == null || !isValidReason(payload.reason())) {
-			throw new InvalidInboundEventException("moderatorId and a reason of 1-500 characters are required.");
+			throw new InvalidInboundEventException(MODERATOR_AND_REASON_REQUIRED);
 		}
-		if (!isKnownRole(payload.moderatorRole())) {
+		if (!isNameOf(ModeratorRole.values(), payload.moderatorRole())) {
 			throw new InvalidInboundEventException("moderatorRole must be MODERATOR or ADMIN.");
 		}
 	}
@@ -147,18 +165,13 @@ public class InboundEventService {
 		return reason != null && !reason.isBlank() && reason.strip().length() <= ContentModerationAction.REASON_MAX_LENGTH;
 	}
 
-	private static boolean isKnownRole(String role) {
-		for (ModeratorRole known : ModeratorRole.values()) {
-			if (known.name().equals(role)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean isDecisionAction(String action) {
-		for (ModerationActionType type : ModerationActionType.values()) {
-			if (type.name().equals(action)) {
+	/**
+	 * Metin, verilen enum değerlerinden birinin adı mı. {@code valueOf} yerine döngü kullanılır: bilinmeyen ya da null değer
+	 * istisna değil {@code false} döndürür, böylece 400 mesajı kontrollü üretilir.
+	 */
+	private static boolean isNameOf(Enum<?>[] values, String name) {
+		for (Enum<?> value : values) {
+			if (value.name().equals(name)) {
 				return true;
 			}
 		}

@@ -10,6 +10,10 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.content.domain.entity.ContentModerationAction;
 
+/**
+ * Değişmez içerik moderasyon kayıtları (moderatör/yönetici kararları). Yalnız eklenir ve okunur; tek güncelleme, hesap silinirken
+ * karar verenin kimliğinin anonimleştirilmesidir.
+ */
 public interface ContentModerationActionRepository extends JpaRepository<ContentModerationAction, UUID> {
 
 	/** İçeriğin moderasyon geçmişi, en yeni karar önce. */

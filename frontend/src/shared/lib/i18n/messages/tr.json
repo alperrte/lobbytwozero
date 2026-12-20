@@ -3936,17 +3936,8 @@
         "tooLong": "Arama en çok {max} karakter olabilir.",
         "control": "Aramada geçersiz karakter var."
       },
-      "type": "Tür",
       "category": "Kategoriler",
       "allCategories": "Tüm kategoriler",
-      "campaign": {
-        "label": "Kampanya durumu",
-        "all": "Tüm kampanyalar",
-        "ACTIVE": "Geçerli",
-        "UPCOMING": "Yakında",
-        "EXPIRED": "Süresi dolan"
-      },
-      "game": "Oyuna göre filtrele",
       "period": {
         "label": "Tarih",
         "all": "Tüm Zamanlar",
@@ -4032,20 +4023,9 @@
       "report": "Raporla",
       "reportTitle": "Haberi raporla"
     },
-    "moderation": {
-      "title": "Moderasyon geçmişi",
-      "loading": "Geçmiş yükleniyor…",
-      "empty": "Bu içerik için moderasyon kararı yok.",
-      "system": "Sistem",
-      "by": "{actor} ({role})",
-      "action": {
-        "REMOVE": "Kaldırıldı",
-        "RESTORE": "Geri alındı"
-      },
-      "role": {
-        "MODERATOR": "Moderatör",
-        "ADMIN": "Yönetici"
-      }
+    "composer": {
+      "published": "Duyuru yayımlandı.",
+      "openInFeed": "Haberler akışında aç"
     },
     "eventPicker": {
       "label": "Bağlı etkinlik",
@@ -4089,7 +4069,6 @@
       "region": "İçerik önizlemesi",
       "empty": "Yazmaya başladığında içerik burada görünecek.",
       "untitled": "Başlıksız içerik",
-      "images": "{count} görsel",
       "help": "Yayımlandığında Haberler akışında bu şekilde görünecek.",
       "now": "şimdi",
       "officialName": "LTZ Ekibi",
@@ -4124,27 +4103,12 @@
       },
       "viewContent": "İçeriği görüntüle",
       "sections": {
-        "basics": "Temel bilgiler",
-        "basicsNew": "Tür ve içerik dili kaydedildikten sonra değiştirilemez.",
-        "basicsEdit": "Tür ve içerik dili sabittir.",
         "text": "Haber içeriği",
-        "textDescription": "Önce içerik dilindeki alanları doldur; başlık zorunludur. Diğer dil sekmesi isteğe bağlı manuel çeviridir; doldurursan o dilde de aynı yayın kuralları geçerlidir.",
         "images": "Görseller",
-        "imagesDescription": "İlk görsel kapak olarak kullanılır. Görseller kaydettiğinde yüklenir.",
         "classification": "Kategori ve oyun",
         "sources": "Kaynaklar",
-        "sourcesDescription": "Haberin dayandığı kaynakları ekle (en çok {max}). Bağlantılar yalnız https olabilir.",
         "admin": "Yönetici ayarları",
-        "adminDescription": "Bu ayarlar yalnız yöneticilere görünür ve sunucuda da yönetici yetkisi ister.",
-        "imagesHint": "İlk görsel kapak olarak kullanılır. Görseller kaydettiğinde yüklenir."
-      },
-      "type": {
-        "label": "İçerik türü",
-        "NEWS": "Haber",
-        "NEWSHint": "Oyun dünyasından bir gelişmeyi aktar; kaynak eklemen önerilir.",
-        "USER_CONTENT": "Kullanıcı içeriği",
-        "USER_CONTENTHint": "Kendi yazın, rehberin ya da görüşün.",
-        "fixed": "Tür kaydedildikten sonra değiştirilemez."
+        "adminDescription": "Bu ayarlar yalnız yöneticilere görünür ve sunucuda da yönetici yetkisi ister."
       },
       "fields": {
         "title": "Başlık",
@@ -4152,8 +4116,6 @@
         "body": "Haber metni",
         "announcementBody": "Duyuru metni"
       },
-      "titleHint": "Yayın için en az {min}, en çok {max} karakter.",
-      "bodyHint": "Düz metin: boş satır yeni paragraf başlatır; HTML ve Markdown işlenmez. Yayın için en az {min} karakter.",
       "body": {
         "placeholder": "Haberini yaz…"
       },
@@ -4164,13 +4126,11 @@
         "tooShortForPublish": "Yayın için en az {min} karakter gerekli."
       },
       "categories": "Kategoriler",
-      "categoriesHint": "{count} / {max} kategori seçildi (platform, konu ve oyun türü birlikte sayılır).",
       "categoriesTooMany": "En çok {max} kategori seçebilirsin (kampanya bir kategori sayılır).",
       "game": "İlgili oyun",
       "sourceLegend": "{index}. kaynak",
       "sourceTitle": "Kaynak adı",
       "sourceUrl": "Bağlantı",
-      "sourceUrlHint": "İsteğe bağlı. Bağlantı eklersen https:// ile başlamalı.",
       "sourceUrlIssue": {
         "tooLong": "Bağlantı en çok {max} karakter olabilir.",
         "invalidUrl": "Geçerli bir https bağlantısı gir."
@@ -4179,7 +4139,6 @@
       "sourceDateFuture": "Kaynak tarihi gelecekte olamaz.",
       "removeSource": "{index}. kaynağı kaldır",
       "addSource": "Kaynak ekle",
-      "sourcesFull": "En çok {max} kaynak eklenebilir.",
       "imagesRemoved": "{count, plural, one {# görsel kaydedince silinecek.} other {# görsel kaydedince silinecek.}}",
       "undoRemove": "Geri al",
       "campaign": {
@@ -4239,7 +4198,6 @@
       "draftRestored": "Kaydettiğin son taslak yüklendi. Kaydetmediğin değişiklikler saklanmaz.",
       "draftSaved": "Taslak kaydedildi.",
       "draftUpToDate": "Taslak güncel.",
-      "bodyHintWithImage": "Geçerli bir görsel eklediğin için metin zorunlu değil.",
       "categoriesPlaceholder": "Kategori seç",
       "createDraft": "Taslak oluştur",
       "deleteDraft": "Taslağı sil",
@@ -4305,7 +4263,6 @@
       "signInHint": "Yorum yazmak için giriş yapmalısın.",
       "closed": "Bu içerik yoruma açık değil.",
       "loading": "Yorumlar yükleniyor…",
-      "empty": "Henüz yorum yok. İlk yorumu sen yaz.",
       "reply": "Yanıtla",
       "delete": "Sil",
       "moderatorRemove": "Kaldır",

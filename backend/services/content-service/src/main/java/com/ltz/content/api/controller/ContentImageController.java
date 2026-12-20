@@ -23,6 +23,10 @@ import com.ltz.content.api.dto.response.ContentImageContent;
 import com.ltz.content.api.dto.response.ContentImageResponse;
 import com.ltz.content.application.service.ContentImageService;
 
+/**
+ * İçerik görselleri (CONT-14): yükleme ve silme yalnız içeriği yönetebilene (yazar, resmî duyuruda ayrıca ADMIN), okuma
+ * yayımlanmış içerik için herkese açıktır.
+ */
 @RestController
 @RequestMapping("/api/v1/content/contents/{contentId}/images")
 public class ContentImageController {
@@ -33,6 +37,10 @@ public class ContentImageController {
 		this.imageService = imageService;
 	}
 
+	/**
+	 * Görsel yükler (201, multipart). Yalnız sahibi; dosya türü ve ölçüsü istemciye değil sunucudaki doğrulamaya
+	 * ({@code ImageSanitizer}) bağlıdır. Saatlik yükleme sınırı {@code WriteRateLimitInterceptor}'dadır.
+	 */
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@ResponseStatus(HttpStatus.CREATED)
 	public ContentImageResponse addImage(@PathVariable UUID contentId, @RequestPart("file") MultipartFile file,
@@ -59,6 +67,7 @@ public class ContentImageController {
 				.body(image.content());
 	}
 
+	/** Görseli siler (204). Yalnız sahibi; yayımlanmış içerikte son görselin silinmesi yayın kurallarını bozuyorsa 422. */
 	@DeleteMapping("/{imageId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteImage(@PathVariable UUID contentId, @PathVariable UUID imageId) {

@@ -19,19 +19,24 @@ import com.ltz.content.domain.exception.AuthenticationRequiredException;
 @Component
 public class SecurityContextCurrentUser implements CurrentUserPort {
 
+	/**
+	 * Oturumdaki hesap kimliği. JWT ile doğrulanmış kimlik yoksa ya da {@code sub} UUID değilse
+	 * {@link AuthenticationRequiredException} (401) fırlatır.
+	 */
 	@Override
 	public UUID requireUserId() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication) || !authentication.isAuthenticated()) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException();
 		}
 		try {
 			return UUID.fromString(jwtAuthentication.getToken().getSubject());
 		} catch (IllegalArgumentException | NullPointerException _) {
-			throw new AuthenticationRequiredException("Authentication is required.");
+			throw new AuthenticationRequiredException();
 		}
 	}
 
+	/** Herkese açık uçlar için: oturum yoksa boş döner; oturum varsa kimliği {@link #requireUserId()} ile çözer. */
 	@Override
 	public Optional<UUID> findUserId() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -56,6 +61,7 @@ public class SecurityContextCurrentUser implements CurrentUserPort {
 		return hasRole(TokenClaims.CONTENT_CREATOR_ROLE);
 	}
 
+	/** Doğrulanmış JWT'nin {@code roles} listesinde rol var mı; oturum ya da liste yoksa false (öneksiz ad, {@code ROLE_} yok). */
 	private static boolean hasRole(String role) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication) || !authentication.isAuthenticated()) {

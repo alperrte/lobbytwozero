@@ -23,11 +23,16 @@ public class RoutingEventDelivery implements EventDeliveryPort {
 		this.admin = admin;
 	}
 
+	/** İki alıcı da hazırsa true; ikisi aynı Auth istemcisini paylaştığından pratikte tek anahtara bağlıdır. */
 	@Override
 	public boolean isConfigured() {
 		return notification.isConfigured() && admin.isConfigured();
 	}
 
+	/**
+	 * Olay türüne göre alıcıyı seçer: rapor olayı admin-service'e, diğer her tür notification-service'e gider. Bilinmeyen
+	 * türler buraya gelmeden {@code OutboxDispatcher} tarafından elenir.
+	 */
 	@Override
 	public void deliver(Envelope envelope) {
 		if (ContentReportService.EVENT_CONTENT_REPORTED.equals(envelope.eventType())) {

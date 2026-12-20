@@ -32,17 +32,26 @@ public class EventServiceClient implements EventCatalogPort {
 
 	/** Bağlanabilir durumlar; event-service bugün süresi geçen etkinliğin durumunu değiştirmediği için bitiş de denetlenir. */
 	private static final Set<String> OPEN_STATUSES = Set.of("PLANNED", "ACTIVE");
+	/** event-service'in bildiği tüm durumlar; bunun dışındaki değer sözleşme dışı yanıt sayılır. */
 	private static final Set<String> KNOWN_STATUSES = Set.of("PLANNED", "ACTIVE", "COMPLETED", "CANCELLED");
 
 	private final RestClient restClient;
 	private final Clock clock;
 
+	/** Adres {@code ltz.clients.event-service.url} ile gelir; zaman aşımı ve yönlendirme ayarı {@code spring.http.clients.*}'tur. */
 	public EventServiceClient(RestClient.Builder builder, @Value("${ltz.clients.event-service.url}") String baseUrl,
 			Clock clock) {
 		this.restClient = builder.baseUrl(baseUrl).build();
 		this.clock = clock;
 	}
 
+	/**
+	 * Etkinlik bağlanabilir mi: var, durumu PLANNED/ACTIVE ve bitişi henüz geçmemiş.
+	 *
+	 * <p>404 "bağlanamaz" demektir ({@code false}); diğer her hata (401/403 dahil, bağlantı hatası, bozuk ya da tanınmayan
+	 * yanıt) {@link EventCatalogUnavailableException} fırlatır, yani doğrulanamayan bağlantı kaydedilmez. İstek kullanıcı
+	 * oturumu dışında çağrılırsa {@link AuthenticationRequiredException} fırlar.
+	 */
 	@Override
 	public boolean isLinkable(UUID eventId) {
 		String bearer = "Bearer " + currentAccessToken();
@@ -58,6 +67,7 @@ public class EventServiceClient implements EventCatalogPort {
 		} catch (RestClientException exception) {
 			throw new EventCatalogUnavailableException(exception);
 		}
+		// Yanıt beklenen etkinliği taşımıyorsa ya da alanlar eksik/tanınmıyorsa "yok" değil "doğrulanamadı" sayılır.
 		if (event == null || !eventId.equals(event.id()) || event.endsAt() == null || event.status() == null
 				|| !KNOWN_STATUSES.contains(event.status())) {
 			throw new EventCatalogUnavailableException(new IllegalStateException("Unexpected event response"));
@@ -65,10 +75,11 @@ public class EventServiceClient implements EventCatalogPort {
 		return OPEN_STATUSES.contains(event.status()) && event.endsAt().isAfter(Instant.now(clock));
 	}
 
+	/** Geçerli isteğin kullanıcı access token'ı; JWT ile kimlik doğrulanmamışsa {@link AuthenticationRequiredException}. */
 	private static String currentAccessToken() {
 		if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken authentication) {
 			return authentication.getToken().getTokenValue();
 		}
-		throw new AuthenticationRequiredException("Authentication is required.");
+		throw new AuthenticationRequiredException();
 	}
 }

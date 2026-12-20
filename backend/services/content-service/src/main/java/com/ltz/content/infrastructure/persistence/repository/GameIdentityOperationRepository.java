@@ -22,40 +22,57 @@ public class GameIdentityOperationRepository {
 
 	public GameIdentityOperationRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-	/** Bu transaction'daki kilit beklemelerini sınırlar; HTTP açıkken süresiz kilit bekleyişi olmaz. */
+	/**
+	 * Bu transaction'daki kilit beklemelerini 2 sn ile sınırlar ({@code set_config('lock_timeout', .., true)}; üçüncü parametre
+	 * {@code true} ayarı yalnız mevcut transaction'a yerel yapar). Süre dolarsa PostgreSQL hata verir; HTTP açıkken süresiz kilit
+	 * bekleyişi olmaz. Kilitlerden önce çağrılmalıdır.
+	 */
 	public void limitLockWait() {
 		jdbc.queryForObject("SELECT set_config('lock_timeout', '2000ms', true)", String.class);
 	}
 
+	/** Aynı operasyon kimliğinin eşzamanlı istekleri için özel advisory kilit (transaction sonunda kalkar). */
 	public void lockOperation(UUID operationId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, "ltz.game-identity.operation:" + operationId);
 	}
 
+	/** Oyun için özel advisory kilit: hazırlama sayım yaparken yeni referans yazan yolları (paylaşımlı kilit) bekletir. */
 	public void lockGameExclusive(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
+	/**
+	 * Oyun için paylaşımlı advisory kilit: yeni referans yazan yollar birbirini beklemez, yalnız hazırlamayı (özel kilit) bekler.
+	 */
 	public void lockGameShared(UUID gameId) {
 		jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))::text", String.class, gameKey(gameId));
 	}
 
+	/** Oyun kilidinin anahtar metni; {@code hashtextextended} bunu 64 bitlik advisory kilit numarasına çevirir. */
 	private static String gameKey(UUID gameId) { return "ltz.game-identity.game:" + gameId; }
 
+	/** Kayıtlı operasyonu getirir (yoksa boş). */
 	public Optional<Stored> find(UUID operationId) {
 		return jdbc.query("SELECT " + COLUMNS + " FROM game_identity_operations WHERE operation_id = ?",
 				(rs, _) -> map(rs), operationId).stream().findFirst();
 	}
 
+	/** Operasyonun değişmez kapsamı: tür (REASSIGN/SPLIT) ile kaynak ve hedef oyun. */
 	public record Scope(String kind, UUID sourceGameId, UUID targetGameId) { }
 
-    public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
-            long sourceReferences, long targetReferences) {
+	/**
+	 * Operasyon kaydını ekler. {@code sourceReferences}/{@code targetReferences}, hazırlama anında sayılan referans sayılarıdır;
+	 * REJECTED kayıtlar da (engel koymadan) saklanır; aynı operasyon kimliğiyle gelen tekrar istek kayıtlı sonucu alır.
+	 */
+	public void insert(UUID operationId, Scope scope, String state, String rejectReason, Integer decisionVersion,
+			long sourceReferences, long targetReferences) {
 		jdbc.update("INSERT INTO game_identity_operations (operation_id, kind, source_game_id, target_game_id, state, reject_reason,"
 				+ " decision_version, source_references, target_references) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				operationId, scope.kind(), scope.sourceGameId(), scope.targetGameId(), state, rejectReason, decisionVersion,
-                sourceReferences, targetReferences);
+				sourceReferences, targetReferences);
 	}
 
+	/** Game'in kesin kararını yazar (COMMITTED/ABORTED); {@code version} ve {@code updated_at} birlikte güncellenir. */
 	public void decide(UUID operationId, String state, int decisionVersion) {
 		jdbc.update("UPDATE game_identity_operations SET state = ?, decision_version = ?, updated_at = clock_timestamp(),"
 				+ " version = version + 1 WHERE operation_id = ?", state, decisionVersion, operationId);
@@ -80,6 +97,7 @@ public class GameIdentityOperationRepository {
 				+ " ORDER BY updated_at, operation_id LIMIT ?", (rs, _) -> map(rs), Timestamp.from(threshold), limit);
 	}
 
+	/** Satırı {@link Stored}'a çevirir; {@code decision_version} NULL olabilir (karar henüz yok). */
 	private static Stored map(java.sql.ResultSet rs) throws java.sql.SQLException {
 		int version = rs.getInt("decision_version");
 		Integer decisionVersion = rs.wasNull() ? null : version;
@@ -88,6 +106,7 @@ public class GameIdentityOperationRepository {
 				decisionVersion, rs.getLong("source_references"), rs.getLong("target_references"));
 	}
 
+	/** Kayıtlı operasyon satırı; {@code decisionVersion} karar verilene kadar null'dır. */
 	public record Stored(UUID operationId, String kind, UUID sourceGameId, UUID targetGameId, String state, String rejectReason,
 			Integer decisionVersion, long sourceReferences, long targetReferences) { }
 }
