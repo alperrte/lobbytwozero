@@ -11,10 +11,12 @@ export const EMPTY_FILTERS: FeedFilters = { q: "", categories: [], gameId: "", p
 
 const PERIODS: readonly DatePeriod[] = ["day", "week", "month", "year"];
 const CATEGORY_CODE = /^[A-Z][A-Z0-9_]{0,31}$/;
+/** Dönem süzgeci geriye kaç saat bakar (ay 30, yıl 365 gün sayılır). */
 const HOURS: Record<Exclude<DatePeriod, "">, number> = { day: 24, week: 24 * 7, month: 24 * 30, year: 24 * 365 };
+const MS_PER_HOUR = 3_600_000;
 /** Sunucu sınırı (`ContentFeedRequest.categories` ve `matchGameIds` en çok 10). */
 export const MAX_FILTER_CATEGORIES = 10;
-export const MAX_MATCH_GAMES = 10;
+const MAX_MATCH_GAMES = 10;
 
 type Params = { get(name: string): string | null; getAll?(name: string): string[] };
 
@@ -26,6 +28,7 @@ function categoriesOf(params: Params): string[] {
   return [...new Set(codes)].slice(0, MAX_FILTER_CATEGORIES);
 }
 
+/** URL query'sinden süzgeç okur; geçersiz parçalar boşa düşer (sayfa adresi elle bozulsa da akış açılır). */
 export function parseFilters(params: Params): FeedFilters {
   const q = (params.get("q") ?? "").slice(0, LIMITS.searchMax);
   const gameId = params.get("game") ?? "";
@@ -52,6 +55,7 @@ export function filtersToSearch(filters: FeedFilters): Record<string, string> {
   return Object.fromEntries(entries.filter(([, value]) => value !== ""));
 }
 
+/** En az bir süzgeç etkin mi (yalnız boşluktan oluşan arama metni etkin sayılmaz). */
 export function hasActiveFilters(filters: FeedFilters): boolean {
   return Object.keys(filtersToSearch(filters)).length > 0;
 }
@@ -64,7 +68,7 @@ export function periodStart(period: DatePeriod, now: Date = new Date()): string 
   if (!period) return null;
   const anchor = new Date(now);
   anchor.setMinutes(0, 0, 0);
-  return new Date(anchor.getTime() - HOURS[period] * 3_600_000).toISOString();
+  return new Date(anchor.getTime() - HOURS[period] * MS_PER_HOUR).toISOString();
 }
 
 /**

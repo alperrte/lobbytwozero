@@ -6,18 +6,25 @@ import { Icon } from "@/shared/components/ui/icons";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { usePagedList } from "../hooks/use-paged-list";
 import { useViewer } from "../hooks/use-viewer";
+import { LIMITS } from "../schemas/content.schema";
 import { fetchFeed } from "../services/content-api";
 import type { ContentCard, ContentLocale } from "../types/content.types";
 import { DateText, LoadMore } from "./content-ui";
 
-/** Resmî duyurular yalnız Content akışından gelir; yayın zamanına göre sıralama sunucuda yapılır. */
+/**
+ * Haber akışının yanındaki "Resmî duyurular" paneli. Duyurular yalnız Content akışından gelir (`type=ANNOUNCEMENT`); yayın
+ * zamanına göre sıralama sunucuda yapılır, ilk sayfada `announcementPageSize` kayıt vardır ve "daha fazla" ile devam eder.
+ * Yeni duyuru düğmesi yalnız yöneticiye görünür (arayüz ipucu; yetki content-service'tedir). Dar ekranda panel kapalı başlar ve
+ * başlıktaki düğmeyle açılır; geniş ekranda her zaman açıktır.
+ */
 export function OfficialAnnouncementsPanel() {
   const t = useTranslations("Content.officialPanel");
   const locale = useLocale() as ContentLocale;
   const viewer = useViewer();
+  // Yalnız dar ekranda anlamlı: geniş ekranda panel `lg:block` ile her zaman görünür.
   const [mobileOpen, setMobileOpen] = useState(false);
   const list = usePagedList<ContentCard>(`official:${locale}`, (cursor, signal) => {
-    const query = new URLSearchParams({ type: "ANNOUNCEMENT", locale, limit: "5" });
+    const query = new URLSearchParams({ type: "ANNOUNCEMENT", locale, limit: String(LIMITS.announcementPageSize) });
     if (cursor) query.set("cursor", cursor);
     return fetchFeed(query, signal);
   });

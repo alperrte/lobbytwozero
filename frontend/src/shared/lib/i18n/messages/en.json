@@ -3936,17 +3936,8 @@
         "tooLong": "Search can be at most {max} characters.",
         "control": "The search contains invalid characters."
       },
-      "type": "Type",
       "category": "Categories",
       "allCategories": "All categories",
-      "campaign": {
-        "label": "Campaign status",
-        "all": "All campaigns",
-        "ACTIVE": "Active",
-        "UPCOMING": "Upcoming",
-        "EXPIRED": "Expired"
-      },
-      "game": "Filter by game",
       "period": {
         "label": "Date",
         "all": "All time",
@@ -4032,20 +4023,9 @@
       "report": "Report",
       "reportTitle": "Report news"
     },
-    "moderation": {
-      "title": "Moderation history",
-      "loading": "Loading history…",
-      "empty": "No moderation decisions for this content.",
-      "system": "System",
-      "by": "{actor} ({role})",
-      "action": {
-        "REMOVE": "Removed",
-        "RESTORE": "Restored"
-      },
-      "role": {
-        "MODERATOR": "Moderator",
-        "ADMIN": "Admin"
-      }
+    "composer": {
+      "published": "Announcement published.",
+      "openInFeed": "Open in the news feed"
     },
     "eventPicker": {
       "label": "Linked event",
@@ -4089,7 +4069,6 @@
       "region": "Content preview",
       "empty": "Your content will appear here as you write.",
       "untitled": "Untitled content",
-      "images": "{count} images",
       "help": "This is how it will appear in the News feed once published.",
       "now": "now",
       "officialName": "LTZ Team",
@@ -4124,27 +4103,12 @@
       },
       "viewContent": "View content",
       "sections": {
-        "basics": "Basics",
-        "basicsNew": "Type and content language cannot be changed after saving.",
-        "basicsEdit": "Type and content language are fixed.",
         "text": "News content",
-        "textDescription": "Fill in the fields in the content language first; a title is required. The other language tab is an optional manual translation; if you fill it in, the same publishing rules apply to it.",
         "images": "Images",
-        "imagesDescription": "The first image is used as the cover. Images upload when you save.",
         "classification": "Category and game",
         "sources": "Sources",
-        "sourcesDescription": "Add the sources the story is based on (up to {max}). Links must use https.",
         "admin": "Admin settings",
-        "adminDescription": "These settings are only visible to admins and also require admin rights on the server.",
-        "imagesHint": "The first image is used as the cover. Images are uploaded when you save."
-      },
-      "type": {
-        "label": "Content type",
-        "NEWS": "News",
-        "NEWSHint": "Report a development from the gaming world; adding sources is recommended.",
-        "USER_CONTENT": "User content",
-        "USER_CONTENTHint": "Your own article, guide or opinion.",
-        "fixed": "The type cannot be changed after saving."
+        "adminDescription": "These settings are only visible to admins and also require admin rights on the server."
       },
       "fields": {
         "title": "Title",
@@ -4152,8 +4116,6 @@
         "body": "News text",
         "announcementBody": "Announcement text"
       },
-      "titleHint": "At least {min} characters to publish, at most {max}.",
-      "bodyHint": "Plain text: a blank line starts a new paragraph; HTML and Markdown are not rendered. At least {min} characters to publish.",
       "body": {
         "placeholder": "Write your story…"
       },
@@ -4164,13 +4126,11 @@
         "tooShortForPublish": "At least {min} characters are needed to publish."
       },
       "categories": "Categories",
-      "categoriesHint": "{count} / {max} categories selected (platforms, topics and game genres count together).",
       "categoriesTooMany": "You can choose up to {max} categories (a campaign counts as one).",
       "game": "Related game",
       "sourceLegend": "Source {index}",
       "sourceTitle": "Source name",
       "sourceUrl": "Link",
-      "sourceUrlHint": "Optional. If you add a link, it must start with https://.",
       "sourceUrlIssue": {
         "tooLong": "The link can be at most {max} characters.",
         "invalidUrl": "Enter a valid https link."
@@ -4179,7 +4139,6 @@
       "sourceDateFuture": "The source date cannot be in the future.",
       "removeSource": "Remove source {index}",
       "addSource": "Add source",
-      "sourcesFull": "Up to {max} sources can be added.",
       "imagesRemoved": "{count, plural, one {# image will be deleted when you save.} other {# images will be deleted when you save.}}",
       "undoRemove": "Undo",
       "campaign": {
@@ -4239,7 +4198,6 @@
       "draftRestored": "Your last saved draft was loaded. Unsaved changes are not kept.",
       "draftSaved": "Draft saved.",
       "draftUpToDate": "Draft is up to date.",
-      "bodyHintWithImage": "Text is optional because you added a valid image.",
       "categoriesPlaceholder": "Choose categories",
       "createDraft": "Create draft",
       "deleteDraft": "Delete draft",
@@ -4305,7 +4263,6 @@
       "signInHint": "You need to sign in to comment.",
       "closed": "This content is not open to comments.",
       "loading": "Loading comments…",
-      "empty": "No comments yet. Be the first to comment.",
       "reply": "Reply",
       "delete": "Delete",
       "moderatorRemove": "Remove",

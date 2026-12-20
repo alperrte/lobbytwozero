@@ -10,12 +10,13 @@ import { cn } from "@/shared/utils/cn";
 import { categoryLabel } from "../hooks/use-card-context";
 import { useGames } from "../hooks/use-directory";
 import { LIMITS, searchIssue } from "../schemas/content.schema";
-import { EMPTY_FILTERS, MAX_FILTER_CATEGORIES, hasActiveFilters } from "../services/content-query";
+import { EMPTY_FILTERS, MAX_FILTER_CATEGORIES } from "../services/content-query";
 import { CATEGORY_KINDS, type Category, type DatePeriod, type FeedFilters } from "../types/content.types";
 
 /** Arama kutusundan sonra filtrelerin uygulanması için bekleme (her tuşta istek atılmaz). */
 export const SEARCH_DEBOUNCE_MS = 400;
 
+// Etkin süzgeç etiketi (oval) ve içindeki kaldırma düğmesi.
 const chipClass =
   "inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-border bg-surface-elevated py-0.5 ps-3 pe-1 text-xs font-semibold text-text-primary";
 const chipButtonClass =
@@ -39,6 +40,7 @@ export function NewsFilterBar({
   const t = useTranslations("Content.filters");
   const locale = useLocale();
   const hintId = useId();
+  // `draft` kutuda yazılan metindir; `applied` en son URL'den gelen arama metnini hatırlar (dış değişimi ayırt etmek için).
   const [draft, setDraft] = useState(filters.q);
   const [applied, setApplied] = useState(filters.q);
   // URL dışarıdan değişirse (geri/ileri, etiket kaldırma, temizle) arama kutusu da eşitlenir.
@@ -48,14 +50,17 @@ export function NewsFilterBar({
   }
   const issue = searchIssue(draft);
 
+  // Arama gecikmeli uygulanır: her tuşta istek atılmaz, geçersiz metin hiç uygulanmaz; yeni tuşta bekleyen zamanlayıcı iptal edilir.
   useEffect(() => {
     if (draft.trim() === filters.q.trim() || issue) return;
     const timer = setTimeout(() => onChange({ ...filters, q: draft.trim() }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, filters, issue, onChange]);
 
+  // Oyun süzgeci yalnız detaydaki bağlantıdan gelir; etikette oyunun adı için tek kart okunur.
   const games = useGames([filters.gameId || null]);
   const byCode = new Map(categories.map((category) => [category.code, category]));
+  // Kategoriler gruplarıyla listelenir; sınıra ulaşınca seçili olmayanlar devre dışı kalır (sunucu da en çok 10 kabul eder).
   const categoryOptions = CATEGORY_KINDS.flatMap((kind) =>
     categories
       .filter((category) => category.kind === kind)
@@ -76,6 +81,7 @@ export function NewsFilterBar({
   const periodLabel = periodOptions.find((option) => option.value === filters.period)?.label ?? "";
   const game = filters.gameId ? games(filters.gameId) : null;
 
+  // Etkin her süzgeç kaldırılabilir etiket olur; `remove` yalnız o süzgeci temizler.
   const chips: Array<{ key: string; label: string; remove: () => void }> = [];
   if (filters.q) chips.push({ key: "q", label: t("chip.search", { q: filters.q }), remove: () => onChange({ ...filters, q: "" }) });
   for (const code of filters.categories) {
@@ -146,7 +152,8 @@ export function NewsFilterBar({
               </button>
             </span>
           ))}
-          {hasActiveFilters(filters) && chips.length > 1 ? (
+          {/* "Temizle" yalnız birden çok etiket varken anlamlıdır; tek etiket kendi çarpısıyla kaldırılır. */}
+          {chips.length > 1 ? (
             <button
               type="button"
               className={cn("inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold text-brand-text hover:underline", "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus")}

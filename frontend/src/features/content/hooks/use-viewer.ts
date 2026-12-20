@@ -2,15 +2,17 @@
 
 import { useSession } from "@/features/auth";
 
+/** Oturumdan türetilen izleyici özeti; yetki alanları yalnız arayüz ipucudur, karar her zaman content-service'tedir. */
 export type Viewer = {
   status: "loading" | "guest" | "authenticated";
   accountId: string | null;
   /** Yalnız arayüz ipucu (düğmeleri göstermek için). Yetki kararı her zaman content-service'tedir. */
   isAdmin: boolean;
-  /** Moderasyon geçmişini okuyabilir (`MODERATOR` ya da `ADMIN`). */
+  /** Başkasının yorumunu silme düğmesini gösterir (`MODERATOR` ya da `ADMIN`); asıl denetim sunucudadır. */
   canModerate: boolean;
 };
 
+/** Oturum durumunu içerik ekranlarının ihtiyacı olan alanlara indirger; oturum yokken kimlik ve rol alanları boştur. */
 export function useViewer(): Viewer {
   const session = useSession();
   if (session.status !== "authenticated") {

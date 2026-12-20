@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { isAbort } from "../services/content-errors";
 import type { Page } from "../types/content.types";
 
+// `key`, durumun hangi liste anahtarına ait olduğunu söyler: anahtar değişince eski durum görünmez (yarış engeli).
 type ListState<T> = { key: string; items: T[]; nextCursor: string | null; error?: unknown; loadingMore: boolean; moreError?: unknown };
 
 /**
@@ -11,9 +12,11 @@ type ListState<T> = { key: string; items: T[]; nextCursor: string | null; error?
  * istenir (imleç opaktır). Tekrarlayan kimlikler elenir; "daha fazla" isteği tek uçuştur.
  */
 export function usePagedList<T extends { id: string }>(key: string | null, fetchPage: (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>) {
+  // `revision` "yeniden yükle" için anahtara eklenir; `moreController` süren "daha fazla" isteğini iptal edebilmek içindir.
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ListState<T>>();
   const moreController = useRef<AbortController | null>(null);
+  // Her render'daki güncel `fetchPage` ref'e yazılır; ilk yükleme efekti işleve değil yalnız anahtara bağlı kalır.
   const fetchRef = useRef(fetchPage);
   useEffect(() => {
     fetchRef.current = fetchPage;
@@ -22,6 +25,7 @@ export function usePagedList<T extends { id: string }>(key: string | null, fetch
 
   useEffect(() => {
     if (fullKey === null) return;
+    // Temizlikte `active` bayrağı ve iptal, anahtar değişince geç gelen eski yanıtın yeni listeyi ezmesini önler.
     const controller = new AbortController();
     let active = true;
     fetchRef.current(null, controller.signal).then(
@@ -37,8 +41,10 @@ export function usePagedList<T extends { id: string }>(key: string | null, fetch
     };
   }, [fullKey]);
 
+  // Yalnız geçerli anahtara ait durum gösterilir; aksi hâlde `loading` true olur.
   const current = fullKey !== null && state?.key === fullKey ? state : undefined;
 
+  /** Sonraki sayfa: aynı imleç ve filtrelerle tek uçuşlu istek; hata `moreError` olarak kalır, liste bozulmaz. */
   function loadMore() {
     if (!current || current.loadingMore || current.nextCursor === null) return;
     const cursor = current.nextCursor;
@@ -59,6 +65,7 @@ export function usePagedList<T extends { id: string }>(key: string | null, fetch
     );
   }
 
+  // Yerel değişiklik (oy, silme, ekleme) yalnız hâlâ geçerli anahtara uygulanır.
   function mutate(change: (items: T[]) => T[]) {
     setState((previous) => (previous && previous.key === fullKey ? { ...previous, items: change(previous.items) } : previous));
   }
@@ -72,9 +79,11 @@ export function usePagedList<T extends { id: string }>(key: string | null, fetch
     moreError: current?.moreError,
     loadMore,
     reload: () => setRevision((value) => value + 1),
+    /** Tek öğeyi yerinde günceller (sunucu yanıtı geldikten sonra). */
     update: (id: string, change: (item: T) => T) => mutate((items) => items.map((item) => (item.id === id ? change(item) : item))),
     /** Sunucunun kabul ettiği yeni öğeyi listenin sonuna ekler (zaten varsa eklemez). */
     append: (item: T) => mutate((items) => (items.some((existing) => existing.id === item.id) ? items : [...items, item])),
+    /** Öğeyi listeden düşürür (silme başarılı olunca). */
     remove: (id: string) => mutate((items) => items.filter((item) => item.id !== id))
   };
 }
