@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
@@ -44,6 +44,7 @@ export function AccountSecuritySection({ onChanged, linkAnchorId }: { onChanged?
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [closed, setClosed] = useState(false);
+  const closedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,6 +60,11 @@ export function AccountSecuritySection({ onChanged, linkAnchorId }: { onChanged?
     return () => controller.abort();
   }, [attempt]);
 
+  // Paneller kalkınca sayfa kısalır ve mesaj ekranın dışında kalır; görünür alana getirilir.
+  useEffect(() => {
+    if (closed) closedRef.current?.scrollIntoView?.({ block: "center" });
+  }, [closed]);
+
   function reload() {
     setLoaded({ status: "loading" });
     setAttempt((value) => value + 1);
@@ -66,7 +72,7 @@ export function AccountSecuritySection({ onChanged, linkAnchorId }: { onChanged?
 
   if (closed) {
     return (
-      <div className="flex flex-col items-start gap-3">
+      <div ref={closedRef} className="flex flex-col items-start gap-3">
         <p role="status" className="text-sm text-text-primary">{t("relogin")}</p>
         <Link href="/login" className={buttonClass}>{t("goLogin")}</Link>
       </div>
