@@ -31,3 +31,9 @@
 
 - main'deki `NotificationRepository` düzenlemesi (`Draft`, sabit SQL) esas alındı; Community eklemeleri (`CommunityDetails`, `MERGE_UNREAD`, ayrı yorum bildirimi) üzerine yeniden uygulandı.
 - Tüm ekleme cümleleri derleme zamanı sabitlerinden (`ADD_MESSAGE`, `ADD_FRIEND`, `ADD_EVENT`, `ADD_VOTE`, `ADD_COMMENT`) gelir; çalışma anında SQL birleştirilmez (S2077). `addEvent`/`addCommunity` alıcı, aktör, kaynak olay ve zamanı `Origin` kaydıyla alır (S107); bağlama adları sabittir (S1192). Üretilen SQL ve davranış değişmedi; aşağı oy bildirimi kapalı kalır.
+
+## 20 Aralık 2026 — Donanım içerik kaldırma bildirimleri (Alper)
+
+- hardware-service outbox aktarıcısı `ContentRemoved` olayını `/internal/events` ucuna teslim eder; `HARDWARE_REVIEW_REMOVED` ve `DEAL_POST_REMOVED` bildirimleri yazılır (V157).
+- `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` gerekir (moderasyon akışının karar tarafı ayrıca `AUTH_ADMIN_SERVICE_CLIENT_SECRET` ister). auth-service `application.properties` dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi).
+- DEV'de V154–V156 uygulandı. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.

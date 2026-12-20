@@ -26,3 +26,16 @@
 - V163 yalnız CHECK kısıtlarını genişletir (veri ve tablo değişmez). V163 tahsisi `origin/main` ve tüm uzak dallarda kontrol edildi.
 - Testler: `ModerationPersistenceTest` (yorum vakası, aynı kimlikli gönderi/yorum, DISMISS ve yeniden açılma, yanlış durumda 409), `ModerationControllerTest` (yorum raporu, DISMISS kararı, bilinmeyen hedef `IGNORED`), `CommunityModerationDeliveryTest` (yorum reddinin yükü).
 - Ortak yönetim konsolundaki Community → Raporlar bölümü bu kuyruğu (`ModerationQueue`) gösterir; ekran yorum önizlemesini Community `GET /api/v1/community/admin/targets/COMMENT/{id}` ucundan okur.
+
+## 20 Aralık 2026 — Donanım moderasyon hedefleri (Alper)
+
+- hardware-service outbox aktarıcısı raporları ve yerinde verilen kararları admin-service'e, admin-service kararları da hardware-service'e teslim eder (V165).
+- `AUTH_HARDWARE_SERVICE_CLIENT_SECRET` ve `AUTH_ADMIN_SERVICE_CLIENT_SECRET` gerekir. auth-service `application.properties` dosyasına 3 hedef satırı eklendi (Kerem bilgilendirildi).
+- DEV'de V163 ve V164 uygulandı; başlangıç aktarımı 6 bekleyen kampanya raporunu kuyruğa teslim etti. Canlı Playwright E2E (5 senaryo) 2026-12-20'de PASS.
+
+## 20 Aralık 2026 — PR öncesi revizyon (Alper, V166)
+
+- `moderation_target_states` (V166): donanım hedefi başına en yeni uygulanmış HIDE/RESTORE kararı. Vakadan önce gelen `ModerationDecisionApplied` artık `IGNORED` değil `PROCESSED` olur ve saklanır; sırası karışan ya da gecikmiş eski karar etkisizdir. Hedef kilidi her zaman vaka satırından önce alınır.
+- Community davranışı HEAD ile aynı tutuldu: reddedilmiş Community vakası her yeni raporda yeniden açılır ve teslimde her hata geçicidir. `reportedAt` karar zamanı kuralı ve 422 kalıcı ret yalnız donanım hedeflerine uygulanır.
+- `moderation_actions.failure_code`: `FAILED` kararın nedeni (`ATTEMPTS_EXHAUSTED`, `HARDWARE_PRODUCT_INACTIVE`, `TARGET_REJECTED`); vaka listesinde `failureReason` olarak döner. FAILED kayıtlar silinmez.
+- Testler: geçici PostgreSQL ile `ModerationPersistenceTest`, `ModerationControllerTest`, `CommunityModerationDeliveryTest` 34/34 PASS.
