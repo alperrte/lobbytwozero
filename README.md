@@ -236,7 +236,7 @@ LTZ'nin dünyası **mikroservislerden** oluşur. Web istemcisi tüm isteklerini 
 
 Bütün proje tek komutla açılır: 17 backend servisi ve API Gateway, PostgreSQL, Mailpit ve frontend, dev profilinde Docker'da çalışır.
 
-**Gereksinimler:** Git, Node 24.7+ ve Docker Desktop (çalışır durumda; Docker'a en az ~9 GB bellek ayrılmış olmalı, Settings > Resources). Java, Maven veya npm kurmana gerek yok; derleme Docker içinde yapılır.
+**Gereksinimler:** Git, Node 24.7+ ve Docker Desktop (çalışır durumda; Docker'a en az ~8,5 GB bellek ayrılmış olmalı, 10 GB önerilir, Settings > Resources). Java, Maven veya npm kurmana gerek yok; derleme Docker içinde yapılır.
 
 **1. Repoyu indir ve klasörüne gir:**
 

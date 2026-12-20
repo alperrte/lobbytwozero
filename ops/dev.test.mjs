@@ -95,17 +95,18 @@ describe("dev-lib", () => {
     assert.doesNotThrow(() => validateArgs(parseArgs(["--all", "--force"])));
   });
 
-  test("bellek tahmini ve karar: çekirdek 6 servis yeter, 20 servis 7,4 GB'a sığmaz, 9 GB'a sığar", () => {
+  test("bellek tahmini ve karar: çekirdek 6 servis yeter, tüm yığın ~6,7 GB ister, 7,6 GB'a sığmaz, 8 GB'a sığar", () => {
     const gb = 1024 ** 3;
-    assert.equal(estimateMemoryMb(CORE_SERVICES), 1024 + 30 + 4 * 350);
+    assert.equal(estimateMemoryMb(CORE_SERVICES), 768 + 30 + 4 * 330);
     assert.equal(estimateMemoryMb([...CORE_SERVICES, "auth-service"]), estimateMemoryMb(CORE_SERVICES));
-    assert.equal(memoryVerdict({ services: CORE_SERVICES, dockerMemBytes: 7.4 * gb }).ok, true);
-    const all = [...CORE_SERVICES, ...Array.from({ length: 14 }, (_, i) => `servis-${i}-service`)];
-    const verdict = memoryVerdict({ services: all, dockerMemBytes: 7.4 * gb });
+    assert.equal(memoryVerdict({ services: CORE_SERVICES, dockerMemBytes: 4 * gb }).ok, true);
+    const all = [...CORE_SERVICES, "frontend", ...Array.from({ length: 14 }, (_, i) => `servis-${i}-service`)];
+    assert.equal(estimateMemoryMb(all), 768 + 30 + 150 + 18 * 330, "tüm yığın: 18 Java servisi + Postgres + Mailpit + frontend");
+    const verdict = memoryVerdict({ services: all, dockerMemBytes: 7.6 * gb });
     assert.equal(verdict.ok, false);
     assert.ok(verdict.needMb > verdict.haveMb * 0.85);
-    assert.equal(memoryVerdict({ services: all, dockerMemBytes: 9 * gb }).ok, true);
-    assert.equal(estimateMemoryMb([...CORE_SERVICES, "frontend"]), estimateMemoryMb(CORE_SERVICES) + 300, "frontend JVM değil, hafif sayılır");
+    assert.equal(memoryVerdict({ services: all, dockerMemBytes: 8 * gb }).ok, true);
+    assert.equal(estimateMemoryMb([...CORE_SERVICES, "frontend"]), estimateMemoryMb(CORE_SERVICES) + 150, "frontend JVM değil, hafif sayılır");
   });
 });
 describe("derleme grupları ve değişiklik etkisi", () => {
