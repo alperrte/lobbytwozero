@@ -23,6 +23,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import org.springframework.transaction.support.TransactionOperations;
+
+import com.ltz.community.application.port.ImageModeration;
 import com.ltz.community.api.dto.response.PostImageContent;
 import com.ltz.community.api.dto.response.PostImageResponse;
 import com.ltz.community.application.mapper.PostMapper;
@@ -69,12 +72,15 @@ class PostImageServiceTest {
 	@Mock
 	private CurrentUserPort currentUser;
 
+	@Mock
+	private ImageModeration moderation;
 	private PostImageService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new PostImageService(postImageRepository, new PostAccess(postRepository, forumRepository, blockPolicy), imageSanitizer,
-				new PostMapper(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
+				new PostMapper(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC), moderation,
+				TransactionOperations.withoutTransaction());
 	}
 
 	private Post post(UUID authorId, PostStatus status) {
@@ -97,6 +103,16 @@ class PostImageServiceTest {
 	}
 
 	@Test
+	void rejectedImageIsNotStored() {
+		stubOwnerUpload(UUID.randomUUID(), List.of());
+		when(imageSanitizer.sanitize(UPLOAD)).thenReturn(new SanitizedImage(CLEAN, "image/png", 30, 20));
+		var failure = new InvalidImageException(Reason.IMAGE_REJECTED);
+		org.mockito.Mockito.doThrow(failure).when(moderation).check(any(), any());
+		assertThatThrownBy(() -> service.addImage(POST_ID, UPLOAD)).isSameAs(failure);
+		verify(postImageRepository, org.mockito.Mockito.never()).save(any());
+	}
+
+	@Test
 	void addImageStoresSanitizedContentInFirstFreeSlot() {
 		UUID owner = UUID.randomUUID();
 		stubOwnerUpload(owner, List.of(0, 2));
@@ -111,6 +127,7 @@ class PostImageServiceTest {
 
 		ArgumentCaptor<PostImage> saved = ArgumentCaptor.forClass(PostImage.class);
 		verify(postImageRepository).save(saved.capture());
+		verify(moderation).check("image/png", CLEAN);
 		assertThat(saved.getValue().getContent()).isEqualTo(CLEAN);
 		assertThat(saved.getValue().getMimeType()).isEqualTo("image/png");
 		assertThat(saved.getValue().getSortOrder()).isEqualTo(1);

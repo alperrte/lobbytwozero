@@ -39,6 +39,8 @@ type ContentErrorKey =
   | "imageInvalid"
   | "gameUnavailable"
   | "eventNotLinkable"
+  | "imageRejected"
+  | "moderationUnavailable"
   | "unprocessable"
   | "rateLimited"
   | "quotaReached"
@@ -83,6 +85,8 @@ const UNAVAILABLE: Partial<Record<ContentOperation, ContentErrorKey>> = {
  */
 export function errorKeyOf(error: unknown, operation: ContentOperation = "load"): ContentErrorKey {
   if (!(error instanceof ApiHttpError)) return "network";
+  if (error.code === "IMAGE_REJECTED") return "imageRejected";
+  if (error.code === "IMAGE_MODERATION_UNAVAILABLE") return "moderationUnavailable";
   switch (error.status) {
     case 400:
       return "validation";

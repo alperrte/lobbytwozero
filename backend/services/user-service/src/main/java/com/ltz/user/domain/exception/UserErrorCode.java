@@ -18,6 +18,8 @@ public enum UserErrorCode {
     PROFILE_NOT_FOUND(404, "The profile was not found."),
     LINKED_ACCOUNT_NOT_FOUND(404, "The linked account was not found."),
     EVENT_PRODUCER_MISMATCH(400, "The event type does not belong to this producer."),
+    IMAGE_REJECTED(422, "Image rejected by content policy."),
+    IMAGE_MODERATION_UNAVAILABLE(503, "Image moderation unavailable."),
     INVALID_IMAGE(400, "The image is invalid, corrupted or its type does not match its content."),
     INVALID_IMAGE_DIMENSIONS(400, "The image dimensions or frame count are outside the allowed limits."),
     MEDIA_NOT_FOUND(404, "The requested media was not found."),

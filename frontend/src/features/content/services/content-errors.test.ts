@@ -3,6 +3,10 @@ import { ApiHttpError } from "@/shared/lib/api/client";
 import { errorKeyOf, isAbort, retryAfterOf, statusOf } from "./content-errors";
 
 describe("errorKeyOf", () => {
+  it("maps image moderation decisions", () => {
+    expect(errorKeyOf(new ApiHttpError(422, { code: "IMAGE_REJECTED" }))).toBe("imageRejected");
+    expect(errorKeyOf(new ApiHttpError(503, { code: "IMAGE_MODERATION_UNAVAILABLE" }))).toBe("moderationUnavailable");
+  });
   it("ağ hatası ve temel durum kodları", () => {
     expect(errorKeyOf(new TypeError("fetch failed"))).toBe("network");
     expect(errorKeyOf(new ApiHttpError(400))).toBe("validation");

@@ -314,9 +314,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			case EMPTY -> HttpStatus.BAD_REQUEST;
 			case UNSUPPORTED_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 			case TOO_LARGE -> HttpStatus.CONTENT_TOO_LARGE;
-			case CORRUPT, DIMENSIONS_EXCEEDED -> HttpStatus.UNPROCESSABLE_CONTENT;
+			case IMAGE_MODERATION_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+			case IMAGE_REJECTED, CORRUPT, DIMENSIONS_EXCEEDED -> HttpStatus.UNPROCESSABLE_CONTENT;
 		};
-		return ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+		String code = exception.getReason().name();
+		if (code.startsWith("IMAGE_")) {
+			problem.setProperty("code", code);
+		}
+		return problem;
 	}
 
 	/** {@code @Version} çakışması (aynı kayda eşzamanlı yazım): 409, istemci yeniden yükleyip dener. */

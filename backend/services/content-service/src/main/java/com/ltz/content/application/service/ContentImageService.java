@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
+import com.ltz.content.application.port.ImageModeration;
 import com.ltz.content.api.dto.response.ContentImageContent;
 import com.ltz.content.api.dto.response.ContentImageResponse;
 import com.ltz.content.application.mapper.ContentMapper;
@@ -41,12 +42,15 @@ public class ContentImageService {
 	private final TransactionOperations transactions;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
+	private final ImageModeration moderation;
 	private final PublishedContentGuard publishedGuard;
 
 	public ContentImageService(ContentImageRepository imageRepository, ContentAccess contentAccess,
 			ImageSanitizer imageSanitizer, ContentMapper contentMapper, ContentAuditRecorder audit,
 			TransactionOperations transactions, CurrentUserPort currentUser, Clock clock,
-			PublishedContentGuard publishedGuard) {
+			PublishedContentGuard publishedGuard,
+			ImageModeration moderation) {
+		this.moderation = moderation;
 		this.publishedGuard = publishedGuard;
 		this.audit = audit;
 		this.transactions = transactions;
@@ -75,6 +79,7 @@ public class ContentImageService {
 		String english = cleanAltText(altEn);
 		requireRoomForImage(requireEditable(contentAccess.loadManageable(contentId, userId)));
 		SanitizedImage image = imageSanitizer.sanitize(upload);
+		moderation.check(image.mimeType(), image.content());
 		return transactions.execute(status -> {
 			// Görsel işlenirken içerik değişmiş olabilir (silinmiş, kaldırılmış, başka görsel eklenmiş): kilitle yeniden denetle.
 			Content content = requireEditable(contentAccess.loadManageableForUpdate(contentId, userId));

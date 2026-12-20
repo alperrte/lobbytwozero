@@ -10,6 +10,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.transaction.support.TransactionOperations;
+
+import com.ltz.community.application.port.ImageModeration;
 import com.ltz.community.api.dto.response.PostImageContent;
 import com.ltz.community.api.dto.response.PostImageResponse;
 import com.ltz.community.application.mapper.PostMapper;
@@ -37,9 +40,14 @@ public class PostImageService {
 	private final PostMapper postMapper;
 	private final CurrentUserPort currentUser;
 	private final Clock clock;
+	private final ImageModeration moderation;
+	private final TransactionOperations transactions;
 
 	public PostImageService(PostImageRepository postImageRepository, PostAccess postAccess,
-			ImageSanitizer imageSanitizer, PostMapper postMapper, CurrentUserPort currentUser, Clock clock) {
+			ImageSanitizer imageSanitizer, PostMapper postMapper, CurrentUserPort currentUser, Clock clock,
+			ImageModeration moderation, TransactionOperations transactions) {
+		this.moderation = moderation;
+		this.transactions = transactions;
 		this.postImageRepository = postImageRepository;
 		this.postAccess = postAccess;
 		this.imageSanitizer = imageSanitizer;
@@ -52,9 +60,21 @@ public class PostImageService {
 	 * Gönderiye görsel ekler. Gönderi satırı kilitlenir; gönderi düzenlenemezse 409, gönderi başına görsel sınırı dolmuşsa
 	 * 409, görsel geçersizse {@link ImageSanitizer} hataları döner. Yeni görsel ilk boş sıraya yerleşir.
 	 */
-	@Transactional
 	public PostImageResponse addImage(UUID postId, byte[] upload) {
-		Post post = postAccess.loadOwnedForUpdate(postId, currentUser.requireUserId());
+		UUID owner = currentUser.requireUserId();
+		transactions.executeWithoutResult(status -> requireSlots(postId, owner));
+		SanitizedImage image = imageSanitizer.sanitize(upload);
+		moderation.check(image.mimeType(), image.content());
+		return transactions.execute(status -> {
+			List<Integer> usedSlots = requireSlots(postId, owner);
+			PostImage saved = postImageRepository.save(PostImage.attach(postId, image.content(), image.mimeType(),
+					image.width(), image.height(), firstFreeSlot(usedSlots), Instant.now(clock)));
+			return postMapper.toResponse(saved);
+		});
+	}
+
+	private List<Integer> requireSlots(UUID postId, UUID owner) {
+		Post post = postAccess.loadOwnedForUpdate(postId, owner);
 		if (post.getStatus() != PostStatus.VISIBLE || post.isRepost()) {
 			throw new PostNotEditableException();
 		}
@@ -62,10 +82,7 @@ public class PostImageService {
 		if (usedSlots.size() >= PostImage.MAX_IMAGES_PER_POST) {
 			throw new PostImageLimitExceededException(PostImage.MAX_IMAGES_PER_POST);
 		}
-		SanitizedImage image = imageSanitizer.sanitize(upload);
-		PostImage saved = postImageRepository.save(PostImage.attach(postId, image.content(), image.mimeType(),
-				image.width(), image.height(), firstFreeSlot(usedSlots), Instant.now(clock)));
-		return postMapper.toResponse(saved);
+		return usedSlots;
 	}
 
 	/** Görselin baytlarını döndürür; gönderi çağıran için görünür olmalıdır (aksi halde 404), görsel bu gönderiye ait olmalıdır. */

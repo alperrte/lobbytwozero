@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import org.springframework.transaction.support.TransactionOperations;
+import com.ltz.content.application.port.ImageModeration;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.response.ContentImageContent;
 import com.ltz.content.api.dto.response.ContentImageResponse;
@@ -52,10 +53,11 @@ class ContentImageServiceTest {
 	private final ContentRepository contentRepository = mock(ContentRepository.class);
 	private final ContentImageRepository imageRepository = mock(ContentImageRepository.class);
 	private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
+	private final ImageModeration moderation = mock(ImageModeration.class);
 	private final ContentImageService service = new ContentImageService(imageRepository, new ContentAccess(contentRepository, currentUser),
 			new ImageSanitizer(), new ContentMapper(Clock.systemUTC()), mock(ContentAuditRecorder.class),
 			TransactionOperations.withoutTransaction(), currentUser, Clock.fixed(NOW, ZoneOffset.UTC),
-			new PublishedContentGuard(imageRepository, mock(ContentTranslationRepository.class)));
+			new PublishedContentGuard(imageRepository, mock(ContentTranslationRepository.class)), moderation);
 
 	@BeforeEach
 	void stubStorage() {
@@ -86,6 +88,15 @@ class ContentImageServiceTest {
 	// ------------------------------------------------------------------ ekleme
 
 	@Test
+	void rejectedImageIsNotStored() {
+		content(USER, ContentStatus.DRAFT);
+		var failure = new InvalidImageException(com.ltz.content.domain.enums.ImageRejectionReason.IMAGE_REJECTED);
+		org.mockito.Mockito.doThrow(failure).when(moderation).check(any(), any());
+		assertThatThrownBy(() -> service.addImage(CONTENT_ID, TestImages.png(40, 20), null, null)).isSameAs(failure);
+		verify(imageRepository, org.mockito.Mockito.never()).save(any());
+	}
+
+	@Test
 	void ownerAddsAnImageToTheDraftInTheFirstFreeSlot() throws IOException {
 		content(USER, ContentStatus.DRAFT);
 		when(imageRepository.findSortOrdersByContentId(CONTENT_ID)).thenReturn(List.of(0, 2));
@@ -94,6 +105,7 @@ class ContentImageServiceTest {
 
 		ArgumentCaptor<ContentImage> saved = ArgumentCaptor.forClass(ContentImage.class);
 		verify(imageRepository).save(saved.capture());
+		verify(moderation).check("image/png", saved.getValue().getContent());
 		assertThat(saved.getValue().getSortOrder()).isEqualTo(1);
 		assertThat(saved.getValue().getMimeType()).isEqualTo("image/png");
 		assertThat(saved.getValue().getSizeBytes()).isEqualTo(saved.getValue().getContent().length);
