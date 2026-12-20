@@ -1,6 +1,6 @@
 package com.ltz.content.domain.exception;
 
-/** Saatlik rapor sınırı aşıldı (429). */
+/** Kullanıcı saatlik rapor sınırını aştı; {@code GlobalExceptionHandler} 429 ve bir saatlik {@code Retry-After} döner. */
 public class TooManyReportsException extends RuntimeException {
 
 	public TooManyReportsException() {

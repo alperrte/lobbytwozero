@@ -7,7 +7,9 @@ import tr from "@/shared/lib/i18n/messages/tr.json";
 import type { Viewer } from "../hooks/use-viewer";
 import * as api from "../services/content-api";
 import type { ContentDetail } from "../types/content.types";
-import { BodyText, ContentDetailScreen, permissionsFor } from "./content-detail-screen";
+import { permissionsFor } from "../services/content-permissions";
+import { BodyText } from "./body-text";
+import { ContentDetailScreen } from "./content-detail-screen";
 
 const replace = vi.fn();
 let viewer: Viewer = { status: "guest", accountId: null, isAdmin: false, canModerate: false };
@@ -29,7 +31,6 @@ vi.mock("../services/content-api", () => ({
   fetchAuthorCards: vi.fn().mockResolvedValue([]),
   fetchGameCards: vi.fn().mockResolvedValue([]),
   fetchEvent: vi.fn(),
-  fetchModerationHistory: vi.fn().mockResolvedValue([]),
   publishContent: vi.fn(),
   featureContent: vi.fn(),
   unfeatureContent: vi.fn(),
@@ -268,10 +269,9 @@ describe("ContentDetailScreen", () => {
     expect(screen.queryByText("Yorum yok")).not.toBeInTheDocument();
   });
 
-  it("moderatör detayında geçmiş paneli ve isteği bulunmaz", () => {
+  it("moderatör detayında geçmiş paneli bulunmaz", () => {
     viewer = { status: "authenticated", accountId: OTHER, isAdmin: false, canModerate: true };
     renderScreen(detail());
     expect(screen.queryByText("Bu içerik için moderasyon kararı yok.")).not.toBeInTheDocument();
-    expect(api.fetchModerationHistory).not.toHaveBeenCalled();
   });
 });

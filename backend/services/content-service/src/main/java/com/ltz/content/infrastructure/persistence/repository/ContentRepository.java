@@ -16,24 +16,36 @@ import com.ltz.content.domain.enums.ContentType;
 
 import jakarta.persistence.LockModeType;
 
+/**
+ * İçerik (haber, duyuru...) kök kaydının erişimi: silinmemiş içeriği okuma, yazma işlemleri için satır kilidi, yazar bazlı
+ * kota/mükerrer sorguları ve hesap silme toplu güncellemeleri. Toplu güncelleme/silme sorguları kalıcılık bağlamını
+ * temizler ({@code flushAutomatically/clearAutomatically}); bu yüzden aynı transaction'da önceden yüklenmiş nesneler
+ * sorgudan sonra yeniden okunmalıdır.
+ */
 public interface ContentRepository extends JpaRepository<Content, UUID> {
 
 	/** Silinmiş (soft delete) içerik hiçbir okuma yolunda bulunmaz. */
 	Optional<Content> findByIdAndDeletedAtIsNull(UUID id);
 
-	/** Aynı içeriğe eşzamanlı görsel ekleme/silme/silme işlemlerini sıraya sokar. */
+	/**
+	 * İçeriği yazma amacıyla satır kilidiyle ({@code SELECT ... FOR UPDATE}) okur; silinmiş içerik bulunmaz. Aynı içeriğe
+	 * eşzamanlı görsel, üst veri, moderasyon ve oy/yorum işlemlerini sıraya sokar; transaction bitince kilit kalkar.
+	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from Content c where c.id = :id and c.deletedAt is null")
 	Optional<Content> findActiveByIdForUpdate(@Param("id") UUID id);
 
+	/** Yazarın aynı türde, aynı özet (hash) değerli silinmemiş içeriği var mı: yeni içerikte mükerrer kayıt denetimi. */
 	boolean existsByAuthorIdAndTypeAndContentHashAndDeletedAtIsNull(UUID authorId, ContentType type, String contentHash);
 
+	/** Yukarıdakinin güncelleme sürümü: içeriğin kendisi ({@code id}) hariç, aynı özetli başka içerik var mı. */
 	boolean existsByAuthorIdAndTypeAndContentHashAndDeletedAtIsNullAndIdNot(UUID authorId, ContentType type,
 			String contentHash, UUID id);
 
 	/** Silinmiş içerikler de sayılır: sil-yeniden-oluştur döngüsüyle saatlik sınır aşılamaz. */
 	long countByAuthorIdAndCreatedAtAfter(UUID authorId, Instant since);
 
+	/** Yazarın verilen durumdaki silinmemiş içerik sayısı (taslak kotası için). */
 	long countByAuthorIdAndStatusAndDeletedAtIsNull(UUID authorId, ContentStatus status);
 
 	/** Yazarın verilen türdeki en son KAYDEDİLMİŞ (güncellenmiş) taslağı; Haber Paylaş ekranı bunu geri yükler. */

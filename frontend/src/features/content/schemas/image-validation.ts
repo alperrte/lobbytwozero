@@ -5,16 +5,18 @@ import { ACCEPTED_IMAGE_TYPES, LIMITS } from "./content.schema";
  * dosya başına 2 MiB, en çok 6000 px kenar ve 12 milyon piksel, yalnız gerçek içeriği JPEG/PNG olan dosyalar. Sunucu görseli
  * yeniden kodlar ve son kararı verir (413/415/422); bu katman kullanıcıyı yüklemeden önce bilgilendirir.
  */
-export type ImageRejectionReason = "type" | "size" | "empty" | "duplicate" | "count" | "dimensions" | "unreadable";
+type ImageRejectionReason = "type" | "size" | "empty" | "duplicate" | "count" | "dimensions" | "unreadable";
 export type ImageRejection = { name: string; reason: ImageRejectionReason };
 
 /** Yüklenmeyi bekleyen yerel görsel: dosya, önizleme adresi, boyutlar ve yükleme sırasında gönderilecek alternatif metinler. */
 export type PendingImage = { key: string; file: File; url: string; width: number; height: number; altTr: string; altEn: string };
 
+/** Aynı dosyanın ikinci kez eklenmesini yakalamak için ad, boyut ve son değişiklik zamanından türeyen imza. */
 export function fileSignature(file: File): string {
   return `${file.name}|${file.size}|${file.lastModified}`;
 }
 
+/** Genişlik/yükseklik pozitif, kenar `imageSide` ve toplam piksel `imagePixels` sınırı içinde mi (sunucu `ImageSanitizer` sınırlarıyla aynı). */
 export function dimensionsAllowed(width: number, height: number): boolean {
   return width > 0 && height > 0 && width <= LIMITS.imageSide && height <= LIMITS.imageSide && width * height <= LIMITS.imagePixels;
 }
@@ -47,8 +49,10 @@ export function classifyFiles(files: readonly File[], known: ReadonlySet<string>
   return { candidates, rejected };
 }
 
+/** Tarayıcıda çözülmüş görsel: önizleme için geçici nesne adresi ve gerçek piksel boyutları. */
 type DecodedImage = { url: string; width: number; height: number };
 
+/** Dosyayı `Image` ile çözer; okunamayan dosyada nesne adresi bırakılır ve `null` döner (hata fırlatılmaz). */
 function decodeImage(file: File): Promise<DecodedImage | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -62,6 +66,7 @@ function decodeImage(file: File): Promise<DecodedImage | null> {
   });
 }
 
+/** Dosyanın ilk 12 baytı (biçim imzası için yeterli); okunamazsa `null` (bu durumda yalnız çözme denetimi uygulanır). */
 async function readHead(file: File): Promise<Uint8Array | null> {
   try {
     return new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -70,9 +75,14 @@ async function readHead(file: File): Promise<Uint8Array | null> {
   }
 }
 
+/** Bekleyen görsellere kararlı `pending-N` anahtarı vermek için sayaç (liste anahtarı ve silme hedefi). */
 let sequence = 0;
 
-/** Seçilen dosyaları doğrular ve çözer; bir dosyanın reddi diğerlerini etkilemez. */
+/**
+ * Seçilen dosyaları sırayla doğrular ve çözer: önce meta veri denetimi (`classifyFiles`), sonra gerçek biçim imzası, en son
+ * çözme ve boyut sınırı. Bir dosyanın reddi diğerlerini etkilemez. `remoteCount` sunucuda zaten kayıtlı görsel sayısıdır
+ * (6 görsel sınırına dahil). `decode` yalnız testlerde değiştirilir.
+ */
 export async function prepareImages(
   files: readonly File[],
   existing: readonly PendingImage[],
@@ -102,6 +112,7 @@ export async function prepareImages(
   return { added, rejected };
 }
 
+/** Eklenmemiş görselin önizleme nesne adresini serbest bırakır (kaldırma, yükleme sonrası ve bileşen kapanışında). */
 export function releasePendingImage(image: PendingImage): void {
   URL.revokeObjectURL(image.url);
 }

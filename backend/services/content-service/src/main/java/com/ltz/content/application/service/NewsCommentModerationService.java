@@ -11,11 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ltz.content.application.port.ContentInteractionPort;
 import com.ltz.content.application.port.ContentReportPort;
 import com.ltz.content.domain.entity.ContentComment;
-import com.ltz.content.domain.entity.ContentModerationAction;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.enums.ModeratorRole;
 import com.ltz.content.domain.exception.InsufficientModerationAuthorityException;
-import com.ltz.content.domain.exception.InvalidContentRequestException;
 import com.ltz.content.infrastructure.persistence.repository.ContentCommentRepository;
 
 /**
@@ -40,20 +38,30 @@ public class NewsCommentModerationService {
 		this.clock = clock;
 	}
 
-	/** Değişiklik uygulandıysa {@code true}; yorum yoksa ya da durumu karara zaten uygunsa etkisiz ({@code false}). */
+	/**
+	 * Admin-service'in yorum kararını uygular. Karar, yorum durumu, sayaç ve karar kaydı tek transaction'da değişir; olay
+	 * yeniden teslim edilirse durum zaten karara uygun olduğundan ikinci uygulama etkisizdir (idempotent).
+	 *
+	 * @return değişiklik uygulandıysa {@code true}; yorum yoksa ya da durumu karara zaten uygunsa etkisiz ({@code false})
+	 * @throws InsufficientModerationAuthorityException karar veren rol belirtilmemişse (olay işlenmiş sayılmaz)
+	 */
 	@Transactional
 	public boolean applyDecision(UUID commentId, ModerationActionType action, UUID moderatorId, ModeratorRole moderatorRole,
 			String reason, UUID eventId) {
 		if (moderatorRole == null) {
 			throw new InsufficientModerationAuthorityException();
 		}
-		String cleanReason = cleanReason(reason);
+		// Gerekçe, yorum aranmadan önce doğrulanır: geçersiz gerekçeli karar hiçbir satırı değiştirmez.
+		String cleanReason = ModerationReason.clean(reason);
+		// Satır kilidi: aynı yoruma eşzamanlı kaldırma/geri alma kararları ve yazarın silmesi sıraya girer.
 		Optional<ContentComment> found = commentRepository.findByIdForUpdate(commentId);
 		if (found.isEmpty()) {
 			return false;
 		}
 		ContentComment comment = found.get();
 		boolean remove = action == ModerationActionType.REMOVE;
+		// Kaldırma yalnız görünür, geri alma yalnız moderasyonla kaldırılmış yoruma uygulanır; yazarın sildiği yorum
+		// (DELETED) iki durumda da eşleşmez ve geri gelmez.
 		if (remove ? !comment.isVisible() : !comment.isRemoved()) {
 			return false;
 		}
@@ -64,18 +72,10 @@ public class NewsCommentModerationService {
 			comment.restore(now);
 		}
 		commentRepository.save(comment);
+		// Görünür yorum sayacı durumla birlikte güncellenir: kaldırma -1, geri alma +1.
 		interactions.adjustCommentCount(comment.getContentId(), remove ? -1 : 1);
 		reports.recordCommentDecision(commentId, comment.getContentId(), action, moderatorId, moderatorRole, cleanReason,
 				eventId, now);
 		return true;
-	}
-
-	private static String cleanReason(String raw) {
-		String reason = raw == null ? "" : raw.strip();
-		if (reason.isEmpty() || reason.length() > ContentModerationAction.REASON_MAX_LENGTH) {
-			throw new InvalidContentRequestException("The reason must be 1-" + ContentModerationAction.REASON_MAX_LENGTH
-					+ " characters.");
-		}
-		return reason;
 	}
 }

@@ -1,7 +1,7 @@
 /*
- * Content ekranlarına özel iki görsel yardımcı. Yalnız globals.css semantik tokenları kullanılır; yeni renk yoktur.
- * Kurallar `components` katmanındadır: Tailwind yardımcı sınıfları her zaman kazanır. Kesik köşeli panel kaldırıldı
- * (2026-12-20): Content panelleri de diğer ekranlar gibi ovaldir (`panel` = `rounded-2xl`).
+ * Content ekranlarına özel yardımcı stiller: görselsiz kapak deseni, mobil önizleme çerçevesi, editör hata çerçevesi ve yayımlama
+ * katmanının animasyonları. Yalnız globals.css semantik tokenları kullanılır; yeni renk yoktur. `components` katmanındaki
+ * kurallar Tailwind yardımcı sınıflarına yenilir; katman dışındaki kurallar bilinçli olarak yenilmez (aşağıya bakın).
  */
 @layer components {
   /* Görselsiz içerikte kapak yerine: ince diyagonal tarama (sahte fotoğraf değil). */
@@ -39,6 +39,7 @@
   border-color: var(--ltz-primary);
 }
 
+/* Yayımlama katmanı (`NewsPublishOverlay`): dönen halkalar, nabız atan logo ve süpürme şeridi. */
 .ltz-news-ring-outer, .ltz-news-ring-inner {
   transform-box: fill-box;
   transform-origin: center;
@@ -52,6 +53,7 @@
   background: var(--ltz-border);
 }
 
+/* Hareket yalnız kullanıcı azaltmayı istemediyse çalışır; azaltmada şerit sabit dolu renkle gösterilir. */
 @media (prefers-reduced-motion: no-preference) {
   .ltz-news-ring-outer { animation: ltz-news-spin 2.4s linear infinite; }
   .ltz-news-ring-inner { animation: ltz-news-spin 3.6s linear infinite reverse; }

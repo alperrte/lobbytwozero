@@ -27,6 +27,11 @@ public class InboxEventStore implements InboxPort {
 		this.clock = clock;
 	}
 
+	/**
+	 * Olayı işlenmiş olarak kaydeder. Kayıt bu çağrıda eklendiyse {@code true} (olay ilk kez geliyor, iş etkisi uygulanmalı);
+	 * aynı {@code event_id} zaten varsa {@code false} (tekrar teslim, atlanmalı). {@code on conflict do nothing} eşzamanlı
+	 * iki teslimden yalnız birinin kaydı yazmasını sağlar; transaction yoksa {@code MANDATORY} hata verir.
+	 */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public boolean markProcessed(UUID eventId, String eventType, String producer) {

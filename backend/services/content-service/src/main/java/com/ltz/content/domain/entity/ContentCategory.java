@@ -27,6 +27,7 @@ public class ContentCategory {
 	@Id
 	private UUID id;
 
+	/** İstemcinin kullandığı kararlı kod (ör. {@code CAMPAIGN}); büyük harf ve alt çizgiden oluşur. */
 	@Column(nullable = false, updatable = false, length = 32)
 	private String code;
 
@@ -40,6 +41,7 @@ public class ContentCategory {
 	@Column(name = "name_en", nullable = false, updatable = false, length = 64)
 	private String nameEn;
 
+	/** Kategori listesindeki gösterim sırası (küçük olan önce). */
 	@Column(name = "sort_order", nullable = false, updatable = false)
 	private int sortOrder;
 }

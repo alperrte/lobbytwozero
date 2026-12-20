@@ -26,11 +26,13 @@ public class ContentCampaignController {
 		this.campaignService = campaignService;
 	}
 
+	/** Kampanya geçerliliğini yazar ve {@code CAMPAIGN} kategorisini atar. Yalnız ADMIN (serviste denetlenir). */
 	@PutMapping
 	public ContentResponse schedule(@PathVariable UUID contentId, @Valid @RequestBody CampaignRequest request) {
 		return campaignService.schedule(contentId, request);
 	}
 
+	/** Kampanyayı ve kategorisini kaldırır; kampanya değilse etkisizdir. Yalnız ADMIN. */
 	@DeleteMapping
 	public ContentResponse remove(@PathVariable UUID contentId) {
 		return campaignService.remove(contentId);

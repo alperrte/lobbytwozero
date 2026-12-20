@@ -21,8 +21,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ContentTranslation {
 
+	/** Başlık üst sınırı (karakter). */
 	public static final int TITLE_MAX_LENGTH = 150;
+
+	/** Özet üst sınırı (karakter). */
 	public static final int SUMMARY_MAX_LENGTH = 500;
+
+	/** Gövde üst sınırı (karakter); istek doğrulamasında uygulanır. */
 	public static final int BODY_MAX_LENGTH = 20_000;
 
 	/** Başlık tek satırdır: satır sonu ve sekme dahil tüm kontrol karakterleri reddedilir. */
@@ -31,6 +36,7 @@ public class ContentTranslation {
 	/** Özet ve gövde için: satır sonu ve sekme dışındaki kontrol karakterleri reddedilir. */
 	public static final String TEXT_ALLOWED_CHARACTERS = "[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*";
 
+	/** (içerik, dil) bileşik anahtarı; bir içeriğin her dilde en çok bir çevirisi olur. */
 	@EmbeddedId
 	private ContentTranslationId id;
 
@@ -43,6 +49,7 @@ public class ContentTranslation {
 	@Column
 	private String body;
 
+	/** Yeni çeviri; metin temizliği ve sınırlar çağıran serviste uygulanır. */
 	public static ContentTranslation of(UUID contentId, String locale, String title, String summary, String body) {
 		ContentTranslation translation = new ContentTranslation();
 		translation.id = new ContentTranslationId(contentId, locale);

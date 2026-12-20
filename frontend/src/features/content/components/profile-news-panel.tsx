@@ -21,6 +21,7 @@ export function ProfileNewsPanel() {
   const t = useTranslations("Content.profile");
   const locale = useLocale() as ContentLocale;
   const viewer = useViewer();
+  // Oturum açılana kadar istek atılmaz (anahtar `null`); anahtardaki hesap kimliği hesap değişince listeyi yeniden yükler.
   const list = usePagedList<ManagedCard>(
     viewer.status === "authenticated" ? `profile-news:${viewer.accountId}:${locale}` : null,
     (cursor, signal) => fetchManaged({ scope: "OWN", status: "PUBLISHED", type: "", locale }, cursor, signal)
@@ -52,6 +53,7 @@ export function ProfileNewsPanel() {
                 context={context}
                 viewer={viewer}
                 status={card.status}
+                // Karttan yalnız oy/yorum sayacı geri yazılır; durum ve zaman alanları yönetim kaydından gelir.
                 onChange={(next) => list.update(card.id, (previous) => ({ ...previous, interaction: next.interaction }))}
                 onRemoved={list.remove}
               />

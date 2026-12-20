@@ -9,5 +9,9 @@ import java.util.UUID;
  */
 public interface DomainEventPublisher {
 
+	/**
+	 * Olayı outbox'a yazar; gerçek teslimi {@code OutboxRelay} yapar. {@code aggregateType}/{@code aggregateId} olayın ait
+	 * olduğu kaydı, {@code eventType} alıcının işleyeceği olay adını belirtir.
+	 */
 	void publish(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload);
 }

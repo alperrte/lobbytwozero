@@ -1,6 +1,9 @@
 package com.ltz.content.domain.exception;
 
-/** Yorumu yalnız yazarı siler; moderatör ve yönetici kaldırır (403). */
+/**
+ * Yorumu silmeye çalışan kişi ne yazarı ne moderatör ne de yönetici. Yazar kendi yorumunu siler; moderatör ve yönetici
+ * kaldırır. {@code GlobalExceptionHandler} 403 döner.
+ */
 public class CommentAccessDeniedException extends RuntimeException {
 
 	public CommentAccessDeniedException() {

@@ -18,6 +18,7 @@ import { useResource } from "../hooks/use-resource";
 import { useViewer, type Viewer } from "../hooks/use-viewer";
 import {
   LIMITS,
+  categoryLimit,
   hasIssues,
   isBlankSource,
   todayIso,
@@ -42,6 +43,7 @@ import {
   loadBaseline,
   otherLocale,
   saveContent,
+  textOf,
   type EditorBaseline,
   type EditorDraft,
   type SaveStep
@@ -55,10 +57,13 @@ import { GamePicker } from "./game-picker";
 import { ImageManager } from "./image-manager";
 import { NewsPublishOverlay } from "./news-publish-overlay";
 
+/** Editör kipi: yeni haber, yeni resmî duyuru (yalnız yönetici) ya da mevcut içeriği düzenleme. */
 type Mode = "news" | "announcement" | "edit";
+/** Açılış verisi: düzenlenecek kayıt (yeni içerikte `null`) ve son taslağın okunamadığı bilgisi. */
 type StartState = { baseline: EditorBaseline | null; draftUnavailable: boolean };
 const EMPTY_TEXT: LocaleText = { title: "", summary: "", body: "" };
 
+// Kaynak satırlarına kararlı React anahtarı verilir (satır silinince alanlar karışmasın).
 let sourceSequence = 0;
 const sourceKey = () => `source-${(sourceSequence += 1)}`;
 const blankSource = (): SourceDraft => ({ key: sourceKey(), title: "", url: "" });
@@ -68,6 +73,11 @@ const withVisibleSource = (sources: SourceDraft[]): SourceDraft[] => (sources.le
 /** Oval eylem düğmeleri (Topluluk gönderi formuyla aynı yükseklik). */
 const pill = (variant: "primary" | "secondary" | "ghost") => cn(buttonClass(variant, "md"), "h-11 rounded-full px-5");
 
+/**
+ * Sunucu hâlinden (ya da boş formdan) düzenlenebilir taslağı kurar. Yeni içerikte metin arayüz dilinde başlar. Kayıtlı içerikte
+ * ana dil `availableLocales[0]`'dır; ikinci dilin metni formda düzenlenmez, yalnız mevcut çeviriyi korumak için taslakta taşınır.
+ * Eski kayıtlarda kaynak tarihi kaynak satırındaki `date` alanından okunur (haber başına tek tarih alanı yoksa).
+ */
 function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: ContentLocale): EditorDraft {
   if (!baseline) {
     return {
@@ -86,12 +96,11 @@ function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: C
   }
   const detail = baseline.detail;
   const primary = detail.availableLocales[0] ?? detail.locale;
-  const primaryText: LocaleText = { title: detail.title, summary: detail.summary ?? "", body: detail.body ?? "" };
   return {
     type: detail.type,
     defaultLocale: primary,
     texts: {
-      [primary]: primaryText,
+      [primary]: textOf(detail),
       [otherLocale(primary)]: baseline.translation ?? { ...EMPTY_TEXT }
     } as Record<ContentLocale, LocaleText>,
     categories: detail.categories.filter((code) => code !== CAMPAIGN_CATEGORY),
@@ -107,6 +116,7 @@ function draftFrom(baseline: EditorBaseline | null, type: ContentType, locale: C
   };
 }
 
+/** Alan başına doğrulama sonucu; yalnız hatalı alanlar dolu gelir. `sources` kaynak satırı anahtarıyla eşlenir. */
 type Issues = {
   texts: Record<ContentLocale, TextIssues>;
   sources: Record<string, SourceIssue>;
@@ -121,8 +131,8 @@ type Issues = {
  * zorunludur. Yayında başlık ≥ 5; gövde ≥ 30 karakter — ama en az bir görsel varsa (yüklü ya da yüklenecek) gövde alt sınırı
  * yoktur. Silinmek üzere işaretlenmiş görsel sayılmaz (sunucu da silinmiş görseli saymaz).
  *
- * Editörde çeviri bölümü yoktur (2026-12-20): ikinci dilin metni yalnız mevcut kaydı korumak için taslakta taşınır, formda
- * düzenlenmez ve kaydetmede değişmediği için gönderilmez; bu yüzden burada doğrulanmaz.
+ * Editörde çeviri bölümü yoktur: ikinci dilin metni yalnız mevcut kaydı korumak için taslakta taşınır, formda düzenlenmez ve
+ * kaydetmede değişmediği için gönderilmez; bu yüzden burada doğrulanmaz. Kampanya yalnız yöneticinin resmî duyurusunda denetlenir.
  */
 export function collectIssues(draft: EditorDraft, forPublish: boolean, isAdmin: boolean, hasImage: boolean): Issues {
   const second = otherLocale(draft.defaultLocale);
@@ -135,17 +145,17 @@ export function collectIssues(draft: EditorDraft, forPublish: boolean, isAdmin: 
     draft.sources.map((source) => [source.key, validateSource(source)] as const).filter(([, issue]) => hasIssues(issue))
   );
   const campaign = isAdmin && draft.type === "ANNOUNCEMENT" && draft.campaign.enabled ? validateCampaign(draft.campaign.startsAt, draft.campaign.endsAt) : {};
-  const categoryLimit = LIMITS.categories - (draft.campaign.enabled ? 1 : 0);
   return {
     texts,
     sources,
     sourcePublicationDate: Boolean(draft.sourcePublicationDate && draft.sourcePublicationDate > today),
     campaign,
-    categories: draft.categories.length > categoryLimit,
+    categories: draft.categories.length > categoryLimit(draft.campaign.enabled),
     altText: draft.pendingImages.some((image) => validateAltText(image.altTr) || validateAltText(image.altEn))
   };
 }
 
+/** Herhangi bir alanda hata var mı (gönderim engellenir ve ilk hatalı alana odaklanılır). */
 const anyIssue = (issues: Issues) =>
   Object.values(issues.texts).some(hasIssues) || hasIssues(issues.sources) || issues.sourcePublicationDate || hasIssues(issues.campaign) || issues.categories || issues.altText;
 
@@ -160,6 +170,11 @@ const anyIssue = (issues: Issues) =>
  *
  * Performans: oyun listesi açılışta istenmez (yalnız oyun aramasında, gecikmeli ve iptal edilebilir); kategori kataloğu
  * sayfa başına tek istektir; önizleme ertelenmiş değerle çizilir, yazarken giriş alanları önceliklidir.
+ *
+ * Kipler: `news` yeni haber (son taslağı yükler), `edit` mevcut içerik (`contentId` ile sunucu hâlini okur), `announcement`
+ * resmî duyuru (yalnız yönetici; arayüz denetimi ipucudur, yetki content-service'tedir). `simpleAnnouncement` Topluluk
+ * içindeki sade duyuru formudur (özet, kaynak ve sınıflandırma yok, yayımlama onaylı). `embedded` yönetim panelinde başlığı
+ * görünür bırakır ve geri bağlantısını kaldırır; `onPublished` verilirse yayımlanınca sayfadan ayrılmak yerine çağrılır.
  */
 export function ContentEditorScreen({
   mode,
@@ -178,8 +193,11 @@ export function ContentEditorScreen({
   const t = useTranslations("Content.editor");
   const viewer = useViewer();
   const signedIn = viewer.status === "authenticated";
-  const type: ContentType = mode === "announcement" ? "ANNOUNCEMENT" : "NEWS";
+  const type = mode === "announcement" ? "ANNOUNCEMENT" : "NEWS";
+  // Yetkisiz ya da oturumsuz kullanıcı için hiç istek atılmaz (anahtar `null`); ekran ilgili durum mesajını gösterir.
   const allowed = signedIn && (mode !== "announcement" || viewer.isAdmin);
+  // Açılış verisi: düzenlemede kayıt, yeni haberde kullanıcının son taslağı, sade duyuruda boş form. Anahtara hesap kimliği
+  // girer; hesap değişirse başkasının taslağı görünmez.
   const start = useResource<StartState>(
     !allowed ? null : mode === "edit" ? `baseline:${contentId}` : simpleAnnouncement ? `new-announcement:${viewer.accountId}` : `latest-draft:${type}:${viewer.accountId}`,
     async (signal) => {
@@ -188,7 +206,7 @@ export function ContentEditorScreen({
       // Son taslak yalnız bir kolaylıktır: okunamazsa (ağ/sunucu hatası) form yine açılır ve kullanıcıya bildirilir; yeni
       // içerik oluşturmak engellenmez. İptal (sayfadan ayrılma) yeniden fırlatılır.
       try {
-        const latest = await fetchLatestDraft(type === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "NEWS", signal);
+        const latest = await fetchLatestDraft(type, signal);
         return { baseline: latest ? await baselineFrom(latest, signal) : null, draftUnavailable: false };
       } catch (error) {
         if (signal.aborted) throw error;
@@ -198,6 +216,7 @@ export function ContentEditorScreen({
   );
   const heading = mode === "announcement" ? t("titleAnnouncement") : mode === "news" ? t("titleNews") : t("titleEdit");
 
+  // Hangi durumun çizileceği sırayla belirlenir: yükleniyor, oturumsuz, yönetici değil, okuma hatası, ardından kilitli ya da form.
   let body: ReactNode;
   if (viewer.status === "loading" || start.loading) {
     body = (
@@ -219,12 +238,14 @@ export function ContentEditorScreen({
       );
   } else if (start.data !== undefined) {
     const { baseline, draftUnavailable } = start.data;
+    // Düzenleme yetkisi yoksa form açılmaz; neden (kaldırılmış, kampanyalı, yetkisiz) ayrı mesajla anlatılır.
     const can = baseline ? permissionsFor(baseline.detail, viewer) : null;
     if (baseline && can && !can.edit) {
       const detail = baseline.detail;
       const reason = detail.status === "REMOVED" ? "removed" : detail.campaign && !viewer.isAdmin && can.remove ? "campaign" : "forbidden";
       body = <Locked title={t(`locked.${reason}.title`)} description={t(`locked.${reason}.description`)} contentId={detail.id} />;
     } else {
+      // `key` farklı içeriğe geçişte (ya da taslak silinip boş forma dönüşte) Editör durumunu sıfırlar.
       body = (
         <Editor
           key={baseline?.detail.id ?? "new"}
@@ -242,8 +263,8 @@ export function ContentEditorScreen({
     }
   }
 
-  // Sayfada büyük başlık gösterilmez (ekran okuyucu için kalır); geri bağlantısı diğer ekranlardaki gibi sol üsttedir
-  // (Topluluk `BackToFeedLink`, haber detayı). Yönetim panelinde bölüm başlığı görünür kalır.
+  // Sayfada büyük başlık gösterilmez (ekran okuyucu için kalır); geri bağlantısı haber detayındaki "Haberlere dön"
+  // bağlantısı gibi sol üsttedir. Yönetim panelinde (`embedded`) bölüm başlığı görünür kalır, geri bağlantısı çizilmez.
   return (
     <div className={roundedScope}>
       {embedded ? (
@@ -267,6 +288,7 @@ export function ContentEditorScreen({
   );
 }
 
+/** Düzenlenemeyen durumun boş ekranı: neden anlatılır, (içerik varsa) görüntüleme ve haberlere dönüş bağlantıları verilir. */
 function Locked({ title, description, contentId }: { title: string; description: string; contentId?: string }) {
   const t = useTranslations("Content.editor");
   return (
@@ -283,6 +305,7 @@ function Locked({ title, description, contentId }: { title: string; description:
   );
 }
 
+/** Ortak tarih seçicilerinin metinleri (`Content.editor.datePicker`); tarih ve tarih-saat seçici aynı etiketleri paylaşır. */
 function useDateLabels(): DatePickerLabels & { hour: string; minute: string } {
   const t = useTranslations("Content.editor.datePicker");
   return {
@@ -319,6 +342,11 @@ function FormSection({ id, title, hint, children }: { id?: string; title: string
   );
 }
 
+/**
+ * Düzenleme formu ve canlı önizleme. Form durumunun tek kaynağı `draft`'tır; sunucudaki son hâl `baseline`'dır ve kaydetme yalnız
+ * ikisi arasındaki farkı gönderir (`saveContent`). Kaydetme sırasında adım adım ilerleme (`step`) gösterilir; bir adım başarısız
+ * olursa sunucu hâli yeniden okunur, böylece tekrar denemede içerik yeniden oluşturulmaz ve yalnız kalan adımlar gider.
+ */
 function Editor({
   initialBaseline,
   initialType,
@@ -353,8 +381,11 @@ function Editor({
   const formRef = useRef<HTMLFormElement>(null);
   const { categories } = useCategories();
 
+  // `baseline`: sunucudaki son hâl (yeni içerikte `null`); `draft`: formun anlık değeri.
   const [baseline, setBaseline] = useState<EditorBaseline | null>(initialBaseline);
   const [draft, setDraft] = useState<EditorDraft>(() => draftFrom(initialBaseline, initialType, uiLocale));
+  // Hatalar ilk gönderim denemesinden sonra görünür; `publishIntent` yayın kuralının (başlık/gövde alt sınırı) uygulanıp
+  // uygulanmayacağını belirler. `step` doluyken kayıt sürüyor demektir.
   const [showIssues, setShowIssues] = useState(false);
   const [publishIntent, setPublishIntent] = useState(false);
   const [step, setStep] = useState<SaveStep | null>(null);
@@ -367,6 +398,8 @@ function Editor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const removeDraft = useAction(deleteContent);
+  // `leaving`: kayıt başarıyla bitti ve sayfadan ayrılınıyor (uyarı ve çift gönderim kapanır). `savingRef`: state güncellemesini
+  // beklemeden eşzamanlı ikinci gönderimi engeller (çift tıklama, Enter tekrarı).
   const leaving = useRef(false);
   const savingRef = useRef(false);
 
@@ -374,9 +407,12 @@ function Editor({
   const published = detail?.status === "PUBLISHED";
   const savedDraft = detail?.status === "DRAFT";
   const saving = step !== null;
+  // Kaydedilmemiş değişiklik var mı (durum satırı, sayfadan ayrılma uyarısı ve "değişiklikleri kaydet" düğmesi için).
   const dirty = isDirty(draft, baseline);
+  // Yalnız arayüz ipucu: kampanya ve etkinlik alanlarını gösterir; yetki content-service'tedir.
   const isAdmin = viewer.isAdmin;
 
+  // Seçili oyunun adı ve yazarın kartı önizleme için okunur (toplu uç, kimlik başına istek yok).
   const games = useGames([draft.gameId || null]);
   const authors = useAuthors([viewer.accountId]);
 
@@ -391,7 +427,8 @@ function Editor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // Bekleyen görsellerin yerel önizleme adresleri bileşen kapanınca bırakılır.
+  // Bekleyen görsellerin yerel önizleme adresleri bileşen kapanınca bırakılır. Temizlik işlevi yalnız kapanışta çalışır, ama o
+  // anki güncel listeyi görmelidir; bu yüzden liste her render'da ref'e yazılır.
   const pendingRef = useRef(draft.pendingImages);
   useEffect(() => {
     pendingRef.current = draft.pendingImages;
@@ -405,47 +442,55 @@ function Editor({
     setNotice(null);
   }
 
+  /** Tek dilin tek metin alanını günceller (sayaç ve doğrulama bu değerden hesaplanır). */
   function updateText(locale: ContentLocale, field: keyof LocaleText, value: string) {
     setDraft((previous) => ({ ...previous, texts: { ...previous.texts, [locale]: { ...previous.texts[locale], [field]: value } } }));
     setNotice(null);
   }
 
+  /** Kaynak satırını anahtarıyla bulup değiştirir (satır sırası değişse de doğru satır güncellenir). */
   function updateSource(key: string, change: Partial<SourceDraft>) {
     update((previous) => ({ sources: previous.sources.map((source) => (source.key === key ? { ...source, ...change } : source)) }));
   }
 
+  // Silinmek üzere işaretlenen sunucu görselleri listeden düşer ve gövde alt sınırı hesabına katılmaz (sunucu da saymaz).
   const visibleRemote = (detail?.images ?? []).filter((image) => !draft.removedImageIds.includes(image.id));
   const hasImage = visibleRemote.length + draft.pendingImages.length > 0;
 
   // Hatalar ilk gönderim denemesinden sonra canlı gösterilir; yayın kuralı yalnız yayın niyetinde (ya da yayındaki içerikte).
   const issues = showIssues ? collectIssues(draft, publishIntent || published, isAdmin, hasImage) : null;
 
-  function requestPublish() {
-    if (savingRef.current || leaving.current) return;
-    const checked = collectIssues(draft, true, isAdmin, hasImage);
+  /**
+   * Gönderim öncesi ortak doğrulama: hataları görünür yapar, önceki kayıt hatasını temizler ve hata varsa ilk hatalı alana
+   * odaklanır (genel hata kutusu yoktur, hata metni alanın altındadır). `forPublish` yayın kuralının uygulanıp uygulanmayacağını,
+   * `intent` yayın niyetini belirler. Hata yoksa `true` döner.
+   */
+  function validate(forPublish: boolean, intent: boolean): boolean {
+    const checked = collectIssues(draft, forPublish, isAdmin, hasImage);
     setShowIssues(true);
-    setPublishIntent(true);
+    setPublishIntent(intent);
     setFailure(null);
-    if (anyIssue(checked)) {
-      requestAnimationFrame(() => requestAnimationFrame(focusFirstInvalid));
-      return;
-    }
-    setConfirmPublish(true);
+    if (!anyIssue(checked)) return true;
+    // İki kare beklenir: hata işaretleri (`aria-invalid`) çizildikten sonra ilk hatalı alan bulunur.
+    requestAnimationFrame(() => requestAnimationFrame(focusFirstInvalid));
+    return false;
   }
 
+  /** "Paylaş" düğmesi: yayın kuralı geçerliyse önce onay diyaloğu açılır (gerçek kayıt onaydan sonra `submit(true)` ile). */
+  function requestPublish() {
+    if (savingRef.current || leaving.current) return;
+    if (validate(true, true)) setConfirmPublish(true);
+  }
+
+  /**
+   * Kaydet / yayımla. `publish` false ise taslak kaydıdır (yalnız başlık zorunlu); yayındaki içerikte her kayıtta yayın kuralları
+   * uygulanır. Başarıda yayımlanmışsa sayfadan ayrılınır, taslaksa aynı sayfada sunucu hâli yeniden okunur.
+   */
   async function submit(publish: boolean) {
     if (savingRef.current || leaving.current) return;
-    const checked = collectIssues(draft, publish || published, isAdmin, hasImage);
-    setShowIssues(true);
-    setPublishIntent(publish);
-    setFailure(null);
     setNotice(null);
     setDraftWarning(false);
-    if (anyIssue(checked)) {
-      // Genel hata kutusu yoktur: ilk hatalı alana kaydırılır ve odaklanılır (hata metni alanın altındadır).
-      requestAnimationFrame(() => requestAnimationFrame(focusFirstInvalid));
-      return;
-    }
+    if (!validate(publish || published, publish)) return;
     savingRef.current = true;
     setStep("create");
     try {
@@ -501,6 +546,7 @@ function Editor({
     }
   }
 
+  /** Kayıtlı taslağı onaydan sonra siler; başarıda ekran boş forma (ya da bir önceki taslağa) döner. */
   async function onDeleteDraft() {
     if (!detail) return;
     const result = await removeDraft.run(detail.id);
@@ -511,7 +557,9 @@ function Editor({
     }
   }
 
-  const categoryLimit = LIMITS.categories - (draft.campaign.enabled ? 1 : 0);
+  // Kampanyalı duyuruda kampanya kategorisi sınıra sayıldığı için seçilebilir sayı bir azalır; sınıra ulaşınca seçili olmayanlar kilitlenir.
+  const selectableLimit = categoryLimit(draft.campaign.enabled);
+  // Katalogda olmayan kodlar (eski/kaldırılmış kategori) seçicide görünmez ama kaydedilirken korunur (aşağıdaki `onChange`).
   const known = new Set(categories.map((category) => category.code));
   const categoryOptions = CATEGORY_KINDS.flatMap((kind) =>
     categories
@@ -520,7 +568,7 @@ function Editor({
         value: category.code,
         label: categoryLabel(category, uiLocale),
         group: tFilters(`group.${kind}`),
-        disabled: !draft.categories.includes(category.code) && draft.categories.length >= categoryLimit
+        disabled: !draft.categories.includes(category.code) && draft.categories.length >= selectableLimit
       }))
   );
   const categoryNames = draft.categories.flatMap((code) => {
@@ -532,7 +580,10 @@ function Editor({
   // Önizleme ertelenmiş metinle çizilir: hızlı yazarken giriş alanı önce güncellenir, önizleme boşta yetişir.
   const previewText = useDeferredValue(draft.texts[draft.defaultLocale]);
 
-  /** Formdaki ilk hatalı alan (DOM sırası): görünür alana kaydırılır ve odaklanılır. */
+  /**
+   * Formdaki ilk hatalı alan (DOM sırası): görünür alana kaydırılır ve odaklanılır. Hatalı alanlar `aria-invalid` ya da (seçici gibi
+   * bileşik alanlarda) `data-invalid` ile işaretlidir; hareket azaltma tercihi varsa kaydırma animasyonsuzdur.
+   */
   function focusFirstInvalid() {
     const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]');
     if (!target) return;
@@ -542,13 +593,18 @@ function Editor({
     (focusable ?? target).focus({ preventScroll: true });
   }
 
+  // Hata metinlerindeki alt sınır sayısı: başlıkta yayın başlık alt sınırı, gövdede yayın gövde alt sınırı.
   const issueMin = (field: keyof LocaleText) => (field === "title" ? LIMITS.publishTitleMin : LIMITS.publishBodyMin);
   const textIssue = (locale: ContentLocale, field: keyof LocaleText) => issueText(issues?.texts[locale][field], { max: LIMITS[field], min: issueMin(field) });
 
+  // Form yalnız ana dilin metnini düzenler.
   const locale = draft.defaultLocale;
   const text = draft.texts[locale];
 
+  // Yönetim panelinde ve sade duyuruda "vazgeç" bağlantısı yoktur.
   const cancelHref = embedded || simpleAnnouncement ? null : "/community/news";
+  // Alt çubuktaki durum satırı: kayıt sürerken ve bildirim varken o mesajlar ayrıca gösterildiği için boştur; aksi hâlde
+  // kaydedilmiş/kaydedilmemiş bilgisi.
   const statusLine = saving ? null : notice ? null : dirty ? t("unsaved") : savedDraft ? t("draftUpToDate") : published ? t("upToDate") : t("notSavedYet");
 
   return (
@@ -565,6 +621,7 @@ function Editor({
       >
         <div aria-hidden="true" className="h-1 bg-primary" />
         <div className="space-y-6 p-4 sm:p-6">
+          {/* Tür ve durum rozetleri: resmî duyuruda tür, kayıtlı içerikte durum gösterilir (sade duyuruda gösterilmez). */}
           {!simpleAnnouncement && (draft.type === "ANNOUNCEMENT" || detail) ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
               {draft.type === "ANNOUNCEMENT" ? <TypeBadge type={draft.type} /> : null}
@@ -590,7 +647,7 @@ function Editor({
                   onChange={(value) => update((previous) => ({ categories: [...value, ...previous.categories.filter((code) => !known.has(code))] }))}
                 />
                 </div>
-                {issues?.categories ? <FieldError id={`${formId}-categories-error`}>{t("categoriesTooMany", { max: categoryLimit })}</FieldError> : null}
+                {issues?.categories ? <FieldError id={`${formId}-categories-error`}>{t("categoriesTooMany", { max: selectableLimit })}</FieldError> : null}
               </div>
               <div className="min-w-0">
                 <GamePicker label={t("game")} value={draft.gameId} onChange={(gameId) => update({ gameId })} disabled={saving} />
@@ -664,6 +721,7 @@ function Editor({
             ) : null}
           </FormSection>
 
+          {/* Kaynaklar: yayın tarihi haber başına tek alandır (V202); kaynak adı ve bağlantı satır başına isteğe bağlıdır (V201/V202). */}
           {!simpleAnnouncement ? <FormSection id="sources" title={t("sections.sources")}>
             <div className="max-w-sm">
               <label htmlFor="source-publication-date" className="mb-1.5 block text-sm font-medium text-text-primary">
@@ -751,9 +809,10 @@ function Editor({
             ) : null}
           </FormSection> : null}
 
+          {/* Etkinlik bağlantısı ve kampanya yalnız yöneticinin tam (sade olmayan) duyuru formunda görünür. */}
           {isAdmin && draft.type === "ANNOUNCEMENT" && !simpleAnnouncement ? (
             <FormSection id="admin" title={t("sections.admin")} hint={t("sections.adminDescription")}>
-              {draft.type === "ANNOUNCEMENT" ? <EventPicker value={draft.eventId} onChange={(eventId) => update({ eventId })} disabled={saving} /> : null}
+              <EventPicker value={draft.eventId} onChange={(eventId) => update({ eventId })} disabled={saving} />
               <div className="space-y-4 rounded-2xl border border-border p-4">
                 <Checkbox
                   label={t("campaign.enable")}
@@ -841,6 +900,7 @@ function Editor({
                 {t("cancel")}
               </Link>
             ) : null}
+            {/* Taslak kaydı yalnız yayımlanmamış içerikte vardır (form gönderimi taslak kaydeder). */}
             {!published && !simpleAnnouncement ? (
               <button type="submit" className={pill("secondary")} disabled={saving} aria-busy={saving}>
                 <Icon name="fileText" className="size-4" />
@@ -852,6 +912,7 @@ function Editor({
               className={pill("primary")}
               disabled={saving || (published && !dirty)}
               aria-busy={saving}
+              // Yeni haber/sade duyuru yayımlanmadan önce onay ister; resmî duyuru ve yayındaki içeriğin kaydı doğrudan gider.
               onClick={() => { if ((draft.type === "NEWS" || simpleAnnouncement) && !published) requestPublish(); else void submit(!published); }}
             >
               <Icon name={published ? "check" : "send"} className="size-4" />
@@ -894,6 +955,7 @@ function Editor({
           onCancel={() => setConfirmPublish(false)}
         />
       ) : null}
+      {/* Yayımlama sürerken ekranı kilitleyen ilerleme katmanı (taslak kaydında çıkmaz). */}
       {saving && publishIntent && (draft.type === "NEWS" || simpleAnnouncement) ? <NewsPublishOverlay announcement={simpleAnnouncement} /> : null}
 
       {confirmDelete ? (

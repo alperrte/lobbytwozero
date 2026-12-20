@@ -7,6 +7,7 @@ import { cn } from "@/shared/utils/cn";
 import type { ContentLocale } from "../types/content.types";
 import { Cover } from "./content-ui";
 
+/** Galeri öğesi: `alt` erişilebilir ad, `caption` varsa görselin altında görünen (ekran okuyucudan gizli) açıklamadır. */
 export type GalleryImage = { key: string; src: string; alt: string; caption?: { text: string; lang: ContentLocale } | null };
 
 /** Yatay sürükleme bu eşiği geçerse (px) bir sonraki/önceki görsele geçilir; dikey kaydırma sayfayı kaydırmaya devam eder. */
@@ -27,17 +28,21 @@ const arrow =
 export function ContentGallery({ images, label }: { images: readonly GalleryImage[]; label: string }) {
   const t = useTranslations("Content.gallery");
   const [index, setIndex] = useState(0);
+  // Dokunmatik kaydırmanın başlangıç noktası (fare ile sürükleme kaydırma sayılmaz).
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const count = images.length;
+  // Görsel sayısı azaldığında (silinen görsel) etkin konum son görsele çekilir; state'i efektle düzeltmeye gerek kalmaz.
   const active = Math.min(index, Math.max(count - 1, 0));
   const current = images[active];
   if (!current) return null;
   const multiple = count > 1;
 
+  /** Etkin görseli sınırlar içinde değiştirir (başta/sonda taşmaz). */
   function go(next: number) {
     setIndex(Math.min(Math.max(next, 0), count - 1));
   }
 
+  // ←/→ bir görsel, Home/End ilk/son görsel; diğer tuşlar sayfaya bırakılır.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const keys: Record<string, number> = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: count - 1 };
     if (!(event.key in keys)) return;
@@ -50,6 +55,7 @@ export function ContentGallery({ images, label }: { images: readonly GalleryImag
     swipeStart.current = { x: event.clientX, y: event.clientY };
   }
 
+  // Yatay hareket eşiği aşarsa ve dikeyden büyükse görsel değişir; dikey hareket sayfa kaydırmasıdır.
   function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     const start = swipeStart.current;
     swipeStart.current = null;
@@ -74,6 +80,7 @@ export function ContentGallery({ images, label }: { images: readonly GalleryImag
           onPointerCancel={() => (swipeStart.current = null)}
           className="touch-pan-y overflow-hidden rounded-panel border border-border bg-surface-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
+          {/* `key` görsel değişince `<img>` öğesini yeniden kurar (her görsel kendi yükleme durumuyla başlar). */}
           <Cover key={current.key} src={current.src} alt={current.alt} eager={active === 0} fit="contain" className="aspect-video w-full" />
         </div>
         {multiple ? (

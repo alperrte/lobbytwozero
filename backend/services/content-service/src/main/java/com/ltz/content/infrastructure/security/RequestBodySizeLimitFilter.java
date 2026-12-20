@@ -34,15 +34,19 @@ import jakarta.servlet.http.HttpServletResponse;
 @Order(SecurityFilterProperties.DEFAULT_FILTER_ORDER - 1)
 public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 
+	/** Gövde üst sınırı (bayt). */
 	private final long maxBytes;
+	/** Filtre MVC dışında çalıştığından hatayı {@code GlobalExceptionHandler}'a (ProblemDetail 413) bu çözücü taşır. */
 	private final HandlerExceptionResolver resolver;
 
+	/** Sınır {@code ltz.content.request.max-body-bytes} ile gelir; varsayılan 262144 bayttır (256 KiB). */
 	public RequestBodySizeLimitFilter(@Value("${ltz.content.request.max-body-bytes:262144}") long maxBytes,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
 		this.maxBytes = maxBytes;
 		this.resolver = resolver;
 	}
 
+	/** Çok parçalı (görsel yükleme) istekleri atlanır; onların sınırı {@code spring.servlet.multipart.*} ayarlarındadır. */
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		String type = request.getContentType();
@@ -52,13 +56,16 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
+		// Bildirilen uzunluk sınırı aşıyorsa tek bayt okunmadan reddedilir (ucuz ve erken ret).
 		if (request.getContentLengthLong() > maxBytes) {
 			resolver.resolveException(request, response, null, new ContentTooLargeException(null));
 			return;
 		}
+		// Uzunluk bildirilmemişse (chunked) ya da yalan söylüyorsa sınır okuma sırasında sayaçla uygulanır.
 		chain.doFilter(new LimitedRequest(request, maxBytes), response);
 	}
 
+	/** Gövde akışını bütçeli akışla sarar; {@code getInputStream} ve {@code getReader} aynı sınırı paylaşır. */
 	private static final class LimitedRequest extends HttpServletRequestWrapper {
 
 		private final long limit;
@@ -81,9 +88,11 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 		}
 	}
 
+	/** Okunan bayt sayısını bütçeden düşen akış; bütçe aşılınca {@link ContentTooLargeException} fırlatır (413). */
 	private static final class LimitedStream extends ServletInputStream {
 
 		private final ServletInputStream source;
+		/** Kalan okunabilir bayt; negatife düşmesi sınırın aşıldığı anlamına gelir. */
 		private long budget;
 
 		LimitedStream(ServletInputStream source, long budget) {
@@ -124,6 +133,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 			source.setReadListener(listener);
 		}
 
+		/** Okunan baytları bütçeden düşer; aşım okuma sırasında hemen hata verir, böylece gövdenin kalanı ayrıştırılmaz. */
 		private void spend(long bytes) {
 			budget -= bytes;
 			if (budget < 0) {

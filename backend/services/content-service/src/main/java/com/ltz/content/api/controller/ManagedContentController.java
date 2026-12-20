@@ -26,6 +26,10 @@ public class ManagedContentController {
 		this.managedContentService = managedContentService;
 	}
 
+	/**
+	 * Kendi içerik listesi ya da (yöneticiye) resmî duyuru listesi. Oturum ister; yazar filtresi isteğe göre değil token'a
+	 * göre uygulanır. Yanıt kişiye özel olduğu için {@code no-store, private} döner.
+	 */
 	@GetMapping
 	public ResponseEntity<ManagedContentPageResponse> list(@Valid ManagedContentRequest request) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())

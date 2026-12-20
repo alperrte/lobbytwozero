@@ -8,5 +8,6 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record GameIdentityParticipantResponse(int contractVersion, UUID operationId, String participant, String state,
 		List<Reference> references, String kind, UUID sourceGameId, UUID targetGameId, Integer decisionVersion) {
+	/** Bir oyunun kalıcı ilişki sayısı; kaynak ve hedef oyun için birer öğe döner. */
 	public record Reference(UUID gameId, long count) { }
 }

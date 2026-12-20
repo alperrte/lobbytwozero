@@ -27,7 +27,10 @@ public record ContentCardResponse(
 		String coverImageAlt,
 		InteractionResponse interaction) {
 
-	/** Etkileşim özeti olmadan (geriye uyumlu kurucu; sayaçlar sıfır). */
+	/**
+	 * Etkileşim özeti olmayan kısa kurucu (sayaçlar sıfır). Üretim kodu ({@code ContentMapper}) tam kurucuyu kullanır; bu biçim
+	 * yalnız testlerde kart kurmayı kolaylaştırır.
+	 */
 	public ContentCardResponse(UUID id, UUID authorId, ContentType type, String locale, String title, String summary,
 			UUID gameId, List<String> categories, String coverImageUrl, boolean featured, Instant publishedAt, UUID eventId,
 			CampaignResponse campaign, String coverImageAlt) {

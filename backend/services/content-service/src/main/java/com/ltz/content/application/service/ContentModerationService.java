@@ -19,7 +19,6 @@ import com.ltz.content.domain.enums.ModeratorRole;
 import com.ltz.content.domain.enums.ModerationActionType;
 import com.ltz.content.domain.exception.ContentNotFoundException;
 import com.ltz.content.domain.exception.InsufficientModerationAuthorityException;
-import com.ltz.content.domain.exception.InvalidContentRequestException;
 import com.ltz.content.domain.exception.ModeratorRequiredException;
 import com.ltz.content.infrastructure.persistence.repository.ContentModerationActionRepository;
 import com.ltz.content.infrastructure.persistence.repository.ContentRepository;
@@ -65,30 +64,36 @@ public class ContentModerationService {
 	@Transactional
 	public boolean applyDecision(UUID contentId, ModerationActionType action, UUID moderatorId, ModeratorRole moderatorRole,
 			String reason, UUID reportId, UUID eventId) {
+		// Satır kilidi: aynı içeriğe eşzamanlı kararlar, sahibinin düzenlemesi ve silmesi sıraya girer.
 		Optional<Content> found = contentRepository.findActiveByIdForUpdate(contentId);
 		if (found.isEmpty()) {
 			return false;
 		}
 		Content content = found.get();
+		// Yetki, durumun uygun olup olmadığına bakılmadan denetlenir; yetersiz karar etkisiz de geçemez.
 		requireAuthority(content, moderatorRole);
 		if (!isApplicable(content, action)) {
 			return false;
 		}
 		Instant now = Instant.now(clock);
 		if (action == ModerationActionType.REMOVE) {
-			content.remove(moderatorId, cleanReason(reason), now);
+			content.remove(moderatorId, ModerationReason.clean(reason), now);
 		} else {
 			content.restore(now);
 		}
 		contentRepository.save(content);
-		actionRepository.save(ContentModerationAction.of(contentId, action, moderatorId, moderatorRole, cleanReason(reason), now)
-				.viaEvent(reportId, eventId));
+		// Karar kaydı içerik durumuyla aynı transaction'da yazılır; kayıt değiştirilemez ve olay kimliğini taşır.
+		actionRepository.save(ContentModerationAction.of(contentId, action, moderatorId, moderatorRole,
+				ModerationReason.clean(reason), now).viaEvent(reportId, eventId));
 		return true;
 	}
 
 	/**
 	 * İçeriğin moderasyon geçmişi (en yeni önce). Salt okunur; yalnız {@code MODERATOR} ya da {@code ADMIN} rolü (JWT
 	 * {@code roles}). Karar veren yetkilinin kimliği yazara gösterilmez.
+	 *
+	 * @throws ModeratorRequiredException çağıran moderatör ya da yönetici değilse (403)
+	 * @throws ContentNotFoundException içerik yoksa ya da silinmişse (404)
 	 */
 	@Transactional(readOnly = true)
 	public List<ModerationActionResponse> history(UUID contentId) {
@@ -108,19 +113,12 @@ public class ContentModerationService {
 		}
 	}
 
+	/** Kaldırma yalnız yayımlanmış, geri alma yalnız kaldırılmış içeriğe uygulanır; olay yeniden gelirse etkisiz kalır. */
 	private static boolean isApplicable(Content content, ModerationActionType action) {
 		return action == ModerationActionType.REMOVE ? content.isPublished() : content.isRemoved();
 	}
 
-	private static String cleanReason(String raw) {
-		String reason = raw == null ? "" : raw.strip();
-		if (reason.isEmpty() || reason.length() > ContentModerationAction.REASON_MAX_LENGTH) {
-			throw new InvalidContentRequestException("The reason must be 1-" + ContentModerationAction.REASON_MAX_LENGTH
-					+ " characters.");
-		}
-		return reason;
-	}
-
+	/** Kaydı yanıta çevirir; sonuç durumu işlemden türetilir ({@code REMOVE} → REMOVED, aksi PUBLISHED). */
 	private static ModerationActionResponse toResponse(ContentModerationAction entry) {
 		ContentStatus resulting = entry.getAction() == ModerationActionType.REMOVE ? ContentStatus.REMOVED
 				: ContentStatus.PUBLISHED;

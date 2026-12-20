@@ -10,10 +10,13 @@ import org.springframework.data.repository.query.Param;
 
 import com.ltz.content.domain.entity.ContentSource;
 
+/** İçeriğin kaynak bağlantıları (https adresi, isteğe bağlı başlık); içerik başına sıra numarasıyla tutulur. */
 public interface ContentSourceRepository extends JpaRepository<ContentSource, UUID> {
 
+	/** İçeriğin kaynaklarını kullanıcının verdiği sırayla getirir. */
 	List<ContentSource> findByContentIdOrderBySortOrderAsc(UUID contentId);
 
+	/** İçeriğin tüm kaynaklarını siler (kaynak listesi yeniden yazılırken ve içerik silinirken); silinen satır sayısını döndürür. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from ContentSource s where s.contentId = :contentId")
 	int deleteByContentId(@Param("contentId") UUID contentId);

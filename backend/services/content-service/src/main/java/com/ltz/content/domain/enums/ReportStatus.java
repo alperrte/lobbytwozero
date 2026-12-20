@@ -5,7 +5,12 @@ package com.ltz.content.domain.enums;
  * rapor reddedildi, hedef değişmedi. Durum yalnız admin-service kararıyla değişir.
  */
 public enum ReportStatus {
+	/** Karar bekliyor. */
 	OPEN,
+
+	/** Yönetici kararıyla hedef kaldırıldı. */
 	RESOLVED,
+
+	/** Rapor reddedildi; hedef değişmedi. */
 	DISMISSED
 }

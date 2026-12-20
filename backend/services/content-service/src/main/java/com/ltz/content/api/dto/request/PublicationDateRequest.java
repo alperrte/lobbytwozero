@@ -4,6 +4,9 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.PastOrPresent;
 
-/** Haber kaynağının isteğe bağlı tek yayın tarihi. */
+/**
+ * {@code PUT /contents/{id}/publication-date} gövdesi: haber kaynağının isteğe bağlı tek yayın tarihi. Gelecek tarih
+ * reddedilir; {@code null} tarihi temizler.
+ */
 public record PublicationDateRequest(@PastOrPresent LocalDate date) {
 }

@@ -14,8 +14,8 @@ const campaign = { startsAt: null, endsAt: "2027-01-01T00:00:00Z", status: "ACTI
 
 describe("permissionsFor (yalnız arayüz ipucu; karar sunucuda)", () => {
   it("sahibi kendi yayımlanmış haberini düzenler ve siler; yayımlama yalnız taslakta", () => {
-    expect(permissionsFor(news(), viewer(OWNER))).toEqual({ edit: true, publish: false, remove: true, feature: false, private: false });
-    expect(permissionsFor(news({ status: "DRAFT" }), viewer(OWNER))).toMatchObject({ edit: true, publish: true, private: true });
+    expect(permissionsFor(news(), viewer(OWNER))).toEqual({ edit: true, publish: false, remove: true, feature: false });
+    expect(permissionsFor(news({ status: "DRAFT" }), viewer(OWNER))).toMatchObject({ edit: true, publish: true });
   });
 
   it("misafir ve başka kullanıcı hiçbir yönetim yetkisi almaz", () => {
@@ -25,7 +25,7 @@ describe("permissionsFor (yalnız arayüz ipucu; karar sunucuda)", () => {
   });
 
   it("yönetici başkasının haberini yönetemez, yalnız öne çıkarır", () => {
-    expect(permissionsFor(news(), viewer(OTHER, true))).toEqual({ edit: false, publish: false, remove: false, feature: true, private: false });
+    expect(permissionsFor(news(), viewer(OTHER, true))).toEqual({ edit: false, publish: false, remove: false, feature: true });
   });
 
   it("resmî duyuruyu her yönetici yönetir; yönetici olmayan sahibi bile yönetemez", () => {
@@ -34,7 +34,7 @@ describe("permissionsFor (yalnız arayüz ipucu; karar sunucuda)", () => {
   });
 
   it("kaldırılmış içerik düzenlenemez ve silinemez; öne çıkarılamaz", () => {
-    expect(permissionsFor(news({ status: "REMOVED" }), viewer(OWNER))).toMatchObject({ edit: false, remove: false, private: true });
+    expect(permissionsFor(news({ status: "REMOVED" }), viewer(OWNER))).toMatchObject({ edit: false, remove: false });
     expect(permissionsFor(news({ status: "REMOVED" }), viewer(OTHER, true))).toMatchObject({ feature: false });
   });
 

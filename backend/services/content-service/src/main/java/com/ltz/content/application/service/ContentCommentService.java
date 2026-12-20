@@ -56,17 +56,24 @@ public class ContentCommentService {
 		this.clock = clock;
 	}
 
+	/**
+	 * Haberin yorumlarını listeler (eskiden yeniye, keyset sayfalama). Misafir de okuyabilir; içerik çağıran için görünür
+	 * değilse 404. Silinmiş/kaldırılmış kök yorum, görünür yanıtı varsa metinsiz yer tutucu olarak döner; yanıt zinciri
+	 * böylece bozulmaz.
+	 */
 	@Transactional(readOnly = true)
 	public CommentPageResponse list(UUID contentId, CommentPageRequest request) {
 		contentAccess.loadViewable(contentId, currentUser.findUserId().orElse(null));
 		int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
 		Position after = request.cursor() == null ? null : PublishedCursor.decodeCreated(request.cursor());
+		// limit + 1 satır okunur: fazla satır varsa sonraki sayfa vardır (ayrı COUNT sorgusu yok).
 		List<ContentComment> rows = after == null
 				? commentRepository.firstPage(contentId, Limit.of(limit + 1))
 				: commentRepository.pageAfter(contentId, after.publishedAt(), after.id(), Limit.of(limit + 1));
 		boolean hasMore = rows.size() > limit;
 		List<ContentComment> page = hasMore ? rows.subList(0, limit) : rows;
 
+		// Görünmez kök yorumlardan hangisinin görünür yanıtı var: yalnız onlar yer tutucu olarak listelenir (tek sorgu).
 		List<UUID> hiddenRoots = page.stream().filter(comment -> !comment.isVisible() && comment.getParentId() == null)
 				.map(ContentComment::getId).toList();
 		Set<UUID> placeholders = hiddenRoots.isEmpty() ? Set.of()
@@ -75,6 +82,7 @@ public class ContentCommentService {
 				.filter(comment -> comment.isVisible() || placeholders.contains(comment.getId()))
 				.map(ContentCommentService::toResponse)
 				.toList();
+		// İmleç, filtrelemeden önceki son satırdan üretilir; gizlenen satır sayfalamada atlanmaz.
 		String nextCursor = null;
 		if (hasMore) {
 			ContentComment last = page.getLast();
@@ -83,6 +91,13 @@ public class ContentCommentService {
 		return new CommentPageResponse(items, nextCursor, interactions.counts(contentId).comments());
 	}
 
+	/**
+	 * Habere yorum ya da yanıt ekler. İçerik satır kilidiyle yüklenir; yorum, sayaç artışı ve bildirim olayı tek
+	 * transaction'dadır. Yanıt tek seviyelidir: yanıtın yanıtı kök yorumun altına yerleşir.
+	 *
+	 * @throws InvalidContentRequestException metin boş ya da {@link ContentComment#MAX_BODY_LENGTH} karakterden uzunsa (400)
+	 * @throws CommentNotFoundException yanıtlanan yorum o haberde yoksa ya da görünür değilse (404)
+	 */
 	@Transactional
 	public CommentResponse create(UUID contentId, CreateCommentRequest request) {
 		UUID userId = currentUser.requireUserId();
@@ -98,8 +113,10 @@ public class ContentCommentService {
 			target = commentRepository.findByIdAndContentId(request.parentId(), contentId)
 					.filter(ContentComment::isVisible)
 					.orElseThrow(CommentNotFoundException::new);
+			// Tek seviye: üst yorum zaten bir yanıtsa yeni yorum onun kökünün altına bağlanır.
 			rootId = target.getParentId() == null ? target.getId() : target.getParentId();
 		}
+		// saveAndFlush: bildirim olayı yorumun kimliğini taşır; satır bu noktada yazılmış olmalıdır.
 		ContentComment comment = commentRepository.saveAndFlush(
 				ContentComment.write(contentId, rootId, userId, body, Instant.now(clock)));
 		interactions.adjustCommentCount(contentId, 1);
@@ -107,6 +124,13 @@ public class ContentCommentService {
 		return toResponse(comment);
 	}
 
+	/**
+	 * Yorumu siler. Yazar kendi yorumunu siler; moderatör ya da yönetici başkasının yorumunu kaldırır. Yorum satırı kilitli
+	 * okunur ve yalnız görünür yorum silinebilir (ikinci silme 404). Görünür yorum sayacı bir azalır.
+	 *
+	 * @throws CommentNotFoundException yorum o haberde yoksa ya da zaten görünür değilse (404)
+	 * @throws CommentAccessDeniedException çağıran ne yazar ne moderatör/yönetici ise (403)
+	 */
 	@Transactional
 	public void delete(UUID contentId, UUID commentId) {
 		UUID userId = currentUser.requireUserId();
@@ -126,6 +150,7 @@ public class ContentCommentService {
 		interactions.adjustCommentCount(contentId, -1);
 	}
 
+	/** Görünmeyen yorumun yazarı ve metni yanıta konmaz (yer tutucu); yalnız kimlik, durum ve zaman döner. */
 	private static CommentResponse toResponse(ContentComment comment) {
 		boolean visible = comment.isVisible();
 		return new CommentResponse(comment.getId(), comment.getContentId(), comment.getParentId(),

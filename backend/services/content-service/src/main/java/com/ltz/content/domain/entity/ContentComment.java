@@ -29,6 +29,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ContentComment {
 
+	/** Yorum metni üst sınırı (karakter); istek doğrulaması ve sütun uzunluğu aynı değeri kullanır. */
 	public static final int MAX_BODY_LENGTH = 2000;
 
 	@Id
@@ -38,12 +39,15 @@ public class ContentComment {
 	@Column(name = "content_id", nullable = false, updatable = false)
 	private UUID contentId;
 
+	/** Yanıtlanan kök yorum; kök yorumda null. Yanıt zinciri tek seviyedir. */
 	@Column(name = "parent_id", updatable = false)
 	private UUID parentId;
 
+	/** Yazar (REF: auth hesabı); hesap silinince anonim sabit kimliğe çevrilir ({@code eraseAccount}). */
 	@Column(name = "author_id", nullable = false)
 	private UUID authorId;
 
+	/** Düz metin; yazarınca silinince kalıcı olarak null yapılır, moderasyonla kaldırılınca saklanır ama gösterilmez. */
 	@Column(length = MAX_BODY_LENGTH)
 	private String body;
 
@@ -61,6 +65,7 @@ public class ContentComment {
 	@Column(nullable = false)
 	private long version;
 
+	/** Yeni görünür yorum. {@code parentId} kök yorumun kimliğidir (kök yorumda null); metin servis katmanında doğrulanır. */
 	public static ContentComment write(UUID contentId, UUID parentId, UUID authorId, String body, Instant now) {
 		ContentComment comment = new ContentComment();
 		comment.contentId = contentId;
@@ -73,10 +78,12 @@ public class ContentComment {
 		return comment;
 	}
 
+	/** Yorum görünür durumda mı ({@code VISIBLE}); silinmiş ve kaldırılmış yorumun metni hiçbir okuma yolunda dönmez. */
 	public boolean isVisible() {
 		return status == CommentStatus.VISIBLE;
 	}
 
+	/** Verilen kullanıcı yorumun yazarı mı. */
 	public boolean isOwnedBy(UUID userId) {
 		return authorId.equals(userId);
 	}
@@ -94,6 +101,7 @@ public class ContentComment {
 		updatedAt = now;
 	}
 
+	/** Moderatör ya da yönetici kararıyla kaldırılmış mı. */
 	public boolean isRemoved() {
 		return status == CommentStatus.REMOVED;
 	}

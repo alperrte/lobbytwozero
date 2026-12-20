@@ -10,6 +10,7 @@ import { prepareImages, type ImageRejection, type PendingImage } from "../schema
 import type { ContentImage } from "../types/content.types";
 import { Cover, useImageAlt } from "./content-ui";
 
+// Görsel sınırı mesajlarda megabayt olarak yazılır.
 const MB = (LIMITS.imageBytes / (1024 * 1024)).toLocaleString();
 
 /** Görsel kartı (haber ve resmî duyuru için aynı): önizleme, ilk görselde kapak rozeti, altında yalnız kaldırma düğmesi. */
@@ -34,7 +35,9 @@ function ImageCard({ src, alt, cover, coverLabel, removeLabel, disabled, onRemov
  * (en çok 6 görsel · JPG/PNG · dosya başına 2 MB · kenar 6000 px) ve `n / 6` sayacı her zaman görünür; altı görsele
  * ulaşınca seçim ve sürükle-bırak kapanır. Kartlarda dosya adı ya da teknik bilgi yoktur: önizleme, kapak rozeti (ilk görsel)
  * ve kaldırma düğmesi. Sınır ve biçim kontrolü yüklemeden önce yapılır (sunucu `ContentImage` sınırlarıyla birebir);
- * reddedilen dosyalar nedeniyle listelenir. Alt metin girilmez; görselin erişilebilir adı haber başlığından türetilir.
+ * reddedilen dosyalar nedeniyle listelenir. Arayüzde alt metin alanı yoktur (API hattı `altTr`/`altEn` alanlarını taşımaya devam
+ * eder); alt metin yoksa görselin erişilebilir adı haber başlığından türetilir. Dosyalar bu bileşende yüklenmez: seçilenler
+ * `onAdd` ile editör taslağına eklenir ve kayıtta gönderilir.
  * `hideRights`: kullanım hakkı uyarısını gizler (resmî duyuru); seçim alanı ve kartlar değişmez.
  */
 export function ImageManager({
@@ -59,13 +62,16 @@ export function ImageManager({
   const t = useTranslations("Content.images");
   const inputId = useId();
   const alt = useImageAlt();
+  // `rejected`: son seçimde elenen dosyalar ve nedenleri; `reading`: dosyalar çözülürken seçim kilitli; `dragging`: bırakma alanı vurgusu.
   const [rejected, setRejected] = useState<ImageRejection[]>([]);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const total = remote.length + pending.length;
   const full = total >= LIMITS.images;
+  // Kayıt sürerken, sınır dolunca ve dosyalar okunurken yeni görsel eklenemez.
   const blocked = disabled || full || reading;
 
+  /** Seçilen/bırakılan dosyaları doğrular; geçerlileri `onAdd` ile iletir, reddedilenleri nedeniyle listeler. */
   async function accept(files: File[]) {
     if (files.length === 0 || disabled) return;
     setReading(true);
@@ -78,6 +84,7 @@ export function ImageManager({
     }
   }
 
+  /** Sürükle-bırak: varsayılan tarayıcı davranışı (dosyayı açma) engellenir; kilitliyken bırakılan dosyalar yok sayılır. */
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);

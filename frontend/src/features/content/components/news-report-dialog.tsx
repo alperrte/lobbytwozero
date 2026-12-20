@@ -20,9 +20,11 @@ export const NEWS_REPORT_REASONS = [
   "MISINFORMATION",
   "OTHER"
 ] as const;
-export type NewsReportReason = (typeof NEWS_REPORT_REASONS)[number];
+type NewsReportReason = (typeof NEWS_REPORT_REASONS)[number];
 
+/** Rapor açıklamasının en çok karakteri (kırpılmış uzunluk). */
 const DETAIL_MAX = 500;
+// Oval eylem düğmeleri.
 const pill = (variant: "primary" | "secondary") => cn(buttonClass(variant, "md"), "h-11 rounded-full px-5");
 
 /**
@@ -50,6 +52,10 @@ export function NewsReportDialog({
   );
 }
 
+/**
+ * Rapor formu: gerekçe seçimi zorunlu, açıklama isteğe bağlı. Doğrulama hata alanları ilk gönderim denemesinden sonra görünür.
+ * Başarı yalnız sunucu başarılı döndüğünde (`submitted`) gösterilir; 409 (zaten raporlandı) ve 422 (kendi içeriğin) ayrı mesaj alır.
+ */
 function ReportForm({ send, onClose }: { send: (reason: NewsReportReason, detail: string) => Promise<unknown>; onClose: () => void }) {
   const t = useTranslations("Content.report");
   const formId = useId();
@@ -59,6 +65,7 @@ function ReportForm({ send, onClose }: { send: (reason: NewsReportReason, detail
   const [submitted, setSubmitted] = useState(false);
   const action = useAction(send);
 
+  // Doğrulama: gerekçe seçilmeli, açıklama kırpılmış hâliyle sınırı aşmamalı.
   const reasonMissing = reason === "";
   const detailTooLong = detail.trim().length > DETAIL_MAX;
 
@@ -85,6 +92,7 @@ function ReportForm({ send, onClose }: { send: (reason: NewsReportReason, detail
     );
   }
 
+  // Sunucunun özel durumları genel hata yerine kendi mesajıyla anlatılır.
   const status = statusOf(action.error);
   const specific = status === 409 ? t("already") : status === 422 ? t("own") : null;
 

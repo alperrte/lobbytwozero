@@ -8,7 +8,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** İçeriğin kaynaklarını tamamen değiştirir; boş liste tüm kaynakları kaldırır. En çok 3 kaynak. */
+/**
+ * {@code PUT /contents/{id}/sources} gövdesi: kaynakları tamamen değiştirir; boş liste tüm kaynakları kaldırır. En çok
+ * {@code ContentSource.MAX_PER_CONTENT} (3) kaynak.
+ */
 public record ReplaceSourcesRequest(
 		@NotNull
 		@Size(max = ContentSource.MAX_PER_CONTENT)
