@@ -1,5 +1,6 @@
 package com.ltz.library.application.service;
 
+import com.ltz.library.application.port.GameCatalogLimits;
 import com.ltz.library.api.dto.response.LibraryGameResponse;
 import com.ltz.library.application.port.GameCatalogPort;
 import com.ltz.library.domain.enums.GameSummaryStatus;
@@ -29,8 +30,8 @@ public class LibraryGameSummaries {
         List<UUID> ids = gameIds.stream().distinct().toList();
         Map<UUID, LibraryGameResponse> result = new LinkedHashMap<>();
         boolean unavailable = false;
-        for (int start = 0; start < ids.size(); start += 50) {
-            List<UUID> batch = ids.subList(start, Math.min(start + 50, ids.size()));
+        for (int start = 0; start < ids.size(); start += GameCatalogLimits.MAX_BATCH_IDS) {
+            List<UUID> batch = ids.subList(start, Math.min(start + GameCatalogLimits.MAX_BATCH_IDS, ids.size()));
             var stored = snapshots.read(batch);
             if (!unavailable) {
                 try {
@@ -49,6 +50,7 @@ public class LibraryGameSummaries {
     }
 
     private static LibraryGameResponse current(UUID id, GameSummary card, GameSnapshot stored, Instant observedAt) {
+        // Başarılı katalog yanıtında eksik kart, kataloğa ulaşılamamasından farklı bir durumdur.
         if (card == null) return fallback(id, stored, GameSummaryStatus.UNAVAILABLE);
         if (card.title() == null && stored != null) return fallback(id, stored, GameSummaryStatus.AVAILABLE);
         return new LibraryGameResponse(id, card.title(), card.coverUrl(), card.origin(), card.metadataCompleteness(), card.gameType(),

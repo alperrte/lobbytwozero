@@ -277,9 +277,9 @@ test.describe("oturum ve kabuk", () => {
     await expect(page.getByRole("menuitem", { name: /Çıkış yap/ })).toHaveCount(0);
   });
 
-  test("oturum ipucu çerezi yoksa Gateway'e hiç istek atılmaz (misafir)", async ({ page }) => {
+  test("oturum ipucu çerezi yoksa misafir için Auth isteği atılmaz", async ({ page }) => {
     const calls: string[] = [];
-    await page.route(`${GATEWAY}/**`, (route) => {
+    await page.route(`${GATEWAY}/api/v1/auth/**`, (route) => {
       calls.push(route.request().url());
       return route.fulfill({ status: 500 });
     });
@@ -835,7 +835,7 @@ test.describe("silme talebinden vazgeç ve doğrulanmamış e-posta", () => {
     await page.getByLabel("Şifre", { exact: true }).fill("Dogru-Parola-123456");
     await page.getByRole("button", { name: /Silmeyi iptal et/ }).click();
 
-    await expect(page.getByRole("status")).toContainText("Silme talebin iptal edildi");
+    await expect(page.getByRole("status").filter({ hasText: "Silme talebin iptal edildi" })).toBeVisible();
     expect(bodies).toEqual([{ identifier: "ada", password: "Dogru-Parola-123456" }]);
     await expect(page.getByRole("main").getByRole("link", { name: "Giriş yap" })).toHaveAttribute("href", "/tr/giris");
   });

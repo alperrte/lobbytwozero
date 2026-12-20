@@ -180,11 +180,10 @@ test.describe("2 · Herkese açık katalog (gerçek Game API)", () => {
   });
   test("katalog durumu gerçek uçtan okunur; providerTotal null iken yüzde yok", async ({ page }) => {
     await page.goto("/tr/oyunlar");
-    await page.getByRole("button", { name: t.catalogStatus, exact: true }).click();
-    await expect(page.getByText(t.statusFields.indexedEntries)).toBeVisible();
-    await expect(page.getByText("STEAM", { exact: true })).toBeVisible();
-    await expect(page.getByText(t.providerTotalUnknown)).toBeVisible();
-    await expect(page.getByText(/%s?d/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: t.catalogStatus, exact: true })).toHaveCount(0);
+    const response = await page.request.get(`${gw}/api/v1/game/catalog/status`);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ provider: "STEAM", providerTotal: null, indexedEntries: 3 });
   });
 });
 
@@ -472,7 +471,10 @@ test.describe("5 · Admin yönetimi (gerçek Auth + Game; izole geçici veri)", 
     const { context, page } = await openAs(browser, "admin");
     await page.goto("/tr/oyunlar/yonetim");
     await page.getByRole("tab", { name: t.catalogStatus, exact: true }).click();
-    await expect(page.getByText(t.statusFields.mainGameEntries)).toBeVisible();
+    const panel = page.getByRole("tabpanel");
+    await expect(panel.getByText(t.statusFields.mainGameEntries)).toBeVisible();
+    await expect(panel.getByText(t.providerTotalUnknown)).toBeVisible();
+    await expect(panel.getByText(/\d\s*%|%\s*\d/)).toHaveCount(0);
     await page.getByRole("tab", { name: t.identityTitle, exact: true }).click();
     await expect(page.getByText(t.identityBlockedBody)).toBeVisible();
     await expect(page.getByRole("tabpanel").getByRole("button")).toHaveCount(0);
@@ -499,8 +501,11 @@ test.describe("6 · Geliştirici yönetimi (gerçek GAME_DEVELOPER + oyun bazlı
 
   test("yalnız yetkili oyunlar listelenir; yetkisiz oyunun içeriğine erişim reddedilir", async ({ browser }) => {
     const { context, page } = await openDeveloper(browser);
-    const options = await page.getByRole("combobox", { name: t.yourGames, exact: true }).locator("option").allTextContents();
-    expect(options).toEqual([game.title]);
+    const gamePicker = page.getByRole("combobox", { name: t.yourGames, exact: true });
+    await expect(gamePicker).toContainText(game.title);
+    await gamePicker.click();
+    await expect(page.getByRole("option")).toHaveText([game.title]);
+    await page.keyboard.press("Escape");
     const own = await api(context, "GET", "/api/v1/game/developer/games");
     expect((own.body as { gameId: string }[]).map((value) => value.gameId)).toEqual([game.id]);
     expect([403, 404]).toContain((await api(context, "GET", `/api/v1/game/developer/games/${game2.id}/content`)).status);
@@ -647,7 +652,7 @@ test.describe("7 · Moderasyon (gerçek MODERATOR; gizle/geri al)", () => {
     // Görünür medyayı listeden seç → hedef türü ve kimliği forma taşınır.
     await page.getByRole("listitem").filter({ hasText: "Oyun ekran görüntüsü" }).getByRole("button", { name: t.pickerSelect }).click();
     const form = page.getByRole("form", { name: t.moderateContent, exact: true });
-    await expect(form.getByLabel(t.fields.target, { exact: true })).toHaveValue("MEDIA");
+    await expect(form.getByLabel(t.fields.target, { exact: true })).toContainText(t.choices.MEDIA);
     await expect(form.getByRole("textbox", { name: t.fields.targetId, exact: true })).toHaveValue(imageId);
     const hide = await moderate(page, "MEDIA", "HIDE", "E2E uygunsuz medya");
     expect(hide).toMatchObject({ target: "MEDIA", targetId: imageId, action: "HIDE" });
@@ -690,10 +695,11 @@ test.describe("8 · Community modülleri (contractVersion=2, gerçek Community)"
     await expect(page.getByText("<script>window.__ugc = true</script> İlk adımlar.")).toBeVisible();
     expect(await page.evaluate(() => "__ugc" in window)).toBe(false);
     await page.getByRole("button", { name: t.backToContent, exact: true }).click();
-    for (const type of ["EASTER_EGGS", "EXPERIENCES"] as const) {
-      await page.getByRole("button", { name: t.types[type], exact: true }).click();
-      await expect(page.getByText(t.emptyModule)).toBeVisible();
-    }
+    await page.getByRole("button", { name: t.types.EASTER_EGGS, exact: true }).click();
+    await expect(page.getByText(t.easterEgg.empty)).toBeVisible();
+    // Oyuncu deneyimleri Performance paneline devredilmiştir; misafir için giriş yönlendirmesi gösterilir.
+    await page.getByRole("button", { name: t.types.EXPERIENCES, exact: true }).click();
+    await expect(page.getByRole("heading", { name: tr.Performance.experiences.gameTitle })).toBeVisible();
   });
 });
 
@@ -874,15 +880,14 @@ test.describe("11 · Sayfa envanteri ve rol bazlı erişim (gezinti → sayfa; g
   const publicLinks = [t.allGames, t.editorsPicks];
   const matrix: { role: Role | null; visible: string[]; hidden: string[] }[] = [
     { role: null, visible: publicLinks, hidden: [t.myFeedback, t.workspace.developer, t.workspace.admin, t.workspace.moderation] },
-    { role: "player", visible: [...publicLinks, t.myFeedback], hidden: [t.workspace.developer, t.workspace.admin, t.workspace.moderation] },
-    { role: "developer", visible: [...publicLinks, t.myFeedback, t.workspace.developer], hidden: [t.workspace.admin, t.workspace.moderation] },
-    { role: "admin", visible: [...publicLinks, t.myFeedback, t.workspace.admin, t.workspace.moderation], hidden: [t.workspace.developer] },
-    { role: "moderator", visible: [...publicLinks, t.myFeedback, t.workspace.moderation], hidden: [t.workspace.developer, t.workspace.admin] }
+    { role: "player", visible: publicLinks, hidden: [t.myFeedback, t.workspace.developer, t.workspace.admin, t.workspace.moderation] },
+    { role: "developer", visible: [...publicLinks, t.workspace.developer], hidden: [t.myFeedback, t.workspace.admin, t.workspace.moderation] },
+    { role: "admin", visible: [...publicLinks, t.workspace.admin, t.workspace.moderation], hidden: [t.myFeedback, t.workspace.developer] },
+    { role: "moderator", visible: [...publicLinks, t.workspace.moderation], hidden: [t.myFeedback, t.workspace.developer, t.workspace.admin] }
   ];
   const destination = (label: string, page: Page) => {
     if (label === t.allGames) return expect(page).toHaveURL(/\/tr\/oyunlar$/);
     if (label === t.editorsPicks) return expect(page.getByRole("heading", { level: 2, name: t.editorsPicks, exact: true })).toBeVisible();
-    if (label === t.myFeedback) return expect(page.getByRole("heading", { level: 2, name: t.myFeedback, exact: true })).toBeVisible();
     return expect(page.getByRole("heading", { level: 1, name: label, exact: true })).toBeVisible();
   };
 

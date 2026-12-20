@@ -19,7 +19,7 @@ public class Review {
     @Id private UUID id;
     @Column(nullable = false) private UUID userId;
     @Column(nullable = false) private UUID gameId;
-    @Column(length = 5000) private String body;
+    @Column(length = ReviewTextLimits.MAX_BODY_LENGTH) private String body;
     @Column(nullable = false, length = 32) private String status;
     @Version private long version;
     @Column(nullable = false) private Instant createdAt;
@@ -31,7 +31,7 @@ public class Review {
         this.userId = userId;
         this.gameId = gameId;
         this.body = body;
-        status = "VISIBLE";
+        status = ReviewStatus.VISIBLE;
         createdAt = now;
         updatedAt = now;
     }
@@ -50,7 +50,7 @@ public class Review {
 
     public void remove(Instant now) {
         body = null;
-        status = "DELETED";
+        status = ReviewStatus.DELETED;
         deletedAt = now;
         updatedAt = now;
     }

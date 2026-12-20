@@ -98,6 +98,21 @@ class SteamGameProviderTest {
         server.verify();
     }
 
+    @Test void storeBrowseTransportFailureIsDistinctFromAnEmptyResult() {
+        server.expect(anything()).andRespond(withException(new IOException("fixture timeout")));
+        var appIds = java.util.List.of("42");
+        var error = assertThrows(ProviderException.class, () -> provider.storeItems(appIds));
+        assertEquals("PROVIDER_TRANSPORT_ERROR", error.code());
+        server.verify();
+    }
+
+    @Test void storeTagTransportFailureIsDistinctFromAnEmptyResult() {
+        server.expect(anything()).andRespond(withException(new IOException("fixture timeout")));
+        var error = assertThrows(ProviderException.class, provider::storeTagNames);
+        assertEquals("PROVIDER_TRANSPORT_ERROR", error.code());
+        server.verify();
+    }
+
     @Test void dlcOnlyListIsPagedPacedWithinTheRequestBudgetWithGamesExcludedAndReturnedAsAppIdSet() {
         var clock = new Clock() {
             Instant now = Instant.parse("2026-10-20T00:00:00Z");

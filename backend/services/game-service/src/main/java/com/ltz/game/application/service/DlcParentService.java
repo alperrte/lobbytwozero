@@ -169,7 +169,7 @@ public class DlcParentService {
         try {
             found = provider.storeTypes(batch.stream().map(item -> item.row().getExternalId()).toList());
         } catch (ProviderException error) {
-            if ("INVALID_PROVIDER_REQUEST".equals(error.code())) {
+            if (ProviderException.INVALID_PROVIDER_REQUEST.equals(error.code())) {
                 batch.forEach(item -> pending.pollFirst());
             } else {
                 pause(error, now);

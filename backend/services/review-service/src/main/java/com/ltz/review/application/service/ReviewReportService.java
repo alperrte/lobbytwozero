@@ -1,5 +1,7 @@
 package com.ltz.review.application.service;
 
+import com.ltz.review.domain.entity.ReviewTextLimits;
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.ReviewReportResponse;
 import com.ltz.review.domain.enums.ReportReason;
 import com.ltz.review.domain.exception.ReviewException;
@@ -36,7 +38,7 @@ public class ReviewReportService {
     public ReviewReportResponse create(UUID actor, UUID reviewId, ReportReason reason, String detail) {
         String checkedDetail = checkedDetail(detail);
         accounts.requireWritable(actor);
-        var review = reviews.lockById(reviewId).filter(value -> "VISIBLE".equals(value.getStatus()))
+        var review = reviews.lockById(reviewId).filter(value -> ReviewStatus.VISIBLE.equals(value.getStatus()))
                 .orElseThrow(() -> new ReviewException(404, "İnceleme bulunamadı."));
         if (actor.equals(review.getUserId()))
             throw new ReviewException(403, OWN_REVIEW, "Kendi incelemenizi raporlayamazsınız.");
@@ -54,8 +56,8 @@ public class ReviewReportService {
     /** Açıklama isteğe bağlı: boşsa null; en çok 500 karakter, satır sonu/sekme dışında denetim karakteri yok. */
     static String checkedDetail(String detail) {
         if (detail == null) return null;
-        if (detail.length() > 500 || detail.codePoints().anyMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t'))
-            throw new ReviewException(400, "Rapor açıklaması en çok 500 karakter düz metin olmalıdır.");
+        if (detail.length() > ReviewTextLimits.MAX_REPORT_DETAIL_LENGTH || detail.codePoints().anyMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t'))
+            throw new ReviewException(400, "Rapor açıklaması en çok " + ReviewTextLimits.MAX_REPORT_DETAIL_LENGTH + " karakter düz metin olmalıdır.");
         String stripped = detail.strip();
         return stripped.isEmpty() ? null : stripped;
     }

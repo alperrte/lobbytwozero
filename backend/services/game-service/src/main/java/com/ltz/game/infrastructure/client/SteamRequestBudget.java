@@ -53,7 +53,7 @@ public class SteamRequestBudget {
     public synchronized void acquireAchievement() {
         LocalDate today = resetDay();
         if (achievementCalls >= Math.max(1, dailyLimit / 20)) {
-            throw new ProviderException("RATE_LIMITED",
+            throw new ProviderException(ProviderException.RATE_LIMITED,
                     java.time.Duration.between(clock.instant(), today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));
         }
         acquire();
@@ -63,10 +63,10 @@ public class SteamRequestBudget {
     public synchronized void acquire() {
         LocalDate today = resetDay();
         long now = clock.millis();
-        if (calls >= dailyLimit || (calls >= backgroundLimit() && !ProviderPriority.isEssential())) throw new ProviderException("RATE_LIMITED",
+        if (calls >= dailyLimit || (calls >= backgroundLimit() && !ProviderPriority.isEssential())) throw new ProviderException(ProviderException.RATE_LIMITED,
                 java.time.Duration.between(clock.instant(), today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));
         long allowedAt = Math.max(blockedUntilMillis, nextAllowedMillis);
-        if (now < allowedAt) throw new ProviderException("RATE_LIMITED", java.time.Duration.ofMillis(allowedAt - now));
+        if (now < allowedAt) throw new ProviderException(ProviderException.RATE_LIMITED, java.time.Duration.ofMillis(allowedAt - now));
         calls++;
         nextAllowedMillis = now + minIntervalMillis;
     }

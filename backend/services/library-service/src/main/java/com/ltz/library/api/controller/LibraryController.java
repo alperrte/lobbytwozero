@@ -64,9 +64,9 @@ public class LibraryController {
 
     @GetMapping("/favorites")
     public LibraryEntryPageResponse favorites(@AuthenticationPrincipal Jwt token,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return library.favorites(UUID.fromString(token.getSubject()), page, size);
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
+        return library.favorites(UUID.fromString(token.getSubject()), LibraryPagination.page(page), LibraryPagination.size(size));
     }
 
     @DeleteMapping("/{gameId}/completed")
@@ -77,8 +77,8 @@ public class LibraryController {
 
     @GetMapping("/completed")
     public LibraryEntryPageResponse completed(@AuthenticationPrincipal Jwt token,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return library.completed(UUID.fromString(token.getSubject()), page, size);
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
+        return library.completed(UUID.fromString(token.getSubject()), LibraryPagination.page(page), LibraryPagination.size(size));
     }
 }

@@ -21,6 +21,7 @@ public class PersonalRatingsService {
     @Transactional(readOnly = true, timeout = 4)
     public PersonalRatingsResponse get(UUID owner, String after, int size) {
         var cursor = after == null ? firstPage(owner) : PersonalRatingCursor.decode(after, owner);
+        // Fazladan okunan satır bir sonraki sayfanın varlığını gösterir. İmleç son döndürülen satırdan üretilir.
         var rows = ratings.findPage(owner, cursor.after(), cursor.before(), size + 1);
         if (rows.size() <= size) return new PersonalRatingsResponse(rows, null, false);
 

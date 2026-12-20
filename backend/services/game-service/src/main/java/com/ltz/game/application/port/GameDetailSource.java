@@ -17,17 +17,17 @@ public interface GameDetailSource {
      * @throws com.ltz.game.domain.exception.ProviderException erişim/yanıt hatası veya desteklenmiyorsa
      */
     default java.util.Map<String, GameProvider.ItemEvidence> itemEvidence(java.util.Collection<String> steamAppIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
 
     /** Toplu detay (en çok 100 AppID); bkz. {@link GameProvider#bulkDetails}. */
     default java.util.Map<String, GameProvider.Details> bulkDetails(java.util.Collection<String> steamAppIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
 
     /** Toplu ilişki kanıtı (tür kimliği ve üst oyun); bkz. {@link GameProvider#relationEvidence}. */
     default java.util.Map<String, GameProvider.RelationEvidence> relationEvidence(java.util.Collection<String> steamAppIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
 
     /**

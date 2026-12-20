@@ -56,8 +56,8 @@ final class ItadPriceValues {
         if(expiry!=null && !expiry.isNull()) {
             Instant end=instant(expiry.asText());if(end.isBefore(expires)) expires=end;
         }
-        if(!expires.isAfter(now)) throw new ProviderException("PRICE_STALE_SOURCE");
+        if(!expires.isAfter(now)) throw new ProviderException(ProviderException.PRICE_STALE_SOURCE);
         return expires;
     }
-    static ProviderException invalid() { return new ProviderException("INVALID_PRICE_RESPONSE"); }
+    static ProviderException invalid() { return new ProviderException(ProviderException.INVALID_PRICE_RESPONSE); }
 }

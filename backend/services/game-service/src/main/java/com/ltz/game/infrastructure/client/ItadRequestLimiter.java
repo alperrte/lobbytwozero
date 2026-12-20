@@ -28,7 +28,7 @@ final class ItadRequestLimiter {
     static final Duration DEFAULT_WINDOW = Duration.ofMinutes(5);
     static final Duration DEFAULT_MAX_WAIT = Duration.ofSeconds(20);
     /** Kendi sınırımız dolduğunda atılan kod: ITAD hatası değildir, çağıran bunu oyun başarısızlığı olarak KAYDETMEMELİ, yalnız turu bırakmalıdır. */
-    static final String LOCAL_THROTTLE = "PRICE_LOCAL_THROTTLE";
+    static final String LOCAL_THROTTLE = ProviderException.PRICE_LOCAL_THROTTLE;
     /** 429'da etkin limit, gözlenen istek sayısının bu oranına iner (kota payı bırakmak için). */
     private static final int DECREASE_PERCENT = 70;
     private final Clock clock;
@@ -160,7 +160,7 @@ final class ItadRequestLimiter {
             Thread.sleep(millis);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            throw new ProviderException("PRICE_UNAVAILABLE");
+            throw new ProviderException(ProviderException.PRICE_UNAVAILABLE);
         }
     }
 }

@@ -96,7 +96,7 @@ public class SteamStoreEnrichmentService {
         try {
             details = store.details(row.getExternalId());
         } catch (ProviderException error) {
-            if ("INVALID_PROVIDER_REQUEST".equals(error.code())) {
+            if (ProviderException.INVALID_PROVIDER_REQUEST.equals(error.code())) {
                 queue.pollFirst();
                 return 0;
             }

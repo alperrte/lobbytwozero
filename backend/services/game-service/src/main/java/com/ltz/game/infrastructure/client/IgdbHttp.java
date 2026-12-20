@@ -54,11 +54,11 @@ final class IgdbHttp {
         try {
             List<T> rows = JSON.readValue(response, type);
             if (rows == null) {
-                throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             }
             return rows;
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
     }
 
@@ -75,13 +75,13 @@ final class IgdbHttp {
                         return readBounded(response.getBody().readNBytes((int) MAX_BODY + 1));
                     });
         } catch (RestClientException _) {
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
 
     private static byte[] readBounded(byte[] bytes) {
         if (bytes.length > MAX_BODY) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         return bytes;
     }
@@ -92,12 +92,12 @@ final class IgdbHttp {
         }
         if (status == 401 || status == 403) {
             token = null; // geçersiz/iptal token yeniden alınır; aynı çağrıda yeniden deneme yok
-            throw new ProviderException("PROVIDER_ACCESS_DENIED");
+            throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
         }
         if (status == 429) {
-            throw new ProviderException("RATE_LIMITED", seconds(retryAfter));
+            throw new ProviderException(ProviderException.RATE_LIMITED, seconds(retryAfter));
         }
-        throw new ProviderException(status >= 500 ? "PROVIDER_UNAVAILABLE" : "INVALID_PROVIDER_RESPONSE");
+        throw new ProviderException(status >= 500 ? ProviderException.PROVIDER_UNAVAILABLE : ProviderException.INVALID_PROVIDER_RESPONSE);
     }
 
     private static Duration seconds(String value) {
@@ -116,7 +116,7 @@ final class IgdbHttp {
         }
         if (Thread.currentThread().isInterrupted()) {
             // Kesinti bayrağı korunur; çağıran bunu geçici bir taşıma hatası olarak görür.
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
         lastCall = System.nanoTime();
     }
@@ -130,7 +130,7 @@ final class IgdbHttp {
         IgdbResponses.Token response = fetchToken();
         if (response == null || response.accessToken() == null || response.accessToken().isBlank()
                 || response.expiresIn() == null || response.expiresIn() <= 0) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         Duration lifetime = Duration.ofSeconds(response.expiresIn());
         Duration margin = lifetime.compareTo(TOKEN_MARGIN.multipliedBy(2)) > 0 ? TOKEN_MARGIN : lifetime.dividedBy(2);
@@ -153,13 +153,13 @@ final class IgdbHttp {
                         if (status == 200) {
                             return readBounded(response.getBody().readNBytes((int) MAX_BODY + 1));
                         }
-                        throw new ProviderException(status >= 500 ? "PROVIDER_UNAVAILABLE" : "PROVIDER_ACCESS_DENIED");
+                        throw new ProviderException(status >= 500 ? ProviderException.PROVIDER_UNAVAILABLE : ProviderException.PROVIDER_ACCESS_DENIED);
                     });
             return JSON.readValue(body, IgdbResponses.Token.class);
         } catch (RestClientException _) {
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
     }
 }

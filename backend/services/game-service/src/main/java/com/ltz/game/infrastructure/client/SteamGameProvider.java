@@ -45,7 +45,7 @@ public class SteamGameProvider implements GameProvider {
             Thread.sleep(millis);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
     @Override public String provider() { return "STEAM"; }
@@ -71,7 +71,7 @@ public class SteamGameProvider implements GameProvider {
             if (!page.hasMore()) return Set.copyOf(ids);
             after = page.nextAppId();
         }
-        throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
     }
 
     private static final long PAGE_PACE_MILLIS = 1100;
@@ -122,12 +122,12 @@ public class SteamGameProvider implements GameProvider {
             byte[] body = client.get().uri(TAG_ENDPOINT + "?language=english").header(HEADER_API_KEY, key).exchange((request, response) -> {
                 validateStatus(response.getStatusCode().value(), response.getHeaders().getFirst(HEADER_RETRY_AFTER));
                 byte[] bytes = response.getBody().readNBytes(SteamStoreBrowse.MAX_BODY + 1);
-                if (bytes.length > SteamStoreBrowse.MAX_BODY) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                if (bytes.length > SteamStoreBrowse.MAX_BODY) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                 return bytes;
             });
             return SteamStoreTypes.parseTagNames(body);
         } catch (RestClientException _) {
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
 
@@ -157,7 +157,7 @@ public class SteamGameProvider implements GameProvider {
     @Override public boolean storePricesEnabled() { return enabled && key != null && !key.isBlank(); }
 
     private void requireConfigured() {
-        if (!enabled || key == null || key.isBlank()) throw new ProviderException("PROVIDER_NOT_CONFIGURED");
+        if (!enabled || key == null || key.isBlank()) throw new ProviderException(ProviderException.PROVIDER_NOT_CONFIGURED);
     }
 
     /** Toplu mağaza isteği: bütçe beklemesi, durum doğrulaması ve gövde sınırı; ağ ayrıntıları dışarı taşınmaz. */
@@ -170,11 +170,11 @@ public class SteamGameProvider implements GameProvider {
             return client.get().uri(BROWSE_ENDPOINT + "?input_json={input}", input).header(HEADER_API_KEY, key).exchange((request, response) -> {
                 validateStatus(response.getStatusCode().value(), response.getHeaders().getFirst(HEADER_RETRY_AFTER));
                 byte[] bytes = response.getBody().readNBytes(SteamStoreBrowse.MAX_BODY + 1);
-                if (bytes.length > SteamStoreBrowse.MAX_BODY) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                if (bytes.length > SteamStoreBrowse.MAX_BODY) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                 return bytes;
             });
         } catch (RestClientException _) {
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
 
@@ -192,7 +192,7 @@ public class SteamGameProvider implements GameProvider {
 
     private static boolean shortRateLimit(ProviderException error) {
         java.time.Duration wait = error.retryAfter();
-        return "RATE_LIMITED".equals(error.code()) && wait != null && wait.compareTo(java.time.Duration.ofSeconds(2)) <= 0;
+        return ProviderException.RATE_LIMITED.equals(error.code()) && wait != null && wait.compareTo(java.time.Duration.ofSeconds(2)) <= 0;
     }
 
     private CatalogPage pageWithinBudget(CatalogQuery query) {
@@ -200,7 +200,7 @@ public class SteamGameProvider implements GameProvider {
     }
 
     private CatalogPage page(CatalogQuery query, boolean includeGames) {
-        if (!enabled || key == null || key.isBlank()) throw new ProviderException("PROVIDER_NOT_CONFIGURED");
+        if (!enabled || key == null || key.isBlank()) throw new ProviderException(ProviderException.PROVIDER_NOT_CONFIGURED);
         budget.acquire();
         // JSON anahtar isimleri sabittir; yalnız doğrulanmış sayısal değerler yerleştirilir.
         String input = "{\"include_games\":" + includeGames + ",\"include_dlc\":true,\"include_software\":false,"
@@ -213,25 +213,25 @@ public class SteamGameProvider implements GameProvider {
                     .exchange((request, response) -> {
                         validateStatus(response.getStatusCode().value(), response.getHeaders().getFirst(HEADER_RETRY_AFTER));
                         byte[] body = response.getBody().readNBytes(1048577);
-                        if (body.length > 1048576) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                        if (body.length > 1048576) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                         try {
                             return tools.jackson.databind.json.JsonMapper.builder().build()
                                     .readValue(body, SteamCatalogEnvelope.class);
                         } catch (tools.jackson.core.JacksonException _) {
-                            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                         }
                     });
             return SteamCatalogNormalizer.normalize(query, envelope);
         } catch (RestClientException _) {
             // Ağ istisnasının ayrıntıları ve cause dışarı taşınmaz.
-            throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+            throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
         }
     }
     @Override public boolean achievementsEnabled() { return !key.isBlank(); }
 
     @Override
     public List<Achievement> achievements(String externalId) {
-        if (!achievementsEnabled()) throw new ProviderException("PROVIDER_ACCESS_DENIED");
+        if (!achievementsEnabled()) throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
         SteamAchievementPayload.validateAppId(externalId);
         List<Achievement> schema = SteamAchievementPayload.schema(achievementRequest(
                 ACHIEVEMENT_SCHEMA + "english", externalId, true));
@@ -271,16 +271,16 @@ public class SteamGameProvider implements GameProvider {
                     return SteamAchievementPayload.read(response.getBody());
                 });
             } catch (RestClientException _) {
-                throw new ProviderException("PROVIDER_TRANSPORT_ERROR");
+                throw new ProviderException(ProviderException.PROVIDER_TRANSPORT_ERROR);
             }
         });
     }
 
     private void validateStatus(int status, String retryAfterHeader) {
-        if (status == 401 || status == 403) throw new ProviderException("PROVIDER_ACCESS_DENIED");
-        if (status == 429) throw new ProviderException("RATE_LIMITED", retryAfter(retryAfterHeader));
-        if (status >= 500) throw new ProviderException("PROVIDER_UNAVAILABLE", retryAfter(retryAfterHeader));
-        if (status != 200) throw new ProviderException("PROVIDER_REQUEST_REJECTED");
+        if (status == 401 || status == 403) throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
+        if (status == 429) throw new ProviderException(ProviderException.RATE_LIMITED, retryAfter(retryAfterHeader));
+        if (status >= 500) throw new ProviderException(ProviderException.PROVIDER_UNAVAILABLE, retryAfter(retryAfterHeader));
+        if (status != 200) throw new ProviderException(ProviderException.PROVIDER_REQUEST_REJECTED);
     }
     private java.time.Duration retryAfter(String value) {
         if (value == null) return null;

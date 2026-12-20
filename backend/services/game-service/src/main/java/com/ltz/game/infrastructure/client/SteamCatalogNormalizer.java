@@ -40,7 +40,7 @@ final class SteamCatalogNormalizer {
                 LOG.warn("Steam kaydı atlandı: appid okunamadı veya aralık dışı.");
             } else {
                 // Artmayan appid cursor semantiğini bozar; tek kayıt değil tüm yanıt güvenilmezdir.
-                if (app.appid() <= previous) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+                if (app.appid() <= previous) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                 previous = app.appid();
                 String reason = invalidReason(app);
                 if (reason == null) {
@@ -68,7 +68,7 @@ final class SteamCatalogNormalizer {
     private static void rejectSystemicSkips(int skipped, int total) {
         if (skipped > MIN_SYSTEMIC_SKIPS && skipped * 10 > total) {
             LOG.error("Steam sayfasında {}/{} kayıt geçersiz; sayfa sağlayıcı hatası sayıldı.", skipped, total);
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
     }
 
@@ -86,11 +86,11 @@ final class SteamCatalogNormalizer {
      * {@code apps} yokken başka bir alan varsa yanıt bozuktur.
      */
     private static SteamCatalogEnvelope.Response checkedResponse(CatalogQuery query, SteamCatalogEnvelope envelope) {
-        if (envelope == null || envelope.response() == null) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        if (envelope == null || envelope.response() == null) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         var response = envelope.response();
         boolean emptyResponse = response.apps() == null && response.haveMoreResults() == null && response.lastAppId() == null;
         if ((response.apps() == null && !emptyResponse) || (response.apps() != null && response.apps().size() > query.size())) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         return response;
     }
@@ -103,7 +103,7 @@ final class SteamCatalogNormalizer {
      */
     private static boolean hasMore(CatalogQuery query, SteamCatalogEnvelope.Response response, int count) {
         if (response.haveMoreResults() != null) return response.haveMoreResults();
-        if (count == 0 && query.afterAppId() == 0 && query.modifiedSince() == null) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        if (count == 0 && query.afterAppId() == 0 && query.modifiedSince() == null) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         return count >= query.size();
     }
 
@@ -118,7 +118,7 @@ final class SteamCatalogNormalizer {
 
 
     private static void validateContinuation(SteamCatalogEnvelope.Response response, long previous, boolean empty, boolean hasMore) {
-        if (response.lastAppId() != null && response.lastAppId() != previous) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
-        if (hasMore && empty) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+        if (response.lastAppId() != null && response.lastAppId() != previous) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
+        if (hasMore && empty) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
     }
 }

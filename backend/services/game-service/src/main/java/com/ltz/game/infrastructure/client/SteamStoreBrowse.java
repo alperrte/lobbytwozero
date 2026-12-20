@@ -50,7 +50,7 @@ final class SteamStoreBrowse {
     static List<String> validIds(Collection<String> externalIds) {
         List<String> ids = externalIds == null ? List.of() : externalIds.stream().distinct().toList();
         if (ids.size() > MAX_BATCH || ids.stream().anyMatch(id -> id == null || !id.matches("[1-9]\\d{0,9}"))) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
         return ids;
     }
@@ -59,7 +59,7 @@ final class SteamStoreBrowse {
     static String steamLanguage(String language) {
         String name = language == null ? null : STEAM_LANGUAGE_NAMES.get(language);
         if (name == null) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
         return name;
     }
@@ -115,7 +115,7 @@ final class SteamStoreBrowse {
     /** İki büyük harfli ülke kodu; aksi INVALID_PROVIDER_REQUEST (istek gövdesine yalnız doğrulanmış kod yazılır). */
     static String countryCode(String country) {
         if (country == null || !country.matches("[A-Z]{2}")) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
         return country;
     }
@@ -180,10 +180,10 @@ final class SteamStoreBrowse {
             JsonNode root = JSON.readTree(body);
             items = root == null ? null : root.path("response").path("store_items");
         } catch (JacksonException _) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         if (items == null || !items.isArray()) {
-            throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
         }
         return items;
     }

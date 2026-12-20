@@ -43,6 +43,7 @@ public class LibraryCollectionService {
 
     private LibraryCollectionPageResponse byTitle(UUID userId, Boolean favorite, Boolean completed,
             SortDirection direction, int page, int size) {
+        // Başlık Game verisinden gelir. Alt kümeyi almadan önce uygun kayıtların tamamını başlığa göre sırala.
         var snapshot = reader.snapshot(userId, favorite, completed);
         int start = (int) Math.min((long) page * size, snapshot.size());
         if (start == snapshot.size()) return new LibraryCollectionPageResponse(List.of(), page, size, snapshot.size(), false);

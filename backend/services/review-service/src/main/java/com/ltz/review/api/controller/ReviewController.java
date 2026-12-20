@@ -48,9 +48,9 @@ public class ReviewController {
     /** Kullanıcının tüm oyunlardaki görünür incelemeleri (sayfalı). Sabit `mine` yolu `{reviewId}` şablonundan önce eşleşir. */
     @GetMapping("/reviews/mine")
     public ReviewPageResponse mine(@AuthenticationPrincipal Jwt actor,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return service.mine(UUID.fromString(actor.getSubject()), page, size);
+            @RequestParam(required = false) @Min(ReviewPagination.FIRST_PAGE) @Max(ReviewPagination.MAX_PAGE) Integer page,
+            @RequestParam(required = false) @Min(ReviewPagination.MIN_SIZE) @Max(ReviewPagination.MAX_SIZE) Integer size) {
+        return service.mine(UUID.fromString(actor.getSubject()), ReviewPagination.page(page), ReviewPagination.size(size));
     }
 
     @GetMapping("/reviews/{reviewId}")

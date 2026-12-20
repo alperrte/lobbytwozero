@@ -35,6 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogImportService {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CatalogImportService.class);
     private static final String PROVIDER_CODE = "STEAM";
+    /** Zamanlayıcının bir turda sağlayıcıdan istediği katalog kaydı sayısı. */
+    private static final int SYNC_PAGE_SIZE = 1000;
+    /** Ardışık hata sayacının üst sınırı; geri çekilme süresi bu değerle sınırlı kalır. */
+    private static final int MAX_FAILURE_COUNT = 6;
     private static final String GAME_TYPE_FIELD = "GAME_TYPE";
     /** Yeni oyun ve DLC'lerin Steam'den ne kadar sıklıkla alınacağı (varsayılan geliştirme: 1 saat; canlı profil 15 dakika). */
     static final Duration DEFAULT_SYNC_INTERVAL = Duration.ofHours(1);
@@ -69,6 +73,7 @@ public class CatalogImportService {
 
     private CatalogStatusResponse start(CatalogRunMode mode) {
         var state = lockedState();
+        // Durum satırı kilitlenmiştir; iki çağrı aynı anda tur başlatamaz.
         if (state.getSyncStatus() == CatalogSyncStatus.RUNNING) throw new IllegalStateException("Aktarım zaten çalışıyor.");
         if (mode == CatalogRunMode.INCREMENTAL && state.getLastSuccessfulAt() == null)
             throw new IllegalStateException("Önce ilk aktarım tamamlanmalıdır.");
@@ -135,7 +140,7 @@ public class CatalogImportService {
             if (state.getLastSuccessfulAt().plus(syncInterval).isAfter(now)) return response(state);
             start(CatalogRunMode.INCREMENTAL);
         }
-        return importPage(1000);
+        return importPage(SYNC_PAGE_SIZE);
     }
 
 
@@ -160,7 +165,8 @@ public class CatalogImportService {
         } catch (ProviderException exception) {
             state.setLastErrorCode(exception.code());
             state.setSyncStatus(CatalogSyncStatus.FAILED);
-            state.setFailureCount(Math.min(6, state.getFailureCount() + 1));
+            // Ardışık hata sayısı üst sınırla tutulur; geri çekilme süresi bu sayıdan hesaplanır.
+            state.setFailureCount(Math.min(MAX_FAILURE_COUNT, state.getFailureCount() + 1));
             Duration delay = retries.delay(exception, state.getFailureCount());
             state.setNextAttemptAt(delay == null ? null : clock.instant().plus(delay));
             // Sağlayıcı hatası sessiz kalmaz: durum yanıtındaki lastErrorCode ile aynı kod ve cursor loglanır.

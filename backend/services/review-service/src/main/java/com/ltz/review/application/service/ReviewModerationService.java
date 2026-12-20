@@ -1,5 +1,7 @@
 package com.ltz.review.application.service;
 
+import com.ltz.review.domain.entity.ReviewTextLimits;
+import com.ltz.review.domain.entity.ReviewStatus;
 import com.ltz.review.api.dto.response.AdminReportResponse;
 import com.ltz.review.api.dto.response.AdminReportedReviewPageResponse;
 import com.ltz.review.api.dto.response.AdminReviewResponse;
@@ -28,10 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ReviewModerationService {
-    private static final String VISIBLE = "VISIBLE";
-    private static final String HIDDEN = "HIDDEN";
-    private static final String ARCHIVED = "ARCHIVED";
-    private static final String DELETED = "DELETED";
     private final ReviewRepository reviews;
     private final ModerationRepository moderation;
     private final AccountWriteLock accounts;
@@ -70,12 +68,12 @@ public class ReviewModerationService {
         String note = checkedReason(reason);
         accounts.requireWritable(actor);
         Review review = reviews.lockById(reviewId).orElseThrow(ReviewModerationService::notFound);
-        if (DELETED.equals(review.getStatus())) throw notFound();
+        if (ReviewStatus.DELETED.equals(review.getStatus())) throw notFound();
         if (review.getVersion() != version) throw new ReviewException(409, "REVIEW_VERSION_CONFLICT", "İnceleme siz görüntülerken değişti.");
         String next = switch (action) {
-            case HIDE -> VISIBLE.equals(review.getStatus()) ? HIDDEN : null;
-            case ARCHIVE -> VISIBLE.equals(review.getStatus()) || HIDDEN.equals(review.getStatus()) ? ARCHIVED : null;
-            case RESTORE -> HIDDEN.equals(review.getStatus()) ? VISIBLE : null;
+            case HIDE -> ReviewStatus.VISIBLE.equals(review.getStatus()) ? ReviewStatus.HIDDEN : null;
+            case ARCHIVE -> ReviewStatus.VISIBLE.equals(review.getStatus()) || ReviewStatus.HIDDEN.equals(review.getStatus()) ? ReviewStatus.ARCHIVED : null;
+            case RESTORE -> ReviewStatus.HIDDEN.equals(review.getStatus()) ? ReviewStatus.VISIBLE : null;
         };
         if (next == null) throw new ReviewException(409, "INVALID_MODERATION_TRANSITION", "Bu inceleme için bu eylem uygulanamaz.");
         review.moderate(next);
@@ -101,15 +99,15 @@ public class ReviewModerationService {
     }
 
     private AdminReviewResponse view(Review review) {
-        boolean deleted = DELETED.equals(review.getStatus());
+        boolean deleted = ReviewStatus.DELETED.equals(review.getStatus());
         return new AdminReviewResponse(review.getId(), review.getGameId(), deleted ? null : review.getBody(), review.getStatus(),
                 review.getVersion(), review.getCreatedAt(), review.getUpdatedAt(), moderation.history(review.getId()));
     }
 
     private static String checkedReason(String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 500
+        if (reason == null || reason.isBlank() || reason.length() > ReviewTextLimits.MAX_REASON_LENGTH
                 || reason.codePoints().anyMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t'))
-            throw new ReviewException(400, "Gerekçe 1–500 karakter düz metin olmalıdır.");
+            throw new ReviewException(400, "Gerekçe 1–" + ReviewTextLimits.MAX_REASON_LENGTH + " karakter düz metin olmalıdır.");
         return reason.strip();
     }
 

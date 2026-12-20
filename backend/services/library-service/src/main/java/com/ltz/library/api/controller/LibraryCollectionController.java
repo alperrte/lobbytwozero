@@ -28,9 +28,9 @@ public class LibraryCollectionController {
             @RequestParam(required = false) Boolean completed,
             @RequestParam(defaultValue = "ADDED_AT") CollectionSort sort,
             @RequestParam(defaultValue = "DESC") SortDirection direction,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return collection.list(UUID.fromString(token.getSubject()), favorite, completed, sort, direction, page, size);
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
+        return collection.list(UUID.fromString(token.getSubject()), favorite, completed, sort, direction, LibraryPagination.page(page), LibraryPagination.size(size));
     }
 
     @GetMapping("/statistics")

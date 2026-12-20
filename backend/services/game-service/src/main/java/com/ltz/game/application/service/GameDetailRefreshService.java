@@ -65,7 +65,7 @@ public class GameDetailRefreshService {
                 .findFirst().orElseThrow(GameNotFoundException::new);
         try {
             GameProvider.Details details = provider.details(reference.getExternalId());
-            if (details == null) throw new ProviderException("INVALID_PROVIDER_RESPONSE");
+            if (details == null) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
             applyFetched(game, details);
             return "REFRESHED";
         } catch (ProviderException error) {
@@ -107,7 +107,7 @@ public class GameDetailRefreshService {
 
     /** Toplu sorguda sağlayıcı bu oyun için kanıt vermedi: tek kayıt yolundaki "bulunamadı" hatasıyla aynı durum (yeniden deneme politikası geçerli). */
     void markNotFound(Game game) {
-        var error = new ProviderException("PROVIDER_ITEM_NOT_FOUND");
+        var error = new ProviderException(ProviderException.PROVIDER_ITEM_NOT_FOUND);
         game.setDetailsFailureCount(Math.min(6, game.getDetailsFailureCount() + 1));
         game.setDetailsLastErrorCode(error.code());
         Duration delay = retries.delay(error, game.getDetailsFailureCount());
