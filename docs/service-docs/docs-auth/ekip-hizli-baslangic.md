@@ -116,7 +116,7 @@ Yani gevşetilebilenler sınırlı, adı konmuş ve yalnız dev/test profilinde:
 | Mail Service açık ama e-posta gitmiyor, logda SMTP bağlantı hatası | Mailpit kapalı (SMTP boşken dev'de `mailpit:1025` kullanılır) | `docker compose --profile dev-mail up -d mailpit`; mesajlar kuyrukta bekler ve yeniden denenir |
 | Mailpit'te e-posta yok, Mail Service'e istek de gitmiyor | `AUTH_MAIL_ADAPTER` `dev-smtp` (Auth Mailpit'e doğrudan yazıyordur) ya da Auth yeniden başlatılmadı | `.env.dev`'de `AUTH_MAIL_ADAPTER=mail-service`, sonra Auth'u yeniden başlat |
 | `409 PASSWORD_REQUIRED` | Hesap Google/Steam ile açılmış, parolası yok | `POST /api/v1/auth/password/set/request`, sonra `/password/set` |
-| Girişte `MFA_ENROLLMENT_REQUIRED` | 2FA zorunlu rol (ADMIN/MODERATOR) hesabında 2FA henüz kurulu değil (Steam için artık zorunlu değil) | `/login/2fa/enrollment/start`, sonra `/complete` |
+| Girişte `403 TWO_FACTOR_ENROLLMENT_REQUIRED` | 2FA zorunlu rol (ADMIN/MODERATOR) hesabında TOTP kurulu değil. Rol normalde TOTP açılmadan verilemez (`409`); rolü veritabanından verilen hesapta rol geçici alınıp 2FA açılır. |
 | `403` ve hesap durumu | Hesap askıda/yasaklı; süreli askı kendiliğinden açılır | Yönetici uçlarından durum; ayrıntı `docs/api.md` |
 | Veritabanı "checksum mismatch" | Uygulanmış bir migration dosyası değiştirilmiş | Yerel DB'yi sıfırla (`docs-auth/migration-yazim-kurallari.md`); uygulanmış migration'a asla dokunma |
 | Google ile bağlama çalışmıyor | Dönüş adresi Google Console'da yok | `…/api/v1/auth/oauth/google/link/callback` adresini ekle |
