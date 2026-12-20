@@ -15,6 +15,11 @@ public record UserBlockedEvent(UUID blockerId, UUID blockedId) implements Social
     }
 
     @Override
+    public int eventVersion() {
+        return 1;
+    }
+
+    @Override
     public String aggregateType() {
         return "UserBlock";
     }

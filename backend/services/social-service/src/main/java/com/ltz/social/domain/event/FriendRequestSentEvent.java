@@ -11,6 +11,11 @@ public record FriendRequestSentEvent(UUID requestId, UUID senderId, UUID receive
     }
 
     @Override
+    public int eventVersion() {
+        return 1;
+    }
+
+    @Override
     public String aggregateType() {
         return "FriendRequest";
     }

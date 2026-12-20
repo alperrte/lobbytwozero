@@ -11,10 +11,7 @@ public sealed interface SocialEvent permits FriendRequestSentEvent, FriendReques
 
     String eventType();
 
-    /** Sözleşme sürümü; yükü geriye uyumsuz değişen olay kendi sürümünü bildirir. */
-    default int eventVersion() {
-        return 1;
-    }
+    int eventVersion();
 
     /** Olayın ait olduğu kaynak türü ({@code FriendRequest}, {@code Friendship}). */
     String aggregateType();

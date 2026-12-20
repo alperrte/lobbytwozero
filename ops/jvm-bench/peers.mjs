@@ -70,10 +70,15 @@ const routes = {
   'GET /api/v1/social/blocks': () => blocks(),
 };
 
+// load.js en çok 40 000 bayt ister; üst sınır tek bir isteğin sahte sunucunun belleğini tüketmesini önler.
+const MAX_ECHO_BYTES = 65_536;
+
 // Gateway ölçümü: istenen boyda gövde döner; çerezin Bearer başlığına çevrildiğini de kanıtlar.
 function echo(request, query) {
-  if (!request.headers.authorization?.startsWith('Bearer ')) return null;
-  return { subject: subject(request), payload: 'x'.repeat(Number(query.get('bytes') ?? 0)) };
+  if (!request.headers.authorization?.startsWith('Bearer ')) return { status: 401, value: {} };
+  const size = Number(query.get('bytes') ?? 0);
+  if (!Number.isInteger(size) || size < 0 || size > MAX_ECHO_BYTES) return { status: 400, value: {} };
+  return { status: 200, value: { subject: subject(request), payload: 'x'.repeat(size) } };
 }
 
 async function readJson(request) {
@@ -92,8 +97,8 @@ createServer(async (request, response) => {
     const { pathname, searchParams: query } = new URL(request.url, 'http://peers');
     const body = await readJson(request);
     if (pathname === '/api/v1/library/bench') {
-      const value = echo(request, query);
-      return reply(response, value ? 200 : 401, value ?? {});
+      const { status, value } = echo(request, query);
+      return reply(response, status, value);
     }
     if (/^\/internal\/v1\/library\/users\/[^/]+\/recommendation-signals$/.test(pathname)) return reply(response, 200, signals());
     const route = routes[`${request.method} ${pathname}`];
