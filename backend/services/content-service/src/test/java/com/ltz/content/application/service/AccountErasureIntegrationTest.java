@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ltz.content.application.port.ImageModeration;
 import com.ltz.content.infrastructure.persistence.JdbcContentAuditLog;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.request.ContentFeedRequest;
@@ -106,6 +107,9 @@ class AccountErasureIntegrationTest extends PostgreSqlIntegrationTest {
 
 	@Autowired
 	private EntityManager entityManager;
+
+	@MockitoBean
+	private ImageModeration moderation;
 
 	@MockitoBean
 	private CurrentUserPort currentUser;

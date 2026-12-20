@@ -13,6 +13,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ltz.user.application.port.ImageModeration;
 import com.ltz.user.application.port.ImageInspectorPort;
 import com.ltz.user.application.port.ImageInspectorPort.ProcessedImage;
 import com.ltz.user.application.port.MediaStorageException;
@@ -55,6 +56,7 @@ public class MediaService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final MediaProperties properties;
+    private final ImageModeration moderation;
 
     /** Görseli doğrular, kaydeder ve güncel profili döner. */
     public ProfileView replace(UUID userId, MediaKind kind, byte[] content, String declaredContentType) {
@@ -62,6 +64,10 @@ public class MediaService {
         // Sınır, pahalı görsel işlemeden önce denetlenir.
         requireWithinUploadLimit(userId, now);
         ProcessedImage image = inspector.process(kind, content, declaredContentType);
+        // GIF türünü istemci beyanından değil, doğrulanmış çıktıdan belirle.
+        if (!"image/gif".equals(image.contentType())) {
+            moderation.check(image.contentType(), image.large());
+        }
         UserMedia created = UserMedia.create(userId, kind, new UserMedia.Upload(newKey(), image.contentType(),
                 size(image), image.width(), image.height(), image.frameCount()), now);
 

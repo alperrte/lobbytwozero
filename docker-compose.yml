@@ -232,6 +232,9 @@ services:
     image: ltz/user-service:${APP_ENV:-dev}
     environment:
       <<: *ltz-db-env
+      OPENAI_MODERATION_ENABLED: ${OPENAI_MODERATION_ENABLED:-false}
+      OPENAI_MODERATION_API_KEY: ${OPENAI_MODERATION_API_KEY:-}
+      OPENAI_MODERATION_TIMEOUT_MS: ${OPENAI_MODERATION_TIMEOUT_MS:-5000}
       DB_USER_NAME: ${DB_USER_NAME:?}
       USER_SOCIAL_PROJECTION_ENABLED: ${USER_SOCIAL_PROJECTION_ENABLED:-false}
     volumes:
@@ -415,6 +418,9 @@ services:
     image: ltz/community-service:${APP_ENV:-dev}
     environment:
       <<: *ltz-db-env
+      OPENAI_MODERATION_ENABLED: ${OPENAI_MODERATION_ENABLED:-false}
+      OPENAI_MODERATION_API_KEY: ${OPENAI_MODERATION_API_KEY:-}
+      OPENAI_MODERATION_TIMEOUT_MS: ${OPENAI_MODERATION_TIMEOUT_MS:-5000}
       DB_COMMUNITY_NAME: ${DB_COMMUNITY_NAME:?}
       # Auth'tan giden olay çağrıları (admin, notification) için servis token'ı alma gizli anahtarı; boşsa relay kapalı kalır.
       AUTH_COMMUNITY_SERVICE_CLIENT_SECRET: ${AUTH_COMMUNITY_SERVICE_CLIENT_SECRET:-}
@@ -434,6 +440,9 @@ services:
     image: ltz/content-service:${APP_ENV:-dev}
     environment:
       <<: *ltz-db-env
+      OPENAI_MODERATION_ENABLED: ${OPENAI_MODERATION_ENABLED:-false}
+      OPENAI_MODERATION_API_KEY: ${OPENAI_MODERATION_API_KEY:-}
+      OPENAI_MODERATION_TIMEOUT_MS: ${OPENAI_MODERATION_TIMEOUT_MS:-5000}
       DB_CONTENT_NAME: ${DB_CONTENT_NAME:?}
       # GAME-26: Game kimlik kararı sorgusu için Auth'tan game-service servis token'ı alma gizli anahtarı; boşsa karar sorgusu yapılmaz,
       # hazırlanmış engel kalkmaz (fail-closed).
@@ -475,6 +484,9 @@ services:
     environment:
       <<: *ltz-db-env
       DB_HARDWARE_NAME: ${DB_HARDWARE_NAME:?}
+      OPENAI_MODERATION_ENABLED: ${OPENAI_MODERATION_ENABLED:-false}
+      OPENAI_MODERATION_API_KEY: ${OPENAI_MODERATION_API_KEY:-}
+      OPENAI_MODERATION_TIMEOUT_MS: ${OPENAI_MODERATION_TIMEOUT_MS:-5000}
       AUTH_HARDWARE_SERVICE_CLIENT_SECRET: ${AUTH_HARDWARE_SERVICE_CLIENT_SECRET:-}
     depends_on:
       postgres:

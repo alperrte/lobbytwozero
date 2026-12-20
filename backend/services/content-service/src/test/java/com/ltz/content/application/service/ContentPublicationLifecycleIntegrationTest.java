@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.ltz.content.application.port.ImageModeration;
 import com.ltz.content.infrastructure.persistence.JdbcContentAuditLog;
 import com.ltz.content.TestImages;
 import com.ltz.content.api.dto.request.ContentFeedRequest;
@@ -100,6 +101,9 @@ class ContentPublicationLifecycleIntegrationTest extends PostgreSqlIntegrationTe
 
 	@Autowired
 	private EntityManager entityManager;
+
+	@MockitoBean
+	private ImageModeration moderation;
 
 	@MockitoBean
 	private CurrentUserPort currentUser;

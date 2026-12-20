@@ -213,6 +213,17 @@ describe("ProfileEditForm", () => {
     add.mockRestore();
   });
 
+  it.each([
+    [0, 422, "IMAGE_REJECTED", "Görsel içerik kurallarına uymuyor. Başka bir görsel seç."],
+    [1, 503, "IMAGE_MODERATION_UNAVAILABLE", "Görsel şu anda denetlenemiyor. Daha sonra tekrar dene."]
+  ] as const)("profil görseli için %s alanındaki denetim hatasını gösterir", async (index, status, code, message) => {
+    api.uploadMyImage.mockRejectedValueOnce(new ApiHttpError(status, { code }));
+    renderForm();
+    const input = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[index];
+    fireEvent.change(input, { target: { files: [new File(["test"], "test.png", { type: "image/png" })] } });
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   it("görsel kaldırma onay ister; onayla kaldırır", async () => {
     api.removeMyImage.mockResolvedValue(undefined);
     renderForm();

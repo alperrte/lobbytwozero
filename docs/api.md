@@ -1170,6 +1170,8 @@ JPEG/PNG sunucuda yeniden kodlanır: EXIF/konum bilgisi ve gizli (polyglot) içe
 Güncel profil (`GET /me` ile aynı gövde; `avatar` ya da `cover` dolu). `Cache-Control: no-store`. Yükleme eski görseli değiştirir; eski dosyalar commit sonrası silinir.
 
 #### Hata Durumları
+- 422 `IMAGE_REJECTED` — cinsel içerik, ağır şiddet veya kendine zarar verme işareti.
+- 503 `IMAGE_MODERATION_UNAVAILABLE` — etkin denetim tamamlanamadı. Görsel kaydedilmez.
 - 400: `INVALID_IMAGE` (SVG/HTML/tanınmayan içerik, bildirilen tür içerikle uyuşmuyor, bozuk/kesik/CMYK görsel, bozuk GIF yapısı), `INVALID_IMAGE_DIMENSIONS` (kenar/piksel/kare sayısı ya da GIF ekranı sınırı aşıldı), `MALFORMED_REQUEST` (boş gövde)
 - 401: Token yok/geçersiz; servis token'ı; çerezle kimlik
 - 409: `CONCURRENT_MODIFICATION`: aynı kullanıcı aynı türü eşzamanlı yükledi
@@ -1180,6 +1182,7 @@ Güncel profil (`GET /me` ile aynı gövde; `avatar` ya da `cover` dolu). `Cache
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
+OPENAI_MODERATION_ENABLED açıkken işlenmiş görsel kayıt öncesinde OpenAI POST /v1/moderations (omni-moderation-latest) ile denetlenir. Genel şiddet etiketi tek başına ret nedeni değildir. Sunucunun doğruladığı GIF dosyaları OpenAI denetimi dışında tutulur.
 Frontend:
 API Gateway üzerinden /api/v1/user/me/avatar ve /api/v1/user/me/cover (`fetch` ile `body: file`, `Content-Type: file.type`).
 
@@ -1187,6 +1190,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
+UNIT — OpenAiModerationClientTest ve MediaServiceTest. Sağlayıcı yanıtları taklit edilir.
 UNIT + INTEGRATION (gerçek PostgreSQL ve geçici disk; `MediaControllerTest` 23, `ImageIoInspectorTest`, `GifSanitizerTest`, `ExifOrientationTest`, `LocalFileMediaStorageTest`, `MediaCleanupServiceTest`).
 
 ### USER — Profil görseli kaldır (USER-03, USER-04)
@@ -8610,6 +8614,8 @@ Sunucu doğrulaması (istemcinin bildirdiği dosya adı/Content-Type dikkate al�
 ```
 
 #### Hata Durumları
+- 422 `IMAGE_REJECTED` — cinsel içerik, ağır şiddet veya kendine zarar verme işareti.
+- 503 `IMAGE_MODERATION_UNAVAILABLE` — etkin denetim tamamlanamadı. Görsel kaydedilmez.
 - 400: `file` parçası yok ya da dosya boş, UUID olmayan `postId`
 - 401: Kimlik yok ya da token geçersiz
 - 403: Gönderi başkasına ait
@@ -8621,6 +8627,7 @@ Sunucu doğrulaması (istemcinin bildirdiği dosya adı/Content-Type dikkate al�
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
+OPENAI_MODERATION_ENABLED açıkken işlenmiş görsel kayıt öncesinde OpenAI POST /v1/moderations (omni-moderation-latest) ile denetlenir. Genel şiddet etiketi tek başına ret nedeni değildir.
 Frontend:
 API Gateway üzerinden /api/v1/community/posts/{postId}/images
 
@@ -8628,6 +8635,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
+UNIT — OpenAiModerationClientTest ve PostImageServiceTest. Sağlayıcı yanıtları taklit edilir.
 UNIT + INTEGRATION (ImageSanitizer birim testleri, MockMvc, gerçek PostgreSQL üzerinde V92 testleri). Container düzeyinde multipart sınırı (`spring.servlet.multipart.*`) ve gateway/auth ile uçtan uca doğrulama: NOT VERIFIED.
 
 ### COMMUNITY — Gönderi Görselini Getir
@@ -11361,6 +11369,8 @@ POST /api/v1/content/contents/{contentId}/images
 ```
 
 #### Hata Durumları
+- 422 `IMAGE_REJECTED` — cinsel içerik, ağır şiddet veya kendine zarar verme işareti.
+- 503 `IMAGE_MODERATION_UNAVAILABLE` — etkin denetim tamamlanamadı. Görsel kaydedilmez.
 - 400: `file` parçası yok ya da dosya boş
 - 401: Kimlik yok ya da token geçersiz
 - 403: Başkasının yayımlanmış içeriğine ekleme girişimi
@@ -11374,6 +11384,7 @@ POST /api/v1/content/contents/{contentId}/images
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
+OPENAI_MODERATION_ENABLED açıkken işlenmiş görsel kayıt öncesinde OpenAI POST /v1/moderations (omni-moderation-latest) ile denetlenir. Genel şiddet etiketi tek başına ret nedeni değildir.
 Frontend:
 API Gateway üzerinden /api/v1/content/contents/{contentId}/images
 
@@ -11381,6 +11392,7 @@ Diğer mikroservisler:
 -
 
 #### Test Durumu
+UNIT — OpenAiModerationClientTest ve ContentImageServiceTest. Sağlayıcı yanıtları taklit edilir.
 UNIT + INTEGRATION (geçersiz/zararlı görsel senaryoları dahil; izole PostgreSQL ile çalıştırıldı ve geçti; 2026-11-06). Yalıtılmış gerçek servis denemesi (2026-11-29; Auth, Content, Game ve Gateway jar'ları, geçici PostgreSQL ve Mailpit, dev ortamı ve `.env` kullanılmadan): Gateway üzerinden çerez→Bearer + CSRF ile yaklaşık 1,8 MB PNG `201`, 2 MiB üstü dosya `413`. `ImageSanitizerTest` ve `ExifOrientationTest` (sekiz yön değeri; düzeltmeden önce başarısız olduğu görüldü), `ContentSafeguardsHttpIntegrationTest` (alternatif metin, yükleme sınırı). Üçüncü yalıtılmış gerçek servis denemesi (2026-11-30; Auth, Content, Game, Event ve Gateway jar'ları, geçici PostgreSQL ve Mailpit; dev ortamı ve `.env` kullanılmadan; 32/32): yön 6 olan 80×40 fotoğraf 40×80 saklandı, EXIF kalmadı, alternatif metin döndü.
 
 ### CONTENT — Görsel Getir
@@ -15014,14 +15026,18 @@ PUT/DELETE: Owner (başkasının gönderisi 404 döner; CSRF zorunlu). GET: Auth
 - 413 `IMAGE_TOO_LARGE`: 2 MiB üstü (tek kaynak `spring.servlet.multipart.max-file-size`); istek gövdesi 2560 KiB'ı (`max-request-size`) aşarsa istek filtresi de 413 döner. Chunked (Content-Length'siz) gövdede sınır akış sırasında Tomcat/multipart ile uygulanır; çok büyük akışta bağlantı kesilebilir
 - 415 `IMAGE_UNSUPPORTED_TYPE`: JPEG/PNG dışı (SVG/GIF/WebP, sihirli bayt kontrolü; bildirilen Content-Type'a güvenilmez)
 - 422 `IMAGE_CORRUPT` / `IMAGE_DIMENSIONS_EXCEEDED`: bozuk dosya veya boyut sınırı aşımı
+- PUT 422 `IMAGE_REJECTED` — cinsel içerik, ağır şiddet veya kendine zarar verme işareti. Tek başına genel şiddet etiketi engellenmez.
+- PUT 503 `IMAGE_MODERATION_UNAVAILABLE` — etkin denetimde anahtar eksik, sağlayıcı erişilemez veya yanıt geçersiz. Görsel kaydedilmez.
 - 429: dakikalık yazma limiti veya günde 30 görsel yazma kotası
 - 500: Beklenmeyen sunucu hatası
 
 #### Bağlantı
 Frontend: API Gateway → `/api/v1/hardware/deal-posts/{id}/image`.
+PUT için isteğe bağlı OpenAI `POST /v1/moderations` (omni-moderation-latest). Varsayılan kapalıdır. Açıldığında yalnızca yeniden kodlanan görsel gönderilir. Denetim gönderi metnini etkilemez.
 Diğer mikroservisler: -. Audit: `PUT_POST_IMAGE`, `DELETE_POST_IMAGE`. Migration V195.
 
 #### Test Durumu
+UNIT — `OpenAiModerationClientTest` sahte sağlayıcıyla ret, izin, eksik anahtar, geçersiz yanıt ve kesinti durumlarını doğrular. Yerel geliştirme ortamından sentetik PNG ile sağlayıcı bağlantısı doğrulandı (HTTP 200).
 INTEGRATION — `HardwareDealImageControllerTest` (ekle/değiştir/oku/sil, IDOR, misafir, geçersiz tür, boyut, gizli gönderi, gönderi silinince bayt temizliği) ve
 `DealImageSanitizerTest` ve `HardwareRequestBodyLimitFilterTest` PASS (2026-11-30). Gerçek Gateway + Playwright ile PNG yükleme, JPEG ile değiştirme, büyütme, kaldırma ve tekrar yükleme doğrulandı. Tarayıcıda örnek 503 yanıtıyla görsel işlemini tekrar deneme ve örnek 401 yanıtıyla oturumu yenileme de sınandı.
 

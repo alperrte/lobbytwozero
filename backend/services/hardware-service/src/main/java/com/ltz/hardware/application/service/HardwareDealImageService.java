@@ -3,6 +3,7 @@ package com.ltz.hardware.application.service;
 import com.ltz.hardware.api.dto.response.DealImageContent;
 import com.ltz.hardware.api.dto.response.DealImageInfo;
 import com.ltz.hardware.application.port.CurrentActor;
+import com.ltz.hardware.application.port.DealImageModeration;
 import com.ltz.hardware.domain.enums.DealContentStatus;
 import com.ltz.hardware.domain.exception.HardwareNotFoundException;
 import com.ltz.hardware.domain.exception.HardwareRateLimitException;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Gönderi başına tek isteğe bağlı görsel. Yazma yalnız gönderi sahibine açıktır (başkasının gönderisi 404 döner, IDOR yok);
@@ -32,9 +34,14 @@ public class HardwareDealImageService {
     private final HardwareReviewWriteRepository writes;
     private final DealImageSanitizer sanitizer;
     private final CurrentActor actor;
+    private final DealImageModeration moderation;
+    private final TransactionTemplate transactions;
 
     public HardwareDealImageService(HardwareDealPostRepository posts, HardwareDealJdbcRepository jdbc,
-            HardwareReviewWriteRepository writes, DealImageSanitizer sanitizer, CurrentActor actor) {
+            HardwareReviewWriteRepository writes, DealImageSanitizer sanitizer, CurrentActor actor,
+            DealImageModeration moderation, TransactionTemplate transactions) {
+        this.moderation = moderation;
+        this.transactions = transactions;
         this.posts = posts;
         this.jdbc = jdbc;
         this.writes = writes;
@@ -42,24 +49,29 @@ public class HardwareDealImageService {
         this.actor = actor;
     }
 
-    /**
-     * Görseli ekler veya değiştirir. Sıra: hız sınırı, gönderiyi sahibi için kilitle (başkasının gönderisi 404), gönderi VISIBLE
-     * olmalı, günlük görsel sınırı, {@link DealImageSanitizer} ile doğrulama/yeniden kodlama, upsert ve denetim kaydı.
-     * Sınır sayacı son 24 saatte güncellenen kendi görsellerini sayar. Hepsi tek işlemdedir.
-     */
-    @Transactional
+    /** Dış çağrı sırasında kilit tutma. Kayıttan hemen önce sahipliği, görünürlüğü ve kotayı tekrar doğrula. */
     public DealImageInfo put(UUID postId, byte[] upload, String peer) {
         var viewer = actor.requireUserId();
-        writes.limit(viewer, peer, false);
+        transactions.executeWithoutResult(status -> {
+            writes.limit(viewer, peer, false);
+            requireWritable(postId, viewer);
+        });
+        var image = sanitizer.sanitize(upload);
+        moderation.check(image.mimeType(), image.content());
+        return transactions.execute(status -> {
+            requireWritable(postId, viewer);
+            jdbc.upsertImage(postId, image.mimeType(), image.width(), image.height(), image.content());
+            jdbc.audit(viewer, "PUT_POST_IMAGE", postId, "USER_DEAL_IMAGE_SAVED");
+            return jdbc.imagesAmong(Set.of(postId)).get(postId);
+        });
+    }
+
+    private void requireWritable(UUID postId, UUID viewer) {
         var post = posts.findOwnedForUpdate(postId, viewer).orElseThrow(HardwareNotFoundException::new);
         if (post.getStatus() != DealContentStatus.VISIBLE) throw new HardwareNotFoundException();
         if (jdbc.imageWritesSince(viewer, Instant.now().minus(DAILY_WINDOW)) >= DAILY_IMAGE_WRITE_LIMIT) {
             throw new HardwareRateLimitException();
         }
-        var image = sanitizer.sanitize(upload);
-        jdbc.upsertImage(postId, image.mimeType(), image.width(), image.height(), image.content());
-        jdbc.audit(viewer, "PUT_POST_IMAGE", postId, "USER_DEAL_IMAGE_SAVED");
-        return jdbc.imagesAmong(Set.of(postId)).get(postId);
     }
 
     /** Görseli yalnız gönderi sahibi siler (aksi 404); denetim kaydı yalnız gerçekten silinen görsel için yazılır. */

@@ -10,6 +10,8 @@ export type CommunityErrorKey =
   | "conflict"
   | "tooLarge"
   | "unsupportedMedia"
+  | "imageRejected"
+  | "moderationUnavailable"
   | "unprocessable"
   | "rateLimited"
   | "unavailable"
@@ -37,6 +39,8 @@ const BY_STATUS: Readonly<Record<number, CommunityErrorKey>> = {
  */
 export function errorKeyOf(error: unknown): CommunityErrorKey {
   if (error instanceof ApiHttpError) {
+    if (error.code === "IMAGE_REJECTED") return "imageRejected";
+    if (error.code === "IMAGE_MODERATION_UNAVAILABLE") return "moderationUnavailable";
     return BY_STATUS[error.status] ?? (error.status >= 500 ? "server" : "validation");
   }
   return "network";

@@ -20,6 +20,8 @@ describe("dealImageIssue", () => {
   it("maps server problem codes and statuses to readable reasons", () => {
     expect(dealImageIssue(new ApiHttpError(413, { code: "IMAGE_TOO_LARGE" }))).toBe("size");
     expect(dealImageIssue(new ApiHttpError(415, { code: "IMAGE_UNSUPPORTED_TYPE" }))).toBe("type");
+    expect(dealImageIssue(new ApiHttpError(422, { code: "IMAGE_REJECTED" }))).toBe("rejected");
+    expect(dealImageIssue(new ApiHttpError(503, { code: "IMAGE_MODERATION_UNAVAILABLE" }))).toBe("unavailable");
     expect(dealImageIssue(new ApiHttpError(422, { code: "IMAGE_CORRUPT" }))).toBe("corrupt");
     expect(dealImageIssue(new ApiHttpError(422, { code: "IMAGE_DIMENSIONS_EXCEEDED" }))).toBe("dimensions");
     expect(dealImageIssue(new ApiHttpError(429))).toBe("limit");

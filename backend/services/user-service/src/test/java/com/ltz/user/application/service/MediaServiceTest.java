@@ -21,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import com.ltz.user.application.port.ImageModeration;
 import com.ltz.user.application.port.ImageInspectorPort;
 import com.ltz.user.application.port.ImageInspectorPort.ProcessedImage;
 import com.ltz.user.application.port.MediaStorageException;
@@ -50,8 +51,9 @@ class MediaServiceTest {
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
     private final MediaProperties properties = mock(MediaProperties.class);
     private final ProfileService profiles = mock(ProfileService.class);
+    private final ImageModeration moderation = mock(ImageModeration.class);
     private final MediaService service = new MediaService(inspector, storage, media, mock(ProfileProvisioner.class),
-            profiles, transactions, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), properties);
+            profiles, transactions, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), properties, moderation);
 
     /** Yüklemenin başarılı olacağı varsayılan taklit davranışlarını kurar. */
     @BeforeEach
@@ -114,6 +116,22 @@ class MediaServiceTest {
         assertFails(UserErrorCode.MEDIA_RATE_LIMITED);
 
         verify(inspector, never()).process(any(), any(), anyString());
+    }
+
+    @Test
+    void rejectedImageNeverReachesStorage() {
+        doThrow(new UserException(UserErrorCode.IMAGE_REJECTED)).when(moderation).check(anyString(), any());
+        assertFails(UserErrorCode.IMAGE_REJECTED);
+        verify(storage, never()).write(anyString(), any());
+    }
+
+    @Test
+    void inspectedGifSkipsExternalCheck() {
+        when(inspector.process(any(), any(), anyString()))
+                .thenReturn(new ProcessedImage("gif", "image/gif", new byte[] {1}, null, 1, 1, 2));
+        when(transactions.execute(any())).thenReturn(List.of());
+        upload();
+        verify(moderation, never()).check(anyString(), any());
     }
 
     /** Testlerde kullanılan avatar yüklemesi. */

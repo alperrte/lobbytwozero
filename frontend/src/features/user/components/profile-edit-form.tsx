@@ -62,6 +62,8 @@ function errorKey(error: unknown): string {
     return "generic";
   }
   if (error.status === 0) return "network";
+  if (error.code === "IMAGE_REJECTED") return "imageRejected";
+  if (error.code === "IMAGE_MODERATION_UNAVAILABLE") return "moderationUnavailable";
   if (error.code === "CONCURRENT_MODIFICATION") return "conflict";
   if (error.status === HTTP_STATUS.PAYLOAD_TOO_LARGE) return "tooLarge";
   if (error.status === HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE) return "unsupported";

@@ -6,6 +6,9 @@ package com.ltz.content.domain.enums;
  */
 public enum ImageRejectionReason {
 
+	IMAGE_REJECTED("Image rejected by content policy."),
+	IMAGE_MODERATION_UNAVAILABLE("Image moderation unavailable."),
+
 	/** Dosya hiç gönderilmedi ya da boş (400). */
 	EMPTY("No image file was provided."),
 
