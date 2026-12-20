@@ -1,5 +1,5 @@
 import { emptyFilters, postCategories, type PostCategory, type PostFilters, type PostView } from "../types/community.types";
-import { isUuid } from "./post-query";
+import { DATE_PATTERN, isUuid, MAX_QUERY } from "./post-query";
 
 /**
  * "Gönderilerim" iki görünümdür; ikisi de aynı karma kayıt listesinden (`GET /users/{id}/posts`) türetilir:
@@ -17,9 +17,11 @@ export function normalizeSort(value: string | null | undefined): PostFilters["so
   return value === "OLDEST" || value === "oldest" ? "OLDEST" : "NEWEST";
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** URL sorgusundan süzgeçler; geçersiz değerler sessizce varsayılana düşer (URL'ye güvenilmez). */
+/**
+ * URL sorgusundan süzgeçler; geçersiz değerler sessizce varsayılana düşer (URL'ye güvenilmez): oyun kimliği UUID,
+ * kategori bilinen değerlerden biri, tarihler `YYYY-MM-DD` olmalı, arama metni en çok `MAX_QUERY` karakter alınır.
+ * Yeniden paylaşımlar görünümünde yalnız sıralama okunur. `get` genellikle `searchParams.get`'tir.
+ */
 export function filtersFromParams(get: (key: string) => string | null, view: MyPostsView): PostFilters {
   const sort = normalizeSort(get("sort"));
   if (!supportsFilters(view)) return { ...emptyFilters, sort };
@@ -28,11 +30,11 @@ export function filtersFromParams(get: (key: string) => string | null, view: MyP
   const from = get("from");
   const to = get("to");
   return {
-    q: (get("q") ?? "").slice(0, 100),
+    q: (get("q") ?? "").slice(0, MAX_QUERY),
     gameId: game && isUuid(game) ? game : "",
     category: category && (postCategories as readonly string[]).includes(category) ? category : "",
-    fromDate: from && DATE.test(from) ? from : "",
-    toDate: to && DATE.test(to) ? to : "",
+    fromDate: from && DATE_PATTERN.test(from) ? from : "",
+    toDate: to && DATE_PATTERN.test(to) ? to : "",
     sort
   };
 }
@@ -53,10 +55,13 @@ export function paramsFromFilters(filters: PostFilters): Record<string, string> 
  * "Gönderilerim" profil sekmesidir (Profil → Gönderilerim). Sekme ve görünüm adreste tutulur ki detaydan/düzenlemeden
  * geri dönünce ya da sayfa yenilenince aynı sekme ve süzgeçler açılsın. Eski `/community/mine` adresleri buraya yönlenir.
  */
-export const MY_POSTS_TAB = "posts";
+const MY_POSTS_TAB = "posts";
+/** "Gönderilerim" sekmesinin profil adresi (özgün gönderiler görünümü). */
 export const MY_POSTS_HREF = { pathname: "/profile", query: { tab: MY_POSTS_TAB } } as const;
+/** "Gönderilerim" sekmesinin yeniden paylaşımlar görünümünün profil adresi. */
 export const MY_REPOSTS_HREF = { pathname: "/profile", query: { tab: MY_POSTS_TAB, view: "reposts" } } as const;
 
+/** Adresteki `view` parametresinden görünümü okur; bilinmeyen değer `posts` sayılır. */
 export function viewFromParams(get: (key: string) => string | null): MyPostsView {
   return get("view") === "reposts" ? "reposts" : "posts";
 }

@@ -12,6 +12,7 @@ import { actionClass } from "./community-ui";
 export type { LocalImage } from "../schemas/image-validation";
 export { releaseImage as releaseLocalImage } from "../schemas/image-validation";
 
+/** Küçük resmin altındaki taşı/kaldır düğmelerinin ortak görünümü. */
 const smallButton =
   "inline-flex size-9 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
@@ -54,13 +55,14 @@ export function ImagePicker({
   const full = total >= LIMITS.imagesPerPost;
   const cannotAdd = disabled || addDisabled || full || processing;
 
-  // Taşıma sonrası odak, taşınan görselin aynı düğmesinde kalır.
+  // Taşıma sonrası odak, taşınan görselin aynı düğmesinde kalır (liste yeniden çizilince odak kaybolmasın; istek her render'da bakılır, yoksa hiçbir şey yapılmaz).
   useEffect(() => {
     if (!focusRequest.current) return;
     document.querySelector<HTMLElement>(`[data-focus-id="${focusRequest.current}"]`)?.focus();
     focusRequest.current = null;
   });
 
+  /** Seçilen/bırakılan dosyaları doğrular (`prepareImages`) ve geçerli olanları sona ekler; reddedilenler listelenir. */
   async function addFiles(list: FileList | File[] | null) {
     const files = Array.from(list ?? []);
     if (files.length === 0 || cannotAdd) return;
@@ -79,6 +81,7 @@ export function ImagePicker({
     }
   }
 
+  /** Görseli `target` konumuna taşır; odak ve ekran okuyucu duyurusu güncellenir. */
   function move(index: number, target: number, focusId: string) {
     const item = items[index];
     if (!item || target < 0 || target >= items.length) return;
@@ -88,6 +91,7 @@ export function ImagePicker({
     setAnnouncement(t("moved", { name: item.file.name, position: target + 1, total: items.length }));
   }
 
+  /** Görseli listeden çıkarır, önizleme adresini serbest bırakır ve odağı komşuya (yoksa "ekle" düğmesine) verir. */
   function remove(index: number) {
     const item = items[index];
     if (!item) return;
@@ -99,6 +103,7 @@ export function ImagePicker({
     focusRequest.current = neighbour ? `select-${neighbour.key}` : `add-${inputId}`;
   }
 
+  /** Alt+Sol/Sağ ok ile küçük resmi komşusuyla yer değiştirir (klavyeyle sıralama). */
   function onThumbKeyDown(event: KeyboardEvent, index: number, key: string) {
     if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     event.preventDefault();

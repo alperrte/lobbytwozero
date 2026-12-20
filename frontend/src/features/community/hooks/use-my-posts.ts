@@ -6,6 +6,7 @@ import { isAbort } from "../services/community-errors";
 import { belongsToView, type MyPostsView } from "../services/my-posts-query";
 import { invalidateMyPosts, loadSnapshot, rememberScroll, saveSnapshot } from "../services/my-posts-snapshot";
 import { buildPostQuery } from "../services/post-query";
+import { RESTORE_DELAYS, SCROLL_SAVE_DELAY_MS, SCROLL_TOLERANCE_PX } from "./use-paged-list";
 import type { PostFilters, PostView } from "../types/community.types";
 
 /** Her istek en çok bu kadar kayıt getirir; görünüme uyan kayıt bu sayıya ulaşana dek imleç taranır. */
@@ -76,9 +77,9 @@ export function useMyPosts({ userId, view, filters }: { userId: string | null; v
       window.addEventListener("wheel", stop, { passive: true });
       window.addEventListener("touchstart", stop, { passive: true });
       window.addEventListener("keydown", stop);
-      const timers = [0, 150, 400, 800, 1400].map((delay) =>
+      const timers = RESTORE_DELAYS.map((delay) =>
         window.setTimeout(() => {
-          if (!userScrolled && Math.abs(window.scrollY - saved.scrollY) > 2) window.scrollTo(0, saved.scrollY);
+          if (!userScrolled && Math.abs(window.scrollY - saved.scrollY) > SCROLL_TOLERANCE_PX) window.scrollTo(0, saved.scrollY);
         }, delay)
       );
       return () => {
@@ -118,7 +119,7 @@ export function useMyPosts({ userId, view, filters }: { userId: string | null; v
     // konum olarak yazılmasın; temizlikte bekleyen kayıt iptal edilir ve son gerçek kullanıcı konumu korunur.
     function onScroll() {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => rememberScroll(key as string, window.scrollY), 120);
+      timer = setTimeout(() => rememberScroll(key as string, window.scrollY), SCROLL_SAVE_DELAY_MS);
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {

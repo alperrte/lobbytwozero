@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { finishPublish, usePublishState } from "../services/publish-flow";
 import "./community.css";
 
+/** Belirsiz ilerleme göstergesindeki parça sayısı (CSS animasyonuyla eşleşir). */
 const SEGMENTS = 8;
 /** Liste yenilemesi bir nedenle hiç tamamlanmazsa (ağ/gezinme) kullanıcı sonsuza dek kilitli kalmasın. */
 const LIST_FAILSAFE_MS = 20_000;

@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { isAbort } from "../services/community-errors";
 
+/** Okuma sonucu; `key` hangi anahtara ait olduğunu gösterir (anahtar değişince eski sonuç yok sayılır). */
 type Result<T> = { key: string; data?: T; error?: unknown };
 
 /**

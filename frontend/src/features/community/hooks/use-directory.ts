@@ -4,6 +4,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { fetchAuthorCards, fetchGameCards } from "../services/community-api";
 import { DELETED_ACCOUNT_ID, type AuthorCard, type GameCard } from "../types/community.types";
 
+/** Tek toplu istekte çözülen en çok kimlik sayısı (`fetchAuthorCards` / `fetchGameCards` sınırıyla aynı). */
 const CHUNK = 50;
 
 /**
@@ -11,7 +12,7 @@ const CHUNK = 50;
  * User ve Game servislerinin toplu uçlarından gelir. Bellek içi önbellektir (depoya yazılmaz); bulunamayan kimlik
  * `null` olarak kalır ve arayüz dürüst bir yedek etiket gösterir. Hata sonrası aynı kimlik kümesi için yeniden denenmez.
  */
-export type Directory<T> = {
+type Directory<T> = {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => number;
   get: (id: string) => T | null | undefined;
@@ -20,7 +21,11 @@ export type Directory<T> = {
   prime: (entries: ReadonlyArray<readonly [string, T]>) => void;
 };
 
-export function createDirectory<T>(load: (ids: string[]) => Promise<Map<string, T>>): Directory<T> {
+/**
+ * Kimlik → kart önbelleği kurar. `ensure` eksik kimlikleri `CHUNK` boyutlu parçalar hâlinde `load` ile ister (aynı kimlik
+ * için eşzamanlı istek atılmaz); sonuç gelince `getSnapshot` sürümü artar ve abone bileşenler yeniden çizilir.
+ */
+function createDirectory<T>(load: (ids: string[]) => Promise<Map<string, T>>): Directory<T> {
   const cache = new Map<string, T | null>();
   const pending = new Set<string>();
   const listeners = new Set<() => void>();
@@ -63,16 +68,22 @@ export function createDirectory<T>(load: (ids: string[]) => Promise<Map<string, 
   };
 }
 
+/** Yazar kartları dizini (User Service toplu profil ucu). */
 const authorDirectory = createDirectory<AuthorCard>(async (ids) => {
   const cards = await fetchAuthorCards(ids);
   return new Map(cards.map((card) => [card.userId, card]));
 });
 
+/** Oyun kartları dizini (Game Service toplu ucu). */
 const gameDirectory = createDirectory<GameCard>(async (ids) => {
   const cards = await fetchGameCards(ids);
   return new Map(cards.map((card) => [card.gameId, card]));
 });
 
+/**
+ * Verilen kimlikleri dizinde çözdürür ve `useSyncExternalStore` ile dizine abone olur. `enabled` false ise istek atılmaz
+ * (ör. misafir). Dönen işlev kimlik için kartı verir; çözülmediyse `null` (arayüz yedek etiket gösterir).
+ */
 function useDirectory<T>(directory: Directory<T>, ids: ReadonlyArray<string | null | undefined>, enabled: boolean) {
   useSyncExternalStore(directory.subscribe, directory.getSnapshot, directory.getSnapshot);
   const key = useMemo(

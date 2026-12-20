@@ -20,7 +20,7 @@ export {
   type ReportStatus
 } from "./services/community-admin-api";
 export { commentHref } from "./services/comment-chain";
-export type { Forum as CommunityForum, ReportReason as CommunityReportReason } from "./types/community.types";
+export type { Forum as CommunityForum } from "./types/community.types";
 export { PostDetailScreen } from "./components/post-detail-screen";
 export { PostFormScreen } from "./components/post-form-screen";
 export { PublishOverlay } from "./components/publish-overlay";

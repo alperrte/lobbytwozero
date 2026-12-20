@@ -8,7 +8,7 @@ import { Select } from "@/shared/components/ui/select";
 import { Link } from "@/shared/lib/i18n/navigation";
 import { cn } from "@/shared/utils/cn";
 import { activeFilterCount, MY_REPOSTS_HREF, supportsFilters, type MyPostsView } from "../services/my-posts-query";
-import { isInvalidRange } from "../services/post-query";
+import { isInvalidRange, MAX_QUERY, MIN_QUERY } from "../services/post-query";
 import { emptyFilters, postCategories, type PostFilters } from "../types/community.types";
 import { CommunityIcon } from "./community-icons";
 import { buttonClass, FieldError, inputClass } from "./community-ui";
@@ -17,8 +17,7 @@ import { PriorityMenu } from "./priority-menu";
 
 /**
  * Gönderilerim araç çubuğu. Yalnız API'nin desteklediği denetimler vardır: metin arama, "Öncelik" (tarihe göre sıralama
- * açılır listesi: eskiden yeniye / yeniden eskiye) ve (kompakt
- * "Filtrele" panelinde) oyun, kategori ve tarih aralığı. Yeniden paylaşımlarda yalnız sıralama sunulur: arama/oyun/kategori
+ * açılır listesi: eskiden yeniye / yeniden eskiye) ve (kompakt "Filtrele" panelinde) oyun, kategori ve tarih aralığı. Yeniden paylaşımlarda yalnız sıralama sunulur: arama/oyun/kategori
  * süzgeçleri o kayıtların kendi alanlarına uygulandığından anlamlı sonuç vermez.
  */
 export function MyPostsToolbar({
@@ -123,17 +122,17 @@ export function MyPostsToolbar({
   );
 }
 
-/** Arama gönderimle uygulanır (her tuşta istek ya da URL değişimi olmaz); en az 2 karakter sunucu kuralıdır. */
+/** Arama gönderimle uygulanır (her tuşta istek ya da URL değişimi olmaz); en az `MIN_QUERY` karakter sunucu kuralıdır (tek karakterde gönderilmez, ipucu çıkar). */
 function MyPostsSearch({ initial, onSubmit }: { initial: string; onSubmit: (q: string) => void }) {
   const t = useTranslations("Community.mine");
   const id = useId();
   const [draft, setDraft] = useState(initial);
-  const short = draft.trim().length === 1;
+  const short = draft.trim().length === MIN_QUERY - 1;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const value = draft.trim();
-    if (value.length === 1) return;
+    if (value.length === MIN_QUERY - 1) return;
     onSubmit(value);
   }
 
@@ -143,7 +142,7 @@ function MyPostsSearch({ initial, onSubmit }: { initial: string; onSubmit: (q: s
         id={`${id}-q`}
         label={t("search")}
         value={draft}
-        maxLength={100}
+        maxLength={MAX_QUERY}
         onChange={(event) => setDraft(event.target.value)}
         aria-describedby={short ? `${id}-hint` : undefined}
         placeholder={t("searchPlaceholder")}

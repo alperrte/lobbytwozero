@@ -32,13 +32,20 @@ import {
 import { AuthorLine } from "./post-parts";
 import { ReportDialog, type ReportTarget } from "./report-dialog";
 
+/** `usePagedList` dönüşü; yorum ve yanıt listeleri aynı tipi paylaşır. */
 type CommentListState = ReturnType<typeof usePagedList<CommentView>>;
 
+/** Bu derinliğe kadar yanıtlar soldan çizgi ve girintiyle gösterilir; daha derinde girinti artmaz (dar ekranda taşmasın). */
 const MAX_INDENT_DEPTH = 3;
 
 /**
  * Gönderi yorumları: üst düzey yorumlar eskiden yeniye (imleçli); yanıtlar istendiğinde ayrı uçtan yüklenir ve sınırsız
  * iç içe olabilir. Silinen yorum yanıtı varsa yer tutucu olarak kalır. Yorum beğenisi API'de yoktur ve gösterilmez.
+ *
+ * Veri akışı: `fetchComments` (imleçli, `usePagedList`) → yazar kartları toplu çözülür (`useAuthors`, misafirde istek yok).
+ * Yeni yorum sonrası liste sürüyorsa (`hasMore`) baştan yüklenir, bitmişse sona eklenir; `onCountChange` kartın yorum
+ * sayacını günceller. Yazma/düzenleme/silme/rapor için giriş gerekir (misafir girişe yönlendirilir); yetki sunucuda denetlenir.
+ * `focusCommentId` doluysa bildirimdeki yorum ayrı blokta zinciriyle gösterilir.
  */
 export function CommentsSection({
   postId,
@@ -177,6 +184,7 @@ function FocusedComment({
   );
 }
 
+/** Odak bloğunda silinmiş/erişilemeyen yorum bildirimi. */
 function FocusNotice({ title, description }: { title: string; description: string }) {
   return (
     <div role="status" className="rounded-control border border-warning/60 bg-warning/10 px-3 py-2.5 text-sm">
@@ -229,6 +237,10 @@ function FocusChain({
   return <div>{render(0)}</div>;
 }
 
+/**
+ * Hedef yorumu görünür alana kaydırır (hareket azaltma tercihinde animasyonsuz), odaklar ve `HIGHLIGHT_MS` boyunca çerçeveyle
+ * vurgular. Yalnız bağlandığında bir kez çalışır.
+ */
 function FocusTarget({ commentId, children }: { commentId: string; children: ReactNode }) {
   const t = useTranslations("Community.comments.focus");
   const ref = useRef<HTMLDivElement>(null);
@@ -261,7 +273,7 @@ function FocusTarget({ commentId, children }: { commentId: string; children: Rea
   );
 }
 
-export type ThreadProps = {
+type ThreadProps = {
   list: CommentListState;
   postId: string;
   viewer: Viewer;
@@ -270,10 +282,13 @@ export type ThreadProps = {
   depth: number;
   /** Yanıt listesinin sahibi olan üst yorum: silinen yanıt üst yorumun sayacını düşürür. */
   onChildRemoved?: () => void;
-  /** Kart içi yorum bölmesi: kutusuz, ince ayırıcılı düz görünüm (kart içinde kart oluşmasın). */
 };
 
-export function CommentThread({ list, postId, viewer, resolveAuthor, onCountChange, depth, onChildRemoved }: ThreadProps) {
+/**
+ * Yorum listesi (üst düzey ya da bir yorumun yanıtları). Silinen yorum yanıtı varsa `placeholder` olarak kalır (içerik ve yazar
+ * temizlenir), yoksa listeden çıkar; `onChildRemoved` üst yorumun yanıt sayacını düşürür.
+ */
+function CommentThread({ list, postId, viewer, resolveAuthor, onCountChange, depth, onChildRemoved }: ThreadProps) {
   return (
     <ul className={cn("space-y-3", depth > 0 && "mt-3")}>
       {list.items.map((comment) => (
@@ -298,6 +313,10 @@ export function CommentThread({ list, postId, viewer, resolveAuthor, onCountChan
   );
 }
 
+/**
+ * Tek yorum: yazar satırı, gövde, eylemler ve yanıtlar. Düzenle/Sil yalnız sahibine (silinmemiş yorumda), "Şikayet et" başkasına
+ * gösterilir. Yanıtlar "N yanıtı göster" ile açılınca yüklenir (kapalıyken istek atılmaz); yeni yanıt yazılınca bölüm açılır.
+ */
 function CommentItem({
   comment,
   postId,
@@ -469,7 +488,11 @@ function CommentItem({
   );
 }
 
-/** Yorum / yanıt yazma formu. Misafire giriş çağrısı gösterir. Başarı yalnız sunucu 201 döndüğünde işlenir. */
+/**
+ * Yorum / yanıt yazma formu. Misafire giriş çağrısı gösterir (oturum yükleniyorsa "yükleniyor"). Gönderimde metin kırpılır;
+ * doğrulama `LIMITS.comment` (1000) ve `validateText` ile yapılır, hata gönderim denemesinden sonra gösterilir (`touched`).
+ * Başarı yalnız sunucu 201 döndüğünde işlenir; alan temizlenir ve `onCreated` çağrılır. `compact` yanıt formunda daha kısa kutudur.
+ */
 export function CommentComposer({
   viewer,
   label,
@@ -557,6 +580,7 @@ export function CommentComposer({
   );
 }
 
+/** Satır içi yorum düzenleyici: aynı `LIMITS.comment` sınırı; hata yazarken hemen gösterilir, başarıda `onSaved` yeni gövdeyi verir. */
 function CommentEditor({ commentId, initial, onSaved, onCancel }: { commentId: string; initial: string; onSaved: (comment: CommentView) => void; onCancel: () => void }) {
   const t = useTranslations("Community");
   const id = useId();

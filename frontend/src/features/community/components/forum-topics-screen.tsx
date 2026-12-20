@@ -22,8 +22,11 @@ import { GameCover } from "./game-picker";
 import { PostFilterBar } from "./post-filters";
 import { PostList } from "./post-list";
 
+/** Yedek konu başlığının en çok karakter sayısı (aşılırsa son karakter "…" olur). */
+const TOPIC_TITLE_MAX = 90;
+
 /** Başlıksız (V186 öncesi açılmış) konu için yedek başlık: gövdenin ilk satırı kısaltılarak gösterilir. */
-export function topicTitle(body: string | null, max = 90): string {
+export function topicTitle(body: string | null, max = TOPIC_TITLE_MAX): string {
   const first = (body ?? "").trim().split("\n")[0]?.trim() ?? "";
   return first.length > max ? `${first.slice(0, max - 1)}…` : first;
 }
@@ -32,6 +35,10 @@ export function topicTitle(body: string | null, max = 90): string {
  * Oyun forumu sayfası: üstte oyunun kapağı ve adı, forum başlığı ve açıklaması, takip düğmesi, takipçi sayısı ve "Yeni konu";
  * altta forumun konuları akıştakiyle AYNI gönderi kartlarıyla (konu başlığı, metin, görseller, oylar, yorumlar) ve aynı
  * sıralama seçenekleriyle listelenir. Konular `GET /posts?forumId=` ile gelir (konu = gönderi). Eski forum adresleri aynıdır.
+ *
+ * Forum `useResource` ile okunur (takip durumu kişiye özel olduğundan oturum netleşince); geçersiz kimlik ya da 404/400
+ * "bulunamadı" ekranı verir, diğer hatalar yeniden denenebilir hata bloğudur. Liste `usePagedList` (anlık görüntülü, imleçli)
+ * ile gelir; süzgeçler yerel durumdadır (adrese yazılmaz). Son açılan liste "geri" bağlantısı için kaydedilir.
  */
 export function ForumTopicsScreen({ forumId }: { forumId: string }) {
   const t = useTranslations("Community");
@@ -92,6 +99,7 @@ export function ForumTopicsScreen({ forumId }: { forumId: string }) {
   );
 }
 
+/** Forum başlığı kartı: kapak, oyun bağlantısı, ad, açıklama, takip düğmesi, "Yeni konu" ve takipçi sayısı (yerel takip kaydıyla). */
 function ForumHeader({ forum }: { forum: Forum }) {
   const t = useTranslations("Community");
   const viewer = useViewer();

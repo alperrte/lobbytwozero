@@ -52,6 +52,7 @@ export function FeedScreen() {
     rememberLastList({ kind: "feed", query: feedQuery(feedScopeFromParams(get), feedFiltersFromParams(get)) });
   }, [feedSearch]);
 
+  /** Süzgeç değişimi adrese yazılır (kaydırma korunur); liste anahtarı değişince yeniden yüklenir. */
   function setFilters(next: PostFilters) {
     router.replace({ pathname: "/community", query: feedQuery(scope, next) }, { scroll: false });
   }
@@ -105,6 +106,7 @@ export function FeedScreen() {
                     </button>
                   ) : undefined
                 }
+                // Yeni yeniden paylaşım yalnız "Tümü + En yeni + süzgeçsiz" görünümünde başa eklenir; diğerlerinde sıralamaya uymazdı.
                 onReposted={(post) => {
                   if (scope === "ALL" && filters.sort === "NEWEST" && !filtered) list.prepend(post);
                 }}

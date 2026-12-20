@@ -26,6 +26,11 @@ import { PostImageView } from "./post-parts";
  * /game`, görseller ayrı uçlardır. Başlık türlü içerikte ve forum konusunda düzenlenir (başlıksız eski konu boş bırakılabilir,
  * var olan başlık silinemez); oyun bağlantısı forum konusunda düzenlenemez.
  * Adımlar sırayla çalışır ve idempotenttir: kısmen başarısız kayıtta yeniden denemek güvenlidir.
+ *
+ * Doğrulama: gövde `LIMITS.postBody` (kaynak bağlantısı eklenmiş hâliyle de), başlık `validateTitle`, `EASTER_EGGS` türünde geçerli
+ * https kaynak adresi; türlü içerikte oyun zorunludur. Hatalar ilk kaydetme denemesinden sonra gösterilir (`touched`). Yeni
+ * görseller kayıttan sonra sırayla yüklenir; eksik kalanlar listede kalır ve yeniden denenir. Kayıt bitince güncel gönderi sunucudan
+ * okunur (yerel tahmin yazılmaz).
  */
 export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone: (post: PostView) => void; onCancel: () => void }) {
   const t = useTranslations("Community");
@@ -41,6 +46,7 @@ export function PostEditor({ post, onDone, onCancel }: { post: PostView; onDone:
   const [added, setAdded] = useState<LocalImage[]>([]);
   const [touched, setTouched] = useState(false);
 
+  // `typed` oyun içerik türlü gönderi (rehber/yumurta/deneyim); `inForum` forum konusu. İkisinde de başlık düzenlenir.
   const typed = post.contentType !== null;
   const inForum = post.forumId !== null;
   // Başlıksız (V186 öncesi) konu boş kalabilir; başlığı olan konu ve türlü içerik boş başlıkla kaydedilemez.

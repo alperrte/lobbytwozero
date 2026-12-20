@@ -9,6 +9,7 @@ import { LIMITS, validateText } from "../schemas/community.schema";
 import { reportReasons, type ReportReason } from "../types/community.types";
 import { ActionError, buttonClass, FieldError, inputClass, ModalDialog, primaryButtonClass } from "./community-ui";
 
+/** Raporlanacak içerik: gönderi ya da yorum ve kimliği. */
 export type ReportTarget = { kind: "post" | "comment"; id: string };
 
 /**
@@ -21,6 +22,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget | null;
   );
 }
 
+/** Diyalog kabuğu; form yalnız hedef varken kurulur (hedef değişince form durumu sıfırlanır). */
 function ReportDialogShell({ target, onClose }: { target: ReportTarget | null; onClose: () => void }) {
   const t = useTranslations("Community.report");
   return (
@@ -30,6 +32,11 @@ function ReportDialogShell({ target, onClose }: { target: ReportTarget | null; o
   );
 }
 
+/**
+ * Rapor formu: gerekçe (`reportReasons`) seçilmeden gönderilmez, açıklama isteğe bağlıdır ve `LIMITS.reportDetail` ile sınırlıdır.
+ * İstek hedef türüne göre `reportPost` ya da `reportComment` ile gider. 409 ("zaten raporladın") ve 422 ("kendi içeriğin")
+ * ayrı mesajlarla gösterilir; başarıda teşekkür ekranı gelir.
+ */
 function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const t = useTranslations("Community");
   const formId = useId();

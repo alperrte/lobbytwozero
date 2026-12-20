@@ -16,6 +16,7 @@ export function ExpandableText({ text, lines = 6, className }: { text: string; l
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const clamped = useOverflow(ref);
+  // Tailwind sınıfları dinamik üretilemediği için her satır sınırı tam sınıf adıyla yazılır (`lines` yalnız 4, 6, 8).
   const clampClass = lines === 4 ? "line-clamp-4" : lines === 8 ? "line-clamp-8" : "line-clamp-6";
 
   return (

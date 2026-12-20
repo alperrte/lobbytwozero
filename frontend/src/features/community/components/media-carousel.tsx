@@ -6,6 +6,7 @@ import { Icon } from "@/shared/components/ui/icons";
 import { cn } from "@/shared/utils/cn";
 import { ModalDialog } from "./community-ui";
 
+/** Galeri öğesi: görsel adresi, erişilebilir alt metin ve (biliniyorsa) boyutlar. */
 export type MediaItem = { key: string; src: string; alt: string; width?: number; height?: number };
 
 /** Bağlama göre boyut: akış/Gönderilerim kartı, detay, oluşturma önizlemesi ve tam boy görüntüleyici. */
@@ -22,10 +23,17 @@ export type CarouselVariant = "feed" | "detail" | "preview" | "viewer";
 const MEDIA_FRAME = "relative mx-auto aspect-[4/3] w-full max-w-[40rem] overflow-hidden";
 const VIEWER_FRAME = "relative mx-auto h-[calc(100dvh-9rem)] max-h-[56rem] w-full overflow-hidden bg-background";
 
+/** Sayfa indeksini `[0, length - 1]` aralığına sıkıştırır. */
 const clamp = (value: number, length: number) => Math.min(Math.max(value, 0), Math.max(length - 1, 0));
 
+/** Önceki/sonraki okları (her zaman görünür, uçlarda devre dışı). */
 const arrowClass =
   "absolute top-1/2 z-10 inline-flex size-9 sm:size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-text-primary shadow-float transition-colors hover:border-primary hover:text-brand-text disabled:pointer-events-none disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+/** Kaydırma durunca sayfaya hizalamanın beklediği süre (ms). */
+const SETTLE_DELAY_MS = 160;
+/** Kaydırma konumu sayfa hizasından bu pikselden fazla saparsa hizalanır. */
+const SNAP_TOLERANCE_PX = 2;
 
 /**
  * Çoklu görsel galerisi (tek bileşen; akış, detay, önizleme ve görüntüleyici aynısını kullanır).
@@ -107,8 +115,8 @@ export function MediaCarousel({
       const el = scroller.current;
       if (!el || el.clientWidth === 0) return;
       const target = clamp(Math.round(el.scrollLeft / el.clientWidth), count) * el.clientWidth;
-      if (Math.abs(el.scrollLeft - target) > 2) el.scrollTo?.({ left: target, behavior: reducedMotion() ? "auto" : "smooth" });
-    }, 160);
+      if (Math.abs(el.scrollLeft - target) > SNAP_TOLERANCE_PX) el.scrollTo?.({ left: target, behavior: reducedMotion() ? "auto" : "smooth" });
+    }, SETTLE_DELAY_MS);
   }
 
   useEffect(() => () => {
@@ -204,6 +212,7 @@ export function MediaCarousel({
   );
 }
 
+/** Tek slayt: görsel (yüklenemezse yer tutucu metin); `onOpen` verilirse tıklanınca görüntüleyici açılır. */
 function Slide({ item, position, onOpen, current }: { item: MediaItem; position: number; onOpen?: (index: number) => void; current: boolean }) {
   const t = useTranslations("Community.carousel");
   const [broken, setBroken] = useState(false);

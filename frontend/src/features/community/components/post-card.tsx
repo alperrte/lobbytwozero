@@ -30,7 +30,7 @@ import { PostImages, type Lookups } from "./post-parts";
 import { PostVoteControls } from "./post-vote";
 import { ReportDialog, type ReportTarget } from "./report-dialog";
 
-export type PostCardProps = {
+type PostCardProps = {
   post: PostView;
   viewer: Viewer;
   lookups: Lookups;
@@ -60,6 +60,7 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
   const [repostOpen, setRepostOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  // Kart içi yorum bölümünün açık/kapalı durumu ve `aria-controls` hedefi; yorumlar yalnız açılınca yüklenir.
   const commentsId = useId();
   const tm = useTranslations("Community.mine.card");
   const [notice, setNotice] = useState<string | null>(null);
@@ -195,6 +196,7 @@ export function PostCard({ post, viewer, lookups, onChange, onRemoved, onReposte
   );
 }
 
+/** Yeniden paylaşım diyaloğu; form yalnız açıkken kurulur (her açılışta not alanı sıfırlanır). */
 function RepostDialog({ open, postId, onClose, onDone }: { open: boolean; postId: string; onClose: () => void; onDone: (post: PostView) => void }) {
   const t = useTranslations("Community");
   return (
@@ -204,6 +206,10 @@ function RepostDialog({ open, postId, onClose, onDone }: { open: boolean; postId
   );
 }
 
+/**
+ * Yeniden paylaşım formu: isteğe bağlı not (en çok `LIMITS.repostNote`, boş olabilir). Aynı gönderi zaten paylaşıldıysa (409)
+ * "zaten paylaştın" uyarısı gösterilir; başarıda `onDone` yeni paylaşımı verir. Gönderim sürerken düğmeler kilitlidir.
+ */
 function RepostForm({ postId, onClose, onDone }: { postId: string; onClose: () => void; onDone: (post: PostView) => void }) {
   const t = useTranslations("Community");
   const id = useId();

@@ -7,8 +7,10 @@ import { uploadPostImage } from "../services/community-api";
 import { completePublish, failPublish, setPublishStage, startPublish, type PublishKind } from "../services/publish-flow";
 import { useAction } from "./use-action";
 
-export type PublishCreated = { postId: string; pending: LocalImage[]; uploadError?: unknown };
+/** Oluşan gönderi: kimliği, henüz yüklenmemiş görseller ve son yükleme hatası (yeniden deneme için tutulur). */
+type PublishCreated = { postId: string; pending: LocalImage[]; uploadError?: unknown };
 
+/** Yayın sonrası gidilecek, yerelleştirilmiş yönlendirici adresi. */
 type Destination = Parameters<ReturnType<typeof useRouter>["push"]>[0];
 
 /**
@@ -17,6 +19,9 @@ type Destination = Parameters<ReturnType<typeof useRouter>["push"]>[0];
  * Gönderi oluştuktan sonra form kilitlenir (mükerrer gönderi olmaz); görsel yükleme kısmen başarısız olursa yalnız eksik
  * görseller yeniden denenir. Başarı yalnız tüm istekler sunucu tarafından onaylandıktan sonra bildirilir ve `destination`a
  * gidilir; liste ekranı `usePublishHandoff` ile yükleme katmanını kaldırır.
+ *
+ * Dönüş: `locked` gönderi oluştuktan sonra form alanlarını kilitler; `done` tüm görsellerin yüklendiğini bildirir;
+ * `created.uploadError` görsel hatasıdır; `publish.error` gönderi oluşturma hatasını taşır; `start` akışı başlatır.
  */
 export function usePostPublish({
   images,

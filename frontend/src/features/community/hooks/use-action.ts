@@ -2,13 +2,16 @@
 
 import { useRef, useState } from "react";
 
+/** `run` sonucu: `ok: true` başarı; `skipped` true ise istek zaten sürdüğü için hiç başlatılmamıştır. */
 export type ActionResult<R> = { ok: true; value: R } | { ok: false; skipped?: boolean };
 
 /**
  * Tek uçuşlu eylem: bir istek sürerken aynı eylem tekrar tetiklenmez (çift tıklama, Enter tekrarı). Başarısız sonuç
  * `error` olarak kalır ve çağıran başarı mesajı göstermez; sonuç yalnız `ok: true` ise başarıdır.
+ * Dönen `pending` düğmeleri devre dışı bırakmak, `error` hata mesajını göstermek (`errorKeyOf` ile) içindir.
  */
 export function useAction<A extends unknown[], R>(action: (...args: A) => Promise<R>) {
+  // `pending` durumu render için, `inFlight` ref'i ise aynı tıklamadaki ikinci çağrıyı anında engellemek için tutulur.
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
