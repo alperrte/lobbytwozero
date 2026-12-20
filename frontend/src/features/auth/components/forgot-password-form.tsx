@@ -12,6 +12,7 @@ import { AuthIcon } from "./auth-icons";
 import { authControlClass, FormField } from "./form-field";
 import { ProblemNotice, useWaitFormatter } from "./problem-notice";
 
+/** Şifremi unuttum formunun girdileri. */
 type ForgotPasswordFormProps = {
   /** Test için sahte API adaptörü. */
   api?: PasswordResetApi;

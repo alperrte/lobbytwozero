@@ -7,6 +7,7 @@ import { emailPattern, hasRequiredPasswordComposition, registerLimits } from "./
  */
 export type ForgotErrors = { email?: "required" | "invalid" | "tooLong" };
 
+/** Şifremi unuttum e-postasını doğrular: boş, çok uzun ya da biçimsiz adres hata döner. */
 export function validateForgotPassword(rawEmail: string): ForgotErrors {
   const email = rawEmail.trim();
   if (email === "") {
@@ -18,17 +19,23 @@ export function validateForgotPassword(rawEmail: string): ForgotErrors {
   return emailPattern.test(email) ? {} : { email: "invalid" };
 }
 
+/** Hata olduğunda odaklanılacak alan sırası. */
 export const resetFieldOrder = ["newPassword", "confirmation"] as const;
+/** Yeni parola formu alan adları. */
 export type ResetField = (typeof resetFieldOrder)[number];
 
+/** Yeni parola ve tekrarı. */
 export type ResetValues = { newPassword: string; confirmation: string };
+/** Boş yeni parola formu. */
 export const emptyResetValues: ResetValues = { newPassword: "", confirmation: "" };
 
+/** Alan bazında doğrulama hataları. */
 export type ResetErrors = {
   newPassword?: "required" | "tooShort" | "tooLong" | "composition";
   confirmation?: "required" | "mismatch";
 };
 
+/** Yeni parolayı kayıttaki parola kurallarıyla doğrular ve tekrarın eşleştiğini denetler. */
 export function validateReset(values: ResetValues): ResetErrors {
   const errors: ResetErrors = {};
 
@@ -51,6 +58,7 @@ export function validateReset(values: ResetValues): ResetErrors {
   return errors;
 }
 
+/** Odaklanılacak ilk hatalı alanı döner; hata yoksa `null`. */
 export function firstInvalidResetField(errors: ResetErrors): ResetField | null {
   return resetFieldOrder.find((field) => errors[field] !== undefined) ?? null;
 }

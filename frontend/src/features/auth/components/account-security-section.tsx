@@ -6,12 +6,14 @@ import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { ModalDialog } from "@/shared/components/ui/modal-dialog";
 import { Link } from "@/shared/lib/i18n/navigation";
+import { totpPattern } from "../schemas/two-factor.schema";
 import { authApi } from "../services/auth-api";
 import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode, AuthMe, TotpEnrollment } from "../types/auth.types";
 import { ProblemNotice } from "./problem-notice";
 import { TotpQr } from "./totp-qr";
 
+/** Bölümün yükleme durumu; hazır olduğunda `GET /auth/me` sonucu gelir. */
 type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; me: AuthMe };
 
 const inputClass =
@@ -24,7 +26,7 @@ const ghostClass = "text-sm text-brand-text hover:underline";
 function factorOf(value: string): { code: string } | { recoveryCode: string } | undefined {
   const text = value.trim();
   if (text === "") return undefined;
-  return /^\d{6}$/.test(text) ? { code: text } : { recoveryCode: text };
+  return totpPattern.test(text) ? { code: text } : { recoveryCode: text };
 }
 
 /**
@@ -101,6 +103,7 @@ export function AccountSecuritySection({ onChanged, linkAnchorId }: { onChanged?
   );
 }
 
+/** Güvenlik ayarlarındaki her alt bölümün başlıklı kabı; `id` menüden bölüme atlamak için kullanılır. */
 function Panel({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
     <div id={id} className="flex max-w-xl scroll-mt-16 flex-col gap-3 lg:scroll-mt-4">
@@ -110,6 +113,7 @@ function Panel({ title, id, children }: { title: string; id?: string; children: 
   );
 }
 
+/** Hesap türünü (A/B/C), kayıt yöntemini ve bağlı sağlayıcıları özetler. */
 function TierSummary({ me }: { me: AuthMe }) {
   const t = useTranslations("AccountSettings.security.tier");
   const tier = me.accountTier ?? "A";
@@ -139,6 +143,7 @@ function TierSummary({ me }: { me: AuthMe }) {
   );
 }
 
+/** İki adımlı doğrulamayı açma (QR + kod + kurtarma kodları) ve kapatma akışı. */
 function TwoFactorPanel({ me, onChanged }: { me: AuthMe; onChanged: () => void }) {
   const t = useTranslations("AccountSettings.security");
   const tf = useTranslations("AccountSettings.security.twoFactor");
@@ -325,6 +330,7 @@ function TwoFactorPanel({ me, onChanged }: { me: AuthMe; onChanged: () => void }
   );
 }
 
+/** Google/Steam hesabını mevcut hesaba bağlama; bağlı olanlar listelenir. */
 function LinkProvidersPanel({ me, anchorId }: { me: AuthMe; anchorId?: string }) {
   const t = useTranslations("AccountSettings.security");
   const tl = useTranslations("AccountSettings.security.link");
@@ -417,6 +423,7 @@ function LinkProvidersPanel({ me, anchorId }: { me: AuthMe; anchorId?: string })
   );
 }
 
+/** Parolası olmayan (Google/Steam ile açılmış) hesaba parola belirleme; gerekirse ikinci faktör istenir. */
 function PasswordSetPanel({ me, onClosed }: { me: AuthMe; onClosed: () => void }) {
   const t = useTranslations("AccountSettings.security");
   const tp = useTranslations("AccountSettings.security.passwordSet");
@@ -537,6 +544,7 @@ function PasswordSetPanel({ me, onClosed }: { me: AuthMe; onClosed: () => void }
   );
 }
 
+/** E-posta adresi değiştirme: yeni adrese onay bağlantısı gider, değişiklik onaylanınca geçerli olur. */
 function EmailChangePanel({ me, onClosed }: { me: AuthMe; onClosed: () => void }) {
   const t = useTranslations("AccountSettings.security");
   const te = useTranslations("AccountSettings.security.email");
@@ -674,6 +682,7 @@ function EmailChangePanel({ me, onClosed }: { me: AuthMe; onClosed: () => void }
   );
 }
 
+/** Tüm cihazlardaki oturumları kapatma; işlem öncesi onay ister. */
 function LogoutAllPanel({ onClosed }: { onClosed: () => void }) {
   const t = useTranslations("AccountSettings.security.logoutAll");
   const ts = useTranslations("AccountSettings.security");

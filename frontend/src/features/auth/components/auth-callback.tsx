@@ -14,6 +14,7 @@ import { ProblemNotice } from "./problem-notice";
 import { AuthIcon } from "./auth-icons";
 import { TwoFactor } from "./two-factor";
 
+/** Google/Steam dönüş ekranının girdileri; yalnız testlerde sahte adaptör verilir. */
 type AuthCallbackProps = {
   /** Test için sahte API adaptörü. */
   api?: ExternalRegistrationApi;
@@ -34,6 +35,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   "PROVIDER_NOT_CONFIGURED"
 ]);
 
+/** Bilgi ya da hata kutusu; hata durumunda ekran okuyucuya `alert` olarak duyurulur. */
 function Notice({ tone, children }: { tone: "info" | "error"; children: React.ReactNode }) {
   return (
     <p

@@ -7,6 +7,7 @@ import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode, TotpEnrollment } from "../types/auth.types";
 import { useCooldown } from "./use-cooldown";
 
+/** İkinci faktör doğrulama sonucu. */
 export type TwoFactorOutcome = "authenticated" | "failed";
 /** Challenge'ın artık kullanılamadığı durum (süre dolmuş / tüketilmiş / deneme hakkı bitmiş): kullanıcı girişe döner. */
 export type TwoFactorProblem = { code: AuthErrorCode; retryAfterSeconds?: number };

@@ -4,11 +4,13 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { CardSnake } from "@/shared/components/ui/card-snake";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
+import { totpPattern } from "../schemas/two-factor.schema";
 import { authApi } from "../services/auth-api";
 import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode, AuthMe, DeletionSupportRequest } from "../types/auth.types";
 import { ProblemNotice } from "./problem-notice";
 
+/** Bölümün yükleme durumu; hazır olduğunda hesap bilgisi ve varsa açık destek talebi gelir. */
 type Loaded =
   | { status: "loading" }
   | { status: "error" }
@@ -19,11 +21,14 @@ const inputClass =
 const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-secondary disabled:opacity-60";
 
+/** Destek talebi notunun üst sınırı; sunucudaki sınırla (`AdminReason.MAX_LENGTH`) aynıdır. */
+const SUPPORT_MESSAGE_MAX_LENGTH = 500;
+
 /** Kod alanı: 6 haneli sayı TOTP kodudur, başka her şey kurtarma kodu olarak gönderilir. */
 function factorOf(value: string): { code: string } | { recoveryCode: string } | undefined {
   const text = value.trim();
   if (text === "") return undefined;
-  return /^\d{6}$/.test(text) ? { code: text } : { recoveryCode: text };
+  return totpPattern.test(text) ? { code: text } : { recoveryCode: text };
 }
 
 /**
@@ -80,6 +85,7 @@ export function AccountDeletionSection() {
   );
 }
 
+/** A türü hesap için kendi kendine silme: parolayı doğrular, onay bağlantısı e-postayla gönderilir. */
 function SelfServiceForm() {
   const t = useTranslations("AccountSettings.deletion");
   const [password, setPassword] = useState("");
@@ -138,6 +144,10 @@ function SelfServiceForm() {
   );
 }
 
+/**
+ * B/C türü hesap için silme talebi: kullanıcı not bırakır, talep yönetici onayına düşer; açık talep varsa durumu
+ * gösterilir.
+ */
 function SupportRequestForm({ me, initial }: { me: AuthMe; initial: DeletionSupportRequest | null }) {
   const t = useTranslations("AccountSettings.deletion");
   const format = useFormatter();
@@ -212,7 +222,7 @@ function SupportRequestForm({ me, initial }: { me: AuthMe; initial: DeletionSupp
           <textarea
             id={`${id}-message`}
             value={message}
-            maxLength={500}
+            maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
             rows={3}
             onChange={(event) => setMessage(event.target.value)}
             className={`${inputClass} py-2`}

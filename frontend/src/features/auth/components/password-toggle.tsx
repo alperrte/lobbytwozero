@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { AuthIcon } from "./auth-icons";
 
+/** Parolayı göster/gizle düğmesinin girdileri. */
 type PasswordToggleProps = {
   visible: boolean;
   onToggle: () => void;

@@ -5,6 +5,7 @@
  */
 const MAX_LENGTH = 512;
 
+/** x */
 function isPlainPath(value: string): boolean {
   if (!value.startsWith("/") || value.startsWith("//")) {
     return false;
@@ -19,6 +20,10 @@ function isPlainPath(value: string): boolean {
   return true;
 }
 
+/**
+ * Girişten sonra dönülecek `?next=` yolunu yalnız site içi ve güvenliyse döner; değilse `null` (açık yönlendirme
+ * önlenir).
+ */
 export function safeNextPath(value: string | null | undefined): string | null {
   if (typeof value !== "string" || value === "" || value.length > MAX_LENGTH) {
     return null;

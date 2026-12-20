@@ -8,15 +8,28 @@ import { cn } from "@/shared/utils/cn";
 
 /** En yaşlı seçilebilir doğum yılı: bugünden bu kadar yıl geri. */
 const MAX_AGE_YEARS = 100;
+/** Yaş doğrulamasının alt sınırı (18+). */
 const ADULT_AGE = 18;
 
+/** Artık yıl: yıl seçilmeden de 29 Şubat gösterilebilsin diye gün sayısı bu yıla göre hesaplanır. */
+const LEAP_REFERENCE_YEAR = 2000;
+
+/** Ay listesinin uzunluğu. */
+const MONTHS_IN_YEAR = 12;
+
+/** Ay seçilmeden önce gün listesinde gösterilen gün sayısı. */
+const MAX_DAYS_IN_MONTH = 31;
+
+/** Gün/ay/yıl seçimleri; seçilmeyen alan boş metindir. */
 type Parts = { day: string; month: string; year: string };
 
+/** Hiçbir alan seçilmemiş başlangıç durumu. */
 const EMPTY: Parts = { day: "", month: "", year: "" };
 
+/** Verilen ayın gün sayısı (ay 1–12). */
 function daysIn(year: number, month: number): number {
   // Ay 1–12; yıl bilinmiyorsa artık yıl varsayılır ki 29 Şubat seçilebilsin.
-  return new Date(Date.UTC(Number.isFinite(year) ? year : 2000, month, 0)).getUTCDate();
+  return new Date(Date.UTC(Number.isFinite(year) ? year : LEAP_REFERENCE_YEAR, month, 0)).getUTCDate();
 }
 
 /** Seçilen tarihe göre tam yaş (yerel bugün ile). */
@@ -65,9 +78,9 @@ export function BirthDateField({
 
   const monthOptions = useMemo<SelectOption[]>(() => {
     const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-    return Array.from({ length: 12 }, (_, index) => ({
+    return Array.from({ length: MONTHS_IN_YEAR }, (_, index) => ({
       value: String(index + 1),
-      label: format.format(new Date(Date.UTC(2000, index, 1)))
+      label: format.format(new Date(Date.UTC(LEAP_REFERENCE_YEAR, index, 1)))
     }));
   }, [locale]);
 
@@ -80,7 +93,7 @@ export function BirthDateField({
     [currentYear]
   );
 
-  const dayCount = parts.month === "" ? 31 : daysIn(Number(parts.year), Number(parts.month));
+  const dayCount = parts.month === "" ? MAX_DAYS_IN_MONTH : daysIn(Number(parts.year), Number(parts.month));
   const dayOptions = useMemo<SelectOption[]>(
     () => Array.from({ length: dayCount }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
     [dayCount]

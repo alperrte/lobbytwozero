@@ -11,6 +11,7 @@ import type { AuthErrorCode } from "../types/auth.types";
 import { BirthDateField } from "./birth-date-field";
 import { ProblemNotice } from "./problem-notice";
 
+/** Bölümün yükleme durumu: yükleniyor, hata ya da doğrulama sonucu hazır. */
 type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; verified: boolean };
 
 const buttonClass =

@@ -28,6 +28,7 @@ export function GoogleLogo(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Steam logosu (SVG); "Steam ile devam et" düğmesinde kullanılır. */
 export function SteamLogo(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" {...props}>

@@ -4,17 +4,23 @@
  */
 export const loginLimits = { identifierMax: 254, passwordMax: 128 } as const;
 
+/** Hata olduğunda odaklanılacak alan sırası (ekrandaki sırayla aynı). */
 export const loginFieldOrder = ["identifier", "password"] as const;
+/** Giriş formu alan adları. */
 export type LoginField = (typeof loginFieldOrder)[number];
 
+/** Giriş formu değerleri; kimlik e-posta ya da kullanıcı adı olabilir. */
 export type LoginValues = { identifier: string; password: string };
+/** Boş giriş formu. */
 export const emptyLoginValues: LoginValues = { identifier: "", password: "" };
 
+/** Alan bazında doğrulama hataları; hatasız alan yer almaz. */
 export type LoginErrors = {
   identifier?: "required" | "tooLong";
   password?: "required" | "tooLong";
 };
 
+/** Giriş formunu istemcide doğrular: boş ve çok uzun değerleri yakalar. Parola biçimi burada denetlenmez. */
 export function validateLogin(values: LoginValues): LoginErrors {
   const errors: LoginErrors = {};
   const identifier = values.identifier.trim();

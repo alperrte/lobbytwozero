@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from "@/shared/constants/http-status";
 import { ApiHttpError, apiRequest } from "@/shared/lib/api/client";
 import { CSRF_HEADER, CSRF_PATH, readCsrfCookie } from "@/shared/lib/session/csrf";
 import { knownAuthErrorCodes, type AuthErrorCode } from "../types/auth.types";
@@ -14,12 +15,17 @@ import { knownAuthErrorCodes, type AuthErrorCode } from "../types/auth.types";
  */
 export type AuthPath = `/api/v1/auth/${string}`;
 
+/** Auth isteği seçenekleri. */
 export type AuthRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
 };
 
+/**
+ * Auth servisine istek atar. Değiştiren isteklerde (POST vb.) sunucu CSRF token'ını geçersiz bulursa yeni token alıp
+ * isteği bir kez tekrarlar.
+ */
 export async function authRequest<T>(
   path: AuthPath,
   options: AuthRequestOptions = {}
@@ -54,6 +60,7 @@ export function authErrorCode(error: unknown): AuthErrorCode {
   return "UNKNOWN";
 }
 
+/** İsteği dil ve CSRF başlıklarıyla gönderir; hatayı `ApiHttpError`'a çevirir. */
 async function send<T>(path: AuthPath, options: AuthRequestOptions): Promise<T> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -101,9 +108,10 @@ function toApiError(error: unknown): ApiHttpError {
   }
   return error instanceof TypeError
     ? new ApiHttpError(0, { code: "NETWORK" })
-    : new ApiHttpError(200, { code: "UNKNOWN" });
+    : new ApiHttpError(HTTP_STATUS.OK, { code: "UNKNOWN" });
 }
 
+/** Çerezdeki CSRF token'ını döner; yoksa sunucudan alır. */
 async function ensureCsrfToken(): Promise<string | null> {
   const existing = readCsrfCookie();
   if (existing) {
@@ -113,6 +121,7 @@ async function ensureCsrfToken(): Promise<string | null> {
   return readCsrfCookie();
 }
 
+/** Sunucudan yeni CSRF çerezi ister. */
 async function fetchCsrf(): Promise<void> {
   try {
     await apiRequest<void>(CSRF_PATH, { headers: { Accept: "application/json" } });

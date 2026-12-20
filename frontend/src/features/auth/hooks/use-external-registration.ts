@@ -7,8 +7,11 @@ import { authErrorCode } from "../services/auth-http";
 import type { AuthErrorCode, MfaChallenge } from "../types/auth.types";
 import { useCooldown } from "./use-cooldown";
 
+/** Desteklenen dış giriş sağlayıcıları. */
 export type ExternalProvider = "google" | "steam";
+/** Seçilen kullanıcı adının reddedilme nedeni. */
 export type UsernameError = "taken" | "notAllowed" | "invalid";
+/** Kayıt tamamlama sonucu: oturum açıldı, ikinci faktör gerekiyor ya da başarısız. */
 export type ExternalRegistrationOutcome = "authenticated" | "mfa" | "failed";
 
 /**

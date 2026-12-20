@@ -11,6 +11,7 @@ import { SessionContext, useSessionState } from "../hooks/use-session";
 import type { SessionApi } from "../services/auth-api";
 import { apiRequest } from "@/shared/lib/api/client";
 
+/** Oturum sağlayıcısının girdileri. */
 type SessionProviderProps = {
   children: ReactNode;
   /** Test için sahte API adaptörü. */

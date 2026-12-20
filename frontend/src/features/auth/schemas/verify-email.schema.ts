@@ -6,12 +6,17 @@ import { emailPattern, registerLimits } from "./register.schema";
  * sayfayı yenilerse parola kaybolur ve yeniden sorulur. Parola kırpılmaz, hiçbir yerde saklanmaz.
  */
 export const verifyCodeLength = 6;
+/** Hata olduğunda odaklanılacak alan sırası. */
 export const verifyFieldOrder = ["email", "code", "password"] as const;
+/** Doğrulama formu alan adları. */
 export type VerifyField = (typeof verifyFieldOrder)[number];
 
+/** Doğrulama formu değerleri. */
 export type VerifyValues = { email: string; code: string; password: string };
+/** Boş doğrulama formu. */
 export const emptyVerifyValues: VerifyValues = { email: "", code: "", password: "" };
 
+/** Alan bazında doğrulama hataları. */
 export type VerifyErrors = {
   email?: "required" | "invalid" | "tooLong";
   code?: "required" | "pattern";
@@ -23,6 +28,7 @@ export function normalizeVerificationCode(raw: string): string {
   return raw.replace(/\D/g, "").slice(0, verifyCodeLength);
 }
 
+/** E-posta alanını doğrular; hatasızsa `undefined` döner. */
 function validateEmail(value: string): VerifyErrors["email"] | undefined {
   const email = value.trim();
   if (email === "") {
@@ -66,6 +72,7 @@ export function validateResendEmail(email: string): VerifyErrors["email"] | unde
   return validateEmail(email);
 }
 
+/** Odaklanılacak ilk hatalı alanı döner; hata yoksa `null`. */
 export function firstInvalidVerifyField(errors: VerifyErrors): VerifyField | null {
   return verifyFieldOrder.find((field) => errors[field] !== undefined) ?? null;
 }

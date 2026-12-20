@@ -11,6 +11,7 @@ import { useCooldown } from "./use-cooldown";
 /** Sunucu, kod geçersiz / süresi dolmuş / deneme hakkı bitmiş hepsi için AYNI hatayı verir (neden ayrımı yapılmaz). */
 export type VerifyServerErrors = { code?: "failed" };
 
+/** E-posta doğrulama sonucu. */
 export type VerifyOutcome = "verified" | "failed";
 
 /** Sunucudaki 60 sn yeniden gönderme bekleme süresiyle aynı; yalnız görsel kolaylık, sınırı sunucu uygular. */

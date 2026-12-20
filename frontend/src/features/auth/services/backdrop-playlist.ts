@@ -27,6 +27,7 @@ export const AUTH_BACKDROP = {
   ]
 } as const;
 
+/** Arka plan video sırasının durumu. */
 export type PlaylistState = {
   /** Bu turda oynamış videoların dizinleri. Hepsi oynayınca boşaltılır (yeni tur). */
   played: ReadonlySet<number>;
@@ -34,8 +35,10 @@ export type PlaylistState = {
   last: number | null;
 };
 
+/** Hiç video oynamamış başlangıç durumu. */
 export const initialPlaylistState: PlaylistState = { played: new Set(), last: null };
 
+/** Sıradaki videoyu seçerken kullanılan ağırlıklar, durum ve rastgele sayı üreteci (testte sabitlenir). */
 type ChooseOptions = {
   weights: readonly number[];
   state: PlaylistState;
