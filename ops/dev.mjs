@@ -9,7 +9,9 @@
 //   node ops/dev.mjs --with=game-service,library-service   # çekirdeğe ek servisler (virgülle)
 //   node ops/dev.mjs --all           # compose'taki TÜM servisler (20): önce bellek denetlenir, yetmiyorsa durur (--force ile geçilir)
 //                                    # Hardware dahilse PC parça kataloğu, Hardware başlamadan önce içe aktarılır (--no-catalog ile atlanır)
-//                                    # Game dahilse oyun kataloğu (hazır döküm), Game başlamadan önce içe aktarılır (--no-catalog ile atlanır)
+//                                    # Game dahilse oyun kataloğu (hazır döküm), Game başlamadan önce içe aktarılır (--no-catalog ile atlanır;
+//                                    # --test-catalog ile tam döküm yerine 100 oyunluk test dökümü). Frontend de Docker'da (5001) kalkar.
+//   node start.mjs                   # tek komutla tüm yığın: secret sihirbazı + e-posta seçimi + `--all --test-catalog` (kökteki start.mjs)
 //   node ops/dev.mjs stop            # servisleri durdur (veri kalır)
 //   node ops/dev.mjs reset           # servisleri VE tüm yerel veriyi sil (onay ister)
 //   node ops/dev.mjs status          # servis ve e-posta durumu
@@ -34,7 +36,8 @@
 //   4. Servisler ve hesaplar: `accounts up` (Postgres, Mailpit, Mail, Auth, User, Gateway + her role test hesabı).
 //      `--with=` / `--all` ile istediğin diğer servisler de eklenir; hepsi ayağa kalkana kadar beklenir ve her biri ✓/✗ raporlanır.
 //      Her Spring servisi docker-compose.yml içindeki kaynak sınırlarıyla yaklaşık 260-350 MB tutar; Docker belleği (varsayılan RAM'in yarısı) yetmezse betik başlamadan durur.
-//   5. Frontend: node_modules eksik/eskiyse `npm ci`, sonra http://localhost:5001 (port 5001 şart: Gateway CORS varsayılanı).
+//   5. Frontend: frontend konteyneri (--all) 5001'de çalışıyorsa dokunulmaz; değilse node_modules eksik/eskiyse `npm ci`, sonra
+//      host'ta `next dev` http://localhost:5001 (port 5001 şart: Gateway CORS varsayılanı).
 // Yalnız yerel geliştirme içindir; production dağıtımı bu betiği kullanmaz. Hardware kataloğu içe aktarma ayrı kalır:
 // ops/hardware-catalog-import.mjs; Game kataloğu: ops/game-catalog-import.mjs.
 
@@ -385,11 +388,11 @@ const mailLib = (() => {
 // #region dev-lib
 // dev.mjs için saf yardımcılar (terminal, dosya ve Docker yok; test edilebilir).
 const devLib = (() => {
-  const KNOWN_FLAGS = new Set(["--no-mail", "--no-frontend", "--no-build", "--no-services", "--skip-keys", "--dry-run", "--all", "--force", "--no-catalog", "--changed"]);
+  const KNOWN_FLAGS = new Set(["--no-mail", "--no-frontend", "--no-build", "--no-services", "--skip-keys", "--dry-run", "--all", "--force", "--no-catalog", "--test-catalog", "--changed"]);
   /** Varsayılan (çekirdek) servisler: giriş, kayıt, profil ve e-posta için yeterli olan en küçük küme. */
   const CORE_SERVICES = ["postgres", "mailpit", "mail-service", "auth-service", "user-service", "api-gateway"];
-  /** Java olmayan servisler (bellek tahmininde ayrı sayılır). */
-  const LIGHT_MB = { postgres: 1024, mailpit: 30 };
+  /** Java olmayan servisler (bellek tahmininde ayrı sayılır). Frontend: Next.js standalone sunucusu (Compose sınırı 512 MB, boşta ≈ 150 MB). */
+  const LIGHT_MB = { postgres: 1024, mailpit: 30, frontend: 300 };
   /** docker-compose.yml kaynak sınırlarıyla servis başına ortalama (ölçüm, 2026-12-20: boşta ≈ 260 MiB, yük altında ≈ 350 MiB). %15 pay memoryVerdict'te ayrıca bırakılır. */
   const MB_PER_JVM_SERVICE = 350;
   /** Aynı anda derlenen en çok imaj: her biri ~0,8 GiB tutar, sınırsız derleme ayaktaki servisleri belleksiz bırakır. Compose v5 `--parallel` sınırını derlemede uygulamaz; bu yüzden gruplara bölünür. */
@@ -443,9 +446,14 @@ const devLib = (() => {
     return name === "api-gateway" || name.endsWith("-service");
   }
 
+  /** İmajı bu depodan derlenen servisler: Java servisleri ve frontend (Postgres/Mailpit hazır imaj kullanır). */
+  function isBuiltService(name) {
+    return isJavaService(name) || name === "frontend";
+  }
+
   /** İmajı derlenen servisleri en çok BUILD_PARALLELISM'lik gruplara böler; her grup kendi içinde eşzamanlı derlenir. */
   function buildGroups(services) {
-    const names = [...new Set(services)].filter(isJavaService);
+    const names = [...new Set(services)].filter(isBuiltService);
     const groups = [];
     for (let start = 0; start < names.length; start += BUILD_PARALLELISM) groups.push(names.slice(start, start + BUILD_PARALLELISM));
     return groups;
@@ -497,8 +505,8 @@ const devLib = (() => {
     return lockTime !== null && lockTime > modulesTime;
   }
 
-  /** Kurulum sonu özeti (hesap listesi parolayı göstermez). */
-  function summaryLines({ domain, realMail, frontendRunning }) {
+  /** Kurulum sonu özeti (hesap listesi parolayı göstermez). `frontendInDocker`: frontend Compose konteynerinde çalışıyor (Ctrl+C gerekmez). */
+  function summaryLines({ domain, realMail, frontendRunning, frontendInDocker = false }) {
     const accounts = ["user", "creator", "developer", "moderator", "admin"].map((name) => `${name}@${domain}`).join(", ");
     return [
       "✓ Hazır",
@@ -506,11 +514,11 @@ const devLib = (() => {
       `  Hesaplar:  ${accounts}`,
       "  Parola:    .env.dev içindeki DEV_ACCOUNTS_PASSWORD",
       realMail ? "  E-posta:   GERÇEK (Gmail SMTP). Kapatmak için: node ops/dev.mjs mail off" : "  E-posta:   Mailpit http://localhost:8025 (gerçek mail gitmez). Gerçek için: node ops/dev.mjs mail on",
-      "  Durdurmak: Ctrl+C (frontend), servisler için: node ops/dev.mjs stop"
+      frontendInDocker ? "  Durdurmak: node ops/dev.mjs stop (frontend dahil tüm konteynerler)" : "  Durdurmak: Ctrl+C (frontend), servisler için: node ops/dev.mjs stop"
     ];
   }
 
-  return { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines };
+  return { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, isBuiltService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines };
 })();
 // #endregion dev-lib
 
@@ -842,7 +850,7 @@ frontend yeniden build edilmelidir. Değer boş bırakılırsa site canonical/si
 // Lib ad alanlarının açık dışa aktarımı (testler ve komutlar için).
 export const { assertNodeSupported, DEV_ACCOUNTS, assertDevTarget, assertDevProfile, validateConfig, emailFor, hashPassword, base32Decode, totp, secondsLeftInStep, sqlLiteral, parseDevEnv, assertUuid, isUndeliverableDomain, parseRequiredRoles } = accountsLib;
 export const { DEFAULT_MAIL_USER, smtpOnSettings, smtpOffSettings, validateGmailAddress, normalizeAppPassword, applyEnvChanges, describeSmtp } = mailLib;
-export const { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines } = devLib;
+export const { KNOWN_FLAGS, CORE_SERVICES, MB_PER_JVM_SERVICE, BUILD_PARALLELISM, SHARED_BUILD_PATHS, COMMANDS, SUBCOMMANDS, parseArgs, validateArgs, isJavaService, isBuiltService, composeArgs, buildGroups, affectedServices, decideMailStep, estimateMemoryMb, memoryVerdict, needsInstall, summaryLines } = devLib;
 export const { parseEnvText, byteLength, checkSettings, checkConsistency, buildReport } = envRules;
 export const { ENV_KEY, SITE_URL_HELP, validateSiteUrl, formatEnvLine, parseSiteUrlArgs, siteUrlMain } = siteUrlTool;
 
@@ -3897,7 +3905,7 @@ async function devCommand(argv) {
     if (!existsSync(ENV_DEV) && !dryRun) fail(".env.dev yok. Kurmak için: node ops/dev.mjs");
     const targets = flags.has("--changed") ? changedTargets(rest[0] ?? "HEAD") : [...new Set(rest)];
     if (targets.length === 0) return;
-    const notBuilt = targets.filter((name) => !isJavaService(name));
+    const notBuilt = targets.filter((name) => !isBuiltService(name));
     if (notBuilt.length > 0) fail(`İmajı derlenmeyen servis: ${notBuilt.join(", ")}`);
     const commands = [...buildGroups(targets).map((group) => ["build", ...group]), ["up", "-d", "--no-deps", "--no-build", ...targets]];
     if (dryRun) {
@@ -3906,7 +3914,7 @@ async function devCommand(argv) {
     }
     const available = composeServices();
     const unknown = targets.filter((name) => !available.includes(name));
-    if (unknown.length > 0) fail(`Bilinmeyen servis: ${unknown.join(", ")}. Olanlar: ${available.filter(isJavaService).join(", ")}`);
+    if (unknown.length > 0) fail(`Bilinmeyen servis: ${unknown.join(", ")}. Olanlar: ${available.filter(isBuiltService).join(", ")}`);
     const before = new Map(targets.map((name) => [name, containerId(name)]));
     for (const args of commands) if (compose(args).status !== 0) fail("docker compose başarısız oldu (yukarıdaki çıktıya bak).");
     const renewed = targets.filter((name) => containerId(name) !== before.get(name));
@@ -3983,7 +3991,11 @@ async function devCommand(argv) {
   function importGameCatalog() {
     const importer = resolve(root, "ops", "game-catalog-import.mjs");
     const dataset = resolve(root, "game-catalog-dump");
-    const manual = `node ops/game-catalog-import.mjs import "${dataset}"`;
+    // --test-catalog: 100 oyunluk küçük döküm (ops/game-catalog-test.manifest.json); yoksa tam katalog.
+    const test = flags.has("--test-catalog");
+    const catalogArgs = test ? ["--catalog=test"] : [];
+    const dumpFile = test ? "ltz-game-catalog-100.dump" : "ltz-game-catalog.dump";
+    const manual = `node ops/game-catalog-import.mjs import "${dataset}"${test ? " --catalog=test" : ""}`;
     console.log("  Game kataloğu, Game servisi başlamadan önce içe aktarılıyor …");
     if (dryRun) {
       console.log(`  (kuru çalıştırma) indir (yoksa) → ${manual}`);
@@ -3991,11 +4003,11 @@ async function devCommand(argv) {
     }
     mkdirSync(dataset, { recursive: true });
     const importerRun = (args) => spawnSync(process.execPath, [importer, ...args], { cwd: root, stdio: "inherit" });
-    if (!existsSync(resolve(dataset, "ltz-game-catalog.dump")) && importerRun(["download", dataset]).status !== 0) {
+    if (!existsSync(resolve(dataset, dumpFile)) && importerRun(["download", dataset, ...catalogArgs]).status !== 0) {
       console.log(`  ⚠ Game kataloğu indirilemedi; atlandı. Dökümü ${dataset} klasörüne koyup dene: ${manual}`);
       return;
     }
-    if (importerRun(["import", dataset]).status !== 0) {
+    if (importerRun(["import", dataset, ...catalogArgs]).status !== 0) {
       console.log(`  ⚠ Game kataloğu içe aktarılamadı (döküm eskiyse ${dataset} klasörünü silip tekrar dene). El ile: ${manual}`);
       return;
     }
@@ -4122,8 +4134,15 @@ async function devCommand(argv) {
     }
     const running = dryRun ? false : await portOpen(5001);
     if (running) {
-      console.log("  ✓ Frontend zaten çalışıyor: http://localhost:5001");
-      return printSummary({ domain, realMail, frontendRunning: true });
+      const inDocker = serviceState("frontend").status !== "yok";
+      console.log(`  ✓ Frontend ${inDocker ? "Docker'da" : "zaten"} çalışıyor: http://localhost:5001`);
+      return printSummary({ domain, realMail, frontendRunning: true, frontendInDocker: inDocker });
+    }
+    // Frontend konteyneri var ama port henüz açık değil (başlıyor ya da hata verdi): host'ta `next dev` aynı 5001'i istemesin.
+    const container = dryRun ? { status: "yok" } : serviceState("frontend");
+    if (container.status !== "yok") {
+      console.log(`  ! Frontend konteyneri hazır değil (durum: ${container.status}). Log: docker logs ${PROJECT}-frontend-1`);
+      return printSummary({ domain, realMail, frontendRunning: true, frontendInDocker: true });
     }
 
     const modules = resolve(FRONTEND, "node_modules");
@@ -4132,6 +4151,10 @@ async function devCommand(argv) {
       modulesTime: existsSync(modules) ? statSync(resolve(modules, ".package-lock.json"), { throwIfNoEntry: false })?.mtimeMs ?? statSync(modules).mtimeMs : null,
       lockTime: existsSync(lock) ? statSync(lock).mtimeMs : null
     });
+    if (dryRun && flags.has("--all")) {
+      console.log("  (kuru çalıştırma) frontend Compose konteynerinde (docker-compose.yml: frontend)");
+      return printSummary({ domain, realMail, frontendRunning: true, frontendInDocker: true });
+    }
     if (dryRun) {
       console.log(`  (kuru çalıştırma) ${install ? "npm ci; " : ""}npx next dev -H localhost -p 5001`);
       return printSummary({ domain, realMail, frontendRunning: true });
@@ -4160,7 +4183,7 @@ const E2E_NAMES = ["hardware", "performance", "auth", "game-auth", "game-communi
 const HELP_TEXT = `LTZ yerel geliştirme aracı (node ops/dev.mjs)
 
 Kurulum ve günlük kullanım
-  node ops/dev.mjs [--no-frontend --no-mail --no-build --no-services --no-catalog --skip-keys --dry-run --with=a,b --all --force]
+  node ops/dev.mjs [--no-frontend --no-mail --no-build --no-services --no-catalog --test-catalog --skip-keys --dry-run --with=a,b --all --force]
   node ops/dev.mjs stop | reset | status
   node ops/dev.mjs rebuild <servis…> | --changed [git başvurusu] [--dry-run]
   node ops/dev.mjs mail on|off|status [--file <yol>]

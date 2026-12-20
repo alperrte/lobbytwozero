@@ -13,6 +13,8 @@ assertSafeApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL, isProduction);
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Yalnız Docker imajı (frontend/Dockerfile) standalone çıktı ister; `npm run build` değişmez.
+  output: process.env.LTZ_STANDALONE === "1" ? "standalone" : undefined,
   // Next, AGENTS.md dosyasına yapay zekâ araçları için yükseltme talimatı yazmasın; sürümleri Dependabot izliyor.
   experimental: { agentUpgrade: false },
   // Güvenlik başlıkları (docs/SECURITY.md §11): frame-ancestors, nosniff, Referrer-Policy, Permissions-Policy, HSTS (üretim).

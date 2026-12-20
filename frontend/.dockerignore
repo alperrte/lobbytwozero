@@ -1,0 +1,17 @@
+# Frontend imaj derleme bağlamı (frontend/Dockerfile). Gerçek ENV dosyaları ve yerel çıktılar imaja girmez.
+.env
+.env.*
+**/.env
+**/.env.*
+node_modules
+.next
+coverage
+test-results
+playwright-report
+# test/ ve e2e/ kalır: next build tüm *.ts dosyalarını tip denetler (jest-dom tipleri test/setup.ts'ten, bir test e2e/fixtures JSON'unu içe aktarır).
+*.log
+*.tsbuildinfo
+.vscode
+.idea
+Dockerfile
+.dockerignore

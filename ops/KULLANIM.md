@@ -1,5 +1,7 @@
 # LTZ yerel kurulum kılavuzu (aşama aşama)
 
+> **Tek komut:** `node start.mjs` bu kılavuzdaki tüm aşamaları sırayla yapar: anahtarları üretir, dış servis anahtarlarını tek tek sorar (geçilebilir), Mailpit veya Gmail seçtirir ve frontend dahil tüm yığını Docker'da kaldırır. Kurulum için önerilen yol odur; ayrıntı README'nin "hızlı başlangıç" bölümünde. Bu kılavuz, bir aşamayı tek başına tekrarlamak ya da bir sorunu ayıklamak için.
+
 Bu kılavuz, `node ops/dev.mjs` tek komutunu **parçalara böler**: önce secret/ENV, sonra servisleri **sen Docker'dan** kaldırırsın, katalog import'unu ayrıca yaparsın. Böylece bellek yetmeyen servisler, yanlış ENV dosyası ve takılan istemler gibi sorunlardan kaçınırsın.
 
 Genel kurallar:
@@ -137,11 +139,23 @@ node ops/game-catalog-import.mjs import
 docker @C up -d game-service
 ```
 
+**Test kataloğu (100 oyun):** `node start.mjs` varsayılan olarak bunu kullanır. Elle: `node ops/game-catalog-import.mjs download --catalog=test` ve ardından `node ops/game-catalog-import.mjs import --catalog=test` (dosya: `ltz-game-catalog-100.dump`, manifest: `ops/game-catalog-test.manifest.json`). `node ops/dev.mjs --all --test-catalog` de aynısını yapar.
+
 `node ops/dev.mjs --with=game-service` (veya `--all`) bunu Game'den önce kendisi yapar (`--no-catalog` ile atlanır). Klasör `game-catalog-dump` yoksa betik oluşturur; `*.dump` Git'e girmez. Daha önce kurduysan ve yeni dump aldıysan dosyayı değiştirmek yetmez; adımlar için [game-catalog.md](game-catalog.md) içindeki "Daha önce kurduysan" bölümüne bak.
 
 ---
 
 ## Aşama 5 — Frontend
+
+**Docker'da (üretim derlemesi):** `docker-compose.yml` içindeki `frontend` servisi. `node start.mjs` ve `node ops/dev.mjs --all` onu da kaldırır. Elle:
+
+```powershell
+docker @C up -d --build frontend      # ilk kez ya da frontend kodu değişince (ya da: node ops/dev.mjs rebuild frontend)
+```
+
+`NEXT_PUBLIC_API_BASE_URL` ve `NEXT_PUBLIC_SITE_URL` derleme anında imaja girer; değiştirdiysen imajı yeniden derle.
+
+**Host'ta (hızlı geliştirme, sıcak yeniden yükleme):** önce konteyneri durdur (`docker stop ltz-dev-frontend-1`; 5001 portunu o kullanır), sonra:
 
 ```powershell
 cd frontend

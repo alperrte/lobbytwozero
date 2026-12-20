@@ -586,6 +586,26 @@ services:
     ports:
       - "127.0.0.1:${API_GATEWAY_HOST_PORT:?}:${BACKEND_INTERNAL_PORT:-8080}"
 
+  frontend:
+    # Next.js üretim derlemesi (standalone). Tüm API çağrıları tarayıcıdan Gateway'e gider; NEXT_PUBLIC_* derleme zamanında
+    # koda gömülür, değişince imaj yeniden derlenir: node ops/dev.mjs rebuild frontend. Host'ta `next dev` ile çalışmak için
+    # bu servisi başlatmayın (node ops/dev.mjs varsayılan akışı başlatmaz; --all ve node start.mjs başlatır).
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:5080}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:5001}
+    image: ltz/frontend:${APP_ENV:-dev}
+    depends_on:
+      - api-gateway
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-5001}:3000"
+    networks:
+      - ltz_network
+
 volumes:
   postgres_data:
   user_media:

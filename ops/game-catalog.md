@@ -266,8 +266,24 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `node ops/game-catalog-import.mjs download` | Manifestte `url` varsa dosyayı indirir (şu an `url` boştur) | Hayır |
 | `node ops/game-catalog-import.mjs export [klasör]` | Çalışan DEV Postgres'inden yeni dump üretir (yalnız dump'ı hazırlayan kişi) | Hayır |
 | `node ops/dev.mjs ... --no-catalog` | Katalog yüklemelerini (Game ve Hardware) atlar | Hayır |
+| `node ops/game-catalog-import.mjs download --catalog=test` | 100 oyunluk test dump'ını GitHub Releases'tan indirir ve SHA-256 ile doğrular | Hayır |
+| `node ops/game-catalog-import.mjs import --catalog=test` | Test dump'ını boş `game_db`'ye yükler (`--replace` ile üzerine yazar) | Evet (yalnız boşsa) |
+| `node ops/game-catalog-import.mjs manifest <dump> --catalog=test --url=<adres>` | Dump'ı **geçici** bir Postgres konteynerine açıp satır sayılarını ve Flyway sürümünü okur, manifesti yazar; konteyner sonra silinir (yalnız dump'ı hazırlayan kişi) | Hayır (DEV veritabanına dokunmaz) |
 
 `import`; yalnız `ltz-dev` Postgres konteynerini kullanır, Game servisi çalışırken çalışmaz, yüklemeyi tek işlemde yapar ve sonunda tablo satır sayılarını manifestle karşılaştırır. Betik hata durumunda çıkış kodu 1, başarıda ve "zaten dolu" atlamasında 0 verir. Gerçek ENV dosyası okunmaz.
+
+### Test kataloğu (100 oyun) ve tam katalog
+
+| | Test kataloğu | Tam katalog |
+|---|---|---|
+| Dosya | `ltz-game-catalog-100.dump` (yaklaşık 1 MB, 100 oyun) | `ltz-game-catalog.dump` (yaklaşık 190 MB) |
+| Manifest | `ops/game-catalog-test.manifest.json` | `ops/game-catalog.manifest.json` |
+| Kaynak | GitHub Releases (`game-catalog-v1`), komut kendisi indirir | Ekipten elden; manifestte `url` boş |
+| Seçen komut | `node start.mjs` (varsayılan) veya `node ops/dev.mjs --all --test-catalog` | `node start.mjs --full-catalog` veya `node ops/dev.mjs --all` |
+
+Test kataloğu hızlı kurulum ve geliştirme içindir; liste, detay ve kütüphane akışları birkaç saniyede hazır olur. Tüm oyunlarla çalışmak gerekiyorsa tam dump'ı `game-catalog-dump/` klasörüne koyup `--full-catalog` kullan. `game_db` zaten doluysa iki seçenek de kurulumu atlar; kataloğu değiştirmek için `import --catalog=<full|test> --replace` gerekir.
+
+Release adresi: `https://github.com/alperrte/lobbytwozero/releases/download/game-catalog-v1/ltz-game-catalog-100.dump`. İndirme yalnız https ve izinli GitHub sunucularından (`github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) yapılır; dosya SHA-256 tutmazsa kullanılmaz.
 
 ## Sorun giderme
 
@@ -294,6 +310,8 @@ Klasör verilmezse `game-catalog-dump/` kullanılır.
 | `ops/game-catalog-import.mjs` | Dışa aktarma, indirme, doğrulama ve içe aktarma betiği |
 | `ops/game-catalog-import.test.mjs` | Betiğin testi: `node --test ops/game-catalog-import.test.mjs` |
 | `ops/game-catalog.manifest.json` | Dump'ın SHA-256, boyut, Flyway sürümü, tablo satır sayıları, (varsa) indirme adresi |
+| `ops/game-catalog-test.manifest.json` | 100 oyunluk test dump'ının manifesti (Release adresi dahil) |
+| `start.mjs` | Tek komutla tüm yığını açar; varsayılan olarak test kataloğunu kurar |
 | `ops/dev.mjs` | `--all` ve `--with=game-service` ile kataloğu Game başlamadan önce yükler |
 | `game-catalog-dump/` | Dump dosyasının konulduğu klasör (içeriği Git'e girmez) |
 

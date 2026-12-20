@@ -4,7 +4,7 @@
 #   docker compose -p ltz-dev --env-file .env.dev \
 #     -f docker-compose.yml -f docker-compose.profiles.yml --profile dev-mail --profile catalog up -d
 #
-# Her profil kendi başına yeterlidir: çekirdeği (auth, user, mail, gateway) ve servislerin eşzamanlı çağırdığı eşleri içerir.
+# Her profil kendi başına yeterlidir: çekirdeği (auth, user, mail, gateway, frontend) ve servislerin eşzamanlı çağırdığı eşleri içerir.
 # Kapsam dışı kalan çağrılar ertelenebilir: Game'in kimlik birleştirme ve puan eşitlemesi, Social'ın Community'ye engel olayları.
 # Recommendation dokuz servise eşzamanlı gider; bu yüzden performance içinde değil, kendi profilindedir.
 services:
@@ -44,3 +44,5 @@ services:
     profiles: [community]
   admin-service:
     profiles: [community]
+  frontend:
+    profiles: [core, catalog, performance, recommendation, social, community]
