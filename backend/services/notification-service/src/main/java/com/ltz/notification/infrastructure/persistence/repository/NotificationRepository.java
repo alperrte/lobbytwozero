@@ -36,6 +36,10 @@ public class NotificationRepository {
                                Boolean scheduleChanged) {
     }
 
+    /** Etkinlik bildiriminin alıcıdan bağımsız kısmı: tür, başlık anahtarı, hedef etkinlik ve anlık görüntüsü. */
+    public record EventNotice(String type, String titleKey, UUID eventId, EventDetails details) {
+    }
+
     private static final String EVENT_PREFIX = "EVENT_";
 
     private static final String SELECT = "select id, type, target_id, params ->> 'conversationType' as "
@@ -151,8 +155,8 @@ public class NotificationRepository {
      * Etkinlik bildirimi; hedef etkinliktir. Aynı etkinlik için aynı türde okunmamış satır varsa yeni satır açılmaz: en
      * son olayın bilgisi yazılır ve sayaç artar. Silinmiş alıcı atlanır; değerler her zaman bağlanır.
      */
-    public void addEvent(UUID recipientId, String type, String titleKey, UUID eventId, EventDetails details,
-                         UUID actorId, UUID sourceEventId, Instant now) {
+    public void addEvent(UUID recipientId, EventNotice notice, UUID actorId, UUID sourceEventId, Instant now) {
+        EventDetails details = notice.details();
         jdbc.sql("insert into notifications (id, user_id, type, title_key, params, target_type, target_id, "
                         + "source_event_id, actor_id, created_at, updated_at) "
                         + "select :id, :recipient, :type, :titleKey, " + EVENT_PARAMS + ", 'EVENT', :target, "
@@ -164,14 +168,14 @@ public class NotificationRepository {
                         + "source_event_id = excluded.source_event_id, updated_at = excluded.updated_at")
                 .param("id", UUID.randomUUID())
                 .param(RECIPIENT, recipientId)
-                .param("type", type)
-                .param("titleKey", titleKey)
+                .param("type", notice.type())
+                .param("titleKey", notice.titleKey())
                 .param("title", details.title())
                 .param("startsAt", details.startsAt() == null ? null : details.startsAt().toString(), Types.VARCHAR)
                 .param("endsAt", details.endsAt() == null ? null : details.endsAt().toString(), Types.VARCHAR)
                 .param("minutes", details.minutesUntilStart(), Types.INTEGER)
                 .param("scheduleChanged", details.scheduleChanged(), Types.BOOLEAN)
-                .param("target", eventId)
+                .param("target", notice.eventId())
                 .param("actor", actorId)
                 .param("event", sourceEventId)
                 .param("now", utc(now))

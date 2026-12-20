@@ -19,7 +19,6 @@ public class HardwareServiceTokenClient {
     /** Yanıttaki token için üst sınır (16 KiB); bozuk veya kötü niyetli yanıtlara karşı. */
     private static final int MAX_TOKEN_LENGTH = 16 * 1024;
     private static final String CLIENT_ID = "hardware-service";
-    private static final String TOKEN_PATH = "/internal/v1/service-tokens";
     private final HardwareClientProperties properties;
     private final HardwareAuthProperties auth;
     private final HardwareHttpClient http;
@@ -58,7 +57,7 @@ public class HardwareServiceTokenClient {
     private String issue(String audience, String scope, UUID accountId) {
         if (!properties.configured()) throw new IllegalStateException("Hardware servis kimlik bilgisi tanımlı değil");
         var request = new HardwareServiceTokenRequest(CLIENT_ID, properties.clientSecret(), audience, accountId);
-        JsonNode reply = mapper.readTree(http.post(auth.serviceUrl().resolve(TOKEN_PATH), request, null));
+        JsonNode reply = mapper.readTree(http.post(auth.serviceUrl().resolve("/internal/v1/service-tokens"), request, null));
         String token = text(reply, "accessToken");
         JsonNode expires = reply == null ? null : reply.get("expiresIn");
         boolean valid = "Bearer".equals(text(reply, "tokenType")) && !token.isBlank() && token.length() <= MAX_TOKEN_LENGTH

@@ -1,28 +1,20 @@
 package com.ltz.game.application.service;
 
-import com.ltz.game.application.port.GameProvider;
 import com.ltz.game.application.port.StoreDetailSource;
 import com.ltz.game.domain.entity.Game;
-import com.ltz.game.domain.entity.GameLanguageSupport;
-import com.ltz.game.domain.enums.GameOrigin;
-import com.ltz.game.domain.enums.GameStatus;
-import com.ltz.game.domain.enums.GameType;
 import com.ltz.game.domain.enums.MetadataDataState;
 import com.ltz.game.domain.enums.OverridableField;
 import com.ltz.game.domain.exception.ProviderException;
 import com.ltz.game.infrastructure.persistence.repository.GameExternalReferenceRepository;
 import com.ltz.game.infrastructure.persistence.repository.GameFieldOverrideRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameProviderSyncStateRepository;
-import com.ltz.game.infrastructure.persistence.repository.GameRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.EnumSet;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,14 +33,13 @@ public class SteamStoreEnrichmentService {
     static final int QUEUE_SIZE = 100;
     static final String MARKER = "STEAM_STORE";
     private static final String PROVIDER_CODE = "STEAM";
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SteamStoreEnrichmentService.class);
 
     private final StoreDetailSource store;
-    private final GameRepository games;
+    private final CatalogGameLocker locker;
     private final GameExternalReferenceRepository references;
     private final GameFieldOverrideRepository overrides;
-    private final GameProviderSyncStateRepository states;
+    private final StoreFactsWriter storeFacts;
     private final MetadataProvenanceService provenance;
     private final ProviderRetryPolicy retries;
     private final TransactionTemplate transaction;
@@ -59,14 +50,14 @@ public class SteamStoreEnrichmentService {
     private long enriched;
     private long empty;
 
-    public SteamStoreEnrichmentService(StoreDetailSource store, GameRepository games, GameExternalReferenceRepository references,
-            GameFieldOverrideRepository overrides, GameProviderSyncStateRepository states, MetadataProvenanceService provenance,
+    public SteamStoreEnrichmentService(StoreDetailSource store, CatalogGameLocker locker, GameExternalReferenceRepository references,
+            GameFieldOverrideRepository overrides, StoreFactsWriter storeFacts, MetadataProvenanceService provenance,
             ProviderRetryPolicy retries, PlatformTransactionManager transactions, Clock clock) {
         this.store = store;
-        this.games = games;
+        this.locker = locker;
         this.references = references;
         this.overrides = overrides;
-        this.states = states;
+        this.storeFacts = storeFacts;
         this.provenance = provenance;
         this.retries = retries;
         this.transaction = new TransactionTemplate(transactions);
@@ -119,13 +110,11 @@ public class SteamStoreEnrichmentService {
     }
 
     private void apply(GameExternalReferenceRepository.ClassificationRow row, Optional<StoreDetailSource.StoreDetails> details, Instant now) {
-        states.lockProvider(PROVIDER_CODE).orElseThrow();
-        games.lockCatalogGames(PROVIDER_CODE, java.util.List.of(row.getExternalId()));
-        Game game = games.findById(row.getGameId()).orElse(null);
-        if (game == null || game.getStatus() != GameStatus.ACTIVE || game.getOrigin() != GameOrigin.EXTERNAL || game.getGameType() != GameType.MAIN_GAME) return;
+        Game game = locker.lockAndLoad(PROVIDER_CODE, List.of(row)).get(row.getGameId());
+        if (!CatalogGameLocker.isActiveExternalMainGame(game)) return;
         Set<OverridableField> locked = EnumSet.noneOf(OverridableField.class);
         overrides.findByGameIdOrderByFieldAsc(game.getId()).forEach(override -> locked.add(override.getField()));
-        boolean changed = details.isPresent() && merge(game, details.get(), locked);
+        boolean changed = details.isPresent() && storeFacts.apply(game, facts(details.get()), locked);
         provenance.recordObservation(game, MARKER, store.source(), observationState(details.isPresent(), changed), false);
         if (changed) {
             game.setUpdatedAt(now);
@@ -135,45 +124,8 @@ public class SteamStoreEnrichmentService {
         }
     }
 
-    private boolean merge(Game game, StoreDetailSource.StoreDetails details, Set<OverridableField> locked) {
-        boolean changed = false;
-        if (GameCoverWriter.apply(game, details.headerImageUrl(), store.source())) {
-            provenance.recordObservation(game, "COVER_URL", store.source(), MetadataDataState.AVAILABLE, false);
-            changed = true;
-        }
-        if (game.getDevelopers().isEmpty() && !details.developers().isEmpty() && !locked.contains(OverridableField.DEVELOPERS)) {
-            game.getDevelopers().addAll(details.developers());
-            provenance.recordObservation(game, "DEVELOPERS", store.source(), MetadataDataState.AVAILABLE, false);
-            changed = true;
-        }
-        if (game.getPublishers().isEmpty() && !details.publishers().isEmpty() && !locked.contains(OverridableField.PUBLISHERS)) {
-            game.getPublishers().addAll(details.publishers());
-            provenance.recordObservation(game, "PUBLISHERS", store.source(), MetadataDataState.AVAILABLE, false);
-            changed = true;
-        }
-        if (game.getLanguageDataState() != MetadataDataState.AVAILABLE && !details.languages().isEmpty() && !locked.contains(OverridableField.LOCALIZATION)) {
-            Set<GameLanguageSupport> supports = new HashSet<>();
-            Set<String> codes = new TreeSet<>();
-            for (GameProvider.LanguageSupport language : details.languages()) {
-                var value = new GameLanguageSupport();
-                value.setLanguageCode(language.languageCode());
-                value.setInterfaceSupport(language.interfaceSupport());
-                value.setAudioSupport(language.audioSupport());
-                value.setSubtitleSupport(language.subtitleSupport());
-                supports.add(value);
-                codes.add(language.languageCode());
-            }
-            game.getLanguageSupport().clear();
-            game.getLanguageSupport().addAll(supports);
-            game.setLanguageDataState(MetadataDataState.AVAILABLE);
-            provenance.recordObservation(game, "LOCALIZATION", store.source(), MetadataDataState.AVAILABLE, false);
-            if (game.getLanguages().isEmpty()) {
-                game.getLanguages().addAll(codes);
-                provenance.recordObservation(game, "LANGUAGES", store.source(), MetadataDataState.AVAILABLE, false);
-            }
-            changed = true;
-        }
-        return changed;
+    private StoreFactsWriter.Facts facts(StoreDetailSource.StoreDetails details) {
+        return new StoreFactsWriter.Facts(store.source(), details.headerImageUrl(), details.developers(), details.publishers(), details.languages());
     }
 
     private static MetadataDataState observationState(boolean detailsFound, boolean changed) {
@@ -183,12 +135,7 @@ public class SteamStoreEnrichmentService {
 
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long multiplier = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(multiplier);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("Steam mağaza tamamlama duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

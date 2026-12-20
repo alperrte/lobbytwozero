@@ -25,7 +25,8 @@ class PersonalizationFiltersTest {
     @Test
     void blankLongControlCharacterTextAndOutOfRangeSizeAreRejected() {
         assertThatThrownBy(() -> new Filters(" ", null, 20)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Filters(null, "x".repeat(Filters.MAX_TEXT_LENGTH + 1), 20))
+        String tooLong = "x".repeat(Filters.MAX_TEXT_LENGTH + 1);
+        assertThatThrownBy(() -> new Filters(null, tooLong, 20))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Filters("rpg\n", null, 20)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Filters(null, null, 0)).isInstanceOf(IllegalArgumentException.class);

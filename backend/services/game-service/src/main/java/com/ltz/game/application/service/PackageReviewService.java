@@ -51,7 +51,6 @@ public class PackageReviewService {
     static final int IGDB_PACK = 13;
     static final String MARKER = "PACKAGE_REVIEW";
     private static final String PROVIDER_CODE = "STEAM";
-    private static final Duration MAX_PAUSE = Duration.ofHours(1);
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PackageReviewService.class);
 
     /** Bir kaydın inceleme sonucu. */
@@ -185,12 +184,7 @@ public class PackageReviewService {
 
     private void pause(ProviderException error, Instant now) {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
-        Duration delay = retries.delay(error, Math.min(consecutiveFailures, 5));
-        long multiplier = consecutiveFailures >= 2 ? 4L : 1L;
-        Duration pause = delay == null ? MAX_PAUSE : delay.multipliedBy(multiplier);
-        if (pause.compareTo(Duration.ofMinutes(1)) < 0) pause = Duration.ofMinutes(1);
-        if (pause.compareTo(MAX_PAUSE) > 0) pause = MAX_PAUSE;
-        pausedUntil = now.plus(pause);
+        pausedUntil = now.plus(retries.scanPause(error, consecutiveFailures));
         LOG.warn("PACKAGE incelemesi duraklatıldı: kod={} ardışıkHata={} devam={}", error.code(), consecutiveFailures, pausedUntil);
     }
 }

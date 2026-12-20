@@ -17,6 +17,7 @@ import com.ltz.notification.domain.exception.NotificationErrorCode;
 import com.ltz.notification.domain.exception.NotificationException;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository;
 import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.EventDetails;
+import com.ltz.notification.infrastructure.persistence.repository.NotificationRepository.EventNotice;
 
 import lombok.RequiredArgsConstructor;
 
@@ -74,9 +75,10 @@ public class EventNotificationHandler {
             return;
         }
         String type = type(eventType);
+        EventNotice notice = new EventNotice(type, titleKey(type), target, details);
         recipients.stream()
                 .filter(recipient -> !recipient.equals(actor))
-                .forEach(recipient -> notifications.addEvent(recipient, type, titleKey(type), target, details,
+                .forEach(recipient -> notifications.addEvent(recipient, notice,
                         actor == null ? recipient : actor, eventId, now));
     }
 

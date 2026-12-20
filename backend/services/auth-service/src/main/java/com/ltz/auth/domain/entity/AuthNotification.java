@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -19,9 +18,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "auth_notification_outbox")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AuthNotification {
-
-    private static final int MAX_BACKOFF_SHIFT = 20;
+public class AuthNotification extends LeasedDelivery {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -48,25 +45,14 @@ public class AuthNotification {
     @Column(name = "request_locale", updatable = false, length = 8)
     private String requestLocale;
 
-    @Column(nullable = false)
-    private int attempts;
-
-    @Column(name = "next_attempt_at", nullable = false)
-    private Instant nextAttemptAt;
-
-    @Column(name = "last_error", length = 64)
-    private String lastError;
-
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
 
     @Builder
     private AuthNotification(UUID accountId, UUID idempotencyKey, String type,
                              byte[] recipientCiphertext, byte[] recipientNonce, short keyVersion,
                              String requestLocale, Instant now) {
+        super(now, now);
         this.accountId = accountId;
         this.idempotencyKey = idempotencyKey;
         this.type = type;
@@ -74,20 +60,6 @@ public class AuthNotification {
         this.recipientNonce = recipientNonce.clone();
         this.keyVersion = keyVersion;
         this.requestLocale = requestLocale;
-        this.nextAttemptAt = now;
         this.occurredAt = now;
-        this.createdAt = now;
-    }
-
-    /** Satırı bir teslim denemesi için kiralar; kira dolmadan başka kopya aynı satırı almaz. */
-    public void claim(Instant now, Duration lease) {
-        attempts++;
-        nextAttemptAt = now.plus(lease);
-    }
-
-    public void fail(Instant now, String errorCode, Duration initialBackoff, Duration maxBackoff) {
-        lastError = errorCode;
-        Duration backoff = initialBackoff.multipliedBy(1L << Math.clamp(attempts - 1L, 0, MAX_BACKOFF_SHIFT));
-        nextAttemptAt = now.plus(backoff.compareTo(maxBackoff) > 0 ? maxBackoff : backoff);
     }
 }
