@@ -24,9 +24,9 @@ public class LibraryProfileController {
 
     @GetMapping
     public ResponseEntity<LibraryCollectionPageResponse> list(@PathVariable UUID userId, @AuthenticationPrincipal Jwt token,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reads.profile(userId, UUID.fromString(token.getSubject()), page, size));
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reads.profile(userId, UUID.fromString(token.getSubject()), LibraryPagination.page(page), LibraryPagination.size(size)));
     }
 
     @GetMapping("/statistics")

@@ -27,6 +27,8 @@ public class ItadPriceClient implements GamePriceProvider {
     private static final JsonMapper JSON=JsonMapper.builder().build();
     /** Yanıt gövdesi üst sınırı: 200 oyun x ≈64 teklif için pay (gerçek ölçüm: tüm mağazalarla ≈0,2 MB). */
     private static final int MAX_BODY=16_777_216;
+    /** Tek ITAD isteğindeki en çok oyun sayısı (yanıt gövdesi payı bu sayıya göre hesaplanır). */
+    static final int MAX_GAMES_PER_REQUEST=200;
     private final RestClient http;
     private final GamePriceProperties properties;
     private final GameExternalReferenceRepository references;
@@ -47,7 +49,7 @@ public class ItadPriceClient implements GamePriceProvider {
     /** Eşlemesiz oyunun yeniden sorulma aralığı. */
     static final Duration UNMAPPED_TTL=Duration.ofHours(24);
     /** ITAD'in kendi 429'u yüzünden istek atılmıyor (kalan süre {@code retryAfter}); yerel pencere doluluğundan ({@link ItadRequestLimiter#LOCAL_THROTTLE}) ayrı kodludur. */
-    static final String PROVIDER_BLOCKED="PRICE_PROVIDER_BLOCKED";
+    static final String PROVIDER_BLOCKED=ProviderException.PRICE_PROVIDER_BLOCKED;
 
     public ItadPriceClient(RestClient http,GamePriceProperties properties,GameExternalReferenceRepository references,Clock clock) {
         this(http,properties,references,clock,ItadRateProperties.defaults());
@@ -71,13 +73,13 @@ public class ItadPriceClient implements GamePriceProvider {
 
     @Override public List<Quote> prices(Set<UUID> ids,Market market,Priority priority) {
         if(ids.isEmpty()) return List.of();
-        if(ids.size()>200) throw new IllegalArgumentException("En fazla 200 oyun.");
-        if(!isConfigured()) throw new ProviderException("PRICE_NOT_CONFIGURED");
+        if(ids.size()>MAX_GAMES_PER_REQUEST) throw new IllegalArgumentException("En fazla " + MAX_GAMES_PER_REQUEST + " oyun.");
+        if(!isConfigured()) throw new ProviderException(ProviderException.PRICE_NOT_CONFIGURED);
         Map<String,UUID> steam=new LinkedHashMap<>();
         references.findByGameIdIn(ids).stream().filter(ref -> "STEAM".equals(ref.getProvider()))
                 .forEach(ref -> steam.put("app/"+ref.getExternalId(),ref.getGame().getId()));
         if(steam.isEmpty()) return List.of();
-        if(steam.size()>200) throw new ProviderException("PRICE_MAPPING_LIMIT");
+        if(steam.size()>MAX_GAMES_PER_REQUEST) throw new ProviderException(ProviderException.PRICE_MAPPING_LIMIT);
         var call=new ItadTelemetry.Call("prices",market.country()+"-"+market.currency(),priority==Priority.INTERACTIVE);
         resolveMappings(steam,call);
         var matched=group(steam);
@@ -125,7 +127,7 @@ public class ItadPriceClient implements GamePriceProvider {
             UUID external=knownMappings.get(entry.getKey());
             if(external==null) continue;
             UUID previous=canonical.putIfAbsent(entry.getValue(),external);
-            if(previous!=null && !previous.equals(external)) throw new ProviderException("AMBIGUOUS_PRICE_MAPPING");
+            if(previous!=null && !previous.equals(external)) throw new ProviderException(ProviderException.AMBIGUOUS_PRICE_MAPPING);
             var targets=matched.computeIfAbsent(external,key -> new ArrayList<>());
             if(!targets.contains(entry.getValue())) targets.add(entry.getValue());
         }
@@ -149,7 +151,7 @@ public class ItadPriceClient implements GamePriceProvider {
                         if(bytes.length>MAX_BODY) throw ItadPriceValues.invalid();
                         try { return JSON.readTree(bytes); } catch(RuntimeException _) { throw ItadPriceValues.invalid(); }
                     });
-        } catch(RestClientException _) { throw new ProviderException("PRICE_UNAVAILABLE"); }
+        } catch(RestClientException _) { throw new ProviderException(ProviderException.PRICE_UNAVAILABLE); }
         finally { telemetry.finish(call,status[0],(System.nanoTime()-started)/1_000_000); }
     }
     private ProviderException failure(int status,String after,ItadTelemetry.Call call) {
@@ -159,9 +161,9 @@ public class ItadPriceClient implements GamePriceProvider {
             blockedUntil=clock.instant().plus(block);
             var observed=limiter.snapshot();
             telemetry.rateLimited(call,observed,after,block,limiter.onRateLimited(observed.inWindow()));
-            return new ProviderException("PRICE_RATE_LIMITED",wait);
+            return new ProviderException(ProviderException.PRICE_RATE_LIMITED,wait);
         }
-        return new ProviderException(status==401 || status==403?"PRICE_ACCESS_DENIED":"PRICE_UNAVAILABLE");
+        return new ProviderException(status==401 || status==403?ProviderException.PRICE_ACCESS_DENIED:ProviderException.PRICE_UNAVAILABLE);
     }
     private Duration retryAfter(String value) {
         if(value==null) return Duration.ofMinutes(15);

@@ -67,7 +67,7 @@ final class ItadPriceMapper {
         JsonNode regular=deal.get("regular");
         String currency=text(price,"currency");
         if(!currency.equals(text(regular,"currency"))) throw invalid();
-        if(!market.currency().equals(currency)) throw new ProviderException("PRICE_CURRENCY_UNAVAILABLE");
+        if(!market.currency().equals(currency)) throw new ProviderException(ProviderException.PRICE_CURRENCY_UNAVAILABLE);
         var current=ItadPriceValues.amount(price);
         var normal=ItadPriceValues.amount(regular);
         if(current.compareTo(normal)>0) throw invalid();

@@ -157,7 +157,7 @@ public class SteamGameProvider implements GameProvider {
     @Override public boolean storePricesEnabled() { return enabled && key != null && !key.isBlank(); }
 
     private void requireConfigured() {
-        if (!enabled || key == null || key.isBlank()) throw new ProviderException("PROVIDER_NOT_CONFIGURED");
+        if (!enabled || key == null || key.isBlank()) throw new ProviderException(ProviderException.PROVIDER_NOT_CONFIGURED);
     }
 
     /** Toplu mağaza isteği: bütçe beklemesi, durum doğrulaması ve gövde sınırı; ağ ayrıntıları dışarı taşınmaz. */
@@ -200,7 +200,7 @@ public class SteamGameProvider implements GameProvider {
     }
 
     private CatalogPage page(CatalogQuery query, boolean includeGames) {
-        if (!enabled || key == null || key.isBlank()) throw new ProviderException("PROVIDER_NOT_CONFIGURED");
+        if (!enabled || key == null || key.isBlank()) throw new ProviderException(ProviderException.PROVIDER_NOT_CONFIGURED);
         budget.acquire();
         // JSON anahtar isimleri sabittir; yalnız doğrulanmış sayısal değerler yerleştirilir.
         String input = "{\"include_games\":" + includeGames + ",\"include_dlc\":true,\"include_software\":false,"
@@ -231,7 +231,7 @@ public class SteamGameProvider implements GameProvider {
 
     @Override
     public List<Achievement> achievements(String externalId) {
-        if (!achievementsEnabled()) throw new ProviderException("PROVIDER_ACCESS_DENIED");
+        if (!achievementsEnabled()) throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
         SteamAchievementPayload.validateAppId(externalId);
         List<Achievement> schema = SteamAchievementPayload.schema(achievementRequest(
                 ACHIEVEMENT_SCHEMA + "english", externalId, true));
@@ -277,10 +277,10 @@ public class SteamGameProvider implements GameProvider {
     }
 
     private void validateStatus(int status, String retryAfterHeader) {
-        if (status == 401 || status == 403) throw new ProviderException("PROVIDER_ACCESS_DENIED");
+        if (status == 401 || status == 403) throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
         if (status == 429) throw new ProviderException(ProviderException.RATE_LIMITED, retryAfter(retryAfterHeader));
         if (status >= 500) throw new ProviderException(ProviderException.PROVIDER_UNAVAILABLE, retryAfter(retryAfterHeader));
-        if (status != 200) throw new ProviderException("PROVIDER_REQUEST_REJECTED");
+        if (status != 200) throw new ProviderException(ProviderException.PROVIDER_REQUEST_REJECTED);
     }
     private java.time.Duration retryAfter(String value) {
         if (value == null) return null;

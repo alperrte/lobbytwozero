@@ -43,13 +43,13 @@ public class IgdbDetailSource implements GameDetailSource {
     @Override
     public synchronized GameProvider.Details details(String steamAppId) {
         if (steamAppId == null || !STEAM_APP_ID.matcher(steamAppId).matches()) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
         long gameId = mappedGame(steamAppId);
         List<IgdbResponses.Game> games = query("/games", "fields " + GAME_FIELDS + "; where id = " + gameId + "; limit 1;",
                 new TypeReference<List<IgdbResponses.Game>>() { });
         if (games.size() != 1 || games.getFirst() == null) {
-            throw new ProviderException("PROVIDER_ITEM_NOT_FOUND");
+            throw new ProviderException(ProviderException.PROVIDER_ITEM_NOT_FOUND);
         }
         return IgdbDetailMapper.toDetails(games.getFirst());
     }
@@ -125,7 +125,7 @@ public class IgdbDetailSource implements GameDetailSource {
     private static List<String> validIds(java.util.Collection<String> steamAppIds, int max) {
         List<String> ids = steamAppIds == null ? List.of() : steamAppIds.stream().distinct().toList();
         if (ids.size() > max || ids.stream().anyMatch(id -> id == null || !STEAM_APP_ID.matcher(id).matches())) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
         return ids;
     }
@@ -239,11 +239,11 @@ public class IgdbDetailSource implements GameDetailSource {
             }
         }
         if (games.isEmpty()) {
-            throw new ProviderException("PROVIDER_ITEM_NOT_FOUND");
+            throw new ProviderException(ProviderException.PROVIDER_ITEM_NOT_FOUND);
         }
         if (games.size() > 1) {
             // Birden çok aday (edition/remaster vb.) otomatik birleştirilmez.
-            throw new ProviderException("AMBIGUOUS_PROVIDER_MAPPING");
+            throw new ProviderException(ProviderException.AMBIGUOUS_PROVIDER_MAPPING);
         }
         return games.iterator().next();
     }
@@ -255,7 +255,7 @@ public class IgdbDetailSource implements GameDetailSource {
             List<Long> ids = rows.stream().filter(row -> row != null && row.id() != null && "steam".equalsIgnoreCase(row.name()))
                     .map(IgdbResponses.Source::id).distinct().toList();
             if (ids.size() != 1) {
-                throw new ProviderException(ids.isEmpty() ? ProviderException.INVALID_PROVIDER_RESPONSE : "AMBIGUOUS_PROVIDER_MAPPING");
+                throw new ProviderException(ids.isEmpty() ? ProviderException.INVALID_PROVIDER_RESPONSE : ProviderException.AMBIGUOUS_PROVIDER_MAPPING);
             }
             steamSourceId = ids.getFirst();
         }

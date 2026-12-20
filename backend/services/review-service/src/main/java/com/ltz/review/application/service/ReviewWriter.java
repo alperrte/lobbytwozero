@@ -37,6 +37,7 @@ public class ReviewWriter {
     public ReviewResponse create(UUID userId, UUID gameId, String body) {
         accounts.requireWritable(userId);
         identityGuard.requireWritable(gameId); // GAME-26: açık kimlik operasyonu olan oyuna yeni ilişki yazılmaz
+        // Silinmiş inceleme sayılmaz. Kullanıcının bir oyun için yalnızca bir aktif incelemesi olabilir, gizli ve arşivli kayıtlar da aktif sayılır.
         if (reviews.existsByUserIdAndGameIdAndStatusNot(userId, gameId, ReviewStatus.DELETED))
             throw new ReviewException(409, "Bu oyun için zaten aktif incelemeniz var.");
         var review = reviews.saveAndFlush(new Review(userId, gameId, body, now()));
@@ -50,6 +51,7 @@ public class ReviewWriter {
         var review = owned(userId, reviewId);
         if (ReviewStatus.DELETED.equals(review.getStatus())) throw new ReviewException(404, "İnceleme bulunamadı.");
         if (!ReviewStatus.VISIBLE.equals(review.getStatus())) throw moderated();
+        // İyimser sürüm denetimi: istemcinin okuduğu sürüm güncel değilse araya başka bir değişiklik girmiştir; 409 ile yeniden okuması istenir.
         if (review.getVersion() != version) throw new ReviewException(409, "İnceleme sürümü güncel değil.");
         review.edit(body, now());
         reviews.flush();
@@ -57,6 +59,7 @@ public class ReviewWriter {
     }
 
     private Review owned(UUID userId, UUID reviewId) {
+        // Satır kilitlenir; aynı incelemeyi değiştiren iki istek sırayla işlenir. Sahiplik kilitten sonra denetlenir.
         var review = reviews.lockById(reviewId).orElseThrow(() -> new ReviewException(404, "İnceleme bulunamadı."));
         if (!userId.equals(review.getUserId())) throw new ReviewException(403, "Bu inceleme için yetkiniz yok.");
         return review;
@@ -70,6 +73,7 @@ public class ReviewWriter {
         if (ReviewStatus.DELETED.equals(review.getStatus())) return;
         // ARCHIVED kalıcı moderasyondur: yazar silerek kanıtı yok edemez. HIDDEN geri alınabilir ve yazar tarafından silinebilir.
         if (ReviewStatus.ARCHIVED.equals(review.getStatus())) throw moderated();
+        // İyimser sürüm denetimi: istemcinin okuduğu sürüm güncel değilse araya başka bir değişiklik girmiştir; 409 ile yeniden okuması istenir.
         if (review.getVersion() != version) throw new ReviewException(409, "İnceleme sürümü güncel değil.");
         review.remove(now());
         reviews.flush();

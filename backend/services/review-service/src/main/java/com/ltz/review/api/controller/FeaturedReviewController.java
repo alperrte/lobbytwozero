@@ -22,9 +22,9 @@ public class FeaturedReviewController {
 
     @GetMapping
     public FeaturedReviewsResponse get(@PathVariable UUID gameId, @AuthenticationPrincipal Jwt actor,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
-            @RequestParam(defaultValue = "0") @Min(0) int minLikes) {
-        return service.get(gameId, UUID.fromString(actor.getSubject()), page, size, minLikes);
+            @RequestParam(required = false) @Min(ReviewPagination.FIRST_PAGE) @Max(ReviewPagination.MAX_PAGE) Integer page,
+            @RequestParam(required = false) @Min(ReviewPagination.MIN_SIZE) @Max(ReviewPagination.MAX_SIZE) Integer size,
+            @RequestParam(required = false) @Min(ReviewPagination.NO_MINIMUM_LIKES) Integer minLikes) {
+        return service.get(gameId, UUID.fromString(actor.getSubject()), ReviewPagination.page(page), ReviewPagination.size(size), ReviewPagination.minLikes(minLikes));
     }
 }

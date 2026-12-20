@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ltz.game.domain.exception.ProviderException;
 import com.ltz.game.infrastructure.config.ItadRateProperties;
+import java.lang.reflect.InvocationTargetException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -225,5 +226,18 @@ class ItadRequestLimiterTest {
         assertThrows(IllegalArgumentException.class, () -> new ItadRequestLimiter(clock, 0, fiveMinutes, Duration.ZERO, millis -> { }));
         assertThrows(IllegalArgumentException.class, () -> new ItadRequestLimiter(clock, 1, Duration.ZERO, Duration.ZERO, millis -> { }));
         assertThrows(IllegalArgumentException.class, () -> new ItadRequestLimiter(clock, 1, oneMinute, negativeWait, millis -> { }));
+    }
+
+    @Test void anInterruptedWaitReportsUnavailableAndKeepsTheInterruptFlag() throws ReflectiveOperationException {
+        var sleep = ItadRequestLimiter.class.getDeclaredMethod("sleepMillis", long.class);
+        sleep.setAccessible(true);
+        Thread.currentThread().interrupt();
+        try {
+            var error = assertThrows(InvocationTargetException.class, () -> sleep.invoke(null, 1L));
+            assertEquals(ProviderException.PRICE_UNAVAILABLE, ((ProviderException) error.getCause()).code());
+            assertTrue(Thread.currentThread().isInterrupted(), "kesinti bayrağı korunur");
+        } finally {
+            Thread.interrupted();
+        }
     }
 }

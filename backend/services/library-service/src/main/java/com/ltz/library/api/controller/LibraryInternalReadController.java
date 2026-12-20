@@ -31,10 +31,10 @@ public class LibraryInternalReadController {
 
     @GetMapping("/entries")
     public ResponseEntity<LibraryCollectionPageResponse> profile(@PathVariable UUID userId, @AuthenticationPrincipal Jwt token,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
         bound(token, userId, "svc:user-service");
-        return response(reads.profile(userId, viewer(token), page, size));
+        return response(reads.profile(userId, viewer(token), LibraryPagination.page(page), LibraryPagination.size(size)));
     }
 
     @GetMapping("/entries/statistics")
@@ -45,11 +45,11 @@ public class LibraryInternalReadController {
 
     @GetMapping("/recommendation-signals")
     public ResponseEntity<LibrarySignalPageResponse> signals(@PathVariable UUID userId, @AuthenticationPrincipal Jwt token,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+            @RequestParam(required = false) @Min(LibraryPagination.FIRST_PAGE) Integer page,
+            @RequestParam(required = false) @Min(LibraryPagination.MIN_SIZE) @Max(LibraryPagination.MAX_SIZE) Integer size) {
         // Auth sözleşmesi (talep-01 K2): hesaba bağlı signals:read token'ı; hesap Auth'un imzaladığı account_id claim'inden gelir.
         accountBound(token, userId, "svc:recommendation-service");
-        return response(reads.signals(userId, page, size));
+        return response(reads.signals(userId, LibraryPagination.page(page), LibraryPagination.size(size)));
     }
 
     private static void bound(Jwt token, UUID target, String subject) {

@@ -42,6 +42,10 @@ public class GamePriceService {
     private static final String STEAM_PROVIDER = "STEAM";
     private static final String STEAM_APP_URL = "https://store.steampowered.com/app/";
     private static final int STEAM_BATCH = 100;
+    /** Tek fiyat isteğinde kabul edilen en çok oyun kimliği (genel Game toplu istek sınırıyla uyumlu). */
+    private static final int MAX_REQUEST_IDS = 50;
+    /** Kiralama alınamazsa denemeler arasında bu kadar milisaniye beklenir. */
+    private static final long CLAIM_PAUSE_MILLIS = 1000;
 
     private final GamePriceProvider provider;
     private final GamePriceRepository repository;
@@ -82,7 +86,7 @@ public class GamePriceService {
     /** Salt yerel okuma: kullanıcı isteği üçüncü taraf ağını veya fiyat yenilemesini tetiklemez. */
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public GamePricesResponse read(List<UUID> ids,Market market) {
-        if(ids==null || ids.size()>50 || ids.stream().anyMatch(java.util.Objects::isNull)) throw new IllegalArgumentException("En fazla 50 geçerli oyun kimliği.");
+        if(ids==null || ids.size()>MAX_REQUEST_IDS || ids.stream().anyMatch(java.util.Objects::isNull)) throw new IllegalArgumentException("En fazla " + MAX_REQUEST_IDS + " geçerli oyun kimliği.");
         Set<UUID> active=games.findAllById(ids).stream().filter(com.ltz.game.domain.entity.Game::isActive).map(com.ltz.game.domain.entity.Game::getId).collect(java.util.stream.Collectors.toSet());
         // Tek oyunun fiyatı okunuyorsa (oyun sayfası) yalnız bir bellek içi ipucu bırakılır; dış servise gidilmez, veritabanına yazılmaz.
         List<Market> configured=properties.allMarkets();
@@ -103,8 +107,6 @@ public class GamePriceService {
 
     /** Pazarlar bu kadar iş parçacığında paralel yenilenir (ITAD yanıt süresi parti başına ≈1,5 sn; sıralı işlem kararlı durumdaki yükü karşılayamaz). */
     static final int PARALLEL_MARKETS = 3;
-    /** {@code ItadRequestLimiter.LOCAL_THROTTLE} ile aynı kod (istemci paketi uygulama katmanına bağımlı olmasın diye burada yinelenir). */
-    static final String LOCAL_THROTTLE = "PRICE_LOCAL_THROTTLE";
     /** ITAD'in 429'u yüzünden blok ({@code ItadPriceClient.PROVIDER_BLOCKED} ile aynı kod; hata politikası {@link PriceFailurePolicy}). */
     static final String PROVIDER_BLOCKED = PriceFailurePolicy.PROVIDER_BLOCKED;
     /** Bir turun en çok bu kadar sürmesi hedeflenir (kiralama 120 sn); süre dolunca yeni parti başlatılmaz. */
@@ -258,7 +260,7 @@ public class GamePriceService {
     private boolean claimWithin(UUID owner) {
         for(int attempt=0;attempt<CLAIM_ATTEMPTS;attempt++) {
             if(repository.claim(owner,clock.instant())) return true;
-            if(attempt<CLAIM_ATTEMPTS-1) sleeper.accept(1000);
+            if(attempt<CLAIM_ATTEMPTS-1) sleeper.accept(CLAIM_PAUSE_MILLIS);
         }
         return false;
     }

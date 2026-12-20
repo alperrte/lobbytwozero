@@ -10,14 +10,14 @@ import java.util.Set;
  */
 final class PriceFailurePolicy {
     /** ITAD'in kendi 429'u yüzünden blok ({@code ItadPriceClient.PROVIDER_BLOCKED} ile aynı kod). */
-    static final String PROVIDER_BLOCKED = "PRICE_PROVIDER_BLOCKED";
+    static final String PROVIDER_BLOCKED = ProviderException.PRICE_PROVIDER_BLOCKED;
     /** Kendi yerel pencere sınırımız doldu ({@code ItadRequestLimiter.LOCAL_THROTTLE} ile aynı kod). */
-    static final String LOCAL_THROTTLE = "PRICE_LOCAL_THROTTLE";
+    static final String LOCAL_THROTTLE = ProviderException.PRICE_LOCAL_THROTTLE;
     /** ITAD 429'u. Oyunun hatası değildir: oyunlar FAILED yazılmaz (aksi halde NO_OFFER durumları bozulur); blok istemcide tutulur. */
-    static final String RATE_LIMITED = "PRICE_RATE_LIMITED";
-    static final String INVALID_RESPONSE = "INVALID_PRICE_RESPONSE";
+    static final String RATE_LIMITED = ProviderException.PRICE_RATE_LIMITED;
+    static final String INVALID_RESPONSE = ProviderException.INVALID_PRICE_RESPONSE;
     /** Belirli oyuna özgü olabilen veri hataları: parti bölünerek zehirli oyun ayıklanır. */
-    static final Set<String> DATA_ERRORS = Set.of(INVALID_RESPONSE, "AMBIGUOUS_PRICE_MAPPING", "PRICE_CURRENCY_UNAVAILABLE", "PRICE_STALE_SOURCE", "PRICE_MAPPING_LIMIT");
+    static final Set<String> DATA_ERRORS = Set.of(INVALID_RESPONSE, ProviderException.AMBIGUOUS_PRICE_MAPPING, ProviderException.PRICE_CURRENCY_UNAVAILABLE, ProviderException.PRICE_STALE_SOURCE, ProviderException.PRICE_MAPPING_LIMIT);
     /** Tek oyuna özgü veri hatasında yeniden deneme beklemesi (aynı oyun her turda başa gelip pazarı tıkamasın). */
     static final Duration DATA_ERROR_BACKOFF = Duration.ofHours(6);
     /** Partinin tamamı veri hatası verdiyse (oyuna özgü olduğu kanıtlanamadı) kısa bekleme. */
@@ -49,7 +49,7 @@ final class PriceFailurePolicy {
     static Duration backoffFor(ProviderException error) {
         if (error.retryAfter() != null) return error.retryAfter();
         if (isDataError(error.code())) return DATA_ERROR_BACKOFF;
-        if ("PRICE_ACCESS_DENIED".equals(error.code()) || "PRICE_NOT_CONFIGURED".equals(error.code())) return ACCESS_BACKOFF;
+        if (ProviderException.PRICE_ACCESS_DENIED.equals(error.code()) || ProviderException.PRICE_NOT_CONFIGURED.equals(error.code())) return ACCESS_BACKOFF;
         return UNAVAILABLE_BACKOFF;
     }
 }

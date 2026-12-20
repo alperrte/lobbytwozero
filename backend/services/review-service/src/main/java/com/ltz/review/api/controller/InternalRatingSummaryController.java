@@ -24,6 +24,8 @@ public class InternalRatingSummaryController {
     public static final String SCOPE = "rating-summaries:read";
     static final String CALLER = "svc:game-service";
     public static final int MAX_PAGE = 500;
+    /** Sayfa boyutu verilmediğinde dönen kayıt sayısı. */
+    static final int DEFAULT_LIMIT = 200;
     private final RatingSummaryService service;
 
     public InternalRatingSummaryController(RatingSummaryService service) { this.service = service; }
@@ -39,9 +41,9 @@ public class InternalRatingSummaryController {
     @GetMapping(PATH)
     public RatingSummaryPageResponse page(@AuthenticationPrincipal Jwt token,
             @RequestParam(required = false) UUID after,
-            @RequestParam(defaultValue = "200") @Min(1) @Max(MAX_PAGE) int limit) {
+            @RequestParam(required = false) @Min(1) @Max(MAX_PAGE) Integer limit) {
         requireCaller(token);
-        return service.page(after, limit);
+        return service.page(after, limit == null ? DEFAULT_LIMIT : limit);
     }
 
     private static void requireCaller(Jwt token) {

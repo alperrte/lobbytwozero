@@ -92,7 +92,7 @@ final class IgdbHttp {
         }
         if (status == 401 || status == 403) {
             token = null; // geçersiz/iptal token yeniden alınır; aynı çağrıda yeniden deneme yok
-            throw new ProviderException("PROVIDER_ACCESS_DENIED");
+            throw new ProviderException(ProviderException.PROVIDER_ACCESS_DENIED);
         }
         if (status == 429) {
             throw new ProviderException(ProviderException.RATE_LIMITED, seconds(retryAfter));
@@ -153,7 +153,7 @@ final class IgdbHttp {
                         if (status == 200) {
                             return readBounded(response.getBody().readNBytes((int) MAX_BODY + 1));
                         }
-                        throw new ProviderException(status >= 500 ? ProviderException.PROVIDER_UNAVAILABLE : "PROVIDER_ACCESS_DENIED");
+                        throw new ProviderException(status >= 500 ? ProviderException.PROVIDER_UNAVAILABLE : ProviderException.PROVIDER_ACCESS_DENIED);
                     });
             return JSON.readValue(body, IgdbResponses.Token.class);
         } catch (RestClientException _) {

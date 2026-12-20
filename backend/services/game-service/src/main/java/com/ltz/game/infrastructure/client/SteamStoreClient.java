@@ -71,7 +71,7 @@ public class SteamStoreClient implements StoreDetailSource {
 
     @Override
     public synchronized Optional<StoreDetails> details(String appId) {
-        if (appId == null || !APP_ID.matcher(appId).matches()) throw new ProviderException("INVALID_PROVIDER_REQUEST");
+        if (appId == null || !APP_ID.matcher(appId).matches()) throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         pace();
         byte[] body;
         try {
@@ -79,7 +79,7 @@ public class SteamStoreClient implements StoreDetailSource {
                 int status = response.getStatusCode().value();
                 if (status == 429 || status == 403) throw new ProviderException(ProviderException.RATE_LIMITED, Duration.ofMinutes(5));
                 if (status >= 500) throw new ProviderException(ProviderException.PROVIDER_UNAVAILABLE);
-                if (status != 200) throw new ProviderException("PROVIDER_REQUEST_REJECTED");
+                if (status != 200) throw new ProviderException(ProviderException.PROVIDER_REQUEST_REJECTED);
                 byte[] bytes = response.getBody().readNBytes((int) MAX_BODY + 1);
                 if (bytes.length > MAX_BODY) throw new ProviderException(ProviderException.INVALID_PROVIDER_RESPONSE);
                 return bytes;

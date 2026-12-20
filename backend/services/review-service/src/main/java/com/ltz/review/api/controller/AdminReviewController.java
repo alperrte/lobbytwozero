@@ -33,8 +33,8 @@ public class AdminReviewController {
 
     @GetMapping("/reports")
     public AdminReportedReviewPageResponse reported(@RequestParam(defaultValue = "RECEIVED") ReportStatus status,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page, @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return service.reportedReviews(status, page, size);
+            @RequestParam(required = false) @Min(ReviewPagination.FIRST_PAGE) @Max(ReviewPagination.MAX_PAGE) Integer page, @RequestParam(required = false) @Min(ReviewPagination.MIN_SIZE) @Max(ReviewPagination.MAX_SIZE) Integer size) {
+        return service.reportedReviews(status, ReviewPagination.page(page), ReviewPagination.size(size));
     }
 
     @GetMapping("/reviews/{reviewId}")

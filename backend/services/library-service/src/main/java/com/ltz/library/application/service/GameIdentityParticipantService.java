@@ -68,7 +68,9 @@ public class GameIdentityParticipantService {
         operations.limitLockWait();
         operations.lockOperation(operationId);
         var existing = operations.find(operationId);
+        // Aynı operasyonun tekrarı yeniden işlenmez: kayıtlı sonuç aynen döner (idempotent). Gövde farklıysa replay 409 verir.
         if (existing.isPresent()) return replay(existing.get(), body);
+        // Oyun kilitleri her zaman aynı sırayla (küçük kimlikten büyüğe) alınır. İki operasyon ters sırada kilitlerse birbirini bekleyip deadlock olurdu.
         UUID first = body.sourceGameId().compareTo(body.targetGameId()) <= 0 ? body.sourceGameId() : body.targetGameId();
         UUID second = first.equals(body.sourceGameId()) ? body.targetGameId() : body.sourceGameId();
         operations.lockGameExclusive(first);
@@ -78,6 +80,8 @@ public class GameIdentityParticipantService {
                     GameIdentityException.IN_PROGRESS, null, 0, 0);
             return new PrepareResult(REJECTED, GameIdentityException.IN_PROGRESS, 0, 0);
         }
+        // Kilitler tutulurken sayılır: sayım ile PREPARED kaydı arasında bu oyunlara yeni ilişki yazılamaz.
+        // İlişki varsa hazırlama REJECTED döner ve engel konmaz.
         long source = references.count(body.sourceGameId());
         long target = references.count(body.targetGameId());
         boolean clear = source == 0 && target == 0;
@@ -134,6 +138,7 @@ public class GameIdentityParticipantService {
 
     private FinalState decide(Stored stored, String decision, int decisionVersion) {
         operations.decide(stored.operationId(), decision, decisionVersion);
+        // Kesinleşen karar iki oyuna bağlı türetilmiş okuma verilerini geçersiz kılar; eski kimlik kalıntısı görünmez.
         if (COMMITTED.equals(decision)) references.invalidateDerivedData(stored.sourceGameId(), stored.targetGameId());
         return new FinalState(decision);
     }

@@ -12,7 +12,7 @@ public interface GameProvider {
     Set<Capability> capabilities();
     CatalogPage catalog(CatalogQuery query);
     default Details details(String externalId) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Mağaza öğesi (toplu): 16:9 başlık görseli, geliştirici, yayıncı ve dil desteği. Alanlar bağımsızdır; sağlayıcının vermediği alan boş/null kalır.
@@ -29,7 +29,7 @@ public interface GameProvider {
      * Sağlayıcı yeteneği yoksa UNSUPPORTED_CAPABILITY.
      */
     default java.util.Map<String, StoreItem> storeItems(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Bir oyunun mağazadaki çıkış durumu: erken erişimde mi, ücretsiz mi, henüz çıkmamış ("yakında") mı. Sağlayıcı oyunu tanıdığında her
@@ -45,7 +45,7 @@ public interface GameProvider {
      * yoksa UNSUPPORTED_CAPABILITY.
      */
     default java.util.Map<String, ReleaseStatus> releaseStatus(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Sağlayıcının mağaza türü ve tür-türevi bilgileri (tek toplu çağrıdan). {@code type} Steam sayısal türüdür (0 oyun, 4 DLC; 1 demo, 14 vb.
@@ -66,11 +66,11 @@ public interface GameProvider {
      * değil" demek değildir). Sağlayıcı yeteneği yoksa UNSUPPORTED_CAPABILITY.
      */
     default java.util.Map<String, StoreType> storeTypes(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /** Mağaza etiket kimliği → İngilizce ad (yaklaşık yüzlerce kayıt; çağıran önbelleğe alır). Yeteneği yoksa UNSUPPORTED_CAPABILITY. */
     default java.util.Map<Integer, String> storeTagNames() {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Mağazanın kendi fiyatı (tutarlar küçük para birimi biriminde, yani yüzde biri: {@code 1499} = 14,99). {@code originalCents} indirimsiz
@@ -90,7 +90,7 @@ public interface GameProvider {
      * paket olmayanlar içinde en düşük güncel fiyat seçilir. {@code country} iki büyük harfli ülke kodudur.
      */
     default java.util.Map<String, StorePrice> storePrices(java.util.Collection<String> externalIds, String country) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Arka plan taramalarının sağlayıcı kotasından payı hâlâ var mı. False iken yalnız öncelikli işler ({@link ProviderPriority}: sayfası açılan ve
@@ -107,7 +107,7 @@ public interface GameProvider {
     default boolean achievementsEnabled() { return false; }
 
     default List<Achievement> achievements(String externalId) {
-        throw new com.ltz.game.domain.exception.ProviderException("PROVIDER_CAPABILITY_UNAVAILABLE");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.PROVIDER_CAPABILITY_UNAVAILABLE);
     }
 
     default boolean backgroundWorkAllowed() { return true; }
@@ -119,35 +119,35 @@ public interface GameProvider {
      * karşılaştırarak ayırmalıdır. En çok 100 kimlik; yalnız metin dönen kimlikler yer alır.
      */
     default java.util.Map<String, String> shortDescriptions(java.util.Collection<String> externalIds, String language) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Toplu detay: katalog kimliği → detay (açıklama, tarih, şirketler, diller, kapak). En çok 100 kimlik; yalnız eşlenebilen ve
      * kanıtı olan kimlikler döner (yokluk ve belirsiz eşleme sonuçta yer almaz). {@link Capability#DETAILS} gerekir.
      */
     default java.util.Map<String, Details> bulkDetails(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Toplu kanıt: katalog kimliği → tür ve çıkış tarihi. Yalnız kanıt bulunan kimlikler döner; yokluk, belirsiz eşleme ve
      * bilinmeyen tür sonuçta yer almaz (çağıran bunları UNKNOWN bırakır). {@link Capability#ITEM_TYPE} gerekir.
      */
     default java.util.Map<String, ItemEvidence> itemEvidence(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Sağlayıcının kendi kataloğunda DLC olarak listelediği kimlikler (ör. Steam GetAppList yalnız DLC). Tür kanıtı olarak
      * tek başına yetmez; yalnız başka bir kaynağın tür kanıtını doğrulamak için kullanılır.
      */
     default Set<String> catalogDlcIds() {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /**
      * Toplu ilişki kanıtı: katalog kimliği → sağlayıcı tür kimliği ve üst oyun durumu. Yalnız eşlenebilen kimlikler döner.
      * {@link Capability#ITEM_TYPE} gerekir.
      */
     default java.util.Map<String, RelationEvidence> relationEvidence(java.util.Collection<String> externalIds) {
-        throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+        throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
     }
     /** Üst oyun durumu: NONE sağlayıcıda üst oyun yok; UNMAPPED var ama katalogda karşılığı yok; AMBIGUOUS birden çok karşılık; LINKED tek karşılık. */
     enum ParentState { NONE, UNMAPPED, AMBIGUOUS, LINKED }
@@ -237,7 +237,7 @@ public interface GameProvider {
     }
     default void require(Capability capability) {
         if (!capabilities().contains(capability)) {
-            throw new com.ltz.game.domain.exception.ProviderException("UNSUPPORTED_CAPABILITY");
+            throw new com.ltz.game.domain.exception.ProviderException(com.ltz.game.domain.exception.ProviderException.UNSUPPORTED_CAPABILITY);
         }
     }
     record CatalogQuery(long afterAppId, Instant modifiedSince, int size) {

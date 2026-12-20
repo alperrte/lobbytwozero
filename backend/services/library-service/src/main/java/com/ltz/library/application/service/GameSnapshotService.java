@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Game kataloğundan alınan oyun özetlerinin yerel kopyası. Game kısa süre ulaşılamasa da son bilinen kart gösterilebilsin diye saklanır. */
 @Service
 public class GameSnapshotService {
     private final GameSnapshotRepository snapshots;

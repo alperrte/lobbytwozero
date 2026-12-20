@@ -35,13 +35,13 @@ public class PersonalRatingsController {
     @GetMapping(PATH)
     public ResponseEntity<PersonalRatingsResponse> get(@AuthenticationPrincipal Jwt actor,
             @RequestParam(required = false) String after,
-            @RequestParam(defaultValue = "50") @Min(1) @Max(50) int size,
+            @RequestParam(required = false) @Min(ReviewPagination.MIN_SIZE) @Max(ReviewPagination.MAX_SIZE) Integer size,
             @RequestParam MultiValueMap<String, String> parameters) {
         if (parameters.entrySet().stream().anyMatch(entry -> !PARAMETERS.contains(entry.getKey()) || entry.getValue().size() != 1)
                 || "".equals(parameters.getFirst("size"))) {
             throw new ReviewException(400, "INVALID_RATINGS_QUERY", "Puan sayfası sorgu parametreleri geçersiz.");
         }
-        return ResponseEntity.ok().cacheControl(PRIVATE).body(service.get(UUID.fromString(actor.getSubject()), after, size));
+        return ResponseEntity.ok().cacheControl(PRIVATE).body(service.get(UUID.fromString(actor.getSubject()), after, ReviewPagination.sizeOrMax(size)));
     }
 
     @ExceptionHandler({DataAccessResourceFailureException.class, TransientDataAccessException.class,

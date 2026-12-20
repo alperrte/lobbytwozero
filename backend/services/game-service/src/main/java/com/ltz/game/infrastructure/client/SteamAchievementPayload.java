@@ -28,7 +28,7 @@ final class SteamAchievementPayload {
 
     static void validateAppId(String value) {
         if (!APP_ID.matcher(value).matches() || Long.parseLong(value) > 4_294_967_295L) {
-            throw new ProviderException("INVALID_PROVIDER_REQUEST");
+            throw new ProviderException(ProviderException.INVALID_PROVIDER_REQUEST);
         }
     }
 

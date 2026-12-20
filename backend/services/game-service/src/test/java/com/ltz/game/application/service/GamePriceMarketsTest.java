@@ -197,7 +197,7 @@ class GamePriceMarketsTest {
         when(provider.isConfigured()).thenReturn(true);
         when(repository.claim(any(), any())).thenReturn(true);
         when(repository.candidates(any(), any(), any(), any(), any(), anyInt())).thenReturn(List.of(new GamePriceRepository.Candidate(game, Duration.ofHours(2))));
-        when(provider.prices(any(), any())).thenThrow(new ProviderException(GamePriceService.LOCAL_THROTTLE, Duration.ofMinutes(2)));
+        when(provider.prices(any(), any())).thenThrow(new ProviderException(ProviderException.PRICE_LOCAL_THROTTLE, Duration.ofMinutes(2)));
         new GamePriceService(provider, repository, mock(GameRepository.class), properties("US:USD,GB:GBP"), CLOCK).refresh();
         verify(repository, never()).failed(any(), any(), any(), any(), any(), any());
         verify(repository, never()).publish(any(), any(), any(), any(), any());
