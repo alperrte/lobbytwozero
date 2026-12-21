@@ -2,6 +2,8 @@
 
 > **Tek komut:** `node start.mjs` bu kılavuzdaki tüm aşamaları sırayla yapar: anahtarları üretir, dış servis anahtarlarını tek tek sorar (geçilebilir), Mailpit veya Gmail seçtirir ve frontend dahil tüm yığını Docker'da kaldırır. Kurulum için önerilen yol odur; ayrıntı README'nin "hızlı başlangıç" bölümünde. Bu kılavuz, bir aşamayı tek başına tekrarlamak ya da bir sorunu ayıklamak için.
 
+> Projeyi Releases'tan indirip yalnız kullanmak isteyenler için kılavuz kökteki [KULLANIM.md](../KULLANIM.md) dosyasıdır (açılış ve `node insert.mjs` ile test verisi).
+
 Bu kılavuz, `node ops/dev.mjs` tek komutunu **parçalara böler**: önce secret/ENV, sonra servisleri **sen Docker'dan** kaldırırsın, katalog import'unu ayrıca yaparsın. Böylece bellek yetmeyen servisler, yanlış ENV dosyası ve takılan istemler gibi sorunlardan kaçınırsın.
 
 Genel kurallar:
@@ -175,6 +177,40 @@ node ops/dev.mjs e2e auth      # gerçek-HTTP Auth kabul testi (geçici kaynakla
 ```
 
 ---
+
+## Aşama 7 — Test verisi paketi (yeniden üretme)
+
+`node insert.mjs` GitHub Releases'taki `test-data-v1` paketini yükler. Kullanımı kökteki [KULLANIM.md](../KULLANIM.md) dosyasında. Bu aşama paketi yeniden üretmek içindir; örneğin bir migration şemayı değiştirdiğinde.
+
+Paket, `ltz-dev`'den tamamen ayrı bir Compose yığınında (`ltz-testdata`, port yayınlamaz, ayrı volume) üretilir. Canlı geliştirme verisine dokunulmaz.
+
+```powershell
+$T = @("compose","-p","ltz-testdata","--env-file",".env.dev","-f","docker-compose.yml","-f","ops/test-data/docker-compose.testdata.yml","--profile","dev-mail")
+
+# 1) Temiz Postgres + şemalar: servisleri 5'erli aç (Flyway migration'ları uygular), "Started" görünce durdur
+docker @T up -d postgres
+docker @T up -d --no-build auth-service user-service social-service library-service review-service
+# ... messaging/lfp/community/event/content, hardware/notification/mail/admin/game için de aynısı
+
+# 2) Kataloglar: 100 oyunluk Game dökümünü ve Hardware veri setini bu yığına yükle (ops/game-catalog.md ve bu kılavuzdaki Hardware katalog aşaması)
+
+# 3) Veriyi üret (yalnız ltz-testdata-* konteynerine yazar; --reset önceki üretimi siler)
+node ops/test-data/generate.mjs --reset
+
+# 4) Servisleri 5'erli açıp loglarda ERROR olmadığını gör, sonra durdur
+
+# 5) Paketle: test-data/ltz-test-data-v1.tar ve ops/test-data.manifest.json yazılır
+node ops/test-data/pack.mjs
+
+# 6) Dene: ayrık yığına aktar
+node insert.mjs --project ltz-testdata --yes
+```
+
+- Veri deterministiktir: aynı tohum ve aynı katalog aynı satırları üretir (`ops/test-data/test-data.test.mjs`).
+- Hesapların parola özeti pakette boştur. Token, oturum, TOTP ve kimlik bilgisi tabloları boş olmalıdır; `pack.mjs` doluysa durur.
+- Bekleyen doğrulama hesabı üretilmez (Auth 24 saatte anonimleştirir). Mail kayıtları son 85 günle sınırlıdır (Mail 90 günde siler).
+- Yayınlama: `gh release upload test-data-v1 test-data/ltz-test-data-v1.tar --clobber`. Sonra `ops/test-data.manifest.json` dosyasını commit et. Paketin SHA-256 özeti manifestle aynı olmalı; yoksa `insert.mjs` paketi reddeder.
+- Bitince ayrık yığını sil: `docker @T down -v`.
 
 ## Sık sorunlar
 

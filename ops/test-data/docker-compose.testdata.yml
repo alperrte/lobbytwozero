@@ -1,0 +1,25 @@
+# Test verisi üretimi için yalıtılmış yığın (compose projesi: ltz-testdata). Ana docker-compose.yml'in üstüne eklenir.
+# Hiçbir port host'a açılmaz; böylece aynı makinede çalışan ltz-dev yığınıyla çakışmaz. Kendi volume'unu kullanır (ltz-testdata_*).
+# Yalnız ops/test-data/generate.mjs kullanır.
+services:
+  postgres: { ports: !reset [] }
+  mailpit: { ports: !reset [] }
+  auth-service: { ports: !reset [] }
+  user-service: { ports: !reset [] }
+  mail-service: { ports: !reset [] }
+  game-service: { ports: !reset [] }
+  library-service: { ports: !reset [] }
+  review-service: { ports: !reset [] }
+  social-service: { ports: !reset [] }
+  messaging-service: { ports: !reset [] }
+  lfp-service: { ports: !reset [] }
+  community-service: { ports: !reset [] }
+  content-service: { ports: !reset [] }
+  event-service: { ports: !reset [] }
+  hardware-service: { ports: !reset [] }
+  recommendation-service: { ports: !reset [] }
+  performance-service: { ports: !reset [] }
+  admin-service: { ports: !reset [] }
+  notification-service: { ports: !reset [] }
+  api-gateway: { ports: !reset [] }
+  frontend: { ports: !reset [] }

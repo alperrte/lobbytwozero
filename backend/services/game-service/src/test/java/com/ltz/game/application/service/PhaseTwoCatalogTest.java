@@ -570,7 +570,8 @@ class PhaseTwoCatalogTest extends PostgresTestSupport {
     }
     @Test void newRecordsWithoutEvidenceAreRecheckedAfterADayAndOldOnesAfterAWeek() {
         unknownSteamGames(2);
-        jdbc.update("update games set created_at = now() - interval '90 days' where title = 'G1'");      // eski kayıt (G1), yeni kayıt (G2)
+        jdbc.update("update games set created_at = ? where title = 'G1'",                                // eski kayıt (G1), yeni kayıt (G2)
+                java.sql.Timestamp.from(clock.now.minus(Duration.ofDays(90))));                              // test saatine göre: gerçek tarihe bağlı kalmaz
         assertEquals(0, classification.classifyNextBatch());                                           // ikisi de kanıtsız: işaretlenir
         classification.restartPassForTests();
         clock.advance(Duration.ofHours(25));
