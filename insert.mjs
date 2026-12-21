@@ -185,7 +185,8 @@ function assertPostgres(project) {
 
 function runningServices(project) {
   return docker(["ps", "--filter", `label=com.docker.compose.project=${project}`, "--format", "{{.Names}}"])
-    .split(/\r?\n/).filter((name) => new RegExp(`^${project}-([a-z]+-service|api-gateway)-\\d+$`).test(name));
+    .split(/\r?\n/)
+    .filter((name) => name.startsWith(`${project}-`) && /^([a-z]+-service|api-gateway)-\d+$/.test(name.slice(project.length + 1)));
 }
 
 const databaseExists = (container, db) => psql(container, "postgres", `select count(*) from pg_database where datname = '${db}';`) === "1";
