@@ -35,3 +35,6 @@ megalinter-reports/
 # MemPalace per-project files (issue #185)
 mempalace.yaml
 entities.json
+
+# Test verisi paketi (GitHub Release: test-data-v1; node insert.mjs indirir)
+/test-data/

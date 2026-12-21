@@ -283,6 +283,14 @@ Açılış sonrası adresler: uygulama http://localhost:5001, Gateway http://loc
 | `node ops/dev.mjs stop` | Tüm konteynerleri durdurur (veri korunur). |
 | `node ops/dev.mjs rebuild frontend` | Frontend değişikliğinden sonra yalnız onu yeniden derler. Hızlı geliştirme için `frontend/` içinde `npx next dev -H localhost -p 5001` de kullanılabilir (önce konteyneri durdur: `docker stop ltz-dev-frontend-1`). |
 
+**İsteğe bağlı test verisi:** Proje boş veritabanıyla açılır. Uygulamayı dolu görmek istersen, proje açıkken şu komutu çalıştır:
+
+```powershell
+node insert.mjs
+```
+
+Komut ~10 MB'lık test verisi paketini GitHub Releases'tan indirir ve SHA-256 ile doğrular. Onay aldıktan sonra veritabanlarını bu paketle yeniden kurar. Pakette 157 örnek hesap (`@example.com`) ve bunlara ait arkadaşlıklar, kütüphaneler, incelemeler, mesajlar, forum gönderileri, içerikler, etkinlikler, donanım profilleri ve bildirimler var. Örnek hesapların parolası `DEV_ACCOUNTS_PASSWORD`'dür. Mevcut verinin üzerine yazar; kendi açtığın hesaplar varsa `--replace` ister. Ayrıntı: [KULLANIM.md](KULLANIM.md).
+
 Gerçek değerleri asla commit etme. Aşama aşama kurulum ve sık sorunlar: [ops/KULLANIM.md](ops/KULLANIM.md). Push etmeden önce kalite kapısı: `.\pre-push\pre-push.cmd full dev` veya `sh ./pre-push/pre-push.sh full dev`.
 
 > Ayrıntılar: [ops/ops.md](ops/ops.md) · [pre-push/pre-push.md](pre-push/pre-push.md)
